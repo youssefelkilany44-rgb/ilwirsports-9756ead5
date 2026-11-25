@@ -367,11 +367,11 @@ describe("Staff health evidence and sampling", () => {
       { name: "perf.tab_switch_tti", props: { ms: 200 }, created_at: "2026-10-29T01:02:00Z" },
     );
     const pulse = await callPulse();
-    expect(pulse.authMethods).toMatchObject({ok:true,value:[
+    expect(pulse.authMethods).toMatchObject({ok:true,value:{unattributedReports:1,reportingIncomplete:false,methods:[
       {method:"email",status:"unknown"},
-      {method:"google",status:"recent",recentIdentities:2,reports:0},
-      {method:"apple",status:"issue",recentIdentities:1,reports:1},
-    ]});
+      {method:"google",status:"unknown",recentIdentities:2},
+      {method:"apple",status:"unknown",recentIdentities:1},
+    ]}});
     expect(pulse.performance).toMatchObject({ok:true,value:{samples:1,p95Ms:200,truncated:false}});
     expect(JSON.stringify(pulse)).not.toContain("private@example.invalid");
   });
@@ -379,7 +379,7 @@ describe("Staff health evidence and sampling", () => {
   it("handles missing aggregate migration without blanking adjacent sections", async () => {
     fixture.missingRpc = true;
     const pulse = await callPulse();
-    expect(pulse.authMethods.value.every((row: {status:string;recentIdentities:unknown}) =>
+    expect(pulse.authMethods.value.methods.every((row: {status:string;recentIdentities:unknown}) =>
       row.status === "unknown" && row.recentIdentities === null)).toBe(true);
     expect(pulse.errors.ok).toBe(true);
   });
@@ -395,6 +395,6 @@ describe("Staff health evidence and sampling", () => {
     expect(pulse.visitors.value.truncated).toBe(true);
     expect(pulse.errors.value.truncated).toBe(true);
     expect(pulse.authGate.value.truncated).toBe(true);
-    expect(pulse.authMethods.value.find((row: {method:string}) => row.method === "google").status).toBe("unknown");
+    expect(pulse.authMethods.value.methods.find((row: {method:string}) => row.method === "google").status).toBe("unknown");
   });
 });

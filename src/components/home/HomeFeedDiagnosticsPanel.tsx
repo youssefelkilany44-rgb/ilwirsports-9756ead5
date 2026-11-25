@@ -19,7 +19,7 @@ import {
   type PerformancePulse,
 } from "@/lib/staff-pulse.functions";
 import { Button } from "@/components/ui/button";
-import type { AuthMethodHealth, ErrorCause } from "@/lib/staff-health-summary";
+import type { AuthMethodsPulse, ErrorCause } from "@/lib/staff-health-summary";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
 import { useI18n } from "@/lib/i18n";
 import { HomeArticleAgentTodayCard } from "@/components/home/HomeArticleAgentTodayCard";
@@ -514,11 +514,12 @@ const ERROR_LABELS: Record<ErrorCause, string> = {
 
 const METHOD_LABELS = { email: "Email", google: "Google", apple: "Apple" } as const;
 
-function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMethodHealth[]>; locale: string }) {
-  const rows = section?.ok ? section.value : null;
+function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMethodsPulse>; locale: string }) {
+  const value = section?.ok ? section.value : null;
+  const rows = value?.methods ?? null;
   const methods = (["email", "google", "apple"] as const).map(method =>
     rows?.find(row => row.method === method) ?? {
-      method, status: "unknown" as const, enabled: null, recentIdentities: null, lastSignIn: null, reports: 0,
+      method, status: "unknown" as const, enabled: null, recentIdentities: null, lastSignIn: null,
     }
   );
   return (
@@ -526,7 +527,6 @@ function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMetho
       <div className="grid gap-2 sm:grid-cols-3">
         {methods.map(row => {
           const status = row.enabled === false ? "Disabled in backend" :
-            row.status === "issue" ? "Client issue reported" :
             row.status === "recent" ? "Recent sign-in" : "Not verified";
           const color = row.status === "issue" ? "bg-red-400" :
             row.status === "recent" ? "bg-emerald-400" : "bg-muted-foreground";
@@ -547,13 +547,15 @@ function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMetho
                 {row.recentIdentities === null ? "Sign-in evidence unavailable" :
                   row.recentIdentities + " identities observed" + (stamp ? " · Last " + stamp : "")}
               </p>
-              {row.reports > 0 && <p className="text-[10px] text-amber-400">{row.reports} attributed client reports</p>}
             </div>
           );
         })}
       </div>
+      {!value && <p role="status" className="mt-2 text-xs text-amber-400">Provider health read unavailable.</p>}
+      {value && value.unattributedReports > 0 && <p role="status" className="mt-2 text-xs text-amber-400">{value.reportingIncomplete ? "At least " : ""}{value.unattributedReports} authentication issue reports (provider unverified).</p>}
+      {value?.reportingIncomplete && <p className="mt-1 text-[10px] text-amber-400">Partial or unavailable client telemetry; absence of reports is not a health check.</p>}
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-        Recent identity activity is not continuous provider uptime. Client reports may have uncertain provider attribution.
+        Recent identity activity is not continuous provider uptime. Legacy client reports are never assigned to a specific provider.
       </p>
     </Tile>
   );

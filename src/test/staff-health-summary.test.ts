@@ -10,17 +10,17 @@ const identity = {
 };
 describe("Staff health summary", () => {
   it("uses positive recent evidence, does not infer green from settings alone, and reports disabled configuration", () => {
-    expect(authMethodSummary(settings, [identity], [], false, now).map((x) => x.status)).toEqual([
-      "unknown",
-      "recent",
-      "issue",
-    ]);
-    expect(authMethodSummary(settings, null, [], false, now).map((x) => x.status)).toEqual([
+    expect(
+      authMethodSummary(settings, [identity], [], false, now).methods.map((x) => x.status),
+    ).toEqual(["unknown", "recent", "issue"]);
+    expect(authMethodSummary(settings, null, [], false, now).methods.map((x) => x.status)).toEqual([
       "unknown",
       "unknown",
       "issue",
     ]);
-    expect(authMethodSummary(settings, [identity], [], true, now)[1].status).toBe("unknown");
+    expect(authMethodSummary(settings, [identity], [], true, now).methods[1].status).toBe(
+      "unknown",
+    );
   });
   it("rejects duplicate, future, stale or malformed positive observations", () => {
     for (const rows of [
@@ -30,7 +30,7 @@ describe("Staff health summary", () => {
       [{ ...identity, recent_identities: -1 }],
       [{ ...identity, recent_identities: 0 }],
     ]) {
-      expect(authMethodSummary(settings, rows, [], false, now)[1].status).toBe("unknown");
+      expect(authMethodSummary(settings, rows, [], false, now).methods[1].status).toBe("unknown");
     }
   });
   it("distinguishes serious client reports from cancellation and does not expose raw error data", () => {
@@ -47,7 +47,9 @@ describe("Staff health summary", () => {
       false,
       now,
     );
-    expect(rows[1]).toMatchObject({ status: "issue", reports: 1 });
+    expect(rows.unattributedReports).toBe(1);
+    expect(rows.methods[1]).toMatchObject({ status: "unknown" });
+    expect(rows.methods[1]).not.toHaveProperty("reports");
     expect(JSON.stringify(rows)).not.toContain("private@example.invalid");
   });
   it("returns fixed error categories, distinct known people, repeat counts and anonymous incidents", () => {

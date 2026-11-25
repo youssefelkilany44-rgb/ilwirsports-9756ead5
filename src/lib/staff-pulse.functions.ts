@@ -21,7 +21,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStaffRole } from "@/lib/staff-guard.server";
-import { authMethodSummary, errorOverview, perfOverview, type AuthMethodHealth, type ErrorOccurrence, type HealthEvent, type IdentityObservation } from "@/lib/staff-health-summary";
+import { authMethodSummary, errorOverview, perfOverview, type AuthMethodsPulse, type ErrorOccurrence, type HealthEvent, type IdentityObservation } from "@/lib/staff-health-summary";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Malaysia has observed UTC+8 without DST since 1982. */
@@ -110,7 +110,7 @@ export type StaffPulse = {
   visitors: PulseSection<VisitorPulse>;
   needsAction: PulseSection<NeedsActionPulse>;
   authGate: PulseSection<AuthGatePulse>;
-  authMethods: PulseSection<AuthMethodHealth[]>;
+  authMethods: PulseSection<AuthMethodsPulse>;
   performance: PulseSection<PerformancePulse>;
   joinSpeed: PulseSection<JoinSpeedPulse>;
   /** ISO instant of the MYT midnight the "today" bucket started at. */
@@ -267,7 +267,7 @@ export const getStaffPulse = createServerFn({ method: "GET" })
         const rows = (result.data ?? []) as HealthEvent[];
         return { ...joinSpeedSummary(rows), truncated: incomplete(result, rows) };
       }),
-      section<AuthMethodHealth[]>(async () => {
+      section<AuthMethodsPulse>(async () => {
         const { readAuthMethodSettings } = await import("@/lib/staff-auth-health.server");
         const [settings, identityResult, events] = await Promise.all([
           readAuthMethodSettings(),

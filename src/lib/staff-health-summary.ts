@@ -8,7 +8,11 @@ export type AuthMethodHealth = {
   enabled: AuthSetting;
   recentIdentities: number | null;
   lastSignIn: string | null;
-  reports: number;
+};
+export type AuthMethodsPulse = {
+  methods: AuthMethodHealth[];
+  unattributedReports: number;
+  reportingIncomplete: boolean;
 };
 export type HealthEvent = { name: string; props?: Record<string, unknown> | null };
 export type IdentityObservation = {
@@ -34,8 +38,15 @@ export function authMethodSummary(
   events: HealthEvent[],
   incomplete: boolean,
   now: number,
-): AuthMethodHealth[] {
-  return AUTH_METHODS.map((method) => {
+): AuthMethodsPulse {
+  // Legacy provider labels are browser metadata, not a verified attempt identity.
+  const unattributedReports = events.filter(
+    (event) =>
+      event.name === "auth.oauth_error" &&
+      typeof event.props?.code === "string" &&
+      HARD_OAUTH_ERRORS.has(event.props.code),
+  ).length;
+  const methods: AuthMethodHealth[] = AUTH_METHODS.map((method) => {
     const matches = identities?.filter((row) => row.provider === method) ?? [];
     const row = matches.length === 1 ? matches[0] : null;
     const count =
@@ -51,24 +62,21 @@ export function authMethodSummary(
       Number.isFinite(instant) && instant <= now && instant >= now - 86_400_000
         ? new Date(instant).toISOString()
         : null;
-    // Historical login recovery metadata is a client attribution, not provider authority.
-    // Expected denial/cancellation and expired links do not imply a service failure.
-    const reports = events.filter(
-      (event) =>
-        event.name === "auth.oauth_error" &&
-        event.props?.provider === method &&
-        typeof event.props.code === "string" &&
-        HARD_OAUTH_ERRORS.has(event.props.code),
-    ).length;
     const enabled = settings[method];
     const status =
-      enabled === false || reports > 0
+      enabled === false
         ? "issue"
-        : enabled === true && !incomplete && count !== null && count > 0 && lastSignIn
+        : enabled === true &&
+            !incomplete &&
+            unattributedReports === 0 &&
+            count !== null &&
+            count > 0 &&
+            lastSignIn
           ? "recent"
           : "unknown";
-    return { method, status, enabled, recentIdentities: count, lastSignIn, reports };
+    return { method, status, enabled, recentIdentities: count, lastSignIn };
   });
+  return { methods, unattributedReports, reportingIncomplete: incomplete };
 }
 
 export const ERROR_CAUSES = [
