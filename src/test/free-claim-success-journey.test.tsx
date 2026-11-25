@@ -285,7 +285,8 @@ describe("the free claim's receipt screen", () => {
   it("offers the download instead of promising a parcel", () => {
     render(React.createElement(SuccessPage));
     const subtitle = screen.getByTestId("scene-subtitle").textContent ?? "";
-    expect(subtitle).not.toMatch(/on its way|ship|tracking/i);
+    expect(subtitle).not.toMatch(/on its way|ship|tracking|Payment confirmed/i);
+    expect(subtitle).toMatch(/No payment required/i);
     expect(subtitle).toMatch(/download is ready in your library/i);
     expect(screen.getByTestId("receipt-download-now")).toBeTruthy();
   });
@@ -298,7 +299,7 @@ describe("the free claim's receipt screen", () => {
   it("sells something next: the rail excludes the claimed item and the free one", () => {
     render(React.createElement(SuccessPage));
     const rail = screen.getByTestId("post-purchase-suggestions");
-    expect(rail.textContent).toMatch(/Complete the kit/i);
+    expect(rail.textContent).toMatch(/Explore more from ILWIR/i);
     // "QA Free Dua Card" is what they just claimed AND it is MYR 0 — both
     // reasons to leave it out.
     expect(rail.textContent).not.toMatch(/QA Free Dua Card/i);
@@ -335,14 +336,15 @@ describe("the GUEST free claim's receipt screen", () => {
   it("does not promise a parcel for a PDF with no quote", () => {
     render(React.createElement(SuccessPage));
     const subtitle = screen.getByTestId("scene-subtitle").textContent ?? "";
-    expect(subtitle).not.toMatch(/on its way|shipping to|tracking/i);
+    expect(subtitle).not.toMatch(/on its way|shipping to|tracking|Payment confirmed/i);
+    expect(subtitle).toMatch(/No payment required/i);
     expect(subtitle).toMatch(/download is ready/i);
   });
 
   it("offers the same rail, excluding the claimed MYR 0 item", () => {
     render(React.createElement(SuccessPage));
     const rail = screen.getByTestId("post-purchase-suggestions");
-    expect(rail.textContent).toMatch(/Complete the kit/i);
+    expect(rail.textContent).toMatch(/Explore more from ILWIR/i);
     expect(rail.textContent).not.toMatch(/QA Free Dua Card/i);
     expect(screen.getByRole("link", { name: /Match Socks/i })).toBeTruthy();
   });

@@ -85,6 +85,7 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
     label: String(key),
   };
   const { Icon } = tone;
+  const label = data.total_cents === 0 && (key === "paid" || key === "succeeded") ? "Free order confirmed" : tone.label;
   // D-04: an auth-lapsed read resolves to a fallback without receipt_reference;
   // never let a missing field crash the receipt into the error boundary.
   const shortRef = String(data.receipt_reference ?? orderId ?? "").slice(0, 8);
@@ -98,7 +99,7 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
       <div className="flex items-center gap-3">
         <Icon className={`h-5 w-5 ${tone.cls}`} />
         <div className="flex-1">
-          <p className={`text-sm font-semibold ${tone.cls}`}>{tone.label}</p>
+          <p className={`text-sm font-semibold ${tone.cls}`}>{label}</p>
           <p className="text-xs text-mist">
             Receipt reference:{" "}
             <span className="font-mono text-pearl">{shortRef}</span>

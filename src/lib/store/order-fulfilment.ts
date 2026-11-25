@@ -109,6 +109,12 @@ export function orderHasDownloadLine(lines: readonly QuoteLineLike[] | null | un
   return someLineDelivers(lines, "download");
 }
 
+/** Hide the QR only for a confirmed zero-cost, download-only claim.
+ * Unknown, mixed, paid, or unsettled receipts retain existing receipt access. */
+export function isSimpleFreeDownloadReceipt(isConfirmedFree: boolean, lines: readonly QuoteLineLike[] | null | undefined): boolean {
+  return isConfirmedFree && Array.isArray(lines) && lines.length > 0 && lines.every(line => lineDelivery(line) === "download");
+}
+
 /** True when some line physically ships — the only reason to mention tracking. */
 export function orderNeedsShipping(lines: readonly QuoteLineLike[] | null | undefined): boolean {
   return someLineDelivers(lines, "shipping");

@@ -6,6 +6,7 @@ import { listProducts, getProduct } from "@/lib/store.functions";
 import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.functions";
 import { getLiveStorefrontContent } from "@/lib/store-public.functions";
 import { parsePublishedProductInput } from "@/lib/product-personalization";
+import { safeThemeLink, safeThemeMedia } from "@/lib/store/homepage-theme";
 import type {
   StorefrontProduct,
   StorefrontRelated,
@@ -51,8 +52,11 @@ export function normalizeProduct(p: any): StorefrontProduct {
     requires_package: p.requires_package === true,
     free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
+    updated_at: typeof p.updated_at === "string" ? p.updated_at : null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
+      id: typeof i.id === 'string' ? i.id : undefined,
+      alt: typeof i.alt === 'string' ? i.alt : null,
       position: i.position ?? 0,
     })),
     thumb_url: typeof p.thumb_url === "string" && p.thumb_url.length > 0 ? p.thumb_url : null,
@@ -83,6 +87,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     video_aspect: typeof p.video_aspect === "number" && p.video_aspect > 0 ? p.video_aspect : null,
     primary_media: p.primary_media === "video" ? "video" : "image",
     metadata: p.metadata && typeof p.metadata === "object" ? p.metadata : null,
+    pillars: p.pillars ?? null,
+    faq: p.faq ?? null,
     customer_input_schema: p.customer_input_schema == null
       ? null : parsePublishedProductInput(p.customer_input_schema),
     // Honest badges + the real stock count are computed server-side; carry them
@@ -124,7 +130,12 @@ export type StorefrontSection = {
   image_url?: string | null;
   cta_label?: string | null;
   cta_href?: string | null;
+  featured_product_id?: string | null;
   sort?: number | null;
+  body?: string;
+  ends_at?: string;
+  mobile_image_url?: string;
+  alignment?: "left" | "center" | "right";
 };
 
 export type StorefrontCollection = {
@@ -135,17 +146,26 @@ export type StorefrontCollection = {
   sort?: number | null;
 };
 
-function normalizeSection(s: any): StorefrontSection {
+export function normalizeSection(s: any): StorefrontSection {
   const p = s?.payload && typeof s.payload === "object" ? s.payload : {};
+  const text = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : null;
+  const endsAt = text(p.ends_at ?? s.ends_at, 64);
+  const mobileImage = safeThemeMedia(p.mobile_image_url);
+  const body = text(p.body, 2400);
   return {
     id: s.id,
     kind: s.kind ?? p.kind ?? null,
-    headline: p.headline ?? s.headline ?? s.title ?? null,
-    sub: p.sub ?? p.subtitle ?? s.sub ?? null,
-    image_url: p.image_url ?? p.hero_url ?? s.image_url ?? null,
-    cta_label: p.cta_label ?? s.cta_label ?? null,
-    cta_href: p.cta_href ?? s.cta_href ?? null,
+    headline: text(p.headline ?? p.title ?? s.headline ?? s.title, 120),
+    sub: text(p.subtitle ?? p.sub ?? s.sub, 500),
+    image_url: safeThemeMedia(p.image_url || p.hero_url || s.image_url),
+    cta_label: text(p.cta_label ?? s.cta_label, 60),
+    cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
+    featured_product_id: typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id) ? p.featured_product_id : null,
     sort: s.sort ?? null,
+    ...(endsAt ? { ends_at: endsAt } : {}),
+    ...(mobileImage ? { mobile_image_url: mobileImage } : {}),
+    ...(body ? { body } : {}),
+    ...(["left", "center", "right"].includes(p.alignment) ? { alignment: p.alignment } : {}),
   };
 }
 
@@ -256,6 +276,7 @@ export async function fetchLiveStorefrontProduct(
       title: r.title,
       price_cents: r.price_cents,
       currency: r.currency ?? "MYR",
+      thumb_url: r.thumb_url ?? null,
       product_images: (r.product_images ?? []).map((i: any) => ({
         url: i.url,
         position: i.position ?? 0,

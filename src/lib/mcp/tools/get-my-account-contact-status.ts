@@ -1,6 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { supabaseForUser, errorResult, jsonResult } from "./_admin";
+import { supabaseForUser, errorResult } from "./_admin";
+import { contactField,checkedCustomerResult } from "./_customer-read-contracts";
+const outputSchema={email:contactField,phone:contactField.extend({verified:z.boolean()}),next_step:z.string()};
 import { maskEmail, maskPhone } from "./_mask";
 
 export default defineTool({
@@ -8,14 +10,14 @@ export default defineTool({
   title: "Ask ILWIR: my contact status",
   description:
     "Return the signed-in user's own email + phone. Owner-only. Set reveal=true to see full values; default returns masked values plus verification state and the exact next step.",
-  inputSchema: { reveal: z.boolean().default(false) },
+  inputSchema: { reveal: z.boolean().default(false) },outputSchema,
   annotations: {
     readOnlyHint: true,
     idempotentHint: true,
     openWorldHint: false,
   },
   handler: async ({ reveal }, ctx) => {
-    if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
+    if (!ctx.isAuthenticated()||!ctx.getUserId()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb.rpc("get_my_profile_sensitive_fields");
     if (error) return errorResult("Could not load your contact info.", "profile_read_failed");
@@ -23,7 +25,11 @@ export default defineTool({
 
     const rawEmail = ctx.getUserEmail?.() ?? null;
     const rawPhone = (p as any)?.phone ?? null;
-    const phoneVerified = !!(p as any)?.phone_verified_at;
+    if((rawPhone!==null&&typeof rawPhone!=="string")||(rawEmail!==null&&typeof rawEmail!=="string"))
+      return errorResult("Could not verify the contact response.","backend_contract_error");
+    const verification=z.string().datetime({offset:true}).nullable().safeParse(p?.phone_verified_at??null);
+    if(!verification.success)return errorResult("Could not verify the contact response.","backend_contract_error");
+    const phoneVerified = !!rawPhone&&verification.data!==null;
 
     const next = !rawPhone
       ? "Add phone"
@@ -33,7 +39,7 @@ export default defineTool({
           ? "Add or confirm email"
           : "Complete profile";
 
-    return jsonResult({
+    return checkedCustomerResult(outputSchema,{
       email: {
         value: reveal ? rawEmail : maskEmail(rawEmail),
         present: !!rawEmail,

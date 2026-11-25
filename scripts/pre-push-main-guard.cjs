@@ -103,6 +103,15 @@ for (const g of GUARDS) {
 
 // 3. No TRUNCATE in new migration function bodies (lock pile-up hazard).
 const migDir = path.join(root, "supabase/migrations");
+// 3.0. Supabase tracks numeric versions, not full filenames. Fail closed before
+// any release (including quick checks) if two source migrations share a version.
+try {
+  ok(sh(`"${process.execPath}" scripts/verify-unique-migration-versions.cjs`, { timeout: 60_000 }));
+  sh(`"${process.execPath}" --test scripts/test-unique-migration-versions.cjs`, { timeout: 60_000 });
+  ok("migration-version guard negative controls");
+} catch (e) {
+  bad(`migration-version preflight failed:\n${String(e.stderr || e.stdout || e.message).slice(-2500)}`);
+}
 // Already-applied files whose TRUNCATE was superseded by a later forward
 // migration (never edit an applied file — its sha256 is pinned in the runbook).
 const SUPERSEDED = new Set([
@@ -163,6 +172,14 @@ if (existsSync(path.join(root, "specs/037-store-commerce-reliability/owner-annot
   }
 }
 
+// Spec038 structural evidence; candidate registration is never live acceptance.
+if (existsSync(path.join(root, "specs/038-omnicommerce/requirements.json"))) {
+  try {
+    sh(`"${process.execPath}" scripts/verify-omni-completion-ledger.mjs`, {timeout:60_000});
+    sh(`"${process.execPath}" --test scripts/verify-omni-completion-ledger.test.mjs`, {timeout:120_000});
+    ok("Spec038 778 obligations / evidence gates / negative controls");
+  } catch(e) { bad("Spec038 evidence guard failed: "+String(e.stdout||e.message)); }
+}
 // 4. Type check + guard tests.
 if (!quick) {
   try {

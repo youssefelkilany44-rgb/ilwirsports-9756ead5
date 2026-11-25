@@ -1,0 +1,146 @@
+[
+  {
+    "requirement_id": "R5-01",
+    "assigned_agent": 2,
+    "title": "Correct orders classification",
+    "requirement_text": "Separate product orders from memberships, Flex League and Team League. Retain unified financial and audit records. Preserve mixed/unclassified review without deleting historical data.",
+    "next_executable_task": "Trace current order classification, migrate and test mixed/unclassified cases.",
+    "master_spec_section": "Round 5 section 5, R5-01"
+  },
+  {
+    "requirement_id": "R5-02",
+    "assigned_agent": 2,
+    "title": "Free-product orders",
+    "requirement_text": "Add free-order and free-claim filters, entitlement status, actual download events and unique recipients. Free orders must not inflate paid revenue.",
+    "next_executable_task": "Trace free claim, order, entitlement and download event authority; implement filters.",
+    "master_spec_section": "Round 5 section 5, R5-02"
+  },
+  {
+    "requirement_id": "R5-03",
+    "assigned_agent": 4,
+    "title": "Paid-only advertising feeds",
+    "requirement_text": "Exclude free products from configured Google Merchant, Meta and TikTok commercial feeds. Preserve organic discoverability. Complete verified product metadata, identifiers, provider diagnostics and pixel management.",
+    "next_executable_task": "Test feed eligibility independently of organic visibility, then provider read-back.",
+    "master_spec_section": "Round 5 section 5, R5-03"
+  },
+  {
+    "requirement_id": "R5-04",
+    "assigned_agent": 2,
+    "title": "Per-product payment controls",
+    "requirement_text": "Provide individual HitPay, WhatsApp and DuitNow QR/OCR switches for paid products through quick admin actions and MCP. Ensure eligible publication triggers Article Brain.",
+    "next_executable_task": "Implement effective rail policy and quick controls; coordinate Agent03 UI and Agent04 event.",
+    "master_spec_section": "Round 5 section 5, R5-04"
+  },
+  {
+    "requirement_id": "R5-05",
+    "assigned_agent": 2,
+    "title": "Configurable free-product rewards",
+    "requirement_text": "Allow a free product to grant an eligible paid-product discount, configurable by product, collection, amount, expiry and customer eligibility.",
+    "next_executable_task": "Implement atomic grant/reservation/redemption and verify margins, stacking and eligibility.",
+    "master_spec_section": "Round 5 section 5, R5-05"
+  },
+  {
+    "requirement_id": "R5-06",
+    "assigned_agent": 3,
+    "title": "Premium reward experience",
+    "requirement_text": "After a committed free claim, display the real code, copy/apply actions, accessible animation, download access and paid-product recommendations. Connect to automated email and push journeys.",
+    "next_executable_task": "Integrate real reward receipt from Agent02 and consent journey from Agent04.",
+    "master_spec_section": "Round 5 section 5, R5-06"
+  },
+  {
+    "requirement_id": "R5-07",
+    "assigned_agent": 4,
+    "title": "Marketing autopilot",
+    "requirement_text": "Implement Mailchimp-style email and FCM campaigns, product launch announcements, segmentation, templates, scheduling, confirmation, delivery diagnostics, AOV optimization and automated customer journeys.",
+    "next_executable_task": "Implement consent, frequency caps, signed confirmation and controlled test delivery.",
+    "master_spec_section": "Round 5 section 5, R5-07"
+  },
+  {
+    "requirement_id": "R5-08",
+    "assigned_agent": 2,
+    "title": "Inventory truth",
+    "requirement_text": "Correct misleading zero-stock alerts. Distinguish on-hand, reserved, available, incoming, preorder and unknown. Never invent stock.",
+    "next_executable_task": "Trace alert data and use authoritative inventory states.",
+    "master_spec_section": "Round 5 section 5, R5-08"
+  },
+  {
+    "requirement_id": "R5-09",
+    "assigned_agent": 4,
+    "title": "Real analytics",
+    "requirement_text": "Separate live, sandbox, paid and free activity. Track unique visitors, sessions, actual events, free claims, downloads, conversion and provider analytics.",
+    "next_executable_task": "Map actual event IDs, deduplication and denominators; verify provider diagnostics.",
+    "master_spec_section": "Round 5 section 5, R5-09"
+  },
+  {
+    "requirement_id": "R5-10",
+    "assigned_agent": 2,
+    "title": "Payment inheritance",
+    "requirement_text": "Global master OFF overrides product preferences. Effective payment availability also depends on provider readiness and domain policy. Free checkout requires no gateway.",
+    "next_executable_task": "Verify global/domain/product/provider hierarchy with negative tests.",
+    "master_spec_section": "Round 5 section 5, R5-10"
+  },
+  {
+    "requirement_id": "R5-11",
+    "assigned_agent": 3,
+    "title": "Real editorial identity",
+    "requirement_text": "Show actual approved author photographs and names when available. Use honest editorial attribution otherwise. No fabricated author or reviewer credentials.",
+    "next_executable_task": "Use approved identity data, fallback attribution and responsive browser tests.",
+    "master_spec_section": "Round 5 section 5, R5-11"
+  },
+  {
+    "requirement_id": "R5-12",
+    "assigned_agent": 3,
+    "title": "Article artwork inheritance",
+    "requirement_text": "Use approved product thumbnails as default article hero sources, with revision-aware synchronization, premium responsive presentation and intentional editorial overrides.",
+    "next_executable_task": "Coordinate Agent04 on source revision and preserve manual overrides.",
+    "master_spec_section": "Round 5 section 5, R5-12"
+  },
+  {
+    "requirement_id": "R5-13",
+    "assigned_agent": 3,
+    "title": "Unique social previews",
+    "requirement_text": "Every product and article must have unique server-rendered Open Graph metadata and accessible social images. Reproduce and fix the plain canonical WhatsApp article-preview problem.",
+    "next_executable_task": "Reproduce unauthenticated canonical URLs and social crawlers; verify actual image responses.",
+    "master_spec_section": "Round 5 section 5, R5-13"
+  },
+  {
+    "requirement_id": "R5-X1",
+    "assigned_agent": 1,
+    "title": "MCP persistent connection reliability",
+    "requirement_text": "MCP persistent connection reliability.",
+    "next_executable_task": "Investigate connector-specific OAuth, expiry/refresh, restart/revocation and 24/72-hour soak.",
+    "master_spec_section": "Round 5 section 6, R5-X1"
+  },
+  {
+    "requirement_id": "R5-X2",
+    "assigned_agent": 4,
+    "title": "Complete consent-controlled campaign command center",
+    "requirement_text": "Complete consent-controlled campaign command center.",
+    "next_executable_task": "Implement bounded campaign lifecycle, consent, suppression, channel caps and receipts.",
+    "master_spec_section": "Round 5 section 6, R5-X2"
+  },
+  {
+    "requirement_id": "R5-X3",
+    "assigned_agent": 4,
+    "title": "Skill-driven 24/7 Article Brain and SEO automation",
+    "requirement_text": "Skill-driven 24/7 Article Brain and SEO automation.",
+    "next_executable_task": "Map versioned licensed skills to runtime jobs, actual publication and indexing observations.",
+    "master_spec_section": "Round 5 section 6, R5-X3"
+  },
+  {
+    "requirement_id": "R5-X4",
+    "assigned_agent": 5,
+    "title": "Complete all original merchant capability families",
+    "requirement_text": "Complete all original merchant capability families.",
+    "next_executable_task": "Trace all historical 760 requirements with domain owners; do not count names as acceptance.",
+    "master_spec_section": "Round 5 section 6, R5-X4"
+  },
+  {
+    "requirement_id": "R5-X5",
+    "assigned_agent": 5,
+    "title": "Release proof, operational health and observability",
+    "requirement_text": "Release proof, operational health and observability.",
+    "next_executable_task": "Complete independently reviewed batches, exact release and live acceptance; monitor existing jobs.",
+    "master_spec_section": "Round 5 section 6, R5-X5"
+  }
+]

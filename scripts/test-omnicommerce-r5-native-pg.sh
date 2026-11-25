@@ -17,7 +17,7 @@ q -c "ALTER TABLE products ADD COLUMN payment_rails jsonb DEFAULT '{\"hitpay\":t
 # Reuse the exact Round4 revision function, not a fake return value.
 sed -n '/^CREATE FUNCTION public.hitpay_config_revision_v1()/,/^GRANT EXECUTE ON FUNCTION public.hitpay_config_revision_v1()/p' docs/agentic/omnicommerce/payment-config-revision-candidate.sql | q >/dev/null
 q -f supabase/migrations/20261101102500_store_product_rails_audit_atomic.sql >/dev/null
-q -f docs/agentic/omnicommerce/product-rail-confirmation-candidate.sql >/dev/null
+q -f supabase/migrations/20261124223700_omnicommerce_product_rail_confirmation.sql >/dev/null
 a=00000000-0000-4000-8000-000000000001
 p=00000000-0000-4000-8000-000000000002
 other=00000000-0000-4000-8000-000000000003
@@ -65,7 +65,7 @@ q -c "BEGIN; $service $(call "$a" "$alt" "$r" "$c" "$k2" "$alt") ROLLBACK;" >/de
 [[ "$(q -c "SELECT count(*) FROM store_audit_log WHERE idempotency_key='product-rails:v1:$k2'")" = 0 ]]
 echo 'PASS rollback removes mutation and durable receipt'
 q -c "ALTER TABLE orders ADD COLUMN payment_mode text, ADD COLUMN total_cents int; CREATE TABLE free_claims(id uuid PRIMARY KEY,user_id uuid,email_hash text,order_id uuid); CREATE TABLE order_entitlements(order_id uuid); CREATE TABLE product_entitlements(id uuid PRIMARY KEY,status text,free_claim_id uuid,order_id uuid); CREATE TABLE product_download_events(entitlement_id uuid,allowed boolean);" >/dev/null
-q -f docs/agentic/omnicommerce/free-claim-report-candidate.sql >/dev/null
+q -f supabase/migrations/20261124223800_omnicommerce_free_claim_report.sql >/dev/null
 q -c "INSERT INTO orders(id,payment_mode,total_cents,status) VALUES('$p','free',0,'paid'),('$other','live',1000,'paid'); INSERT INTO order_items(order_id) VALUES('$p'),('$other'); INSERT INTO free_claims VALUES('$p','$a',NULL,'$p'),('$other',NULL,'hash','$other'); INSERT INTO product_entitlements VALUES('$p','active','$p','$p'); INSERT INTO product_download_events VALUES('$p',true),('$p',false);" >/dev/null
 report="$(q -c "$service SELECT public.admin_free_claim_summary_v1('$a');")"
 echo "$report"

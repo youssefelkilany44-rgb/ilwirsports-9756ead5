@@ -1,3 +1,5 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
+import {isPublicCatalogueEligible} from "@/lib/store-public-catalogue-eligibility";
 /** Source-driven public store CTA: never direct readers to an unpublished/archived product. */
 export type PublicArticleProductLink = {
   slug: string;
@@ -22,12 +24,13 @@ export function getPublicArticleProductLink(input: {
       input.catalog_visible !== true || input.archived_at) return null;
   const slug = (input.slug ?? "").trim();
   const title = (input.title ?? "").trim();
-  if (!/^[a-z0-9][a-z0-9-]*$/i.test(slug) || !title) return null;
-  const sourceImageUrls = [input.thumb_url, ...(input.product_images ?? [])
-    .slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((image) => image.url)];
-  const image_url = sourceImageUrls.find((url) =>
-    /^https:\/\/[^\s/]+\/\S+\.(?:png|jpe?g|webp|avif)(?:[?#]\S*)?$/i.test(url ?? "")
-  ) ?? null;
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(slug) || !title || !isPublicCatalogueEligible(input)) return null;
+  const media=resolveProductMedia(input);
+  const sourceImageUrls=[media.explicitGrid,...media.gallery.map(i=>i.url)];
+  const image_url=sourceImageUrls.flatMap(value=>{
+    if(!value)return [];
+    const url=new URL(value,"https://ilwirsports.app");
+    return /\.(?:png|jpe?g|webp|avif|gif)$/i.test(url.pathname)?[url.href]:[];
+  })[0]??null;
   return { slug, title, image_url, preorder: input.preorder === true };
 }

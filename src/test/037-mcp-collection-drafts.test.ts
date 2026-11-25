@@ -70,6 +70,7 @@ describe("Spec037 safe collection MCP adapter", () => {
     const out = result.structuredContent.collection_drafts;
     expect(out.collections).toHaveLength(1);
     expect(out.next_offset).toBe(1);
+    expect(tool.outputSchema?.collection_drafts.safeParse(out).success).toBe(true);
     expect(JSON.stringify(out)).not.toContain("DONT_LEAK");
     expect(JSON.stringify(out)).not.toContain("PRIVATE_ID");
   });
@@ -80,6 +81,7 @@ describe("Spec037 safe collection MCP adapter", () => {
     expect(out.preview.publish_at).toBeNull();
     expect(out.preview.hero_url).toBeNull();
     expect(out.confirm_token).toBe("v2.signed.preview");
+    expect(tool.outputSchema?.collection_drafts.safeParse(out).success).toBe(true);
     expect(state.writeCalls).toHaveLength(0);
   });
   it("rejects a stale preview token and cannot call collection upsert", async () => {
@@ -120,6 +122,22 @@ describe("Spec037 safe collection MCP adapter", () => {
     expect(out.created).toBe(true);
     expect(out.audit.verified).toBe(true);
     expect(out.collection.status).toBe("draft");
+    expect(tool.outputSchema?.collection_drafts.safeParse(out).success).toBe(true);
+  });
+  it("does not call an altered private collection a matching replay",async()=>{
+    state.collections=[{id:"existing",slug:draft.slug,title:draft.title,created_by:"actor-1",status:"draft",sort:3}];
+    const r=await (tool as any).handler({action:"create_private_draft",draft,confirm_token:"v2.signed.preview"},{});
+    expect(r.structuredContent.error.code).toBe("slug_conflict");expect(state.writeCalls).toHaveLength(0);
+    state.collections=[{id:"existing",...draft,created_by:"actor-1",status:"draft",hero_url:"https://example.invalid/changed"}];
+    const changed=await (tool as any).handler({action:"create_private_draft",draft},{});
+    expect(changed.structuredContent.error.code).toBe("slug_conflict");
+  });
+  it("returns only the exact matching existing draft without write",async()=>{
+    state.collections=[{id:"existing",...draft,created_by:"actor-1",status:"draft",subtitle:null}];
+    const r=await (tool as any).handler({action:"create_private_draft",draft},{});
+    expect(r.structuredContent.collection_drafts).toMatchObject({created:false,existing:true});
+    expect(tool.outputSchema?.collection_drafts.safeParse(r.structuredContent.collection_drafts).success).toBe(true);
+    expect(state.writeCalls).toHaveLength(0);
   });
   it("fails honestly if the backend audit cannot be read after the write", async () => {
     state.audit = { data: null, error: { code: "42501" } };

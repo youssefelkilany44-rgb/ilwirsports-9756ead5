@@ -15,6 +15,7 @@ import paymentHistory from "../tools/store-get-payment-settings-history";
 import orderTimeline from "../tools/store-get-order-timeline";
 
 import productRails from "../tools/store-get-product-payment-rails";
+import setProductRails from "../tools/admin-set-product-payment-rails";
 
 import freeClaims from "../tools/store-get-free-claim-summary";
 
@@ -30,6 +31,7 @@ export const agent2CommerceModule = {
     {tool:addOrderNote,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"irreversible_write",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Confirm append-only staff or customer-visible order note",workflow:"order.note"},
     {tool:freeRewardRead,domain:"merchant",version:"1.0.0",audience:["admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read reward policy and revision",workflow:"pricing.free-reward-read"},
     {tool:freeRewardWrite,domain:"merchant",version:"1.0.0",audience:["admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Preview and confirm approved reward costs and policy",workflow:"pricing.free-reward-config"},
+    {tool:setProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Revision-bound product rail confirmation and durable receipt",workflow:"payment.product-rails"},
     {tool:bulkProductRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"financial",confirmation:"signed_one_use",idempotency:"operation_key",ownerLane:"agent2",description:"Preview and confirm a bounded batch of existing product payment preferences",workflow:"payment.bulk-product-rails"},
     {tool:freeClaims,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read committed free claims and recorded download attempts",workflow:"orders.free-claim-summary"},
     {tool:productRails,domain:"merchant",version:"1.0.0",audience:["store_manager","admin","super_admin"],enforcement:"handler",risk:"read",confirmation:"none",idempotency:"read_only",ownerLane:"agent2",description:"Read product and effective payment preferences",workflow:"payment.product-rails"},

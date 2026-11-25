@@ -1,3 +1,4 @@
+import {resolveProductMedia,publicMediaUrl} from "@/lib/store/product-media-resolver";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -185,11 +186,7 @@ function normalizeLive(raw: any): NormalizedCart {
       const unit = v?.price_cents ?? p?.price_cents ?? it.unit_price_cents ?? 0;
       const qty = it.quantity ?? 1;
       const image =
-        ((p?.product_images ?? []) as any[])
-          .slice()
-          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
-        it.product?.image_url ??
-        null;
+        resolveProductMedia(p ?? {}).cart ?? publicMediaUrl(it.product?.image_url);
       const variantLabel =
         [
           v?.product_packages?.title ?? it.variant?.package_title,

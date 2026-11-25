@@ -24,8 +24,8 @@ beforeEach(()=>{
  h.staff.mockReset().mockResolvedValue(["admin"]);
  h.settings.mockReset().mockResolvedValue({hitpayEnabled:true,whatsappEnabled:false,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES});
  h.getProduct.mockReset().mockImplementation(async(id:string,columns:string)=>{
-   if(columns.split(",").some(c=>!["id","title","slug","status","is_active","catalog_visible","archived_at"].includes(c)))return {data:null,error:{message:"column does not exist"}};
-   return {data:{id,title:id===product?"Match jersey":"Draft",slug:id===product?"match-jersey":"draft",status:id===product?"published":"draft",is_active:id===product,catalog_visible:true},error:null};
+   if(columns.split(",").some(c=>!["id","title","slug","status","is_active","catalog_visible","archived_at","draft_of"].includes(c)))return {data:null,error:{message:"column does not exist"}};
+   return {data:{id,title:id===product?"Match jersey":"Draft",slug:id===product?"match-jersey":"draft",status:id===product?"published":"draft",is_active:id===product,catalog_visible:true,draft_of:null},error:null};
  });
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
    const s=snapshots.get(args.p_product_id);
@@ -52,14 +52,14 @@ describe("revision-bound product rail management",()=>{
  });
  it("rejects changed payload and cross-actor token before the mutation RPC",async()=>{
   const c=exact(await manageProductRails(actor,{product_id:product,payment_rails:rails}));
-  await expect(manageProductRails(other,c)).rejects.toThrow(/confirm_token_invalid/);
-  await expect(manageProductRails(actor,{...c,payment_rails:all})).rejects.toThrow(/confirm_token_stale/);
+  await expect(manageProductRails(other,c)).rejects.toMatchObject({code:"confirm_token_invalid"});
+  await expect(manageProductRails(actor,{...c,payment_rails:all})).rejects.toMatchObject({code:"confirm_token_stale"});
   expect(mutations()).toHaveLength(0);
  });
  it("fails closed on global drift and no effective rails",async()=>{
   const c=exact(await manageProductRails(actor,{product_id:product,payment_rails:rails}));
   snapshots.get(product).configuration_revision=next;
-  await expect(manageProductRails(actor,c)).rejects.toThrow(/confirmation refused/);
+  await expect(manageProductRails(actor,c)).rejects.toMatchObject({code:"stale_preview"});
   const blocked=exact(await manageProductRails(actor,{product_id:product,payment_rails:off}));
   await expect(manageProductRails(actor,blocked)).rejects.toThrow(/usable payment rail/);
   expect(receipts.size).toBe(0);
@@ -73,16 +73,18 @@ describe("revision-bound product rail management",()=>{
   const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product,draft],payment_rails:rails});
   expect(p.items[1].error).toMatch(/not eligible/);
   const c=exact(p.items[0].result!);
-  await expect(manageProductRails(actor,c)).rejects.toThrow(/confirm_token_invalid/);
+  await expect(manageProductRails(actor,c)).rejects.toMatchObject({code:"confirm_token_invalid"});
   const r=await manageBulkProductRails(actor,{phase:"confirm",commands:[c]});
   expect(r.items[0].result).toMatchObject({state:"confirmed",read_back:"verified"});
   await expect(manageBulkProductRails(actor,{phase:"preview",product_ids:[product,product],payment_rails:rails})).rejects.toThrow(/Duplicate/);
  });
- it("bulk QA exclusion uses the real catalog slug and title, not a nonexistent column",async()=>{
-  h.getProduct.mockResolvedValueOnce({data:{id:product,title:"[QA] private fixture",slug:"qa-fixture",status:"published",is_active:true,catalog_visible:true},error:null});
-  const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product],payment_rails:rails});
-  expect(p.items[0].error).toMatch(/not eligible/);
-  expect(h.getProduct.mock.calls[0][1]).toBe("id,title,slug,status,is_active,catalog_visible,archived_at");
+ it("bulk reads real catalog columns and denies QA or shadow drafts before a signed preview",async()=>{
+  for(const identity of [{slug:"qa-test",draft_of:null},{slug:"regular",draft_of:draft}]){
+   h.getProduct.mockResolvedValueOnce({data:{id:product,status:"published",is_active:true,catalog_visible:true,...identity},error:null});
+   const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product],payment_rails:rails});
+   expect(p.items[0].result).toBeNull();expect(p.items[0].error).toMatch(/not eligible/);
+  }
+  expect(h.getProduct.mock.calls[0][1]).toBe("id,title,slug,status,is_active,catalog_visible,archived_at,draft_of");
   expect(mutations()).toHaveLength(0);
  });
  it("creation bridge refuses active existing products and verifies draft receipt",async()=>{

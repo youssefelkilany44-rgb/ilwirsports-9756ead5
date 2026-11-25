@@ -142,7 +142,7 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
   });
 
   it("store-brain query carries payment_mode so the exclusion is possible", () => {
-    const brain = readFileSync("src/lib/store-brain.functions.ts", "utf8");
+    const brain = readFileSync("src/lib/store-brain-insights.server.ts", "utf8");
     const read = brain.slice(brain.indexOf('.from("orders")'), brain.indexOf('.from("orders")') + 400);
     expect(read).toContain("payment_mode");
     // SF09 sandbox filter must stay intact for the units query.

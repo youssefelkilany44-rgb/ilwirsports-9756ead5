@@ -6,6 +6,7 @@ import { Heart, ShoppingBag, Trash2, RefreshCw, ImageOff } from "lucide-react";
 import { toast } from "sonner";
 import { productLinkProps } from "@/lib/product-urls";
 import { sumAvailable } from "@/lib/store-availability";
+import { WishlistAlertPreferences } from "@/components/store/WishlistAlertPreferences";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   head: () => ({
@@ -213,6 +214,7 @@ function WishlistView() {
                     </p>
                   </div>
                 </div>
+                <WishlistAlertPreferences key={`${row.id}:${JSON.stringify(row.alert_prefs)}`} id={row.id} prefs={row.alert_prefs} onSaved={()=>void qc.invalidateQueries({queryKey:["wishlist"]})}/>
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
                   <Link
                     {...productLinkProps(p.slug)}

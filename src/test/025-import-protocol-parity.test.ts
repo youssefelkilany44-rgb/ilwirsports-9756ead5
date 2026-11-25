@@ -211,10 +211,23 @@ describe("store_import_marketplace_product — preview before write", () => {
     expect(JSON.stringify(result)).not.toContain("internal variant failure");
   });
 
+  it("re-reads actual persisted lifecycle on concurrent duplicate recovery instead of returning new extraction",async()=>{
+    state.importStatus.mockResolvedValueOnce({ok:true,value:{found:false}}).mockResolvedValueOnce({ok:true,value:{
+      found:true,request_id:requestId,draft_id:requestId,draft_slug:"draft",status:"published",active:true,published:true,
+      extraction:{source_url:"PRIVATE_URL",provider:"generic",publish_blockers:[]},publish_blockers:[],replay_matches:true,variant_save_confirmed:true,
+    }});
+    state.persist.mockResolvedValueOnce({id:requestId,slug:"draft",title:"Existing",recovered:true});
+    const r=await importMarketplaceProductTool.handler({url,preferred_extractor:null,request_id:requestId,confirm:true},context) as any;
+    expect(r.structuredContent).toMatchObject({found:true,status:"published",published:true,idempotent_replay:true,publication_verified:false});
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_URL");
+    expect(state.importStatus).toHaveBeenCalledTimes(2);
+    expect(state.persist).toHaveBeenCalledTimes(1);
+    expect(productsInserted()).toEqual([]);
+  });
   it("returns the existing draft instead of a second product on replay", async () => {
     state.importStatus.mockResolvedValue({
       ok: true,
-      value: { found: true, draft_id: "draft-1", published: false, replay_matches: true, variant_save_confirmed: true },
+      value: { found: true, request_id:requestId,draft_id:requestId,draft_slug:"draft",status:"draft",active:false,published:false,extraction:null,publish_blockers:[],replay_matches:true,variant_save_confirmed:true },
     });
 
     const result = await importMarketplaceProductTool.handler(

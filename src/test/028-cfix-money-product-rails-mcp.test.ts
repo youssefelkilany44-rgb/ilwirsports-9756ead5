@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   roles: ["admin"] as string[],
@@ -9,6 +9,12 @@ const h = vi.hoisted(() => ({
       (h.roles.includes(args._role) || (args._role === "admin" && h.roles.includes("super_admin"))), error: null,
   })),
   rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
+  railRevision: "a".repeat(32),
+  railActive:true,
+  railConfigRevision: "b".repeat(32),
+  railSaved: {hitpay:true,whatsapp:true,duitnow:true},
+  railError: null as {message:string;code?:string}|null,
+  railRpc: vi.fn<(name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:{message:string;code?:string}|null}>>(),
   directError: null as { message: string } | null,
   directUpdate: vi.fn(),
   productPrice: 1000,
@@ -16,24 +22,29 @@ const h = vi.hoisted(() => ({
   publish: vi.fn(async () => ({})),
   setVariants: vi.fn(async () => ({})),
   redeem: vi.fn(async () => ({ ok: true })),
-  manageRails: vi.fn(),
 }));
 
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (value: unknown) => value }));
-vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
+vi.mock("@/lib/mcp/tools/_confirm-token", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/mcp/tools/_confirm-token")>(),
   fingerprintConfirmState: () => "fingerprint",
-  issueConfirmToken: () => "token",
   redeemConfirmTokens: h.redeem,
 }));
+vi.mock("@/integrations/supabase/client.server",()=>({
+ supabaseAdmin:{from:(table:string)=>{if(table!=="user_roles")throw new Error("Unexpected staff read");return {select:()=>({eq:async(_key:string,id:string)=>({data:id===h.userId?h.roles.map(role=>({role})):[],error:null})})};}}
+}));
+vi.mock("@/lib/hitpay-runtime.server",()=>({
+ supabaseRuntimeDb:()=>({rpc:h.railRpc}),
+ resolvePaymentRailSettings:async()=>({hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:{store:{hitpay:true,whatsapp:true,duitnow:true},boosts:{hitpay:true,whatsapp:false,duitnow:false}}})
+}));
 vi.mock("@/lib/mcp/tools/store-create-product-from-json", () => ({ slugifyProductTitle: () => "test-product" }));
-vi.mock("@/lib/store/product-rail-management.server",()=>({manageProductRails:h.manageRails}));
 vi.mock("@/lib/store/product-authority.server", () => ({
   createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: h.setVariants,
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
   supabaseForUser: () => ({ rpc: h.roleRpc }),
   errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
-  jsonResult: (data: unknown) => ({ structuredContent: data }),
+  jsonResult: (data: unknown, key?:string) => ({ structuredContent: key==="result"?{result:data}:data }),
   supabaseServiceRole: () => ({
     rpc: h.rpc,
     from(table: string) {
@@ -55,12 +66,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
 
 import setRailsTool from "@/lib/mcp/tools/admin-set-product-payment-rails";
 import createTool from "@/lib/mcp/tools/admin-create-advanced-product";
-type Tool = { handler(input: Record<string, unknown>, context: object): Promise<{ isError?: boolean; structuredContent: { error: { code: string; message: string }; payment_rails?: unknown } }> };
+type Tool = { handler(input: Record<string, unknown>, context: object): Promise<{ isError?: boolean; structuredContent: { error: { code: string; message: string }; payment_rails?: unknown;result?:unknown } }> };
 const actor = "11111111-1111-4111-8111-111111111111";
 const product = "55555555-5555-4555-8555-555555555555";
 const rails = { hitpay: true, whatsapp: false, duitnow: true };
-const revision="a".repeat(32), configuration_revision="b".repeat(32);
-const command={product_id:product,payment_rails:rails,confirm_token:"token",revision,configuration_revision};
 const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId });
 
 beforeEach(() => {
@@ -69,41 +78,97 @@ beforeEach(() => {
   h.userId = actor;
   h.directError = null;
   h.productPrice = 1000;
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","unit-test-only-not-a-production-credential");
+  h.railActive=true;h.railRevision="a".repeat(32);h.railConfigRevision="b".repeat(32);h.railSaved={hitpay:true,whatsapp:true,duitnow:true};h.railError=null;
+  h.railRpc.mockReset().mockImplementation(async(name,args)=>{
+    if(name==="admin_product_rail_snapshot_v1")return {data:{product_id:product,revision:h.railRevision,configuration_revision:h.railConfigRevision,paid:true,active:h.railActive,boost:false,saved:h.railSaved},error:null};
+    if(name==="admin_confirm_product_payment_rails_v1"){
+      if(h.railError)return {data:null,error:h.railError};
+      h.railSaved=args.p_rails as typeof h.railSaved;h.railRevision="c".repeat(32);
+      return {data:{audit_id:"99999999-9999-4999-8999-999999999999",replayed:false,revision:h.railRevision},error:null};
+    }
+    throw new Error("Unexpected rail RPC "+name);
+  });
   h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
   h.setVariants.mockReset().mockResolvedValue({});
-  h.manageRails.mockReset().mockImplementation(async (_actor:string,input:any)=>{
-    if(input.confirm_token)return {state:"confirmed",audit_id:product,replayed:false,read_back:"verified"};
-    const current={product_id:product,active:false,paid:true,saved:rails,revision,configuration_revision};
-    return {state:"preview",current,proposed:{...current,rails:[{effective:true}],saved:input.payment_rails},blockers:[],confirm_token:"token"};
-  });
+  h.createDraft.mockImplementation(async()=>{h.railActive=false;return {id:product,slug:"test-product"};});
 });
 
+afterEach(()=>vi.unstubAllEnvs());
+async function previewRails(next=rails){
+  const r=await (setRailsTool as unknown as Tool).handler({product_id:product,payment_rails:next},staffContext());
+  expect(r.isError).not.toBe(true);
+  const preview=r.structuredContent.result as {current:{revision:string;configuration_revision:string};confirm_token:string;state:string};
+  expect(preview.state).toBe("preview");
+  return {product_id:product,payment_rails:next,revision:preview.current.revision,configuration_revision:preview.current.configuration_revision,confirm_token:preview.confirm_token};
+}
 describe("MCP product rail audit boundary", () => {
-  it.each(["admin","super_admin","store_manager"])("passes authorized %s to the shared signed authority",async role=>{
-    h.roles=[role];
-    const result=await (setRailsTool as unknown as Tool).handler(command,staffContext());
+  it.each(["admin", "super_admin", "store_manager"])(
+    "uses the real has_role semantics for an authorized %s",
+    async (role) => {
+      h.roles = [role];
+      const input=await previewRails();
+      const result=await (setRailsTool as unknown as Tool).handler(input,staffContext());
+      expect(result.isError).not.toBe(true);
+      expect(h.roleRpc).toHaveBeenCalledWith("has_role", {
+        _user_id: actor, _role: role === "super_admin" ? "admin" : role,
+      });
+      expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails,p_revision:input.revision,p_configuration_revision:input.configuration_revision,p_key:expect.stringMatching(/^[a-f0-9]{64}$/)}));
+      expect(h.rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it("denies a moderator before calling the service-only mutation", async () => {
+    h.roles = ["moderator"];
+    const result = await (setRailsTool as unknown as Tool).handler({
+      product_id: product, payment_rails: rails, confirm_token: "token",
+    }, staffContext());
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("forbidden");
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.railRpc).not.toHaveBeenCalled();
+  });
+
+  it("uses the atomic authority for a confirmed rail update", async () => {
+    const input=await previewRails();
+    expect(h.railRpc.mock.calls.some(c=>c[0]==="admin_confirm_product_payment_rails_v1")).toBe(false);
+    const result=await (setRailsTool as unknown as Tool).handler(input,staffContext());
     expect(result.isError).not.toBe(true);
-    expect(h.manageRails).toHaveBeenCalledWith(actor,command);
+    expect(result.structuredContent.result).toMatchObject({state:"confirmed",read_back:"verified",audit_id:"99999999-9999-4999-8999-999999999999"});
+    expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails,p_revision:input.revision,p_configuration_revision:input.configuration_revision}));
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.directUpdate).not.toHaveBeenCalled();
   });
-  it("denies moderator before shared authority",async()=>{
-    h.roles=["moderator"];
-    const result=await (setRailsTool as unknown as Tool).handler(command,staffContext());
+
+  it("reports a paid-variant refusal with its specific error code", async () => {
+    const input=await previewRails();
+    h.railError={message:"product_needs_effective_rail"};
+    const result=await (setRailsTool as unknown as Tool).handler(input,staffContext());
     expect(result.isError).toBe(true);
-    expect(result.structuredContent.error.code).toBe("forbidden");
-    expect(h.manageRails).not.toHaveBeenCalled();
+    expect(result.structuredContent.error.code).toBe("product_needs_a_rail");
   });
-  it("does not report success on confirmation refusal",async()=>{
-    h.manageRails.mockRejectedValueOnce(new Error("stale_preview"));
-    const result=await (setRailsTool as unknown as Tool).handler(command,staffContext());
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent.error.code).toBe("product_rails_update_failed");
-    expect(h.rpc).not.toHaveBeenCalled();
+
+  it("rejects legacy confirmations missing revisions without mutation",async()=>{
+    const r=await (setRailsTool as unknown as Tool).handler({product_id:product,payment_rails:rails,confirm_token:"token"},staffContext());
+    expect(r.structuredContent.error.code).toBe("stale_preview");
+    expect(h.railRpc).not.toHaveBeenCalled();
+  });
+  it("rejects a changed request with the original real signed token",async()=>{
+    const input=await previewRails();
+    const r=await (setRailsTool as unknown as Tool).handler({...input,payment_rails:{hitpay:false,whatsapp:true,duitnow:false}},staffContext());
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent.error.code).toBe("confirm_token_stale");
+    expect(h.railRpc.mock.calls.some(c=>c[0]==="admin_confirm_product_payment_rails_v1")).toBe(false);
+  });
+  it("rejects an all-disabled active paid product before mutation",async()=>{
+    const input=await previewRails({hitpay:false,whatsapp:false,duitnow:false});
+    const r=await (setRailsTool as unknown as Tool).handler(input,staffContext());
+    expect(r.structuredContent.error.code).toBe("product_needs_a_rail");
+    expect(h.railRpc.mock.calls.some(c=>c[0]==="admin_confirm_product_payment_rails_v1")).toBe(false);
   });
   it("leaves a recoverable inactive draft and never publishes or claims rails when saving rails fails", async () => {
     h.directError = { message: "database unavailable" };
-    h.manageRails.mockRejectedValueOnce(new Error("database unavailable"));
+    h.railError={message:"database unavailable"};
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
@@ -123,11 +188,12 @@ describe("MCP product rail audit boundary", () => {
     }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails });
-    expect(h.manageRails).toHaveBeenNthCalledWith(1,actor,{product_id:product,payment_rails:rails});
-    expect(h.manageRails).toHaveBeenNthCalledWith(2,actor,command);
+    expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails}));
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.publish).toHaveBeenCalledTimes(1);
-    expect(h.manageRails.mock.invocationCallOrder[1]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    const writeIndex=h.railRpc.mock.calls.findIndex(c=>c[0]==="admin_confirm_product_payment_rails_v1");
+    expect(writeIndex).toBeGreaterThanOrEqual(0);
+    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
   });
 
   it("preserves the draft and refuses publication when variant save fails", async () => {

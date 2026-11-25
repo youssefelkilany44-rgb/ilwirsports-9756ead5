@@ -1,0 +1,60 @@
+[
+  {
+    "kind": "product",
+    "slug": "ilwir-obsidian-energy",
+    "checkedAt": "2026-11-24T19:01:14.856Z",
+    "canonical": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+    "eligible": true,
+    "status": 200,
+    "cache": null,
+    "title": "ILWIR Obsidian Energy — gear",
+    "description": "Built for players who carry more than a number. Choose the Signal Jersey, the Match Kit, or the Complete Player System in one size. Wear the code. Carry",
+    "image": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp",
+    "imageStatus": 200,
+    "imageType": "image/webp",
+    "issues": [
+      "OG secure image differs from the primary image."
+    ],
+    "verified": false,
+    "links": null
+  },
+  {
+    "kind": "product",
+    "slug": "25-quranic-duas-for-kids-easy-to-master",
+    "checkedAt": "2026-11-24T19:01:19.382Z",
+    "canonical": "https://ilwirsports.app/product/25-quranic-duas-for-kids-easy-to-master",
+    "eligible": true,
+    "status": 200,
+    "cache": null,
+    "title": "25 Qur’anic Duas for Kids – Free Easy-to-Memorise PDF",
+    "description": "Free 30-page Qur’anic dua PDF with Arabic, Easy Read, meanings, five levels and 3-2-1 memory practice for kids and beginners.",
+    "image": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+    "imageStatus": 200,
+    "imageType": "image/webp",
+    "issues": [
+      "OG secure image differs from the primary image."
+    ],
+    "verified": false,
+    "links": null
+  },
+  {
+    "kind": "article",
+    "slug": "25-quranic-duas-kids-free-pdf-guide",
+    "checkedAt": "2026-11-24T19:01:22.034Z",
+    "canonical": "https://ilwirsports.app/blog/25-quranic-duas-kids-free-pdf-guide",
+    "eligible": true,
+    "status": 200,
+    "cache": null,
+    "title": "25 Qur’anic Duas for Kids: A Structured Free PDF for Family Memorisation",
+    "description": "A free 30-page digital memory workbook designed to help young learners memorise 25 Qur'anic supplications through a 3-2-1 method, spaced review, and clear English meanings.",
+    "image": "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-hero.jpg",
+    "imageStatus": 200,
+    "imageType": "image/jpeg",
+    "issues": [
+      "OG secure image differs from the primary image.",
+      "X card metadata is missing or differs from Open Graph."
+    ],
+    "verified": false,
+    "links": null
+  }
+]

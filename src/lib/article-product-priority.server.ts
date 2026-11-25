@@ -26,6 +26,7 @@ type Db = typeof supabaseAdmin;
 export async function eligibleUnwrittenProductId(
   db: Db = supabaseAdmin,
   dailyAiLimit = 10,
+  backfillIds: readonly string[] | null = null,
 ): Promise<string | null> {
   // A spent product ledger must NOT starve the next eligible public guide.
   // Read the ledger; NEVER create or reclaim a slot during this preflight.
@@ -35,13 +36,17 @@ export async function eligibleUnwrittenProductId(
     .select("slot").eq("kind", "product").eq("run_day", malaysiaDate())
     .order("slot", { ascending: true }).limit(limit);
   if (ledgerError || !productPriorityHasBudget((claimed ?? []).length, limit)) return null;
-  const { data: rawProducts, error: sourceError } = await db.from("products")
+  if (backfillIds?.length === 0) return null;
+  let sourceQuery = db.from("products")
     .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
     .eq("status", "published").eq("is_active", true).eq("catalog_visible", true)
     .is("archived_at", null)
     .order("updated_at", { ascending: false }).limit(40);
+  if (backfillIds) sourceQuery = sourceQuery.in("id", [...backfillIds]);
+  const { data: rawProducts, error: sourceError } = await sourceQuery;
   if (sourceError) return null;
   const products = (rawProducts ?? []) as AutoProduct[];
+  if (backfillIds) products.sort((a,b)=>backfillIds.indexOf(a.id)-backfillIds.indexOf(b.id));
   const eligible = products.filter(product => productEvidenceReady(product).publish);
   if (!eligible.length) return null;
   const ids = eligible.map(product => product.id).filter((id): id is string => !!id);

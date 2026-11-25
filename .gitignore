@@ -10,6 +10,8 @@ lerna-debug.log*
 coverage/
 
 node_modules
+# SDK extraction-only route templates; never mounted by TanStack
+.lovable/mcp/sdk-generated-routes/
 dist
 dist-ssr
 .output

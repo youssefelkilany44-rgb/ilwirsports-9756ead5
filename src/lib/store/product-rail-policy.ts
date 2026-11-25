@@ -40,6 +40,14 @@ export function productRailBlockers(view:ProductRailView):string[]{
  return blockers;
 }
 
+/** Allowlisted, user-actionable errors. Never expose raw database or provider details. */
+export class ProductRailError extends Error {
+ constructor(readonly code: string, message: string) { super(message); this.name="ProductRailError"; }
+}
+export function productRailFailure(error: unknown): {code:string;message:string} {
+ if (error instanceof ProductRailError) return {code:error.code,message:error.message};
+ return {code:"product_rails_update_failed",message:"Product rail confirmation refused; preview again and reconcile any prior audit receipt."};
+}
 export const bulkProductRailInput = z.discriminatedUnion("phase", [
  z.object({phase:z.literal("preview"),product_ids:z.array(z.string().uuid()).min(1).max(10),payment_rails:railFlagsSchema}).strict(),
  z.object({phase:z.literal("confirm"),commands:z.array(productRailCommandSchema.extend({confirm_token:z.string().min(1).max(512),revision:z.string().regex(/^[a-f0-9]{32}$/),configuration_revision:z.string().regex(/^[a-f0-9]{32}$/)})).min(1).max(10)}).strict()

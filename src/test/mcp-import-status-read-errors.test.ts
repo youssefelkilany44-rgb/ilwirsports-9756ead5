@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { importStatusFor } from "@/lib/mcp/import-status.server";
+import {hashImportSource} from "@/lib/import-receipt";
+import {z} from "zod";
+const receipt=async(actor="admin-user",source="https://example.com/product")=>({version:1,actor_id:actor,payload_hash:"a".repeat(64),source_url_hash:await hashImportSource(source)});
 
 const adminMocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
@@ -143,6 +146,33 @@ describe("MCP import status read contract", () => {
     });
   });
 
+  it.each(["archived","scheduled","published","draft","unexpected"])("returns a truthful typed lifecycle for %s",async status=>{
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({data:{id:requestId,slug:"draft-product",status,is_active:true,metadata:{import:{source_url:"https://example.invalid/?secret=PRIVATE_URL",provider:"shopee",publish_blockers:["PRIVATE_BLOCKER"]}}},error:null}));
+    const tool=(await import("@/lib/mcp/tools/store-get-import-status")).default;
+    const result=await tool.handler({request_id:requestId},ctx) as any;
+    expect(result.isError).not.toBe(true);
+    expect(z.object(tool.outputSchema!).strict().safeParse(result.structuredContent).success).toBe(true);
+    expect(result.structuredContent).toMatchObject({found:true,status:status==="unexpected"?"unknown":status,published:status==="published",active:true,import_metadata_present:true,publication_verified:false,publish_blockers:["other_review_required"]});
+    expect(JSON.stringify(result)).not.toContain("PRIVATE_");
+  });
+  it.each([["2026-11-24T14:00:00.123456Z","2026-11-24T14:00:00.123456Z"],["2026-02-30T00:00:00Z",null]])("validates timestamp through the actual read handler",async(fetched_at,expected)=>{
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({data:{id:requestId,slug:"draft",status:"draft",is_active:false,metadata:{import:{fetched_at}}},error:null}));
+    const tool=(await import("@/lib/mcp/tools/store-get-import-status")).default;
+    const r=await tool.handler({request_id:requestId},ctx) as any;
+    expect(z.object(tool.outputSchema!).strict().safeParse(r.structuredContent).success).toBe(true);
+    expect(r.structuredContent.extraction.fetched_at).toBe(expected);
+  });
+  it("refuses an inconsistent backend row ID",async()=>{
+    adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({data:{id:"11111111-1111-4111-8111-111111111111",slug:"other",status:"draft",is_active:false,metadata:null},error:null}));
+    const tool=(await import("@/lib/mcp/tools/store-get-import-status")).default;
+    expect((await tool.handler({request_id:requestId},ctx) as any).structuredContent.error.code).toBe("backend_contract_error");
+  });
+  it("checks actual variant state even for an empty import claim",async()=>{
+    persistMocks.verifyImportDraftVariants.mockResolvedValue(false);
+    const result=await importStatusFor(fakeSupabase({data:{id:requestId,slug:"draft",status:"draft",is_active:false,metadata:{import:{variant_claims:[]}}},error:null}),requestId);
+    expect(result.ok&&result.value.variant_save_confirmed).toBe(false);
+    expect(persistMocks.verifyImportDraftVariants).toHaveBeenCalledWith(expect.anything(),requestId,[]);
+  });
   it("store_get_import_status exposes a classified, safe Supabase read failure", async () => {
     adminMocks.supabaseServiceRole.mockReturnValue(
       fakeSupabase({
@@ -211,7 +241,7 @@ describe("MCP import status read contract", () => {
     persistMocks.verifyImportDraftVariants.mockResolvedValue(false);
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
-        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+        metadata: { import_request: await receipt(), import: { source_url: "https://example.com/product", variant_claims: [{ size: "M",color:null,sku:null,gtin:null,mpn:null }] } } }, error: null,
     }));
     const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
     const response: any = await (tool as any).handler({
@@ -227,7 +257,7 @@ describe("MCP import status read contract", () => {
     persistMocks.verifyImportDraftVariants.mockResolvedValue(true);
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
-        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+        metadata: { import_request: await receipt(), import: { source_url: "https://example.com/product", variant_claims: [{ size: "M",color:null,sku:null,gtin:null,mpn:null }] } } }, error: null,
     }));
     const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
     const response: any = await (tool as any).handler({
@@ -244,7 +274,7 @@ describe("MCP import status read contract", () => {
     persistMocks.verifyImportDraftVariants.mockResolvedValue(true);
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
-        metadata: { import_request: { version: 1, actor_id: actor }, import: { source_url: source, variant_claims: [] } } }, error: null,
+        metadata: { import_request: await receipt(actor,source), import: { source_url: source, variant_claims: [] } } }, error: null,
     }));
     const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
     const response: any = await (tool as any).handler({
@@ -257,7 +287,7 @@ describe("MCP import status read contract", () => {
   it("reports legacy drafts with missing variant claims as unconfirmed", async () => {
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
-        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product" } } }, error: null,
+        metadata: { import_request: await receipt(), import: { source_url: "https://example.com/product" } } }, error: null,
     }));
     const tool = (await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
     const response: any = await (tool as any).handler({
@@ -272,7 +302,7 @@ describe("MCP import status read contract", () => {
     persistMocks.verifyImportDraftVariants.mockResolvedValue(false);
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,
-        metadata: { import_request: { version: 1, actor_id: "admin-user" }, import: { source_url: "https://example.com/product", variant_claims: [{ size: "M" }] } } }, error: null,
+        metadata: { import_request: await receipt(), import: { source_url: "https://example.com/product", variant_claims: [{ size: "M",color:null,sku:null,gtin:null,mpn:null }] } } }, error: null,
     }));
     const tool = (await import("@/lib/mcp/tools/store-retry-import")).default;
     const response: any = await (tool as any).handler({
@@ -284,6 +314,21 @@ describe("MCP import status read contract", () => {
     expect(response.structuredContent.error.message).toContain(requestId);
   });
 
+  it("does not adopt incomplete receipts or trust edited source metadata",async()=>{
+    const tool=(await import("@/lib/mcp/tools/store-import-marketplace-product")).default;
+    const complete=await receipt();
+    for(const [r,source,code] of [
+      [{...complete,source_url_hash:undefined},"https://example.com/product","draft_import_unconfirmed"],
+      [{...complete,payload_hash:undefined},"https://example.com/product","draft_import_unconfirmed"],
+      [complete,"https://example.com/other","import_request_conflict"],
+    ] as const){
+      adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({data:{id:requestId,slug:"draft",status:"draft",is_active:false,metadata:{import_request:r,import:{source_url:source,variant_claims:[]}}},error:null}));
+      const result=await tool.handler({url:source,request_id:requestId,preferred_extractor:null,confirm:true},ctx) as any;
+      expect(result.structuredContent.error.code).toBe(code);
+    }
+    expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
+    expect(persistMocks.persistImportDraft).not.toHaveBeenCalled();
+  });
   it("preserves legacy drafts with no request receipt as unverified", async () => {
     adminMocks.supabaseServiceRole.mockReturnValue(fakeSupabase({
       data: { id: requestId, slug: "draft-product", status: "draft", is_active: false,

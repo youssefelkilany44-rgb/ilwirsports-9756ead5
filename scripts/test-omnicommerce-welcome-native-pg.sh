@@ -36,8 +36,8 @@ for fn in reserve_commerce_quote_stock orders_release_reservation orders_decreme
 done
 q -c 'CREATE TRIGGER a_native_paid BEFORE UPDATE OF status ON orders FOR EACH ROW EXECUTE FUNCTION orders_decrement_stock_on_paid(); CREATE TRIGGER b_native_release BEFORE UPDATE OF status ON orders FOR EACH ROW EXECUTE FUNCTION orders_release_reservation();' >/dev/null
 q -f supabase/migrations/20261123233000_spec037_gift_campaign_claims.sql >/dev/null
-q -f docs/agentic/omnicommerce/welcome-eligibility-candidate.sql >/dev/null
-q -f docs/agentic/omnicommerce/welcome-money-integrity-candidate.sql >/dev/null
+q -f supabase/migrations/20261124224100_omnicommerce_welcome_eligibility.sql >/dev/null
+q -f supabase/migrations/20261124224500_omnicommerce_welcome_money_integrity.sql >/dev/null
 u=00000000-0000-4000-8000-000000000001
 other=00000000-0000-4000-8000-000000000002
 p=00000000-0000-4000-8000-000000000003

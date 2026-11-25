@@ -284,6 +284,23 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
     });
   });
 
+  it("binds the owner-selected author and artwork to the exact create preview", async () => {
+    const input={slug:"owner-author",title:"Owner author",body_md:"A source-backed article.",reason:"Owner-approved article creation"};
+    const ctx=makeCtx(true,"staff-1");
+    const preview:any=await (storeCreateArticle as any).handler(input,ctx);
+    const p=preview.structuredContent.article_create_preview;
+    expect(p.draft.author_name).toBe("Yusuf Hatem");
+    const changed:any=await (storeCreateArticle as any).handler({...input,author_name:"Other author",confirm_token:p.confirm_token},ctx);
+    expect(changed.isError).toBe(true);
+    expect(state.articles.size).toBe(0);
+    const changedImage:any=await (storeCreateArticle as any).handler({...input,hero_url:"/store/different.png",confirm_token:p.confirm_token},ctx);
+    expect(changedImage.isError).toBe(true);
+    expect(state.articles.size).toBe(0);
+    const applied:any=await (storeCreateArticle as any).handler({...input,confirm_token:p.confirm_token},ctx);
+    expect(applied.isError).toBeFalsy();
+    expect([...state.articles.values()][0]).toMatchObject({author_name:"Yusuf Hatem"});
+  });
+
   it("store_create_article refuses a token minted for another staff member, then refuses a replay", async () => {
     const input = {
       slug: "kl-padel-guide",

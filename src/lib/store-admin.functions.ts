@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { HomepageSectionSchema } from "@/lib/store/homepage-theme";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -232,25 +233,10 @@ export const deleteCollection = createServerFn({ method: "POST" })
 
 // ============ HOMEPAGE SECTIONS ============
 
-const SECTION_KINDS = z.enum([
-  "hero_banner",
-  "featured_grid",
-  "drop_teaser",
-  "xp_reward_strip",
-  "countdown",
-  "collection_row",
-  "rich_text",
-]);
-
-const sectionSchema = z.object({
-  id: z.string().uuid().optional(),
-  kind: SECTION_KINDS,
-  title: z.string().max(120).nullable().optional(),
-  payload: z.record(z.string(), z.any()).default({}),
-  sort: z.number().int().min(0).max(9999).default(0),
-  status: STATUS.default("draft"),
-  publish_at: z.string().datetime().nullable().optional(),
-});
+const sectionSchema = HomepageSectionSchema.refine(
+  (section) => section.status !== "published",
+  "Stage the section as a draft, then publish an approved Store Version.",
+);
 
 export const listHomepageSections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -268,35 +254,53 @@ export const listHomepageSections = createServerFn({ method: "GET" })
 
 export const upsertHomepageSection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) => sectionSchema.parse(d))
+  .inputValidator((d: any) => {
+    const { expected_updated_at, ...section } = d;
+    const parsed = sectionSchema.parse(section);
+    const expected = z.string().datetime({ offset: true }).optional().parse(expected_updated_at);
+    if (parsed.id && !expected) throw new Error("Reload the working copy before editing this section.");
+    return { ...parsed, expected_updated_at: expected };
+  })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
-    const payload: any = { ...data, created_by: userId };
-    if (!payload.id) delete payload.id;
-    const beforeId = payload.id as string | undefined;
-    const { data: before } = beforeId
-      ? await supabaseAdmin
-          .from("store_homepage_sections")
-          .select("*")
-          .eq("id", beforeId)
-          .maybeSingle()
-      : { data: null as any };
+    const { id, expected_updated_at, ...patch } = data;
+    if (id) {
+      // The same atomic working-copy authority as MCP. Key is bound to the
+      // actor, target, expected revision and exact validated settings.
+      const bytes = new TextEncoder().encode(JSON.stringify({ userId, id, expected_updated_at, patch }));
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const key = "theme-section:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2,"0")).join("");
+      const { data: receipt, error } = await supabaseAdmin.rpc("confirm_store_homepage_section_edit" as never, {
+        p_actor: userId, p_section_id: id, p_expected_updated_at: expected_updated_at,
+        p_patch: patch, p_receipt_key: key,
+      } as never);
+      if (error) {
+        if (error.message.includes("theme_stale_preview")) throw new Error("Another editor changed this section. Reload the working copy and review your changes.");
+        throw new Error(error.message);
+      }
+      const result = z.object({section:z.object({id:z.string().uuid(),kind:z.string(),title:z.string().nullable(),payload:z.unknown(),sort:z.number(),status:z.string(),publish_at:z.string().nullable(),updated_at:z.string()}),audit_id:z.string().uuid()}).safeParse(receipt);
+      if (!result.success || result.data.section.id!==id) throw new Error("Section save receipt missing or invalid.");
+      const {updated_at,...section}=result.data.section;
+      return {...sectionSchema.parse(section),updated_at};
+    }
+    const payload: any = { ...patch, created_by: userId };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
-      .upsert(payload)
+      .insert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
-      action: "store.homepage_update",
+      action: "store.homepage_create",
       targetTable: "store_homepage_sections",
-      targetId: row?.id ?? beforeId ?? null,
-      before,
+      targetId: row?.id ?? null,
+      before: null,
       after: row,
     });
-    return row;
+    if(!row)throw new Error("Section save receipt missing.");
+    return {...sectionSchema.parse({id:row.id,kind:row.kind,title:row.title,payload:row.payload,sort:row.sort,status:row.status,publish_at:row.publish_at}),updated_at:row.updated_at};
   });
 
 export const deleteHomepageSection = createServerFn({ method: "POST" })

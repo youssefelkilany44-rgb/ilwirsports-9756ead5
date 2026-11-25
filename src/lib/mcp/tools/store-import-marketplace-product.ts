@@ -15,6 +15,7 @@
  * repeated returns the same draft instead of a duplicate product.
  */
 import { defineTool } from "@lovable.dev/mcp-js";
+import { projectImportRead } from "@/lib/mcp/import-read-contract.server";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { importStatusFor, recoveryLabels } from "@/lib/mcp/import-status.server";
@@ -70,7 +71,8 @@ export default defineTool({
       if (existing.value.variant_save_confirmed !== true) {
         return errorResult(`Draft ${request_id} exists, but its current variants could not be verified against the original import — open the draft and review its variants before publishing or retrying.`, "draft_variants_unconfirmed");
       }
-      return jsonResult({ ...existing.value, idempotent_replay: true });
+      try{return jsonResult({ ...projectImportRead(existing.value), idempotent_replay: true });}
+        catch{return errorResult("Could not verify the existing import observation.","backend_contract_error");}
     }
 
     const { extractProductImportPreview } = await import("@/lib/product-import.functions");
@@ -177,7 +179,7 @@ export default defineTool({
       warnings: c.warnings,
     });
 
-    let draft: { id: string; slug: string; title: string };
+    let draft: Awaited<ReturnType<typeof persistImportDraft>>;
     try {
       draft = await persistImportDraft(supabaseAdmin, guard.userId, request_id, normalized);
     } catch (e: unknown) {
@@ -187,6 +189,16 @@ export default defineTool({
       return safeDatabaseError("save the imported product draft", e);
     }
 
+    if(draft.recovered){
+      // A concurrent commit may have won after our first lookup. Never return
+      // fresh extraction as the existing row's truth or assert it is unpublished.
+      try{
+        const recovered=await importStatusFor(supabaseAdmin,request_id,{actorId:guard.userId,sourceUrl:url});
+        if(!recovered.ok||!recovered.value.found||recovered.value.replay_matches!==true||recovered.value.variant_save_confirmed!==true)
+          return errorResult("Existing draft was recovered but current import state could not be verified. Review it before retrying.","draft_import_unconfirmed");
+        return jsonResult({...projectImportRead(recovered.value),idempotent_replay:true});
+      }catch{return errorResult("Existing draft was recovered but could not be read safely. Review it before retrying.","draft_import_unconfirmed");}
+    }
     return jsonResult({
       detected_source: c.source_provider,
       extraction_status: preview.degraded ? "partial" : "success",

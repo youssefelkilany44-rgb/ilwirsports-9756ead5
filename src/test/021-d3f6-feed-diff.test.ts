@@ -7,6 +7,7 @@ const fixture = vi.hoisted(() => ({
   items: [] as Array<Record<string, unknown>>,
   products: [] as Array<Record<string, unknown>>,
   productsError: null as { message: string } | null,
+  feedError: false,
   inArgs: [] as string[][],
 }));
 
@@ -23,7 +24,8 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/store-feed.server", async () => ({
-  loadFeedItems: async () => ({ items: fixture.items, skipped: [] }),
+  loadFeedItems: async () => ({ items: fixture.items, skipped: [], error: fixture.feedError }),
+  feedMeta: () => ({etag:'fixture',lastModified:'fixture'}),
 }));
 
 // PostgREST double. `products.id` is a uuid column: feeding it the composite
@@ -80,6 +82,7 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
     fixture.items = [];
     fixture.products = [];
     fixture.productsError = null;
+    fixture.feedError = false;
     fixture.inArgs = [];
   });
 
@@ -105,6 +108,16 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
     expect(row.storefront.title).toBe("Pro Jersey");
     expect(row.storefront.price).toBe("120.00 MYR");
     expect(row.storefront.stock).toBe(3);
+  });
+
+  it("fails closed when the feed source is unavailable, without fabricating empty previews", async () => {
+    fixture.feedError=true;
+    const {getFeedDiff}=await import("@/lib/store-feed-diff.functions");
+    const {getStoreFeedPreview}=await import("@/lib/store-feed.functions");
+    const context={supabase:adminClient(),userId:"u1"};
+    await expect((getFeedDiff as any)({context})).rejects.toThrow("Public catalogue feed is unavailable");
+    await expect((getStoreFeedPreview as any)({context,data:{limit:5}})).rejects.toThrow("Public catalogue feed is unavailable");
+    expect(fixture.inArgs).toHaveLength(0);
   });
 
   it("only ever sends bare uuids to products.id", async () => {

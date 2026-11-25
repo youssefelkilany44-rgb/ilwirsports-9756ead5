@@ -1,93 +1,47 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { supabaseForUser, errorResult, jsonResult } from "./_admin";
-
-type Bucket = "sessions" | "clubs" | "rewards" | "payments_orders" | "other";
-
-// Group raw notification `type` values into user-facing buckets.
-function bucketFor(type: string): Bucket {
-  const t = (type ?? "").toLowerCase();
-  if (t.startsWith("session") || t === "plan_reminder" || t === "weather_alert") return "sessions";
-  if (t.startsWith("club") || t.includes("membership")) return "clubs";
-  if (t === "discount" || t.includes("reward") || t.includes("xp") || t.includes("boost"))
-    return "rewards";
-  if (t.startsWith("payment") || t.includes("order")) return "payments_orders";
-  return "other";
-}
-
-const BUCKET_FALLBACK: Record<Bucket, string> = {
-  sessions: "/sessions",
-  clubs: "/clubs",
-  rewards: "/rewards",
-  payments_orders: "/orders",
-  other: "/notifications",
+import { z } from "zod";
+import { supabaseForUser,errorResult } from "./_admin";
+import { notification,notificationGroup,checkedCustomerResult } from "./_customer-read-contracts";
+import { bucketFor,safeNotificationLink,notificationScanLimit,type Bucket } from "./_notification-contracts";
+const rawNotification=notification.omit({deep_link:true});
+const outputSchema={
+  unread_count:z.number().int().nonnegative(),unread_count_complete:z.boolean(),
+  groups:z.object({sessions:notificationGroup,clubs:notificationGroup,rewards:notificationGroup,payments_orders:notificationGroup,other:notificationGroup}).strict(),
+  recent:z.array(notification).max(10),next_action:z.string(),
 };
-
-function deepLinkFor(n: { link?: string | null; type: string }): string {
-  if (n.link && typeof n.link === "string" && n.link.trim().length > 0) return n.link;
-  return BUCKET_FALLBACK[bucketFor(n.type)];
-}
-
 export default defineTool({
-  name: "get_my_notifications_summary",
-  title: "Ask ILWIR: my notifications summary",
-  description:
-    "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — each item includes a deep_link so you can jump to the related page. Pair with `mark_notifications_read` to clear them.",
-  inputSchema: {},
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async (_input, ctx) => {
-    if (!ctx.isAuthenticated())
-      return errorResult("Please sign in to ILWIR first.", "unauthenticated");
-    const sb = supabaseForUser(ctx);
-    const { data, error } = await sb
-      .from("notifications")
-      .select("id, type, title, body, link, read_at, created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) return errorResult("Could not load notifications.", "notifications_read_failed");
-
-    const all = (data ?? []).map((n: any) => ({ ...n, deep_link: deepLinkFor(n) }));
-    const unread = all.filter((n: any) => !n.read_at);
-
-    const groups: Record<Bucket, { count: number; items: any[]; mark_read_hint: string }> = {
-      sessions: {
-        count: 0,
-        items: [],
-        mark_read_hint: "Call mark_notifications_read with bucket='sessions'.",
-      },
-      clubs: {
-        count: 0,
-        items: [],
-        mark_read_hint: "Call mark_notifications_read with bucket='clubs'.",
-      },
-      rewards: {
-        count: 0,
-        items: [],
-        mark_read_hint: "Call mark_notifications_read with bucket='rewards'.",
-      },
-      payments_orders: {
-        count: 0,
-        items: [],
-        mark_read_hint: "Call mark_notifications_read with bucket='payments_orders'.",
-      },
-      other: {
-        count: 0,
-        items: [],
-        mark_read_hint: "Call mark_notifications_read with bucket='other'.",
-      },
+  name:"get_my_notifications_summary",
+  title:"Ask ILWIR: my notifications summary",
+  description:"Own unread notifications grouped by sessions, clubs, rewards, and payments/orders, with safe same-origin deep links. Counts are bounded; unread_count_complete=false means the displayed count is a lower bound, not the full total.",
+  inputSchema:{},outputSchema,
+  annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
+  handler:async(_input,ctx)=>{
+    const uid=ctx.getUserId();
+    if(!ctx.isAuthenticated()||!uid)return errorResult("Please sign in to ILWIR first.","unauthenticated");
+    const sb=supabaseForUser(ctx);
+    const fields="id,type,title,body,link,read_at,created_at";
+    const [recentResult,unreadResult]=await Promise.all([
+      sb.from("notifications").select(fields).eq("user_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(10),
+      sb.from("notifications").select(fields).eq("user_id",uid).is("read_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(notificationScanLimit+1),
+    ]);
+    if(recentResult.error||unreadResult.error)return errorResult("Could not load notifications.","notifications_read_failed");
+    const recent=rawNotification.array().safeParse(recentResult.data);
+    const unread=rawNotification.array().safeParse(unreadResult.data);
+    if(!recent.success||!unread.success||unread.data.some(n=>n.read_at!==null))return errorResult("Could not verify notifications.","backend_contract_error");
+    const project=(n:z.infer<typeof rawNotification>)=>{
+      const safe=safeNotificationLink(n.link,n.type);
+      return {...n,link:n.link===null?null:safe,deep_link:safe};
     };
-    for (const n of unread) {
-      const b = bucketFor(n.type);
-      groups[b].count += 1;
-      if (groups[b].items.length < 5) groups[b].items.push(n);
+    const groupFor=(b:Bucket):z.infer<typeof notificationGroup>=>({count:0,items:[],mark_read_hint:"Use explicit item ids for fixed selection, or call mark_notifications_read with bucket='"+b+"'."});
+    const groups:Record<Bucket,z.infer<typeof notificationGroup>>={sessions:groupFor("sessions"),clubs:groupFor("clubs"),rewards:groupFor("rewards"),payments_orders:groupFor("payments_orders"),other:groupFor("other")};
+    for(const item of unread.data){
+      const group=groups[bucketFor(item.type)];group.count++;
+      if(group.items.length<5)group.items.push(project(item));
     }
-    return jsonResult({
-      unread_count: unread.length,
-      groups,
-      recent: all.slice(0, 10),
-      next_action:
-        unread.length === 0
-          ? "You're all caught up. Open the Notifications tab any time to review."
-          : `You have ${unread.length} unread. Tap a deep_link to jump straight to it, or call mark_notifications_read to clear a bucket.`,
+    const count=unread.data.length,complete=count<=notificationScanLimit;
+    return checkedCustomerResult(outputSchema,{
+      unread_count:count,unread_count_complete:complete,groups,recent:recent.data.map(project),
+      next_action:!complete?"At least "+count+" unread; open Notifications for the full list or mark a bounded batch.":count===0?"You're all caught up.": "You have "+count+" unread. Open a deep_link or mark notifications read.",
     });
   },
 });

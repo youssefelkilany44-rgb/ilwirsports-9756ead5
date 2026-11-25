@@ -34,6 +34,7 @@ import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
+import { MerchantArtworkPicker } from "@/components/admin/MerchantArtworkPicker";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import {
@@ -226,6 +227,7 @@ export function ProductDialog({
       : "",
     video_url: (editing.video_url as string | null) ?? null,
     video_poster_url: (editing.video_poster_url as string | null) ?? null,
+    thumb_url: (editing.thumb_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
 
@@ -617,6 +619,13 @@ export function ProductDialog({
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               Product media
             </p>
+            <div className="mb-3 grid min-w-0 gap-3 lg:grid-cols-2">
+              <MerchantArtworkPicker label="Product grid thumbnail" value={v.thumb_url}
+                onChange={url=>setV(prev=>({...prev,thumb_url:url}))}/>
+              <MerchantArtworkPicker label="Video poster" value={v.video_poster_url} videoUrl={v.video_url}
+                onChange={url=>setV(prev=>({...prev,video_poster_url:url}))}/>
+            </div>
+            <p className="mb-3 text-xs text-muted-foreground">Artwork references are independent. Save the product to apply your selections.</p>
             <StoreImageDrop
               multiple
               label="Upload real product photos - they stay attached to this draft"

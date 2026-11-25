@@ -11,7 +11,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { buildArticleGraph, ORG_ID, EDITORIAL_PERSON_ID } from "@/lib/seo-jsonld";
+import { buildArticleGraph, ORG_ID, EDITORIAL_ORGANIZATION_ID } from "@/lib/seo-jsonld";
 
 const url = "https://ilwirsports.app/blog/sample";
 const baseInput = {
@@ -40,18 +40,19 @@ describe("Article authority @graph (Phase-5)", () => {
 
     const article = nodesByType(g, "Article")[0];
     const org = nodesByType(g, "Organization")[0];
-    const person = nodesByType(g, "Person")[0];
+    const editorial = nodesByType(g, "Organization").find((n: { "@id"?: string }) => n["@id"] === EDITORIAL_ORGANIZATION_ID);
     const crumb = nodesByType(g, "BreadcrumbList")[0];
 
     expect(article, "Article node missing").toBeTruthy();
     expect(org, "Organization node missing").toBeTruthy();
-    expect(person, "Person/Author node missing for ILWIR Editorial").toBeTruthy();
+    expect(editorial, "Editorial organization missing").toBeTruthy();
+    expect(nodesByType(g, "Person")).toHaveLength(0);
     expect(crumb, "BreadcrumbList missing").toBeTruthy();
 
     // Relationship graph wiring.
     expect(article.publisher).toEqual({ "@id": ORG_ID });
-    expect(article.author).toEqual({ "@id": EDITORIAL_PERSON_ID });
-    expect(person.worksFor).toEqual({ "@id": ORG_ID });
+    expect(article.author).toEqual({ "@id": EDITORIAL_ORGANIZATION_ID });
+    expect(editorial.parentOrganization).toEqual({ "@id": ORG_ID });
     expect(crumb["@id"]).toBe(`${url}#breadcrumb`);
   });
 

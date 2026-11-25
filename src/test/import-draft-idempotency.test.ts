@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeImportedProduct } from "@/lib/product-import-normalize";
 import { persistImportDraft } from "@/lib/import-draft.server";
+import { hashImportSource } from "@/lib/import-receipt";
 
 const requestId = "7ec654f2-7a86-4c54-bd5c-a9a26803f7a2";
 const facts = () => normalizeImportedProduct({ url: "https://supplier.example/product", title: "Match Jersey",
@@ -9,7 +10,7 @@ const facts = () => normalizeImportedProduct({ url: "https://supplier.example/pr
 const factsWithVariant = () => ({ ...facts(), variants: [{ size: "M", color: null, sku: "SKU-M",
   supplierPriceCents: 4000, stockClaim: 5, gtin: null, mpn: null, rawOptions: {}, sourceVariantId: null }] });
 
-function database({ loseResponse = false, insertError = false, readError = false, variantError = false, variantReadError = false } = {}) {
+function database({ loseResponse = false, insertError = false, readError = false, variantError = false, variantReadError = false,wrongInsertId = false,wrongReadId = false } = {}) {
   const rows = new Map<string, any>();
   const variants: any[] = [];
   let lost = false;
@@ -29,10 +30,10 @@ function database({ loseResponse = false, insertError = false, readError = false
       if (rows.has(row.id)) return { data: null, error: { code: "23505" } };
       rows.set(row.id, structuredClone(row));
       if (loseResponse && !lost) { lost = true; return { data: null, error: { code: "08006", message: "response lost" } }; }
-      return { data: { id: row.id, slug: row.slug, title: row.title }, error: null };
+      return { data: { id: wrongInsertId?"unrelated":row.id, slug: row.slug, title: row.title }, error: null };
     } }) }),
     select: () => ({ eq: (_key: string, id: string) => ({ maybeSingle: async () => ({
-      data: readError ? null : rows.get(id) ?? null,
+      data: readError ? null : wrongReadId&&rows.has(id)?{...rows.get(id),id:"unrelated"}:rows.get(id) ?? null,
       error: readError ? { message: "unavailable" } : null,
     }) }) }),
   }) };
@@ -46,12 +47,58 @@ describe("import draft persisted request identity", () => {
       persistImportDraft(db, "staff-a", requestId, payload),
       persistImportDraft(db, "staff-a", requestId, payload),
     ]);
-    expect(a).toEqual(b);
+    expect(a).toMatchObject({id:requestId,slug:b.slug,title:b.title});
+    expect([a.recovered,b.recovered].sort()).toEqual([false,true]);
     expect(db.rows.size).toBe(1);
     expect(db.rows.get(requestId)).toMatchObject({ is_active: false, catalog_visible: false,
       status: "draft", price_cents: 0, metadata: { import: { supplier_price_cents: 4000 } } });
   });
 
+  it("records exact source hash without changing the existing receipt version",async()=>{
+    const db=database();const payload=facts();
+    await persistImportDraft(db,"staff-a",requestId,payload);
+    const receipt=db.rows.get(requestId).metadata.import_request;
+    expect(receipt).toMatchObject({version:1,actor_id:"staff-a",source_url_hash:await hashImportSource(payload.sourceUrl)});
+    expect(receipt.payload_hash).toMatch(/^[a-f0-9]{64}$/);
+    // Historical full-payload duplicate recovery is still supported.
+    delete receipt.source_url_hash;
+    await expect(persistImportDraft(db,"staff-a",requestId,payload)).resolves.toMatchObject({id:requestId});
+    receipt.source_url_hash=await hashImportSource("https://example.invalid/other");
+    await expect(persistImportDraft(db,"staff-a",requestId,payload)).rejects.toThrow("conflicts");
+  });
+  it("rejects mismatched returned identities before writing variants or reporting recovery",async()=>{
+    const wrong=database({wrongInsertId:true});
+    await expect(persistImportDraft(wrong,"staff-a",requestId,factsWithVariant())).rejects.toThrow("Draft identity could not be confirmed");
+    expect(wrong.variants).toHaveLength(0);
+    const wrongRecovery=database({wrongReadId:true});
+    await persistImportDraft(wrongRecovery,"staff-a",requestId,facts());
+    await expect(persistImportDraft(wrongRecovery,"staff-a",requestId,facts())).rejects.toThrow("Draft identity could not be confirmed");
+    expect(wrongRecovery.rows.size).toBe(1);
+  });
+  it("rejects inconsistent stored source and malformed original variant metadata on duplicate recovery",async()=>{
+    const db=database();const payload=factsWithVariant();
+    await persistImportDraft(db,"staff-a",requestId,payload);
+    const row=db.rows.get(requestId);
+    const original=structuredClone(row.metadata.import);
+    for(const imported of [undefined,{...original,source_url:"https://example.invalid/other"},{...original,variant_claims:[[]]},{...original,variant_claims:[]},{...original,variant_claims:[{...original.variant_claims[0],stockClaim:99}]},{...original,variant_claims:[{...original.variant_claims[0],supplierPriceCents:1234}]}]){
+      row.metadata.import=imported;
+      await expect(persistImportDraft(db,"staff-a",requestId,payload)).rejects.toThrow("conflicts");
+      expect(db.rows.size).toBe(1);expect(db.variants).toHaveLength(1);
+    }
+    row.metadata.import=original;
+    expect((await persistImportDraft(db,"staff-a",requestId,payload)).recovered).toBe(true);
+    expect(db.variants).toHaveLength(1);
+  });
+  it("accepts reordered JSONB option keys without conflating distinct Unicode keys",async()=>{
+    const db=database();const payload=factsWithVariant();
+    payload.variants[0].rawOptions={"\u00e9":"one","e\u0301":"two"};
+    await persistImportDraft(db,"staff-a",requestId,payload);
+    const stored=db.rows.get(requestId).metadata.import.variant_claims[0];
+    stored.rawOptions={"e\u0301":"two","\u00e9":"one"};
+    expect((await persistImportDraft(db,"staff-a",requestId,payload)).recovered).toBe(true);
+    stored.rawOptions={"e\u0301":"one","\u00e9":"two"};
+    await expect(persistImportDraft(db,"staff-a",requestId,payload)).rejects.toThrow("conflicts");
+  });
   it("recovers a committed draft after its response was lost", async () => {
     const db = database({ loseResponse: true });
     const payload = facts();

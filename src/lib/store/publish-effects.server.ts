@@ -360,6 +360,10 @@ export async function onProductPublished(
   try {
     product = await readProductForEffects(productId);
     if (!product) return { ok: false, failed: ["read"], steps };
+    if (product.status !== "published" || product.is_active !== true ||
+        product.catalog_visible !== true || product.archived_at) {
+      return { ok: false, failed: ["not_public"], steps };
+    }
   } catch (e) {
     await audit("store.publish_effects_failed", productId, null, {
       step: "read",
@@ -465,7 +469,7 @@ export async function onProductUnpublished(
     let drafted = 0;
     for (const row of candidates ?? []) {
       const meta = asRecord(row.metadata);
-      if (meta.auto !== true || meta.manual_lock === true) continue;
+      if (meta.auto !== true || meta.article_agent !== "product" || meta.manual_lock === true) continue;
       if (!row.updated_at) continue; // cannot safely CAS an unversioned row
       const { data: changed, error: updateError } = await supabaseAdmin
         .from("articles")

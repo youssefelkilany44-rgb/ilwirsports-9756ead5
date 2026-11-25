@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 /**
  * Phase E Task 3 — "Complete the kit": the rail that stops a claim being a
  * dead end.
@@ -60,6 +61,7 @@ export type SuggestionExclusions = {
    * gets suggested), which is why it is one of three keys and not the only one.
    */
   titles?: readonly string[];
+  preferredDelivery?: string;
 };
 
 export const POST_PURCHASE_SUGGESTION_LIMIT = 3;
@@ -108,7 +110,6 @@ export function pickPostPurchaseSuggestions(
 
   const out: SuggestionProduct[] = [];
   for (const row of products) {
-    if (out.length >= limit) break;
     if (!row || typeof row !== "object" || !row.id) continue;
     if (!lower(row.slug)) continue;
     if (!(Number(row.price_cents ?? 0) > 0)) continue;
@@ -119,7 +120,14 @@ export function pickPostPurchaseSuggestions(
     if (stockGated(row) && isProductSoldOut(variants, { preorder: row.preorder })) continue;
     out.push(row);
   }
-  return out;
+  if (exclude.preferredDelivery) {
+    const rank = (row: SuggestionProduct) => {
+      const caps = resolveCapabilities(row.product_kind, row);
+      return caps.deliveryMethod === exclude.preferredDelivery ? 0 : row.product_kind === "power_up" ? 2 : 1;
+    };
+    out.sort((a, b) => rank(a) - rank(b));
+  }
+  return out.slice(0, Math.max(0, limit));
 }
 
 /**
@@ -148,7 +156,7 @@ export function PostPurchaseSuggestionsRail({
       <h2 className="mt-1 font-display text-base font-bold text-pearl">{heading}</h2>
       <ul className="mt-3 flex flex-col gap-2">
         {products.map((p) => {
-          const image = p.thumb_url ?? p.product_images?.[0]?.url ?? null;
+          const image = resolveProductMedia(p).related;
           const title = p.title ?? "ILWIR product";
           const price = formatPriceCents(Number(p.price_cents ?? 0), p.currency ?? "MYR");
           return (
@@ -165,7 +173,7 @@ export function PostPurchaseSuggestionsRail({
                     alt=""
                     aria-hidden="true"
                     loading="lazy"
-                    className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                    className="h-10 w-10 shrink-0 rounded-lg object-contain"
                   />
                 ) : (
                   <span

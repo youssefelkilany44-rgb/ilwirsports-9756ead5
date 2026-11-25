@@ -395,7 +395,7 @@ describe("checkout.success — a PDF purchase never claims an XP boost", () => {
   it("offers Download now -> /library above View my orders for a download order", async () => {
     render(<LocaleStoreProvider initial="en"><SuccessPage /></LocaleStoreProvider>);
     const download = await screen.findByTestId("receipt-download-now");
-    expect(download.textContent).toMatch(/download now/i);
+    expect(download.textContent).toMatch(/open download library/i);
     download.click();
     expect(navigate).toHaveBeenCalledWith({ to: "/library" });
     const orders = screen.getByText(/view my orders/i);
