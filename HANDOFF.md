@@ -8652,3 +8652,44 @@ The coherent media source includes model validation/receipts, actor-scoped uploa
 Actual combined validation: R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json, media job, 55/55 across model DB-contract (7), model service (8), capability MCP (11), and media actor scope (29); ten files linted with zero warnings; zero pending/failures/unhandled errors; lease released 15:17:48 MYT. The independently approved orientation correction 5bf0ee8695b4af1977510b4741962bbfb168ffcd separately passed 14 affected runtime cases, scoped types, lint and formatting. These counts overlap historical packages and are not added into a cumulative total.
 
 The final formatter hashes and actual commands are pinned in the successful receipt; final commit review is recorded separately. Model SQL specs/omnicommerce-agent03-media/media-model-validation.sql remains a candidate requiring Agent05 reservation/native verification/application. Agent01 still owns central store_media_upload_capabilities registration/policy/generated manifest. Public PDF remains disabled, no production SQL or physical deletion occurred, and real storage/GPU/browser/authenticated/deployed acceptance remains open. Full root TypeScript/protected guard and normal branch push are still pending.
+
+## 2026-11-25 UTC — Agent03 restricted static PDF prerequisites (disabled)
+
+DID: Isolated `fix/omnicommerce-03-r10-pdf` from exact `012215e0c8559e4dbd38cbf723cc1a331df27360`. Added five pure profile/parser/content/graph/processor modules plus generated fixtures and a focused suite. The processor copies the inspected bytes before hashing and returns an exact SHA-256 receipt; it does not fetch, store, publish, or authorize a document. No package or lockfile changed.
+
+Profile `ilwir-pdf-static-v1` accepts only PDF 1.3/1.4 with one classic xref revision, generation-zero objects, unfiltered streams, twelve Latin standard Type1 fonts, printable ASCII text, and raw 8-bit Gray/RGB images. Physical object/xref/stream spans and reachable object roles are checked. Decoded name escapes cannot hide unknown/forbidden keys. Active content, encryption, annotations/forms, attachments, external resources, compressed/object/xref streams, embedded fonts, clipping and unsupported operators are refused. Nonfinal nonempty content-array members require actual CR/LF, with no operands split across members; returned bytes are not silently rewritten.
+
+Bounds include 2 MiB input, 512 objects, 20 pages, depth 16, 50,000 syntax nodes, zero decompression, 20,000 operators, 65,536 glyphs, 128 content passes, one million unique raw-image pixels and four million image draw-pixel charges. Reused content and image references are charged on every use. Combined fill/stroke charges are additive and the hairline floor follows the CTM. The 32-million paint-area charge is a conservative geometric work proxy at 72 dpi, not a measured raster-pixel, CPU or peak-memory guarantee. The complete limits and supported operators are explicit in `media-pdf-profile.ts`.
+
+EVIDENCE: Actual project run `20261125-run01` passed 138/138 unit tests, zero failed/pending/unhandled errors, the seven-file scoped TypeScript check, and seven-file ESLint with zero warnings. Prettier ran before these checks; the seven tested files were unchanged afterward. Node v24.18.0 with installed PDF.js 6.0.227 and native canvas 1.0.0 parsed/rasterized seven cases and 26 pages, covering standard text, vector color, raw image, repeated page streams and maximum page geometry. The accepted content-array comment case with an actual EOL rendered six nonwhite pixels; the scanner-refused no-EOL counterexample independently rendered 60,000 pixels in the actual engine.
+
+Actual Miniflare 4.20260421.0/workerd 1.20260421.1 validation used project compatibility date `2025-09-24` and `nodejs_compat`: 22 cases passed, nine accepted and 13 refused, including exact byte/operator/glyph/page/pass/image bounds, amplification, escaped/duplicate keys, compressed data and external/incremental/xref attacks. Accepted Worker receipts, hashes and snapshot byte counts matched the Node processor. Both runtime phases recorded zero outbound attempts; workerd disposal succeeded. Recorded durations are host wall/round-trip observations, and recorded Node memory is not workerd-isolate peak memory.
+
+The single-worker, no-file-parallelism run used 512 MiB child heaps and 60-second step bounds under exclusive lease `3a43cc73-11bd-44c2-be8d-a1b29d55d4cf`. DC session 35148 exited 0 after 31.76 seconds; the owned lease was released at `2026-11-25T07:22:51.797Z`. Every child closed, with no timeout, audit error or remaining observed descendant. Ordinary user browser families and foreign leases were preserved. Receipts: `.qa/pdf-validation-20261125-run01.json`, its native/worker JSON records, and shared bus `R10-AGENT03-PDF-VALIDATION-20261125-run01.json`.
+
+REVIEW: `/root/historical_evidence` independently reviewed the syntax/object graph and corrected content-member boundary; `/root/templates` independently reviewed additive paint and hairline corrections. `/root` approved the actual PDF.js/Workers harness and, after execution, read every final formatter diff, independently rehashed all seven readbacks against runtime pins, and checked actual renderer/Worker receipts. That final review found no semantic changes or P0/P1/P2 and authorized this normal commit. Earlier offline review and supplemental older-engine observations are preserved separately and are not counted as this project's executed gates.
+
+Final tested source SHA-256 pins:
+
+| File | SHA-256 |
+|---|---|
+| media-pdf-content.ts | 400b6add7f433ce071011c5cc33dcd434de6ed2a47e0397dd994c55b5022dbb4 |
+| media-pdf-profile.ts | d40e7674e42301034bc29e157458bc78ba17195bed36536a3104a891cefe3893 |
+| media-pdf-syntax.ts | 28c2e6142a994c1f5f7fd12b4c6c5799fe5a4a6646f3f81cbda4f3db66230ef6 |
+| media-pdf.server.ts | e914b0cd06e738f54714708a545a4c250177934b87ca69af8734485bc4d165c7 |
+| media-pdf.ts | 6219e86679ec2a8fe83608264b4e7c62d1efc0fdb1ebb3cf9a9331d2de7426b5 |
+| omnicommerce-03-media-pdf-fixtures.ts | 225024d3209116f07faa976777832741d11696791fab209073e33a68aee9cbc2 |
+| omnicommerce-03-media-pdf.test.ts | 382ecd2e5a21a9afc1dd1d737f893a486cce53dd0f143baab56ad35acda2ed2c |
+
+FAILED: No executed stage failed in this project run. The earlier content-boundary and paint-accounting source findings were corrected before execution. The recovered offline write was inspected before application; no uncertain mutation was blindly retried.
+
+NOT DONE / BLOCKED: This commit is disabled prerequisite code. Public PDF capability, shared ingestion, UI, SQL, purchased-original access and publication authority are unchanged. No generic compressed-PDF support, antivirus verdict, production Workers deployment, full-project guard, push or live acceptance is claimed by this package. Native PDF.js/canvas are validation dependencies; the Worker processor bundle excludes them. Root must integrate the reviewed pin and run the coherent protected gate before considering any separate activation work.
+
+SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual SKILL.md and referenced persona loaded from C:/Users/joo/.claude/skills; project AGENTS and HANDOFF read | Strict typed contracts, explicit supported profile, source ownership and independent review |
+| wb-expert-performance-testing-expert | Actual SKILL.md and referenced persona loaded | Enforced parse/work budgets, real renderer/Workers evidence, serialized bounded validation and honest measurement limits |
+
+NEXT: Integrate only these prerequisites and preserve the disabled public-PDF boundary. Source/local-runtime readiness self-score: 9/10; integrated protected-gate and production acceptance remain open.
