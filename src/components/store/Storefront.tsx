@@ -698,14 +698,20 @@ function Reveal({
   delay?: number;
   reduced: boolean;
 }) {
-  if (reduced) return <>{children}</>;
+  // Keep the host node and initial styles identical on the server and the
+  // first client render. The browser can know reduced motion before hydration.
+  // Zero-duration animation reveals that content immediately without a stagger
+  // or waiting for a viewport observer, while preserving every child node.
   return (
     <motion.div
       data-ilwir-store-reveal=""
       initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      animate={reduced ? { opacity: 1, y: 0 } : undefined}
+      whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={
+        reduced ? { duration: 0, delay: 0 } : { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }
+      }
     >
       {children}
     </motion.div>

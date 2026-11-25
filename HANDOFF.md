@@ -8538,3 +8538,11 @@ Actual green02:67/67 assertions in5files, all5 scoped format/lint/ownership/test
 Independent preparation review identified invalid timezone offsets accepted by Zod and confirmed the local finite-Date.parse correction. A separate thrown-role-transport gap was closed at this new service boundary without changing shared auth. Both regression sets passed. Final exact committed-pin review remains separate and is recorded on the shared bus after commit.
 
 Agent01 owns one central registration/policy/manifest patch and actual native tools/list/JSON-schema/tools/call acceptance; R11-AGENT04-PAID-JOB-REGISTRY-HANDOFF.md records the contract. The installed real defineTool unit test is not native registration evidence. Agent05 must inspect representative history-query plans/timing: the existing partial due-queue index does not match created_at/id history order. Any needed index is a separately coordinated compatible migration. Parent owns integrated compiler/full guard; Agent05 alone owns main, production migrations, schedules and Lovable publication/live acceptance. This package has no child push or deployment. Full D20 scope and release status remain open. Owner action: none.
+
+
+## 2026-11-25 MYT - Agent05 R11 reduced-motion storefront hydration
+
+- Isolated from deployed Release E 8a8fa85455ddde34de979613b6e9658dd9765f4d; production change is local Reveal only. Fresh guest no-preference passed; reduce reproduced React418 with absent initial feature cache.
+- Stable motion.div and initial styles preserve SSR/child nodes. Reduced visibility uses zero duration/delay without observer; normal viewport behavior unchanged.
+- Actual Storefront + real Framer renderToString/hydrateRoot RED3/5 with2 passing controls; corrected5/5 and preserved19/19 passed. Formatting-only follow-up has equal semantic TypeScript AST; source outside Reveal byte-identical to E. Final post-format5 and scoped lint await the validation slot at this commit. First wrapper failed formatting lint only; no whole-file lint pass claimed.
+- Read specs/038-omnicommerce/r11-store-hydration-evidence.md and unique R11-store-hydration-* bus receipts. Independent pinned review, final gates and deployed reduced-motion acceptance remain root-owned and pending. No fullTS/productionSQL/build/push/deploy by helper.
