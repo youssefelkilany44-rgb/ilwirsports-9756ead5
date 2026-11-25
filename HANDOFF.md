@@ -8590,3 +8590,11 @@ SKILLS TABLE:
 | wb-expert-code-review-expert | Actual complete SKILL.md read earlier in this continuing task | Exact pinned review, narrowly repaired decoder contract and separate source/runtime/live evidence |
 
 NEXT: Historical independently reviews this exact follow-up pin; root integrates it with the reviewed viewer and separately owns dependency materialization and coherent media validation. Source readiness self-score: 8/10; live rendering and deployed acceptance remain open.
+
+## Agent03 R11 combined model media validation — 25 November 2026 MYT
+
+The coherent media source includes model validation/receipts, actor-scoped upload controls, canonical capability read and MCP export, static GLB viewer, and the independently approved EXIF-orientation dimension correction. Viewer merge 73b38780c822ecb9784c4cf035bce566a250766a and orientation merge e002309bd230479bd800893ded5b7f08b50d2679 preserve both parents' handoff evidence. This commit records the formatter output for the ten scoped files and this evidence.
+
+Actual combined validation: R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json, media job, 55/55 across model DB-contract (7), model service (8), capability MCP (11), and media actor scope (29); ten files linted with zero warnings; zero pending/failures/unhandled errors; lease released 15:17:48 MYT. The independently approved orientation correction 5bf0ee8695b4af1977510b4741962bbfb168ffcd separately passed 14 affected runtime cases, scoped types, lint and formatting. These counts overlap historical packages and are not added into a cumulative total.
+
+The final formatter hashes and actual commands are pinned in the successful receipt; final commit review is recorded separately. Model SQL specs/omnicommerce-agent03-media/media-model-validation.sql remains a candidate requiring Agent05 reservation/native verification/application. Agent01 still owns central store_media_upload_capabilities registration/policy/generated manifest. Public PDF remains disabled, no production SQL or physical deletion occurred, and real storage/GPU/browser/authenticated/deployed acceptance remains open. Full root TypeScript/protected guard and normal branch push are still pending.

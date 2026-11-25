@@ -191,7 +191,11 @@ beforeEach(() => {
     fn.mockReset();
   h.list.mockResolvedValue(empty);
   h.jobs.mockResolvedValue(empty);
-  h.capabilities.mockResolvedValue({ modelsAvailable: false, modelProfile: null, documentsAvailable: false });
+  h.capabilities.mockResolvedValue({
+    modelsAvailable: false,
+    modelProfile: null,
+    documentsAvailable: false,
+  });
   h.create.mockResolvedValue(created);
   h.finalize.mockResolvedValue({ asset });
   h.status.mockResolvedValue({ state: "ready", asset });
@@ -517,7 +521,10 @@ describe("Media Library verified static model controls", () => {
     h.capabilities.mockResolvedValue({ ...supportedModels, modelProfile: "future-profile" });
     await mount();
     await screen.findByText("3D uploads are unavailable.");
-    expect(screen.getByLabelText(/^Choose file/)).not.toHaveAttribute("accept", expect.stringContaining("model/gltf-binary"));
+    expect(screen.getByLabelText(/^Choose file/)).not.toHaveAttribute(
+      "accept",
+      expect.stringContaining("model/gltf-binary"),
+    );
     chooseModel(modelFile());
     expect(await screen.findByRole("alert")).toHaveTextContent("Unsupported format");
     expect(h.create).not.toHaveBeenCalled();
@@ -530,9 +537,11 @@ describe("Media Library verified static model controls", () => {
     await screen.findByText("3D uploads are unavailable.");
     chooseFile();
     expect(await screen.findByDisplayValue("Recovered artwork")).toBeInTheDocument();
-    expect(h.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ mime: "image/png" }),
-    }));
+    expect(h.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ mime: "image/png" }),
+      }),
+    );
   });
 
   it("does not hold image operations behind a pending model capability read", async () => {
@@ -556,9 +565,14 @@ describe("Media Library verified static model controls", () => {
         return new Promise(() => undefined);
       });
       render(page());
-      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
       expect(h.capabilities).toHaveBeenCalledTimes(1);
-      await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
       expect(signal?.aborted).toBe(true);
       expect(screen.getByText("3D uploads are unavailable.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Apply filters" })).toBeEnabled();
@@ -571,16 +585,21 @@ describe("Media Library verified static model controls", () => {
     "verifies real geometry and normalizes the signed file MIME from %s",
     async (type) => {
       await modelMount();
-      expect(screen.getByLabelText(/^Choose file/)).toHaveAttribute("accept", expect.stringContaining(".glb"));
+      expect(screen.getByLabelText(/^Choose file/)).toHaveAttribute(
+        "accept",
+        expect.stringContaining(".glb"),
+      );
       chooseModel(modelFile(type));
       await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
-      expect(h.create).toHaveBeenCalledWith(expect.objectContaining({
-        data: expect.objectContaining({
-          mime: "model/gltf-binary",
-          bytes: modelBytes().byteLength,
-          name: "fixture.glb",
+      expect(h.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            mime: "model/gltf-binary",
+            bytes: modelBytes().byteLength,
+            name: "fixture.glb",
+          }),
         }),
-      }));
+      );
       await waitFor(() => expect(xhrs).toHaveLength(1));
       const uploaded = (xhrs[0].body as FormData).get("") as File;
       expect(uploaded.type).toBe("model/gltf-binary");
@@ -612,7 +631,9 @@ describe("Media Library verified static model controls", () => {
   it("never enables model controls or model uploads in an image-only picker", async () => {
     h.capabilities.mockResolvedValue(supportedModels);
     render(<MediaLibrary imagesOnly onSelect={h.select} />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Apply filters" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Apply filters" })).toBeEnabled(),
+    );
     expect(h.capabilities).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Check 3D upload support" })).toBeNull();
     chooseModel(modelFile());
@@ -628,7 +649,10 @@ describe("Media Library verified static model controls", () => {
     Object.defineProperty(file, "arrayBuffer", { value: read });
     chooseModel(file);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    act(() => { emit(actorB, 1); emit(actorA, 2); });
+    act(() => {
+      emit(actorB, 1);
+      emit(actorA, 2);
+    });
     view.rerender(page());
     await act(async () => pending.resolve(Uint8Array.from(modelBytes()).buffer));
     expect(h.create).not.toHaveBeenCalled();
@@ -640,14 +664,20 @@ describe("Media Library verified static model controls", () => {
     const middleware = deferred<void>();
     h.capabilities.mockImplementationOnce(async (options: { fetch?: typeof fetch }) => {
       await middleware.promise;
-      await (options.fetch ?? globalThis.fetch)("https://app.example.test/_serverFn/media-capability", {
-        headers: { Authorization: "Bearer " + h.token },
-      });
+      await (options.fetch ?? globalThis.fetch)(
+        "https://app.example.test/_serverFn/media-capability",
+        {
+          headers: { Authorization: "Bearer " + h.token },
+        },
+      );
       return supportedModels;
     });
     const view = await mount();
     expect(h.capabilities).toHaveBeenCalledTimes(1);
-    act(() => { emit(actorB, 1); emit(actorA, 2); });
+    act(() => {
+      emit(actorB, 1);
+      emit(actorA, 2);
+    });
     view.rerender(page());
     await act(async () => middleware.resolve());
     expect(h.network).not.toHaveBeenCalled();
@@ -663,7 +693,10 @@ describe("Media Library verified static model controls", () => {
       mime: "model/gltf-binary",
       bytes: bytes.byteLength,
       path: "library/" + asset.sha256 + ".glb",
-      publicUrl: "https://storage.example.test/storage/v1/object/public/store-assets/library/" + asset.sha256 + ".glb",
+      publicUrl:
+        "https://storage.example.test/storage/v1/object/public/store-assets/library/" +
+        asset.sha256 +
+        ".glb",
       inspection: {
         profile: GLB_STATIC_PROFILE,
         mime: "model/gltf-binary",
@@ -679,8 +712,12 @@ describe("Media Library verified static model controls", () => {
     expect(screen.getByLabelText("Static model preview fixture")).toBeInTheDocument();
     expect(h.viewer).toHaveBeenLastCalledWith({
       asset: {
-        publicUrl: model.publicUrl, sha256: model.sha256, bytes: model.bytes,
-        inspection: model.inspection, name: model.name, alt: model.alt,
+        publicUrl: model.publicUrl,
+        sha256: model.sha256,
+        bytes: model.bytes,
+        inspection: model.inspection,
+        name: model.name,
+        alt: model.alt,
       },
       scopeKey: actorA + ":0:" + model.id,
     });

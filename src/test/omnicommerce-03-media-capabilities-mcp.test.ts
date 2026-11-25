@@ -9,13 +9,15 @@ import { GLB_STATIC_PROFILE } from "@/lib/store/media-glb";
 const h = vi.hoisted(() => ({ allowed: true, capabilities: vi.fn() }));
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (definition: unknown) => definition }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
-  requireAdmin: async () => h.allowed
-    ? { ok: true, userId: "verified-admin" }
-    : { ok: false, code: "forbidden", error: "Denied" },
+  requireAdmin: async () =>
+    h.allowed
+      ? { ok: true, userId: "verified-admin" }
+      : { ok: false, code: "forbidden", error: "Denied" },
   guardError: () => ({ isError: true, structuredContent: { error: { code: "forbidden" } } }),
   jsonResult: (payload: unknown, key: string) => ({ structuredContent: { [key]: payload } }),
   errorResult: (message: string, code: string) => ({
-    isError: true, structuredContent: { error: { message, code } },
+    isError: true,
+    structuredContent: { error: { message, code } },
   }),
 }));
 vi.mock("@/lib/store/media-library.server", () => ({
@@ -23,14 +25,18 @@ vi.mock("@/lib/store/media-library.server", () => ({
 }));
 type Result = { isError?: boolean; structuredContent: Record<string, unknown> };
 const call = (input: unknown = {}) =>
-  (getMediaUploadCapabilitiesTool as unknown as {
-    handler: (input: unknown, context: object) => Promise<Result>;
-  }).handler(input, {});
+  (
+    getMediaUploadCapabilitiesTool as unknown as {
+      handler: (input: unknown, context: object) => Promise<Result>;
+    }
+  ).handler(input, {});
 beforeEach(() => {
   h.allowed = true;
   h.capabilities.mockReset();
   h.capabilities.mockResolvedValue({
-    modelsAvailable: false, modelProfile: null, documentsAvailable: false,
+    modelsAvailable: false,
+    modelProfile: null,
+    documentsAvailable: false,
   });
 });
 
@@ -58,7 +64,9 @@ describe("media upload capability MCP adapter", () => {
 
   it("returns only the exact supported static model profile when the authority enables it", async () => {
     const capabilities = {
-      modelsAvailable: true, modelProfile: GLB_STATIC_PROFILE, documentsAvailable: false,
+      modelsAvailable: true,
+      modelProfile: GLB_STATIC_PROFILE,
+      documentsAvailable: false,
     };
     h.capabilities.mockResolvedValue(capabilities);
     expect(await call()).toEqual({ structuredContent: { capabilities } });
@@ -70,7 +78,12 @@ describe("media upload capability MCP adapter", () => {
     { modelsAvailable: false, modelProfile: GLB_STATIC_PROFILE, documentsAvailable: false },
     { modelsAvailable: true, modelProfile: "future-unknown-profile", documentsAvailable: false },
     { modelsAvailable: true, modelProfile: GLB_STATIC_PROFILE, documentsAvailable: true },
-    { modelsAvailable: true, modelProfile: GLB_STATIC_PROFILE, documentsAvailable: false, privateConfig: "PRIVATE_FIXTURE" },
+    {
+      modelsAvailable: true,
+      modelProfile: GLB_STATIC_PROFILE,
+      documentsAvailable: false,
+      privateConfig: "PRIVATE_FIXTURE",
+    },
   ])("refuses malformed or unimplemented capability output %#", async (capabilities) => {
     h.capabilities.mockResolvedValue(capabilities);
     const result = await call();
@@ -88,15 +101,21 @@ describe("media upload capability MCP adapter", () => {
   });
 
   it("exports one read-only admin policy without changing existing mutation policies", () => {
-    const entries = mediaLibraryDomainModule.tools.filter((entry) =>
-      entry.tool === getMediaUploadCapabilitiesTool);
+    const entries = mediaLibraryDomainModule.tools.filter(
+      (entry) => entry.tool === getMediaUploadCapabilitiesTool,
+    );
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
-      audience: ["admin", "super_admin"], enforcement: "handler",
-      risk: "read", confirmation: "none", idempotency: "read_only", ownerLane: "agent3",
+      audience: ["admin", "super_admin"],
+      enforcement: "handler",
+      risk: "read",
+      confirmation: "none",
+      idempotency: "read_only",
+      ownerLane: "agent3",
     });
     const tool = getMediaUploadCapabilitiesTool as unknown as {
-      name: string; annotations: { readOnlyHint: boolean };
+      name: string;
+      annotations: { readOnlyHint: boolean };
     };
     expect(tool.name).toBe("store_media_upload_capabilities");
     expect(tool.annotations.readOnlyHint).toBe(true);
