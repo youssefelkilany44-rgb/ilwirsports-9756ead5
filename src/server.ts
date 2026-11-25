@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { randomUUID } from "node:crypto";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -234,7 +235,11 @@ export default {
     const waitUntil = typeof runtimeContext?.waitUntil === "function"
       ? runtimeContext.waitUntil.bind(runtimeContext)
       : undefined;
-    return runWithRequestContext(waitUntil, () => handleRequest(request, env, ctx));
+    // A server-owned UUID is never derived from caller headers, actor or RPC ID.
+    const diagnosticId = randomUUID();
+    return runWithRequestContext(waitUntil, () => handleRequest(request, env, ctx), {
+      diagnosticId,
+    });
   },
 };
 
