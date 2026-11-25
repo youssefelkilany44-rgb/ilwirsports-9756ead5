@@ -1,0 +1,29 @@
+{
+  "parent_sha": "a81b5a0752894310ba9eb6ecd92fce067518f23b",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04",
+  "process_id": 38096,
+  "test_started_myt": "2026-11-25T09:35:04+08:00",
+  "exit_code": 0,
+  "tests": 40,
+  "passed": 40,
+  "suites": 3,
+  "files": [
+    {
+      "path": "src/test/038-push-campaign-approval.test.ts",
+      "passed": 28
+    },
+    {
+      "path": "src/test/038-push-approval-review.test.tsx",
+      "passed": 9
+    },
+    {
+      "path": "src/test/038-campaign-center-approval.test.tsx",
+      "passed": 3
+    }
+  ],
+  "post_test_changes": "Only repository ESLint formatter whitespace correction in rendered-dialog test; no behavior change",
+  "node_options": "--max-old-space-size=512",
+  "provider_calls": "none; actual handlers/components with fixture services",
+  "full_repository_guard": "not run; exclusive lease pending",
+  "independent_review": "pending exact committed delta"
+}
