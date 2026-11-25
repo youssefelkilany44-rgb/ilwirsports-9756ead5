@@ -82,9 +82,9 @@ export function StaffPulsePanel() {
     // six tables every time the staff member scrolls back to the top.
     staleTime: 60_000,
     gcTime: 300_000,
-    refetchInterval: 120_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 
@@ -104,7 +104,7 @@ export function StaffPulsePanel() {
             {t("staff.pulse.title")}
           </h2>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-            {t("staff.pulse.summary")}
+            {t("staff.pulse.summary")} Auto-updates every minute while this panel is open.
           </p>
         </div>
         <Button

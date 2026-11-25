@@ -21,7 +21,7 @@ describe("Proposed staff auth evidence aggregate", () => {
         ('phone', now(), 'excluded@example.invalid');
     `);
     await db.exec(
-      readFileSync("docs/agentic/staff-auth-method-signin-summary.proposed.sql", "utf8"),
+      readFileSync("supabase/migrations/20261126065000_staff_auth_method_signin_summary.sql", "utf8"),
     );
   }, 30000);
   afterAll(async () => {

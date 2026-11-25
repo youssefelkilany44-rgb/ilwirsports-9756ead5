@@ -1,7 +1,9 @@
--- Proposed isolated production migration; NOT applied.
+-- Isolated forward-only staff diagnostic aggregate.
 -- No client role receives execution or access to auth.identities.
--- Agent 5 must reserve its migration version and confirm hosted role ownership.
+-- Apply only with a target database preflight; no auth gate or provider setting changes.
 BEGIN;
+SET LOCAL lock_timeout = '8s';
+SET LOCAL statement_timeout = '30s';
 CREATE OR REPLACE FUNCTION public.staff_auth_method_signin_summary()
 RETURNS TABLE (provider text, recent_identities bigint, last_sign_in_at timestamptz)
 LANGUAGE sql
