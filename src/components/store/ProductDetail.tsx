@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { authoredProductBenefits, authoredProductPillars, purchaseJourney } from "@/lib/store/merchandising-presentation";
+import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, purchaseJourney } from "@/lib/store/merchandising-presentation";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
@@ -1335,7 +1335,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (typeof digitalAsset?.bytes === "number" && digitalAsset.bytes > 0
       ? `${Math.max(1, Math.round(digitalAsset.bytes / 1024))} KB`
       : null);
-  const effectiveBenefits = authoredProductBenefits(meta).map((label) => ({ icon: iconFor(label), label }));
+  const effectiveBenefits = factualProductBenefits({ ...product, product_kind: kind, metadata: meta }).map((label) => ({ icon: iconFor(label), label }));
   const productPillars = authoredProductPillars((product as { pillars?: unknown }).pillars);
   const visiblePillars = DEFAULT_PILLARS.filter((p) => !!productPillars[p.key]);
   const journeySteps = purchaseJourney({ ...product, product_kind: kind, billing_model: isFreeLine ? "free" : product.billing_model }, product.requires_package === true);
@@ -2059,7 +2059,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
               )}
 
-              {mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
+              {!isFreeLine && mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
@@ -2071,16 +2071,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             </EarlyAccessGate>
 
             {/* === CH1: trust cluster near the buy CTA (desktop) === */}
-            <TrustCluster />
+            {(kind === "physical" || kind == null) && !isFreeLine && <TrustCluster />}
 
             {/* Shipping estimate line (display only, i18n). Digital lines are
                 delivered by download, so they never show a shipping row. */}
-            {!isDigitalDownload && (
+            {(kind === "physical" || kind == null) && (
               <ShippingEstimate metadata={(product as any)?.metadata} />
             )}
 
             {/* T082 — delivery & returns truth (settings-driven, honest fallback). */}
-            <TrustRow variant="pdp" />
+            {(kind === "physical" || kind == null) && <TrustRow variant="pdp" />}
 
             {/* Spec 028 T108 — PDP payment chips per product */}
             <ProductPaymentChips
@@ -2257,7 +2257,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
           {productCopy.summary && (
             <div className="mt-5 max-w-2xl space-y-3 text-sm leading-7 text-pearl/85">
-              {productCopy.summary.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+              {readableProductParagraphs(productCopy.summary).map((paragraph, index) => <p key={index} className="break-words">{paragraph}</p>)}
             </div>
           )}
 
@@ -2788,7 +2788,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {SAME_PRINT_NOTICE}
           </p>
         )}
-        {mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
+        {!isFreeLine && mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}

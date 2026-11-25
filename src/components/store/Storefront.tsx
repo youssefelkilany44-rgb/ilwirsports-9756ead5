@@ -294,12 +294,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const themeSections = useMemo(() => sections
     .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
     .slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)), [sections]);
-  const hasAuthoredHero = themeSections.some((s) => s.kind === "hero" || s.kind === "hero_banner");
+  const releasedHeroProduct = (s:StorefrontSection) => products.find(p => p.id === s.featured_product_id && !isPowerUp(p));
+  const hasAuthoredHero = themeSections.some((s) => (s.kind === "hero" || s.kind === "hero_banner") && (!s.featured_product_id || !!releasedHeroProduct(s)));
 
   const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
   const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
   const heroCandidates = jerseys.length > 0 ? jerseys : eligibleHeroProducts;
-  const heroProduct = heroCandidates.find(p => themeSections.some(s => (s.kind === "hero" || s.kind === "hero_banner") && s.cta_href === "/product/" + p.slug)) ?? heroCandidates[0];
+  const heroProduct = heroCandidates.find(p => p.slug === "ilwir-obsidian-energy") ?? heroCandidates[0];
   const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
@@ -434,7 +435,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       {!filtering && themeSections.map((section) => (
         <Reveal key={section.id} reduced={reduced}>
           {section.kind === "hero" || section.kind === "hero_banner" ? (
-            <HeroBanner section={section} fallback={undefined} source={source} reduced={reduced}
+            section.featured_product_id ? (releasedHeroProduct(section) ? <HeroBanner section={null} fallback={releasedHeroProduct(section)} source={source} reduced={reduced} /> : null) : <HeroBanner section={section} fallback={undefined} source={source} reduced={reduced}
               linkedProduct={products.find((product) => section.cta_href === "/product/" + product.slug)} />
           ) : section.kind === "countdown" ? (
             <CountdownSection s={section} />
@@ -663,11 +664,17 @@ function SectionHeader({
   );
 }
 
+/** Storage render failures must not strand a correctly uploaded master. */
+function restoreOriginalArtwork(img: HTMLImageElement, original: string) {
+  if (!original || img.getAttribute("src") === original && !img.srcset) return;
+  img.removeAttribute("srcset");
+  img.src = original;
+}
+
 function HeroBanner({
   section,
   fallback,
   source,
-  reduced,
   linkedProduct,
 }: {
   section: StorefrontSection | null;
@@ -678,8 +685,9 @@ function HeroBanner({
 }) {
   const { t } = useI18n();
   const image = section?.image_url || section?.mobile_image_url || (fallback ? pickImage(fallback) : "");
+  const heroIsDigital = fallback?.product_kind === "digital_download";
   const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
-  const sub = section ? (section.sub ?? "") : fallback ? "Explore the product details and available options." : "";
+  const sub = section ? (section.sub ?? "") : (fallback ? "Explore the product details and available options." : "");
   const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
   const ctaSlug = linkedProduct?.slug ?? fallback?.slug;
   const authoredHref = section?.cta_href && !section.cta_href.startsWith("/product/")
@@ -688,54 +696,21 @@ function HeroBanner({
   if (!image && !fallback && !section?.headline) return null;
 
   return (
-    <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
-      <div className="relative flex min-h-72 w-full flex-col justify-between gap-8 sm:min-h-96">
+    <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-onyx shadow-gold-soft sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+      <div className="relative min-w-0 w-full overflow-hidden bg-onyx">
         {image ? (
-          reduced ? (
-            <div className="absolute inset-0">
-              <picture>
-                {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
-                <SmartImage
-                  src={image || section?.mobile_image_url}
-                  alt={headline}
-                  width={1080}
-                  sizes="100vw"
-                  loading="eager"
-                  fetchPriority="high"
-                  surface="store-hero"
-                  className={section ? "h-full w-full object-cover" : "h-full w-full object-contain"}
-                />
-              </picture>
-            </div>
-          ) : (
-            <motion.div
-              className="absolute inset-0"
-              initial={{ scale: 1.08, opacity: 0.85 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 12, ease: "linear", repeat: 0, repeatType: "reverse" }}
-            >
-              <picture>
-                {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
-                <SmartImage
-                  src={image || section?.mobile_image_url}
-                  alt={headline}
-                  width={1080}
-                  sizes="100vw"
-                  loading="eager"
-                  fetchPriority="high"
-                  surface="store-hero"
-                  className={section ? "h-full w-full object-cover" : "h-full w-full object-contain"}
-                />
-              </picture>
-            </motion.div>
-          )
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-graphite via-onyx to-card" />
-        )}
-
-
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-onyx via-onyx/40 to-transparent" aria-hidden="true" />
-        <div className="relative flex flex-wrap items-center gap-2 px-5 pt-5">
+          <picture className="block w-full">
+            {section?.mobile_image_url && <source media="(max-width: 639px)" srcSet={section.mobile_image_url} />}
+            <SmartImage src={image} alt={headline} width={1080}
+              height={heroIsDigital ? 1350 : 1080} resizeMode="contain" quality={86}
+              sizes="(min-width: 640px) 50vw, 100vw" loading="eager" fetchPriority="high" surface="store-hero"
+              className="block h-auto max-h-[560px] w-full object-contain"
+              style={{backgroundColor:"transparent"}} onError={e=>restoreOriginalArtwork(e.currentTarget,image)} />
+          </picture>
+        ) : <div className="aspect-square w-full bg-gradient-to-br from-onyx to-card" />}
+      </div>
+      <div className={`relative min-w-0 p-5 sm:p-6 break-words ${section?.alignment === "center" ? "text-center" : section?.alignment === "right" ? "text-right" : "text-left"}`}>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
             <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
           </span>
@@ -744,7 +719,6 @@ function HeroBanner({
           </span>
         </div>
 
-        <div className={`relative min-w-0 p-6 break-words ${section?.alignment === "center" ? "text-center" : section?.alignment === "right" ? "text-right" : "text-left"}`}>
           <h2 className="font-display text-3xl font-bold leading-tight text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-4xl">
             {headline}
           </h2>
@@ -764,14 +738,12 @@ function HeroBanner({
               </a>
             ) : null}
             {fallback && (
-              <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
-                {(fallback.currency || "MYR").toUpperCase()}{" "}
-                {(fallback.price_cents / 100).toFixed(2)}
-              </span>
+              <div className="rounded-xl border border-border bg-card/60 px-4 py-2">
+                <MemberPrice priceCents={fallback.price_cents} currency={fallback.currency ?? "MYR"} compact freeLabel={fallback.billing_model === "free" ? t("store.price.free") : undefined} />
+              </div>
             )}
           </div>
         </div>
-      </div>
     </section>
   );
 }
@@ -973,7 +945,7 @@ function StorefrontSkeleton() {
       aria-label={t("store.loadingProducts")}
       className="mt-3 px-5 motion-reduce:animate-none"
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
@@ -1021,15 +993,15 @@ export function StorefrontProductCard({
   p,
   source,
   mode,
-  searchResult=false,
+  searchResult = false,
 }: {
   p: StorefrontProduct;
   source: StorefrontSource;
   mode: StorefrontMode;
-  searchResult?:boolean;
+  searchResult?: boolean;
 }) {
   const media = resolveProductMedia(p);
-  const cardThumb = searchResult?media.search:media.grid;
+  const cardThumb = searchResult ? media.search : media.grid;
   const img = media.primary ?? media.poster ?? "";
   const meta = p.metadata ?? {};
   // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
@@ -1037,6 +1009,9 @@ export function StorefrontProductCard({
   // read off the row directly. Never a badge and never a price.
   const cardKind = (p as { product_kind?: string | null }).product_kind ?? null;
   const kindLabel = kindDisplayLabel(cardKind);
+  const nonParcelDirect = cardKind === "digital_download" || cardKind === "external_link";
+  const needsProductPage = nonParcelDirect || p.customer_input_schema != null;
+  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" && p.price_cents === 0 ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1060,9 +1035,9 @@ export function StorefrontProductCard({
   const legacyLimited = isLimited && enabledBadges.limited !== false;
   const primary: ProductBadge | null = topBadge(visible) ?? (legacyLimited ? "limited" : null);
   const compareAt = p.compare_at_price_cents ?? null;
-  const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
+  const hasSale = p.price_cents > 0 && typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
-    !media.explicitGrid && !(searchResult&&media.search!==media.grid) && p.primary_media === "video" && media.video
+    !media.explicitGrid && !(searchResult && media.search !== media.grid) && p.primary_media === "video" && media.video
       ? { src: media.video, poster: media.poster }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
@@ -1084,11 +1059,11 @@ export function StorefrontProductCard({
   };
 
   return (
-    <div className="group relative h-full overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-colors duration-150 hover:border-gold/40 focus-within:border-gold/60 motion-reduce:transition-none">
+    <div className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-colors duration-150 hover:border-gold/40 focus-within:border-gold/60 motion-reduce:transition-none">
       <ProductLink
         source={source}
         slug={p.slug}
-        className="block"
+        className="flex min-w-0 flex-1 flex-col"
         onNavigate={() =>
           trackSelectItem({
             item_id: p.id,
@@ -1098,7 +1073,7 @@ export function StorefrontProductCard({
           })
         }
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
+        <div data-testid="store-card-artwork" className="relative aspect-[4/5] w-full overflow-hidden bg-onyx">
         {videoCover ? (
           <StorefrontVideoCover
             src={videoCover.src}
@@ -1111,17 +1086,21 @@ export function StorefrontProductCard({
             <SmartImage
               src={cardThumb}
               alt={p.title}
-              width={320}
+              width={640}
+              height={800}
+              resizeMode="contain"
+              quality={86}
               sizes="(max-width: 640px) 50vw, 320px"
               surface="store-grid"
               className="h-full w-full object-contain"
+              style={{ backgroundColor: "transparent" }}
+              onError={(e) => restoreOriginalArtwork(e.currentTarget, cardThumb)}
             />
           </>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
-        {media.hover&&media.hover!==cardThumb&&<img aria-hidden="true" alt="" src={media.hover} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full bg-graphite object-contain opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"/>}
-        <div className="absolute inset-0 bg-gradient-to-t from-onyx/70 via-transparent to-transparent" />
+        {media.hover && media.hover !== cardThumb && <img aria-hidden="true" alt="" src={media.hover} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full bg-onyx object-contain opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none" />}
         {primary && (
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
@@ -1139,25 +1118,25 @@ export function StorefrontProductCard({
         )}
         </div>
 
-        <div className="flex min-h-[118px] items-start justify-between gap-2 p-3 pe-14">
+        <div className="flex min-h-[142px] flex-1 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="min-w-0">
-          <p className="line-clamp-2 min-h-[2.5rem] font-display text-[13px] leading-5 font-semibold text-pearl">{p.title}</p>
+          <p className="line-clamp-4 min-h-[5rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl" title={p.title}>{p.title}</p>
           {kindLabel && (
             <p
               data-testid="store-card-kind"
               data-kind={cardKind}
-              className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80"
+              className="mt-1 break-words text-[11px] font-medium leading-4 text-mist"
             >
               {kindLabel}
             </p>
           )}
-          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
+          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined} />
           {hasSale && (
             <p className="mt-0.5 text-[10px] text-mist line-through">
               {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
             </p>
           )}
-          {purchasableVariants.length === 0 && (
+          {!nonParcelDirect && purchasableVariants.length === 0 && (
             <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
               {t("store.quickAdd.soldOut")}
             </p>
@@ -1168,8 +1147,9 @@ export function StorefrontProductCard({
       <div className="absolute end-2 top-2 z-10">
         <WishlistButton productId={p.id} variant="overlay" />
       </div>
-      {purchasableVariants.length === 0 ? (
-        <div className="absolute bottom-3 end-3 z-10">
+      <div className="flex min-h-[56px] items-center justify-end gap-2 border-t border-border/60 px-3 py-2">
+      {!nonParcelDirect && purchasableVariants.length === 0 ? (
+        <div>
           <WishlistButton productId={p.id} variant="inline" notify />
         </div>
       ) : (
@@ -1177,11 +1157,15 @@ export function StorefrontProductCard({
           ref={triggerRef}
           type="button"
           disabled={isPending}
-          aria-label={p.customer_input_schema != null ? `Configure ${p.title}` : t("store.quickAdd.add")}
+          aria-label={needsProductPage ? cardActionLabel + ": " + p.title : t("store.quickAdd.add")}
           aria-busy={isPending}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (needsProductPage) {
+              navigate({ to: (source === "preview" ? "/admin/store/preview/product/$slug" : "/product/$slug") as any, params: { slug: p.slug } } as never);
+              return;
+            }
             const rect = event.currentTarget.getBoundingClientRect();
             // Quick-add always drops the default (first available) variant
             // straight into the cart — no chooser on the grid. Shoppers who
@@ -1190,7 +1174,7 @@ export function StorefrontProductCard({
               void selectVariant(purchasableVariants[0], rect);
             }
           }}
-          className="absolute bottom-3 end-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-2 text-xs font-semibold text-onyx transition-colors focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1199,8 +1183,10 @@ export function StorefrontProductCard({
               ? <PencilLine className="h-4 w-4" />
               : <Plus className="h-4 w-4 stroke-[2.5]" />
           )}
+          <span>{cardActionLabel}</span>
         </button>
       )}
+      </div>
     </div>
   );
 }
@@ -1264,11 +1250,11 @@ function StorefrontVideoCover({
   // an early return placed above a hook changes the hook count between renders
   // and throws React #300 ("rendered fewer hooks than expected").
   if (failed && stillImg) {
-    return <img src={stillImg} alt={alt} className="h-full w-full object-cover" />;
+    return <img src={stillImg} alt={alt} className="h-full w-full object-contain" />;
   }
   if (reduced || !src) {
     return poster ? (
-      <img src={poster} alt={alt} className="h-full w-full object-cover" />
+      <img src={poster} alt={alt} className="h-full w-full object-contain" />
     ) : (
       <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
     );
@@ -1298,7 +1284,7 @@ function StorefrontVideoCover({
         preload="metadata"
         aria-label={alt}
         onError={() => setFailed(true)}
-        className="relative h-full w-full object-cover"
+        className="relative h-full w-full object-contain"
       />
     </div>
   );

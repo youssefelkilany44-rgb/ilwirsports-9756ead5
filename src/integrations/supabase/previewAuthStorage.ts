@@ -117,6 +117,11 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
+        // A newer login/logout wins even when A-B-A occurs during retry delay.
+        if (revision(key) !== startedAt || readLocal(key) !== local) {
+          firstGet = false;
+          return readLocal(key) ?? null;
+        }
         res = await request('lovable-preview-auth:get', key, local ?? undefined);
       }
       firstGet = false;

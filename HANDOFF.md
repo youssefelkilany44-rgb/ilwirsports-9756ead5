@@ -8451,3 +8451,16 @@ Corrected reviewed P2: copying to another template retains its mandatory native 
 - Root's independent review of `6d7b557d1ef0351985934dbbad82182a8e6b5578` found two P2s before integration. This separate follow-up starts related reads as soon as the public product row exists, uses the existing `withDeadline` utility with a 750ms optional budget, and waits for its safe empty fallback only at the final response. Native product/variant/review/badge work proceeds concurrently. The deadline bounds response waiting; it does not claim upstream query cancellation.
 - Guest slot lookup now includes cart, primary and digital_cover plus actual selected variant IDs, with an 81-row cap (20 products x 3 global slots + 20 selected variants + one overflow). This supersedes the earlier 41-row note. Explicit primary art works without a legacy gallery; digital-cover art is a final safe fallback only for digital products. No shared authoritative resolver, quote or money rules changed.
 - Evidence: focused review batch 6 suites 29/29 pass, PID15000 exit0. Added two native getProduct deadline/concurrency tests and two primary/digital-cover regressions; strengthened current-PDP exclusion fixture. Total distinct package coverage is now 41 tests including the prior unchanged 8 draft/artwork route and 4 payment-resume checks. Changed/new files lint0 except the unchanged 44-error store.functions baseline, zero introduced diagnostics; whitespace clean. Last edit only formatted the new deadline span. No full TSC/build, SQL, push or deployment.
+
+### 2026-11-25 Spec037 A64-A70
+Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted storage renditions, adaptive featured/gallery frames, free-price display, QR policy, MCP media guidance. Fixed stale receipt mock and narrow skeleton. No migrations or payment changes. Release gate and deployment receipts remain separate.
+
+2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
+
+## 2026-11-25 MYT — Agent05 Release C: deployed MCP role guards
+
+- Adapted Agent01 `4fd652c3` admin/staff authorization correction onto current main `33922fc010cede2afc16c47b83fe684357e04dbe`; new modular principal is not in this release because its transport dependencies are not on main.
+- Explicit boolean role evidence, verified actor/token requirement and sanitized backend failures. Existing role sets and preview-auth guards retained; no SQL or registry change.
+- Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
+- NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
+- Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.

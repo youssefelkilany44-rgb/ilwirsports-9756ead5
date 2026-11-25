@@ -41,6 +41,12 @@ describe("preferStaticWebp", () => {
     expect(preferStaticWebp("/store/x/a.jpg")).toBe("/store/x/a.jpg");
   });
 
+  it("requests both artwork dimensions at every DPR rather than width alone", () => {
+    const props = imgProps("https://x.supabase.co/storage/v1/object/public/store/a.webp", { width: 640, height: 800, resize: "contain" });
+    expect(props.src).toContain("width=640&height=800");
+    expect(props.srcSet).toContain("width=1280&height=1600");
+    expect(props.srcSet).toContain("resize=contain");
+  });
   it("imgProps emits the webp src for a static /store PNG", () => {
     expect(imgProps("/store/ilwir-home-kit/signal-jersey.png").src).toBe(
       "/store/ilwir-home-kit/signal-jersey.webp",
