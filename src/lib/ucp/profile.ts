@@ -45,5 +45,6 @@ export function getIlwirUcpProfile() {
     },
     implementation_status: "experimental_unverified_ucp_schema_conformance",
     shopper_guidance_url: SITE + "/ucp-skill.txt",
+    shopper_skill_url: SITE + "/skill.md",
   };
 }

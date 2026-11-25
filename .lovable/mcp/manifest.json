@@ -2128,6 +2128,279 @@
         }
       },
       {
+        "name": "store_get_release_status",
+        "title": "Read the executing store release metadata",
+        "description": "Staff-only read-only source diagnostic. Reads the current handler's bundled build metadata and compares optional exact commit/source-digest pins. A match is only a comparison with reported metadata. GitHub main, Lovable import, completed deployment, migrations, backups and browser acceptance remain separate unverified evidence. Does not fetch a cached public version file or change any release.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "expected_commit_sha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "expected_source_digest": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "checked_at_utc": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence_scope": {
+                  "type": "string",
+                  "const": "build_metadata_from_executing_handler"
+                },
+                "commit": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "reported",
+                        "unavailable"
+                      ]
+                    },
+                    "sha": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 40,
+                          "maxLength": 40,
+                          "pattern": "^[a-f0-9]{40}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "git",
+                        "env",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "sha",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "source_snapshot": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "reported"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64,
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "files": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "unavailable"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "null"
+                        },
+                        "files": {
+                          "type": "null"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_emitted",
+                            "incomplete_or_invalid"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "comparison": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "const": "caller_supplied_pins_against_reported_metadata"
+                    },
+                    "commit_sha": {
+                      "type": "string",
+                      "enum": [
+                        "not_requested",
+                        "match",
+                        "mismatch",
+                        "unavailable"
+                      ]
+                    },
+                    "source_digest": {
+                      "$ref": "#/properties/result/properties/comparison/properties/commit_sha"
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "commit_sha",
+                    "source_digest"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence_limits": {
+                  "type": "object",
+                  "properties": {
+                    "metadata_freshness": {
+                      "type": "string",
+                      "const": "not_independently_verified"
+                    },
+                    "built_asset_contents": {
+                      "type": "string",
+                      "const": "not_verified"
+                    },
+                    "remote_main": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "lovable_import": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "deployment": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "database_migrations": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "backup_recovery": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "browser_acceptance": {
+                      "type": "string",
+                      "const": "not_checked"
+                    }
+                  },
+                  "required": [
+                    "metadata_freshness",
+                    "built_asset_contents",
+                    "remote_main",
+                    "lovable_import",
+                    "deployment",
+                    "database_migrations",
+                    "backup_recovery",
+                    "browser_acceptance"
+                  ],
+                  "additionalProperties": false
+                },
+                "next_checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "checked_at_utc",
+                "evidence_scope",
+                "commit",
+                "source_snapshot",
+                "comparison",
+                "evidence_limits",
+                "next_checks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_manage_kit_prices",
         "title": "Store: preview and atomically update three ILWIR kit prices",
         "description": "Staff only (admin/super_admin/store_manager). Update Signal Jersey, Match Kit and Complete Player System base prices in MYR cents consistently across product, all 3 package rows and all 30 existing size variants. First call previews existing/target prices and returns diff_hash; confirm=true with the same input and hash applies ONE atomic server-side transaction with audit and idempotency. Does not alter stock, size, SKU, order history, member discounts, product media or shipping. Never invent requested prices. If blocked, report the error code instead of using arbitrary SQL.",
@@ -5431,7 +5704,7 @@
       {
         "name": "list_product_audit_events",
         "title": "List product audit events",
-        "description": "List audit trail events (draft_restored, product_published, product_content_publish) for a given product id, newest first, with actor and timestamp. Admin only.",
+        "description": "Admin only. Read selected persisted product audit receipts with safe details, newest first. Bounded keyset pagination; not a complete mutation ledger or proof of publication.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5449,6 +5722,11 @@
               "minimum": 1,
               "maximum": 500,
               "default": 100
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
             }
           },
           "required": [
@@ -5457,12 +5735,176 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "events": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/properties/events/properties/product_id"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "actor": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/events/properties/product_id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "draft_restored",
+                          "product_published",
+                          "store.product_publish",
+                          "store.product_content_publish",
+                          "draft_edit_fields",
+                          "save_product_draft",
+                          "draft.product_imported_from_url",
+                          "draft.product_media_attached",
+                          "mcp.store_update_live_product"
+                        ]
+                      },
+                      "entity": {
+                        "type": "string",
+                        "enum": [
+                          "product",
+                          "products"
+                        ]
+                      },
+                      "entity_id": {
+                        "$ref": "#/properties/events/properties/product_id"
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "draft_id": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "new_draft_id": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "restored_from": {
+                                "$ref": "#/properties/events/properties/product_id"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "scheduled",
+                                  "published",
+                                  "archived"
+                                ]
+                              },
+                              "is_active": {
+                                "type": "boolean"
+                              },
+                              "catalog_visible": {
+                                "type": "boolean"
+                              },
+                              "price_cents": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "row_count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "actor",
+                      "action",
+                      "entity",
+                      "entity_id",
+                      "after"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 500
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "effective_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 500
+                },
+                "source": {
+                  "type": "string",
+                  "const": "store_audit_log"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "events",
+                "count",
+                "has_more",
+                "next_before",
+                "effective_limit",
+                "source",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "events"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "export_product_audit_csv",
         "title": "Export product audit trail as CSV",
-        "description": "Export audit trail rows (restore + publish events) for a given product id and optional ISO date range as CSV text. Admin only.",
+        "description": "Admin only. Export selected persisted product audit receipts, safe details, and receipt IDs as CSV. One page capped at 500 rows; reuse date filters and next_before to continue. Not a complete mutation ledger.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5476,20 +5918,21 @@
               "format": "uuid"
             },
             "from": {
-              "type": "string",
-              "format": "date-time",
-              "description": "ISO 8601 lower bound (inclusive)."
+              "type": "string"
             },
             "to": {
-              "type": "string",
-              "format": "date-time",
-              "description": "ISO 8601 upper bound (inclusive)."
+              "$ref": "#/properties/from"
             },
             "limit": {
               "type": "integer",
               "minimum": 1,
               "maximum": 5000,
-              "default": 1000
+              "default": 500
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
             }
           },
           "required": [
@@ -5498,7 +5941,86 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "export": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "effective_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 500
+                },
+                "source": {
+                  "type": "string",
+                  "const": "store_audit_log"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/export/properties/from/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "csv": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "has_more",
+                "next_before",
+                "effective_limit",
+                "source",
+                "note",
+                "from",
+                "to",
+                "rows",
+                "csv"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "export"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_list_tables",
@@ -7814,7 +8336,7 @@
       {
         "name": "host_get_roster",
         "title": "Host: see who joined my session",
-        "description": "Host (or admin) only. Returns the roster of one session you host: each player's display name, handle and status (joined / attended / waitlist) plus counts. Never returns phone numbers or emails.",
+        "description": "Host (or admin) only. Returns one complete roster with display names, handles, joined / attended / waitlist status and counts. Supports up to 1,000 active or waitlisted players; unavailable if complete evidence cannot be verified. Never returns phone numbers, emails, or payment details.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7835,7 +8357,128 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "roster": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "host_plays": {
+                  "type": "boolean"
+                },
+                "host_on_roster": {
+                  "type": "boolean"
+                },
+                "host_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "The host is set to play but is not on the roster. Use host_seat_myself to take your spot."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "share_link": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 400
+                },
+                "capacity": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "joined_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 1000
+                },
+                "waitlist_count": {
+                  "$ref": "#/properties/roster/properties/joined_count"
+                },
+                "players": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "display_name": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "handle": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "joined",
+                          "attended",
+                          "waitlist"
+                        ]
+                      },
+                      "is_host": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "display_name",
+                      "handle",
+                      "status",
+                      "is_host"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 1000
+                }
+              },
+              "required": [
+                "session_id",
+                "title",
+                "host_plays",
+                "host_on_roster",
+                "host_note",
+                "share_link",
+                "capacity",
+                "joined_count",
+                "waitlist_count",
+                "players"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "roster"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "host_edit_session",
@@ -8201,7 +8844,114 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "share_links": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "null"
+                    },
+                    "session_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "join_url": {
+                      "type": "null"
+                    },
+                    "note": {
+                      "type": "string",
+                      "const": "This session has no public slug yet, so only the id-based link is available."
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "slug",
+                    "session_url",
+                    "join_url",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "$ref": "#/properties/share_links/anyOf/0/properties/session_id"
+                    },
+                    "slug": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([a-z0-9-]{1,178})[a-z0-9]$"
+                    },
+                    "visibility": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "public",
+                            "private",
+                            "club",
+                            "unlisted"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "session_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "join_url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "Private, club and unlisted sessions are shared with an invite code from the app, not a /join link."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "slug",
+                    "visibility",
+                    "session_url",
+                    "join_url",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "share_links"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_update_live_product",
@@ -10750,7 +11500,7 @@
       {
         "name": "store_list_orders",
         "title": "Store: list orders",
-        "description": "Staff only (admin/super_admin/store_manager). Default product orders only; explicit free claims, competition, league, membership and review categories retain financial history. Lists orders, newest first: id, date, status, total, item count, fulfilment/tracking and payment provider + status. Filter by order status, payment status, a since date, or q (order-id prefix or guest email). Emails/phones are masked and addresses are reduced to city + postcode. Real rows only.",
+        "description": "Staff only (admin/super_admin/store_manager). Shared admin order classification and filters, default product orders; explicit free-claim/competition/league/membership/review categories and live/sandbox/free/unknown environments. Newest first with a unique tie-breaker. Separate line_count and quantity_count; legacy item_count means quantity. Masked contact and reduced address. Use next_before with unchanged filters; expired, changed-query, changed-permission or changed-dataset continuations are refused. Latest recorded payment is not verified capture. Incomplete reads return an error, not zero.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -10820,8 +11570,7 @@
               ]
             },
             "since": {
-              "type": "string",
-              "format": "date-time"
+              "type": "string"
             },
             "q": {
               "type": "string",
@@ -10833,12 +11582,319 @@
               "minimum": 1,
               "maximum": 50,
               "default": 20
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 1024
             }
           },
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "orders": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "offset": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "status_counts": {
+                  "type": "object",
+                  "properties": {
+                    "all": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "pending": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "pending_review": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "paid": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "packed": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "shipped": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "delivered": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "cancelled": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "refunded": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "refund_requested": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "failed": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "abandoned": {
+                      "$ref": "#/properties/orders/properties/count"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "search_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "orders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "pending_review",
+                          "paid",
+                          "packed",
+                          "shipped",
+                          "delivered",
+                          "cancelled",
+                          "refunded",
+                          "refund_requested",
+                          "failed",
+                          "abandoned"
+                        ]
+                      },
+                      "total_cents": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "item_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Legacy summed quantity; equals quantity_count."
+                      },
+                      "line_count": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "quantity_count": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "order_family": {
+                        "type": "string",
+                        "enum": [
+                          "product_order",
+                          "free_claim",
+                          "flex_league",
+                          "team_league",
+                          "competition",
+                          "membership",
+                          "mixed",
+                          "review"
+                        ]
+                      },
+                      "classification_reason": {
+                        "type": "string"
+                      },
+                      "customer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "email": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "phone": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "member": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "email",
+                          "phone",
+                          "member"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "ship_to": {
+                        "type": "object",
+                        "properties": {
+                          "city": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "postcode": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "country": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          }
+                        },
+                        "required": [
+                          "city",
+                          "postcode",
+                          "country"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fulfilment": {
+                        "type": "object",
+                        "properties": {
+                          "carrier": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "tracking_number": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "tracking_url": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          }
+                        },
+                        "required": [
+                          "carrier",
+                          "tracking_number",
+                          "tracking_url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "payment": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider": {
+                                "type": "string",
+                                "enum": [
+                                  "stripe",
+                                  "hitpay",
+                                  "manual",
+                                  "duitnow",
+                                  "whatsapp"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "succeeded",
+                                  "failed",
+                                  "refunded",
+                                  "pending_review"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "provider",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "payment_mode": {
+                        "$ref": "#/properties/orders/properties/search_note"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "status",
+                      "total_cents",
+                      "currency",
+                      "item_count",
+                      "line_count",
+                      "quantity_count",
+                      "order_family",
+                      "classification_reason",
+                      "customer",
+                      "ship_to",
+                      "fulfilment",
+                      "payment",
+                      "payment_mode"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "scanned_orders": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "$ref": "#/properties/orders/properties/search_note"
+                },
+                "payment_basis": {
+                  "type": "string",
+                  "const": "latest_recorded_payment_not_verified_capture"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "count",
+                "total",
+                "offset",
+                "limit",
+                "status_counts",
+                "scope",
+                "search_note",
+                "orders",
+                "scanned_orders",
+                "has_more",
+                "next_before",
+                "payment_basis",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "orders"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_get_order",
@@ -10988,7 +12044,7 @@
       {
         "name": "store_sales_report",
         "title": "Store: sales report",
-        "description": "Staff only. Sales from PAID orders only (paid/packed/shipped/delivered; free claims and refunds excluded) between from and to (default last 30 days), grouped by day (Malaysia time) or by product, per currency. Says 'No paid orders in range.' when there are none — never estimates.",
+        "description": "Staff only. Atomic live merchandise capture ledger, net of confirmed full/partial refunds, grouped by MYT order creation day or pre-discount product line value. Separate currencies; free, sandbox and unverified money excluded. This is not bank settlement. Half-open date range; incomplete evidence returns an error without totals.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -11017,7 +12073,331 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "sales_report": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "statement_at": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "excluded_mixed_orders": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "excluded_entitlement_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unclassified_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unpaid_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "money_basis": {
+                      "type": "string",
+                      "const": "captured_payment_ledger_confirmed_refunds_not_bank_payout"
+                    },
+                    "period_basis": {
+                      "type": "string",
+                      "const": "order_created_at_half_open_cohort_current_ledger_snapshot"
+                    },
+                    "group_by": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "product"
+                      ]
+                    },
+                    "orders": {
+                      "type": "number",
+                      "const": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "not": {}
+                      },
+                      "maxItems": 0
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "statement_at",
+                    "excluded_mixed_orders",
+                    "excluded_entitlement_orders",
+                    "excluded_unclassified_orders",
+                    "excluded_unpaid_orders",
+                    "money_basis",
+                    "period_basis",
+                    "group_by",
+                    "orders",
+                    "message",
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "to": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "statement_at": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "excluded_mixed_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_entitlement_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unclassified_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unpaid_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "money_basis": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/money_basis"
+                    },
+                    "period_basis": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/period_basis"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "totals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "MYR",
+                              "SGD",
+                              "USD"
+                            ]
+                          },
+                          "orders": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "revenue_cents": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "captured_gross_cents": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "confirmed_refunds_cents": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "orders",
+                          "revenue_cents",
+                          "captured_gross_cents",
+                          "confirmed_refunds_cents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3
+                    },
+                    "group_by": {
+                      "type": "string",
+                      "const": "day"
+                    },
+                    "product_group_metric": {
+                      "type": "null"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "currency": {
+                            "$ref": "#/properties/sales_report/anyOf/1/properties/totals/items/properties/currency"
+                          },
+                          "orders": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "units": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "revenue_cents": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "currency",
+                          "orders",
+                          "units",
+                          "revenue_cents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "statement_at",
+                    "excluded_mixed_orders",
+                    "excluded_entitlement_orders",
+                    "excluded_unclassified_orders",
+                    "excluded_unpaid_orders",
+                    "money_basis",
+                    "period_basis",
+                    "basis",
+                    "truncated",
+                    "totals",
+                    "group_by",
+                    "product_group_metric",
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "to": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "statement_at": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/from"
+                    },
+                    "excluded_mixed_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_entitlement_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unclassified_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "excluded_unpaid_orders": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                    },
+                    "money_basis": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/money_basis"
+                    },
+                    "period_basis": {
+                      "$ref": "#/properties/sales_report/anyOf/0/properties/period_basis"
+                    },
+                    "basis": {
+                      "$ref": "#/properties/sales_report/anyOf/1/properties/basis"
+                    },
+                    "truncated": {
+                      "$ref": "#/properties/sales_report/anyOf/1/properties/truncated"
+                    },
+                    "totals": {
+                      "$ref": "#/properties/sales_report/anyOf/1/properties/totals"
+                    },
+                    "group_by": {
+                      "type": "string",
+                      "const": "product"
+                    },
+                    "product_group_metric": {
+                      "type": "string",
+                      "const": "line_value_before_discounts_shipping_refunds_not_captured_product_revenue"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "currency": {
+                            "$ref": "#/properties/sales_report/anyOf/1/properties/totals/items/properties/currency"
+                          },
+                          "orders": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "units": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          },
+                          "product_title": {
+                            "type": "string"
+                          },
+                          "line_value_cents": {
+                            "$ref": "#/properties/sales_report/anyOf/0/properties/excluded_mixed_orders"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "currency",
+                          "orders",
+                          "units",
+                          "product_title",
+                          "line_value_cents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "statement_at",
+                    "excluded_mixed_orders",
+                    "excluded_entitlement_orders",
+                    "excluded_unclassified_orders",
+                    "excluded_unpaid_orders",
+                    "money_basis",
+                    "period_basis",
+                    "basis",
+                    "truncated",
+                    "totals",
+                    "group_by",
+                    "product_group_metric",
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "sales_report"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_bulk_update_products",
@@ -13472,8 +14852,8 @@
       },
       {
         "name": "admin_payments_action",
-        "title": "ILWIR Admin: payment & payout actions (preview & confirm)",
-        "description": "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, retry_webhook, and retry_fulfilment. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Actions are audited.",
+        "title": "ILWIR Admin: verified payment actions (preview and confirm)",
+        "description": "Admin only. Currently supports approve_manual and retry_fulfilment using their shared payment/recovery services. Preview first, then confirm with the returned actor-bound, single-use token within 15 minutes. Approval confirms the bound payment and order records, not a bank transfer. reject_manual, mark_payout and retry_webhook are temporarily unavailable and perform no preview or mutation. An unverified outcome requires reconciliation before any retry.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -13491,57 +14871,48 @@
                 "mark_payout",
                 "retry_webhook",
                 "retry_fulfilment"
-              ],
-              "description": "Payment action to perform."
+              ]
             },
             "reason": {
               "type": "string",
               "minLength": 8,
-              "maxLength": 500,
-              "description": "Mandatory audit reason (8-500 chars)."
+              "maxLength": 500
             },
             "payment_id": {
               "type": "string",
-              "format": "uuid",
-              "description": "Target payment UUID for approve_manual or reject_manual."
+              "format": "uuid"
             },
             "payout_id": {
               "type": "string",
-              "format": "uuid",
-              "description": "Target organizer_payouts UUID for mark_payout."
+              "format": "uuid"
             },
             "payout_status": {
               "type": "string",
               "enum": [
                 "paid",
                 "failed"
-              ],
-              "description": "Target status for mark_payout ('paid' or 'failed', defaults to 'paid')."
+              ]
             },
             "payout_reference": {
               "type": "string",
               "minLength": 2,
-              "maxLength": 120,
-              "description": "Bank/transfer reference required when marking a payout as paid."
+              "maxLength": 120
             },
             "failure_reason": {
               "type": "string",
               "minLength": 3,
-              "maxLength": 500,
-              "description": "Failure reason when marking a payout as failed."
+              "maxLength": 500
             },
             "order_id": {
               "type": "string",
-              "format": "uuid",
-              "description": "Target order UUID for retry_webhook or retry_fulfilment."
+              "format": "uuid"
             },
             "webhook_status": {
               "type": "string",
               "enum": [
                 "completed",
                 "failed"
-              ],
-              "description": "Webhook status for retry_webhook (defaults to 'completed')."
+              ]
             },
             "notes": {
               "type": "string",
@@ -13549,8 +14920,7 @@
             },
             "confirm_token": {
               "type": "string",
-              "maxLength": 512,
-              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+              "maxLength": 512
             },
             "trace_id": {
               "type": "string",
@@ -13564,7 +14934,424 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "payment_action": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "requires_confirmation": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "action": {
+                      "type": "string",
+                      "const": "approve_manual"
+                    },
+                    "target_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 500
+                    },
+                    "preview": {
+                      "type": "object",
+                      "properties": {
+                        "payment_id": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                        },
+                        "notes": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "record": {
+                          "type": "object",
+                          "properties": {
+                            "payment_id": {
+                              "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                            },
+                            "order_id": {
+                              "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                            },
+                            "amount_cents": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "succeeded",
+                                "failed",
+                                "refunded",
+                                "pending_review"
+                              ]
+                            },
+                            "provider": {
+                              "type": "string",
+                              "enum": [
+                                "stripe",
+                                "hitpay",
+                                "manual",
+                                "duitnow",
+                                "whatsapp"
+                              ]
+                            },
+                            "payer": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^(?:[\\s\\S])?•••$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "order": {
+                              "type": "object",
+                              "properties": {
+                                "order_id": {
+                                  "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "pending_review",
+                                    "paid",
+                                    "packed",
+                                    "shipped",
+                                    "delivered",
+                                    "cancelled",
+                                    "refunded",
+                                    "refund_requested",
+                                    "failed",
+                                    "abandoned"
+                                  ]
+                                },
+                                "total_cents": {
+                                  "$ref": "#/properties/payment_action/anyOf/0/properties/preview/properties/record/properties/amount_cents"
+                                },
+                                "currency": {
+                                  "$ref": "#/properties/payment_action/anyOf/0/properties/preview/properties/record/properties/currency"
+                                }
+                              },
+                              "required": [
+                                "order_id",
+                                "status",
+                                "total_cents",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "payment_id",
+                            "order_id",
+                            "amount_cents",
+                            "currency",
+                            "state",
+                            "provider",
+                            "payer",
+                            "order"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "payment_id",
+                        "notes",
+                        "record"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "confirm_token": {
+                      "type": "string",
+                      "maxLength": 512,
+                      "pattern": "^v2\\.[A-Za-z0-9_-]{22}\\.\\d{1,16}\\.[A-Za-z0-9_-]{43}\\.[a-f0-9]{64}\\.[a-f0-9]{64}$"
+                    },
+                    "next_action": {
+                      "type": "string",
+                      "const": "Re-call admin_payments_action with the same action parameters and confirm_token to execute."
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "requires_confirmation",
+                    "action",
+                    "target_id",
+                    "reason",
+                    "preview",
+                    "confirm_token",
+                    "next_action"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "mode": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "action": {
+                      "type": "string",
+                      "const": "approve_manual"
+                    },
+                    "target_id": {
+                      "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 500
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "audit_failed": {
+                      "type": "boolean"
+                    },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "payment_id": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                        },
+                        "order_id": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                        },
+                        "payment_status": {
+                          "type": "string",
+                          "const": "succeeded"
+                        },
+                        "order_status": {
+                          "type": "string",
+                          "const": "paid"
+                        },
+                        "amount_cents": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/preview/properties/record/properties/amount_cents"
+                        },
+                        "currency": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/preview/properties/record/properties/currency"
+                        },
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "duitnow",
+                            "whatsapp"
+                          ]
+                        },
+                        "receipt_basis": {
+                          "type": "string",
+                          "const": "current_bound_payment_and_order_records"
+                        },
+                        "bank_transfer_performed": {
+                          "type": "boolean",
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "payment_id",
+                        "order_id",
+                        "payment_status",
+                        "order_status",
+                        "amount_cents",
+                        "currency",
+                        "provider",
+                        "receipt_basis",
+                        "bank_transfer_performed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "mode",
+                    "action",
+                    "target_id",
+                    "reason",
+                    "trace_id",
+                    "audit_failed",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "retry_fulfilment"
+                    },
+                    "recovery": {
+                      "type": "object",
+                      "properties": {
+                        "phase": {
+                          "type": "string",
+                          "const": "preview"
+                        },
+                        "order_id": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                        },
+                        "confirm_token": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/payment_action/anyOf/0/properties/confirm_token"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "eligible": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "pending_review",
+                                "paid",
+                                "packed",
+                                "shipped",
+                                "delivered",
+                                "cancelled",
+                                "refunded",
+                                "refund_requested",
+                                "failed",
+                                "abandoned"
+                              ]
+                            },
+                            "binding_kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "flex_entry",
+                                    "league_entry",
+                                    "tournament_entry"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "eligible",
+                            "reason",
+                            "status",
+                            "binding_kind"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "phase",
+                        "order_id",
+                        "confirm_token",
+                        "summary"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "recovery"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "retry_fulfilment"
+                    },
+                    "recovery": {
+                      "type": "object",
+                      "properties": {
+                        "phase": {
+                          "type": "string",
+                          "const": "completed"
+                        },
+                        "order_id": {
+                          "$ref": "#/properties/payment_action/anyOf/0/properties/target_id"
+                        },
+                        "fulfilled": {
+                          "type": "boolean"
+                        },
+                        "skipped": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "phase",
+                        "order_id",
+                        "fulfilled",
+                        "skipped"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "recovery"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "payment_action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_payments_health",
@@ -14460,7 +16247,183 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_lineup": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "sport": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "formation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "team_count": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 4
+                },
+                "teams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "filled": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "open_slots": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z][A-Z0-9]{0,7}$"
+                        },
+                        "maxItems": 200
+                      },
+                      "spots": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "user_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "team_index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            },
+                            "slot": {
+                              "$ref": "#/properties/session_lineup/properties/teams/items/properties/open_slots/items"
+                            },
+                            "player": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "tick": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "Host",
+                                    "Confirmed",
+                                    "Paid",
+                                    "Awaiting payment",
+                                    "Pending host approval",
+                                    "Payment check needed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "user_id",
+                            "team_index",
+                            "slot",
+                            "player",
+                            "tick"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 200
+                      }
+                    },
+                    "required": [
+                      "index",
+                      "name",
+                      "filled",
+                      "open_slots",
+                      "spots"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 2,
+                  "maxItems": 4
+                },
+                "bench": {
+                  "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "starters_needed": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    },
+                    "filled": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    },
+                    "open_starting_spots": {
+                      "$ref": "#/properties/session_lineup/properties/teams/items/properties/filled"
+                    }
+                  },
+                  "required": [
+                    "starters_needed",
+                    "filled",
+                    "open_starting_spots"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "session_id",
+                "enabled",
+                "sport",
+                "format",
+                "formation",
+                "team_count",
+                "teams",
+                "bench",
+                "counts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "session_lineup"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "host_set_lineup",
@@ -19345,6 +21308,25 @@
                 "buyer_resource": {
                   "type": "string"
                 },
+                "buyer_guidance_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "merchant_guidance_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tool_manifest_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "steps": {
                   "type": "array",
                   "items": {
@@ -19383,6 +21365,9 @@
                 "visible_tools",
                 "merchant_resource",
                 "buyer_resource",
+                "buyer_guidance_url",
+                "merchant_guidance_url",
+                "tool_manifest_url",
                 "steps",
                 "aliases",
                 "note"

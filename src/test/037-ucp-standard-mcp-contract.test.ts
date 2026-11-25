@@ -8,6 +8,20 @@ const variantId="4af926b6-d6ec-4e52-9e68-bc6e5cb29824";
 const agentMeta={"ucp-agent":{profile:"https://example.com/.well-known/ucp-agent"}, "idempotency-key":rid};
 
 describe("Spec037 shopper-facing UCP argument mapping",()=>{
+ it("advertises the HTTP-required profile on every tool and conditional mutation metadata",async()=>{
+   const res:any=await handleShopperRpc({jsonrpc:"2.0",id:100,method:"tools/list"});
+   for(const tool of res.result.tools){
+     expect(tool.inputSchema.required).toContain("meta");
+     expect(tool.inputSchema.properties.meta.required).toContain("ucp-agent");
+     expect(tool.inputSchema.properties.meta.properties["ucp-agent"].required).toContain("profile");
+   }
+   const byName=(name:string)=>res.result.tools.find((t:any)=>t.name===name).inputSchema.properties;
+   expect(byName("create_cart").meta.required).toContain("idempotency-key");
+   expect(byName("update_cart").meta.required).toContain("ilwir-version");
+   expect(byName("create_cart").cart.properties.line_items.items.properties.item.properties.id.format).toBe("uuid");
+   expect(byName("get_cart").id.format).toBe("uuid");
+   expect(byName("create_checkout").checkout.properties.cart_id.format).toBe("uuid");
+ });
  it("advertises buyer-only public schemas for MCP tools/list",async()=>{
    const res:any=await handleShopperRpc({jsonrpc:"2.0",id:99,method:"tools/list"});
    expect(res.result.tools.map((t:any)=>t.name)).toEqual(UCP_PUBLIC_TOOLS.map(t=>t.name));

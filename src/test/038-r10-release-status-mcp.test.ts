@@ -18,14 +18,17 @@ const ctx = {
 const emptyInput: ReleaseStatusInput = {};
 const rpc = vi.fn();
 const invoke = (input: ReleaseStatusInput = emptyInput, context: ToolContext = ctx) =>
-  releaseStatus.handler(input, context);
+  releaseStatus.handler(
+    { expected_commit_sha: undefined, expected_source_digest: undefined, ...input },
+    context,
+  );
 const response = projectStoreReleaseStatus({});
 const read = vi.spyOn(status, "readStoreReleaseStatus");
 
 beforeEach(() => {
   vi.clearAllMocks();
   read.mockReturnValue(response);
-  vi.spyOn(admin, "supabaseForUser").mockReturnValue({ rpc } as ReturnType<
+  vi.spyOn(admin, "supabaseForUser").mockReturnValue({ rpc } as unknown as ReturnType<
     typeof admin.supabaseForUser
   >);
   rpc.mockResolvedValue({ data: false, error: null });

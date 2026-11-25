@@ -26,26 +26,31 @@ const meta={
     "ilwir-receipt-token":{type:"string",format:"uuid"},
   },required:["ucp-agent"],
 };
+const metaFor=(...required:string[])=>({...meta,required:["ucp-agent",...required]});
+const uuid={type:"string",format:"uuid"};
 const standardLines={type:"array",minItems:1,maxItems:20,items:object({
-  item:object({id:{type:"string"}},["id"]),
+  item:object({id:uuid},["id"]),
   quantity:{type:"integer",minimum:1,maximum:20},
 },["item","quantity"])};
 const standardCart=object({
   line_items:standardLines,
-  context:object({address_country:{type:"string"}}),
+  context:object({address_country:{type:"string",minLength:2,maxLength:80}}),
 },["line_items"]);
 const standardInputs:Record<string,Record<string,unknown>>={
-  create_cart:object({meta,cart:standardCart},["meta","cart"]),
-  get_cart:object({meta,id:{type:"string"}},["meta","id"]),
-  update_cart:object({meta,id:{type:"string"},cart:standardCart},["meta","id","cart"]),
-  cancel_cart:object({meta,id:{type:"string"}},["meta","id"]),
-  create_checkout:object({meta,checkout:object({cart_id:{type:"string"}},["cart_id"])},["meta","checkout"]),
-  get_checkout:object({meta,id:{type:"string"}},["meta","id"]),
-  get_order:object({meta,id:{type:"string"}},["meta","id"]),
+  create_cart:object({meta:metaFor("idempotency-key"),cart:standardCart},["meta","cart"]),
+  get_cart:object({meta,id:uuid},["meta","id"]),
+  update_cart:object({meta:metaFor("ilwir-version"),id:uuid,cart:standardCart},["meta","id","cart"]),
+  cancel_cart:object({meta,id:uuid},["meta","id"]),
+  create_checkout:object({meta,checkout:object({cart_id:uuid},["cart_id"])},["meta","checkout"]),
+  get_checkout:object({meta,id:uuid},["meta","id"]),
+  get_order:object({meta,id:uuid},["meta","id"]),
 };
-export const UCP_PUBLIC_TOOLS=SHOPPER_TOOLS.map((tool)=>({
-  ...tool,inputSchema:standardInputs[tool.name]??tool.inputSchema,
-}));
+export const UCP_PUBLIC_TOOLS=SHOPPER_TOOLS.map((tool)=>{
+  const input=tool.inputSchema as {properties:Record<string,unknown>;required:string[]};
+  return {...tool,inputSchema:standardInputs[tool.name]??{
+    ...input,properties:{...input.properties,meta},required:[...new Set([...input.required,"meta"])],
+  }};
+});
 
 function rows(value:unknown){
   const input=CartEnvelope.parse(value);

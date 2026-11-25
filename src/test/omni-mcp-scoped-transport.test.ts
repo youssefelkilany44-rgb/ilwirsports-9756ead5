@@ -7,7 +7,7 @@ import { createTanStackMcpHandler } from "@lovable.dev/mcp-js/stacks/tanstack";
 import { readFileSync } from "node:fs";
 import { privateMerchantResponse } from "@/lib/mcp/merchant-response";
 import { normalizeMcpToolErrorResponse } from "@/lib/mcp/_protocol-errors";
-import { buildOmniRegistry } from "@/lib/mcp/domains/registry";
+import { buildOmniRegistry, omniRegisteredSnapshot } from "@/lib/mcp/domains/registry";
 import { createOmniScopedTransport } from "@/lib/mcp/domains/scoped-transport.server";
 import type { OmniVerifiedPrincipal } from "@/lib/mcp/domains/principal.server";
 const RESOURCE="https://ilwirsports.app/mcp",ISSUER="https://example.supabase.co/auth/v1";
@@ -70,6 +70,39 @@ async function json(response:Response){
   return JSON.parse(raw.startsWith("event:")||raw.startsWith("data:")?raw.split("\n").find(x=>x.startsWith("data:"))!.slice(5).trim():raw);
 }
 describe("actual SDK role-filtered MCP and companion transports",()=>{
+  it("serves guidance only to a signed resource-bound admin with no-store headers",async()=>{
+    const url="https://ilwirsports.app/.mcp/merchant-guidance.md";
+    for(const sub of [CUSTOMER,MANAGER,HOST,DUAL]){
+      const r=await route.guidance({request:req("GET",url,await token(sub))});
+      expect(r.status).toBe(403);
+      expect(await r.text()).not.toContain("Authorized merchant agent guidance");
+      expect(r.headers.get("cache-control")).toBe("no-store");
+    }
+    const missing=await route.guidance({request:req("GET",url)});
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get("www-authenticate")).toBeTruthy();
+    const expired=await route.guidance({request:req("GET",url,await token(ADMIN,{exp:1}))});
+    expect(expired.status).toBe(401);
+    const other=await route.guidance({request:req("GET",url,await token(ADMIN,{resource:"https://other.example/mcp"}))});
+    expect(other.status).toBe(403);
+    const unavailable=await route.guidance({request:req("GET",url,await token(OUTAGE))});
+    expect(unavailable.status).toBe(503);
+    const t=await token(ADMIN);
+    const allowed=await route.guidance({request:req("GET",url,t)});
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("content-type")).toContain("text/markdown");
+    expect(allowed.headers.get("cache-control")).toBe("no-store");
+    expect(allowed.headers.get("vary")?.toLowerCase()).toContain("authorization");
+    expect(await allowed.text()).toContain("Authorized merchant agent guidance");
+    const head=await route.guidance({request:req("HEAD",url,t)});
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    const post=await route.guidance({request:req("POST",url,t,{})});
+    expect(post.status).toBe(405);
+    expect(await post.text()).toBe("");
+    const preflight=await route.guidance({request:req("OPTIONS",url)});
+    expect(await preflight.text()).not.toContain("Authorized merchant agent guidance");
+  });
   it("calls the actual contact tool via SDK with its published schema, default masking and structured failure",async()=>{
     const contact=(await import("@/lib/mcp/tools/get-my-account-contact-status")).default;
     const backend=await import("@/lib/mcp/tools/_admin");
@@ -230,13 +263,20 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
     const {default:actual}=await import("@/lib/mcp/index");
     const {LEGACY_POLICIES}=await import("@/lib/mcp/domains/legacy-policies");
     const full=defineMcp({...actual,auth:server.auth,metrics:false});
-    const scoped=createOmniScopedTransport(full,buildOmniRegistry(actual.tools),{
+    const scoped = createOmniScopedTransport(full, omniRegisteredSnapshot(), {
       resolve:resolver,binding:{resource:RESOURCE,exclusiveClients:["exclusive-ilwir-test"]},options:{resourcePath:"/mcp",metadataPath:"/.well-known/oauth-protected-resource"}
     });
     const baseline=await json(await createTanStackMcpHandler(full,{resourcePath:"/mcp",metadataPath:"/.well-known/oauth-protected-resource"})({request:req("POST",RESOURCE,await token(ADMIN),rpc("tools/list"))}));
     const manifest=JSON.parse(readFileSync(".lovable/mcp/manifest.json","utf8"));
     for(const [sub,roles] of [[CUSTOMER,["anonymous","customer"]],[HOST,["anonymous","customer","host"]],[MANAGER,["anonymous","customer","store_manager"]],[DUAL,["anonymous","customer","store_manager","tournament_manager"]],[ADMIN,["anonymous","customer","admin"]]] as const){
       const allowed=new Set([...LEGACY_POLICIES].filter(([,p])=>p.audience.some(a=>(roles as readonly string[]).includes(a))).map(([n])=>n));
+      // Independent expected policy for the newly composed Agent05 tool.
+      if (
+        (roles as readonly string[]).some((role) =>
+          ["store_manager", "admin", "super_admin"].includes(role),
+        )
+      )
+        allowed.add("store_get_release_status");
       const access=await token(sub);
       const rest=await scoped.list({request:req("GET","https://ilwirsports.app/.mcp/list-tools",access)});
       expect(rest.status).toBe(200);

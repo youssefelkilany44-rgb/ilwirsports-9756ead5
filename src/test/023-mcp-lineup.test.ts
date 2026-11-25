@@ -111,7 +111,7 @@ function seed(): Record<string, any[]> {
       { id: PLAYER_B, display_name: "Badrul", phone: "+60129876543", email: "badrul@example.com" },
       { id: SITI_1, display_name: "Siti", phone: "+60111111111", email: "siti1@example.com" },
       { id: SITI_2, display_name: "siti  ", phone: "+60122222222", email: "siti2@example.com" },
-    ],
+    ].map((profile) => ({ ...profile, avatar_url: null, display_tier: null })),
     session_private_links: [],
     participant_payments: [],
     user_roles: [{ user_id: ADMIN, role: "admin" }],
@@ -273,9 +273,10 @@ function makeClient(actor: string | null, service: boolean) {
     const filters: Array<(r: any) => boolean> = [];
     let order = null as { col: string; asc: boolean } | null;
     let limit = null as number | null;
+    let exactCount = false;
     let pending = null as { kind: "insert" | "update"; payload: any } | null;
 
-    const run = (): { data: any; error: any } => {
+    const run = (): { data: any; error: any; count?: number | null } => {
       const rows = (db()[table] ??= []);
       if (pending?.kind === "insert") {
         if (
@@ -302,12 +303,16 @@ function makeClient(actor: string | null, service: boolean) {
           (a, b) => (String(a[col] ?? "") < String(b[col] ?? "") ? -1 : 1) * (asc ? 1 : -1),
         );
       }
+      const count = exactCount ? matches.length : null;
       if (limit !== null) matches = matches.slice(0, limit);
-      return { data: matches, error: null };
+      return { data: matches, error: null, count };
     };
 
     const api: any = {
-      select: () => api,
+      select: (_columns?: string, options?: { count?: string }) => {
+        exactCount = options?.count === "exact";
+        return api;
+      },
       eq: (col: string, value: unknown) => {
         filters.push((r) => r[col] === value);
         return api;
@@ -922,6 +927,7 @@ describe("pick_my_lineup_spot: a player takes a free spot after a preview", () =
 describe("reads: host_get_lineup and get_session_lineup", () => {
   it("the host sees user ids, open slots per team and counts", async () => {
     const result = await (hostGetLineup as any).handler({ session_id: SESSION }, ctxFor(HOST));
+    expect(result.isError).not.toBe(true);
     const data = body(result);
     expect(data.team_count).toBe(2);
     expect(data.formation).toBe("1-2-1");

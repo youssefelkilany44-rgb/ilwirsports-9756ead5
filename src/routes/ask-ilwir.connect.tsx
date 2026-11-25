@@ -1,6 +1,6 @@
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Copy,
@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession, currentUserId } from "@/lib/current-user";
+import { useAuth } from "@/lib/auth";
 import {
   getMcpConnectionStatus,
   disconnectMcp,
@@ -104,6 +105,27 @@ export const Route = createFileRoute("/ask-ilwir/connect")({
 });
 
 export function ConnectPage() {
+  const { user, actorRevision, loading, isConfirmedAuthenticated } = useAuth();
+  const actorId = isConfirmedAuthenticated ? (user?.id ?? null) : null;
+  // A new account/login generation must not inherit the previous account's
+  // local status or accept its outstanding read completion.
+  return (
+    <ConnectPageForActor
+      key={`${actorId ?? "signed-out"}:${actorRevision}`}
+      actorId={actorId}
+      identityLoading={loading}
+    />
+  );
+}
+
+function ConnectPageForActor({
+  actorId,
+  identityLoading,
+}: {
+  actorId: string | null;
+  identityLoading: boolean;
+}) {
+  const readGeneration = useRef(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<McpConnectionStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
@@ -118,27 +140,33 @@ export function ConnectPage() {
   const runDisconnect = useServerFn(disconnectMcp);
 
   const loadStatus = useCallback(async () => {
+    const generation = ++readGeneration.current;
+    const isCurrent = () => generation === readGeneration.current;
     setStatusLoading(true);
     try {
+      if (identityLoading) return;
       const liveSession = await currentSession();
-      if (!liveSession) {
+      if (!isCurrent()) return;
+      if (!liveSession || liveSession.user.id !== actorId) {
         setAuthed(false);
         setStatus(null);
         return;
       }
       setAuthed(true);
       const s = await fetchStatus();
+      if (!isCurrent()) return;
       setStatus(s);
       setStatusError(null);
       void trackConnect("status_check", { ok: true, connected: s.connected });
     } catch (e) {
+      if (!isCurrent()) return;
       void trackConnect("status_check", { ok: false, error: (e as Error).message });
       setStatus(null);
       setStatusError((e as Error).message || "assistant_status_read_failed");
     } finally {
-      setStatusLoading(false);
+      if (isCurrent() && !identityLoading) setStatusLoading(false);
     }
-  }, [fetchStatus]);
+  }, [fetchStatus, actorId, identityLoading]);
 
   useEffect(() => {
     void loadStatus();
@@ -188,6 +216,7 @@ export function ConnectPage() {
 
     const t = window.setInterval(() => void loadStatus(), 30_000);
     return () => {
+      readGeneration.current += 1;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("message", onMsg);
@@ -314,9 +343,11 @@ export function ConnectPage() {
                     ? "Checking connection…"
                     : authed === false
                       ? "Sign in to check status"
-                      : connected
-                        ? "Connected"
-                        : "Not connected"}
+                      : statusError
+                        ? "Connection status unavailable"
+                        : connected
+                          ? "Connected"
+                          : "Not connected"}
                 </div>
                 <div className="text-xs text-emerald-100/60">
                   {connected && status

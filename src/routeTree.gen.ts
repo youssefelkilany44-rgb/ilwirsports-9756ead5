@@ -80,6 +80,7 @@ import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports
 import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
 import { Route as SitemapVenuesDotxmlRouteImport } from './routes/sitemap-venues[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SkillDotmdRouteImport } from './routes/skill[.]md'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SupportRouteImport } from './routes/support'
@@ -88,6 +89,7 @@ import { Route as UcpSkillDottxtRouteImport } from './routes/ucp-skill[.]txt'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport } from './routes/[.mcp]/merchant-guidance[.]md'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -798,6 +800,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SkillDotmdRoute = SkillDotmdRouteImport.update({
+  id: '/skill.md',
+  path: '/skill.md',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
   id: '/sports-app-malaysia',
   path: '/sports-app-malaysia',
@@ -837,6 +844,12 @@ const Char91DotmcpChar93ListToolsRoute =
   Char91DotmcpChar93ListToolsRouteImport.update({
     id: '/.mcp/list-tools',
     path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute =
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport.update({
+    id: '/.mcp/merchant-guidance.md',
+    path: '/.mcp/merchant-guidance.md',
     getParentRoute: () => rootRouteImport,
   } as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
@@ -2786,6 +2799,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -2793,6 +2807,7 @@ export interface FileRoutesByFullPath {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -3218,6 +3233,7 @@ export interface FileRoutesByTo {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -3225,6 +3241,7 @@ export interface FileRoutesByTo {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -3652,6 +3669,7 @@ export interface FileRoutesById {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -3659,6 +3677,7 @@ export interface FileRoutesById {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -4089,6 +4108,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4096,6 +4116,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4521,6 +4542,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4528,6 +4550,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4954,6 +4977,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4961,6 +4985,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -5391,12 +5416,14 @@ export interface RootRouteChildren {
   SitemapUkDotxmlRoute: typeof SitemapUkDotxmlRoute
   SitemapVenuesDotxmlRoute: typeof SitemapVenuesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SkillDotmdRoute: typeof SkillDotmdRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UcpSkillDottxtRoute: typeof UcpSkillDottxtRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute: typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -6054,6 +6081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/skill.md': {
+      id: '/skill.md'
+      path: '/skill.md'
+      fullPath: '/skill.md'
+      preLoaderRoute: typeof SkillDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sports-app-malaysia': {
       id: '/sports-app-malaysia'
       path: '/sports-app-malaysia'
@@ -6108,6 +6142,13 @@ declare module '@tanstack/react-router' {
       path: '/.mcp/list-tools'
       fullPath: '/.mcp/list-tools'
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/merchant-guidance.md': {
+      id: '/.mcp/merchant-guidance.md'
+      path: '/.mcp/merchant-guidance.md'
+      fullPath: '/.mcp/merchant-guidance.md'
+      preLoaderRoute: typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/apple-app-site-association': {
@@ -9363,12 +9404,15 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapUkDotxmlRoute: SitemapUkDotxmlRoute,
   SitemapVenuesDotxmlRoute: SitemapVenuesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SkillDotmdRoute: SkillDotmdRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UcpSkillDottxtRoute: UcpSkillDottxtRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute:
+    Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,

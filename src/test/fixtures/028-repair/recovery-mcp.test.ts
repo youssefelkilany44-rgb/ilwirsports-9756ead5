@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ACTOR = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const REASON = "Verified paid competition entry";
-const TOKEN = "test-confirm-token-long-enough";
+let token: string;
 const h = vi.hoisted(() => ({
   contextMatches: true,
   requireAdmin: vi.fn(),
@@ -30,17 +30,30 @@ vi.mock("@/lib/mcp/tools/_admin-audit", () => ({ logAdminMutation: h.audit }));
 vi.mock("@/lib/order-recovery.server", () => ({ retryCompetitionFulfilmentForAdmin: h.retry }));
 
 import tool from "@/lib/mcp/tools/admin-payments-action";
+import { issueConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 const action = tool as unknown as { inputSchema: Record<string, any>; handler: (input: any, context: any) => Promise<any> };
 const ctx = { isAuthenticated: () => true, getUserId: () => ACTOR, getToken: () => "unit-test-token" };
 const invoke = (input: Record<string, unknown>) => action.handler(input, ctx);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-recovery-fixture-signing-key");
+  token = issueConfirmToken({
+    actorId: ACTOR,
+    tool: "retryOrderCompetitionFulfilment",
+    target: ORDER,
+    fingerprint: "a".repeat(64),
+  });
   h.contextMatches = true;
   h.requireAdmin.mockResolvedValue({ ok: true, userId: ACTOR });
-  h.retry.mockResolvedValue({ phase: "preview", order_id: ORDER, confirm_token: TOKEN,
+  h.retry.mockResolvedValue({
+    phase: "preview",
+    order_id: ORDER,
+    confirm_token: token,
     summary: { eligible: true, reason: "Paid competition entry can be fulfilled.", status: "paid", binding_kind: "flex_entry" } });
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("MCP admin_payments_action retry_fulfilment dispatch", () => {
   it("registers the action in the actual tool schema", () => {
@@ -53,7 +66,15 @@ describe("MCP admin_payments_action retry_fulfilment dispatch", () => {
   it("returns the authorized preview without calling any direct mutation", async () => {
     const result = await invoke({ action: "retry_fulfilment", order_id: ORDER, reason: REASON });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toMatchObject({ phase: "preview", order_id: ORDER, confirm_token: TOKEN, summary: { eligible: true } });
+    expect(result.structuredContent.payment_action).toMatchObject({
+      action: "retry_fulfilment",
+      recovery: {
+        phase: "preview",
+        order_id: ORDER,
+        confirm_token: token,
+        summary: { eligible: true },
+      },
+    });
     expect(h.retry).toHaveBeenCalledWith({ order_id: ORDER, reason: REASON, confirm_token: undefined }, ACTOR);
     expect(h.serviceClient).not.toHaveBeenCalled();
     expect(h.audit).not.toHaveBeenCalled();
@@ -62,20 +83,48 @@ describe("MCP admin_payments_action retry_fulfilment dispatch", () => {
 
   it("forwards the same order, reason, token, and authenticated actor on confirmation", async () => {
     h.retry.mockResolvedValue({ phase: "completed", order_id: ORDER, fulfilled: true, skipped: false });
-    const result = await invoke({ action: "retry_fulfilment", order_id: ORDER, reason: REASON, confirm_token: TOKEN });
-    expect(result.structuredContent).toEqual({ phase: "completed", order_id: ORDER, fulfilled: true, skipped: false });
-    expect(h.retry).toHaveBeenCalledWith({ order_id: ORDER, reason: REASON, confirm_token: TOKEN }, ACTOR);
+    const result = await invoke({
+      action: "retry_fulfilment",
+      order_id: ORDER,
+      reason: REASON,
+      confirm_token: token,
+    });
+    expect(result.structuredContent).toEqual({
+      payment_action: {
+        action: "retry_fulfilment",
+        recovery: { phase: "completed", order_id: ORDER, fulfilled: true, skipped: false },
+      },
+    });
+    expect(h.retry).toHaveBeenCalledWith(
+      { order_id: ORDER, reason: REASON, confirm_token: token },
+      ACTOR,
+    );
     expect(h.serviceClient).not.toHaveBeenCalled();
   });
 
-  it("returns a retryable capacity error and never reports completion", async () => {
+  it("requires reconciliation after an unverified recovery exception and never reports completion", async () => {
     h.retry.mockRejectedValueOnce(new Error("[competition_entitlement_failed] competition_tournament_capacity_unavailable: retry when a place opens; request a fresh recovery preview"));
-    const result = await invoke({ action: "retry_fulfilment", order_id: ORDER, reason: REASON, confirm_token: TOKEN });
+    const result = await invoke({
+      action: "retry_fulfilment",
+      order_id: ORDER,
+      reason: REASON,
+      confirm_token: token,
+    });
     expect(result.isError).toBe(true);
     expect(result.structuredContent.error).toMatchObject({
-      code: "payment_action_failed", message: expect.stringMatching(/capacity_unavailable.*retry.*fresh recovery preview/i),
+      code: "payment_action_unverified",
+      outcome: "unverified",
+      message:
+        "The action may already have taken effect. Verify the current payment, order and provider state before retrying.",
+      trace_id: expect.stringMatching(
+        /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+      ),
     });
-    expect(result.structuredContent.phase).toBeUndefined();
+    expect(result.structuredContent.payment_action).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("capacity_unavailable");
+    expect(h.retry).toHaveBeenCalledTimes(1);
+    expect(h.serviceClient).not.toHaveBeenCalled();
+    expect(h.audit).not.toHaveBeenCalled();
   });
 
   it("refuses missing order IDs and unauthorized or mismatched identities before the shared helper", async () => {
@@ -93,12 +142,26 @@ describe("MCP admin_payments_action retry_fulfilment dispatch", () => {
     expect(h.retry).not.toHaveBeenCalled();
   });
 
-  it.each(["confirm_token_expired", "confirm_token_stale"])("returns a structured error for %s, with no success", async (code) => {
+  it.each(["confirm_token_expired", "confirm_token_stale"])(
+    "does not infer a safe retry from an untyped %s exception",
+    async (code) => {
     h.retry.mockRejectedValueOnce(new Error(`[${code}] Request a fresh recovery preview`));
-    const result = await invoke({ action: "retry_fulfilment", order_id: ORDER, reason: REASON, confirm_token: TOKEN });
+      const result = await invoke({
+        action: "retry_fulfilment",
+        order_id: ORDER,
+        reason: REASON,
+        confirm_token: token,
+      });
     expect(result.isError).toBe(true);
-    expect(result.structuredContent.error).toMatchObject({ code: "payment_action_failed", message: expect.stringContaining(code) });
-    expect(result.structuredContent.phase).toBeUndefined();
+      expect(result.structuredContent.error).toMatchObject({
+        code: "payment_action_unverified",
+        outcome: "unverified",
+        message:
+          "The action may already have taken effect. Verify the current payment, order and provider state before retrying.",
+      });
+      expect(JSON.stringify(result)).not.toContain(code);
+      expect(h.retry).toHaveBeenCalledTimes(1);
+      expect(result.structuredContent.payment_action).toBeUndefined();
     expect(h.serviceClient).not.toHaveBeenCalled();
     expect(h.audit).not.toHaveBeenCalled();
   });

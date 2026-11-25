@@ -43,19 +43,27 @@ export function configuredBindingPolicy(resource:string):ClientBindingPolicy {
  * across requests or trust in a caller's asserted role. */
 export async function resolveVerifiedPrincipal(ctx:ToolContext,full:boolean):Promise<OmniVerifiedPrincipal> {
   const userId=ctx.getUserId();
-  if(!ctx.isAuthenticated()||!userId)throw new Error("verified principal required");
+  if(!ctx.isAuthenticated()||typeof userId!=="string"||!userId.trim()||!ctx.getToken())throw new Error("verified principal required");
   if(!full)return {authenticated:true,staffRole:null,staffRoles:[],isHost:false};
-  const sb=supabaseForUser(ctx);
+  let sb: ReturnType<typeof supabaseForUser>;
+  try { sb=supabaseForUser(ctx); } catch { throw new Error("principal backend unavailable"); }
   const signal=AbortSignal.timeout(5000);
   const [roles,host]=await Promise.all([
     Promise.all(STAFF_ROLES.map(async role=>{
-      const {data,error}=await sb.rpc("has_role",{_user_id:userId,_role:role}).abortSignal(signal);
-      if(error)throw new Error("role resolution unavailable");
-      return data===true?role:null;
+      try {
+        const {data,error}=await sb.rpc("has_role",{_user_id:userId,_role:role}).abortSignal(signal);
+        if(error||typeof data!=="boolean")throw new Error();
+        return data===true?role:null;
+      } catch { throw new Error("role resolution unavailable"); }
     })),
-    sb.from("sessions").select("id").eq("host_id",userId).limit(1).abortSignal(signal),
+    (async()=>{
+      try {
+        const host=await sb.from("sessions").select("id").eq("host_id",userId).limit(1).abortSignal(signal);
+        if(host.error||!Array.isArray(host.data)||host.data.some(row=>!row||typeof row.id!=="string"||!row.id.trim()))throw new Error();
+        return host.data;
+      } catch { throw new Error("host resolution unavailable"); }
+    })(),
   ]);
-  if(host.error)throw new Error("host resolution unavailable");
   const staffRoles=roles.filter((r):r is NonNullable<typeof r>=>r!==null);
-  return {authenticated:true,staffRole:staffRoles[0]??null,staffRoles,isHost:(host.data??[]).length>0};
+  return {authenticated:true,staffRole:staffRoles[0]??null,staffRoles,isHost:host.length>0};
 }

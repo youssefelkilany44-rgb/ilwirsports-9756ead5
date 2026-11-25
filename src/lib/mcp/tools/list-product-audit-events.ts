@@ -1,39 +1,24 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { auditCursorInput, productAuditPageSchema, readProductAuditPage, validateAuditRead } from "../product-audit-read.server";
 
 export default defineTool({
   name: "list_product_audit_events",
   title: "List product audit events",
-  description:
-    "List audit trail events (draft_restored, product_published, product_content_publish) for a given product id, newest first, with actor and timestamp. Admin only.",
+  description: "Admin only. Read selected persisted product audit receipts with safe details, newest first. Bounded keyset pagination; not a complete mutation ledger or proof of publication.",
   inputSchema: {
-    product_id: z.string().uuid(),
-    limit: z.number().int().min(1).max(500).optional().default(100),
+    product_id:z.string().uuid(), limit:z.number().int().min(1).max(500).default(100), before:auditCursorInput,
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, limit }, ctx) => {
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("store_audit_log")
-      .select("id, created_at, actor, action, entity, entity_id, after")
-      .in("entity", ["product", "products"])
-      .eq("entity_id", product_id)
-      .in("action", [
-        "draft_restored",
-        "product_published",
-        "store.product_publish",
-        "store.product_content_publish",
-        "draft_edit_fields",
-        "save_product_draft",
-        "draft.product_imported_from_url",
-        "draft.product_media_attached",
-      ])
-      .order("created_at", { ascending: false })
-      .limit(limit ?? 100);
-    if (error) return errorResult(error.message, "read_failed");
-    return jsonResult({ product_id, events: data ?? [], count: (data ?? []).length }, "events");
+  outputSchema:{events:productAuditPageSchema},
+  annotations:{readOnlyHint:true,idempotentHint:true,openWorldHint:false},
+  handler:async({product_id,limit,before},ctx)=>{
+    const guard=await requireAdmin(ctx);
+    if(!guard.ok)return guardError(guard);
+    const options={product_id,limit:limit??100,before};
+    const invalid=validateAuditRead(options);
+    if(invalid)return errorResult("Invalid audit cursor.",invalid);
+    try{return jsonResult(await readProductAuditPage(supabaseServiceRole(),options),"events");}
+    catch{return errorResult("Could not verify product audit receipts.","read_failed");}
   },
 });

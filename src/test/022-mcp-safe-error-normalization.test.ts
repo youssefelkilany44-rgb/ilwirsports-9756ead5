@@ -75,7 +75,7 @@ describe("MCP error normalization", () => {
     );
 
     expect((normalized.content as any[])[0].text).toBe(
-      "[catalog_truth_failed] store_update_live_product: This product is live, so the edit would break catalog truth: missing_price. — Retry once. If it repeats, report this tool name and code.",
+      "[catalog_truth_failed] store_update_live_product: This product is live, so the edit would break catalog truth: missing_price. — Check the current state before retrying. Contact support if the problem persists.",
     );
     expect((normalized.structuredContent as any).error.message).toContain("missing_price");
   });

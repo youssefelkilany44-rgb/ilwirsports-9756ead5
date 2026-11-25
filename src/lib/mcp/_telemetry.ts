@@ -89,6 +89,20 @@ function serviceRole() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+type TelemetryWriteFailure = "not_configured" | "insert_error" | "invalid_receipt" | "exception";
+
+/** Diagnostics only: never log the row, arguments, actor, credentials, driver
+ * error or arbitrary receipt. A failed audit write is not a failed tool call.
+ * Logging must itself remain best effort so it cannot replace the tool result.
+ */
+function reportTelemetryWriteFailure(failure: TelemetryWriteFailure): void {
+  try {
+    console.warn("[ilwir-mcp] telemetry_write_failed", { stage: "mcp_tool_calls_insert", failure });
+  } catch {
+    /* a diagnostic sink failure cannot change business behavior */
+  }
+}
+
 async function logCall(row: {
   user_id: string | null;
   tool: string;
@@ -102,10 +116,22 @@ async function logCall(row: {
 }) {
   try {
     const sb = serviceRole();
-    if (!sb) return;
-    await sb.from("mcp_tool_calls").insert(row);
+    if (!sb) {
+      reportTelemetryWriteFailure("not_configured");
+      return;
+    }
+    const result: unknown = await sb.from("mcp_tool_calls").insert(row);
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      reportTelemetryWriteFailure("invalid_receipt");
+      return;
+    }
+    const error = (result as { error?: unknown }).error;
+    if (error === null) return;
+    reportTelemetryWriteFailure(
+      error && typeof error === "object" ? "insert_error" : "invalid_receipt",
+    );
   } catch {
-    /* never let telemetry break a request */
+    reportTelemetryWriteFailure("exception");
   }
 }
 
@@ -130,7 +156,23 @@ async function persistCall(ctx: ToolContext | undefined, row: Parameters<typeof 
 
 export type SafeToolError = { code: string; message: string; hint: string };
 
-const GENERIC_HINT = "Retry once. If it repeats, report this tool name and code.";
+/** Shared error-only contract for a mutation whose effects cannot be verified.
+ * Only the literal outcome and an opaque UUID correlation value survive from
+ * the handler. Text and recovery advice are fixed here, never handler supplied.
+ * This is deliberately independent of any payment or other domain module.
+ */
+export type UnverifiedToolError = SafeToolError & {
+  outcome: "unverified";
+  trace_id: string | null;
+};
+const OPAQUE_TRACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UNVERIFIED_MESSAGE =
+  "The operation may already have taken effect. Its outcome could not be verified.";
+const UNVERIFIED_HINT =
+  "Verify the current state and authoritative receipt before any retry. Do not repeat the mutation while its outcome is unknown.";
+
+const GENERIC_HINT =
+  "Check the current state before retrying. Contact support if the problem persists.";
 const SAFE_MESSAGES: Record<string, string> = {
   unauthenticated: "Sign in again to use this tool.",
   not_permitted: "This account is not allowed to do that.",
@@ -272,8 +314,40 @@ export function normalizeIsErrorResult<R extends { isError?: boolean; content?: 
   if (!result || !result.isError) return result;
   const content = Array.isArray(result.content) ? (result.content as Array<{ type?: string; text?: unknown }>) : [];
   const text = content.find((c) => c?.type === "text" && typeof c.text === "string")?.text as string | undefined;
-  const structured = (result.structuredContent as { error?: { code?: unknown; message?: unknown; hint?: unknown } } | undefined)
-    ?.error;
+  const structured = (
+    result.structuredContent as
+      | {
+          error?: {
+            code?: unknown;
+            message?: unknown;
+            hint?: unknown;
+            outcome?: unknown;
+            trace_id?: unknown;
+          };
+        }
+      | undefined
+  )?.error;
+  if (structured && !Array.isArray(structured) && structured.outcome === "unverified") {
+    const error: UnverifiedToolError = {
+      code: safeErrorForCode(structured.code, null).code,
+      message: UNVERIFIED_MESSAGE,
+      hint: UNVERIFIED_HINT,
+      outcome: "unverified",
+      trace_id:
+        typeof structured.trace_id === "string" && OPAQUE_TRACE_ID.test(structured.trace_id)
+          ? structured.trace_id.toLowerCase()
+          : null,
+    };
+    // Project a complete safe error; do not retain arbitrary result metadata,
+    // raw bodies, handler text or recovery hints on this uncertain outcome.
+    return {
+      content: [
+        { type: "text", text: `[${error.code}] ${toolName}: ${error.message} — ${error.hint}` },
+      ],
+      structuredContent: { error },
+      isError: true,
+    } as R;
+  }
   const prefixed = typeof text === "string" ? /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(text.trim()) : null;
   const inferredAuth = typeof text === "string" && /not authenticated|sign in|signed in/i.test(text);
   const code = validCode(structured?.code) ? structured.code : prefixed?.[1] ?? (inferredAuth ? "unauthenticated" : "tool_error");
@@ -375,8 +449,12 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
           }
           return normalizeIsErrorResult(
             {
-              content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
-              structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+              content: [
+                { type: "text" as const, text: "[empty_result] The tool returned no result." },
+              ],
+              structuredContent: {
+                error: { code: "empty_result", message: "The tool returned no result." },
+              },
               isError: true,
             },
             tool.name,
