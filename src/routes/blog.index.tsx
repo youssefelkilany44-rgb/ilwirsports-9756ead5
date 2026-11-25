@@ -11,7 +11,9 @@ import {
 } from "@/lib/journal.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import {
-  parseJournalSport, inferStaticJournalSport, filterJournalBySport,
+  parseJournalSport,
+  inferStaticJournalSport,
+  filterJournalBySport,
 } from "@/lib/journal-sport-filter";
 
 const POSTS = [
@@ -308,9 +310,8 @@ function BlogIndex() {
   const catalogItems = buildJournalCatalog(overview);
   const [activeFilter, setActiveFilter] = useState<JournalFilter>("all");
   const sportItems = filterJournalBySport(catalogItems, requestedSport ?? null);
-  const visibleArticles = activeFilter === "all"
-    ? sportItems
-    : sportItems.filter((item) => item.kind === activeFilter);
+  const visibleArticles =
+    activeFilter === "all" ? sportItems : sportItems.filter((item) => item.kind === activeFilter);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -328,34 +329,50 @@ function BlogIndex() {
         )}
       </header>
 
-      <main className="relative z-10 mx-auto max-w-3xl px-6 pb-24 pt-10">
+      <section
+        aria-labelledby="journal-directory-title"
+        className="relative z-10 mx-auto max-w-3xl px-6 pb-24 pt-10"
+      >
         <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
           ILWIR · JOURNAL DIRECTORY
         </p>
-        <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
+        <h1
+          id="journal-directory-title"
+          className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl"
+        >
           Sports in Malaysia, played better.
         </h1>
         <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-mist">
-          Court-selection guidance, host playbooks, and tactics for futsal, badminton,
-          padel and pickleball. Every count below reflects published entries in the ILWIR Journal.
+          Court-selection guidance, host playbooks, and tactics for futsal, badminton, padel and
+          pickleball. Every count below reflects published entries in the ILWIR Journal.
         </p>
         <div className="mt-6 flex flex-wrap gap-3" aria-label="Find and join real sports sessions">
-          <Link to="/sessions"
-            className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/25">
+          <Link
+            to="/sessions"
+            className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/25"
+          >
             Find upcoming games
           </Link>
-          <Link to="/clubs"
-            className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
+          <Link
+            to="/clubs"
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10"
+          >
             Explore sports clubs
           </Link>
         </div>
         {requestedSport && (
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-gold/25 bg-card/40 p-4" role="status">
+          <div
+            className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-gold/25 bg-card/40 p-4"
+            role="status"
+          >
             <p className="text-sm text-pearl">
               Showing <strong className="capitalize">{requestedSport}</strong> journal guides.
             </p>
-            <Link to="/blog" search={{}}
-              className="text-sm font-semibold text-emerald-glow underline underline-offset-4 hover:text-pearl">
+            <Link
+              to="/blog"
+              search={{}}
+              className="text-sm font-semibold text-emerald-glow underline underline-offset-4 hover:text-pearl"
+            >
               View all sports
             </Link>
           </div>
@@ -432,9 +449,7 @@ function BlogIndex() {
                     className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-onyx/50 px-3.5 py-2.5 text-sm font-medium text-pearl transition hover:border-emerald-core/50"
                   >
                     <span className="truncate">{recap.title}</span>
-                    {recap.city && (
-                      <span className="shrink-0 text-xs text-mist">{recap.city}</span>
-                    )}
+                    {recap.city && <span className="shrink-0 text-xs text-mist">{recap.city}</span>}
                   </Link>
                 </li>
               ))}
@@ -444,11 +459,19 @@ function BlogIndex() {
 
         <section aria-label="Browse the ILWIR Journal" className="mt-10">
           <h2 className="font-display text-2xl font-bold text-pearl">Explore the journal</h2>
-          <p className="mt-2 text-sm text-mist">Find match stories, official kit guides, and practical advice for your next game.</p>
-          <div role="group" aria-label="Filter journal articles" className="mt-4 flex flex-wrap gap-2">
+          <p className="mt-2 text-sm text-mist">
+            Find match stories, official kit guides, and practical advice for your next game.
+          </p>
+          <div
+            role="group"
+            aria-label="Filter journal articles"
+            className="mt-4 flex flex-wrap gap-2"
+          >
             {JOURNAL_FILTERS.map((filter) => {
-              const itemCount = filter.key === "all" ? sportItems.length
-                : sportItems.filter((item) => item.kind === filter.key).length;
+              const itemCount =
+                filter.key === "all"
+                  ? sportItems.length
+                  : sportItems.filter((item) => item.kind === filter.key).length;
               return (
                 <button
                   type="button"
@@ -457,7 +480,8 @@ function BlogIndex() {
                   aria-pressed={activeFilter === filter.key}
                   className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${activeFilter === filter.key ? "border-gold bg-gold/15 text-pearl" : "border-border/70 bg-card/50 text-mist hover:border-gold/50 hover:text-pearl"}`}
                 >
-                  {filter.title} <span className="ml-1 font-mono text-xs opacity-70">{itemCount}</span>
+                  {filter.title}{" "}
+                  <span className="ml-1 font-mono text-xs opacity-70">{itemCount}</span>
                 </button>
               );
             })}
@@ -506,22 +530,32 @@ function BlogIndex() {
         </ul>
         {visibleArticles.length === 0 && (
           <div className="mt-6 rounded-2xl border border-gold/20 bg-card/50 p-6 text-center">
-            <h3 className="font-display text-xl font-bold text-pearl">New stories are on the way</h3>
+            <h3 className="font-display text-xl font-bold text-pearl">
+              New stories are on the way
+            </h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mist">
-              No published guides match the selected sport or article type. View all sports or find a game while the journal grows.
+              No published guides match the selected sport or article type. View all sports or find
+              a game while the journal grows.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link to="/blog" search={{}}
-                className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10">
+              <Link
+                to="/blog"
+                search={{}}
+                onClick={() => setActiveFilter("all")}
+                className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-pearl hover:bg-gold/10"
+              >
                 Explore all articles
               </Link>
-              <Link to="/sessions" className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/40 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/10">
+              <Link
+                to="/sessions"
+                className="inline-flex min-h-11 items-center rounded-full border border-emerald-core/40 px-4 py-2 text-sm font-semibold text-emerald-glow hover:bg-emerald-core/10"
+              >
                 Find a session
               </Link>
             </div>
           </div>
         )}
-      </main>
+      </section>
     </div>
   );
 }

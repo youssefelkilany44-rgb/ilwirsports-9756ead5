@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Crown, KeyRound, Compass, Globe } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
-import { listClubs, listMyClubs } from "@/lib/clubs.functions";
+import { listClubs, listMyClubs, listPublicClubs } from "@/lib/clubs.functions";
 import { useAuth } from "@/lib/auth";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -80,6 +80,7 @@ function ClubsPage() {
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
+  const fetchPublic = useServerFn(listPublicClubs);
   const lapsed = useIsAuthLapsed();
 
   // One clock for the whole render pass: two cards must never disagree about
@@ -93,10 +94,16 @@ function ClubsPage() {
 
   // T084 — "my clubs" is an authed read: guests see the explore empty
   // state for that tab without firing a call that can only 401.
-  const { user } = useAuth();
-  const { data: myClubs, isLoading: loadingMine } = useQuery({
-    queryKey: ["my-clubs"],
-    enabled: !!user,
+  const { user, authConfirmed, actorRevision } = useAuth();
+  const actorId = authConfirmed ? (user?.id ?? null) : null;
+  const {
+    data: myClubs,
+    isLoading: loadingMine,
+    isError: mineError,
+    refetch: refetchMine,
+  } = useQuery({
+    queryKey: ["my-clubs", actorId, actorRevision],
+    enabled: !!actorId,
     queryFn: withAuthFallbackArray<ClubCardData>(() => fetchMy() as Promise<ClubCardData[]>),
   });
 
@@ -104,26 +111,30 @@ function ClubsPage() {
   const {
     data: listed,
     isLoading: loadingList,
-    isError,
-    refetch,
+    isError: listError,
+    refetch: refetchList,
   } = useQuery({
-    queryKey: ["clubs", kind, debouncedSearch, sportId, city],
-    queryFn: withAuthFallbackArray<ClubCardData>(
-      () =>
-        fetchAll({
-          data: {
-            kind,
-            ...(debouncedSearch ? { search: debouncedSearch } : {}),
-            ...(sportId ? { sport_id: sportId } : {}),
-            ...(city ? { city } : {}),
-          },
-        }) as Promise<ClubCardData[]>,
-    ),
+    queryKey: ["clubs", kind, debouncedSearch, sportId, city, actorId, actorRevision],
+    queryFn: () => {
+      const data = {
+        kind,
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(sportId ? { sport_id: sportId } : {}),
+        ...(city ? { city } : {}),
+      };
+      // Public discovery is independent of auth restoration or a lapsed session.
+      // Caller-scoped decorations keep their protected read and distinct cache key.
+      return actorId
+        ? withAuthFallbackArray<ClubCardData>(() => fetchAll({ data }) as Promise<ClubCardData[]>)()
+        : (fetchPublic({ data }) as Promise<ClubCardData[]>);
+    },
     // "My clubs" has its own source; do not pay for a browse query behind it.
     enabled: tab !== "mine",
   });
 
   const isMine = tab === "mine";
+  const isError = isMine ? mineError : listError;
+  const refetch = isMine ? refetchMine : refetchList;
   const rows = isMine ? (myClubs ?? []) : (listed ?? []);
   const isLoading = isMine ? loadingMine : loadingList;
   const shown = useMemo(
@@ -281,9 +292,7 @@ function ClubsPage() {
                     aria-pressed={draftCity === cc}
                     className={
                       "rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
-                      (draftCity === cc
-                        ? "bg-pearl text-onyx"
-                        : "border border-gold/20 text-mist")
+                      (draftCity === cc ? "bg-pearl text-onyx" : "border border-gold/20 text-mist")
                     }
                   >
                     {cc}
@@ -347,7 +356,7 @@ function ClubsPage() {
               </button>
             }
           />
-        ) : lapsed && shown.length === 0 ? (
+        ) : lapsed && (isMine || !!actorId) && shown.length === 0 ? (
           <AuthLapseEmpty />
         ) : shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">

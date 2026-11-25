@@ -11,7 +11,7 @@
  *
  * Sections are passed in as data so the same component handles every doc.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Clock } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -61,7 +61,8 @@ export function LegalReader({
 }: LegalReaderProps) {
   const [progress, setProgress] = useState(0);
   const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? "");
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
 
   // Titles alone are enough for a stable estimate. Walking React element trees
   // for body text is a hydration hazard (server/client element shapes can differ
@@ -131,7 +132,7 @@ export function LegalReader({
       </div>
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-10 lg:grid-cols-[1fr_240px] lg:px-8 lg:py-16">
-        <main ref={containerRef} className="min-w-0">
+        <article ref={containerRef} aria-labelledby={titleId} className="min-w-0">
           {/* Was a hardcoded link to /settings/support, which threw guests who
               landed here from search or the footer into an authed settings
               screen. BackButton honours the real referrer and falls back Home. */}
@@ -142,7 +143,10 @@ export function LegalReader({
             <p className="text-[10px] font-bold uppercase tracking-[0.35em]">{eyebrow}</p>
           </div>
 
-          <h1 className="mt-3 font-display text-4xl font-bold leading-tight text-pearl sm:text-5xl">
+          <h1
+            id={titleId}
+            className="mt-3 font-display text-4xl font-bold leading-tight text-pearl sm:text-5xl"
+          >
             {title}
           </h1>
 
@@ -208,7 +212,7 @@ export function LegalReader({
               {COMPANY.copyright}
             </p>
           </div>
-        </main>
+        </article>
 
         {/* Floating anchors (desktop) */}
         <aside className="hidden lg:block">

@@ -21,6 +21,7 @@ vi.mock("@tanstack/react-router", async () => {
     createFileRoute: () => (options: Record<string, unknown>) => ({
       options,
       useLoaderData: () => state.loaderData,
+      useSearch: () => ({}),
     }),
     Link: ({ children, to, params, preload, search, ...props }: Record<string, any>) =>
       ReactModule.createElement("a", { ...props, href: String(to).replace("$sessionId", params?.sessionId ?? "") }, children),
@@ -157,7 +158,9 @@ describe("Spec 036 — journal browse categories", () => {
     fireEvent.click(screen.getByRole("button", { name: /Session stories/i }));
     expect(screen.getByText("New stories are on the way")).toBeTruthy();
     expect(screen.getByText("Find a session").closest("a")?.getAttribute("href")).toBe("/sessions");
-    fireEvent.click(screen.getByRole("button", { name: "Explore all articles" }));
+    const allArticles = screen.getByRole("link", { name: "Explore all articles" });
+    expect(allArticles.getAttribute("href")).toBe("/blog");
+    fireEvent.click(allArticles);
     expect(screen.getByText("Catalog Kit")).toBeTruthy();
     expect(screen.queryByText("New stories are on the way")).toBeNull();
   });

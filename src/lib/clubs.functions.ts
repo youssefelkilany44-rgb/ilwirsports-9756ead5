@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -208,7 +210,9 @@ export const updateClub = createServerFn({ method: "POST" })
     // Fetch existing club row
     const { data: club, error: clubErr } = await (supabase as any)
       .from("clubs")
-      .select("id, name, slug, owner_id, listing_kind, sport_id, description, region, logo_url, banner_url")
+      .select(
+        "id, name, slug, owner_id, listing_kind, sport_id, description, region, logo_url, banner_url",
+      )
       .eq("id", data.clubId)
       .maybeSingle();
 
@@ -463,16 +467,19 @@ async function attachDivisions(supabase: any, rows: any[]): Promise<any[]> {
  * A failure here degrades to "no session" rather than throwing — a decorative
  * card signal must never be able to take the whole tab down.
  */
-async function attachNextSession(supabase: any, rows: any[]): Promise<any[]> {
+async function attachNextSession(supabase: any, rows: any[], publicOnly = false): Promise<any[]> {
   const ids = Array.from(new Set(rows.map((r) => r?.id).filter(Boolean)));
   if (ids.length === 0) return rows;
   const nowIso = new Date().toISOString();
-  const { data: sessions, error } = await supabase
+  let query = supabase
     .from("sessions")
     .select("id, club_id, title, start_at")
     .in("club_id", ids)
-    .eq("status", "scheduled")
-    .neq("visibility", "private")
+    .eq("status", "scheduled");
+  // Guest cards may advertise only explicitly public sessions, even if a
+  // database policy is broader. Signed-in decorations retain caller-scoped RLS.
+  query = publicOnly ? query.eq("visibility", "public") : query.neq("visibility", "private");
+  const { data: sessions, error } = await query
     .gte("start_at", nowIso)
     .order("start_at", { ascending: true })
     .limit(200);
@@ -547,79 +554,100 @@ export const listMyClubs = createServerFn({ method: "GET" })
  * join. Their pages keep serving — only the in-app browse list changes, because
  * a user opening this tab is looking for somewhere to actually play.
  */
+const clubBrowseInput = z.object({
+  search: z.string().max(80).optional(),
+  sport_id: z.string().uuid().optional(),
+  region: z.string().max(80).optional(),
+  city: z.string().max(80).optional(),
+  kind: z.enum(["community", "directory", "all"]).optional(),
+});
+
 export const listClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z
-      .object({
-        search: z.string().max(80).optional(),
-        sport_id: z.string().uuid().optional(),
-        region: z.string().max(80).optional(),
-        city: z.string().max(80).optional(),
-        /** "community" (default) is joinable clubs; "directory" is the SEO index. */
-        kind: z.enum(["community", "directory", "all"]).optional(),
-      })
-      .parse(d ?? {}),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    let q = supabase
-      .from("clubs")
-      .select(CLUB_LIST_COLUMNS)
-      .eq("is_public", true)
-      .eq("suspended", false);
+  .inputValidator((data) => clubBrowseInput.parse(data ?? {}))
+  .handler(({ data, context }) => readClubDirectory(context.supabase, data));
 
-    const kind = data.kind ?? "community";
-    if (kind !== "all") {
-      // Rows written before the listing_kind migration are NULL. A NULL is a
-      // pre-existing seed row, so it belongs with "directory" — treating it as
-      // community would put the 113 SEO pages straight back into the tab.
-      // Cast: `listing_kind` ships in migration 20260828140000 and the generated
-      // types are produced from the live schema, so it is not in them until the
-      // owner applies it. The 42703 fallback below covers that window.
-      if (kind === "community") q = (q as any).eq("listing_kind", "community");
-      else q = (q as any).or("listing_kind.eq.directory,listing_kind.is.null");
+/** Shared projection; the supplied caller or anonymous client always enforces RLS. */
+async function readClubDirectory(
+  supabase: SupabaseClient<Database>,
+  data: z.infer<typeof clubBrowseInput>,
+  publicOnly = false,
+) {
+  let q = supabase
+    .from("clubs")
+    .select(CLUB_LIST_COLUMNS)
+    .eq("is_public", true)
+    .eq("suspended", false);
+
+  const kind = data.kind ?? "community";
+  if (kind !== "all") {
+    // Rows written before the listing_kind migration are NULL. A NULL is a
+    // pre-existing seed row, so it belongs with "directory" — treating it as
+    // community would put the 113 SEO pages straight back into the tab.
+    // Cast: `listing_kind` ships in migration 20260828140000 and the generated
+    // types are produced from the live schema, so it is not in them until the
+    // owner applies it. The 42703 fallback below covers that window.
+    if (kind === "community") q = (q as any).eq("listing_kind", "community");
+    else q = (q as any).or("listing_kind.eq.directory,listing_kind.is.null");
+  }
+
+  if (data.search) q = q.ilike("name", `%${data.search}%`);
+  if (data.sport_id) q = q.eq("sport_id", data.sport_id);
+  if (data.region) q = q.eq("region", data.region);
+  if (data.city) q = q.ilike("city", data.city);
+
+  // The directory is a bounded catalogue of ~113 seeded hubs; the browse rail
+  // is an open-ended list people keep adding to. One shared `.limit(60)`
+  // silently made 53 hubs unreachable -- and because the city and sport
+  // filter pills are derived from the rows that came back, whole cities
+  // disappeared with no control left that could reach them. The count line
+  // read "60 LISTED" while the database held 113.
+  //
+  // If the directory ever grows past this cap, the answer is paging, not a
+  // bigger number: raising it again would hide the problem for another year.
+  const limit = kind === "directory" ? 200 : 60;
+  const { data: rows, error } = await q.order("member_count", { ascending: false }).limit(limit);
+  if (error) {
+    // Before the migration lands, `listing_kind` does not exist and the whole
+    // query is rejected (42703). Fall back to an unfiltered browse rather
+    // than showing the user an error — discovery still beats nothing.
+    if ((error as any).code === "42703") {
+      const { data: fallback, error: fallbackError } = await supabase
+        .from("clubs")
+        // NOT CLUB_LIST_COLUMNS: that list now contains `listing_kind`, which is
+        // the very column whose absence sent us here. Reusing it would make
+        // the fallback fail with the same 42703 it exists to survive.
+        .select(CLUB_LIST_COLUMNS_PRE_LISTING_KIND)
+        .eq("is_public", true)
+        .eq("suspended", false)
+        .order("member_count", { ascending: false })
+        .limit(60);
+      if (fallbackError) throw new Error(fallbackError.message);
+      return attachNextSession(
+        supabase,
+        await attachDivisions(supabase, (fallback ?? []) as any[]),
+        publicOnly,
+      );
     }
+    throw new Error(error.message);
+  }
+  return attachNextSession(
+    supabase,
+    await attachDivisions(supabase, (rows ?? []) as any[]),
+    publicOnly,
+  );
+}
 
-    if (data.search) q = q.ilike("name", `%${data.search}%`);
-    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
-    if (data.region) q = q.eq("region", data.region);
-    if (data.city) q = q.ilike("city", data.city);
-
-    // The directory is a bounded catalogue of ~113 seeded hubs; the browse rail
-    // is an open-ended list people keep adding to. One shared `.limit(60)`
-    // silently made 53 hubs unreachable -- and because the city and sport
-    // filter pills are derived from the rows that came back, whole cities
-    // disappeared with no control left that could reach them. The count line
-    // read "60 LISTED" while the database held 113.
-    //
-    // If the directory ever grows past this cap, the answer is paging, not a
-    // bigger number: raising it again would hide the problem for another year.
-    const limit = kind === "directory" ? 200 : 60;
-    const { data: rows, error } = await q.order("member_count", { ascending: false }).limit(limit);
-    if (error) {
-      // Before the migration lands, `listing_kind` does not exist and the whole
-      // query is rejected (42703). Fall back to an unfiltered browse rather
-      // than showing the user an error — discovery still beats nothing.
-      if ((error as any).code === "42703") {
-        const { data: fallback } = await supabase
-          .from("clubs")
-          // NOT CLUB_LIST_COLUMNS: that list now contains `listing_kind`, which is
-          // the very column whose absence sent us here. Reusing it would make
-          // the fallback fail with the same 42703 it exists to survive.
-          .select(CLUB_LIST_COLUMNS_PRE_LISTING_KIND)
-          .eq("is_public", true)
-          .eq("suspended", false)
-          .order("member_count", { ascending: false })
-          .limit(60);
-        return attachNextSession(
-          supabase,
-          await attachDivisions(supabase, (fallback ?? []) as any[]),
-        );
-      }
-      throw new Error(error.message);
+/** Guest discovery never invokes protected membership reads or an administrative client. */
+export const listPublicClubs = createServerFn({ method: "GET" })
+  .inputValidator((data) => clubBrowseInput.parse(data ?? {}))
+  .handler(async ({ data }) => {
+    try {
+      const { getPublicClubsClient } = await import("./club-public-client.server");
+      return await readClubDirectory(getPublicClubsClient(), data, true);
+    } catch {
+      throw new Error("Clubs could not be loaded. Try again.");
     }
-    return attachNextSession(supabase, await attachDivisions(supabase, (rows ?? []) as any[]));
   });
 
 export const getClubDetail = createServerFn({ method: "GET" })
@@ -771,11 +799,14 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
         return { data: joinedTeams, error: null };
       })(),
-      ((supabase as any)
+      (supabase as any)
         .from("club_chat_channels")
         .select("id, enabled")
         .eq("club_id", clubUuid)
-        .maybeSingle() as Promise<{ data: { id: string; enabled: boolean } | null; error: unknown }>),
+        .maybeSingle() as Promise<{
+        data: { id: string; enabled: boolean } | null;
+        error: unknown;
+      }>,
       supabase
         .from("club_honours")
         .select("*")
