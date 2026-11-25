@@ -126,6 +126,13 @@ function ConnectPageForActor({
   identityLoading: boolean;
 }) {
   const readGeneration = useRef(0);
+  const disconnectGeneration = useRef(0);
+  useEffect(
+    () => () => {
+      disconnectGeneration.current += 1;
+    },
+    [],
+  );
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<McpConnectionStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
@@ -258,43 +265,73 @@ function ConnectPageForActor({
     void trackConnect("run_test", { platform, prompt, ok: true });
   }
 
-  async function handleDisconnect(opts: { retry?: boolean } = {}) {
+  async function handleDisconnect() {
+    if (!actorId || disconnecting) return;
     if (
-      !opts.retry &&
-      !confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime.")
+      !confirm(
+        "Revoke all current ILWIR app authorizations, including ChatGPT and Claude? Existing access tokens may work until they expire. You can authorize an app again later.",
+      )
     )
       return;
+    const generation = ++disconnectGeneration.current;
+    const isCurrent = () => generation === disconnectGeneration.current;
     setDisconnecting(true);
     setDisconnectError(null);
     setDisconnectAttempts((n) => n + 1);
     try {
-      const res = await runDisconnect();
-      toast.success("Disconnected", {
-        description:
-          res.revoked > 0
-            ? `Revoked ${res.revoked} authorization${res.revoked > 1 ? "s" : ""}. Also remove the connector in ChatGPT/Claude settings.`
-            : "No active authorizations found. Remove the connector in ChatGPT/Claude settings if it still appears.",
-      });
-      void trackConnect("disconnect", { ok: true, revoked: res.revoked });
-      try {
-        new BroadcastChannel("ilwir:mcp").postMessage({ type: "revoked" });
-      } catch {
-        /* noop */
+      const res = await runDisconnect({ data: { expectedUserId: actorId } });
+      if (!isCurrent()) return;
+      const acknowledged = `${res.revoked} revocation${res.revoked === 1 ? "" : "s"} acknowledged by ILWIR's authorization provider.`;
+      const expiry = "Existing access tokens may still work until they expire.";
+      if (res.outcome === "revoked") {
+        toast.success("Authorizations revoked", {
+          description: `${acknowledged} ${expiry} Remove the connector in ChatGPT/Claude settings too.`,
+        });
+      } else if (res.outcome === "no_active_grants") {
+        toast.message("No active authorizations found", {
+          description: `No revocation was performed. ${expiry} Remove any remaining connector in ChatGPT/Claude settings.`,
+        });
+      } else {
+        const message =
+          res.outcome === "not_applied"
+            ? "Unable to verify the account or its authorizations. No revocation request was sent."
+            : res.outcome === "incomplete"
+              ? `${acknowledged} ${res.remaining} active authorization${res.remaining === 1 ? " remains" : "s remain"}. ${expiry}`
+              : `${acknowledged} The complete disconnect could not be verified. ${expiry} Check status before trying again.`;
+        setDisconnectError(message);
+        toast.error("Disconnect not confirmed", { description: message });
       }
-      // Guarantee UI reverts to "Not connected" even if the reload race-loses.
-      setStatus((s) => (s ? { ...s, connected: false, consents: 0, activeClients: [] } : s));
-      await loadStatus();
-    } catch (e) {
-      const msg = (e as Error).message || "Unknown error";
-      setDisconnectError(msg);
-      toast.error("Disconnect failed", {
-        description: `${msg} — you can retry, or revoke from ChatGPT/Claude settings.`,
+      void trackConnect("disconnect", {
+        ok: res.outcome === "revoked" || res.outcome === "no_active_grants",
+        outcome: res.outcome,
+        revoked: res.revoked,
+        remaining: res.remaining,
       });
-      void trackConnect("disconnect", { ok: false, error: msg, attempt: disconnectAttempts + 1 });
-      // Re-sync so UI reflects true server state (still connected).
+      if (res.revoked > 0) {
+        try {
+          const channel = new BroadcastChannel("ilwir:mcp");
+          channel.postMessage({ type: "revoked" });
+          channel.close();
+        } catch {
+          /* Broadcast is a refresh hint, not a revocation receipt. */
+        }
+      }
+      // Only the current actor's status reader may update the connection pill.
+      await loadStatus();
+    } catch {
+      if (!isCurrent()) return;
+      const message =
+        "The disconnect result could not be verified. Some authorizations may have been revoked. Check status before trying again.";
+      setDisconnectError(message);
+      toast.error("Disconnect not confirmed", { description: message });
+      void trackConnect("disconnect", {
+        ok: false,
+        outcome: "unverified",
+        attempt: disconnectAttempts + 1,
+      });
       await loadStatus();
     } finally {
-      setDisconnecting(false);
+      if (isCurrent()) setDisconnecting(false);
     }
   }
 
@@ -397,13 +434,13 @@ function ConnectPageForActor({
               data-testid="disconnect-error"
               className="mx-5 mb-5 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-100"
             >
-              <div className="font-semibold text-red-200">Disconnect failed</div>
+              <div className="font-semibold text-red-200">Disconnect not confirmed</div>
               <div className="mt-1 text-red-100/90 break-words">{disconnectError}</div>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => void handleDisconnect({ retry: true })}
+                  onClick={() => void handleDisconnect()}
                   disabled={disconnecting}
                   className="border-red-500/40 text-red-100 hover:bg-red-500/20 h-7 text-[11px]"
                 >

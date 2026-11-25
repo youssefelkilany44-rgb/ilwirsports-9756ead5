@@ -1,18 +1,21 @@
 /**
  * Integration tests for /ask-ilwir/connect:
  *   - Renders Not connected / Connected states
- *   - Disconnect success path flips UI back to Not connected
- *   - Disconnect failure surfaces retry + dismiss error UI, UI stays Connected
+ *   - Acknowledged revocation plus status readback shows Not connected
+ *   - Uncertain disconnect surfaces safe retry + dismiss UI; readback controls status
  *   - Broadcast/message callback triggers immediate re-check
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as React from "react";
+import type { McpDisconnectResult } from "@/lib/mcp-disconnect";
 import { render, screen, cleanup, fireEvent, act, waitFor } from "@testing-library/react";
 
 // --- Mocks ------------------------------------------------------------------
 
 const { getSessionMock, channelMock } = vi.hoisted(() => ({
-  getSessionMock: vi.fn(async () => ({ data: { session: { user: { id: "u1" } } } })),
+  getSessionMock: vi.fn(async () => ({
+    data: { session: { user: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1" } } },
+  })),
   channelMock: {
     on: vi.fn().mockReturnThis(),
     subscribe: vi.fn().mockReturnThis(),
@@ -30,6 +33,19 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({
+    loading: false,
+    isConfirmedAuthenticated: true,
+    user: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1" },
+    actorRevision: 1,
+  }),
+}));
+vi.mock("@/lib/current-user", () => ({
+  currentSession: async () => (await getSessionMock()).data.session,
+  currentUserId: async () => (await getSessionMock()).data.session.user.id,
+}));
+
 const fetchStatusMock = vi.fn();
 const disconnectMock = vi.fn();
 vi.mock("@tanstack/react-start", () => ({
@@ -44,17 +60,35 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
   // The shared connect guide renders a revoke Link (026 T039). The mock was
   // written before anything on this route linked, so it simply lacked it.
-  Link: ({ children, to, ...rest }: any) => (
+  Link: ({
+    children,
+    to,
+    ...rest
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string }) => (
     <a href={typeof to === "string" ? to : "#"} {...rest}>
       {children}
     </a>
   ),
 }));
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
 }));
 
 import { ConnectPage } from "@/routes/ask-ilwir.connect";
+
+const ACTOR = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+const CLIENT = "11111111-1111-4111-8111-111111111111";
+const REVOKED: McpDisconnectResult = {
+  outcome: "revoked",
+  scope: "current_user_active_grants",
+  selected: 1,
+  revoked: 1,
+  remaining: 0,
+  observation: "after_attempt",
+  reason: null,
+  clients: [{ client_id: CLIENT, receipt: "acknowledged", active_after: false }],
+  access_tokens: "may_remain_valid_until_expiry",
+};
 
 // confirm() → auto-accept
 beforeEach(() => {
@@ -86,7 +120,7 @@ describe("/ask-ilwir/connect — connection status UI", () => {
       connected: true,
       consents: 1,
       lastToolCallAt: null,
-      activeClients: [{ client_id: "c1", granted_at: null }],
+      activeClients: [{ client_id: CLIENT, granted_at: null }],
     });
     render(<ConnectPage />);
     await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
@@ -95,13 +129,13 @@ describe("/ask-ilwir/connect — connection status UI", () => {
 });
 
 describe("/ask-ilwir/connect — disconnect flow", () => {
-  it("success: revokes consents, flips UI to Not connected", async () => {
+  it("success: acknowledges revocation and readback shows Not connected", async () => {
     fetchStatusMock
       .mockResolvedValueOnce({
         connected: true,
         consents: 1,
         lastToolCallAt: null,
-        activeClients: [{ client_id: "c1", granted_at: null }],
+        activeClients: [{ client_id: CLIENT, granted_at: null }],
       })
       .mockResolvedValue({
         connected: false,
@@ -109,7 +143,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
         lastToolCallAt: null,
         activeClients: [],
       });
-    disconnectMock.mockResolvedValue({ revoked: 1 });
+    disconnectMock.mockResolvedValue(REVOKED);
 
     render(<ConnectPage />);
     await waitFor(() => screen.getByRole("button", { name: /disconnect/i }));
@@ -117,6 +151,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       fireEvent.click(screen.getByRole("button", { name: /disconnect/i }));
     });
     await waitFor(() => expect(disconnectMock).toHaveBeenCalledTimes(1));
+    expect(disconnectMock).toHaveBeenCalledWith({ data: { expectedUserId: ACTOR } });
     await waitFor(() => expect(screen.getByText("Not connected")).toBeInTheDocument());
     expect(screen.queryByTestId("disconnect-error")).toBeNull();
   });
@@ -126,7 +161,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       connected: true,
       consents: 1,
       lastToolCallAt: null,
-      activeClients: [{ client_id: "c1", granted_at: null }],
+      activeClients: [{ client_id: CLIENT, granted_at: null }],
     });
     disconnectMock.mockRejectedValueOnce(new Error("consent revocation error"));
 
@@ -136,13 +171,14 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       fireEvent.click(screen.getByRole("button", { name: /disconnect/i }));
     });
     const err = await screen.findByTestId("disconnect-error");
-    expect(err).toHaveTextContent(/consent revocation error/i);
+    expect(err).toHaveTextContent(/disconnect result could not be verified/i);
+    expect(err).not.toHaveTextContent(/consent revocation error/i);
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
-    // Still shows Connected since server state didn't change.
+    // The successful status readback still reports Connected.
     expect(screen.getByText("Connected")).toBeInTheDocument();
 
-    // Retry succeeds → error clears + UI flips.
-    disconnectMock.mockResolvedValueOnce({ revoked: 1 });
+    // Acknowledged retry plus successful readback clears the error and status.
+    disconnectMock.mockResolvedValueOnce(REVOKED);
     fetchStatusMock.mockResolvedValue({
       connected: false,
       consents: 0,
@@ -161,7 +197,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       connected: true,
       consents: 1,
       lastToolCallAt: null,
-      activeClients: [{ client_id: "c1", granted_at: null }],
+      activeClients: [{ client_id: CLIENT, granted_at: null }],
     });
     disconnectMock.mockRejectedValueOnce(new Error("boom"));
 
@@ -194,7 +230,7 @@ describe("/ask-ilwir/connect — approval callback", () => {
       connected: true,
       consents: 1,
       lastToolCallAt: null,
-      activeClients: [{ client_id: "c1", granted_at: null }],
+      activeClients: [{ client_id: CLIENT, granted_at: null }],
     });
     await act(async () => {
       window.dispatchEvent(
