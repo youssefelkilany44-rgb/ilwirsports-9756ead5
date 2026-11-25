@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 /**
  * Durable, race-safe daily AI spending claims.
  *
@@ -35,10 +36,16 @@ export async function claimDailyArticleSlot(
 ): Promise<DailyArticleClaim | null> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Invalid agent spending day");
   if (pipeline) {
-    const claim = await db.rpc("omni_article_pipeline_budget" as never, {
-      p_lease: pipeline.work.lease, p_kind: kind, p_stage: pipeline.stage,
-      p_limit: boundedDailyLimit(limit), p_day: day,
-    } as never);
+    const claim: ArticleRpcResult = await db.rpc(
+      "omni_article_pipeline_budget" as never,
+      {
+        p_lease: pipeline.work.lease,
+        p_kind: kind,
+        p_stage: pipeline.stage,
+        p_limit: boundedDailyLimit(limit),
+        p_day: day,
+      } as never,
+    );
     if (claim.error) throw new Error("Article pipeline spending ledger unavailable");
     if (!claim.data) return null;
     const row = claim.data as { id?: unknown; slot?: unknown };
@@ -84,7 +91,10 @@ export function articleProviderUsage(value: unknown): ArticleProviderUsage | nul
 }
 
 export async function startArticleProviderAttempt(db: typeof supabaseAdmin, work: ArticlePipelineWork, id: string): Promise<void> {
-  const result = await db.rpc("omni_article_pipeline_provider_start" as never, { p_lease: work.lease, p_id: id } as never);
+  const result: ArticleRpcResult = await db.rpc(
+    "omni_article_pipeline_provider_start" as never,
+    { p_lease: work.lease, p_id: id } as never,
+  );
   if (result.error || result.data !== true) throw new Error("Article provider reservation no longer current");
 }
 
@@ -93,9 +103,16 @@ export async function finishArticlePipelineAttempt(
   status: "completed" | "failed" | "skipped", detail: string,
   articleId: string | null = null, usage: ArticleProviderUsage | null = null,
 ): Promise<void> {
-  const result = await db.rpc("omni_article_pipeline_budget_finish" as never, {
-    p_lease: work.lease, p_id: id, p_status: status, p_detail: detail.slice(0, 400),
-    p_article: articleId, p_usage: usage,
-  } as never);
+  const result: ArticleRpcResult = await db.rpc(
+    "omni_article_pipeline_budget_finish" as never,
+    {
+      p_lease: work.lease,
+      p_id: id,
+      p_status: status,
+      p_detail: detail.slice(0, 400),
+      p_article: articleId,
+      p_usage: usage,
+    } as never,
+  );
   if (result.error || result.data !== true) throw new Error("Article pipeline attempt receipt unavailable");
 }

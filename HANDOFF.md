@@ -8501,3 +8501,12 @@ Green-04 passed 77/77 tests across five suites, with strict mapper/test lint, ze
 Exact scope, source hashes, test counts and integration/live acceptance steps: specs/omnicommerce-agent04-growth/r10-observation-truth-evidence.md and evidence/r10-observation-truth/. Final candidate/review handoff is recorded in shared-bus R11-AGENT04-D20-CONTINUATION-STATE.json. No production SQL, writer, flag, registry, provider send, dependency change, full compiler/build, push or deployment occurred in this child package.
 
 NOT DONE: independent review of the exact committed pin, root integrated TypeScript/full guard, Agent05 release and signed-in deployed acceptance; separate durable background-job authority/tool completion. Agent05 remains sole production coordinator. Owner action: none.
+
+
+## Agent04 R10 — Article Brain compiler boundaries and revision regressions
+
+Isolated branch feat/omnicommerce-04-article-types-r10 from 7e10bc22b66471c138c3aea22f7c970d2f52b18d. Type-only unknown RPC-result boundaries preserve runtime validation in eight Article Brain callers; the product path captures the post-metadata revision and refuses absent revisions before review/publication. Editorial proof copies readonly links into checked JSON without dropping source/ownership fields; public verification preserves historical-only fallback authority; shortfall preview renders one defined string. No generated DB types, SQL, provider operation, flags, budgets, registry or authentication change.
+
+After a preserved formatting-only lint failure, corrected focused run02 passed 50/50 tests across nine suites, strict helper/test lint, zero-new-findings source comparison and formatting. Single worker, 512 MB, no build/compiler. Desktop 36896/wrapper 30176/focused child 37828 exit 0; child closed06:52:46.332Z, empty tracked-descendant/tinypool census and lease release06:52:47.258Z. Raw attempts and exact source/evidence hashes are in specs/omnicommerce-agent04-growth/evidence/r10-article-types/; detailed scope and applicable live steps are in specs/omnicommerce-agent04-growth/r10-article-types.md. Final candidate and review state are recorded in shared bus R10-AGENT04-ARTICLE-TYPES-STATE.json.
+
+NOT DONE: final pinned independent review, parent combined compiler/full guard and integration, Agent05 compatible migration/release/source import/Lovable identity, signed-in Article Brain acceptance and a full MYT day of ten quality first publications. No push, production migration, schedule activation or deployment by this child. Owner action: none.

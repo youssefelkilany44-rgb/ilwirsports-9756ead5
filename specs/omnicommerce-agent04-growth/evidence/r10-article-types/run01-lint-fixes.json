@@ -1,0 +1,73 @@
+{
+  "at": "2026-11-25T06:51:05.731Z",
+  "base": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "source_report": "run01-scoped-lint-comparison.json",
+  "plans": [
+    {
+      "file": "src/lib/article-agent-budget.server.ts",
+      "before": "69da592358cc40c8729cdc6b26dfe276e85df9c5a7ec24a9f5eb9b2cdee05e2e",
+      "after": "7fd2ccf2a665343d55e138d77b28a83d626c455f0b9638609c851b500407e720",
+      "findings": 5
+    },
+    {
+      "file": "src/lib/article-autopilot.server.ts",
+      "before": "080ee3dfed60396085efc5aa3f5b57f2df4375fd4953c75bcd98a8883dbc9c90",
+      "after": "54c58b1961caa1a53fecbd25d07f862e0ff3794ffcc144cd0beb5912a5a6ec34",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/article-editorial-autopilot.server.ts",
+      "before": "824f717de67f18faed58eceb8274c8d71dd60b57ca7a7e422e3febdd92ca954e",
+      "after": "16e7e4e5d7e798f5b7d48509c8e3e1eef055f139727bf6dcd054d474600ef23d",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/article-editorial-review.server.ts",
+      "before": "7593bdd0e3b9c6a5629cc124ca01e01a3fe231813cf71bca7928144c8ff1e247",
+      "after": "d545a7f6f03e34d9e07708c2f774e041ec942fccac343ee49b97fd5f61cba071",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/article-pipeline.server.ts",
+      "before": "44958661ee231679e0cfedea81a839846d821acb4f5715243b03bcaa0d529fef",
+      "after": "30f4bb40bdfd86fb958e502f8c53e5e0ec369cc0d24c38a2b0fc4275f6f42054",
+      "findings": 3
+    },
+    {
+      "file": "src/lib/article-public-evidence.server.ts",
+      "before": "8f49b07f1f1959cfc198cc91eb548e05a6273a921adf3c9e6f7c78c25a52f1c4",
+      "after": "6b9b05aa5a52529352af4a15b98522f4a32ea95dcc9a45de6e37e135b57c1dd6",
+      "findings": 2
+    },
+    {
+      "file": "src/lib/article-runtime-evidence.server.ts",
+      "before": "a3babe02bd95674b07a6c0b6a1e1c24e5ed2abc5ec227c56469d589385e0b8ae",
+      "after": "75b4e012424b9a3742f9ab9d1245769fb56edd19977a479f21f831d39d6c2f2c",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/article-runtime-observation.server.ts",
+      "before": "8ffc76d17f08e16b97850836973efec60233786c87dadc6ffc12a035a046dda7",
+      "after": "2416ca02549774080fc38a7fc1805abb4c931560a10b3b5fb03d9137b1fafc75",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/article-shortfall.server.ts",
+      "before": "401cc38cbdc8e0a41f59a704d0cb607ab28a135f2b7894bb2a45d450643e7741",
+      "after": "2d23bef69f383312e93833b90ef227dc18523586b50b320883d9a51a78b3cd82",
+      "findings": 2
+    },
+    {
+      "file": "src/lib/article-skill-runner.server.ts",
+      "before": "1b11a10e60828053dc07501174fba6262868bcdd68a7d399c212e9e31f3e7a2a",
+      "after": "05fd1afcc95bec6b5e5cc6e72f75bba42230ac7fbc9e8be69dd5db5e3521ca6b",
+      "findings": 1
+    },
+    {
+      "file": "src/lib/email-templates/article-agent-shortfall.tsx",
+      "before": "b2ef9cc0403ed6f0d4a8444fce5569465206c4d7dcb3ebcddd297afabd701f39",
+      "after": "dce459f962e9243563c470d20a5c65a4b44bf9a436174c3ac10f4cd0295092cc",
+      "findings": 1
+    }
+  ]
+}

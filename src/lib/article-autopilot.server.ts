@@ -295,6 +295,11 @@ async function refreshProductDraft(
     }
   }
 
+  // Metadata repair can replace the article object. Capture the returned
+  // revision once so every later review and CAS uses the same validated value.
+  const articleVersion = article.updated_at;
+  if (!articleVersion) return { published: null, reason: "article_version_unavailable" };
+
   // The server readiness checks already consult original content and live links.
   // This read does not mutate or fabricate any fact.
   let score = 0;
@@ -343,7 +348,7 @@ async function refreshProductDraft(
         .eq("id", article.id)
         .eq("status", "draft")
         .eq("product_id", product.id)
-        .eq("updated_at", article.updated_at)
+        .eq("updated_at", articleVersion)
         .select("id")
         .maybeSingle();
       if (markError) return { published: null, reason: "blocker_receipt_write_failed" };
@@ -364,7 +369,7 @@ async function refreshProductDraft(
         {
           article,
           product,
-          articleVersion: article.updated_at,
+          articleVersion,
           sourceFingerprint: current.fingerprint,
         },
         work,
@@ -386,7 +391,7 @@ async function refreshProductDraft(
             })
             .eq("id", article.id)
             .eq("status", "draft")
-            .eq("updated_at", article.updated_at);
+            .eq("updated_at", articleVersion);
         }
         return { published: null, reason: "article_skill_" + receipt.state };
       }
@@ -445,7 +450,7 @@ async function refreshProductDraft(
     .eq("id", article.id)
     .eq("status", "draft")
     .eq("product_id", product.id);
-  update = update.eq("updated_at", article.updated_at);
+  update = update.eq("updated_at", articleVersion);
   const { data: saved, error } = await update.select("slug").maybeSingle();
   if (error) return { published: null, reason: "publish_write_failed" };
   return saved

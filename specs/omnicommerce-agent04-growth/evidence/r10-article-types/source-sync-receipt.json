@@ -1,0 +1,27 @@
+{
+  "state": "SOURCE_SYNCED_UNVALIDATED",
+  "at": "2026-11-25T06:39:02.100Z",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-types-r10",
+  "branch": "feat/omnicommerce-04-article-types-r10",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "files": {
+    "src/lib/article-agent-budget.server.ts": "69da592358cc40c8729cdc6b26dfe276e85df9c5a7ec24a9f5eb9b2cdee05e2e",
+    "src/lib/article-autopilot.server.ts": "080ee3dfed60396085efc5aa3f5b57f2df4375fd4953c75bcd98a8883dbc9c90",
+    "src/lib/article-editorial-autopilot.server.ts": "824f717de67f18faed58eceb8274c8d71dd60b57ca7a7e422e3febdd92ca954e",
+    "src/lib/article-editorial-review.server.ts": "7593bdd0e3b9c6a5629cc124ca01e01a3fe231813cf71bca7928144c8ff1e247",
+    "src/lib/article-pipeline.server.ts": "44958661ee231679e0cfedea81a839846d821acb4f5715243b03bcaa0d529fef",
+    "src/lib/article-public-evidence.server.ts": "8f49b07f1f1959cfc198cc91eb548e05a6273a921adf3c9e6f7c78c25a52f1c4",
+    "src/lib/article-runtime-evidence.server.ts": "a3babe02bd95674b07a6c0b6a1e1c24e5ed2abc5ec227c56469d589385e0b8ae",
+    "src/lib/article-runtime-observation.server.ts": "8ffc76d17f08e16b97850836973efec60233786c87dadc6ffc12a035a046dda7",
+    "src/lib/article-shortfall.server.ts": "401cc38cbdc8e0a41f59a704d0cb607ab28a135f2b7894bb2a45d450643e7741",
+    "src/lib/article-skill-runner.server.ts": "1b11a10e60828053dc07501174fba6262868bcdd68a7d399c212e9e31f3e7a2a",
+    "src/lib/email-templates/article-agent-shortfall.tsx": "b2ef9cc0403ed6f0d4a8444fce5569465206c4d7dcb3ebcddd297afabd701f39",
+    "src/lib/article-rpc-result.ts": "8331b3d0a1e0fdbc68dc7eba460524ef11f122e368d90beae6a40b70a8b8b195",
+    "src/test/omnicommerce-article-pipeline-policy.test.ts": "eb67501fe35205c94e486477f9c7c247a3a758e52ad94f42fbb66a05df179272",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "63184ed9e29fd4d54aa101440fc45e454a805e509651f79b0d688e42e8f1329f",
+    "src/test/omnicommerce-article-runtime-writing.test.ts": "cf0f4516757c913baf99a7dbd2846c7eb5ebdbb820fec0ab6f4408901f855d61",
+    "src/test/omnicommerce-article-revision-boundary.test.ts": "07869aa191875feda7c59f136190f3696c0cf892c501bec1db010041e599c5fd",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx": "0b8bd95f1fb2101b607017577d1889173677d89ad569929fef1e8ab11c69ac35"
+  },
+  "status": "M src/lib/article-agent-budget.server.ts\n M src/lib/article-autopilot.server.ts\n M src/lib/article-editorial-autopilot.server.ts\n M src/lib/article-editorial-review.server.ts\n M src/lib/article-pipeline.server.ts\n M src/lib/article-public-evidence.server.ts\n M src/lib/article-runtime-evidence.server.ts\n M src/lib/article-runtime-observation.server.ts\n M src/lib/article-shortfall.server.ts\n M src/lib/article-skill-runner.server.ts\n M src/lib/email-templates/article-agent-shortfall.tsx\n M src/test/omnicommerce-article-pipeline-policy.test.ts\n M src/test/omnicommerce-article-public-evidence.test.ts\n M src/test/omnicommerce-article-runtime-writing.test.ts\n?? src/lib/article-rpc-result.ts\n?? src/test/omnicommerce-article-revision-boundary.test.ts\n?? src/test/omnicommerce-article-shortfall-template.test.tsx"
+}

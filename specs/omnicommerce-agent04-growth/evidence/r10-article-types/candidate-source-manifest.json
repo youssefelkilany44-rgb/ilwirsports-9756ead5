@@ -1,0 +1,58 @@
+{
+  "at": "2026-11-25T06:53:48.588Z",
+  "base": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "branch": "feat/omnicommerce-04-article-types-r10",
+  "tests": {
+    "total": 50,
+    "passed": 50,
+    "failed": 0,
+    "pending": 0,
+    "report": "D:\\app\\ilwir-omnicommerce-agent04-article-types-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-types\\run02-tests.json"
+  },
+  "source_hashes": {
+    "src/lib/article-agent-budget.server.ts": "da61723862b1f6e934e28175743a9d5e6e939e0dd6531bfabf462cc7c7062f6f",
+    "src/lib/article-autopilot.server.ts": "54c58b1961caa1a53fecbd25d07f862e0ff3794ffcc144cd0beb5912a5a6ec34",
+    "src/lib/article-editorial-autopilot.server.ts": "16e7e4e5d7e798f5b7d48509c8e3e1eef055f139727bf6dcd054d474600ef23d",
+    "src/lib/article-editorial-review.server.ts": "d545a7f6f03e34d9e07708c2f774e041ec942fccac343ee49b97fd5f61cba071",
+    "src/lib/article-pipeline.server.ts": "30f4bb40bdfd86fb958e502f8c53e5e0ec369cc0d24c38a2b0fc4275f6f42054",
+    "src/lib/article-public-evidence.server.ts": "eecd92802c48ffb9ef4c4e57a8a08bba64aec2db7777f09e88aa71cb44efcfb9",
+    "src/lib/article-runtime-evidence.server.ts": "75b4e012424b9a3742f9ab9d1245769fb56edd19977a479f21f831d39d6c2f2c",
+    "src/lib/article-runtime-observation.server.ts": "2416ca02549774080fc38a7fc1805abb4c931560a10b3b5fb03d9137b1fafc75",
+    "src/lib/article-shortfall.server.ts": "2d23bef69f383312e93833b90ef227dc18523586b50b320883d9a51a78b3cd82",
+    "src/lib/article-skill-runner.server.ts": "05fd1afcc95bec6b5e5cc6e72f75bba42230ac7fbc9e8be69dd5db5e3521ca6b",
+    "src/lib/email-templates/article-agent-shortfall.tsx": "dce459f962e9243563c470d20a5c65a4b44bf9a436174c3ac10f4cd0295092cc",
+    "src/lib/article-rpc-result.ts": "8331b3d0a1e0fdbc68dc7eba460524ef11f122e368d90beae6a40b70a8b8b195",
+    "src/test/omnicommerce-article-pipeline-policy.test.ts": "8a2c34a41c98713482e1c17e4fd0d71307022646d91b2391e3f7005ee3bd0d50",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "fe8069f799e1295d35c596d65bddd7ac83e6837a3684369a1fe847bdfc2c9926",
+    "src/test/omnicommerce-article-runtime-writing.test.ts": "f60f92cd085cab978ce2017926cf26ed212b38711ecd1b4369bd21d1a38e890f",
+    "src/test/omnicommerce-article-revision-boundary.test.ts": "74f1f4c017fdeb7a02629572a13e9add7377b6c87c330a002dccc6168a8a985d",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx": "0b8bd95f1fb2101b607017577d1889173677d89ad569929fef1e8ab11c69ac35"
+  },
+  "files": {
+    "check-scope.json": "f27c27012854e20def557f37e93b6be22f0b34259f185002e79e1d54e833f370",
+    "check.cjs": "e7136ca7a4610ae400459861584663fb55ce82823bbdd058b7d359f4694e3c93",
+    "fix-lint-run01.cjs": "e14ea9a31d43f3fd88276c3ba53d8b4df28045422969cc0c2707a73904aaa1a6",
+    "run01-baseline-lint.log": "67fb0b18ecdd53cfe12ec95e86897f0b442188c876f833dfc9cfb8ebd92bfde0",
+    "run01-format.log": "9a52dba05af07f29ab6ca7a7ce10de7b5d275572fbc0b2226d3cfe4718e71620",
+    "run01-lint-fixes.json": "3bae5e4b475c1eca4b9b5eb0864deee92660fb7e5f5ead6df25fb2e6bae123c8",
+    "run01-receipt.json": "e2cfa72f8c766c2839b79d3c1a88433574e6b342ce4b10bdba541fdf468fd7d4",
+    "run01-scoped-lint-comparison.json": "3c02753a6569a79da3da15211b3c78017d5bd4e729ecee0a1d6f203faae9f40d",
+    "run01-strict-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run02-baseline-lint.log": "06fab4668cc5a890c96d7fa8911aeffcea4037591393d7376b97e04da16575d9",
+    "run02-focused.log": "ad27f91d0e71e83e92dc6460357e2b1e4e73cdf81297f52915cadfd1ef2b8a0c",
+    "run02-format-check.log": "41ed52ab42fe4a078117a92a644e9ea87d98baf820c386be7eee999cfe34523a",
+    "run02-format.log": "9a52dba05af07f29ab6ca7a7ce10de7b5d275572fbc0b2226d3cfe4718e71620",
+    "run02-receipt.json": "5f4b68fb8dad8baa075250e9e2191128905761312a97eea75c4d534e5738bf5c",
+    "run02-scoped-lint-comparison.json": "7e3da999e1a921da9a41f56515e3a4f81ac1b8b8c602f8be0815e74404f613b1",
+    "run02-strict-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run02-tests.json": "0975fb10ac607c0a0295fc97eac255bb65c54c9a6b0ee9d73c9d9d3e0a4480d8",
+    "scoped-lint-comparison.json": "7e3da999e1a921da9a41f56515e3a4f81ac1b8b8c602f8be0815e74404f613b1",
+    "source-check.cjs": "7131da4e7521a48b74d956b77aacdbf6ff74b225f6586f5ab4c8c6f92c43be41",
+    "source-sync-receipt.json": "0a51c9975e11fcb5f8c2b7178e22f4b29d1cca2def0e09208f1c69e0a8a27b3d"
+  },
+  "limitations": [
+    "No full compiler/full guard/build",
+    "No SQL, provider request, flag or schedule change",
+    "No push, deployment or live acceptance"
+  ]
+}

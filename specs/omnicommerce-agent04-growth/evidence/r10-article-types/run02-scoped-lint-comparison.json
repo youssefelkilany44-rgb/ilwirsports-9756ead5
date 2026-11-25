@@ -1,0 +1,1319 @@
+{
+  "base": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "report": [
+    {
+      "file": "src/lib/article-agent-budget.server.ts",
+      "baseline_count": 29,
+      "candidate_count": 20,
+      "added": [],
+      "baseline": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·year:·\"numeric\",·month:·\"2-digit\",` with `⏎····year:·\"numeric\",⏎····month:·\"2-digit\",⏎···`",
+          "line": 21,
+          "column": 35,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 21,
+          "endColumn": 70,
+          "fix": {
+            "range": [
+              1080,
+              1115
+            ],
+            "text": "\n    year: \"numeric\",\n    month: \"2-digit\",\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_budget\"·as·never,` with `⏎······\"omni_article_pipeline_budget\"·as·never,⏎·····`",
+          "line": 38,
+          "column": 32,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 38,
+          "endColumn": 72,
+          "fix": {
+            "range": [
+              1833,
+              1873
+            ],
+            "text": "\n      \"omni_article_pipeline_budget\" as never,\n     "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `······p_lease:·pipeline.work.lease,·p_kind:·kind,` with `········p_lease:·pipeline.work.lease,⏎········p_kind:·kind,⏎·······`",
+          "line": 39,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 39,
+          "endColumn": 50,
+          "fix": {
+            "range": [
+              1876,
+              1925
+            ],
+            "text": "        p_lease: pipeline.work.lease,\n        p_kind: kind,\n       "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `······p_limit:·boundedDailyLimit(limit),` with `········p_limit:·boundedDailyLimit(limit),⏎·······`",
+          "line": 40,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 40,
+          "endColumn": 41,
+          "fix": {
+            "range": [
+              1951,
+              1991
+            ],
+            "text": "        p_limit: boundedDailyLimit(limit),\n       "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `····}·as·never` with `······}·as·never,⏎····`",
+          "line": 41,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 41,
+          "endColumn": 15,
+          "fix": {
+            "range": [
+              2004,
+              2018
+            ],
+            "text": "      } as never,\n    "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `typeof·row.id·!==·\"string\"·||` with `⏎······typeof·row.id·!==·\"string\"·||⏎·····`",
+          "line": 45,
+          "column": 9,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 45,
+          "endColumn": 38,
+          "fix": {
+            "range": [
+              2213,
+              2242
+            ],
+            "text": "\n      typeof row.id !== \"string\" ||\n     "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `··!Number.isInteger(row.slot)·||·(row.slot·as·number)·<·1·||·(row.slot·as·number)·>·10` with `!Number.isInteger(row.slot)·||⏎······(row.slot·as·number)·<·1·||⏎······(row.slot·as·number)·>·10⏎····`",
+          "line": 46,
+          "column": 7,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 46,
+          "endColumn": 93,
+          "fix": {
+            "range": [
+              2285,
+              2371
+            ],
+            "text": "!Number.isInteger(row.slot) ||\n      (row.slot as number) < 1 ||\n      (row.slot as number) > 10\n    "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎······`",
+          "line": 52,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 52,
+          "endColumn": 37,
+          "fix": {
+            "range": [
+              2607,
+              2607
+            ],
+            "text": "\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎······`",
+          "line": 54,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 54,
+          "endColumn": 20,
+          "fix": {
+            "range": [
+              2735,
+              2735
+            ],
+            "text": "\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎········`",
+          "line": 64,
+          "column": 29,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 64,
+          "endColumn": 29,
+          "fix": {
+            "range": [
+              3351,
+              3351
+            ],
+            "text": "\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·status:·\"claimed\",·claimed_at:·new·Date().toISOString(),·finished_at:·null,·detail:·null` with `⏎··········status:·\"claimed\",⏎··········claimed_at:·new·Date().toISOString(),⏎··········finished_at:·null,⏎··········detail:·null,⏎·······`",
+          "line": 65,
+          "column": 18,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 65,
+          "endColumn": 107,
+          "fix": {
+            "range": [
+              3405,
+              3494
+            ],
+            "text": "\n          status: \"claimed\",\n          claimed_at: new Date().toISOString(),\n          finished_at: null,\n          detail: null,\n       "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `.eq(\"kind\",·kind).eq(\"slot\",·slot)` with `⏎········.eq(\"kind\",·kind)⏎········.eq(\"slot\",·slot)⏎········`",
+          "line": 66,
+          "column": 28,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 66,
+          "endColumn": 62,
+          "fix": {
+            "range": [
+              3534,
+              3568
+            ],
+            "text": "\n        .eq(\"kind\", kind)\n        .eq(\"slot\", slot)\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎········`",
+          "line": 68,
+          "column": 22,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 68,
+          "endColumn": 22,
+          "fix": {
+            "range": [
+              3668,
+              3668
+            ],
+            "text": "\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·inputTokens:·number;·outputTokens:·number;·totalTokens:·number·` with `⏎··inputTokens:·number;⏎··outputTokens:·number;⏎··totalTokens:·number;⏎`",
+          "line": 76,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 76,
+          "endColumn": 101,
+          "fix": {
+            "range": [
+              3915,
+              3979
+            ],
+            "text": "\n  inputTokens: number;\n  outputTokens: number;\n  totalTokens: number;\n"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·output·=·usage.completion_tokens,` with `⏎····output·=·usage.completion_tokens,⏎···`",
+          "line": 80,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 80,
+          "endColumn": 71,
+          "fix": {
+            "range": [
+              4232,
+              4266
+            ],
+            "text": "\n    output = usage.completion_tokens,\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `[input,·output,·total].some(n·=>·typeof·n·!==·\"number\"·||·!Number.isSafeInteger(n)·||·n·<·0·||·n·>·1_000_000` with `⏎····[input,·output,·total].some(⏎······(n)·=>·typeof·n·!==·\"number\"·||·!Number.isSafeInteger(n)·||·n·<·0·||·n·>·1_000_000,⏎····`",
+          "line": 81,
+          "column": 7,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 81,
+          "endColumn": 115,
+          "fix": {
+            "range": [
+              4301,
+              4409
+            ],
+            "text": "\n    [input, output, total].some(\n      (n) => typeof n !== \"number\" || !Number.isSafeInteger(n) || n < 0 || n > 1_000_000,\n    "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `······(input·as·number)·+·(output·as·number)·!==·total)` with `····(input·as·number)·+·(output·as·number)·!==·total⏎··)⏎···`",
+          "line": 82,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 82,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              4414,
+              4469
+            ],
+            "text": "    (input as number) + (output as number) !== total\n  )\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·inputTokens:·input·as·number,·outputTokens:·output·as·number,·totalTokens:·total·as·number` with `⏎····inputTokens:·input·as·number,⏎····outputTokens:·output·as·number,⏎····totalTokens:·total·as·number,⏎·`",
+          "line": 83,
+          "column": 11,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 83,
+          "endColumn": 102,
+          "fix": {
+            "range": [
+              4493,
+              4584
+            ],
+            "text": "\n    inputTokens: input as number,\n    outputTokens: output as number,\n    totalTokens: total as number,\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `db:·typeof·supabaseAdmin,·work:·ArticlePipelineWork,·id:·string` with `⏎··db:·typeof·supabaseAdmin,⏎··work:·ArticlePipelineWork,⏎··id:·string,⏎`",
+          "line": 86,
+          "column": 51,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 86,
+          "endColumn": 114,
+          "fix": {
+            "range": [
+              4641,
+              4704
+            ],
+            "text": "\n  db: typeof supabaseAdmin,\n  work: ArticlePipelineWork,\n  id: string,\n"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_provider_start\"·as·never,·{·p_lease:·work.lease,·p_id:·id·}·as·never` with `⏎····\"omni_article_pipeline_provider_start\"·as·never,⏎····{·p_lease:·work.lease,·p_id:·id·}·as·never,⏎··`",
+          "line": 87,
+          "column": 31,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 87,
+          "endColumn": 122,
+          "fix": {
+            "range": [
+              4753,
+              4844
+            ],
+            "text": "\n    \"omni_article_pipeline_provider_start\" as never,\n    { p_lease: work.lease, p_id: id } as never,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎···`",
+          "line": 88,
+          "column": 44,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 88,
+          "endColumn": 44,
+          "fix": {
+            "range": [
+              4890,
+              4890
+            ],
+            "text": "\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·work:·ArticlePipelineWork,` with `⏎··work:·ArticlePipelineWork,⏎·`",
+          "line": 92,
+          "column": 28,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 92,
+          "endColumn": 55,
+          "fix": {
+            "range": [
+              5040,
+              5067
+            ],
+            "text": "\n  work: ArticlePipelineWork,\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎·`",
+          "line": 93,
+          "column": 46,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 93,
+          "endColumn": 46,
+          "fix": {
+            "range": [
+              5125,
+              5125
+            ],
+            "text": "\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎·`",
+          "line": 94,
+          "column": 35,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 94,
+          "endColumn": 35,
+          "fix": {
+            "range": [
+              5176,
+              5176
+            ],
+            "text": "\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_budget_finish\"·as·never,` with `⏎····\"omni_article_pipeline_budget_finish\"·as·never,⏎···`",
+          "line": 96,
+          "column": 31,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 96,
+          "endColumn": 78,
+          "fix": {
+            "range": [
+              5269,
+              5316
+            ],
+            "text": "\n    \"omni_article_pipeline_budget_finish\" as never,\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `····p_lease:·work.lease,·p_id:·id,·p_status:·status,` with `······p_lease:·work.lease,⏎······p_id:·id,⏎······p_status:·status,⏎·····`",
+          "line": 97,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 97,
+          "endColumn": 53,
+          "fix": {
+            "range": [
+              5319,
+              5371
+            ],
+            "text": "      p_lease: work.lease,\n      p_id: id,\n      p_status: status,\n     "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `p_article:·articleId,` with `··p_article:·articleId,⏎·····`",
+          "line": 98,
+          "column": 5,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 98,
+          "endColumn": 26,
+          "fix": {
+            "range": [
+              5408,
+              5429
+            ],
+            "text": "  p_article: articleId,\n     "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `}·as·never` with `··}·as·never,⏎··`",
+          "line": 99,
+          "column": 3,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 99,
+          "endColumn": 13,
+          "fix": {
+            "range": [
+              5448,
+              5458
+            ],
+            "text": "  } as never,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎···`",
+          "line": 100,
+          "column": 44,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 100,
+          "endColumn": 44,
+          "fix": {
+            "range": [
+              5504,
+              5504
+            ],
+            "text": "\n   "
+          }
+        }
+      ],
+      "candidate": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·year:·\"numeric\",·month:·\"2-digit\",` with `⏎····year:·\"numeric\",⏎····month:·\"2-digit\",⏎···`",
+          "line": 22,
+          "column": 35,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 22,
+          "endColumn": 70,
+          "fix": {
+            "range": [
+              1146,
+              1181
+            ],
+            "text": "\n    year: \"numeric\",\n    month: \"2-digit\",\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `typeof·row.id·!==·\"string\"·||` with `⏎······typeof·row.id·!==·\"string\"·||⏎·····`",
+          "line": 52,
+          "column": 9,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 52,
+          "endColumn": 38,
+          "fix": {
+            "range": [
+              2346,
+              2375
+            ],
+            "text": "\n      typeof row.id !== \"string\" ||\n     "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `··!Number.isInteger(row.slot)·||·(row.slot·as·number)·<·1·||·(row.slot·as·number)·>·10` with `!Number.isInteger(row.slot)·||⏎······(row.slot·as·number)·<·1·||⏎······(row.slot·as·number)·>·10⏎····`",
+          "line": 53,
+          "column": 7,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 53,
+          "endColumn": 93,
+          "fix": {
+            "range": [
+              2418,
+              2504
+            ],
+            "text": "!Number.isInteger(row.slot) ||\n      (row.slot as number) < 1 ||\n      (row.slot as number) > 10\n    "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎······`",
+          "line": 59,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 59,
+          "endColumn": 37,
+          "fix": {
+            "range": [
+              2740,
+              2740
+            ],
+            "text": "\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎······`",
+          "line": 61,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 61,
+          "endColumn": 20,
+          "fix": {
+            "range": [
+              2868,
+              2868
+            ],
+            "text": "\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎········`",
+          "line": 71,
+          "column": 29,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 71,
+          "endColumn": 29,
+          "fix": {
+            "range": [
+              3484,
+              3484
+            ],
+            "text": "\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·status:·\"claimed\",·claimed_at:·new·Date().toISOString(),·finished_at:·null,·detail:·null` with `⏎··········status:·\"claimed\",⏎··········claimed_at:·new·Date().toISOString(),⏎··········finished_at:·null,⏎··········detail:·null,⏎·······`",
+          "line": 72,
+          "column": 18,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 72,
+          "endColumn": 107,
+          "fix": {
+            "range": [
+              3538,
+              3627
+            ],
+            "text": "\n          status: \"claimed\",\n          claimed_at: new Date().toISOString(),\n          finished_at: null,\n          detail: null,\n       "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `.eq(\"kind\",·kind).eq(\"slot\",·slot)` with `⏎········.eq(\"kind\",·kind)⏎········.eq(\"slot\",·slot)⏎········`",
+          "line": 73,
+          "column": 28,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 73,
+          "endColumn": 62,
+          "fix": {
+            "range": [
+              3667,
+              3701
+            ],
+            "text": "\n        .eq(\"kind\", kind)\n        .eq(\"slot\", slot)\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎········`",
+          "line": 75,
+          "column": 22,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 75,
+          "endColumn": 22,
+          "fix": {
+            "range": [
+              3801,
+              3801
+            ],
+            "text": "\n        "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·inputTokens:·number;·outputTokens:·number;·totalTokens:·number·` with `⏎··inputTokens:·number;⏎··outputTokens:·number;⏎··totalTokens:·number;⏎`",
+          "line": 83,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 83,
+          "endColumn": 101,
+          "fix": {
+            "range": [
+              4048,
+              4112
+            ],
+            "text": "\n  inputTokens: number;\n  outputTokens: number;\n  totalTokens: number;\n"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·output·=·usage.completion_tokens,` with `⏎····output·=·usage.completion_tokens,⏎···`",
+          "line": 87,
+          "column": 37,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 87,
+          "endColumn": 71,
+          "fix": {
+            "range": [
+              4365,
+              4399
+            ],
+            "text": "\n    output = usage.completion_tokens,\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `[input,·output,·total].some(n·=>·typeof·n·!==·\"number\"·||·!Number.isSafeInteger(n)·||·n·<·0·||·n·>·1_000_000` with `⏎····[input,·output,·total].some(⏎······(n)·=>·typeof·n·!==·\"number\"·||·!Number.isSafeInteger(n)·||·n·<·0·||·n·>·1_000_000,⏎····`",
+          "line": 88,
+          "column": 7,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 88,
+          "endColumn": 115,
+          "fix": {
+            "range": [
+              4434,
+              4542
+            ],
+            "text": "\n    [input, output, total].some(\n      (n) => typeof n !== \"number\" || !Number.isSafeInteger(n) || n < 0 || n > 1_000_000,\n    "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `······(input·as·number)·+·(output·as·number)·!==·total)` with `····(input·as·number)·+·(output·as·number)·!==·total⏎··)⏎···`",
+          "line": 89,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 89,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              4547,
+              4602
+            ],
+            "text": "    (input as number) + (output as number) !== total\n  )\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·inputTokens:·input·as·number,·outputTokens:·output·as·number,·totalTokens:·total·as·number` with `⏎····inputTokens:·input·as·number,⏎····outputTokens:·output·as·number,⏎····totalTokens:·total·as·number,⏎·`",
+          "line": 90,
+          "column": 11,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 90,
+          "endColumn": 102,
+          "fix": {
+            "range": [
+              4626,
+              4717
+            ],
+            "text": "\n    inputTokens: input as number,\n    outputTokens: output as number,\n    totalTokens: total as number,\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `db:·typeof·supabaseAdmin,·work:·ArticlePipelineWork,·id:·string` with `⏎··db:·typeof·supabaseAdmin,⏎··work:·ArticlePipelineWork,⏎··id:·string,⏎`",
+          "line": 93,
+          "column": 51,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 93,
+          "endColumn": 114,
+          "fix": {
+            "range": [
+              4774,
+              4837
+            ],
+            "text": "\n  db: typeof supabaseAdmin,\n  work: ArticlePipelineWork,\n  id: string,\n"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎···`",
+          "line": 98,
+          "column": 44,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 98,
+          "endColumn": 44,
+          "fix": {
+            "range": [
+              5054,
+              5054
+            ],
+            "text": "\n   "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·work:·ArticlePipelineWork,` with `⏎··work:·ArticlePipelineWork,⏎·`",
+          "line": 102,
+          "column": 28,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 102,
+          "endColumn": 55,
+          "fix": {
+            "range": [
+              5204,
+              5231
+            ],
+            "text": "\n  work: ArticlePipelineWork,\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎·`",
+          "line": 103,
+          "column": 46,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 103,
+          "endColumn": 46,
+          "fix": {
+            "range": [
+              5289,
+              5289
+            ],
+            "text": "\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎·`",
+          "line": 104,
+          "column": 35,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 104,
+          "endColumn": 35,
+          "fix": {
+            "range": [
+              5340,
+              5340
+            ],
+            "text": "\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `⏎···`",
+          "line": 117,
+          "column": 44,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 117,
+          "endColumn": 44,
+          "fix": {
+            "range": [
+              5729,
+              5729
+            ],
+            "text": "\n   "
+          }
+        }
+      ]
+    },
+    {
+      "file": "src/lib/article-autopilot.server.ts",
+      "baseline_count": 2,
+      "candidate_count": 2,
+      "added": [],
+      "baseline": [
+        {
+          "ruleId": "no-restricted-syntax",
+          "severity": 1,
+          "message": "Use reportClientError() (src/lib/error-reporter.ts) or reportServerError() (src/lib/error-reporter.server.ts) instead of console.error.",
+          "line": 678,
+          "column": 5,
+          "nodeType": "CallExpression",
+          "messageId": "restrictedSyntax",
+          "endLine": 681,
+          "endColumn": 6
+        },
+        {
+          "ruleId": "no-restricted-syntax",
+          "severity": 1,
+          "message": "Use reportClientError() (src/lib/error-reporter.ts) or reportServerError() (src/lib/error-reporter.server.ts) instead of console.error.",
+          "line": 755,
+          "column": 7,
+          "nodeType": "CallExpression",
+          "messageId": "restrictedSyntax",
+          "endLine": 758,
+          "endColumn": 8
+        }
+      ],
+      "candidate": [
+        {
+          "ruleId": "no-restricted-syntax",
+          "severity": 1,
+          "message": "Use reportClientError() (src/lib/error-reporter.ts) or reportServerError() (src/lib/error-reporter.server.ts) instead of console.error.",
+          "line": 683,
+          "column": 5,
+          "nodeType": "CallExpression",
+          "messageId": "restrictedSyntax",
+          "endLine": 686,
+          "endColumn": 6
+        },
+        {
+          "ruleId": "no-restricted-syntax",
+          "severity": 1,
+          "message": "Use reportClientError() (src/lib/error-reporter.ts) or reportServerError() (src/lib/error-reporter.server.ts) instead of console.error.",
+          "line": 760,
+          "column": 7,
+          "nodeType": "CallExpression",
+          "messageId": "restrictedSyntax",
+          "endLine": 763,
+          "endColumn": 8
+        }
+      ]
+    },
+    {
+      "file": "src/lib/article-editorial-autopilot.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-editorial-review.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-pipeline.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-public-evidence.server.ts",
+      "baseline_count": 10,
+      "candidate_count": 5,
+      "added": [],
+      "baseline": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·!!expectedHero·&&·[...html.matchAll(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/gi)].some(match` with `⏎··········!!expectedHero·&&⏎··········[...html.matchAll(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/gi)].some((match)`",
+          "line": 79,
+          "column": 31,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 79,
+          "endColumn": 118,
+          "fix": {
+            "range": [
+              2878,
+              2965
+            ],
+            "text": "\n          !!expectedHero &&\n          [...html.matchAll(/<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']/gi)].some((match)"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `··········try·{·return·new·URL(match[1].replace(/&amp;/gi,·\"&\"),·ORIGIN).href·===·expectedHero;·}` with `············try·{⏎··············return·new·URL(match[1].replace(/&amp;/gi,·\"&\"),·ORIGIN).href·===·expectedHero;`",
+          "line": 80,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 80,
+          "endColumn": 98,
+          "fix": {
+            "range": [
+              2971,
+              3068
+            ],
+            "text": "            try {\n              return new URL(match[1].replace(/&amp;/gi, \"&\"), ORIGIN).href === expectedHero;"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `··········catch·{·return·false;` with `············}·catch·{⏎··············return·false;⏎···········`",
+          "line": 81,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 81,
+          "endColumn": 32,
+          "fix": {
+            "range": [
+              3069,
+              3100
+            ],
+            "text": "            } catch {\n              return false;\n           "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Insert `··`",
+          "line": 82,
+          "column": 1,
+          "nodeType": null,
+          "messageId": "insert",
+          "endLine": 82,
+          "endColumn": 1,
+          "fix": {
+            "range": [
+              3103,
+              3103
+            ],
+            "text": "  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·/\\bnone\\b/i.test(audit.robots·??·\"\")·||` with `⏎··········/\\bnone\\b/i.test(audit.robots·??·\"\")·||⏎·········`",
+          "line": 84,
+          "column": 27,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 84,
+          "endColumn": 67,
+          "fix": {
+            "range": [
+              3166,
+              3206
+            ],
+            "text": "\n          /\\bnone\\b/i.test(audit.robots ?? \"\") ||\n         "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `db·=·supabaseAdmin,·env·=·process.env,·work?:·ArticlePipelineWork` with `⏎··db·=·supabaseAdmin,⏎··env·=·process.env,⏎··work?:·ArticlePipelineWork,⏎`",
+          "line": 116,
+          "column": 52,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 116,
+          "endColumn": 117,
+          "fix": {
+            "range": [
+              4285,
+              4350
+            ],
+            "text": "\n  db = supabaseAdmin,\n  env = process.env,\n  work?: ArticlePipelineWork,\n"
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_next_public_probe\"·as·never,·{·p_lease:·work.lease·}·as·never` with `⏎········\"omni_article_pipeline_next_public_probe\"·as·never,⏎········{·p_lease:·work.lease·}·as·never,⏎······`",
+          "line": 118,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 118,
+          "endColumn": 104,
+          "fix": {
+            "range": [
+              4404,
+              4488
+            ],
+            "text": "\n        \"omni_article_pipeline_next_public_probe\" as never,\n        { p_lease: work.lease } as never,\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·id:·string;·slug:·string;·title:·string;·attempt:·number;·lease?:·string;·hero_url?:·string` with `⏎····id:·string;⏎····slug:·string;⏎····title:·string;⏎····attempt:·number;⏎····lease?:·string;⏎····hero_url?:·string;⏎·`",
+          "line": 124,
+          "column": 24,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 124,
+          "endColumn": 116,
+          "fix": {
+            "range": [
+              4880,
+              4972
+            ],
+            "text": "\n    id: string;\n    slug: string;\n    title: string;\n    attempt: number;\n    lease?: string;\n    hero_url?: string;\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `job.slug,·job.title,·globalThis.fetch,·job.hero_url` with `⏎····job.slug,⏎····job.title,⏎····globalThis.fetch,⏎····job.hero_url,⏎··`",
+          "line": 125,
+          "column": 55,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 125,
+          "endColumn": 106,
+          "fix": {
+            "range": [
+              5030,
+              5081
+            ],
+            "text": "\n    job.slug,\n    job.title,\n    globalThis.fetch,\n    job.hero_url,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·?·\"omni_article_pipeline_record_public_probe\"` with `⏎······?·\"omni_article_pipeline_record_public_probe\"⏎·····`",
+          "line": 128,
+          "column": 10,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 128,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              5215,
+              5261
+            ],
+            "text": "\n      ? \"omni_article_pipeline_record_public_probe\"\n     "
+          }
+        }
+      ],
+      "candidate": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·/\\bnone\\b/i.test(audit.robots·??·\"\")·||` with `⏎··········/\\bnone\\b/i.test(audit.robots·??·\"\")·||⏎·········`",
+          "line": 90,
+          "column": 27,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 90,
+          "endColumn": 67,
+          "fix": {
+            "range": [
+              3300,
+              3340
+            ],
+            "text": "\n          /\\bnone\\b/i.test(audit.robots ?? \"\") ||\n         "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_next_public_probe\"·as·never,·{·p_lease:·work.lease·}·as·never` with `⏎········\"omni_article_pipeline_next_public_probe\"·as·never,⏎········{·p_lease:·work.lease·}·as·never,⏎······`",
+          "line": 132,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 132,
+          "endColumn": 104,
+          "fix": {
+            "range": [
+              4752,
+              4836
+            ],
+            "text": "\n        \"omni_article_pipeline_next_public_probe\" as never,\n        { p_lease: work.lease } as never,\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·id:·string;·slug:·string;·title:·string;·attempt:·number;·lease?:·string;·hero_url?:·string` with `⏎····id:·string;⏎····slug:·string;⏎····title:·string;⏎····attempt:·number;⏎····lease?:·string;⏎····hero_url?:·string;⏎·`",
+          "line": 138,
+          "column": 24,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 138,
+          "endColumn": 116,
+          "fix": {
+            "range": [
+              5228,
+              5320
+            ],
+            "text": "\n    id: string;\n    slug: string;\n    title: string;\n    attempt: number;\n    lease?: string;\n    hero_url?: string;\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `job.slug,·job.title,·globalThis.fetch,·job.hero_url` with `⏎····job.slug,⏎····job.title,⏎····globalThis.fetch,⏎····job.hero_url,⏎··`",
+          "line": 139,
+          "column": 55,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 139,
+          "endColumn": 106,
+          "fix": {
+            "range": [
+              5378,
+              5429
+            ],
+            "text": "\n    job.slug,\n    job.title,\n    globalThis.fetch,\n    job.hero_url,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·?·\"omni_article_pipeline_record_public_probe\"` with `⏎······?·\"omni_article_pipeline_record_public_probe\"⏎·····`",
+          "line": 142,
+          "column": 10,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 142,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              5581,
+              5627
+            ],
+            "text": "\n      ? \"omni_article_pipeline_record_public_probe\"\n     "
+          }
+        }
+      ]
+    },
+    {
+      "file": "src/lib/article-runtime-evidence.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-runtime-observation.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-shortfall.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/article-skill-runner.server.ts",
+      "baseline_count": 0,
+      "candidate_count": 0,
+      "added": [],
+      "baseline": [],
+      "candidate": []
+    },
+    {
+      "file": "src/lib/email-templates/article-agent-shortfall.tsx",
+      "baseline_count": 1,
+      "candidate_count": 1,
+      "added": [],
+      "baseline": [
+        {
+          "ruleId": "react-refresh/only-export-components",
+          "severity": 1,
+          "message": "Fast refresh only works when a file only exports components. Move your component(s) to a separate file.",
+          "line": 27,
+          "column": 7,
+          "nodeType": "Identifier",
+          "messageId": "localComponents",
+          "endLine": 27,
+          "endColumn": 29
+        }
+      ],
+      "candidate": [
+        {
+          "ruleId": "react-refresh/only-export-components",
+          "severity": 1,
+          "message": "Fast refresh only works when a file only exports components. Move your component(s) to a separate file.",
+          "line": 27,
+          "column": 7,
+          "nodeType": "Identifier",
+          "messageId": "localComponents",
+          "endLine": 27,
+          "endColumn": 29
+        }
+      ]
+    }
+  ]
+}

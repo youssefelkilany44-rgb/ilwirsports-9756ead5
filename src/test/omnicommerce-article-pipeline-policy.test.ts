@@ -114,6 +114,41 @@ describe("Article Brain daily policy", () => {
       "reservation no longer current",
     );
   });
+  it("rejects malformed spending receipts and preserves database errors before a paid attempt", async () => {
+    const work = { lease: "00000000-0000-4000-8000-000000000001" } as ArticlePipelineWork;
+    const id = "00000000-0000-4000-8000-000000000002";
+    const db = { rpc: vi.fn(), from: vi.fn() };
+    for (const data of [
+      {},
+      { id, slot: 0 },
+      { id, slot: 1.5 },
+      { id, slot: 11 },
+      { id: "wrong", slot: 1 },
+    ]) {
+      db.rpc.mockResolvedValue({ data, error: null });
+      await expect(
+        claimDailyArticleSlot(db as never, "hub", "2026-11-25", 10, {
+          work,
+          stage: "generation",
+        }),
+      ).rejects.toThrow("spending receipt invalid");
+    }
+    db.rpc.mockResolvedValue({ data: { id, slot: 1 }, error: { message: "ledger unavailable" } });
+    await expect(
+      claimDailyArticleSlot(db as never, "hub", "2026-11-25", 10, {
+        work,
+        stage: "generation",
+      }),
+    ).rejects.toThrow("spending ledger unavailable");
+    db.rpc.mockResolvedValue({ data: { id, slot: 1 }, error: null });
+    expect(
+      await claimDailyArticleSlot(db as never, "hub", "2026-11-25", 10, {
+        work,
+        stage: "generation",
+      }),
+    ).toEqual({ id, slot: 1 });
+    expect(db.from).not.toHaveBeenCalled();
+  });
 });
 
 describe("bounded plain language pass", () => {

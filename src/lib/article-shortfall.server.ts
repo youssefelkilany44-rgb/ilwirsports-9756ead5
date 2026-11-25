@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { parseArticlePublicationDay } from "@/lib/article-pipeline-policy";
@@ -20,7 +21,10 @@ export async function runArticleShortfallAlert(
 ) {
   if (env.ILWIR_ARTICLE_SHORTFALL_ALERTS_ENABLED !== "1" || !env.LOVABLE_API_KEY)
     return { state: "disabled" };
-  const claim = await db.rpc("omni_article_shortfall_claim" as never, {} as never);
+  const claim: ArticleRpcResult = await db.rpc(
+    "omni_article_shortfall_claim" as never,
+    {} as never,
+  );
   if (claim.error) return { state: "receipt_unavailable" };
   if (!claim.data) return { state: "not_due" };
   const c = claim.data as Claim;
@@ -33,7 +37,7 @@ export async function runArticleShortfallAlert(
     !/^[0-9a-f]{64}$/.test(c.recipientHash)
   )
     return { state: "invalid_claim" };
-  const started = await db.rpc(
+  const started: ArticleRpcResult = await db.rpc(
     "omni_article_shortfall_start" as never,
     { p_id: c.id, p_lease: c.lease } as never,
   );
@@ -78,7 +82,7 @@ export async function runArticleShortfallAlert(
   } catch {
     /* Ambiguous transport failures retain the spent delivery attempt. */
   }
-  const receipt = await db.rpc(
+  const receipt: ArticleRpcResult = await db.rpc(
     "omni_article_shortfall_finish" as never,
     { p_id: c.id, p_lease: c.lease, p_outcome: outcome } as never,
   );

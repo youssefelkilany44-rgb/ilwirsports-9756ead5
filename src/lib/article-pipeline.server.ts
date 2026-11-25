@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { runArticleShortfallAlert } from "@/lib/article-shortfall.server";
 import { runAutopilotTick } from "@/lib/article-autopilot.server";
@@ -14,7 +15,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const stages: ArticlePipelineStage[] = ["generation", "review", "hero", "maintenance"];
 
 export async function readArticlePublicationDay(db: Db, day = malaysiaDate()) {
-  const read = await db.rpc("omni_article_publication_day" as never, { p_day: day } as never);
+  const read: ArticleRpcResult = await db.rpc(
+    "omni_article_publication_day" as never,
+    { p_day: day } as never,
+  );
   if (read.error) return null;
   return parseArticlePublicationDay(read.data);
 }
@@ -32,7 +36,10 @@ export async function runArticlePipelineTick(
   ) {
     return { pipeline: "blocked", reason: "canonical_sources_and_independent_review_required" };
   }
-  const claimed = await db.rpc("omni_article_pipeline_claim" as never, {} as never);
+  const claimed: ArticleRpcResult = await db.rpc(
+    "omni_article_pipeline_claim" as never,
+    {} as never,
+  );
   if (claimed.error)
     return { pipeline: "unavailable", reason: "pipeline_policy_or_lease_unavailable" };
   if (!claimed.data) return { pipeline: "busy_or_disabled" };
@@ -81,7 +88,7 @@ export async function runArticlePipelineTick(
     workerFailure = error;
   }
   // Persist reconciliation for success and failure before returning either.
-  const finished = await db.rpc(
+  const finished: ArticleRpcResult = await db.rpc(
     "omni_article_pipeline_finish" as never,
     { p_lease: work.lease, p_outcome: outcome, p_diagnostics: diagnostics } as never,
   );

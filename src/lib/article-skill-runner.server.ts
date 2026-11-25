@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evaluateArticleSkills, type ArticleSkillInput } from "@/lib/article-skill-registry";
 import {
@@ -36,7 +37,7 @@ export async function recordArticleSkills(
     }
   }
   const report = evaluateArticleSkills(input);
-  const r = await db.rpc(
+  const r: ArticleRpcResult = await db.rpc(
     "omni_article_skill_enqueue" as never,
     {
       p_article: input.article.id,
@@ -86,7 +87,7 @@ export async function reviewNextArticleSkill(
 ) {
   if (!env.LOVABLE_API_KEY) return { state: "unavailable", reason: "review_gateway_missing" };
   if (!articleStageFits(work, 30000)) return { state: "deferred", reason: "tick_time_budget" };
-  const claim = work
+  const claim: ArticleRpcResult = work
     ? await db.rpc(
         "omni_article_pipeline_skill_claim" as never,
         { p_pipeline_lease: work.lease } as never,
@@ -230,7 +231,7 @@ export async function reviewNextArticleSkill(
     state = "failed";
     review = { reason: "review_failed" };
   }
-  const finished = await db.rpc(
+  const finished: ArticleRpcResult = await db.rpc(
     (work ? "omni_article_pipeline_skill_finish" : "omni_article_skill_finish") as never,
     { p_id: row.id, p_lease: row.lease_token, p_state: state, p_review: review } as never,
   );

@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   editorialGuideGate,
@@ -131,7 +132,7 @@ export async function enqueueEditorialReview(
     results: [{ name: "editorial_source_check", version: "2.0.0", pass }],
     ...(runtime ? { runtime } : {}),
   };
-  const receipt = await db.rpc(
+  const receipt: ArticleRpcResult = await db.rpc(
     "omni_article_editorial_skill_enqueue" as never,
     {
       p_article: row.id,
@@ -146,7 +147,7 @@ export async function enqueueEditorialReview(
 
 /** A failed receipt write never strands a qualified, unchanged saved draft. */
 export async function recoverEditorialReviewQueue(db: Db, work: ArticlePipelineWork) {
-  const read = await db.rpc(
+  const read: ArticleRpcResult = await db.rpc(
     "omni_article_pipeline_pending_editorial" as never,
     { p_passed: false, p_limit: 3 } as never,
   );
@@ -265,7 +266,7 @@ export async function reviewEditorialClaim(
   } catch {
     state = "failed";
   }
-  const finished = await db.rpc(
+  const finished: ArticleRpcResult = await db.rpc(
     "omni_article_pipeline_skill_finish" as never,
     {
       p_id: claim.id,
@@ -282,7 +283,7 @@ export async function reviewEditorialClaim(
 /** Publish only the unchanged, independently reviewed hub revision. */
 export async function publishReviewedEditorialDrafts(db: Db, work: ArticlePipelineWork) {
   const result = { published: [] as string[], blocked: [] as string[] };
-  const read = await db.rpc(
+  const read: ArticleRpcResult = await db.rpc(
     "omni_article_pipeline_pending_editorial" as never,
     { p_passed: true, p_limit: work.policy.maxPublicationsPerTick } as never,
   );

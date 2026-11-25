@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { articleStageFits, type ArticlePipelineWork } from "@/lib/article-pipeline-policy";
 import { reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
@@ -111,7 +112,7 @@ export async function prepareArticleRuntimeEvidence(
   request: typeof fetch = fetch,
 ): Promise<ArticleRuntimeReport | undefined> {
   if (!work?.runtimeEnabled) return undefined;
-  const response = await db.rpc(
+  const response: ArticleRpcResult = await db.rpc(
     "omni_article_runtime_context" as never,
     { p_article: article.id, p_version: article.updated_at } as never,
   );
@@ -178,7 +179,7 @@ export async function prepareArticleRuntimeEvidence(
     sourceCurrent: context.sourceCurrent,
     heroApproved: context.heroApproved,
   });
-  const saved = await db.rpc(
+  const saved: ArticleRpcResult = await db.rpc(
     "omni_article_runtime_record" as never,
     {
       p_lease: work.lease,
@@ -197,7 +198,7 @@ export async function readArticleRuntimeEvidence(
   required: boolean,
 ): Promise<ArticleRuntimeReport | undefined> {
   if (!required) return undefined;
-  const response = await db.rpc(
+  const response: ArticleRpcResult = await db.rpc(
     "omni_article_runtime_context" as never,
     { p_article: article.id, p_version: article.updated_at } as never,
   );

@@ -19,6 +19,7 @@ vi.mock("@/lib/article-agent-budget.server", () => ({
   articleProviderUsage: () => null,
 }));
 import { runEditorialPublishingTick } from "@/lib/article-editorial-autopilot.server";
+import { EDITORIAL_TOPICS } from "@/lib/article-editorial-autopilot-policy";
 import {
   DEFAULT_ARTICLE_PIPELINE_POLICY,
   type ArticlePipelineWork,
@@ -113,5 +114,94 @@ describe("actual pre-writing research boundary", () => {
     expect(order.filter((s) => s === "writer")).toHaveLength(1);
     expect(mocks.claim).toHaveBeenCalledOnce();
     expect(mocks.finish).toHaveBeenCalledOnce();
+  });
+  it("persists a detached JSON source proof and keeps an unqualified guide as a blocked draft", async () => {
+    const observedAt = new Date().toISOString();
+    const evidence = Object.freeze({
+      sport: "futsal",
+      observedAt,
+      publicUpcoming: 2,
+      cities: Object.freeze([Object.freeze({ city: "Kuala Lumpur", count: 2 })]),
+    });
+    mocks.evidence.mockResolvedValue(evidence);
+    const chain = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      gte: vi.fn(),
+      order: vi.fn(),
+      contains: vi.fn(),
+      insert: vi.fn(),
+      update: vi.fn(),
+      limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+      maybeSingle: vi
+        .fn()
+        .mockResolvedValue({ data: { id: "draft", updated_at: observedAt }, error: null }),
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(resolve),
+    };
+    for (const name of ["select", "eq", "gte", "order", "contains", "insert", "update"] as const)
+      chain[name].mockReturnValue(chain);
+    const db = {
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+      from: vi.fn(() => chain),
+    };
+    const generated = {
+      body_md: "Agree on substitutions before the game.",
+      excerpt: "An illustrative planning guide.",
+      seo_title: "Planning a social game",
+      meta_description: "Discuss the format with your organizer.",
+      faq: [],
+    };
+    const request = vi.fn(async () =>
+      Response.json({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(generated) } }],
+      }),
+    );
+    const result = await runEditorialPublishingTick(
+      db as never,
+      { LOVABLE_API_KEY: "fixture" },
+      request,
+      undefined,
+      { ...work(), runtimeEnabled: false },
+    );
+    expect(result.state).toBe("quality_blocked_draft");
+    expect(chain.insert).toHaveBeenCalledOnce();
+    const written = chain.insert.mock.calls[0][0];
+    expect(written).toMatchObject({ status: "draft", author_name: "ILWIR Editorial" });
+    expect(written.metadata.editorial_brief).toEqual(EDITORIAL_TOPICS[0]);
+    expect(written.metadata.editorial_brief).not.toBe(EDITORIAL_TOPICS[0]);
+    expect(written.metadata.editorial_brief.links).not.toBe(EDITORIAL_TOPICS[0].links);
+    expect(written.metadata.public_sessions_snapshot).toEqual({
+      sport: "futsal",
+      observed_at: observedAt,
+      public_upcoming: 2,
+      cities: [{ city: "Kuala Lumpur", count: 2 }],
+    });
+    expect(written.metadata.public_sessions_snapshot.cities).not.toBe(evidence.cities);
+    expect(JSON.parse(JSON.stringify(written.metadata))).toEqual(written.metadata);
+    expect(written.metadata).toMatchObject({
+      auto: true,
+      manual_lock: false,
+      generated_with_ai: true,
+    });
+    expect(chain.update).toHaveBeenCalledOnce();
+    expect(chain.update).toHaveBeenCalledWith({
+      metadata: expect.objectContaining({
+        autopilot_status: "blocked",
+        editorial_brief: written.metadata.editorial_brief,
+        public_sessions_snapshot: written.metadata.public_sessions_snapshot,
+        article_style: written.metadata.article_style,
+      }),
+    });
+    expect(mocks.finish).toHaveBeenCalledWith(
+      db,
+      expect.any(Object),
+      "budget",
+      "skipped",
+      expect.any(String),
+      "draft",
+      null,
+    );
+    expect(request).toHaveBeenCalledOnce();
   });
 });

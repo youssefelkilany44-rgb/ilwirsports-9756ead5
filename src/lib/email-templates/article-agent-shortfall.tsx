@@ -37,7 +37,7 @@ const Email: React.FC<Props> = ({
 }) => (
   <Html lang="en">
     <Head />
-    <Preview>Article Brain publication shortfall for {day} MYT</Preview>
+    <Preview>{`Article Brain publication shortfall for ${day ?? "closed day"} MYT`}</Preview>
     <Body style={s.body}>
       <Container style={s.container}>
         <Text style={s.brandRow}>{BRAND.name}</Text>

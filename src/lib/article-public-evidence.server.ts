@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { canonicalBlogSitemapUrls } from "@/lib/seo-index-monitor-policy";
 import { parseHtmlSeoAudit } from "@/lib/mcp/tools/seo-route-audit";
@@ -76,10 +77,15 @@ export async function observeArticlePublicEvidence(
           ["Article", "BlogPosting", "NewsArticle"].includes(t),
         );
         result.meta_description = Boolean(audit.meta_description);
-        result.hero_observed = !!expectedHero && [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].some(match => {
-          try { return new URL(match[1].replace(/&amp;/gi, "&"), ORIGIN).href === expectedHero; }
-          catch { return false; }
-        });
+        result.hero_observed =
+          !!expectedHero &&
+          [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].some((match) => {
+            try {
+              return new URL(match[1].replace(/&amp;/gi, "&"), ORIGIN).href === expectedHero;
+            } catch {
+              return false;
+            }
+          });
         result.noindex =
           audit.noindex || /\bnone\b/i.test(audit.robots ?? "") || /noindex|\bnone\b/i.test(res.headers.get("x-robots-tag") ?? "");
       } catch {
@@ -113,8 +119,16 @@ export async function observeArticlePublicEvidence(
     : "public_render_or_sitemap_not_verified";
   return result;
 }
-export async function verifyNextArticlePublication(db = supabaseAdmin, env = process.env, work?: ArticlePipelineWork) {
-  const { data, error } = work
+type ArticlePublicationVerification =
+  | { state: "unavailable" | "idle" | "receipt_unavailable" }
+  | { state: "observed"; receipt: unknown };
+
+export async function verifyNextArticlePublication(
+  db = supabaseAdmin,
+  env = process.env,
+  work?: ArticlePipelineWork,
+): Promise<ArticlePublicationVerification> {
+  const { data, error }: ArticleRpcResult = work
     ? await db.rpc("omni_article_pipeline_next_public_probe" as never, { p_lease: work.lease } as never)
     : await db.rpc("omni_article_next_public_probe" as never, {} as never);
   if (error) return { state: "unavailable" };
@@ -124,7 +138,7 @@ export async function verifyNextArticlePublication(db = supabaseAdmin, env = pro
   const job = data as { id: string; slug: string; title: string; attempt: number; lease?: string; hero_url?: string };
   const evidence = await observeArticlePublicEvidence(job.slug, job.title, globalThis.fetch, job.hero_url);
   const submission = evidence.verified ? await submitArticleSitemap(env) : "not_requested";
-  const saved = await db.rpc(
+  const saved: ArticleRpcResult = await db.rpc(
     (work ? "omni_article_pipeline_record_public_probe" : "omni_article_record_public_probe") as never,
     {
       p_id: job.id,

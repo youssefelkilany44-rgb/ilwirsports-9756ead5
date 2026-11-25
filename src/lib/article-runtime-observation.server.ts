@@ -1,3 +1,4 @@
+import type { ArticleRpcResult } from "@/lib/article-rpc-result";
 import { observeArticlePublicEvidence } from "@/lib/article-public-evidence.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { articleStageFits, type ArticlePipelineWork } from "@/lib/article-pipeline-policy";
@@ -74,7 +75,7 @@ export async function runArticleRuntimeObservation(
 ) {
   if (!work.runtimeEnabled || work.stage !== "maintenance" || !articleStageFits(work, 20_000))
     return { state: "not_due" };
-  const claimed = await db.rpc(
+  const claimed: ArticleRpcResult = await db.rpc(
     "omni_article_runtime_observation_claim" as never,
     { p_lease: work.lease } as never,
   );
@@ -177,7 +178,7 @@ export async function runArticleRuntimeObservation(
     traffic.current = summarize(traffic.current);
     traffic.previous = summarize(traffic.previous);
   }
-  const saved = await db.rpc(
+  const saved: ArticleRpcResult = await db.rpc(
     "omni_article_runtime_observation_finish" as never,
     { p_lease: work.lease, p_key: claim.key, p_evidence: evidence } as never,
   );

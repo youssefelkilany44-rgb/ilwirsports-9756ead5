@@ -1,0 +1,152 @@
+{
+  "lease_id": "6ae27c15-79ee-4b31-a453-1a1002d65cad",
+  "owner": "Agent04/article_types_resume",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-types-r10",
+  "branch": "feat/omnicommerce-04-article-types-r10",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "wrapper_pid": 30176,
+  "state": "FOCUSED_FINISHED",
+  "label": "run02",
+  "started": "2026-11-25T06:52:17.959Z",
+  "expires": "2026-11-25T07:02:17.960Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-source-check.cjs",
+        "format"
+      ],
+      "pid": 16536,
+      "started": "2026-11-25T06:52:17.976Z",
+      "finished": "2026-11-25T06:52:18.358Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-format.log"
+    },
+    {
+      "label": "strict-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwir-omnicommerce-agent04-article-types-r10\\node_modules\\eslint\\bin\\eslint.js",
+        "src/lib/article-rpc-result.ts",
+        "src/test/omnicommerce-article-pipeline-policy.test.ts",
+        "src/test/omnicommerce-article-public-evidence.test.ts",
+        "src/test/omnicommerce-article-runtime-writing.test.ts",
+        "src/test/omnicommerce-article-revision-boundary.test.ts",
+        "src/test/omnicommerce-article-shortfall-template.test.tsx"
+      ],
+      "pid": 32820,
+      "started": "2026-11-25T06:52:18.359Z",
+      "finished": "2026-11-25T06:52:21.344Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-strict-lint.log"
+    },
+    {
+      "label": "baseline-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-source-check.cjs",
+        "lint"
+      ],
+      "pid": 37464,
+      "started": "2026-11-25T06:52:21.345Z",
+      "finished": "2026-11-25T06:52:25.909Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-baseline-lint.log"
+    },
+    {
+      "label": "format-check",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-source-check.cjs",
+        "format-check"
+      ],
+      "pid": 30324,
+      "started": "2026-11-25T06:52:25.910Z",
+      "finished": "2026-11-25T06:52:26.269Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-format-check.log"
+    },
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwir-omnicommerce-agent04-article-types-r10\\node_modules\\vitest\\vitest.mjs",
+        "run",
+        "src/test/omnicommerce-article-pipeline-policy.test.ts",
+        "src/test/omnicommerce-article-public-evidence.test.ts",
+        "src/test/omnicommerce-article-runtime-writing.test.ts",
+        "src/test/omnicommerce-article-revision-boundary.test.ts",
+        "src/test/omnicommerce-article-shortfall-template.test.tsx",
+        "src/test/omnicommerce-article-pipeline-worker.test.ts",
+        "src/test/omnicommerce-article-runtime.test.ts",
+        "src/test/omnicommerce-article-stages.test.ts",
+        "src/test/omnicommerce-article-independent-review.test.ts",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-article-types-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-types\\run02-tests.json"
+      ],
+      "pid": 37828,
+      "started": "2026-11-25T06:52:26.271Z",
+      "finished": "2026-11-25T06:52:46.332Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-focused.log"
+    }
+  ],
+  "command": "512MB sequential scoped source checks and nine single-worker Vitest suites; no compiler/build/provider",
+  "source_hashes_before": {
+    "src/lib/article-agent-budget.server.ts": "da61723862b1f6e934e28175743a9d5e6e939e0dd6531bfabf462cc7c7062f6f",
+    "src/lib/article-autopilot.server.ts": "54c58b1961caa1a53fecbd25d07f862e0ff3794ffcc144cd0beb5912a5a6ec34",
+    "src/lib/article-editorial-autopilot.server.ts": "16e7e4e5d7e798f5b7d48509c8e3e1eef055f139727bf6dcd054d474600ef23d",
+    "src/lib/article-editorial-review.server.ts": "d545a7f6f03e34d9e07708c2f774e041ec942fccac343ee49b97fd5f61cba071",
+    "src/lib/article-pipeline.server.ts": "30f4bb40bdfd86fb958e502f8c53e5e0ec369cc0d24c38a2b0fc4275f6f42054",
+    "src/lib/article-public-evidence.server.ts": "eecd92802c48ffb9ef4c4e57a8a08bba64aec2db7777f09e88aa71cb44efcfb9",
+    "src/lib/article-runtime-evidence.server.ts": "75b4e012424b9a3742f9ab9d1245769fb56edd19977a479f21f831d39d6c2f2c",
+    "src/lib/article-runtime-observation.server.ts": "2416ca02549774080fc38a7fc1805abb4c931560a10b3b5fb03d9137b1fafc75",
+    "src/lib/article-shortfall.server.ts": "2d23bef69f383312e93833b90ef227dc18523586b50b320883d9a51a78b3cd82",
+    "src/lib/article-skill-runner.server.ts": "05fd1afcc95bec6b5e5cc6e72f75bba42230ac7fbc9e8be69dd5db5e3521ca6b",
+    "src/lib/email-templates/article-agent-shortfall.tsx": "dce459f962e9243563c470d20a5c65a4b44bf9a436174c3ac10f4cd0295092cc",
+    "src/lib/article-rpc-result.ts": "8331b3d0a1e0fdbc68dc7eba460524ef11f122e368d90beae6a40b70a8b8b195",
+    "src/test/omnicommerce-article-pipeline-policy.test.ts": "8a2c34a41c98713482e1c17e4fd0d71307022646d91b2391e3f7005ee3bd0d50",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "fe8069f799e1295d35c596d65bddd7ac83e6837a3684369a1fe847bdfc2c9926",
+    "src/test/omnicommerce-article-runtime-writing.test.ts": "f60f92cd085cab978ce2017926cf26ed212b38711ecd1b4369bd21d1a38e890f",
+    "src/test/omnicommerce-article-revision-boundary.test.ts": "74f1f4c017fdeb7a02629572a13e9add7377b6c87c330a002dccc6168a8a985d",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx": "0b8bd95f1fb2101b607017577d1889173677d89ad569929fef1e8ab11c69ac35"
+  },
+  "active_step": null,
+  "pid": null,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-TYPES-run02-1795589537959-focused.log",
+  "tests": {
+    "total": 50,
+    "passed": 50,
+    "failed": 0,
+    "pending": 0,
+    "report": "D:\\app\\ilwir-omnicommerce-agent04-article-types-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-types\\run02-tests.json"
+  },
+  "finished": "2026-11-25T06:52:46.334Z",
+  "source_hashes": {
+    "src/lib/article-agent-budget.server.ts": "da61723862b1f6e934e28175743a9d5e6e939e0dd6531bfabf462cc7c7062f6f",
+    "src/lib/article-autopilot.server.ts": "54c58b1961caa1a53fecbd25d07f862e0ff3794ffcc144cd0beb5912a5a6ec34",
+    "src/lib/article-editorial-autopilot.server.ts": "16e7e4e5d7e798f5b7d48509c8e3e1eef055f139727bf6dcd054d474600ef23d",
+    "src/lib/article-editorial-review.server.ts": "d545a7f6f03e34d9e07708c2f774e041ec942fccac343ee49b97fd5f61cba071",
+    "src/lib/article-pipeline.server.ts": "30f4bb40bdfd86fb958e502f8c53e5e0ec369cc0d24c38a2b0fc4275f6f42054",
+    "src/lib/article-public-evidence.server.ts": "eecd92802c48ffb9ef4c4e57a8a08bba64aec2db7777f09e88aa71cb44efcfb9",
+    "src/lib/article-runtime-evidence.server.ts": "75b4e012424b9a3742f9ab9d1245769fb56edd19977a479f21f831d39d6c2f2c",
+    "src/lib/article-runtime-observation.server.ts": "2416ca02549774080fc38a7fc1805abb4c931560a10b3b5fb03d9137b1fafc75",
+    "src/lib/article-shortfall.server.ts": "2d23bef69f383312e93833b90ef227dc18523586b50b320883d9a51a78b3cd82",
+    "src/lib/article-skill-runner.server.ts": "05fd1afcc95bec6b5e5cc6e72f75bba42230ac7fbc9e8be69dd5db5e3521ca6b",
+    "src/lib/email-templates/article-agent-shortfall.tsx": "dce459f962e9243563c470d20a5c65a4b44bf9a436174c3ac10f4cd0295092cc",
+    "src/lib/article-rpc-result.ts": "8331b3d0a1e0fdbc68dc7eba460524ef11f122e368d90beae6a40b70a8b8b195",
+    "src/test/omnicommerce-article-pipeline-policy.test.ts": "8a2c34a41c98713482e1c17e4fd0d71307022646d91b2391e3f7005ee3bd0d50",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "fe8069f799e1295d35c596d65bddd7ac83e6837a3684369a1fe847bdfc2c9926",
+    "src/test/omnicommerce-article-runtime-writing.test.ts": "f60f92cd085cab978ce2017926cf26ed212b38711ecd1b4369bd21d1a38e890f",
+    "src/test/omnicommerce-article-revision-boundary.test.ts": "74f1f4c017fdeb7a02629572a13e9add7377b6c87c330a002dccc6168a8a985d",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx": "0b8bd95f1fb2101b607017577d1889173677d89ad569929fef1e8ab11c69ac35"
+  },
+  "release_census": [],
+  "exit_code": 0,
+  "released": "2026-11-25T06:52:47.258Z"
+}

@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 /**
  * Spec036 R186 — finite, quality-first sports-guide publisher.
  *
@@ -343,7 +344,7 @@ export async function runEditorialPublishingTick(
       generated_with_ai: true,
       manual_lock: false,
       intent_key: candidate.slug,
-      editorial_brief: candidate,
+      editorial_brief: { ...candidate, links: [...candidate.links] },
       sources: [...candidate.links, ...citedAuthorities.map((a) => a.url)],
       approved_reference_ids: auditedAuthorities.map((a) => a.id),
       source_kind: citedAuthorities.length
@@ -366,7 +367,7 @@ export async function runEditorialPublishingTick(
       },
       information_gain: "verified_public_session_count_by_city",
       generated_at: new Date().toISOString(),
-    };
+    } satisfies Record<string, Json | undefined>;
     const editorialNote =
       "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
     if (!generated || typeof generated.body_md !== "string")
@@ -469,7 +470,7 @@ export async function runEditorialPublishingTick(
             autopilot_status: "queued_independent_review",
             article_skill_review_required: true,
             pipeline_policy_version: work.policy.version,
-          } as never,
+          },
         })
         .eq("id", saved.id)
         .eq("status", "draft")

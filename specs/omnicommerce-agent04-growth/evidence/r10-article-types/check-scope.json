@@ -1,0 +1,34 @@
+{
+  "source": [
+    "src/lib/article-agent-budget.server.ts",
+    "src/lib/article-autopilot.server.ts",
+    "src/lib/article-editorial-autopilot.server.ts",
+    "src/lib/article-editorial-review.server.ts",
+    "src/lib/article-pipeline.server.ts",
+    "src/lib/article-public-evidence.server.ts",
+    "src/lib/article-runtime-evidence.server.ts",
+    "src/lib/article-runtime-observation.server.ts",
+    "src/lib/article-shortfall.server.ts",
+    "src/lib/article-skill-runner.server.ts",
+    "src/lib/email-templates/article-agent-shortfall.tsx"
+  ],
+  "strict": [
+    "src/lib/article-rpc-result.ts",
+    "src/test/omnicommerce-article-pipeline-policy.test.ts",
+    "src/test/omnicommerce-article-public-evidence.test.ts",
+    "src/test/omnicommerce-article-runtime-writing.test.ts",
+    "src/test/omnicommerce-article-revision-boundary.test.ts",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx"
+  ],
+  "tests": [
+    "src/test/omnicommerce-article-pipeline-policy.test.ts",
+    "src/test/omnicommerce-article-public-evidence.test.ts",
+    "src/test/omnicommerce-article-runtime-writing.test.ts",
+    "src/test/omnicommerce-article-revision-boundary.test.ts",
+    "src/test/omnicommerce-article-shortfall-template.test.tsx",
+    "src/test/omnicommerce-article-pipeline-worker.test.ts",
+    "src/test/omnicommerce-article-runtime.test.ts",
+    "src/test/omnicommerce-article-stages.test.ts",
+    "src/test/omnicommerce-article-independent-review.test.ts"
+  ]
+}
