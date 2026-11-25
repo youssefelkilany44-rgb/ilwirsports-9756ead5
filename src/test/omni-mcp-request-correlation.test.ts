@@ -356,11 +356,18 @@ describe("actual server wrapper and signed scoped SDK correlation", () => {
   it("joins a resource-binding failure body, header and HTTP diagnostic", async () => {
     const access = await token({ resource: "https://other.invalid/mcp" });
     const response = await server.fetch(request("wrong-resource", access), {}, {});
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe(
+      'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+    );
     expect((await response.json()).request_id).toBe(response.headers.get(HEADER));
     expect(diagnostics("[ilwir-mcp] request_failed")[0]?.request_id).toBe(
       response.headers.get(HEADER),
     );
+    expect(diagnostics("[ilwir-mcp] request_failed")[0]).toMatchObject({
+      status: 401,
+      recovery: "refresh_or_authorize",
+    });
     expect(state.work).not.toHaveBeenCalled();
     assertPrivateDiagnostics(access);
   });

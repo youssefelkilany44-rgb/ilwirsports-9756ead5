@@ -351,9 +351,11 @@ describe("native guidance on the signed scoped SDK transport", () => {
       await token(ADMIN, { client_id: "unrelated-client" }),
       await token(ADMIN, { aud: ["authenticated", RESOURCE, "https://other.example/mcp"] }),
     ]) {
-      expect(
-        (await call(access, "prompts/get", { name: MERCHANT_NATIVE_GUIDANCE_PROMPT })).status,
-      ).toBe(403);
+      const response = await call(access, "prompts/get", { name: MERCHANT_NATIVE_GUIDANCE_PROMPT });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe(
+        'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+      );
     }
     expect(resolver).not.toHaveBeenCalled();
     expect(ran).not.toHaveBeenCalled();

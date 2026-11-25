@@ -40,7 +40,7 @@ function roleClient(ctx: ToolContext): ReturnType<typeof admin.supabaseForUser> 
   }
   const hostQuery = {
     select(columns: string) {
-      expect(columns).toBe("id");
+      expect(columns).toBe("id, host_id");
       return this;
     },
     eq(column: string, value: unknown) {
@@ -314,10 +314,14 @@ describe("Agent05 operations in the canonical runtime registry", () => {
 
   it("rejects absent auth and a signed token bound to another resource before metadata access", async () => {
     expect((await invoke(undefined, "tools/list")).status).toBe(401);
-    expect(
-      (await invoke(await token(ADMIN, { resource: "https://other.example/mcp" }), "tools/list"))
-        .status,
-    ).toBe(403);
+    const response = await invoke(
+      await token(ADMIN, { resource: "https://other.example/mcp" }),
+      "tools/list",
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe(
+      'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+    );
     expect(metadataRead).not.toHaveBeenCalled();
     expect(roleCalls).toEqual([]);
   });

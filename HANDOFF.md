@@ -8554,3 +8554,6 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 - CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
 - Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
 - Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+## Agent01 resource binding challenge contracts — 2026-11-25T07:27:26.927Z
+- Actual scoped SDK recipient/client-binding denial now401 with trusted protected-resource metadata challenge; real SDK scope/role403 preserved. Reviewed source and formatter bindings CLEAR; 152/152 in six native suites and scoped lint passed. Report docs/omnicommerce/agent01-resource-challenge-contracts.md; receipt agent01-resource-challenge-corrected-04.json. Prior failed receipts retained. No new SQL/dependency/deployment; combined full guard/push pending.

@@ -84,7 +84,10 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
     const expired=await route.guidance({request:req("GET",url,await token(ADMIN,{exp:1}))});
     expect(expired.status).toBe(401);
     const other=await route.guidance({request:req("GET",url,await token(ADMIN,{resource:"https://other.example/mcp"}))});
-    expect(other.status).toBe(403);
+    expect(other.status).toBe(401);
+    expect(other.headers.get("www-authenticate")).toBe(
+      'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+    );
     const unavailable=await route.guidance({request:req("GET",url,await token(OUTAGE))});
     expect(unavailable.status).toBe(503);
     const t=await token(ADMIN);
@@ -203,7 +206,11 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
       await token(CUSTOMER,{aud:["authenticated","https://other.example/mcp"]}),
       await token(CUSTOMER,{aud:["authenticated",RESOURCE,"https://other.example/mcp"]}),
       await token(CUSTOMER,{resource:[RESOURCE,"https://other.example/mcp"]})]){
-      const res=await call(access,"tools/list");expect(res.status).toBe(403);
+      const res = await call(access, "tools/list");
+      expect(res.status).toBe(401);
+      expect(res.headers.get("www-authenticate")).toBe(
+        'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+      );
     }
     expect((await call(await token(CUSTOMER,{client_id:"other-client",resource:RESOURCE}),"tools/list")).status).toBe(200);
     expect((await call(await token(CUSTOMER,{client_id:"other-client",aud:RESOURCE}),"tools/list")).status).toBe(200);
@@ -234,7 +241,10 @@ describe("actual SDK role-filtered MCP and companion transports",()=>{
   it("rejects unbound clients on HEAD and preserves CORS preflight",async()=>{
     const t=await token(CUSTOMER,{client_id:"other-client"});
     const denied=await route.list({request:req("HEAD","https://ilwirsports.app/.mcp/list-tools",t)});
-    expect(denied.status).toBe(403);
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("www-authenticate")).toBe(
+      'Bearer realm="mcp", resource_metadata="https://ilwirsports.app/.well-known/oauth-protected-resource", error="invalid_token"',
+    );
     expect(denied.headers.get("cache-control")).toBe("no-store");
     const allowed=await route.list({request:req("HEAD","https://ilwirsports.app/.mcp/list-tools",await token(CUSTOMER))});
     expect(allowed.status).toBe(200);
