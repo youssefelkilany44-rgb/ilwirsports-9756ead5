@@ -42,7 +42,7 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
 });
 
 const PUBLISHED = {
-  id: "art-1",
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
   slug: "ramadan-training-week",
   title: "Ramadan training week",
   excerpt: "Train well while fasting.",
@@ -132,5 +132,6 @@ describe("025 S009 share_article", () => {
     expect(text).not.toContain("staff-user-id");
     expect(text).not.toContain("readiness_score");
     expect(text).not.toContain("art-1");
+    expect(text).not.toContain(PUBLISHED.id);
   });
 });

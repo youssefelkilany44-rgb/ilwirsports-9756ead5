@@ -8557,3 +8557,6 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 
 ## Agent01 resource binding challenge contracts — 2026-11-25T07:27:26.927Z
 - Actual scoped SDK recipient/client-binding denial now401 with trusted protected-resource metadata challenge; real SDK scope/role403 preserved. Reviewed source and formatter bindings CLEAR; 152/152 in six native suites and scoped lint passed. Report docs/omnicommerce/agent01-resource-challenge-contracts.md; receipt agent01-resource-challenge-corrected-04.json. Prior failed receipts retained. No new SQL/dependency/deployment; combined full guard/push pending.
+
+## Agent01 article share contracts — 2026-11-25T07:36:44.465Z
+- Existing caller-RLS article share adapter now has strict due/published receipt and bounded projected output validation. Independent final source review CLEAR;102/102 in3native suites and scopedlint passed. Report docs/omnicommerce/agent01-article-share-contracts.md; native agent01-share-article-corrected-02.json. Actual original99/102 andlint failure retained. No social publishing/SQL/deployment. Combined guard/push pending.
