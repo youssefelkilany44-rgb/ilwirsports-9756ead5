@@ -229,3 +229,77 @@ this is a prepared behavioral regression, not a claimed passing result.
 
 Candidate SQL SHA-256 after this correction:
 `7d75349a1c01ccbdbcbef0b3a5a7eb1450983e6b3b929f2d85bc39892554e2d4`.
+
+### R10-ARTICLE10: independent review corrections and native proof
+
+Requirement binding: **R10-ARTICLE10**, appended by Agent05 to the preserved
+original 778 requirements (783 total at ledger source
+`67cd3e9ac25dd50e8c3035f331b051e319812255`; associated tasks T035–T045).
+This scoped receipt does not edit or replace that authoritative inventory.
+
+The second independent-review finding was a recovery queue starvation case:
+three older missing/unready/stale product sources could occupy the bounded
+pending draft prefix indefinitely. The pending-product RPC now uses a durable
+keyset, inspects at most 30 owned drafts per call, validates the current exact
+source binding, and returns at most three eligible drafts. Busy, missing,
+stale and subsequently readiness-blocked entries still advance the cursor;
+manual ownership remains excluded. End-of-scan wraps a later tick to the start.
+
+The final isolated native fixture **passed on PostgreSQL 17.6, exit 0**,
+2026-11-25 **00:33:42.025688–00:33:43.098336 UTC**. It used a new temporary
+cluster, TCP `127.0.0.1:40389`, 16 MB shared buffers, ten maximum connections,
+and disposable database `omni_article_pipeline_r10_6`. The exit trap stopped
+the server and removed its own temporary cluster. The occupied Windows heavy
+lease and production databases were not used.
+
+The engine was the existing Agent05-reviewed source build, not a new install.
+`postgres --version` and SQL `SHOW server_version` both identified **17.6**;
+the PostgreSQL source archive SHA-256 was
+`e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0`.
+The first local rehearsal caught two PL/pgSQL `CASE` operands needing
+parentheses inside `IF`; both were corrected before the green rehearsal.
+
+The native run exercised these assertions against the actual producer,
+consumer, source-fence and independent-review SQL dependencies:
+
+- Two independent database sessions competing for one tick lease and one paid
+  reservation, with exactly one winner for each.
+- Ten distinct generated fixture drafts, ten paid review receipts, ten first
+  publications and ten public-evidence receipts; paid generation/review
+  exhaustion and a live-day acceptance verdict of false.
+- Manual first publication followed by withdrawal and automatic restoration,
+  pre-migration unknown history, republishing and transactional rollback.
+- Current hub source, independent review, stale revision rejection, passed
+  receipt publication, and exclusion of published hubs from the pending queue.
+- Abandoned review recovery after writing exhaustion, retained paid attempt,
+  one-hour backoff, unchanged availability on an intervening maintenance tick,
+  and later retry using a distinct paid reservation.
+- Three older ineligible product drafts before a valid missing-receipt draft;
+  the valid draft is returned, manually locked fixtures remain excluded, and
+  the durable cursor wraps after the scan ends.
+- UTC16:00/MYT midnight and complete-day observation-window reconciliation,
+  provider-start replay refusal, uncertain-call retention, legacy paid-insert
+  refusal, authenticated RPC denial and malformed-policy rejection.
+
+Exact green candidate SQL SHA-256:
+`176ae8b4e8fb97cfd89fb8ccb28b738fe51843a0816cabc03a2bdc75132d984c`.
+Exact fixture script SHA-256:
+`923db51238d00b65aab19e2e29f934b760525014c14baf91e82b6378d0877472`.
+Native log SHA-256:
+`9947dbc8c0147078a1a29bf2ce958e152b457eb41fb5cc2391a2e80c5e8f2e53`.
+The machine-readable source manifest and log are retained in the task evidence
+directory `article-native-evidence/` and were handed to the integration owner.
+
+Reproduction uses the committed native script with
+`ILWIR_ARTICLE_PG_BINDIR` pointing to an approved PostgreSQL 17.6 binary
+directory, `ILWIR_ARTICLE_PG_TRANSPORT=tcp`, an unused
+`ILWIR_ARTICLE_PG_PORT`, and the exact Agent02 producer checkout as its argument.
+The fixture now creates an isolated cluster itself; its service role reproduces
+the production BYPASSRLS role while the RPC ACL checks remain in force.
+
+These are database pipeline fixtures with deterministic article/provider
+evidence, not live writing quality, provider charges, public HTTP observation,
+deployed cron behavior or complete-day production acceptance. The 68 focused
+unit tests remain the exact TypeScript checkpoint result; this follow-up changes
+SQL, native fixture and evidence only. Final independent review and root/Agent05
+integration/release gates still apply.

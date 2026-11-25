@@ -15,7 +15,10 @@ ALTER TABLE public.omni_article_skill_policy
  ADD COLUMN pipeline_last_outcome text,
  ADD COLUMN pipeline_last_diagnostics jsonb,
  ADD COLUMN pipeline_last_finished_at timestamptz,
+ ADD COLUMN pipeline_product_cursor_at timestamptz,
+ ADD COLUMN pipeline_product_cursor_id uuid,
  ADD COLUMN pipeline_installed_at timestamptz NOT NULL DEFAULT now(),
+ ADD CONSTRAINT omni_article_pipeline_product_cursor_shape CHECK ((pipeline_product_cursor_at IS NULL)=(pipeline_product_cursor_id IS NULL)),
  ADD CONSTRAINT omni_article_pipeline_policy_shape CHECK (coalesce(
    pipeline_policy->>'version'='2026-11-25.1' AND
    jsonb_typeof(pipeline_policy->'publicationTarget')='number' AND (pipeline_policy->>'publicationTarget')::int BETWEEN 10 AND 30 AND
@@ -76,7 +79,7 @@ BEGIN
  OR NEW.pipeline_policy_version IS DISTINCT FROM p.pipeline_policy->>'version'
  OR NEW.run_day IS DISTINCT FROM (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
  OR NEW.status<>'claimed' OR NEW.pipeline_stage IS NULL
- OR p.pipeline_last_stage IS DISTINCT FROM CASE WHEN NEW.pipeline_stage='revision' THEN 'generation' ELSE NEW.pipeline_stage END
+ OR p.pipeline_last_stage IS DISTINCT FROM (CASE WHEN NEW.pipeline_stage='revision' THEN 'generation' ELSE NEW.pipeline_stage END)
  THEN RAISE EXCEPTION 'article_pipeline_reservation_required'; END IF;
  IF NEW.kind IN('product','hub') AND (SELECT count(*) FROM public.article_agent_runs WHERE run_day=NEW.run_day AND kind IN('product','hub')) >= (p.pipeline_policy->>'generationAttempts')::int
  OR NEW.kind='review' AND (SELECT count(*) FROM public.article_agent_runs WHERE run_day=NEW.run_day AND kind='review') >= (p.pipeline_policy->>'reviewAttempts')::int
@@ -171,7 +174,7 @@ BEGIN
  IF p_stage IS NULL OR p_kind IS NULL OR p_limit IS NULL OR p_stage NOT IN('generation','revision','review','hero') OR p_limit NOT BETWEEN 0 AND 10 OR
    (p_stage IN('generation','revision') AND p_kind NOT IN('product','hub')) OR
    (p_stage='review' AND p_kind<>'review') OR (p_stage='hero' AND p_kind<>'hero') OR
-   p.pipeline_last_stage IS DISTINCT FROM CASE WHEN p_stage='revision' THEN 'generation' ELSE p_stage END THEN RAISE EXCEPTION 'article_pipeline_budget_invalid'; END IF;
+   p.pipeline_last_stage IS DISTINCT FROM (CASE WHEN p_stage='revision' THEN 'generation' ELSE p_stage END) THEN RAISE EXCEPTION 'article_pipeline_budget_invalid'; END IF;
  -- One charged operation per leased tick. Crashes and uncertain responses
  -- consume the reservation; no failed/rejected attempt becomes free credit.
  IF EXISTS(SELECT 1 FROM public.article_agent_runs WHERE pipeline_lease=p_lease) THEN RETURN NULL; END IF;
@@ -343,18 +346,35 @@ END $$;
 
 CREATE FUNCTION public.omni_article_pipeline_pending_products(p_limit integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE rows jsonb;
+DECLARE rows jsonb:='[]'; p public.omni_article_skill_policy; candidate record; binding jsonb; last_id uuid; last_at timestamptz;
 BEGIN
  IF p_limit IS NULL OR p_limit NOT BETWEEN 0 AND 3 THEN RAISE EXCEPTION 'article_pending_limit_invalid'; END IF;
- SELECT coalesce(jsonb_agg(to_jsonb(candidate)),'[]'::jsonb) INTO rows FROM (
+ IF p_limit=0 THEN RETURN rows; END IF;
+ SELECT * INTO p FROM public.omni_article_skill_policy WHERE id AND enabled AND pipeline_enabled FOR UPDATE;
+ IF NOT FOUND THEN RETURN rows; END IF;
+ -- A durable keyset advances even across missing, busy or stale sources and
+ -- later readiness failures. Never let an ineligible oldest prefix monopolize
+ -- the publication/recovery allowance. At most 30 drafts are inspected/tick.
+ FOR candidate IN
    SELECT a.id,a.status,a.title,a.slug,a.body_md,a.excerpt,a.seo_title,a.meta_description,a.hero_url,a.author_name,a.faq,a.metadata,a.product_id,a.updated_at
    FROM public.articles a WHERE a.status::text='draft' AND a.metadata->'auto'='true'::jsonb
    AND a.metadata->>'article_agent'='product' AND a.metadata->'manual_lock' IS DISTINCT FROM 'true'::jsonb
-   ORDER BY CASE
-     WHEN EXISTS(SELECT 1 FROM public.article_skill_receipts r WHERE r.article_id=a.id AND r.article_version=a.updated_at AND r.state='passed') THEN 0
-     WHEN NOT EXISTS(SELECT 1 FROM public.article_skill_receipts r WHERE r.article_id=a.id AND r.article_version=a.updated_at) THEN 1
-     ELSE 2 END,a.updated_at,a.id LIMIT p_limit
- ) candidate;
+   AND (p.pipeline_product_cursor_at IS NULL OR ROW(a.updated_at,a.id)>ROW(p.pipeline_product_cursor_at,p.pipeline_product_cursor_id))
+   ORDER BY a.updated_at,a.id LIMIT 30
+ LOOP
+   last_id=candidate.id;last_at=candidate.updated_at;
+   IF candidate.metadata->'source_binding_required' IS DISTINCT FROM 'true'::jsonb THEN CONTINUE; END IF;
+   BEGIN
+     binding=public.omni_article_source_binding(candidate.product_id);
+   EXCEPTION WHEN lock_not_available THEN CONTINUE;
+     WHEN raise_exception THEN IF SQLERRM='article_source_busy' THEN CONTINUE; ELSE RAISE; END IF;
+   END;
+   IF binding IS NULL OR binding IS DISTINCT FROM candidate.metadata->'source_binding' THEN CONTINUE; END IF;
+   rows=rows||jsonb_build_array(to_jsonb(candidate));
+   EXIT WHEN jsonb_array_length(rows)>=p_limit;
+ END LOOP;
+ -- No rows after the cursor wraps the next bounded scan back to the beginning.
+ UPDATE public.omni_article_skill_policy SET pipeline_product_cursor_at=last_at,pipeline_product_cursor_id=last_id WHERE id;
  RETURN rows;
 END $$;
 

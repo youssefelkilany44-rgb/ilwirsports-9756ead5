@@ -7,15 +7,39 @@ cd "$(dirname "$0")/.."
 producer="${1:-/mnt/d/app/ilwir-omnicommerce-02}"
 db="omni_article_pipeline_r10_$$"
 printf "Isolated database: %s\n" "$db"
-createdb "$db"
 tmp="$(mktemp -d)"
-trap 'dropdb --if-exists "$db"; rm -rf "$tmp"' EXIT
-q(){ psql -X -v ON_ERROR_STOP=1 -At -d "$db" "$@"; }
+bin="${ILWIR_ARTICLE_PG_BINDIR:-$(pg_config --bindir)}"
+expected_version="${ILWIR_ARTICLE_EXPECTED_PG_VERSION:-17.6}"
+trap 'rc=$?; if [[ $rc != 0 ]]; then cat "$tmp/c1" "$tmp/c2" "$tmp/b1" "$tmp/b2" "$tmp/server.log" 2>/dev/null || true; fi; "$bin/pg_ctl" -D "$tmp/pg" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+transport="${ILWIR_ARTICLE_PG_TRANSPORT:-unix}"
+if [[ "$transport" == tcp ]]; then
+ port="${ILWIR_ARTICLE_PG_PORT:?Set an unused loopback port for the isolated server}"
+ if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || (( port<1024 || port>65535 )); then
+  echo 'Invalid isolated PostgreSQL port' >&2; exit 1
+ fi
+ server_options="-h 127.0.0.1 -p $port -c unix_socket_directories='' -c shared_buffers=16MB -c max_connections=10"
+ export PGHOST=127.0.0.1 PGPORT="$port"
+elif [[ "$transport" == unix ]]; then
+ server_options="-k $tmp -h '' -c shared_buffers=16MB -c max_connections=10"
+ export PGHOST="$tmp"
+else
+ echo 'Invalid isolated PostgreSQL transport' >&2; exit 1
+fi
+"$bin/initdb" -D "$tmp/pg" -A trust --no-locale >/dev/null
+"$bin/pg_ctl" -D "$tmp/pg" -l "$tmp/server.log" -o "$server_options" -w start >/dev/null
+"$bin/createdb" "$db"
+q(){ "$bin/psql" -X -v ON_ERROR_STOP=1 -At -d "$db" "$@"; }
+q -c 'SELECT version();'
+actual_version="$(q -c 'SHOW server_version')"
+if [[ "$actual_version" != "$expected_version" && "$actual_version" != "$expected_version "* ]]; then
+ echo "Refusing PostgreSQL $actual_version; expected $expected_version" >&2; exit 1
+fi
+echo "Native engine verified: $actual_version (expected $expected_version)"
 q <<'SQL'
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role BYPASSRLS; END IF;
 END $$;
 SQL
 q -f "$producer/src/test/fixtures/omnicommerce-event-native-bootstrap.sql" >/dev/null
@@ -56,7 +80,7 @@ DO $$ DECLARE article uuid; first_at timestamptz; BEGIN
 END $$;
 CREATE TABLE pipeline_test_state(k text PRIMARY KEY,v jsonb);
 INSERT INTO products(id,product_kind,status,is_active,catalog_visible,price_cents,currency,title,slug,description,updated_at,thumb_url)
-SELECT ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'physical','draft',false,false,1000,'MYR','Kit '||i,'kit-'||i,repeat('catalog facts ',40),now(),'https://example.com/kit.jpg' FROM generate_series(1,11) i;
+SELECT ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'physical','draft',false,false,1000,'MYR','Kit '||i,'kit-'||i,repeat('catalog facts ',40),now(),'https://example.com/kit.jpg' FROM generate_series(1,13) i;
 UPDATE products SET status='published',is_active=true,catalog_visible=true;
 DO $$ DECLARE events jsonb; claim jsonb; BEGIN
  LOOP
@@ -65,6 +89,28 @@ DO $$ DECLARE events jsonb; claim jsonb; BEGIN
    PERFORM omni_growth_dispatch_event((claim->>'event_id')::uuid,(claim->>'lease_token')::uuid);
   END LOOP;
  END LOOP;
+END $$;
+DO $$ DECLARE a uuid; source jsonb; pending jsonb; bad uuid; owned uuid[]:='{}'; BEGIN
+ -- Three older missing/unready/stale sources cannot hide the next eligible
+ -- missing-receipt draft. None of these fixture rows may enter the paid queue.
+ UPDATE products SET status='draft' WHERE id='00000000-0000-4000-8000-000000000012';
+ FOR i IN 1..3 LOOP
+  source=CASE WHEN i=3 THEN jsonb_set(omni_article_source_binding('00000000-0000-4000-8000-000000000013'),'{fingerprint}',to_jsonb(repeat('0',64))) ELSE '{}'::jsonb END;
+  INSERT INTO articles(product_id,updated_at,status,slug,title,hero_url,metadata)
+  VALUES(CASE WHEN i=1 THEN NULL WHEN i=2 THEN '00000000-0000-4000-8000-000000000012'::uuid ELSE '00000000-0000-4000-8000-000000000013'::uuid END,
+   clock_timestamp()-interval '2 days'+i*interval '1 second','draft','ineligible-old-'||i,'Ineligible fixture','https://example.com/kit.jpg',
+   jsonb_build_object('auto',true,'article_agent','product','manual_lock',false,'source_binding_required',true,'source_binding',source,'autopilot_blockers','article_bound_source_changed')) RETURNING id INTO bad;
+  owned=array_append(owned,bad);
+ END LOOP;
+ source=omni_article_source_binding('00000000-0000-4000-8000-000000000011');ASSERT source IS NOT NULL;
+ INSERT INTO articles(product_id,updated_at,status,slug,title,body_md,hero_url,faq,metadata)
+ VALUES('00000000-0000-4000-8000-000000000011',clock_timestamp()-interval '1 day','draft','recoverable-valid','Valid recoverable fixture',repeat('practical guidance ',160)||'[Product](/product/kit-11)',
+  'https://example.com/kit.jpg','[]',jsonb_build_object('auto',true,'article_agent','product','manual_lock',false,'source_binding_required',true,'source_binding',source)) RETURNING id INTO a;
+ owned=array_append(owned,a);
+ pending=omni_article_pipeline_pending_products(3);ASSERT jsonb_array_length(pending)=1 AND pending->0->>'id'=a::text;
+ UPDATE articles SET metadata=metadata||'{"manual_lock":true}'::jsonb WHERE id=ANY(owned);
+ ASSERT jsonb_array_length(omni_article_pipeline_pending_products(3))=0;
+ ASSERT (SELECT pipeline_product_cursor_id IS NULL FROM omni_article_skill_policy WHERE id);
 END $$;
 SQL
 # Actual independent sessions contend for the singleton tick lease.
