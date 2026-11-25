@@ -36,6 +36,14 @@ export default defineTool({
     // Opaque v1 (timestamp, UUID) page cursor; ISO-only legacy cursors are refused rather than silently skipping ties.
     before: z.string().min(12).max(256).optional(),
   },
+  outputSchema: { import_failures: z.object({
+    schema_version: z.literal("1.0"), source: z.literal("mcp_tool_calls"),
+    scope: z.enum(["own","all_staff"]), failures: z.array(z.object({
+      receipt_id: z.string(), tool: z.enum(IMPORT_TOOLS), failed_at: z.string(),
+      error_code: z.string(), duration_ms: z.number().nullable(),
+    })), returned: z.number().int().nonnegative(), has_more: z.boolean(),
+    next_before: z.string().nullable(), provider_job_status: z.literal("not_covered"),
+  }) },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ days, limit, scope, before }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);

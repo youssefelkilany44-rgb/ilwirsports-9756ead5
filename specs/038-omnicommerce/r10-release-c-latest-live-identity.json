@@ -1,0 +1,49 @@
+{
+  "at": "2026-11-25T01:42:46.308Z",
+  "expected": {
+    "source_sha": "6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f",
+    "deployment_id": "e1d93472-24fa-4cec-b8a7-4ad802609330",
+    "digest": "8789cb4c41f356ab6e817ef6fe709e4ac1adc2d8ba2edac5556f63a2f619e398",
+    "files": 2368
+  },
+  "reads": [
+    {
+      "origin": "https://ilwirsports.app",
+      "status": 200,
+      "elapsed_ms": 618,
+      "at": "2026-11-25T01:42:46.927Z",
+      "deployment_id": "psr2.e1d93472-24fa-4cec-b8a7-4ad802609330.1796175766.pWkFIhehLZbM0L2kJxcSn8SSP6H60Nnehx8y-2JIkTM",
+      "build": "unknown",
+      "build_source": "unknown",
+      "source_integrity": {
+        "status": "complete",
+        "scheme": "ilwir-runtime-source-v1",
+        "algorithm": "sha256",
+        "digest": "8789cb4c41f356ab6e817ef6fe709e4ac1adc2d8ba2edac5556f63a2f619e398",
+        "files": 2368
+      },
+      "matches_recorded_c_fingerprint": true,
+      "matches_recorded_c_deployment": true
+    },
+    {
+      "origin": "https://ilwirsports-app.lovable.app",
+      "status": 200,
+      "elapsed_ms": 1635,
+      "at": "2026-11-25T01:42:47.986Z",
+      "deployment_id": "psr2.e1d93472-24fa-4cec-b8a7-4ad802609330.1796175767.Yj3fP_0Jr9hlzZQjWMBlJ7COiu-2KKTm7Hb7cBnapYw",
+      "build": "unknown",
+      "build_source": "unknown",
+      "source_integrity": {
+        "status": "complete",
+        "scheme": "ilwir-runtime-source-v1",
+        "algorithm": "sha256",
+        "digest": "8789cb4c41f356ab6e817ef6fe709e4ac1adc2d8ba2edac5556f63a2f619e398",
+        "files": 2368
+      },
+      "matches_recorded_c_fingerprint": true,
+      "matches_recorded_c_deployment": true
+    }
+  ],
+  "scope": "One fresh read-only version response per domain; no browser, performance, private-session, full-route or elapsed-soak acceptance.",
+  "writes": false
+}

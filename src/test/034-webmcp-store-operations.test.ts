@@ -28,6 +28,7 @@ describe("Store operations health MCP (read-only)", () => {
     expect(summary.shipping.malaysia_only_configured).toBe(false);
     expect(summary.shipping.non_malaysia_regions).toEqual(["SG"]);
     expect(summary.read_only).toBe(true);
+    expect(operationsHealth.outputSchema?.operations_health.safeParse(summary).success).toBe(true);
   });
 
   it("clamps reserved to nonnegative availability; no unexpected implicit stock updates", () => {
@@ -71,8 +72,16 @@ function page() {
   ].join("");
 }
 describe("Browser WebMCP product tools", () => {
-  beforeEach(page);
+  beforeEach(() => {
+    page();
+    // happy-dom has no layout engine; the actual WebMCP reader verifies rendered boxes.
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(() => {
+      const rectangles = [new DOMRect(0, 0, 180, 40)];
+      return Object.assign(rectangles, { item: (index: number) => rectangles[index] ?? null });
+    });
+  });
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = "";
     delete (document as Document & { modelContext?: unknown }).modelContext;
   });

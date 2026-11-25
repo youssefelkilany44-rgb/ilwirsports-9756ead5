@@ -11,7 +11,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 function createWindowsSafeMcpPlugin(): Plugin {
-  const plugin = mcpPlugin();
+  // The SDK still extracts the authoritative manifest, but its static route
+  // templates are not mounted. Owned routes under src/routes enforce per-user scope.
+  const plugin = mcpPlugin({ routesDir: ".lovable/mcp/sdk-generated-routes" });
   const configResolved = plugin.configResolved;
 
   // mcp-js currently compares Vite's slash-normalized root with Node's native

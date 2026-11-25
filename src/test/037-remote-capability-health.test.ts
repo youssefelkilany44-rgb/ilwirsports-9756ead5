@@ -3,8 +3,10 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { REMOTE_MERCHANT_FAMILIES, merchantCapabilitySnapshot } from "@/lib/mcp/remote-commerce-capabilities";
 import remoteHealthTool from "@/lib/mcp/tools/store-remote-health";
+import {registerOmniRuntimeTools} from "@/lib/mcp/domains/registry";
 
-const state = vi.hoisted(() => ({ merchantRole: vi.fn() }));
+const state = vi.hoisted(() => ({ merchantRole: vi.fn(), principal: vi.fn() }));
+vi.mock("@/lib/mcp/domains/principal.server",()=>({resolveVerifiedPrincipal:state.principal}));
 
 vi.mock("@/lib/mcp/tools/_staff", () => ({
   STORE_ROLES: ["admin", "super_admin", "store_manager"],
@@ -15,6 +17,7 @@ vi.mock("@/lib/mcp/tools/_staff", () => ({
   }),
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
+  errorResult: (message:string,code:string)=>({isError:true,structuredContent:{error:{message,code}}}),
   jsonResult: (value: unknown, key: string) => ({
     structuredContent: { [key]: value },
     content: [{ type: "text", text: JSON.stringify(value) }],
@@ -23,6 +26,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
 
 describe("Spec 037 remote merchant capability discovery", () => {
   beforeEach(() => {
+    const names=[...new Set(REMOTE_MERCHANT_FAMILIES.flatMap(f=>[...f.sourceTools]))];
+    registerOmniRuntimeTools(names.map(name=>({name,title:name,description:"fixture",inputSchema:{},handler:()=>({content:[{type:"text",text:"fixture"}]})})) as any);
+    state.principal.mockReset();
+    state.principal.mockResolvedValue({authenticated:true,staffRole:"store_manager",staffRoles:["store_manager"],isHost:false});
     state.merchantRole.mockReset();
     state.merchantRole.mockResolvedValue({ ok: true, role: "store_manager", userId: "private-user-id" });
   });
@@ -66,11 +73,28 @@ describe("Spec 037 remote merchant capability discovery", () => {
     expect(payload.result).toBe("authenticated_staff_remote_handler_executed");
     expect(payload.oauth_role_check).toBe("passed");
     expect(payload.hosted_pc_off_acceptance).toBe("NOT_TESTED");
-    expect(payload.capabilities).toHaveLength(16);
+    expect(payload.capabilities.length).toBeGreaterThan(0);
+    expect(payload.capabilities.length).toBeLessThan(16);
+    expect(payload.capabilities.flatMap((c:any)=>c.source_tool_examples)).toContain("store_operations_health");
+    expect(payload.capabilities.flatMap((c:any)=>c.source_tool_examples)).not.toContain("admin_payments_health");
+    expect(payload.capabilities.flatMap((c:any)=>c.source_tool_examples)).not.toContain("admin_get_user_profile_support_view");
+    expect(remoteHealthTool.outputSchema?.remote_health.safeParse(payload).success).toBe(true);
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("private-user-id");
     expect(serialized).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
     expect(serialized).not.toContain("HITPAY_LIVE_API_KEY");
+  });
+
+  it("uses every verified role and rejects mismatched or unavailable principal",async()=>{
+    state.principal.mockResolvedValue({authenticated:true,staffRole:"admin",staffRoles:["admin","store_manager"],isHost:false});
+    const r=await (remoteHealthTool as any).handler({include_capabilities:true},{});
+    expect(r.structuredContent.remote_health.capabilities.flatMap((c:any)=>c.source_tool_examples)).toContain("admin_payments_health");
+    state.principal.mockResolvedValue({authenticated:true,staffRole:"admin",staffRoles:["admin"],isHost:false});
+    expect((await (remoteHealthTool as any).handler({include_capabilities:true},{})).structuredContent.error.code).toBe("backend_unavailable");
+    state.principal.mockRejectedValue(new Error("PRIVATE_DB"));
+    const err=await (remoteHealthTool as any).handler({include_capabilities:true},{});
+    expect(err.structuredContent.error.code).toBe("backend_unavailable");
+    expect(JSON.stringify(err)).not.toContain("PRIVATE_DB");
   });
 
   it("reports only sanitized SDK-verified OAuth scope names, never caller secrets", async () => {
@@ -87,5 +111,6 @@ describe("Spec 037 remote merchant capability discovery", () => {
   it("allows bounded health output without capability details", async () => {
     const result = await (remoteHealthTool as any).handler({ include_capabilities: false }, {});
     expect(result.structuredContent.remote_health.capabilities).toBeUndefined();
+    expect(remoteHealthTool.outputSchema?.remote_health.safeParse(result.structuredContent.remote_health).success).toBe(true);
   });
 });

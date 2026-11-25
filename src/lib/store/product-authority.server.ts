@@ -53,6 +53,7 @@ const PROTECTED_KEYS = [
   "version_id",
   "draft_of",
   "archived_at",
+  "payment_rails",
 ] as const;
 
 export class StaffAccessError extends Error {
@@ -98,6 +99,7 @@ export type StoreMutationInput = {
   productId: string;
   tool: "store_update_product_draft" | "store_update_live_product" | "store_manage_product_media" | "store_set_product_active";
   patch: Record<string, unknown>;
+  visibilityMode?: VisibilityMode;
 };
 
 type MutationPreview = {
@@ -105,6 +107,11 @@ type MutationPreview = {
   diff: Record<string, { before: unknown; after: unknown }>;
   diffHash: string;
 };
+
+function productMutationHash(input: StoreMutationInput, ctx: ProductAuthorityContext, before: Record<string, unknown>) {
+  return createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
+    tool: input.tool, before, patch: input.patch, ...(input.visibilityMode ? {visibilityMode:input.visibilityMode} : {}) })).digest("hex");
+}
 
 async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityContext) {
   await assertStaff(ctx);
@@ -118,6 +125,15 @@ async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityCont
   if (error) throw new Error(error.message);
   if (!data) throw new Error("not_found");
   const before = data as unknown as Record<string, unknown>;
+  if (input.tool === "store_set_product_active") {
+    const mode=input.visibilityMode;
+    if (!mode) throw new Error("visibility_intent_required");
+    const expected:Record<string,unknown>={is_active:false,status:mode==="archive"?"archived":"draft",catalog_visible:false};
+    if(mode==="restore" && "slug" in input.patch)expected.slug=String(before.slug)+"-"+input.productId.slice(0,6);
+    if(canonicalJson(input.patch)!==canonicalJson(expected))throw new Error("invalid_visibility_intent");
+    if(mode==="restore" && before.status!=="archived")throw new Error("not_archived");
+    if(mode==="unpublish" && (before.status==="archived" || before.archived_at!=null))throw new Error("restore_required");
+  } else if(input.visibilityMode)throw new Error("invalid_visibility_intent");
   // 021 T040: a patch that touches a capability field is checked against the merged row before it can be previewed
   // or confirmed. A live product may not be left with a paid line priced at zero.
   if (Object.keys(input.patch).some((key) => (CAPABILITY_FIELDS as readonly string[]).includes(key))
@@ -126,8 +142,7 @@ async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityCont
   }
   const diff = Object.fromEntries(Object.entries(input.patch).filter(([key, value]) =>
     canonicalJson(before[key]) !== canonicalJson(value)).map(([key, value]) => [key, { before: before[key] ?? null, after: value }]));
-  const diffHash = createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
-    tool: input.tool, before, patch: input.patch })).digest("hex");
+  const diffHash = productMutationHash(input, ctx, before);
   return { before, diff, diffHash };
 }
 
@@ -142,15 +157,36 @@ export async function confirmMutation(
   input: StoreMutationInput & { diffHash: string; stamp?: Record<string, unknown> },
   ctx: ProductAuthorityContext,
 ) {
+  if(input.tool==="store_set_product_active" && input.visibilityMode==="restore"){
+    if(canonicalJson(input.stamp)!==canonicalJson({archived_at:null}))throw new Error("invalid_visibility_intent");
+  }else if(input.stamp!==undefined)throw new Error("invalid_visibility_intent");
   const current = await readMutation(input, ctx);
   const key = mutationKey(input.tool, input.productId, input.diffHash);
   if (current.diffHash !== input.diffHash) {
     // A successful retry has a different current row: consult durable operation identity
     // before declaring stale, but never before rechecking this caller's current role.
     const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
-      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+      .select("*").eq("idempotency_key" as never, key).maybeSingle();
     if (error) throw new Error(error.message);
-    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId && prior.action === `mcp.${input.tool}`) {
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId && prior.entity === "products" && prior.action === `mcp.${input.tool}`) {
+      const original = prior.before;
+      const stored = (prior as typeof prior & {omni_product_request?:unknown}).omni_product_request;
+      const expected = { ...input.patch, ...(input.stamp ?? {}) };
+      let normalized = stored;
+      if(input.tool==="store_set_product_active" && input.patch.status==="archived" &&
+        stored && typeof stored==="object" && !Array.isArray(stored) && "archived_at" in stored){
+        const archivedAt=(stored as Record<string,unknown>).archived_at;
+        const committedAt=(prior.after as Record<string,unknown>|null)?.archived_at;
+        if(typeof archivedAt!=="string"||typeof committedAt!=="string"||
+           !Number.isFinite(Date.parse(archivedAt))||Date.parse(archivedAt)!==Date.parse(committedAt))throw new Error("idempotency_conflict");
+        const {archived_at:ignored,...intent}=stored as Record<string,unknown>;
+        normalized=intent;
+      }
+      if (!original || typeof original !== "object" || Array.isArray(original)
+          || !normalized || canonicalJson(normalized) !== canonicalJson(expected)
+          || productMutationHash(input, ctx, original as Record<string, unknown>) !== input.diffHash) {
+        throw new Error("idempotency_conflict");
+      }
       return { mode: "applied" as const, changed: false, audit_id: prior.id };
     }
     throw new Error("stale_preview");
@@ -159,8 +195,7 @@ export async function confirmMutation(
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
   const { data, error } = await rpc("confirm_store_product_mutation", {
-    // A stamp is a server-clock value (archived_at) applied at confirm. It is outside the diff hash, so the preview
-    // binds the decision and the timestamp is the moment of the change.
+    // Archive timestamp is generated by the database after acquiring the locks. Restore carries an explicit null stamp.
     p_product_id: input.productId, p_actor: ctx.userId, p_tool: input.tool,
     p_before: current.before, p_patch: { ...input.patch, ...(input.stamp ?? {}) }, p_key: key,
   });
@@ -498,10 +533,17 @@ export async function confirmVariants(request: VariantsRequest & { diffHash: str
   if (variantSetHash(ctx, request, before) !== request.diffHash) {
     // A successful retry has already moved the set, so consult the durable operation identity before stale.
     const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
-      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+      .select("*").eq("idempotency_key" as never, key).maybeSingle();
     if (error) throw new Error(error.message);
     if (prior && prior.actor === ctx.userId && prior.entity_id === request.productId
-      && prior.action === `mcp.${VARIANTS_TOOL}`) {
+      && prior.entity === "product_variants" && prior.action === `mcp.${VARIANTS_TOOL}`) {
+      const original = prior.before;
+      const stored = (prior as typeof prior & {omni_variant_request?:unknown}).omni_variant_request;
+      if (!Array.isArray(original) || !original.every(row => row && typeof row === "object" && !Array.isArray(row))
+          || !stored || canonicalJson(stored) !== canonicalJson({variants:normalizeVariantInput(resolveVariantPackageIds(request.variants, original as Record<string,unknown>[])),clear:request.clear})
+          || variantSetHash(ctx, request, original as Record<string, unknown>[]) !== request.diffHash) {
+        throw new Error("idempotency_conflict");
+      }
       return { mode: "applied" as const, changed: false, audit_id: prior.id };
     }
     throw new Error("stale_preview");
@@ -781,8 +823,8 @@ export async function unpublishProduct(
  */
 /**
  * 021 converge T067 — restore, archive and unpublish on the preview/confirm protocol. The diff covers the three
- * visibility fields and, for a restore that collides, the suffixed slug. `archived_at` is a server-clock value
- * (or null on restore) passed as a stamp at confirm: it is not in the hash and is not a caller-set field.
+ * visibility fields and, for a restore that collides, the suffixed slug. Archive timestamp is assigned by the
+ * locked database mutation; restore carries a null stamp. Neither is caller-controlled.
  * Confirm runs confirm_store_product_mutation, so the change and its single audit row share one transaction.
  */
 export type VisibilityMode = "unpublish" | "archive" | "restore";
@@ -799,11 +841,12 @@ async function visibilityPlan(productId: string, mode: VisibilityMode, enforceAr
   if (mode === "archive") {
     return {
       patch: { is_active: false, status: "archived", catalog_visible: false } as Record<string, unknown>,
-      stamp: { archived_at: new Date().toISOString() } as Record<string, unknown>,
+      stamp: undefined as Record<string, unknown> | undefined,
       slugSuffixed: null as string | null,
     };
   }
   if (mode === "unpublish") {
+    if (before.status === "archived") throw new Error("restore_required");
     return {
       patch: { is_active: false, status: "draft", catalog_visible: false } as Record<string, unknown>,
       stamp: undefined as Record<string, unknown> | undefined,
@@ -841,8 +884,50 @@ export async function previewVisibilityChange(
 ) {
   await assertStaff(ctx);
   const plan = await visibilityPlan(input.productId, input.mode, true);
-  const preview = await previewMutation({ productId: input.productId, tool: VISIBILITY_TOOL, patch: plan.patch }, ctx);
+  const preview = await previewMutation({ productId: input.productId, tool: VISIBILITY_TOOL, patch: plan.patch, visibilityMode: input.mode }, ctx);
   return { ...preview, slugSuffixed: plan.slugSuffixed };
+}
+
+/** Reconstruct a previously confirmed visibility intent from the original
+ * durable receipt, not today's slug collisions or visibility. */
+async function readVisibilityReceipt(input:{productId:string;mode:VisibilityMode;diffHash:string},ctx:ProductAuthorityContext){
+  const key=mutationKey(VISIBILITY_TOOL,input.productId,input.diffHash);
+  const {data:prior,error}=await supabaseAdmin.from("store_audit_log").select("*").eq("idempotency_key" as never,key).maybeSingle();
+  if(error)throw new Error(error.message);
+  if(!prior)return null;
+  const stored=(prior as typeof prior & {omni_product_request?:unknown}).omni_product_request;
+  if(prior.actor!==ctx.userId||prior.entity_id!==input.productId||prior.entity!=="products"||
+     prior.action!=="mcp."+VISIBILITY_TOOL||!stored||typeof stored!=="object"||Array.isArray(stored)||
+     !prior.before||typeof prior.before!=="object"||Array.isArray(prior.before))throw new Error("idempotency_conflict");
+  const before=prior.before as Record<string,unknown>;
+  const raw=stored as Record<string,unknown>;
+  const patch:Record<string,unknown>={is_active:false,status:input.mode==="archive"?"archived":"draft",catalog_visible:false};
+  let slugSuffixed:string|null=null;
+  let expected={...patch};
+  if(input.mode==="unpublish"&&(before.status==="archived"||before.archived_at!=null))throw new Error("idempotency_conflict");
+  if(input.mode==="restore"){
+    if(before.status!=="archived")throw new Error("idempotency_conflict");
+    if("slug" in raw){
+      if(typeof before.slug!=="string"||raw.slug!==before.slug+"-"+input.productId.slice(0,6))throw new Error("idempotency_conflict");
+      slugSuffixed=raw.slug as string;patch.slug=slugSuffixed;
+    }
+    expected={...patch,archived_at:null};
+  }else if(input.mode==="archive"&&"archived_at" in raw){
+    const committed=(prior.after as Record<string,unknown>|null)?.archived_at;
+    if(typeof raw.archived_at!=="string"||typeof committed!=="string"||
+       !Number.isFinite(Date.parse(raw.archived_at))||Date.parse(raw.archived_at)!==Date.parse(committed))throw new Error("idempotency_conflict");
+    expected.archived_at=raw.archived_at;
+  }
+  if(input.mode==="archive"){
+    const after=prior.after as Record<string,unknown>|null;
+    if(after?.status!=="archived"||after?.is_active!==false||after?.catalog_visible!==false||
+      typeof after.archived_at!=="string"||!Number.isFinite(Date.parse(after.archived_at)))throw new Error("idempotency_conflict");
+  }
+  const legacyHash=productMutationHash({productId:input.productId,tool:VISIBILITY_TOOL,patch},ctx,before);
+  const exactHash=productMutationHash({productId:input.productId,tool:VISIBILITY_TOOL,patch,visibilityMode:input.mode},ctx,before);
+  // The old hash is accepted only for an already committed, exact receipt.
+  if(canonicalJson(raw)!==canonicalJson(expected)||(exactHash!==input.diffHash&&legacyHash!==input.diffHash))throw new Error("idempotency_conflict");
+  return {result:{mode:"applied" as const,changed:false,audit_id:prior.id},slugSuffixed};
 }
 
 export async function confirmVisibilityChange(
@@ -850,23 +935,27 @@ export async function confirmVisibilityChange(
   ctx: ProductAuthorityContext,
 ) {
   await assertStaff(ctx);
-  const plan = await visibilityPlan(input.productId, input.mode, false);
-  const result = await confirmMutation(
-    { productId: input.productId, tool: VISIBILITY_TOOL, patch: plan.patch, stamp: plan.stamp, diffHash: input.diffHash },
-    ctx,
-  );
-  // Publish effects run once, on the first real change. A replay returns changed:false and must not repeat them.
-  // Archiving takes the product off sale, so it withdraws the auto-article/feed/sitemap entries like an unpublish.
-  if (result.changed && (input.mode === "unpublish" || input.mode === "archive")) {
-    await applyUnpublishEffects(input.productId, ctx.userId ?? null);
+  let receipt:{result:{mode:"applied";changed:boolean;audit_id:string|null};slugSuffixed:string|null}|null=await readVisibilityReceipt(input,ctx);
+  if(!receipt){
+    try{
+      const plan=await visibilityPlan(input.productId,input.mode,true);
+      const result=await confirmMutation({productId:input.productId,tool:VISIBILITY_TOOL,patch:plan.patch,stamp:plan.stamp,visibilityMode:input.mode,diffHash:input.diffHash},ctx);
+      receipt={result,slugSuffixed:plan.slugSuffixed};
+    }catch(error){
+      // A first request may commit while the retry is recomputing its plan.
+      // Re-read only the exact bound receipt. Never issue another write here.
+      if(!(error instanceof Error)||!["stale_preview","idempotency_conflict","not_archived","restore_required"].includes(error.message))throw error;
+      receipt=await readVisibilityReceipt(input,ctx);
+      if(!receipt)throw error;
+    }
   }
-  const { data: row, error } = await supabaseAdmin
-    .from("products")
-    .select("id, is_active, status, catalog_visible, slug, archived_at")
-    .eq("id", input.productId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return { ...result, row: row as Record<string, unknown> | null, slugSuffixed: plan.slugSuffixed };
+  const {result,slugSuffixed}=receipt;
+  if(result.changed&&(input.mode==="unpublish"||input.mode==="archive")){
+    await applyUnpublishEffects(input.productId,ctx.userId??null);
+  }
+  const {data:row,error}=await supabaseAdmin.from("products").select("id, is_active, status, catalog_visible, slug, archived_at").eq("id",input.productId).maybeSingle();
+  if(error)throw new Error(error.message);
+  return {...result,row:row as Record<string,unknown>|null,slugSuffixed};
 }
 
 /**

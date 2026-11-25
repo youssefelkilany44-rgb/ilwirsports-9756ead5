@@ -25,7 +25,7 @@ export default defineTool({
   name: "store_rerun_publish_effects",
   title: "Re-run publish effects for a product",
   description:
-    "Staff only (admin/super_admin/store_manager). Re-runs the publish side effects (product SEO fill, auto article upsert, launch announcement) for an already-published product. Use this to retry an effect that failed when the product was published. Audited. Returns the per-step effects result.",
+    "Staff only (admin/super_admin/store_manager). Re-runs the publish side effects (product SEO fill, article research queue, launch announcement) for an already-published product. Use this to retry an effect that failed when the product was published. Audited. Returns the per-step effects result.",
   inputSchema: {
     product_id: z.string().uuid(),
     trace_id: z.string().max(128).optional().nullable(),
@@ -38,12 +38,13 @@ export default defineTool({
     const sb = supabaseServiceRole();
     const { data: product, error: readErr } = await sb
       .from("products")
-      .select("id, title, slug, status, is_active")
+      .select("id, title, slug, status, is_active, catalog_visible, archived_at")
       .eq("id", product_id)
       .maybeSingle();
     if (readErr) return safeDatabaseError("read the product", readErr);
     if (!product) return errorResult("Product not found", "not_found");
-    if (product.is_active !== true && product.status !== "published") {
+    if (product.is_active !== true || product.status !== "published" ||
+        product.catalog_visible !== true || product.archived_at) {
       return errorResult(
         "Product is not published — publish it first; publish effects only run on live products.",
         "not_published",

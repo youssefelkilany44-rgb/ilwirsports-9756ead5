@@ -41,7 +41,8 @@ function emit(env: Record<string, string>) {
 afterEach(() => {
   while (dirs.length) {
     const dir = dirs.pop()!;
-    if (!dir.startsWith(SCRATCH_PREFIX)) throw new Error("Refusing to clean outside the test scratch prefix");
+    if (!dir.startsWith(SCRATCH_PREFIX))
+      throw new Error("Refusing to clean outside the test scratch prefix");
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -68,11 +69,11 @@ describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
 
   it("quotes and backslashes in env-supplied values cannot break out of the literals", () => {
     const { versionJson, repoInfoTs } = emit({
-      GITHUB_REF_NAME: 'br"eak\out',
-      GITHUB_REPOSITORY: 'ow"ner/re\po',
+      GITHUB_REF_NAME: 'br"eak\\out',
+      GITHUB_REPOSITORY: 'ow"ner/re\\po',
     });
     const parsed = JSON.parse(versionJson);
-    expect(parsed.branch).toBe('br"eak\out');
+    expect(parsed.branch).toBe('br"eak\\out');
     expect(parsed.repo_owner).toBe('ow"ner');
     expect(() => transformSync(repoInfoTs, { loader: "ts" })).not.toThrow();
   });
@@ -89,8 +90,23 @@ describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
       "BUILD_SHA_SOURCE",
       "BUILD_TIMESTAMP",
       "BUILD_BRANCH",
+      "BUILD_SOURCE_INTEGRITY",
     ]);
     for (const line of exports) expect(line.trimEnd().endsWith(";")).toBe(true);
+  });
+
+  it("embeds the same complete source fingerprint in the runtime module and public artifact", () => {
+    const { versionJson, repoInfoTs } = emit({});
+    const fingerprint = JSON.parse(versionJson).source_integrity;
+    const exported = repoInfoTs.match(/^export const BUILD_SOURCE_INTEGRITY = (.+) as const;$/m);
+    expect(exported).not.toBeNull();
+    expect(JSON.parse(exported![1])).toEqual(fingerprint);
+    expect(fingerprint).toMatchObject({
+      status: "complete",
+      scheme: "ilwir-runtime-source-v1",
+      algorithm: "sha256",
+    });
+    expect(fingerprint.digest).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it("T016: emits a 40-character SHA from git or GITHUB_SHA", () => {

@@ -71,8 +71,10 @@ describe("buildSeoArticleHead", () => {
 
   it("has canonical, og:url, og:image, twitter:card", () => {
     expect(out.links.find((l) => l.rel === "canonical")?.href).toBe(`${APP_ORIGIN}/blog/example`);
-    expect(out.meta.find((m: any) => m.property === "og:image")?.content).toMatch(/og-default/);
-    expect(out.meta.find((m: any) => m.name === "twitter:card")?.content).toBe(
+    const og=out.meta.find(m=>"property" in m && m.property==="og:image");
+    expect(og && "content" in og ? og.content : undefined).toMatch(/og-default/);
+    const twitter=out.meta.find(m=>"name" in m && m.name==="twitter:card");
+    expect(twitter && "content" in twitter ? twitter.content : undefined).toBe(
       "summary_large_image",
     );
   });

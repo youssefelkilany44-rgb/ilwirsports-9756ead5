@@ -1,0 +1,529 @@
+{
+  "D01": {
+    "primary_path": "src/lib/store/product-authority.server.ts",
+    "frontend_path": "src/routes/admin.store.products.tsx",
+    "supporting_paths": [
+      "src/lib/store/product-contract.ts",
+      "src/lib/store-public-catalogue.server.ts"
+    ],
+    "dependencies": [
+      "Agent02 publication authority and source/media revision CAS; preserve the deployed legacy publish RPC until source migration is complete.",
+      "Approved SQL chain, product lifecycle/history, public catalogue boundary and Agent01 adapter contracts."
+    ],
+    "evidence_gate": [
+      "Draft/update/publish/archive/restore with exact confirmations, replay/conflict and unauthorized-role controls.",
+      "Journey A: public product and real media/readiness receipt under exact deployed source."
+    ]
+  },
+  "D02": {
+    "primary_path": "src/lib/store/product-authority.server.ts",
+    "frontend_path": "src/routes/admin.store.products/-product-input-editor.tsx",
+    "supporting_paths": [
+      "src/lib/store-variant-input.ts"
+    ],
+    "dependencies": [
+      "Agent02 canonical product and variant authority; actual option/stock/price combinations and existing mutation replay contracts."
+    ],
+    "evidence_gate": [
+      "Invalid/duplicate/unavailable variants, concurrent updates, rollback and quote parity; real admin and MCP result equality."
+    ]
+  },
+  "D03": {
+    "primary_path": "src/lib/store/collection-release.server.ts",
+    "frontend_path": "src/routes/admin.store.collections.tsx",
+    "supporting_paths": [
+      "src/lib/store/collection-release.ts",
+      "src/lib/mcp/tools/store-collection-drafts.ts"
+    ],
+    "dependencies": [
+      "Agent02 collection/category data and Agent03 release UI; reviewed collection release RPC and snapshot/public visibility contracts."
+    ],
+    "evidence_gate": [
+      "Private draft, rule/manual membership, ordered publication and rollback; published catalogue never exposes drafts."
+    ]
+  },
+  "D04": {
+    "primary_path": "src/lib/store/inventory-adjustment.server.ts",
+    "frontend_path": "src/routes/admin.store.products/-inventory-adjustment.tsx",
+    "supporting_paths": [
+      "src/lib/store/inventory-levels.server.ts",
+      "src/lib/store/inventory-adjustment-contract.ts"
+    ],
+    "dependencies": [
+      "Agent02 immutable stock movements/reservations and location contracts; target-version concurrency rehearsal before any SQL activation."
+    ],
+    "evidence_gate": [
+      "On-hand/reserved/available/incoming/preorder/unknown semantics, oversell contention and signed adjustment replay; journey A/C."
+    ]
+  },
+  "D05": {
+    "primary_path": "src/lib/store/media-library.server.ts",
+    "frontend_path": "src/routes/admin.store.media.tsx",
+    "supporting_paths": [
+      "src/lib/store/media-library.ts",
+      "src/lib/store/product-authority.server.ts"
+    ],
+    "dependencies": [
+      "Agent03 upload/library/slot contracts and Agent05 bounded reference-index migration; private digital bucket separation and actual provider permissions."
+    ],
+    "evidence_gate": [
+      "MIME/size/SSRF/ownership/unused-delete guards, source-reference contention and real decode/upload/job receipts."
+    ]
+  },
+  "D06": {
+    "primary_path": "src/lib/store/visual-page.server.ts",
+    "frontend_path": "src/components/admin/VisualPageEditor.tsx",
+    "supporting_paths": [
+      "src/lib/store/visual-page-input.ts",
+      "src/lib/store/homepage-theme.ts",
+      "src/components/store/Storefront.tsx"
+    ],
+    "dependencies": [
+      "Agent03 page/theme/nav revision authority and compatible migration/source release order; current public product/section references."
+    ],
+    "evidence_gate": [
+      "Journey B: preview/section/block/reorder, XSS denial, publish/schedule/rollback and SSR/public parity at four widths."
+    ]
+  },
+  "D07": {
+    "primary_path": "src/lib/store/homepage-theme.ts",
+    "frontend_path": "src/components/store/Storefront.tsx",
+    "supporting_paths": [
+      "src/lib/routes.ts",
+      "src/lib/store/visual-page.server.ts"
+    ],
+    "dependencies": [
+      "Agent03 navigation authority and released destinations; no draft leakage or entitlement bypass; redirects and campaign data need exact contracts."
+    ],
+    "evidence_gate": [
+      "Canonical/redirect target and unavailable-resource controls; unauthenticated OG/image responses and actual WhatsApp preview; journey B."
+    ]
+  },
+  "D08": {
+    "primary_path": "src/lib/commerce-quote.server.ts",
+    "frontend_path": "src/routes/admin.store.products.tsx",
+    "supporting_paths": [
+      "src/lib/store-pricing.ts",
+      "src/lib/store-order-ops.server.ts"
+    ],
+    "dependencies": [
+      "Agent02 canonical money/quote, membership/offer/market/tax policy; no modification of historical order amounts or live QA prices."
+    ],
+    "evidence_gate": [
+      "Integer/exact-money boundaries and price parity from product through checkout/order/receipt/feed; same-key replay and per-currency read-back."
+    ]
+  },
+  "D09": {
+    "primary_path": "src/lib/commerce-quote.server.ts",
+    "frontend_path": "src/routes/admin.store.offers.tsx",
+    "supporting_paths": [
+      "src/lib/store-offers.functions.ts",
+      "src/lib/store-gift-policy.ts"
+    ],
+    "dependencies": [
+      "Agent02 reviewed reward/promotion grant-reserve-consume-recovery SQL; real merchant cost/margin/target approval before activation."
+    ],
+    "evidence_gate": [
+      "Eligibility, stacking, cap/expiry and concurrent redemption; quote/reservation/consume/cancel invariants and journey C/D."
+    ]
+  },
+  "D10": {
+    "primary_path": "src/lib/commerce-payment.server.ts",
+    "frontend_path": "src/routes/checkout.tsx",
+    "supporting_paths": [
+      "src/lib/commerce-quote.server.ts",
+      "src/lib/payment-rails.server.ts",
+      "src/lib/ucp/customer-mcp.server.ts"
+    ],
+    "dependencies": [
+      "Agent02 server quote/cart/payment authority, global/domain/product/provider hierarchy and original deployed RPC signatures.",
+      "Only sandbox/approved QA payments; buyer confirmation and idempotent provider reconciliation remain mandatory."
+    ],
+    "evidence_gate": [
+      "Journey C: guest/member/free checkout, all rail OFF/readiness negatives, sandbox webhook/uncertain outcome/retry/refund."
+    ]
+  },
+  "D11": {
+    "primary_path": "src/lib/store-order-ops.server.ts",
+    "frontend_path": "src/routes/admin.orders.tsx",
+    "supporting_paths": [
+      "src/lib/store/merchant-orders-query.server.ts",
+      "src/lib/store/order-operational-timeline.server.ts"
+    ],
+    "dependencies": [
+      "Agent02 owns commerce service; Agent01 typed MCP adapters must preserve canonical category/payment_mode/offset/status_counts/order-family classification.",
+      "Order-note/reward/fulfilment migration signatures and ownership/grants require exact compatibility evidence."
+    ],
+    "evidence_gate": [
+      "Journey C/D: owner/role boundaries, mixed/unclassified/free/paid order filters, bounded pagination and real status/refund/fulfilment receipts."
+    ]
+  },
+  "D12": {
+    "primary_path": "src/lib/store/tax-policy-preview.server.ts",
+    "frontend_path": "src/routes/admin.shipping.tsx",
+    "supporting_paths": [
+      "src/lib/store-shipping.ts",
+      "src/lib/shipping-carriers.ts"
+    ],
+    "dependencies": [
+      "Agent02 existing Malaysian/international shipping and tax authority; approved provider credentials for actual labels/tracking, never fabricated results."
+    ],
+    "evidence_gate": [
+      "Address/zone/rate/tax quote parity and versioned edits; sandbox provider receipts or explicit unsupported/provider block."
+    ]
+  },
+  "D13": {
+    "primary_path": "src/lib/store/digital-delivery.server.ts",
+    "frontend_path": "src/routes/orders.tsx",
+    "supporting_paths": [
+      "src/lib/store/digital-download-proxy.server.ts",
+      "src/lib/store/order-entitlement-fulfilment.server.ts"
+    ],
+    "dependencies": [
+      "Agent02 committed payment/free-claim/entitlement authority and private storage policy; Agent03 library/reward receipt UI."
+    ],
+    "evidence_gate": [
+      "Journey D: own-only claim/library/download, private URL denial, grant/reservation/redemption/cancel recovery and refund entitlements."
+    ]
+  },
+  "D14": {
+    "primary_path": "src/lib/ucp/customer-mcp.server.ts",
+    "frontend_path": "src/routes/orders.tsx",
+    "supporting_paths": [
+      "src/lib/wishlist-alert-preferences.functions.ts",
+      "src/lib/mcp/tools/_customer-read-contracts.ts"
+    ],
+    "dependencies": [
+      "Agent01 customer schemas and Agent02 owner-bound domain queries; purpose-limited customer data and consent/preference contracts."
+    ],
+    "evidence_gate": [
+      "Cross-account denial, bounded account reads/writes, cursor/refresh races and authenticated customer browser/MCP parity."
+    ]
+  },
+  "D15": {
+    "primary_path": "src/lib/store-import-jobs.server.ts",
+    "frontend_path": "src/routes/admin.store.import.tsx",
+    "supporting_paths": [
+      "src/lib/store-feed.server.ts",
+      "src/lib/store-channel-reconciliation.server.ts"
+    ],
+    "dependencies": [
+      "Agent04 import/retry/feed source and authoritative live paid catalogue; licensed source/media, SSRF bounds and provider-specific permissions."
+    ],
+    "evidence_gate": [
+      "Malformed/incomplete feed refusal, free/QA exclusions, bounded retry and live/sandbox/price/availability provider read-back."
+    ]
+  },
+  "D16": {
+    "primary_path": "src/lib/article-autopilot.server.ts",
+    "frontend_path": "src/routes/admin.article-agent.tsx",
+    "supporting_paths": [
+      "src/lib/article-public-evidence.server.ts",
+      "src/lib/admin-articles.functions.ts",
+      "src/lib/article-skill-runner.server.ts"
+    ],
+    "dependencies": [
+      "Agent04 existing Article Brain source/event binding, licensed skill receipts, protected manual drafts and compatible CMS/review/public-evidence SQL.",
+      "R10-ARTICLE10 replaces five/UTC with bounded stage capacity and MYT first-publication evidence; schedule activation is Agent05 only."
+    ],
+    "evidence_gate": [
+      "Journey E: committed source revision to researched useful article, quality/hero/canonical/sitemap and successful public receipt; external indexing is observed, never guaranteed."
+    ]
+  },
+  "D17": {
+    "primary_path": "src/lib/analytics.ts",
+    "frontend_path": "src/routes/admin.store.analytics.tsx",
+    "supporting_paths": [
+      "src/lib/analytics-registry.ts",
+      "src/lib/store-analytics-money-events.ts",
+      "src/lib/store-analytics-revenue.ts"
+    ],
+    "dependencies": [
+      "Agent04 emission/identity/consent/ingestion ownership; event-time actor and distinct event/user source; Agent02 immutable finance truth."
+    ],
+    "evidence_gate": [
+      "Event/account switch/retry/dedupe, worship/private-route exclusion and exact per-currency live/sandbox/free/paid/refund reconciliation."
+    ]
+  },
+  "D18": {
+    "primary_path": "src/lib/email/marketing-campaign-control.server.ts",
+    "frontend_path": "src/routes/admin.store.automation.tsx",
+    "supporting_paths": [
+      "src/lib/email/marketing-campaign-worker.server.ts",
+      "src/lib/wishlist-alerts.server.ts",
+      "src/lib/store-brain-insights.server.ts"
+    ],
+    "dependencies": [
+      "Agent04 consent/confirmation/frequency/provider state; root wishlist settlement validation; approved QA recipients and no uncontrolled sends."
+    ],
+    "evidence_gate": [
+      "Journey F: preview/confirm/schedule/pause/cancel/unsubscribe, deduplication and ambiguous retry handling; accepted versus delivered metrics."
+    ]
+  },
+  "D19": {
+    "primary_path": "src/lib/omni-workflow.functions.ts",
+    "frontend_path": "src/routes/admin.store.automation.tsx",
+    "supporting_paths": [
+      "src/lib/omni-workflow-policy.ts",
+      "src/lib/store-events.server.ts"
+    ],
+    "dependencies": [
+      "Agent04 durable event/workflow/cron authority; canonical event revision and bounded lease/budget/circuit-breaker/dead-letter contracts."
+    ],
+    "evidence_gate": [
+      "Trigger-condition-action replay, concurrency, bounded retries/cancel and durable hosted execution with exact operation receipts."
+    ]
+  },
+  "D20": {
+    "primary_path": "src/lib/mcp/domains/integration-diagnostics.server.ts",
+    "frontend_path": "src/routes/admin.store.health.tsx",
+    "supporting_paths": [
+      "src/lib/store-health.server.ts",
+      "src/lib/mcp/tools/store-get-feature-flags.ts",
+      "scripts/bump-version.mjs"
+    ],
+    "dependencies": [
+      "Original per-row D20 owners remain authoritative: A01 integration diagnostics, A03 metadata, A04 webhooks/jobs, A05 release/config/backup/operational gaps.",
+      "No arbitrary SQL/code/files/secrets; snapshots/restore require actual scoped authority and approved migration; provider backup evidence remains external."
+    ],
+    "evidence_gate": [
+      "Truthful source/import/deploy/served/runtime stages, role denial/redaction and bounded status/audit; snapshot compare/restore needs exact preview/confirm/read-back/recovery."
+    ]
+  },
+  "UI": {
+    "primary_path": "src/components/store/Storefront.tsx",
+    "frontend_path": "src/routes/__root.tsx",
+    "supporting_paths": [
+      "src/routes/checkout.tsx",
+      "src/routes/orders.tsx"
+    ],
+    "dependencies": [
+      "Agent03 owns visual foundations/media; coordinate A02 receipts and A04 consent/event interfaces; preserve existing sports/auth/faith behavior."
+    ],
+    "evidence_gate": [
+      "320/375/768/1280 browser journeys, safe areas, keyboard/focus/contrast and source-bound accessible receipts; no screenshot-only acceptance."
+    ]
+  },
+  "PERF": {
+    "primary_path": "src/lib/perf.ts",
+    "frontend_path": "src/routes/admin.perf.tsx",
+    "supporting_paths": [
+      "src/lib/analytics.ts",
+      "src/components/store/Storefront.tsx"
+    ],
+    "dependencies": [
+      "Agent03 memory/loading measurement; Agent04 truthful consent-safe aggregation; named Chrome memory workflow and actual browser access."
+    ],
+    "evidence_gate": [
+      "Ten repeated interactions with baseline/target/reverted heap snapshots and retaining paths; lab versus p75 field metrics and sample counts remain separate."
+    ]
+  },
+  "FCM": {
+    "primary_path": "src/routes/api.public.push-dispatch.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/lib/fcm.server.ts",
+      "src/lib/fcm.functions.ts"
+    ],
+    "dependencies": [
+      "Agent04 atomic dispatch/registration-version SQL, provider uncertainty and signed tracking; approved recipients only and exact target PG rehearsal."
+    ],
+    "evidence_gate": [
+      "Dispatch/registration contention, consent/revoke/cancel/unsubscribe and signed replay controls; accepted/delivered/clicked stay distinct."
+    ]
+  },
+  "S1": {
+    "primary_path": "specs/038-omnicommerce/tasks.md",
+    "frontend_path": null,
+    "supporting_paths": [
+      "docs/ai/ARCHITECTURE.md"
+    ],
+    "dependencies": [
+      "Existing application and all domain owners; preserve original obligations and use current real services."
+    ],
+    "evidence_gate": [
+      "Per-domain source/test/review/migration/deployment/live receipts; no capability-count completion."
+    ]
+  },
+  "S2": {
+    "primary_path": "docs/ai/ARCHITECTURE.md",
+    "frontend_path": null,
+    "supporting_paths": [
+      "AGENTS.md",
+      "AGENT_RESUME_GUIDE.md",
+      "docs/ai/QA_RELEASE_MATRIX.md"
+    ],
+    "dependencies": [
+      "Current repo/branch/project identity and existing sports/app contracts."
+    ],
+    "evidence_gate": [
+      "Verify actual source/runtime identity and preserved sports/session/auth/faith journeys."
+    ]
+  },
+  "S3": {
+    "primary_path": "specs/038-omnicommerce/plan.md",
+    "frontend_path": null,
+    "supporting_paths": [
+      "specs/038-omnicommerce/master-specification.md",
+      "src/lib/mcp/index.ts"
+    ],
+    "dependencies": [
+      "Current primary documentation and canonical registry versus live tools/list; external provider access where applicable."
+    ],
+    "evidence_gate": [
+      "Record official-versus-proposed capability provenance, exact unique/alias schemas and semantic parity evidence."
+    ]
+  },
+  "S4": {
+    "primary_path": "src/lib/mcp/domains/registry.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/lib/mcp/index.ts",
+      "src/lib/ucp/customer-mcp.server.ts"
+    ],
+    "dependencies": [
+      "Agent01 shared transport/role/schema contracts; A02 domain services; preserve compatible existing connector."
+    ],
+    "evidence_gate": [
+      "Authenticated merchant/customer/developer/WebMCP discovery and calls, server-side authorization and underlying service equality."
+    ]
+  },
+  "S5": {
+    "primary_path": "src/lib/mcp/index.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/lib/mcp/tools/get-tool-help.ts",
+      "src/lib/mcp/tools/get-my-permissions.ts"
+    ],
+    "dependencies": [
+      "Agent01 actual registry, typed schemas, protected resources and current source-document version."
+    ],
+    "evidence_gate": [
+      "Role-scoped help/examples/payload validation, no private resource leak, actual runtime/schema/name-set parity."
+    ]
+  },
+  "S6": {
+    "primary_path": "src/lib/mcp/domains/registry.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/lib/mcp/index.ts",
+      "src/lib/ucp/customer-mcp.server.ts"
+    ],
+    "dependencies": [
+      "Agent01 shared transport/role/schema contracts; A02 domain services; preserve compatible existing connector."
+    ],
+    "evidence_gate": [
+      "Authenticated merchant/customer/developer/WebMCP discovery and calls, server-side authorization and underlying service equality."
+    ]
+  },
+  "S7": {
+    "primary_path": "src/lib/mcp/domains/registry.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/lib/mcp/tools/_staff.ts",
+      "src/test/omni-mcp-full-registry.test.ts"
+    ],
+    "dependencies": [
+      "Agent01 contract ownership and corresponding domain authority; canonical registration only once."
+    ],
+    "evidence_gate": [
+      "Per-tool input/output/permission/bounds/error/idempotency/preview-confirm-CAS/audit tests plus exact live call receipts."
+    ]
+  },
+  "S8": {
+    "primary_path": "src/lib/mcp/index.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "src/integrations/supabase/previewAuthStorage.ts",
+      "src/test/preview-auth-storage-race.test.ts"
+    ],
+    "dependencies": [
+      "Agent01 SDK-verified OAuth issuer/audience/client binding, supported refresh/revocation and role/RLS; approved QA accounts."
+    ],
+    "evidence_gate": [
+      "Anonymous/customer/host/staff/admin/owner negative controls, expiry/refresh/restart/revocation and real 24/72-hour observations; no permanent credential shortcut."
+    ]
+  },
+  "S9": {
+    "primary_path": "specs/038-omnicommerce/tasks.md",
+    "frontend_path": null,
+    "supporting_paths": [
+      "specs/038-omnicommerce/requirements.json"
+    ],
+    "dependencies": [
+      "Recorded lane ownership and shared bus; Agent05 sole main/migration/deployment coordinator."
+    ],
+    "evidence_gate": [
+      "Verify exact lane ancestry and transfer contracts without overwriting WIP; retain stages and original owners."
+    ]
+  },
+  "S10": {
+    "primary_path": "scripts/verify-omni-completion-ledger.mjs",
+    "frontend_path": null,
+    "supporting_paths": [
+      "specs/038-omnicommerce/requirements.json",
+      "specs/038-omnicommerce/plan.md"
+    ],
+    "dependencies": [
+      "760 immutable master,18 Round5 and explicit owner supplements; per-row implementation and acceptance dependencies."
+    ],
+    "evidence_gate": [
+      "Pass source identity/omission/false-evidence negative controls and retain exact paths/owner/gaps/tasks/dependencies/gates."
+    ]
+  },
+  "S11": {
+    "primary_path": "src/lib/store/product-authority.server.ts",
+    "frontend_path": null,
+    "supporting_paths": [
+      "specs/038-omnicommerce/plan.md"
+    ],
+    "dependencies": [
+      "Domain service, versioned additive database authority, existing UI and typed MCP adapters; only Agent05 production migrations."
+    ],
+    "evidence_gate": [
+      "Small coherent vertical slice with feature-off safety, compatible deployed RPC and native target-version contention/recovery."
+    ]
+  },
+  "S12": {
+    "primary_path": "scripts/pre-push-main-guard.cjs",
+    "frontend_path": null,
+    "supporting_paths": [
+      "scripts/review-diff.cjs",
+      "docs/ai/QA_RELEASE_MATRIX.md"
+    ],
+    "dependencies": [
+      "Fresh independent exact-SHA review, one heavy lease, frozen lock, protected hooks and current main ancestry."
+    ],
+    "evidence_gate": [
+      "PRE-PUSH GUARD: OK, meaningful focused/SQL/protocol checks, normal fast-forward promotion and off-machine build."
+    ]
+  },
+  "S13": {
+    "primary_path": "scripts/live-smoke.mjs",
+    "frontend_path": null,
+    "supporting_paths": [
+      "docs/ai/QA_RELEASE_MATRIX.md",
+      "src/test/session-core-contract.test.ts"
+    ],
+    "dependencies": [
+      "Exact imported/deployed/served identity, authorized QA storage state and sandbox products/orders/recipients."
+    ],
+    "evidence_gate": [
+      "Actual A-H journeys at four widths; provider/public receipts and preserved sports/auth/faith evidence, no pending-deploy completion."
+    ]
+  },
+  "S14": {
+    "primary_path": "scripts/verify-omni-completion-ledger.mjs",
+    "frontend_path": null,
+    "supporting_paths": [
+      "specs/038-omnicommerce/requirements.json",
+      "specs/038-omnicommerce/plan.md"
+    ],
+    "dependencies": [
+      "760 immutable master,18 Round5 and explicit owner supplements; per-row implementation and acceptance dependencies."
+    ],
+    "evidence_gate": [
+      "Pass source identity/omission/false-evidence negative controls and retain exact paths/owner/gaps/tasks/dependencies/gates."
+    ]
+  }
+}

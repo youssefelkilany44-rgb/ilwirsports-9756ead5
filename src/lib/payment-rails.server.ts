@@ -9,6 +9,7 @@ import {
 } from "@/lib/hitpay-settings.types";
 import * as hitpayRuntime from "@/lib/hitpay-runtime.server";
 import { resolveCapabilities } from "@/lib/product-capabilities";
+import { paymentRailAllowed } from "@/lib/store/product-rail-policy";
 import { lineDelivery } from "@/lib/store/order-fulfilment";
 
 function checkRailEnabled(
@@ -19,8 +20,9 @@ function checkRailEnabled(
   if (typeof hitpayRuntime.railEnabled === "function") {
     return hitpayRuntime.railEnabled(settings, domain, rail);
   }
+  const enabled=rail==="hitpay"?settings.hitpayEnabled:rail==="whatsapp"?settings.whatsappEnabled:settings.duitnowEnabled;
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
-    return rail === "hitpay" && settings.hitpayReady;
+    return rail === "hitpay" && enabled !== false && settings.hitpayReady;
   }
   const rules = settings.domainRules?.[domain] ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain];
   const ready =
@@ -29,7 +31,7 @@ function checkRailEnabled(
       : rail === "whatsapp"
         ? settings.whatsappReady
         : settings.duitnowReady;
-  return ready && rules[rail] === true;
+  return paymentRailAllowed(enabled !== false,ready,rules[rail] === true);
 }
 
 async function loadRailSettings() {
@@ -43,6 +45,7 @@ async function loadRailSettings() {
     hitpayReady: true,
     whatsappReady: false,
     duitnowReady: false,
+    hitpayConfigured:true,whatsappConfigured:false,duitnowConfigured:false,
     whatsappNumber: null,
     duitnowQrImageUrl: null,
     duitnowAccountName: null,
@@ -134,7 +137,7 @@ async function resolveCheckoutRailsInternal(
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
     return {
-      rails: settings.hitpayReady ? ["hitpay"] : [],
+      rails: checkRailEnabled(settings,domain,"hitpay") ? ["hitpay"] : [],
       limited_by: [],
       free: false,
     };
@@ -260,7 +263,7 @@ async function resolveCheckoutRailsInternal(
         rails: itemAllowed,
       });
     }
-    intersection = intersection.filter((r) => flags[r]);
+    intersection = intersection.filter((r) => flags[r] && (!boost || (r==="hitpay" && checkRailEnabled(settings,"boosts",r))));
   }
 
   return {

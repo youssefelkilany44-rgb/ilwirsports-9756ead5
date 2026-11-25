@@ -11,7 +11,9 @@
  * abuse protection alongside the DB audit trail.
  */
 import type { ToolDefinition, ToolContext } from "@lovable.dev/mcp-js";
+import { registerOmniRuntimeTools } from "./domains/registry";
 import { createClient } from "@supabase/supabase-js";
+import { getRequestDiagnosticId } from "@/lib/worker-request-context.server";
 
 const WINDOW_MS = 60_000;
 const MAX_CALLS = 60; // per user per window
@@ -88,23 +90,62 @@ function serviceRole() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function logCall(row: {
-  user_id: string | null;
-  tool: string;
-  duration_ms: number;
-  ok: boolean;
-  error_code?: string | null;
-  error_message?: string | null;
-  rate_limited?: boolean;
-  reason?: string | null;
-  args_hash?: string | null;
-}) {
+type TelemetryWriteFailure = "not_configured" | "insert_error" | "invalid_receipt" | "exception";
+
+/** Diagnostics only: never log the row, arguments, actor, credentials, driver
+ * error or arbitrary receipt. A failed audit write is not a failed tool call.
+ * Logging must itself remain best effort so it cannot replace the tool result.
+ */
+function reportTelemetryWriteFailure(
+  failure: TelemetryWriteFailure,
+  requestId: string | null,
+): void {
+  try {
+    console.warn("[ilwir-mcp] telemetry_write_failed", {
+      stage: "mcp_tool_calls_insert",
+      failure,
+      ...(requestId && OPAQUE_TRACE_ID.test(requestId)
+        ? { request_id: requestId.toLowerCase() }
+        : {}),
+    });
+  } catch {
+    /* a diagnostic sink failure cannot change business behavior */
+  }
+}
+
+async function logCall(
+  row: {
+    user_id: string | null;
+    tool: string;
+    duration_ms: number;
+    ok: boolean;
+    error_code?: string | null;
+    error_message?: string | null;
+    rate_limited?: boolean;
+    reason?: string | null;
+    args_hash?: string | null;
+  },
+  requestId: string | null,
+) {
   try {
     const sb = serviceRole();
-    if (!sb) return;
-    await sb.from("mcp_tool_calls").insert(row);
+    if (!sb) {
+      reportTelemetryWriteFailure("not_configured", requestId);
+      return;
+    }
+    const result: unknown = await sb.from("mcp_tool_calls").insert(row);
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      reportTelemetryWriteFailure("invalid_receipt", requestId);
+      return;
+    }
+    const error = (result as { error?: unknown }).error;
+    if (error === null) return;
+    reportTelemetryWriteFailure(
+      error && typeof error === "object" ? "insert_error" : "invalid_receipt",
+      requestId,
+    );
   } catch {
-    /* never let telemetry break a request */
+    reportTelemetryWriteFailure("exception", requestId);
   }
 }
 
@@ -113,9 +154,14 @@ async function logCall(row: {
  * no waitUntil; otherwise hand it to waitUntil so the reply is not delayed.
  * logCall never throws, so awaiting it cannot break a tool call.
  */
-async function persistCall(ctx: ToolContext | undefined, row: Parameters<typeof logCall>[0]): Promise<void> {
-  const pending = logCall(row);
-  const waitUntil = (ctx as unknown as { waitUntil?: (p: Promise<unknown>) => void } | undefined)?.waitUntil;
+async function persistCall(
+  ctx: ToolContext | undefined,
+  row: Parameters<typeof logCall>[0],
+  requestId: string | null,
+): Promise<void> {
+  const pending = logCall(row, requestId);
+  const waitUntil = (ctx as unknown as { waitUntil?: (p: Promise<unknown>) => void } | undefined)
+    ?.waitUntil;
   if (typeof waitUntil === "function") {
     try {
       waitUntil.call(ctx, pending);
@@ -129,7 +175,23 @@ async function persistCall(ctx: ToolContext | undefined, row: Parameters<typeof 
 
 export type SafeToolError = { code: string; message: string; hint: string };
 
-const GENERIC_HINT = "Retry once. If it repeats, report this tool name and code.";
+/** Shared error-only contract for a mutation whose effects cannot be verified.
+ * Only the literal outcome and an opaque UUID correlation value survive from
+ * the handler. Text and recovery advice are fixed here, never handler supplied.
+ * This is deliberately independent of any payment or other domain module.
+ */
+export type UnverifiedToolError = SafeToolError & {
+  outcome: "unverified";
+  trace_id: string | null;
+};
+const OPAQUE_TRACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UNVERIFIED_MESSAGE =
+  "The operation may already have taken effect. Its outcome could not be verified.";
+const UNVERIFIED_HINT =
+  "Verify the current state and authoritative receipt before any retry. Do not repeat the mutation while its outcome is unknown.";
+
+const GENERIC_HINT =
+  "Check the current state before retrying. Contact support if the problem persists.";
 const SAFE_MESSAGES: Record<string, string> = {
   unauthenticated: "Sign in again to use this tool.",
   not_permitted: "This account is not allowed to do that.",
@@ -271,8 +333,40 @@ export function normalizeIsErrorResult<R extends { isError?: boolean; content?: 
   if (!result || !result.isError) return result;
   const content = Array.isArray(result.content) ? (result.content as Array<{ type?: string; text?: unknown }>) : [];
   const text = content.find((c) => c?.type === "text" && typeof c.text === "string")?.text as string | undefined;
-  const structured = (result.structuredContent as { error?: { code?: unknown; message?: unknown; hint?: unknown } } | undefined)
-    ?.error;
+  const structured = (
+    result.structuredContent as
+      | {
+          error?: {
+            code?: unknown;
+            message?: unknown;
+            hint?: unknown;
+            outcome?: unknown;
+            trace_id?: unknown;
+          };
+        }
+      | undefined
+  )?.error;
+  if (structured && !Array.isArray(structured) && structured.outcome === "unverified") {
+    const error: UnverifiedToolError = {
+      code: safeErrorForCode(structured.code, null).code,
+      message: UNVERIFIED_MESSAGE,
+      hint: UNVERIFIED_HINT,
+      outcome: "unverified",
+      trace_id:
+        typeof structured.trace_id === "string" && OPAQUE_TRACE_ID.test(structured.trace_id)
+          ? structured.trace_id.toLowerCase()
+          : null,
+    };
+    // Project a complete safe error; do not retain arbitrary result metadata,
+    // raw bodies, handler text or recovery hints on this uncertain outcome.
+    return {
+      content: [
+        { type: "text", text: `[${error.code}] ${toolName}: ${error.message} — ${error.hint}` },
+      ],
+      structuredContent: { error },
+      isError: true,
+    } as R;
+  }
   const prefixed = typeof text === "string" ? /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(text.trim()) : null;
   const inferredAuth = typeof text === "string" && /not authenticated|sign in|signed in/i.test(text);
   const code = validCode(structured?.code) ? structured.code : prefixed?.[1] ?? (inferredAuth ? "unauthenticated" : "tool_error");
@@ -307,6 +401,9 @@ function runWithToolDeadline<T>(run: () => Promise<T>, deadlineMs: number): Prom
 export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
   const original = tool.handler as (input: any, ctx: ToolContext) => any;
   const wrappedHandler = async (input: any, ctx: ToolContext) => {
+    // Capture before provider thenables or late callbacks; never re-read a
+    // different request's context when a delayed diagnostic finally runs.
+    const requestId = getRequestDiagnosticId();
     const userId = ctx.isAuthenticated?.() ? (ctx.getUserId?.() ?? null) : null;
     const key = `${tool.name}:${userId ?? "anon"}`;
     const started = Date.now();
@@ -316,7 +413,12 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       const safe = safeErrorForCode("timeout", SAFE_MESSAGES.timeout);
       return normalizeIsErrorResult(
         {
-          content: [{ type: "text" as const, text: `[timeout] ${tool.name}: ${safe.message} — ${safe.hint}` }],
+          content: [
+            {
+              type: "text" as const,
+              text: `[timeout] ${tool.name}: ${safe.message} — ${safe.hint}`,
+            },
+          ],
           structuredContent: { error: { code: safe.code, message: safe.message, hint: safe.hint } },
           isError: true,
         },
@@ -330,20 +432,29 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       const rl = rateLimit(key);
       if (rl.limited) {
         if (!deadlineExceeded) {
-          await persistCall(ctx, {
-            user_id: userId,
-            tool: tool.name,
-            duration_ms: Date.now() - started,
-            ok: false,
-            error_code: "rate_limited",
-            error_message: `Rate limit exceeded (${MAX_CALLS}/min)`,
-            rate_limited: true,
-            ...auditFields,
-          });
+          await persistCall(
+            ctx,
+            {
+              user_id: userId,
+              tool: tool.name,
+              duration_ms: Date.now() - started,
+              ok: false,
+              error_code: "rate_limited",
+              error_message: `Rate limit exceeded (${MAX_CALLS}/min)`,
+              rate_limited: true,
+              ...auditFields,
+            },
+            requestId,
+          );
         }
         return normalizeIsErrorResult(
           {
-            content: [{ type: "text" as const, text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.` }],
+            content: [
+              {
+                type: "text" as const,
+                text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.`,
+              },
+            ],
             structuredContent: {
               error: {
                 code: "rate_limited",
@@ -362,20 +473,28 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         const result = await original(input, ctx);
         if (result == null) {
           if (!deadlineExceeded) {
-            await persistCall(ctx, {
-              user_id: userId,
-              tool: tool.name,
-              duration_ms: Date.now() - started,
-              ok: false,
-              error_code: "empty_result",
-              error_message: "handler returned no result",
-              ...auditFields,
-            });
+            await persistCall(
+              ctx,
+              {
+                user_id: userId,
+                tool: tool.name,
+                duration_ms: Date.now() - started,
+                ok: false,
+                error_code: "empty_result",
+                error_message: "handler returned no result",
+                ...auditFields,
+              },
+              requestId,
+            );
           }
           return normalizeIsErrorResult(
             {
-              content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
-              structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+              content: [
+                { type: "text" as const, text: "[empty_result] The tool returned no result." },
+              ],
+              structuredContent: {
+                error: { code: "empty_result", message: "The tool returned no result." },
+              },
               isError: true,
             },
             tool.name,
@@ -386,29 +505,37 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         const code = isError ? ((normalized as any)?.structuredContent?.error?.code ?? "tool_error") : null;
         const msg = isError ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError") : null;
         if (!deadlineExceeded) {
-          await persistCall(ctx, {
-            user_id: userId,
-            tool: tool.name,
-            duration_ms: Date.now() - started,
-            ok: !isError,
-            error_code: code,
-            error_message: msg,
-            ...auditFields,
-          });
+          await persistCall(
+            ctx,
+            {
+              user_id: userId,
+              tool: tool.name,
+              duration_ms: Date.now() - started,
+              ok: !isError,
+              error_code: code,
+              error_message: msg,
+              ...auditFields,
+            },
+            requestId,
+          );
         }
         return normalized;
       } catch (e: any) {
         const c = classifyToolError(e);
         if (!deadlineExceeded) {
-          await persistCall(ctx, {
-            user_id: userId,
-            tool: tool.name,
-            duration_ms: Date.now() - started,
-            ok: false,
-            error_code: c.code,
-            error_message: c.message,
-            ...auditFields,
-          });
+          await persistCall(
+            ctx,
+            {
+              user_id: userId,
+              tool: tool.name,
+              duration_ms: Date.now() - started,
+              ok: false,
+              error_code: c.code,
+              error_message: c.message,
+              ...auditFields,
+            },
+            requestId,
+          );
         }
         const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;
         return {
@@ -426,16 +553,20 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       deadlineExceeded = true;
       // Do not delay the bounded response on telemetry. The tool itself has no universal cancel
       // API, so the error explicitly says that the operation may still complete.
-      void persistCall(ctx, {
-        user_id: userId,
-        tool: tool.name,
-        duration_ms: Date.now() - started,
-        ok: false,
-        error_code: "timeout",
-        error_message: SAFE_MESSAGES.timeout,
-        reason,
-        args_hash: null,
-      }).catch(() => {});
+      void persistCall(
+        ctx,
+        {
+          user_id: userId,
+          tool: tool.name,
+          duration_ms: Date.now() - started,
+          ok: false,
+          error_code: "timeout",
+          error_message: SAFE_MESSAGES.timeout,
+          reason,
+          args_hash: null,
+        },
+        requestId,
+      ).catch(() => {});
       return timeoutResult();
     }
   };
@@ -443,5 +574,8 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
 }
 
 export function wrapTools<T extends ToolDefinition<any, any>>(tools: T[]): T[] {
-  return tools.map(wrapTool);
+  // Fail startup/manifest extraction on duplicate or malformed registrations.
+  // The discovery snapshot comes from the SAME actual tool array, not a stale
+  // generated manifest; this is metadata, not an authorization bypass.
+  return registerOmniRuntimeTools(tools).map(wrapTool);
 }

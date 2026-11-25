@@ -11,6 +11,8 @@ const ROOT = join(__dirname, "..", "..");
 const SAFE_DELETE = readFileSync(join(ROOT, "supabase/migrations/20261017092000_store_safe_delete_and_audit.sql"), "utf8");
 const VARIANTS = readFileSync(join(ROOT, "supabase/migrations/20261017095000_store_variants_confirm.sql"), "utf8");
 
+const FENCE = readFileSync(join(ROOT, "supabase/migrations/20261124183000_omnicommerce_variant_reservation_fence.sql"), "utf8");
+
 const ACTOR = "00000000-0000-4000-8000-0000000000e1";
 const VIEWER = "00000000-0000-4000-8000-0000000000e2";
 const P1 = "00000000-0000-4000-8000-0000000000f1";
@@ -39,7 +41,7 @@ describe("021 T042 confirmed variant replacement on PGlite", () => {
         is_active boolean default false, status text default 'draft', catalog_visible boolean default false);
       create table public.product_variants(id uuid primary key default gen_random_uuid(),
         product_id uuid not null references public.products(id) on delete cascade,
-        sku text unique, size text, color text, stock integer not null default 0, price_cents integer, package_id uuid);
+        sku text unique, size text, color text, stock integer not null default 0, reserved integer not null default 0, price_cents integer, package_id uuid);
       create table public.orders(id uuid primary key default gen_random_uuid());
       create table public.order_items(id uuid primary key default gen_random_uuid(),
         order_id uuid references public.orders(id) on delete cascade,
@@ -56,6 +58,7 @@ describe("021 T042 confirmed variant replacement on PGlite", () => {
     `);
     await db.exec(SAFE_DELETE);
     await db.exec(VARIANTS);
+    await db.exec(FENCE);
   });
 
   afterAll(async () => {
@@ -117,6 +120,16 @@ describe("021 T042 confirmed variant replacement on PGlite", () => {
     expect(await skus(P1)).toEqual(["SKU-1", "SKU-2", "SKU-4"]);
   });
 
+  it("never reduces on-hand below an existing hold, or drops a held variant", async () => {
+    await db.query("update public.product_variants set reserved=1 where id=$1",[V1]);
+    const before=await snapshot(P1);
+    const same=(before as Array<Record<string,any>>).map(v=>({id:v.id,sku:v.sku,size:v.size,color:v.color,stock:v.stock,price_cents:v.price_cents,package_id:v.package_id}));
+    await expect(call(ACTOR,P1,before,same.map(v=>v.id===V1?{...v,stock:0}:v),false,"k-held-floor")).rejects.toThrow(/inventory_reserved_stock/);
+    await expect(call(ACTOR,P1,before,same.filter(v=>v.id!==V1),false,"k-held-drop")).rejects.toThrow(/inventory_reserved_stock/);
+    expect(await snapshot(P1)).toEqual(before);
+    await db.query("update public.product_variants set reserved=0 where id=$1",[V1]);
+  });
+
   it("refuses a stale preview and changes nothing", async () => {
     const before = await snapshot(P1);
     await db.exec(`update public.product_variants set stock = 99 where id = '${V1}';`);
@@ -144,12 +157,19 @@ describe("021 T042 confirmed variant replacement on PGlite", () => {
     expect(await count("select count(*)::int as n from public.store_audit_log where idempotency_key='k-noop'")).toBe(0);
   });
 
-  it("replays the original audit id on a retry with the same key, even after the set moved on", async () => {
-    const first = await db.query<{ id: string }>("select id from public.store_audit_log where idempotency_key='k-replace'");
-    const r = await call(ACTOR, P1, [], [{ sku: "SKU-Z", stock: 1, price_cents: 1 }], false, "k-replace");
-    expect(r.rows[0].out).toEqual({ changed: false, audit_id: first.rows[0].id });
+  it("binds replay to original snapshot, variant payload and clear flag", async () => {
+    const first = (await db.query<{ id: string; before: unknown; omni_variant_request: {variants: unknown[]; clear: boolean} }>("select id,before,omni_variant_request from public.store_audit_log where idempotency_key='k-replace'")).rows[0];
+    const original = first.omni_variant_request;
+    const current = await snapshot(P1);
+    const r = await call(ACTOR, P1, first.before, original.variants, original.clear, "k-replace");
+    expect(r.rows[0].out).toEqual({ changed: false, audit_id: first.id });
+    await expect(call(ACTOR, P1, first.before, [{ sku: "SKU-Z", stock: 1, price_cents: 1 }], false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    await expect(call(ACTOR, P1, [], original.variants, false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    await expect(call(ACTOR, P1, first.before, original.variants, true, "k-replace")).rejects.toThrow(/idempotency_conflict/);
+    expect(await snapshot(P1)).toEqual(current);
     expect(await count("select count(*)::int as n from public.store_audit_log where idempotency_key='k-replace'")).toBe(1);
-    expect(await skus(P1)).not.toContain("SKU-Z");
+    await db.exec("update public.store_audit_log set omni_variant_request=null where idempotency_key='k-replace'");
+    await expect(call(ACTOR, P1, first.before, original.variants, false, "k-replace")).rejects.toThrow(/idempotency_conflict/);
   });
 
   it("refuses a caller with no store authority, before any write", async () => {

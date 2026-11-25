@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 const migration=readFileSync(join(process.cwd(),"supabase/migrations/20261108170000_mcp_merchant_price_shipping_transaction.sql"),"utf8");
+const replayMigration=readFileSync(join(process.cwd(),"supabase/migrations/20261124180000_omnicommerce_merchant_replay_payload.sql"),"utf8");
+const lockMigration=readFileSync(join(process.cwd(),"supabase/migrations/20261124181000_omnicommerce_merchant_replay_lock.sql"),"utf8");
 const ME="11111111-1111-4111-8111-111111111111";
 const OTHER="22222222-2222-4222-8222-222222222222";
 const PRODUCT="fcab8016-5601-4470-92fe-851983087dfb";
@@ -65,7 +67,7 @@ const ship=(actor=ME,current=rates,k=key("b"),region="MY",amount=0,threshold:num
  "SELECT public.mcp_confirm_shipping_rate($1::uuid,$2::jsonb,$3::text,$4::integer,$5::integer,$6::text) AS value",
  [actor,JSON.stringify(current),region,amount,threshold,k]);
 
-beforeAll(async()=>{db=new PGlite();await db.exec(schema);await db.exec(migration);},120000);
+beforeAll(async()=>{db=new PGlite();await db.exec(schema);await db.exec(migration);await db.exec(replayMigration);await db.exec(lockMigration);},120000);
 beforeEach(seed);
 describe("merchant MCP: PostgreSQL price and MY shipping transaction",()=>{
  it("reconciles base/package/variant prices atomically; replay is idempotent",async()=>{
@@ -80,6 +82,20 @@ describe("merchant MCP: PostgreSQL price and MY shipping transaction",()=>{
    expect((await price()).rows[0].value).toMatchObject({changed:false,already_applied:true});
    const audit=await db.query<{n:number}>("SELECT COUNT(*)::int AS n FROM public.store_audit_log");
    expect(audit.rows[0].n).toBe(1);
+ });
+ it("rejects a reused kit key with a changed target or original snapshot",async()=>{
+   await price();
+   await expect(price(ME,expected,{...prices,"match-kit":7600})).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   await expect(price(ME,{...expected,product_price:7800})).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   expect((await db.query<{n:number}>("SELECT count(*)::int AS n FROM public.store_audit_log")).rows[0].n).toBe(1);
+ });
+ it("rejects a reused shipping key with different region, rate, threshold or snapshot",async()=>{
+   await ship();
+   await expect(ship(ME,rates,key("b"),"SG",0,null)).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   await expect(ship(ME,rates,key("b"),"MY",500,null)).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   await expect(ship(ME,rates,key("b"),"MY",0,1000)).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   await expect(ship(ME,[],key("b"))).rejects.toThrow(/MERCHANT_IDEMPOTENCY_CONFLICT/);
+   expect((await db.query<{n:number}>("SELECT count(*)::int AS n FROM public.store_audit_log")).rows[0].n).toBe(1);
  });
  it("rejects stale prices, untrusted actor and bad price maps",async()=>{
    await expect(price(ME,{...expected,packages:{...expected.packages,"match-kit":9900}})).rejects.toThrow(/MERCHANT_STALE_PACKAGE_PRICE/);

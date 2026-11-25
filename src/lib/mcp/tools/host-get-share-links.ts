@@ -1,6 +1,11 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { hostGetShareLinks, hostToolResult } from "@/lib/session-host-ops.server";
+import { hostGetShareLinks } from "@/lib/session-host-ops.server";
+import {
+  hostReadFailure,
+  hostShareLinksResult,
+  hostShareLinksSchema,
+} from "../host-read-contracts.server";
 
 export default defineTool({
   name: "host_get_share_links",
@@ -10,6 +15,15 @@ export default defineTool({
   inputSchema: {
     session_id: z.string().uuid(),
   },
+  outputSchema: { share_links: hostShareLinksSchema },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async (input, ctx) => hostToolResult(await hostGetShareLinks(ctx, input), "share_links"),
+  handler: async (input, ctx) => {
+    try {
+      const result = await hostGetShareLinks(ctx, input);
+      if (result.ok !== true) return hostReadFailure(result.code);
+      return hostShareLinksResult(result.data, input.session_id);
+    } catch {
+      return hostReadFailure("read_failed");
+    }
+  },
 });

@@ -1,3 +1,5 @@
+import {merchantStockState, merchantPhysicalInventory, MERCHANT_STOCK_COPY} from "@/lib/store/merchant-product-index";
+import { InventoryAdjustmentControl } from "./-inventory-adjustment";
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -123,12 +125,12 @@ export function ProductDetails({ product }: { product: any }) {
           ...v,
           product_id: product.id,
           // D-01: blank SKU -> null (server normalises too).
-          sku: normalizeSku(v.sku),
-          stock: Number(v.stock) || 0,
-          price_cents:
-            v.price_cents === "" || v.price_cents == null ? null : Number(v.price_cents),
-          gtin: v.gtin || null,
-          mpn: v.mpn || null,
+          ...(v.sku !== undefined ? { sku: normalizeSku(v.sku) } : {}),
+          ...(!v.id ? { stock: Number(v.stock) || 0 } : {}),
+          ...(v.price_cents !== undefined ? { price_cents:
+            v.price_cents === "" || v.price_cents == null ? null : Number(v.price_cents) } : {}),
+          ...(v.gtin !== undefined ? { gtin: v.gtin || null } : {}),
+          ...(v.mpn !== undefined ? { mpn: v.mpn || null } : {}),
         },
       }),
     throwOnError: false,
@@ -425,7 +427,7 @@ export function ProductDetails({ product }: { product: any }) {
                 defaultValue={v.size ?? ""}
                 onBlur={(e) =>
                   e.target.value !== (v.size ?? "") &&
-                  saveVariant.mutate({ ...v, size: e.target.value })
+                  saveVariant.mutate({ id: v.id, size: e.target.value })
                 }
                 placeholder="size"
                 className={`${inputCls} max-w-[80px]`}
@@ -434,7 +436,7 @@ export function ProductDetails({ product }: { product: any }) {
                 defaultValue={v.color ?? ""}
                 onBlur={(e) =>
                   e.target.value !== (v.color ?? "") &&
-                  saveVariant.mutate({ ...v, color: e.target.value })
+                  saveVariant.mutate({ id: v.id, color: e.target.value })
                 }
                 placeholder="color"
                 className={`${inputCls} max-w-[100px]`}
@@ -443,7 +445,7 @@ export function ProductDetails({ product }: { product: any }) {
                 defaultValue={v.sku ?? ""}
                 onBlur={(e) =>
                   e.target.value !== (v.sku ?? "") &&
-                  saveVariant.mutate({ ...v, sku: e.target.value })
+                  saveVariant.mutate({ id: v.id, sku: e.target.value })
                 }
                 placeholder="sku"
                 className={`${inputCls} max-w-[120px]`}
@@ -452,7 +454,7 @@ export function ProductDetails({ product }: { product: any }) {
                 defaultValue={v.gtin ?? ""}
                 onBlur={(e) =>
                   e.target.value !== (v.gtin ?? "") &&
-                  saveVariant.mutate({ ...v, gtin: e.target.value.replace(/\D/g, "") })
+                  saveVariant.mutate({ id: v.id, gtin: e.target.value.replace(/\D/g, "") })
                 }
                 inputMode="numeric"
                 placeholder="GTIN"
@@ -463,36 +465,25 @@ export function ProductDetails({ product }: { product: any }) {
                 defaultValue={v.mpn ?? ""}
                 onBlur={(e) =>
                   e.target.value !== (v.mpn ?? "") &&
-                  saveVariant.mutate({ ...v, mpn: e.target.value })
+                  saveVariant.mutate({ id: v.id, mpn: e.target.value })
                 }
                 placeholder="MPN"
                 title="Manufacturer part number; never copy the internal SKU"
                 className={`${inputCls} max-w-[130px]`}
               />
-              <input
-                type="number"
-                defaultValue={v.stock}
-                onBlur={(e) =>
-                  Number(e.target.value) !== v.stock &&
-                  saveVariant.mutate({ ...v, stock: Number(e.target.value) })
-                }
-                placeholder="stock"
-                className={`${inputCls} max-w-[80px]`}
-              />
-              {(v.reserved ?? 0) > 0 && (
-                <span
-                  className="self-center whitespace-nowrap text-[10px] text-amber-200/80"
-                  title="Units held by in-flight checkouts. available = stock − reserved; a hold is released on payment failure, cancellation, or after the reservation TTL."
-                >
-                  {Math.max((v.stock ?? 0) - (v.reserved ?? 0), 0)} avail · {v.reserved} held
-                </span>
-              )}
+              {product.product_kind === "physical" ? (
+                merchantPhysicalInventory({...product,product_variants:[v]}) ? <InventoryAdjustmentControl variantId={v.id} stock={v.stock} onChanged={refresh} /> : <span className="text-xs text-amber-200">Inventory requires review</span>
+              ) : <span className="text-xs text-muted-foreground">Not physical stock</span>}
+              <span className="self-center text-[10px] text-muted-foreground">
+                {MERCHANT_STOCK_COPY[merchantStockState(product,v)]}
+                {merchantPhysicalInventory({...product,product_variants:[v]}) && <> ? {v.stock} on hand ? {v.reserved} reserved ? {v.stock-v.reserved} available (snapshot)</>}
+              </span>
               <input
                 type="number"
                 defaultValue={v.price_cents ?? ""}
                 onBlur={(e) =>
                   String(e.target.value) !== String(v.price_cents ?? "") &&
-                  saveVariant.mutate({ ...v, price_cents: e.target.value })
+                  saveVariant.mutate({ id: v.id, price_cents: e.target.value })
                 }
                 placeholder="price¢"
                 className={`${inputCls} max-w-[100px]`}

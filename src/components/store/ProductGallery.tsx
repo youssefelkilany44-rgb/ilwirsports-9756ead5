@@ -108,6 +108,17 @@ export function ProductGallery({
   onExitOverride,
 }: ProductGalleryProps) {
   const { t } = useI18n();
+  const [failedLadder, setFailedLadder] = useState<Set<string>>(new Set());
+  const [failedOriginal, setFailedOriginal] = useState<Set<string>>(new Set());
+  const onImageError = (url: string, currentSrc: string) => {
+    const original = new URL(url, window.location.origin).href;
+    if (currentSrc !== original && !failedLadder.has(url)) {
+      setFailedLadder(prev => new Set(prev).add(url));
+    } else {
+      setFailedOriginal(prev => new Set(prev).add(url));
+    }
+  };
+
   const reduced = useMotionPreference();
   const [emblaRef, embla] = useEmblaCarousel(
     useMemo(
@@ -395,14 +406,14 @@ export function ProductGallery({
                       {/* T-014-024: AVIF → WebP → PNG. Each source carries the
                           truthful width ladder; a browser that supports none
                           falls back to the PNG `src` below. */}
-                      {ladderSrcSet(m.url, "avif") && (
+                      {!failedLadder.has(m.url) && ladderSrcSet(m.url, "avif") && (
                         <source
                           srcSet={ladderSrcSet(m.url, "avif")!}
                           sizes={GALLERY_SIZES}
                           type="image/avif"
                         />
                       )}
-                      {ladderSrcSet(m.url, "webp") && (
+                      {!failedLadder.has(m.url) && ladderSrcSet(m.url, "webp") && (
                         <source
                           srcSet={ladderSrcSet(m.url, "webp")!}
                           sizes={GALLERY_SIZES}
@@ -410,9 +421,12 @@ export function ProductGallery({
                         />
                       )}
                       <img
+                        key={m.url + (failedLadder.has(m.url) ? "-original" : "-optimized")}
                         src={m.url}
+                        onError={e => onImageError(m.url,e.currentTarget.currentSrc)}
+                        hidden={failedOriginal.has(m.url)}
                         alt={i === index ? m.alt : ""}
-                        loading={heroEager && i === 0 ? "eager" : "lazy"}
+                        loading={i === index || (heroEager && i === 0) ? "eager" : "lazy"}
                         fetchPriority={heroEager && i === 0 ? "high" : "auto"}
                         decoding="async"
                         draggable={false}
@@ -427,6 +441,7 @@ export function ProductGallery({
                         className="h-full w-full object-contain"
                       />
                     </picture>
+                  {failedOriginal.has(m.url) && <span className="absolute inset-0 grid place-items-center bg-graphite p-3 text-xs text-pearl" role="status">Image unavailable</span>}
                   </button>
                 </div>
               ))}
@@ -552,14 +567,17 @@ export function ProductGallery({
                 <picture className="block h-full w-full">
                   {/* Thumbnails render at 64px — the 320w rung is already
                       generous, so pin it rather than shipping a 1254px file. */}
-                  {ladderSiblingOf(m.url, 320, "avif") && (
+                  {!failedLadder.has(m.url) && ladderSiblingOf(m.url, 320, "avif") && (
                     <source srcSet={ladderSiblingOf(m.url, 320, "avif")!} type="image/avif" />
                   )}
-                  {ladderSiblingOf(m.url, 320, "webp") && (
+                  {!failedLadder.has(m.url) && ladderSiblingOf(m.url, 320, "webp") && (
                     <source srcSet={ladderSiblingOf(m.url, 320, "webp")!} type="image/webp" />
                   )}
                   <img
+                    key={m.url + (failedLadder.has(m.url) ? "-original" : "-optimized")}
                     src={m.url}
+                    onError={e => onImageError(m.url,e.currentTarget.currentSrc)}
+                    hidden={failedOriginal.has(m.url)}
                     alt=""
                     loading="lazy"
                     decoding="async"

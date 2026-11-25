@@ -19,20 +19,32 @@ const db: { tables: Record<string, Row[]>; roles: Record<string, string[]>; writ
 };
 let seq = 0;
 let snapshotFault: "error" | "invalid" | null = null;
+let transformSnapshot: ((snapshot: Row) => unknown) | null = null;
+let releaseFixture: { promotedUserId?: string | null; concurrentlyJoinedUserId?: string } = {};
 
 function builder(table: string) {
   const filters: Array<(r: Row) => boolean> = [];
+  const ordering: Array<{ column: string; ascending: boolean }> = [];
   let op = "select";
   let payload: any = null;
+  let projection = "*";
   let head = false;
   let limitN: number | null = null;
+  let rangeStart = 0;
+  let rangeEnd: number | null = null;
   let mode: "many" | "single" | "maybe" = "many";
   const run = () => {
-    // The real store report independently verifies embedded merchandise rows
-    // against a direct exact count of the order_items table.
-    const rows = table === "order_items" && head
+    // The merchant reader verifies each embedded relation against a direct
+    // exact-count read. Derive both from the same fixture unless a test has
+    // deliberately supplied an independent direct table.
+    const rows: Row[] =
+      table === "user_roles"
+        ? Object.entries(db.roles).flatMap(([user_id, roles]) =>
+            roles.map((role) => ({ user_id, role })),
+          )
+        : ["order_items", "order_entitlements", "free_claims"].includes(table) && !db.tables[table]
       ? (db.tables.orders ?? []).flatMap((order) =>
-          (order.order_items ?? []).map((item: Row, index: number) => ({
+              (order[table] ?? []).map((item: Row, index: number) => ({
             ...item, id: item.id ?? `line-${order.id}-${index}`, order_id: order.id,
           })))
       : db.tables[table] ?? (db.tables[table] = []);
@@ -54,13 +66,42 @@ function builder(table: string) {
       return { data: hit, error: null };
     }
     if (head) return { data: null, error: null, count: hit.length };
-    const cap = Math.min(limitN ?? hit.length, db.serverRowCap ?? hit.length);
-    const selected = hit.slice(0, cap);
-    const data = table === "orders" && db.embeddedItemsCap !== null
-      ? selected.map((order) => ({
-          ...order, order_items: (order.order_items ?? []).slice(0, db.embeddedItemsCap!),
-        }))
-      : selected;
+    const sorted = hit.slice().sort((a, b) => {
+      for (const { column, ascending } of ordering) {
+        const comparison = String(a[column] ?? "").localeCompare(String(b[column] ?? ""));
+        if (comparison) return ascending ? comparison : -comparison;
+      }
+      return 0;
+    });
+    const cap = Math.min(
+      limitN ?? hit.length,
+      db.serverRowCap ?? hit.length,
+      rangeEnd === null ? hit.length : rangeEnd - rangeStart + 1,
+    );
+    const selected = sorted.slice(rangeStart, rangeStart + cap);
+    const data =
+      table === "orders"
+        ? selected.map((order) => {
+            const result = { ...order };
+            for (const relation of [
+              "order_items",
+              "order_entitlements",
+              "free_claims",
+              "payments",
+            ]) {
+              if (!projection.includes(`${relation}(`)) continue;
+              const direct = db.tables[relation];
+              const children = direct
+                ? direct.filter((child) => child.order_id === order.id)
+                : (order[relation] ?? []).map((child: Row) => ({ ...child, order_id: order.id }));
+              result[relation] =
+                relation === "order_items" && db.embeddedItemsCap !== null
+                  ? children.slice(0, db.embeddedItemsCap)
+                  : children;
+            }
+            return result;
+          })
+        : selected;
     return { data, error: null, count: hit.length };
   };
   const finish = () => {
@@ -71,7 +112,11 @@ function builder(table: string) {
     return { data: list[0] ?? null, error: null };
   };
   const b: any = {
-    select: (_c?: string, o?: { head?: boolean }) => ((head = !!o?.head), b),
+    select: (columns = "*", o?: { head?: boolean }) => (
+      (projection = columns),
+      (head = !!o?.head),
+      b
+    ),
     insert: (p: any) => ((op = "insert"), (payload = p), b),
     upsert: (p: any) => ((op = "upsert"), (payload = p), b),
     update: (p: any) => ((op = "update"), (payload = p), b),
@@ -81,10 +126,15 @@ function builder(table: string) {
     in: (c: string, vs: any[]) => (filters.push((r) => vs.includes(r[c])), b),
     gte: (c: string, v: any) => (filters.push((r) => String(r[c]) >= String(v)), b),
     lte: (c: string, v: any) => (filters.push((r) => String(r[c]) <= String(v)), b),
+    lt: (c: string, v: unknown) => (filters.push((r) => String(r[c]) < String(v)), b),
     like: () => b,
     ilike: () => b,
-    order: () => b,
+    order: (column: string, options?: { ascending?: boolean }) => (
+      ordering.push({ column, ascending: options?.ascending !== false }),
+      b
+    ),
     limit: (n: number) => ((limitN = n), b),
+    range: (from: number, to: number) => ((rangeStart = from), (rangeEnd = to), b),
     single: () => ((mode = "single"), Promise.resolve(finish())),
     maybeSingle: () => ((mode = "maybe"), Promise.resolve(finish())),
     then: (res: any, rej: any) => Promise.resolve(finish()).then(res, rej),
@@ -99,6 +149,59 @@ function fakeClient() {
       db.rpc.push({ fn, params });
       if (fn === "has_role") {
         return Promise.resolve({ data: (db.roles[params._user_id] ?? []).includes(params._role), error: null });
+      }
+      if (fn === "release_session_participant_and_promote_waitlist") {
+        const participant = (db.tables.session_participants ?? []).find(
+          (row) => row.session_id === params.p_session_id && row.user_id === params.p_user_id,
+        );
+        if (!participant || params.p_action !== "host_kick" || participant.status === "attended") {
+          return Promise.resolve({
+            data: null,
+            error: { code: "P0001", message: "transition refused" },
+          });
+        }
+        const previousStatus = participant.status;
+        if (previousStatus === "left" || previousStatus === "kicked") {
+          return Promise.resolve({ data: { updated: false, status: previousStatus }, error: null });
+        }
+        participant.status = "kicked";
+        // This optional independent transition makes the pre-RPC waitlist
+        // preview stale. It must never be reported as this call's promotion.
+        const concurrent = (db.tables.session_participants ?? []).find(
+          (row) =>
+            row.session_id === params.p_session_id &&
+            row.user_id === releaseFixture.concurrentlyJoinedUserId,
+        );
+        if (concurrent) concurrent.status = "joined";
+        const next =
+          previousStatus === "joined"
+            ? (db.tables.session_participants ?? [])
+                .filter(
+                  (row) => row.session_id === params.p_session_id && row.status === "waitlist",
+                )
+                .sort(
+                  (a, b) =>
+                    String(a.joined_at).localeCompare(String(b.joined_at)) ||
+                    String(a.id).localeCompare(String(b.id)),
+                )[0]
+            : undefined;
+        const promotedUserId =
+          releaseFixture.promotedUserId !== undefined
+            ? releaseFixture.promotedUserId
+            : (next?.user_id ?? null);
+        const promoted = (db.tables.session_participants ?? []).find(
+          (row) => row.session_id === params.p_session_id && row.user_id === promotedUserId,
+        );
+        if (promoted) promoted.status = "joined";
+        return Promise.resolve({
+          data: {
+            updated: true,
+            status: "kicked",
+            previous_status: previousStatus,
+            promoted_user_id: promotedUserId,
+          },
+          error: null,
+        });
       }
       if (fn === "store_merchandise_sales_snapshot_v1") {
         if (snapshotFault === "error") return Promise.resolve({ data: null, error: { message: "simulated database outage" } });
@@ -123,8 +226,7 @@ function fakeClient() {
           const key = String(refund.provider_ref);
           refundRefCounts.set(key, (refundRefCounts.get(key) ?? 0) + 1);
         }
-        return Promise.resolve({
-          data: {
+        const snapshot = {
             version: 1, statement_at: "2026-11-23T00:00:00Z",
             complete: filtered.length <= 5000,
             rows: filtered.slice(0, 5001).map((o) => ({
@@ -156,7 +258,9 @@ function fakeClient() {
                   refund.order_id !== o.id)),
               order_entitlements: undefined,
             })),
-          },
+        };
+        return Promise.resolve({
+          data: transformSnapshot ? transformSnapshot(snapshot) : snapshot,
           error: null,
         });
       }
@@ -167,6 +271,7 @@ function fakeClient() {
 }
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => fakeClient()) }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeClient() }));
 const enqueueNotification = vi.fn(async (_args: any) => ({ sent: true, notificationId: "n1" }));
 vi.mock("@/lib/notify.server", () => ({ enqueueNotification, enqueueMany: vi.fn(async () => ({ sent: 0, skipped: 0 })) }));
 
@@ -200,6 +305,9 @@ const PAID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const EMPTY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
 const ORDER = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
 const PROD = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+const VARIANT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
+const LINE = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
+const PAYMENT = "ffffffff-ffff-4fff-8fff-fffffffffff1";
 
 const ctxFor = (u: string | null) =>
   ({ isAuthenticated: () => u !== null, getUserId: () => u, getToken: () => (u ? `t-${u}` : undefined) }) as any;
@@ -208,6 +316,8 @@ const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString(
 beforeEach(() => {
   seq = 0;
   snapshotFault = null;
+  transformSnapshot = null;
+  releaseFixture = {};
   vi.clearAllMocks();
   process.env.SUPABASE_URL = "https://proj.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
@@ -246,11 +356,40 @@ beforeEach(() => {
         shipping_cents: 500, currency: "MYR", guest_email: "buyer@example.com", shipping_phone: "+60198887777",
         shipping_name: "Buyer", shipping_address: "12 Jalan Rahsia", shipping_city: "Shah Alam",
         shipping_postcode: "40000", shipping_country: "MY", payment_mode: "sandbox", user_id: null,
-        order_items: [{ id: "oi1", product_title: "Jersey", quantity: 2, unit_price_cents: 2250, variant_id: "v1" }],
+        commerce_quote: null,
+        carrier: null,
+        tracking_number: null,
+        tracking_url: null,
+        order_items: [
+          {
+            id: LINE,
+            order_id: ORDER,
+            product_id: PROD,
+            product_title: "Jersey",
+            variant_label: null,
+            quantity: 2,
+            unit_price_cents: 2250,
+            variant_id: VARIANT,
+          },
+        ],
         order_entitlements: [],
+        free_claims: [],
       },
     ],
-    payments: [{ id: "pay1", order_id: ORDER, provider: "hitpay", provider_ref: "hp_1", status: "succeeded", amount_cents: 5000, created_at: "1" }],
+    payments: [
+      {
+        id: PAYMENT,
+        order_id: ORDER,
+        provider: "hitpay",
+        provider_ref: "hp_1",
+        status: "succeeded",
+        amount_cents: 5000,
+        created_at: "2026-10-01T02:01:00Z",
+      },
+    ],
+    product_variants: [
+      { id: VARIANT, product_id: PROD, products: { id: PROD, product_kind: "physical" } },
+    ],
     products: [
       {
         id: PROD, title: "ILWIR Pro Jersey", slug: "pro-jersey", is_active: true, status: "published",
@@ -269,6 +408,36 @@ const body = (r: any) => {
   const sc = r?.structuredContent ?? {};
   return Object.values(sc)[0] as any;
 };
+
+const reportWindow = {
+  from: "2026-09-01T00:00:00Z",
+  to: "2026-10-31T00:00:00Z",
+  group_by: "day" as const,
+};
+function addVerifiedLiveSale(overrides: Row = {}) {
+  const id = overrides.id ?? "cccccccc-cccc-4ccc-8ccc-ccccccccccc2";
+  const base = db.tables.orders[0];
+  const order: Row = {
+    ...base,
+    id,
+    payment_mode: "live",
+    order_items: base.order_items.map((item: Row) => ({ ...item, order_id: id })),
+    ...overrides,
+  };
+  const payment = {
+    id: `capture-${id}`,
+    order_id: id,
+    provider: "hitpay",
+    provider_ref: `hp_${id}`,
+    status: "succeeded",
+    amount_cents: order.total_cents,
+    currency: order.currency,
+    created_at: order.created_at,
+  };
+  db.tables.orders.push(order);
+  db.tables.payments.push(payment);
+  return { order, payment };
+}
 
 const NEW_TOOLS: Record<string, string> = {
   "host-remove-player": "host_remove_player",
@@ -330,11 +499,74 @@ describe("host_remove_player", () => {
     const ev = db.writes.find((w) => w.table === "payment_refund_events");
     expect(ev!.payload).toMatchObject({ action: "manual_host_refund", payment_id: "pp-1", amount_cents: 1500 });
     expect(db.tables.participant_payments[0].status).toBe("refund_requested");
-    expect(db.rpc.some((c) => c.fn === "promote_next_waitlist_player")).toBe(true);
+    const releases = db.rpc.filter(
+      (c) => c.fn === "release_session_participant_and_promote_waitlist",
+    );
+    expect(releases).toHaveLength(1);
+    expect(releases[0].params).toEqual({
+      p_session_id: PAID,
+      p_user_id: P1,
+      p_actor_id: HOST,
+      p_action: "host_kick",
+      p_rsvp_at: expect.any(String),
+    });
+    expect(db.rpc.some((c) => c.fn === "promote_next_waitlist_player")).toBe(false);
+    expect(body(r)).toMatchObject({
+      removed: true,
+      promoted_from_waitlist: true,
+      refund: { recorded: true, money_moved: false },
+    });
+    expect(db.tables.session_participants.find((p) => p.id === "sp-w")!.status).toBe("joined");
+    const promotedNotes = enqueueNotification.mock.calls.filter(
+      ([args]) => args.type === "waitlist_promoted",
+    );
+    expect(promotedNotes).toHaveLength(1);
+    expect(promotedNotes[0][0].userId).toBe(W1);
+    expect(executeRefundOrder).not.toHaveBeenCalled();
     const removedNote = enqueueNotification.mock.calls.find((c: any[]) => c[0].type === "session_removed")![0] as any;
     expect(removedNote.userId).toBe(P1);
     expect(removedNote.body).not.toContain("Behaviour");
     expect(db.writes.find((w) => w.table === "store_audit_log")!.payload.action).toBe("mcp.host_remove_player");
+  });
+
+  it("does not claim or notify a stale preview waiter when the atomic receipt reports no promotion", async () => {
+    // The initial preview sees W1 on the waitlist. Simulate another transition
+    // joining W1 before this RPC returns its authoritative null promotion.
+    releaseFixture = { promotedUserId: null, concurrentlyJoinedUserId: W1 };
+    const r = await call(
+      "host-remove-player",
+      {
+        session_id: PAID,
+        user_id: P3,
+        reason: "No show twice",
+        confirm: true,
+      },
+      HOST,
+    );
+    expect(r.isError, JSON.stringify(r)).toBeUndefined();
+    expect(body(r)).toMatchObject({ removed: true, promoted_from_waitlist: false });
+    expect(db.tables.session_participants.find((p) => p.id === "sp-3")!.status).toBe("kicked");
+    expect(db.tables.session_participants.find((p) => p.id === "sp-w")!.status).toBe("joined");
+    expect(
+      db.rpc.filter((c) => c.fn === "release_session_participant_and_promote_waitlist"),
+    ).toHaveLength(1);
+    expect(db.rpc.some((c) => c.fn === "promote_next_waitlist_player")).toBe(false);
+    expect(
+      enqueueNotification.mock.calls.filter(([args]) => args.type === "waitlist_promoted"),
+    ).toHaveLength(0);
+    expect(
+      db.writes.filter(
+        (w) => w.table === "attendance_audit_log" && w.payload.action === "waitlist_promote",
+      ),
+    ).toHaveLength(0);
+    const removedNotes = enqueueNotification.mock.calls.filter(
+      ([args]) => args.type === "session_removed",
+    );
+    expect(removedNotes).toHaveLength(1);
+    expect(removedNotes[0][0].userId).toBe(P3);
+    expect(
+      db.writes.find((w) => w.table === "store_audit_log")!.payload.after.promoted_participant_id,
+    ).toBeNull();
   });
 
   it("dry_run writes nothing", async () => {
@@ -530,7 +762,16 @@ describe("store orders", () => {
         id: "live-merchandise",
         payment_mode: "live",
         total_cents: 2500,
-        order_items: [{ id: "live-line", product_id: "product-1", product_title: "Jersey", quantity: 1, unit_price_cents: 2000, variant_id: "v1" }],
+        order_items: [
+          {
+            id: "live-line",
+            product_id: PROD,
+            product_title: "Jersey",
+            quantity: 1,
+            unit_price_cents: 2000,
+            variant_id: "v1",
+          },
+        ],
       },
       { ...base, id: "live-flex-entitlement", payment_mode: "live", total_cents: 6000, order_items: [], order_entitlements: [{ id: "flex-entitlement" }] },
       { ...base, id: "live-mixed-order", payment_mode: "live", total_cents: 8500,
@@ -549,7 +790,10 @@ describe("store orders", () => {
       captured_gross_cents: 2500, confirmed_refunds_cents: 0,
     }]);
     expect(body(r).groups[0]).toMatchObject({
-      key: "product-1", product_title: "Jersey", units: 1, line_value_cents: 2000,
+      key: PROD,
+      product_title: "Jersey",
+      units: 1,
+      line_value_cents: 2000,
     });
     expect(body(r).groups[0]).not.toHaveProperty("revenue_cents");
     const day = await call("store-sales-report", { ...input, group_by: "day" }, STAFF);
@@ -628,7 +872,7 @@ describe("store orders", () => {
     expect(JSON.stringify(r)).not.toContain("revenue_cents");
   });
 
-  it("accepts exactly 5000 complete rows, but refuses a smaller PostgREST server cap", async () => {
+  it("accepts exactly 5000 complete atomic rows without being clipped by a REST row cap", async () => {
     const base = db.tables.orders[0];
     db.tables.orders = Array.from({ length: 5000 }, (_, index) => ({
       ...base, id: `live-${index}`, payment_mode: "live", total_cents: 2500,
@@ -653,13 +897,27 @@ describe("store orders", () => {
     }]);
   });
 
-  it("detects PostgREST truncation of nested order_items despite a complete parent order count", async () => {
+  it("keeps atomic merchandise rows complete despite a lower REST embed cap", async () => {
     const base = db.tables.orders[0];
     db.tables.orders.push({
       ...base, id: "live-multi-line", payment_mode: "live", total_cents: 4500,
       order_items: [
-        { id: "line-a", product_id: "product-1", variant_id: "v1", product_title: "Jersey", quantity: 1, unit_price_cents: 2000 },
-        { id: "line-b", product_id: "product-1", variant_id: "v2", product_title: "Jersey", quantity: 1, unit_price_cents: 2500 },
+        {
+          id: "line-a",
+          product_id: PROD,
+          variant_id: "v1",
+          product_title: "Jersey",
+          quantity: 1,
+          unit_price_cents: 2000,
+        },
+        {
+          id: "line-b",
+          product_id: PROD,
+          variant_id: "v2",
+          product_title: "Jersey",
+          quantity: 1,
+          unit_price_cents: 2500,
+        },
       ],
     });
     db.tables.payments.push({
@@ -671,7 +929,10 @@ describe("store orders", () => {
     const complete = await call("store-sales-report", input, STAFF);
     expect(body(complete).groups).toHaveLength(1);
     expect(body(complete).groups[0]).toMatchObject({
-      key:"product-1",orders:1,units:2,line_value_cents:4500,
+      key: PROD,
+      orders: 1,
+      units: 2,
+      line_value_cents: 4500,
     });
     db.embeddedItemsCap = 1;
     // Unlike a PostgREST embed, the SQL jsonb_agg is computed in the same
@@ -690,6 +951,206 @@ describe("store orders", () => {
     // No live rows in this fixture: an empty verified snapshot is a legitimate
     // empty report, distinct from a missing/failed snapshot.
     expect(body(await call("store-sales-report", input, STAFF)).message).toMatch(/no live merchandise/i);
+    expect(db.writes).toEqual([]);
+  });
+
+  it.each([
+    ["created_at", "2026-02-30T02:00:00Z"],
+    ["created_at", "2026-10-01T02:00:00"],
+    ["statement_at", "2026-02-30T02:00:00Z"],
+    ["statement_at", "2026-10-01T02:00:00"],
+  ] as const)(
+    "sales handler rejects invalid %s timestamp %s before returning totals",
+    async (field, value) => {
+      const { order } = addVerifiedLiveSale();
+      transformSnapshot = (snapshot) =>
+        field === "statement_at"
+          ? { ...snapshot, statement_at: value }
+          : {
+              ...snapshot,
+              rows: snapshot.rows.map((row: Row) =>
+                row.id === order.id ? { ...row, created_at: value } : row,
+              ),
+            };
+      // A wide cohort keeps February 30's JS-normalized March date in range;
+      // rejection must validate the actual calendar date, not just the range.
+      const r = await call(
+        "store-sales-report",
+        {
+          from: "2026-01-01T00:00:00Z",
+          to: "2026-12-31T00:00:00Z",
+          group_by: "day",
+        },
+        STAFF,
+      );
+      expect(code(r)).toBe("report_incomplete");
+      expect(r.isError).toBe(true);
+      expect(r.structuredContent.sales_report).toBeUndefined();
+      expect(JSON.stringify(r)).not.toMatch(
+        /revenue_cents|captured_gross_cents|confirmed_refunds_cents/,
+      );
+      expect(db.writes).toEqual([]);
+    },
+  );
+
+  it.each(["2026-08-31T23:59:59.999999Z", "2026-10-31T00:00:00Z"])(
+    "sales handler rejects a returned snapshot row outside the half-open cohort: %s",
+    async (createdAt) => {
+      const { order } = addVerifiedLiveSale();
+      // Inject after the fake SQL selection, so this tests validation of the
+      // returned RPC envelope rather than the fixture's own date filter.
+      transformSnapshot = (snapshot) => ({
+        ...snapshot,
+        rows: snapshot.rows.map((row: Row) =>
+          row.id === order.id ? { ...row, created_at: createdAt } : row,
+        ),
+      });
+      const r = await call("store-sales-report", reportWindow, STAFF);
+      expect(code(r)).toBe("report_incomplete");
+      expect(r.structuredContent.sales_report).toBeUndefined();
+      expect(JSON.stringify(r)).not.toContain("revenue_cents");
+      expect(db.writes).toEqual([]);
+    },
+  );
+
+  // The reconciliation suite exhaustively covers business combinations.
+  // These representative failures verify that the real MCP handler preserves
+  // its error contract and never emits a partial successful financial report.
+  it.each([
+    ["missing payment rows", "report_incomplete", (row: Row) => ({ ...row, payment_rows: [] })],
+    [
+      "duplicate captured payment",
+      "report_capture_unverified",
+      (row: Row) => ({
+        ...row,
+        payment_rows: [row.payment_rows[0], { ...row.payment_rows[0] }],
+        payment_count: 2,
+      }),
+    ],
+    ["missing refund rows", "report_incomplete", (row: Row) => ({ ...row, refund_rows: [] })],
+    [
+      "duplicate refund identity",
+      "report_capture_unverified",
+      (row: Row) => ({
+        ...row,
+        refund_rows: [row.refund_rows[0], { ...row.refund_rows[0] }],
+        refund_count: 2,
+      }),
+    ],
+  ] as const)(
+    "sales handler preserves %s refusal without partial totals",
+    async (_label, expectedCode, corrupt) => {
+      const { order, payment } = addVerifiedLiveSale();
+      db.tables.refund_requests = [
+        {
+          id: "handler-refund",
+          order_id: order.id,
+          payment_id: payment.id,
+          rail_id: "hitpay-online",
+          status: "refunded",
+          amount_cents: 500,
+          provider_ref: "rf_handler",
+        },
+      ];
+      transformSnapshot = (snapshot) => ({
+        ...snapshot,
+        rows: snapshot.rows.map((row: Row) => (row.id === order.id ? corrupt(row) : row)),
+      });
+      const r = await call("store-sales-report", reportWindow, STAFF);
+      expect(code(r)).toBe(expectedCode);
+      expect(r.isError).toBe(true);
+      expect(r.structuredContent.sales_report).toBeUndefined();
+      expect(JSON.stringify(r)).not.toMatch(
+        /revenue_cents|captured_gross_cents|confirmed_refunds_cents/,
+      );
+      expect(db.writes).toEqual([]);
+    },
+  );
+
+  it("groups captures across the MYT midnight boundary while keeping each currency separate", async () => {
+    addVerifiedLiveSale({ created_at: "2026-10-01T15:59:59.999Z" });
+    addVerifiedLiveSale({
+      id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+      created_at: "2026-10-01T16:00:00Z",
+    });
+    addVerifiedLiveSale({
+      id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc4",
+      created_at: "2026-10-01T16:00:00Z",
+      currency: "SGD",
+    });
+
+    const dayResult = await call("store-sales-report", reportWindow, STAFF);
+    expect(dayResult.isError, JSON.stringify(dayResult)).toBeUndefined();
+    const day = body(dayResult);
+    expect(day.totals).toHaveLength(2);
+    expect(day.totals).toEqual(
+      expect.arrayContaining([
+        {
+          currency: "MYR",
+          orders: 2,
+          revenue_cents: 10000,
+          captured_gross_cents: 10000,
+          confirmed_refunds_cents: 0,
+        },
+        {
+          currency: "SGD",
+          orders: 1,
+          revenue_cents: 5000,
+          captured_gross_cents: 5000,
+          confirmed_refunds_cents: 0,
+        },
+      ]),
+    );
+    expect(day.groups).toHaveLength(3);
+    expect(day.groups).toEqual(
+      expect.arrayContaining([
+        { key: "2026-10-01", currency: "MYR", orders: 1, units: 2, revenue_cents: 5000 },
+        { key: "2026-10-02", currency: "MYR", orders: 1, units: 2, revenue_cents: 5000 },
+        { key: "2026-10-02", currency: "SGD", orders: 1, units: 2, revenue_cents: 5000 },
+      ]),
+    );
+    const productResult = await call(
+      "store-sales-report",
+      { ...reportWindow, group_by: "product" },
+      STAFF,
+    );
+    expect(productResult.isError, JSON.stringify(productResult)).toBeUndefined();
+    const product = body(productResult);
+    expect(product.totals).toEqual(day.totals);
+    expect(product.groups).toHaveLength(2);
+    expect(product.groups).toEqual(
+      expect.arrayContaining([
+        {
+          key: PROD,
+          product_title: "Jersey",
+          currency: "MYR",
+          orders: 2,
+          units: 4,
+          line_value_cents: 9000,
+        },
+        {
+          key: PROD,
+          product_title: "Jersey",
+          currency: "SGD",
+          orders: 1,
+          units: 2,
+          line_value_cents: 4500,
+        },
+      ]),
+    );
+    expect(product.groups.every((group: Row) => !("revenue_cents" in group))).toBe(true);
+    expect(db.writes).toEqual([]);
+  });
+
+  it("sanitizes an unexpected sales snapshot exception instead of returning success", async () => {
+    transformSnapshot = () => {
+      throw new Error("PRIVATE_SNAPSHOT_BACKEND_DETAIL");
+    };
+    const r = await call("store-sales-report", reportWindow, STAFF);
+    expect(code(r)).toBe("read_failed");
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent.sales_report).toBeUndefined();
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_SNAPSHOT_BACKEND_DETAIL");
     expect(db.writes).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { linkedArticleAuthor, displayArticleAuthor } from "@/lib/article-author-identity";
+import { linkedArticleAuthor, displayArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
 import { buildArticleGraph, FOUNDER_NAME, FOUNDER_PROFILE_SLUG, isVerifiedFounderByline } from "@/lib/seo-jsonld";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -33,11 +33,11 @@ describe("Spec036 A49 owner-selected founder alias stays visible without misattr
   it("never credits a blank or unrelated article to the founder", () => {
     expect(displayArticleAuthor(null)).toEqual({
       byline: "ILWIR Editorial",
-      title: "Editor, ILWIR Sports",
+      title: "ILWIR Editorial team",
     });
     expect(displayArticleAuthor("Sports Guest Writer")).toEqual({
       byline: "Sports Guest Writer",
-      title: "Editor, ILWIR Sports",
+      title: "Contributor",
     });
     expect(displayArticleAuthor("Yusuf Hatem").title).toBe("Founder, ILWIR Sports");
   });
@@ -86,4 +86,21 @@ describe("Spec 036 A48 factual author identity and small photo", () => {
     expect(profile).toContain("author.slug === FOUNDER_PROFILE_SLUG && author.avatar");
     expect(profile).toContain('avatar: "/authors/yusuf-hatem-avatar.jpg"');
   });
+});
+
+
+describe("owner-author choice for new CMS articles",()=>{
+ it("defaults only new omitted bylines to the same verified Yusuf Hatem profile",()=>{
+  expect(newArticleAuthor(undefined)).toBe(FOUNDER_NAME);
+  expect(newArticleAuthor(null)).toBe("ILWIR Editorial");
+  expect(newArticleAuthor("Independent Writer")).toBe("Independent Writer");
+  expect(displayArticleAuthor(null).byline).toBe("ILWIR Editorial");
+  expect(linkedArticleAuthor(newArticleAuthor(undefined)).avatar).toBe("/authors/yusuf-hatem-avatar.jpg");
+ });
+ it("discloses AI assistance only from actual metadata",()=>{
+  expect(editorialDisclosure({auto:true})).toBe(true);
+  expect(editorialDisclosure({ai_assisted:true})).toBe(true);
+  expect(editorialDisclosure({})).toBe(false);
+  expect(editorialDisclosure({auto:"true"})).toBe(false);
+ });
 });

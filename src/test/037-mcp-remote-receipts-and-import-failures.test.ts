@@ -71,7 +71,7 @@ const row = {
 describe("Spec037 remote merchant product receipt audit", () => {
   it("enforces the current actor/product filter, returns only allowlisted fields", async () => {
     state.result.data = [row];
-    const result = await (productReceipts as any).handler({ product_id, limit: 10 }, {});
+    const result = await (productReceipts as any).handler({ product_id:product_id.toUpperCase(), limit: 10 }, {});
     expect(state.table).toBe("store_audit_log");
     expect(state.calls).toContainEqual({ method: "eq", args: ["actor", "actor-current"] });
     expect(state.calls).toContainEqual({ method: "eq", args: ["entity", "products"] });
@@ -84,10 +84,23 @@ describe("Spec037 remote merchant product receipt audit", () => {
     });
     expect(JSON.stringify(result)).not.toContain("DONT_LEAK");
     expect(JSON.stringify(result)).not.toContain("private@example.invalid");
+    expect(productReceipts.outputSchema?.product_receipts.safeParse(payload).success).toBe(true);
+  });
+  it("rejects a nested secret in an allowlisted audit field without exposing it",async()=>{
+    state.result.data=[{...row,after:{title:{secret:"NESTED_PRIVATE"}}}];
+    const r=await (productReceipts as any).handler({product_id,limit:10},{});
+    expect(r.isError).toBe(true);expect(JSON.stringify(r)).not.toContain("NESTED_PRIVATE");
+  });
+  it("rejects an unexpected actor or product in the backend result",async()=>{
+    for(const corrupt of [{...row,actor:"other-actor"},{...row,entity_id:"other-product"}]){
+      state.result.data=[corrupt];
+      const r=await (productReceipts as any).handler({product_id,limit:10},{});
+      expect(r.structuredContent.error.code).toBe("backend_contract_error");
+    }
   });
   it("fails closed on missing staff role before database access", async () => {
     state.role = { ok: false, code: "forbidden", error: "No access" };
-    const result = await (productReceipts as any).handler({ product_id, limit: 10 }, {});
+    const result = await (productReceipts as any).handler({ product_id:product_id.toUpperCase(), limit: 10 }, {});
     expect(result.structuredContent.error.code).toBe("forbidden");
     expect(state.table).toBe("");
   });
@@ -149,6 +162,7 @@ describe("Spec037 bounded failed-import telemetry", () => {
     expect(state.calls).toContainEqual({ method: "eq", args: ["ok", false] });
     expect(state.calls).toContainEqual({ method: "limit", args: [21] });
     expect(result.structuredContent.import_failures.failures[0].error_code).toBe("unclassified_error");
+    expect(importFailures.outputSchema?.import_failures.safeParse(result.structuredContent.import_failures).success).toBe(true);
     expect(JSON.stringify(result)).not.toContain("PRIVATE_URL");
   });
   it("rejects nonadmin attempts to read all staff telemetry", async () => {
@@ -176,6 +190,7 @@ describe("Spec037 bounded failed-import telemetry", () => {
     const result = await (importFailures as any).handler({ days: 2, limit: 5, scope: "all_staff" }, {});
     expect(state.calls.some((c) => c.method === "eq" && c.args[0] === "user_id")).toBe(false);
     expect(result.structuredContent.import_failures.failures[0].error_code).toBe("unclassified_error");
+    expect(importFailures.outputSchema?.import_failures.safeParse(result.structuredContent.import_failures).success).toBe(true);
     expect(JSON.stringify(result)).not.toContain("secret.example");
   });
 });

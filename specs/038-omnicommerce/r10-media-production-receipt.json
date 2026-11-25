@@ -1,0 +1,122 @@
+{
+  "recorded_at": "2026-11-25T00:45:04.178074+00:00",
+  "status": "ALL_FOUR_EXACT_MIGRATIONS_APPLIED_CATALOG_MATCHED",
+  "source_candidate": "06037f09d584ffbbcb85063922d360e8e4da7d9c",
+  "integration_sha": "416265441455a5dee853431751e380675f5a3a27",
+  "migrations": [
+    {
+      "version": "20261124223000",
+      "path": "supabase/migrations/20261124223000_omnicommerce_visual_pages.sql",
+      "sha256": "79be36c111b7832a0982e0e9ecedda0615307daf8565c16a48102497ad61ab33"
+    },
+    {
+      "version": "20261124223100",
+      "path": "supabase/migrations/20261124223100_omnicommerce_media_library.sql",
+      "sha256": "a9f049e35fe41e9dc5cb6fc3f3867bbb6d955394373ea6fc11ee1f941d359cdc"
+    },
+    {
+      "version": "20261124223750",
+      "path": "supabase/migrations/20261124223750_omnicommerce_media_lineage.sql",
+      "sha256": "472069a9d405acf3ace92519869e4fe17f579d283358b8ca5ad636a18cf124f4"
+    },
+    {
+      "version": "20261124224600",
+      "path": "supabase/migrations/20261124224600_omnicommerce_media_reference_index.sql",
+      "sha256": "66b82338e4fd731ebd8622f2c2f51a1123476f314ee0183a6e1f2dc4660b8471"
+    }
+  ],
+  "native_validation": {
+    "server_version": "17.6",
+    "groups_passed": 8,
+    "groups_total": 8,
+    "contention_workers_exited_zero": true,
+    "actual_blocking_observed": true,
+    "log_sha256": "3154851b9245acb838341a048295df71b066d06a9824930392dbc8fb5488acb2"
+  },
+  "rollback_dry_run": {
+    "passed": true,
+    "checked_at": "2026-11-25T00:20:18Z",
+    "persistent_objects_remaining": 0
+  },
+  "production": {
+    "at": "2026-11-25T00:45:04.178074+00:00",
+    "bad_table_owners": 0,
+    "database": "postgres",
+    "history": [
+      {
+        "exact_original_bytes": true,
+        "name_match": true,
+        "statement_count": 1,
+        "version": "20261124223000"
+      },
+      {
+        "exact_original_bytes": true,
+        "name_match": true,
+        "statement_count": 1,
+        "version": "20261124223100"
+      },
+      {
+        "exact_original_bytes": true,
+        "name_match": true,
+        "statement_count": 1,
+        "version": "20261124223750"
+      },
+      {
+        "exact_original_bytes": true,
+        "name_match": true,
+        "statement_count": 1,
+        "version": "20261124224600"
+      }
+    ],
+    "reference_sources": {
+      "backfilled": 0,
+      "scanned": 0,
+      "total": 14
+    },
+    "role": "postgres",
+    "server_version": "17.6",
+    "waiting_locks": 0
+  },
+  "catalog_match": true,
+  "counts": {
+    "capture_triggers": 14,
+    "functions": 12,
+    "identity_triggers": 2,
+    "reset_triggers": 14,
+    "staging_buckets": 1,
+    "storage_policies": 1,
+    "tables": 9,
+    "triggers": 30
+  },
+  "expected_catalog_sha256": "01c842976435cd2c9802b91768e88e2d1c38cd2342d28534db6308b60ab000dd",
+  "phase_receipts": [
+    "R10-media-phase-223000-receipt.json",
+    "R10-media-phase-223100-receipt.json",
+    "R10-media-phase-223750-receipt.json",
+    "R10-media-phase-224600-receipt.json"
+  ],
+  "recovery": {
+    "metadata_snapshot": "R10-media-recovery-snapshot.json",
+    "forward_script": "R10-media-forward-recovery.sql",
+    "forward_sha256": "d1a7f79e4fb04f3e6b054ca32bb6aea27e9adc20fb42b94d6daa0db53e03ed0e",
+    "executed": false,
+    "managed_backup_verified": false,
+    "storage_object_backup_verified": false
+  },
+  "limits": [
+    "No new app or MCP source deployment claimed by database application.",
+    "All fourteen reference sources remain unbackfilled with zero scanned rows.",
+    "No real upload/download/media acceptance or physical deletion acceptance claimed.",
+    "Default sandbox_exec SELECT/INSERT catalog authority was modeled and reviewed; no credential custody or provider identity conclusion."
+  ],
+  "function_owners": {
+    "at": "2026-11-25T00:47:09.616214+00:00",
+    "bad_owners": 0,
+    "functions": 12,
+    "owner_names": [
+      "postgres"
+    ]
+  },
+  "catalog_file": "specs/038-omnicommerce/r10-media-production-catalog.json",
+  "catalog_sha256": "04f77a85b85c8fe54083a0329ae738b1d9f307265a064182994e3e716aecf885"
+}

@@ -1,3 +1,6 @@
+import {newArticleAuthor,linkedArticleAuthor} from "@/lib/article-author-identity";
+import {FOUNDER_NAME} from "@/lib/seo-jsonld";
+import {StoreShareDiagnostics} from "@/components/admin/StoreShareDiagnostics";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,7 +25,7 @@ import {
 
 export const Route = createFileRoute("/admin/articles/$id")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-article-edit", location.pathname),
-  component: ArticleEditor,
+  component: ArticleEditorRoute,
 });
 
 type Status = "draft" | "scheduled" | "published" | "archived";
@@ -55,6 +58,8 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+function ArticleEditorRoute(){const {id}=Route.useParams();return <ArticleEditor key={id}/>;}
 
 function ArticleEditor() {
   const { id } = Route.useParams();
@@ -295,7 +300,7 @@ function ArticleEditor() {
     queryFn: () => (isNew ? null : getFn({ data: { id } })),
     enabled: !isNew,
   });
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(()=>({...EMPTY,author_name:isNew?newArticleAuthor(undefined):""}));
   useEffect(() => {
     if (data) {
       const row = {
@@ -613,7 +618,17 @@ function ArticleEditor() {
             </div>
           )}
         </Field>
+        {form.slug&&form.status==="published"&&<StoreShareDiagnostics kind="article" slug={form.slug}/>}
         <Field label="Author name">
+          <div className="mb-2 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setForm(f=>({...f,author_name:FOUNDER_NAME}))}>Use Yusuf Hatem</button>
+            <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm" onClick={()=>setForm(f=>({...f,author_name:"ILWIR Editorial"}))}>Use ILWIR Editorial</button>
+          </div>
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            {linkedArticleAuthor(form.author_name).avatar&&<img src={linkedArticleAuthor(form.author_name).avatar!} alt="" className="h-8 w-8 rounded-full object-cover"/>}
+            {linkedArticleAuthor(form.author_name).href?<a className="underline" href={linkedArticleAuthor(form.author_name).href!} target="_blank" rel="noopener noreferrer">Preview {linkedArticleAuthor(form.author_name).name}'s profile</a>:<span>Independent contributor — no verified profile linked.</span>}
+          </div>
+          <p className="mb-2 text-xs text-muted-foreground">Choose the actual responsible author. Use editorial attribution for unconfirmed AI-only work; existing contributors are never silently reassigned.</p>
           <input
             className="input w-full"
             value={form.author_name ?? ""}

@@ -1,0 +1,119 @@
+{
+  "recorded_at": "2026-11-25T01:45:22.991Z",
+  "reviewer": "/root/media_native_r10",
+  "verdict": "APPROVED_RECONCILIATION_ONLY",
+  "findings": [],
+  "scope": {
+    "repository": "D:/app/ilwir-omnicommerce-agent05",
+    "base": "470ed145fc645922baec28a6696503ce0e697382",
+    "tip": "43b83b6d9e94477abc603eab60a40b51e476773d",
+    "changed_files": 10,
+    "exact_paths": [
+      "HANDOFF.md",
+      "specs/038-omnicommerce/r10-d-e-focused-integration.json",
+      "specs/038-omnicommerce/r10-local-validation-reconciliation.json",
+      "specs/038-omnicommerce/r10-marketing-lease-fence-independent-review.md",
+      "specs/038-omnicommerce/r10-marketing-lease-fence-integration.json",
+      "specs/038-omnicommerce/r10-publication-auto-review-hold.json",
+      "specs/038-omnicommerce/r10-release-d-local-validation.json",
+      "specs/038-omnicommerce/r10-release-e-bba278e-failed-validation.json",
+      "specs/038-omnicommerce/r10-wishlist-target-notify-definition.json",
+      "specs/038-omnicommerce/requirements.json"
+    ],
+    "runtime_changed": false,
+    "later_root_commits_and_E_integration": "Explicitly excluded; all repository reads use the pinned commits, not current HEAD or worktree files.",
+    "independence": "Root documentation/ledger reconciliation audit. Not a new review of this agent's SQL implementation."
+  },
+  "ledger": {
+    "before_rows": 783,
+    "after_rows": 783,
+    "unique_ids_before": 783,
+    "unique_ids_after": 783,
+    "ids_and_order_preserved": true,
+    "all_non_evidence_fields_deep_equal": true,
+    "includes": [
+      "requirement text",
+      "master section",
+      "owner",
+      "status",
+      "all stages",
+      "execution plan",
+      "all other prior fields"
+    ],
+    "evidence_append_count": 13,
+    "affected_requirements": [
+      "L086",
+      "L165",
+      "L196",
+      "L198",
+      "L292",
+      "L361",
+      "L376"
+    ],
+    "declared_append_set_exact": true,
+    "prior_evidence_strings_preserved_as_exact_prefixes": true,
+    "status_counts_before": {
+      "NOT_STARTED": 642,
+      "IN_PROGRESS": 141
+    },
+    "status_counts_after": {
+      "NOT_STARTED": 642,
+      "IN_PROGRESS": 141
+    },
+    "stage_vectors_unchanged": true,
+    "whole_row_live_promotions": 0,
+    "after_sha256": "27c0e8205ce61f5e336e119f4548eaf03efbb7864d49a5c3beab138baa48cd9f"
+  },
+  "handoff": {
+    "previous_bytes_preserved": true,
+    "change": "Append only; retains D local pass, E failed gate, publication hold, marketing/wishlist unapplied and old-worker drain boundary."
+  },
+  "copied_receipts": {
+    "verified": 7,
+    "byte_identical": 6,
+    "all_recorded_source_and_copy_hashes_match": true,
+    "reviewer_markdown": {
+      "source_sha256": "a4dc91560106aa9576f9e0777d326dbc4b2abc78224bee78e863718bf369257d",
+      "copy_sha256": "48a597240680505fe4ce603f7455f48cd3130dc49ac8cec982e0db7fc77854c7",
+      "exactly_three_hard_breaks_to_paragraphs": true,
+      "source_bytes": 12747,
+      "copy_bytes": 12744,
+      "substantive_text_preserved": true
+    }
+  },
+  "saved_execution_evidence": {
+    "executed_by_this_auditor": false,
+    "eleven_existing_pinned_log_or_receipt_hashes_match": true,
+    "D": "Existing full-guard/session/commerce pass, focused 38/38, offline 33/33; local-only publication-blocked state preserved.",
+    "E": "bba278e full guard remains FAILED TS2345; source_ready=false. Author 90/90 focused output is distinct from the failed release gate.",
+    "combined_D_E": "Saved nine-file 99/99 focused output; full_integrated_guard explicitly NOT_RUN.",
+    "combined_D_E_log_sha256": "07f51e245d208bd8ed07a3ae8752ac2acd0c08f7a97c5c848587a038bd6235b3",
+    "reconciliation_guard_and_controls": "Saved reconciliation records full regeneration equality, ledger guard and 15/15 controls. Read saved execution script and embedded output; no regeneration, guard or tests rerun.",
+    "reconciliation_receipt_sha256": "56d5747eaa07e6ae247f16ddc0fb2616ddcb3c0a8c1c8f72c57fa967e0ecf87a"
+  },
+  "claim_boundaries": {
+    "false_E_ready_claim_found": false,
+    "false_LIVE_or_whole_capability_claim_found": false,
+    "new_production_or_marketing_apply_claim_found": false,
+    "publication_hold": "Explicit rejected-before-execution receipt preserved with no remote write.",
+    "marketing_wishlist": "Source/native evidence only; target absence at 2026-11-25T01:17:46.367955+00:00 preserved, both unapplied at that checkpoint.",
+    "target_absence_receipt_sha256": "160795dd72c1340688d964cee01c8bc6b2271618c1074081517755f538cc4cf3",
+    "target_notify": "Existing read-only body/definition match only; no function invocation, secret getter, provider call or production write.",
+    "rollout": "Source-first publication and independently proven old-worker/in-flight quiescence remain prerequisites; policy OFF is not silence proof.",
+    "existing_C_media_outcomes": "Prior HANDOFF and ledger evidence retained; reconciliation does not introduce another production outcome."
+  },
+  "additional_identity_checks": {
+    "seven_marketing_candidate_blobs_match_source_commit": true,
+    "fifteen_protected_app_lock_registry_blobs_preserved": true,
+    "pinned_diff_whitespace_check": "PASS"
+  },
+  "actions": {
+    "root_source_or_worktree_edits": false,
+    "tests_compiler_or_build_run": false,
+    "native_or_production_SQL_run": false,
+    "remote_git_write": false,
+    "only_write": "This unique audit receipt and its scratch copy."
+  },
+  "next": "Root may retain this exact reconciliation checkpoint. Later E corrections, integration, release gates, publication, target apply and live acceptance require their own exact receipts.",
+  "self_score": "9/10 for the bounded reconciliation audit; saved execution reviewed rather than rerun."
+}

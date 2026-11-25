@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { HomepageSectionSchema, safeThemeMedia } from "@/lib/store/homepage-theme";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -82,14 +83,20 @@ function HomepagePage() {
   });
 
   const sections = data ?? [];
+  const stageInput = (s: any, sort: number) => ({
+    id: s.id, kind: s.kind, title: s.title, payload: s.payload ?? {},
+    expected_updated_at: s.updated_at,
+    sort, status: s.status === "published" ? "draft" : s.status,
+    publish_at: s.publish_at ?? null,
+  });
 
   return (
-    <div className="p-6 md:p-10">
-      <div className="flex items-center justify-between">
+    <div className="p-3 sm:p-6 md:p-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Homepage builder</h1>
           <p className="text-xs text-muted-foreground">
-            Stack sections in the order shoppers will see them.
+            Stage changes here. Only explicitly enabled sections in an approved Store Version reach the storefront.
           </p>
         </div>
         <button
@@ -108,6 +115,12 @@ function HomepagePage() {
         </button>
       </div>
 
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/admin/store/preview" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Open full store preview</Link>
+        <Link to="/admin/store/media" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Media library</Link>
+        <Link to="/admin/store/pages" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Visual pages &amp; templates</Link>
+        <Link to="/admin/store/versions" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm">Store versions &amp; release</Link>
+      </div>
       <div className="mt-8">
         <StoreAdminSurfaceState
           surfaceId="admin-store-homepage"
@@ -125,13 +138,13 @@ function HomepagePage() {
               return (
                 <div
                   key={s.id}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4"
                 >
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
                     <meta.icon className="h-5 w-5 text-emerald-300" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-sm text-foreground">{meta.label}</span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
@@ -147,15 +160,17 @@ function HomepagePage() {
                   </div>
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() => move.mutate({ ...s, sort: Math.max(0, s.sort - 15) })}
-                      disabled={i === 0}
+                      onClick={() => move.mutate(stageInput(s, Math.max(0, s.sort - 15)))}
+                      aria-label="Move section up"
+                      disabled={i === 0 || move.isPending}
                       className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => move.mutate({ ...s, sort: s.sort + 15 })}
-                      disabled={i === sections.length - 1}
+                      onClick={() => move.mutate(stageInput(s, Math.min(9999, s.sort + 15)))}
+                      aria-label="Move section down"
+                      disabled={i === sections.length - 1 || move.isPending}
                       className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
@@ -167,7 +182,12 @@ function HomepagePage() {
                       Edit
                     </button>
                     <button
-                      onClick={() => confirm("Delete section?") && remove.mutate(s.id)}
+                      onClick={() => setEditing({ ...s, id: undefined, title: (s.title || meta.label).slice(0, 110) + " copy", status: "draft", publish_at: null })}
+                      className="min-h-11 rounded-full border border-border px-3 text-xs"
+                    >Duplicate</button>
+                    <button
+                      onClick={() => confirm("Remove this section from the working copy? The published version is unchanged until the next release.") && remove.mutate(s.id)}
+                      aria-label="Remove section"
                       className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -212,7 +232,8 @@ function SectionDialog({
     title: editing.title || "",
     payload: (editing.payload ?? {}) as Record<string, any>,
     sort: editing.sort ?? 0,
-    status: editing.status || "draft",
+    status: editing.status === "published" ? "draft" : editing.status || "draft",
+    publish_at: editing.publish_at ?? null,
   });
   const getProducts = useServerFn(listProducts);
   const { data: catalog, isLoading: catalogLoading, error: catalogError } = useQuery({ queryKey: ["admin-products"], queryFn: () => getProducts(), enabled: v.kind === "hero_banner" });
@@ -220,6 +241,11 @@ function SectionDialog({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [payloadText, setPayloadText] = useState(JSON.stringify(v.payload, null, 2));
   const [payloadError, setPayloadError] = useState<string | null>(null);
+  const [previewWidth, setPreviewWidth] = useState<"mobile" | "desktop">("mobile");
+  const [initial] = useState(() => JSON.stringify(v));
+  const dirty = JSON.stringify(v) !== initial || (showAdvanced && payloadText !== JSON.stringify(v.payload, null, 2));
+  const close = () => { if (!dirty || confirm("Discard unsaved section changes?")) onCancel(); };
+  const releaseSupported = ["hero_banner", "rich_text", "countdown"].includes(v.kind);
 
   function setField(key: string, val: any) {
     const next = { ...v.payload, [key]: val };
@@ -247,27 +273,32 @@ function SectionDialog({
       setPayloadError("Add body copy for the rich text block.");
       return;
     }
-    onSave({ ...v, payload: finalPayload, title: v.title || null });
+    const parsed = HomepageSectionSchema.safeParse({ ...v, payload: finalPayload, title: v.title || null });
+    if (!parsed.success) {
+      setPayloadError(parsed.error.issues.map((issue) => issue.path.join(".") + ": " + issue.message).join("; "));
+      return;
+    }
+    onSave({ ...parsed.data, ...(v.id ? { expected_updated_at: editing.updated_at } : {}) });
   }
 
   return (
     <div className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end sm:items-center justify-center bg-card p-0 sm:p-4">
       <div className="relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-6">
-        <button onClick={onCancel} aria-label="Close section editor" className="absolute right-4 top-4 text-muted-foreground">
+        <button onClick={close} aria-label="Close section editor" className="absolute right-4 top-4 text-muted-foreground">
           <X className="h-4 w-4" aria-hidden />
         </button>
         <h2 className="font-display text-xl font-bold text-foreground">
           {v.id ? "Edit section" : "New section"}
         </h2>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Structured fields save cleanly. Advanced JSON is optional.
+          Structured fields use the same validated settings as MCP. Changes remain staged until a Store Version is approved. {dirty && <span role="status" className="text-amber-300">Unsaved changes</span>}
         </p>
 
         <div className="mt-4 grid gap-3">
           <Field label="Section type">
             <select
               value={v.kind}
-              onChange={(e) => setV({ ...v, kind: e.target.value })}
+              onChange={(e) => { setV({ ...v, kind: e.target.value, payload: {} }); setPayloadText("{}"); }}
               className={inputCls}
             >
               {Object.entries(KIND_META).map(([k, m]) => (
@@ -346,6 +377,9 @@ function SectionDialog({
                   className={inputCls}
                   placeholder="https://…"
                 />
+              </Field>
+              <Field label="Mobile artwork URL (optional)">
+                <input value={v.payload.mobile_image_url ?? ""} onChange={(e) => setField("mobile_image_url", e.target.value)} className={inputCls} placeholder="https://…" />
               </Field>
               <Field label="Alignment">
                 <select
@@ -454,6 +488,18 @@ function SectionDialog({
             </div>
           )}
 
+          {releaseSupported ? (
+            <label className="flex min-h-11 items-center gap-3 rounded-xl border border-border p-3 text-sm">
+              <input type="checkbox" checked={v.payload.theme_version === 1} onChange={(e) => {
+                const next = { ...v.payload };
+                if (e.target.checked) next.theme_version = 1;
+                else delete next.theme_version;
+                setV({ ...v, payload: next }); setPayloadText(JSON.stringify(next, null, 2));
+              }} />
+              Include this section in the next approved Store Version
+            </label>
+          ) : <p className="text-xs text-muted-foreground">This legacy section type is not yet enabled in the public visual renderer.</p>}
+
           {/* Kinds without a structured form yet fall through to Advanced JSON */}
 
           <div className="rounded-2xl border border-border bg-card">
@@ -499,25 +545,33 @@ function SectionDialog({
                 className={inputCls}
               >
                 <option value="draft">Draft</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="published">Published</option>
+                <option value="scheduled">Scheduled (next approved release)</option>
                 <option value="archived">Archived</option>
               </select>
             </Field>
           </div>
+          {v.status === "scheduled" && <Field label="Eligible publication time (ISO with timezone)">
+            <input value={v.publish_at ?? ""} onChange={(e) => setV({ ...v, publish_at: e.target.value || null })} className={inputCls} placeholder="2026-12-01T09:00:00+08:00" />
+          </Field>}
         </div>
 
-        {/* Mobile preview */}
+        {/* Section preview; full preview uses the real shared Storefront. */}
         <div className="mt-5 rounded-2xl border border-border bg-card p-3">
-          <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-            Preview (mobile)
-          </p>
-          <SectionPreview kind={v.kind} payload={v.payload} title={v.title} />
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Section preview</p>
+            <div className="flex gap-2">
+              {(["mobile", "desktop"] as const).map((width) => <button key={width} type="button" aria-pressed={previewWidth === width}
+                onClick={() => setPreviewWidth(width)} className="min-h-11 rounded-lg border border-border px-3 text-xs capitalize">{width}</button>)}
+            </div>
+          </div>
+          <div className={previewWidth === "mobile" ? "mx-auto max-w-[320px]" : "w-full"}>
+            <SectionPreview kind={v.kind} payload={v.payload} title={v.title} width={previewWidth} />
+          </div>
         </div>
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
 
         <div className="sticky bottom-0 z-10 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 mt-5 border-t border-border bg-card/95 px-5 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
+          <button onClick={close} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
             Cancel
           </button>
           <button
@@ -525,7 +579,7 @@ function SectionDialog({
             disabled={saving}
             className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Saving…" : "Save staged changes"}
           </button>
         </div>
       </div>
@@ -533,13 +587,14 @@ function SectionDialog({
   );
 }
 
-function SectionPreview({ kind, payload, title }: { kind: string; payload: any; title: string }) {
+function SectionPreview({ kind, payload, title, width }: { kind: string; payload: any; title: string; width: "mobile" | "desktop" }) {
   const p = payload ?? {};
+  const artwork = safeThemeMedia(width === "mobile" ? p.mobile_image_url || p.image_url : p.image_url || p.mobile_image_url);
   if (kind === "hero_banner") {
     return (
-      <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-900/50 to-black">
-        {p.image_url ? (
-          <img src={p.image_url} alt="" className="h-32 w-full object-cover" loading="lazy" />
+      <div className="mx-auto w-full overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-900/50 to-black">
+        {artwork ? (
+          <img src={artwork} alt="" className="h-32 w-full object-cover" loading="lazy" />
         ) : (
           <div className="grid h-32 w-full place-items-center text-[10px] text-emerald-300/40">
             no image

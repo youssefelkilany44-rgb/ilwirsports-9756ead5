@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   guardError: vi.fn(),
   errorResult: vi.fn((message: string, code: string) => ({ message, code, isError: true })),
   jsonResult: vi.fn((payload: unknown) => ({ payload })),
-  loadFeedItems: vi.fn(async () => ({ items: [{ id: "a" }], skipped: [], error: null })),
+  loadFeedItems: vi.fn(async ():Promise<{items:{id:string}[];skipped:{reason:string}[];error:null|string}> => ({ items: [{ id: "a" }], skipped: [], error: null })),
 }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => ({
@@ -48,6 +48,7 @@ describe("admin_get_channel_feed_status advertises URLs that resolve", () => {
   beforeEach(() => {
     vi.resetModules();
     mocks.requireAdmin.mockClear();
+    mocks.loadFeedItems.mockReset().mockResolvedValue({items:[{id:"a"}],skipped:[],error:null});
   });
 
   it("returns the store-feed paths that the storefront serves, not the 404 /api/public/feeds paths", async () => {
@@ -60,6 +61,22 @@ describe("admin_get_channel_feed_status advertises URLs that resolve", () => {
     }
   });
 
+  it("returns typed bounded counts and no raw unknown reason or prototype keys",async()=>{
+    mocks.loadFeedItems.mockResolvedValue({items:[{id:"a"}],skipped:[{reason:"no image"},{reason:"non-shippable product_kind (power_up) excluded from merchant feed"},{reason:"__proto__"},{reason:"PRIVATE_FEED_DATA"}],error:null});
+    const tool=(await import("@/lib/mcp/tools/admin-get-channel-feed-status")).default;
+    const result=await tool.handler({},{} as any) as any;
+    expect(tool.outputSchema?.feed_status.safeParse(result.payload).success).toBe(true);
+    expect(result.payload).toMatchObject({counts:{included:1,skipped:4},counts_complete:false,provider_verified:false,skipped_reasons:{"no image":1,"non-shippable product_kind (power_up) excluded from merchant feed":1,unknown:2}});
+    expect(JSON.stringify(result)).not.toContain("PRIVATE_FEED_DATA");
+    expect(JSON.stringify(result)).not.toContain("__proto__");
+  });
+  it("fails closed on malformed source arrays",async()=>{
+    mocks.loadFeedItems.mockResolvedValue({items:"abc",skipped:[],error:null} as any);
+    const tool=(await import("@/lib/mcp/tools/admin-get-channel-feed-status")).default;
+    expect((await tool.handler({},{} as any) as any).code).toBe("feed_failed");
+    mocks.loadFeedItems.mockResolvedValue({items:[],skipped:"bad",error:null} as any);
+    expect((await tool.handler({},{} as any) as any).code).toBe("feed_failed");
+  });
   it("every advertised path is a registered route (negative control: the 404 path is not)", async () => {
     const production = await runTool();
 

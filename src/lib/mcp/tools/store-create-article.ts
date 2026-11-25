@@ -1,3 +1,4 @@
+import {newArticleAuthor} from "@/lib/article-author-identity";
 /**
  * Spec 022 T058 (FR-027) — staff-only article creation with readiness gate and preview -> confirm_token.
  *
@@ -153,6 +154,7 @@ export default defineTool({
 
     const targetStatus: "draft" | "scheduled" = scheduleAt ? "scheduled" : "draft";
     const faq = Array.isArray(input.faq) ? input.faq : [];
+    const authorName = newArticleAuthor(input.author_name);
     const metadataObj =
       input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata)
         ? { ...input.metadata, auto: false }
@@ -171,7 +173,7 @@ export default defineTool({
       title: input.title,
       body_md: input.body_md ?? "",
       hero_url: input.hero_url ?? null,
-      author_name: input.author_name ?? null,
+      author_name: authorName,
       faq,
       sport_slug: input.sport_slug ?? null,
       country_code: input.country_code ?? null,
@@ -195,6 +197,15 @@ export default defineTool({
       country_code: input.country_code ?? null,
       city: input.city ?? null,
       product_id: input.product_id ?? null,
+      author_name: authorName,
+      excerpt: input.excerpt ?? null,
+      hero_url: input.hero_url ?? null,
+      seo_title: input.seo_title ?? null,
+      meta_description: input.meta_description ?? null,
+      faq,
+      metadata: metadataObj,
+      featured: Boolean(input.featured),
+      reason: normalizedReason,
     };
 
     if (!input.confirm_token) {
@@ -217,6 +228,7 @@ export default defineTool({
           draft: {
             slug: input.slug,
             title: input.title,
+            author_name: authorName,
             status: targetStatus,
             published_at: scheduleAt,
             sport_slug: input.sport_slug ?? null,
@@ -261,7 +273,7 @@ export default defineTool({
       body_md: input.body_md ?? "",
       excerpt: input.excerpt ?? null,
       hero_url: input.hero_url ?? null,
-      author_name: input.author_name ?? "ILWIR Editorial",
+      author_name: authorName,
       sport_slug: input.sport_slug ?? null,
       country_code: input.country_code ?? null,
       city: input.city ?? null,
@@ -280,7 +292,7 @@ export default defineTool({
       .from("articles")
       .insert(rowPayload as never)
       .select(
-        "id, slug, title, status, product_id, sport_slug, country_code, city, published_at, updated_at",
+        "id, slug, title, author_name, status, product_id, sport_slug, country_code, city, published_at, updated_at",
       )
       .single();
 
@@ -297,6 +309,7 @@ export default defineTool({
         patch: {
           slug: input.slug,
           title: input.title,
+          author_name: authorName,
           status: targetStatus,
           published_at: scheduleAt,
         },

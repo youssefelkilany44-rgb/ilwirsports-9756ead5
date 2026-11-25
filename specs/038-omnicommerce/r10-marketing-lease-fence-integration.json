@@ -1,0 +1,43 @@
+{
+  "at": "2026-11-25T01:26:34.855Z",
+  "state": "SOURCE_INTEGRATED_LOCAL_ONLY",
+  "before": "58f46d1361ed4e32d599552f40913dbb61276c63",
+  "source_candidate": "1c7b45e4d4f6d6eacd4bfa13de38ea16587fcdd5",
+  "head": "470ed145fc645922baec28a6696503ce0e697382",
+  "changed_files": [
+    "HANDOFF.md",
+    "scripts/test-omnicommerce-marketing-native-pg.sh",
+    "specs/038-omnicommerce/r10-marketing-lease-fence-evidence.md",
+    "specs/038-omnicommerce/r10-marketing-lease-fence-native.json",
+    "specs/038-omnicommerce/r10-marketing-lease-fence-native.log",
+    "specs/omnicommerce-agent04-growth/marketing-email-campaign.sql",
+    "supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql"
+  ],
+  "protected_files": [
+    "src/integrations/supabase/previewAuthStorage.ts",
+    "src/lib/mcp/tools/_admin.ts",
+    "src/lib/mcp/tools/_staff.ts",
+    "src/lib/mcp/index.ts",
+    "src/components/store/Storefront.tsx",
+    "src/components/store/useStorefrontData.ts",
+    "src/lib/store-public.functions.ts",
+    "src/lib/store/homepage-theme.ts",
+    "src/routes/_tabs.store.tsx",
+    "src/components/orders/CustomerOrderNotes.tsx",
+    "src/lib/store/customer-order-notes.functions.ts",
+    "src/lib/store/customer-order-notes.server.ts",
+    "package.json",
+    "bun.lock",
+    "scripts/bump-version.mjs"
+  ],
+  "all_candidate_blobs_match": true,
+  "review_sha256": "a4dc91560106aa9576f9e0777d326dbc4b2abc78224bee78e863718bf369257d",
+  "source_worktree_unchanged": true,
+  "native_execution": "prior exact source receipt; not rerun",
+  "r11_edited_candidate_gate": "retained, unsuppressed; allocated migration proven unapplied at earlier target read",
+  "remote_write": false,
+  "production_sql": false,
+  "provider_send": false,
+  "guard": "NOT_RUN",
+  "publication": "BLOCKED_BY_AUTO_REVIEW"
+}

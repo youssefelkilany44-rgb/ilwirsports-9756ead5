@@ -8,6 +8,7 @@
  */
 type SearchableOrder = {
   id?: string | null;
+  user_id?: string | null;
   shipping_name?: string | null;
   guest_email?: string | null;
   shipping_phone?: string | null;
@@ -18,7 +19,7 @@ export function filterOrders<T extends SearchableOrder>(orders: T[], query: stri
   const q = query.trim().toLowerCase();
   if (!q) return orders;
   return orders.filter((o) => {
-    const haystack = [o.id, o.shipping_name, o.guest_email, o.shipping_phone, o.shipping_city]
+    const haystack = [o.id, o.user_id, o.shipping_name, o.guest_email, o.shipping_phone, o.shipping_city]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();

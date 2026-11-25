@@ -35,7 +35,7 @@ function client(overrides: Record<string, any> = {}) {
       data: [{ id: "v1", price_cents: 7900, stock: 10, reserved: 0, package_id: null, products: product() }],
       error: null,
     },
-    orders: { count: 1, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },

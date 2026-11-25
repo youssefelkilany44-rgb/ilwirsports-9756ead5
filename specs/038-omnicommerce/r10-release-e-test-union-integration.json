@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-25T01:53:09.019Z",
+  "base": "a83b2e325990e74e9ae682b2cce5029ac12b2747",
+  "source_candidate": "8a8fa85455ddde34de979613b6e9658dd9765f4d",
+  "head": "e6dc4402c220064fb108b0f0e4c5c55c7960a541",
+  "changed_files": [
+    "src/test/038-r10-homepage-public-products.test.ts"
+  ],
+  "test_blob_exact": true,
+  "application_source_unchanged": true,
+  "review_sha256": "6e47879a12e2a4ebb672dd86d7834874c1f2a90588ffc5179ea3d2c88633a119",
+  "author_changed_file_tests": "16/16, exact source handoff; not root execution",
+  "root_tests": "Not rerun for this assertion-preserving test-helper-only integration; prior application integration16/16 remains separately pinned to a83b2e3",
+  "fresh_full_release_guard": "Running independently on exact frozen E8a8fa85; result not inferred",
+  "full_integrated_guard": "NOT_RUN",
+  "remote_write": false
+}

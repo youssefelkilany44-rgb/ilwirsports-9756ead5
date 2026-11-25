@@ -1,3 +1,4 @@
+import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 /**
  * Builds head() meta + Article/Breadcrumb JSON-LD for a blog post.
  *
@@ -37,11 +38,7 @@ const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 export function buildSeoArticleHead(input: SeoArticleInput) {
   const url = `${APP_ORIGIN}${input.path}`;
   const modified = input.dateModified ?? input.datePublished;
-  const image = input.image
-    ? input.image.startsWith("http")
-      ? input.image
-      : `${APP_ORIGIN}${input.image}`
-    : DEFAULT_OG_IMAGE;
+  const image = entitySocialImage(input.image ?? DEFAULT_OG_IMAGE);
   const breadcrumbName = input.breadcrumbName ?? input.title;
 
   return {
@@ -56,22 +53,12 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
       { property: "og:type", content: "article" },
       { property: "og:locale", content: "en_MY" },
       { property: "og:site_name", content: APP_BRAND },
-      { property: "og:image", content: image },
-      { property: "og:image:secure_url", content: image },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: input.title },
+      ...entitySocialMeta({title:input.title,description:input.description,image}),
       { property: "article:published_time", content: input.datePublished },
       { property: "article:modified_time", content: modified },
       { property: "article:author", content: input.author?.name ?? APP_BRAND },
       { property: "article:section", content: "Sports" },
-      // Twitter Card
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: input.title },
-      { name: "twitter:description", content: input.description },
-      { name: "twitter:image", content: image },
-      { name: "twitter:image:alt", content: input.title },
+
     ],
     links: [{ rel: "canonical", href: url }],
     scripts: [

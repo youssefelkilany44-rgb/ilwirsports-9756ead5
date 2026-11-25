@@ -1,0 +1,549 @@
+{
+  "base_commit": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+  "branch": "fix/omnicommerce-marketing-lease-fence",
+  "status": "CORRECTED_NATIVE_PASS_INDEPENDENT_REVIEW_PENDING",
+  "source_manifest": {
+    "source_commit": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+    "bundle_sha256": "756f3315ae23fe8fd7051a847fa938fc59936b8176d27cb088fa77c38acf5e49",
+    "files": [
+      {
+        "path": "scripts/test-omnicommerce-wishlist-native-pg.sh",
+        "sha256": "a55abc51c9ab26e0f4e4de7f32ca4794b9a965e3aec2cfca6292153e6d15bcef",
+        "bytes": 12660
+      },
+      {
+        "path": "scripts/test-omnicommerce-marketing-native-pg.sh",
+        "sha256": "58f613c25a62a64b89ab5496ef6c55d2f8943ba981c26a6838fcdc42c5d523c7",
+        "bytes": 17594
+      },
+      {
+        "path": "supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql",
+        "sha256": "9acb5281165c30878d427382fe583225de5f5a812832e2906758417debf3201b",
+        "bytes": 8301
+      },
+      {
+        "path": "supabase/migrations/20261026130300_marketing_email_consent.sql",
+        "sha256": "3bcb461c8cc49d9a8964bd8cc5878c55a3c255da1a01260e2a8d04c33e76de8c",
+        "bytes": 3204
+      },
+      {
+        "path": "supabase/migrations/20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql",
+        "sha256": "38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32",
+        "bytes": 24010
+      },
+      {
+        "path": "supabase/migrations/20261022099000_mcp_confirm_token_uses.sql",
+        "sha256": "d10d9833677c3f35a0a76ff96e6383ff36fd7a4a40bde8be2437b74a5a0ec852",
+        "bytes": 1109
+      },
+      {
+        "path": "supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql",
+        "sha256": "503a2a158f4b2b84cc9a1f7a3d0c014aca4117d948db0d93cd5d08e68476b3bb",
+        "bytes": 34359
+      },
+      {
+        "path": "supabase/migrations/20261124224700_omnicommerce_wishlist_alert_delivery.sql",
+        "sha256": "7b9589193bc6ae218b80b82b9c36a995a1a322aab8a49eb5d3abc6a7ff2844ba",
+        "bytes": 25713
+      },
+      {
+        "path": "supabase/migrations/20261029120000_marketing_email_delivery_idempotency.sql",
+        "sha256": "a4e80b6a159db3c092b83d5277ae57b1ab2b1b4af319d773b8d6c06191b6ee8e",
+        "bytes": 1259
+      },
+      {
+        "path": "specs/omnicommerce-agent04-growth/marketing-email-campaign.sql",
+        "bytes": 34324,
+        "sha256": "2aa820a881c7b357e9593a779f70ad41dc524de99c685496f4a3ce83ea3673f6"
+      }
+    ],
+    "state": "corrected validate_lease plus native expiry regression"
+  },
+  "original_discovery": {
+    "lease_until": "2026-11-25T09:04:02.790448+08:00",
+    "provider_called": false,
+    "send_started_at": "2026-11-25T09:04:02.796662+08:00",
+    "validation_returned": "t",
+    "started_after_expiry": true,
+    "observed_consent_lock_wait": 1,
+    "function_body_restored_exactly": true,
+    "function_body_sha256": "c5787fd8152536c4f9eddca0253ca7319ad5b621a81558b0fcc875bb86291a5a",
+    "native_printed_body_matches_source": true
+  },
+  "permanent_regression_red": {
+    "source_commit": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+    "source_blobs": [
+      {
+        "path": "scripts/test-omnicommerce-wishlist-native-pg.sh",
+        "sha256": "a55abc51c9ab26e0f4e4de7f32ca4794b9a965e3aec2cfca6292153e6d15bcef",
+        "bytes": 12660
+      },
+      {
+        "path": "scripts/test-omnicommerce-marketing-native-pg.sh",
+        "sha256": "58f613c25a62a64b89ab5496ef6c55d2f8943ba981c26a6838fcdc42c5d523c7",
+        "bytes": 17594
+      },
+      {
+        "path": "supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql",
+        "sha256": "9acb5281165c30878d427382fe583225de5f5a812832e2906758417debf3201b",
+        "bytes": 8301
+      },
+      {
+        "path": "supabase/migrations/20261026130300_marketing_email_consent.sql",
+        "sha256": "3bcb461c8cc49d9a8964bd8cc5878c55a3c255da1a01260e2a8d04c33e76de8c",
+        "bytes": 3204
+      },
+      {
+        "path": "supabase/migrations/20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql",
+        "sha256": "38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32",
+        "bytes": 24010
+      },
+      {
+        "path": "supabase/migrations/20261022099000_mcp_confirm_token_uses.sql",
+        "sha256": "d10d9833677c3f35a0a76ff96e6383ff36fd7a4a40bde8be2437b74a5a0ec852",
+        "bytes": 1109
+      },
+      {
+        "path": "supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql",
+        "sha256": "36d3e043b1c3b99eccc93df118a40ebb358bab61b5030d7410995cb456c26ea0",
+        "bytes": 33516
+      },
+      {
+        "path": "supabase/migrations/20261124224700_omnicommerce_wishlist_alert_delivery.sql",
+        "sha256": "7b9589193bc6ae218b80b82b9c36a995a1a322aab8a49eb5d3abc6a7ff2844ba",
+        "bytes": 25713
+      },
+      {
+        "path": "supabase/migrations/20261029120000_marketing_email_delivery_idempotency.sql",
+        "sha256": "a4e80b6a159db3c092b83d5277ae57b1ab2b1b4af319d773b8d6c06191b6ee8e",
+        "bytes": 1259
+      }
+    ],
+    "pg_bindir": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/bin",
+    "started": 1795569094.580256,
+    "runs": [
+      {
+        "lane": "marketing",
+        "exit_code": 1,
+        "seconds": 1.972386121749878,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-red-marketing.log",
+        "log_sha256": "25b85709a46383e9c3214238779e538c2a2f74c047a7ccd5c0ede65f6f281873",
+        "pass_lines": [],
+        "diagnostic": {
+          "exit_code": 1,
+          "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-red-marketing-diagnostic.log",
+          "sha256": "b8f79df22b7300dc8edb9e17b00ca744969af3eb368b4f8bc9f4047e76560051"
+        }
+      },
+      {
+        "lane": "wishlist",
+        "exit_code": 0,
+        "seconds": 0.9714100360870361,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-red-wishlist.log",
+        "log_sha256": "626f7cc0178a2203be5ee06ab6f8327a2be1a3536290be5f5bc71eb7bb2e4985",
+        "pass_lines": [
+          "PASS native wishlist delivery: actual original queue, derived-stock producer, legacy quarantine, ACL, clock gate, default-deny preferences, two-session claim, stale offer, shared promo cap, provider fixture receipt/replay, bounded retry, ambiguity reconciliation, sanitized health."
+        ]
+      }
+    ],
+    "candidate_files_modified": false,
+    "production_writes": false,
+    "provider_calls": false,
+    "port": 54851,
+    "server_version": "17.6",
+    "crypto_probe": "CREATE EXTENSION\n1.3:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "finished": 1795569100.3161097,
+    "all_sources_hash_verified": true,
+    "all_harnesses_pass": false,
+    "limitations": [
+      "Original harnesses use minimal auth/catalog fixtures and a truncated shared-promo predecessor limited to its reservation authority.",
+      "Original harness service_role is not BYPASSRLS; target default sandbox_exec grants are not modeled in these first exact runs.",
+      "The unchanged harnesses alter time-of-day expressions in disposable function definitions after their actual clock-gate check; candidate SQL files remain unchanged.",
+      "Client wrappers route unchanged harness commands to the isolated loopback-only PostgreSQL17.6 cluster.",
+      "No provider, SMTP, pg_net or app-hook requests are made; provider receipt strings are fixture data.",
+      "Original competing-session assertions verify final outcomes but do not explicitly observe a lock wait."
+    ]
+  },
+  "corrected_chain": {
+    "source_commit": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+    "source_blobs": [
+      {
+        "path": "scripts/test-omnicommerce-wishlist-native-pg.sh",
+        "sha256": "a55abc51c9ab26e0f4e4de7f32ca4794b9a965e3aec2cfca6292153e6d15bcef",
+        "bytes": 12660
+      },
+      {
+        "path": "scripts/test-omnicommerce-marketing-native-pg.sh",
+        "sha256": "58f613c25a62a64b89ab5496ef6c55d2f8943ba981c26a6838fcdc42c5d523c7",
+        "bytes": 17594
+      },
+      {
+        "path": "supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql",
+        "sha256": "9acb5281165c30878d427382fe583225de5f5a812832e2906758417debf3201b",
+        "bytes": 8301
+      },
+      {
+        "path": "supabase/migrations/20261026130300_marketing_email_consent.sql",
+        "sha256": "3bcb461c8cc49d9a8964bd8cc5878c55a3c255da1a01260e2a8d04c33e76de8c",
+        "bytes": 3204
+      },
+      {
+        "path": "supabase/migrations/20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql",
+        "sha256": "38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32",
+        "bytes": 24010
+      },
+      {
+        "path": "supabase/migrations/20261022099000_mcp_confirm_token_uses.sql",
+        "sha256": "d10d9833677c3f35a0a76ff96e6383ff36fd7a4a40bde8be2437b74a5a0ec852",
+        "bytes": 1109
+      },
+      {
+        "path": "supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql",
+        "sha256": "503a2a158f4b2b84cc9a1f7a3d0c014aca4117d948db0d93cd5d08e68476b3bb",
+        "bytes": 34359
+      },
+      {
+        "path": "supabase/migrations/20261124224700_omnicommerce_wishlist_alert_delivery.sql",
+        "sha256": "7b9589193bc6ae218b80b82b9c36a995a1a322aab8a49eb5d3abc6a7ff2844ba",
+        "bytes": 25713
+      },
+      {
+        "path": "supabase/migrations/20261029120000_marketing_email_delivery_idempotency.sql",
+        "sha256": "a4e80b6a159db3c092b83d5277ae57b1ab2b1b4af319d773b8d6c06191b6ee8e",
+        "bytes": 1259
+      },
+      {
+        "path": "specs/omnicommerce-agent04-growth/marketing-email-campaign.sql",
+        "bytes": 34324,
+        "sha256": "2aa820a881c7b357e9593a779f70ad41dc524de99c685496f4a3ce83ea3673f6"
+      }
+    ],
+    "pg_bindir": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/bin",
+    "started": 1795569181.2002277,
+    "runs": [
+      {
+        "lane": "marketing",
+        "exit_code": 0,
+        "seconds": 1.9707326889038086,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-green-marketing.log",
+        "log_sha256": "242487a240f473d367434b7de8e939c7e1f7d0fddefc143abfabb76a7f3a1735",
+        "pass_lines": [
+          "PASS observed consent lock crosses lease expiry: blocked=1 validation=false send_started_at=null expiry_reconciled=failed",
+          "PASS native consent/dedupe + email candidate: disabled policy, role/ACL, immutable approved copy/channel, actual clock gate, concurrent shared recipient, wrong address, single provider-start fence, receipt replay, opt-out, cancellation. Provider ID fixture only."
+        ]
+      },
+      {
+        "lane": "wishlist",
+        "exit_code": 0,
+        "seconds": 0.9681315422058105,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-green-wishlist.log",
+        "log_sha256": "626f7cc0178a2203be5ee06ab6f8327a2be1a3536290be5f5bc71eb7bb2e4985",
+        "pass_lines": [
+          "PASS native wishlist delivery: actual original queue, derived-stock producer, legacy quarantine, ACL, clock gate, default-deny preferences, two-session claim, stale offer, shared promo cap, provider fixture receipt/replay, bounded retry, ambiguity reconciliation, sanitized health."
+        ]
+      }
+    ],
+    "candidate_files_modified": false,
+    "production_writes": false,
+    "provider_calls": false,
+    "port": 42819,
+    "server_version": "17.6",
+    "crypto_probe": "CREATE EXTENSION\n1.3:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "finished": 1795569184.8775566,
+    "all_sources_hash_verified": true,
+    "all_harnesses_pass": true,
+    "limitations": [
+      "Original harnesses use minimal auth/catalog fixtures and a truncated shared-promo predecessor limited to its reservation authority.",
+      "Original harness service_role is not BYPASSRLS; target default sandbox_exec grants are not modeled in these first exact runs.",
+      "The unchanged harnesses alter time-of-day expressions in disposable function definitions after their actual clock-gate check; candidate SQL files remain unchanged.",
+      "Client wrappers route unchanged harness commands to the isolated loopback-only PostgreSQL17.6 cluster.",
+      "No provider, SMTP, pg_net or app-hook requests are made; provider receipt strings are fixture data.",
+      "Original competing-session assertions verify final outcomes but do not explicitly observe a lock wait."
+    ]
+  },
+  "corrected_observer": {
+    "source_commit": "3ee8b7dc54f60e25398fdfaa6a658f3935d98c2a",
+    "source_blobs": [
+      {
+        "path": "scripts/test-omnicommerce-wishlist-native-pg.sh",
+        "sha256": "a55abc51c9ab26e0f4e4de7f32ca4794b9a965e3aec2cfca6292153e6d15bcef",
+        "bytes": 12660
+      },
+      {
+        "path": "scripts/test-omnicommerce-marketing-native-pg.sh",
+        "sha256": "58f613c25a62a64b89ab5496ef6c55d2f8943ba981c26a6838fcdc42c5d523c7",
+        "bytes": 17594
+      },
+      {
+        "path": "supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql",
+        "sha256": "9acb5281165c30878d427382fe583225de5f5a812832e2906758417debf3201b",
+        "bytes": 8301
+      },
+      {
+        "path": "supabase/migrations/20261026130300_marketing_email_consent.sql",
+        "sha256": "3bcb461c8cc49d9a8964bd8cc5878c55a3c255da1a01260e2a8d04c33e76de8c",
+        "bytes": 3204
+      },
+      {
+        "path": "supabase/migrations/20261102170000_s040_atomic_promo_reservations_and_product_metadata.sql",
+        "sha256": "38eee847a988123d0d4847d42b29791526b91cad2686190618bd637e66fe6c32",
+        "bytes": 24010
+      },
+      {
+        "path": "supabase/migrations/20261022099000_mcp_confirm_token_uses.sql",
+        "sha256": "d10d9833677c3f35a0a76ff96e6383ff36fd7a4a40bde8be2437b74a5a0ec852",
+        "bytes": 1109
+      },
+      {
+        "path": "supabase/migrations/20261124224300_omnicommerce_marketing_email_campaign.sql",
+        "sha256": "503a2a158f4b2b84cc9a1f7a3d0c014aca4117d948db0d93cd5d08e68476b3bb",
+        "bytes": 34359
+      },
+      {
+        "path": "supabase/migrations/20261124224700_omnicommerce_wishlist_alert_delivery.sql",
+        "sha256": "7b9589193bc6ae218b80b82b9c36a995a1a322aab8a49eb5d3abc6a7ff2844ba",
+        "bytes": 25713
+      },
+      {
+        "path": "supabase/migrations/20261029120000_marketing_email_delivery_idempotency.sql",
+        "sha256": "a4e80b6a159db3c092b83d5277ae57b1ab2b1b4af319d773b8d6c06191b6ee8e",
+        "bytes": 1259
+      },
+      {
+        "path": "specs/omnicommerce-agent04-growth/marketing-email-campaign.sql",
+        "bytes": 34324,
+        "sha256": "2aa820a881c7b357e9593a779f70ad41dc524de99c685496f4a3ce83ea3673f6"
+      }
+    ],
+    "pg_bindir": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/bin",
+    "started": 1795569209.3537543,
+    "runs": [
+      {
+        "lane": "marketing",
+        "exit_code": 0,
+        "seconds": 1.6265270709991455,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-observed-green-marketing.log",
+        "log_sha256": "642d05191cc86443287a1540782a03cd3398a80b44813ac7a6c7fa134f7645ad",
+        "pass_lines": [
+          "PASS observed marketing advisory contention: gate_ready=1 blocked_workers=2 ready=1 skipped=1 reservation_count=1 queued_delivery_count=1",
+          "PASS exact restored validation body rejects consent-wait expiry; send_started_at remains NULL"
+        ]
+      },
+      {
+        "lane": "wishlist",
+        "exit_code": 0,
+        "seconds": 0.4685509204864502,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_marketing_fence_20261125/fence-observed-green-wishlist.log",
+        "log_sha256": "9e2810b5c1dc56464718f07adf9fb8609694af7530be632c111eb77fcf7eb854",
+        "pass_lines": [
+          "PASS observed wishlist SKIP LOCKED overlap: first_ready=1 nowait_sqlstate=55P03 second_state=idle leased_count=1"
+        ]
+      }
+    ],
+    "candidate_files_modified": false,
+    "production_writes": false,
+    "provider_calls": false,
+    "port": 57243,
+    "server_version": "17.6",
+    "crypto_probe": "CREATE EXTENSION\n1.3:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "finished": 1795569212.2904527,
+    "all_sources_hash_verified": true,
+    "all_observer_scripts_completed": true,
+    "limitations": [
+      "Separate observer fixtures; not the original harnesses. Candidate SQL and all nine source blobs remain unchanged.",
+      "Minimal base tables, reservation-authority prefix and intentional daytime fixtures remain; exact original validation function restored before expiry observation.",
+      "Target service_role BYPASSRLS and sandbox_exec SELECT/INSERT defaults are modeled only in the disposable native cluster.",
+      "No provider calls or live state changes; additional historical rows are explicitly fixture data."
+    ],
+    "contract_failures": [],
+    "validation_verdict": "OBSERVED_TESTS_PASS"
+  },
+  "corrected_exact_body_expiry": {
+    "lease_until": "2026-11-25T09:13:31.629892+08:00",
+    "provider_called": false,
+    "send_started_at": null,
+    "validation_returned": "f",
+    "started_after_expiry": null,
+    "send_started_at_is_null": true,
+    "observed_consent_lock_wait": 1,
+    "function_body_restored_exactly": true,
+    "function_body_sha256": "7d38e515d6926dfa8759a9b016e49fad61dc8d2cd0f2eb88e4b17dc8f9d16ad1",
+    "native_printed_body_matches_source": true
+  },
+  "legacy_controls": {
+    "policy_enabled": false,
+    "legacy_processed": 1,
+    "legacy_unverified": 1,
+    "legacy_pending_log": 1,
+    "service_role_bypass": true,
+    "legacy_sent_unverified": 1,
+    "service_role_insert_log": false,
+    "service_role_insert_events": false,
+    "service_role_update_events": false
+  },
+  "notify_expected": {
+    "unchanged_after_224700": true,
+    "function_body_sha256": "c083b42fbc40b737fc1528570ec77d38c8b26afc265a854e3f586610050bcf30",
+    "function_definition_sha256": "ced9570a92c6846f1fc1fa23f9bf037265a93726d6ec7a196e18fd865aff2875",
+    "hook_url": "https://ilwirsports.app/api/public/hooks/wishlist-alerts",
+    "secret_getter_reference": "public.get_cron_secret()",
+    "secret_getter_invoked_for_inspection": false,
+    "definition": "CREATE OR REPLACE FUNCTION public._wishlist_alerts_notify()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  secret TEXT;\nBEGIN\n  BEGIN\n    secret := public.get_cron_secret();\n  EXCEPTION WHEN OTHERS THEN\n    secret := NULL;\n  END;\n  BEGIN\n    PERFORM net.http_post(\n      url := 'https://ilwirsports.app/api/public/hooks/wishlist-alerts',\n      headers := jsonb_build_object(\n        'Content-Type','application/json',\n        'Authorization', 'Bearer ' || COALESCE(secret,'')\n      ),\n      body := '{}'::jsonb\n    );\n  EXCEPTION WHEN OTHERS THEN\n    -- pg_net not available or network error: cron will still drain the queue.\n    NULL;\n  END;\nEND $function$\n",
+    "body": "\nDECLARE\n  secret TEXT;\nBEGIN\n  BEGIN\n    secret := public.get_cron_secret();\n  EXCEPTION WHEN OTHERS THEN\n    secret := NULL;\n  END;\n  BEGIN\n    PERFORM net.http_post(\n      url := 'https://ilwirsports.app/api/public/hooks/wishlist-alerts',\n      headers := jsonb_build_object(\n        'Content-Type','application/json',\n        'Authorization', 'Bearer ' || COALESCE(secret,'')\n      ),\n      body := '{}'::jsonb\n    );\n  EXCEPTION WHEN OTHERS THEN\n    -- pg_net not available or network error: cron will still drain the queue.\n    NULL;\n  END;\nEND "
+  },
+  "runtime_build": {
+    "started": 1795568243.5370805,
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "source_url": "https://ftp.postgresql.org/pub/source/v17.6/postgresql-17.6.tar.bz2",
+    "source_sha256": "e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+    "prefix": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install",
+    "steps": [
+      {
+        "name": "configure",
+        "args": [
+          "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/postgresql-17.6/configure",
+          "--prefix=/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install",
+          "--without-readline",
+          "--without-zlib",
+          "--without-icu",
+          "--with-ssl=openssl"
+        ],
+        "exit_code": 0,
+        "seconds": 12.427740812301636,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/configure.log",
+        "log_sha256": "7af94f7a3d442382ce7f2664a4ecfb346dff4f57653a1ffef281f1158d5efdec"
+      },
+      {
+        "name": "make",
+        "args": [
+          "make",
+          "-j1"
+        ],
+        "exit_code": 0,
+        "seconds": 227.40391874313354,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/make.log",
+        "log_sha256": "50c6587d45833fa1061cefbdd6a71677d3e2bcaca7f9b2773c7c052dfc9971f6"
+      },
+      {
+        "name": "install",
+        "args": [
+          "make",
+          "-j1",
+          "install"
+        ],
+        "exit_code": 0,
+        "seconds": 1.7501461505889893,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install.log",
+        "log_sha256": "caebab5a50505da28cad613606042dfe5b2833690427521a238eb17bcf044a65"
+      },
+      {
+        "name": "pgcrypto_make",
+        "args": [
+          "make",
+          "-j1",
+          "-C",
+          "contrib/pgcrypto"
+        ],
+        "exit_code": 0,
+        "seconds": 2.6084065437316895,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/pgcrypto_make.log",
+        "log_sha256": "05a07b7ebc5a7c8011b923c181eca5e9ef00e09ddbd95447b3fb49f91795c1fa"
+      },
+      {
+        "name": "pgcrypto_install",
+        "args": [
+          "make",
+          "-j1",
+          "-C",
+          "contrib/pgcrypto",
+          "install"
+        ],
+        "exit_code": 0,
+        "seconds": 0.03223299980163574,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/pgcrypto_install.log",
+        "log_sha256": "9965d9efc3d72386fc1e3f9f43da598e2946462229a6beceae14f6264642ba44"
+      }
+    ],
+    "openssl_pkg_config": "3.5.7",
+    "openssl_provenance": "Existing executor headers/libraries; no system package installation performed.",
+    "openssl_libraries": [
+      {
+        "path": "/usr/lib/x86_64-linux-gnu/libssl.so.3",
+        "sha256": "9592038e92d1f41affcbb625334d0b6e788714c889104fa6d5b107cf9fd657f2"
+      },
+      {
+        "path": "/usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+        "sha256": "8ae56f0a9481280a68c19f59809cd242a07a91ad7142944d21a878221992244b"
+      }
+    ],
+    "version": "postgres (PostgreSQL) 17.6",
+    "pg_config": "'--prefix=/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install' '--without-readline' '--without-zlib' '--without-icu' '--with-ssl=openssl'",
+    "pgcrypto_files": [
+      {
+        "path": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/share/postgresql/extension/pgcrypto.control",
+        "sha256": "2a6c81eef34ae6cee9ff5b557f3b6285db7fdd7bc76ee57798e82c945c61c939",
+        "bytes": 152
+      },
+      {
+        "path": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/share/postgresql/extension/pgcrypto--1.3.sql",
+        "sha256": "84f8eee1d6b03982fac596988b46bf89d5d5d8790d3133783eedad38bc7d8d38",
+        "bytes": 5708
+      },
+      {
+        "path": "/workspace/scratch/b8abe423a7b7/r10_wishlist_pg17_crypto/install/lib/postgresql/pgcrypto.so",
+        "sha256": "324dc062a7e1e5f037f6edfe9a114f1e6d49526bf660e62bb4de2849c799bd4e",
+        "bytes": 139824
+      }
+    ],
+    "finished": 1795568487.8018234
+  },
+  "review_diff": {
+    "exit_code": 1,
+    "finding": "R11-edited-applied-migration",
+    "suppressed": false,
+    "coordinator_confirms_candidate_not_applied": true
+  },
+  "candidate_twin_only_difference": "SET LOCAL statement_timeout='30s';",
+  "production_writes": false,
+  "provider_calls": false,
+  "pushed": false,
+  "full_typescript_or_build_run": false,
+  "evidence_artifact_hashes": [
+    {
+      "path": "fence-red-marketing.log",
+      "sha256": "25b85709a46383e9c3214238779e538c2a2f74c047a7ccd5c0ede65f6f281873",
+      "bytes": 357
+    },
+    {
+      "path": "fence-red-marketing-diagnostic.log",
+      "sha256": "b8f79df22b7300dc8edb9e17b00ca744969af3eb368b4f8bc9f4047e76560051",
+      "bytes": 64805
+    },
+    {
+      "path": "fence-red-wishlist.log",
+      "sha256": "626f7cc0178a2203be5ee06ab6f8327a2be1a3536290be5f5bc71eb7bb2e4985",
+      "bytes": 1775
+    },
+    {
+      "path": "fence-green-marketing.log",
+      "sha256": "242487a240f473d367434b7de8e939c7e1f7d0fddefc143abfabb76a7f3a1735",
+      "bytes": 742
+    },
+    {
+      "path": "fence-green-wishlist.log",
+      "sha256": "626f7cc0178a2203be5ee06ab6f8327a2be1a3536290be5f5bc71eb7bb2e4985",
+      "bytes": 1775
+    },
+    {
+      "path": "fence-observed-green-marketing.log",
+      "sha256": "642d05191cc86443287a1540782a03cd3398a80b44813ac7a6c7fa134f7645ad",
+      "bytes": 640
+    },
+    {
+      "path": "fence-observed-green-wishlist.log",
+      "sha256": "9e2810b5c1dc56464718f07adf9fb8609694af7530be632c111eb77fcf7eb854",
+      "bytes": 1575
+    }
+  ],
+  "source_identity_note": "Runner source_commit denotes the checkout baseline; the corrected tested worktree content is pinned by SHA-256. The final local commit is verified separately against those blobs."
+}

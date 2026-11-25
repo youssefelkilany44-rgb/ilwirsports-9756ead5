@@ -39,13 +39,19 @@ function fakeFrom(table: string): any {
   let op: "select" | "update" = "select";
   let patch: Record<string, any> = {};
   let missingColumn: string | null = null;
+  let head = false;
+  let exactCount = false;
   const matched = () => rowsOf().filter((row) => filters.every((keep) => keep(row)));
   const failure = () =>
     missingColumn
       ? { code: "42703", message: `column ${table}.${missingColumn} does not exist` }
       : null;
   const query: any = {
-    select: () => query,
+    select: (_columns: string, options?: { head?: boolean; count?: string }) => {
+      head = options?.head === true;
+      exactCount = options?.count === "exact";
+      return query;
+    },
     order: () => query,
     limit: () => query,
     eq: (col: string, value: unknown) => {
@@ -87,7 +93,12 @@ function fakeFrom(table: string): any {
     },
     then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
       const data = matched();
-      return Promise.resolve({ data, count: data.length, error: failure() }).then(resolve, reject);
+      const error = failure();
+      return Promise.resolve({
+        data: error !== null || head ? null : data,
+        count: error === null && exactCount ? data.length : null,
+        error,
+      }).then(resolve, reject);
     },
   };
   return query;
@@ -116,6 +127,10 @@ import {
 const SESSION = "11111111-1111-4111-8111-111111111023";
 const CREATED = "22222222-2222-4222-8222-222222222023";
 const ARTICLE = "33333333-3333-4333-8333-333333333023";
+const HOST = "44444444-4444-4444-8444-444444444023";
+const PLAYER = "55555555-5555-4555-8555-555555555023";
+const STAFF = "66666666-6666-4666-8666-666666666023";
+const STRANGER = "77777777-7777-4777-8777-777777777023";
 const BLOG = "https://ilwirsports.app/blog/";
 
 // Successful results are wrapped under one per-tool key (for example session_article_preview).
@@ -156,14 +171,15 @@ beforeEach(() => {
         id: SESSION,
         title: "Saturday Futsal",
         slug: "saturday-futsal",
-        host_id: "host-023",
+        host_id: HOST,
         end_at: null,
+        status: "completed",
       },
     ],
     session_participants: [
       {
         session_id: SESSION,
-        user_id: "player-023",
+        user_id: PLAYER,
         status: "attended",
         attended_at: "2026-10-20T12:00:00Z",
       },
@@ -275,7 +291,7 @@ describe("023 T26b review-link tools return the article URL and status", () => {
   it("get_session_review_link adds article_url and session_article_status and keeps the recap article_status", async () => {
     const result: any = await (getSessionReviewLink as any).handler(
       { session_id: SESSION },
-      ctx("host-023"),
+      ctx(HOST),
     );
 
     expect(result.structuredContent).toMatchObject({
@@ -290,7 +306,7 @@ describe("023 T26b review-link tools return the article URL and status", () => {
   it("host_request_reviews adds article_url and session_article_status", async () => {
     const result: any = await (hostRequestReviews as any).handler(
       { session_id: SESSION },
-      ctx("host-023"),
+      ctx(HOST),
     );
 
     expect(result.structuredContent).toMatchObject({
@@ -306,7 +322,7 @@ describe("023 T26b get_session_article access and shape", () => {
   it("lets the host read the status, URL, title, slug and excerpt", async () => {
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("host-023"),
+      ctx(HOST),
     );
 
     expect(result.isError).toBeFalsy();
@@ -324,7 +340,7 @@ describe("023 T26b get_session_article access and shape", () => {
   it("lets an active participant read it", async () => {
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("player-023"),
+      ctx(PLAYER),
     );
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent.article_status).toBe("live_indexed");
@@ -334,7 +350,7 @@ describe("023 T26b get_session_article access and shape", () => {
     db.staffRoles = ["admin"];
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("staff-023"),
+      ctx(STAFF),
     );
     expect(result.isError).toBeFalsy();
   });
@@ -342,7 +358,7 @@ describe("023 T26b get_session_article access and shape", () => {
   it("refuses a stranger with a clear forbidden code and no article data", async () => {
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("stranger-023"),
+      ctx(STRANGER),
     );
 
     expect(result.isError).toBe(true);
@@ -359,7 +375,7 @@ describe("023 T26b get_session_article access and shape", () => {
     db.tables.articles = [articleRow({ ai_status: "skipped_private" }, "draft")];
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("host-023"),
+      ctx(HOST),
     );
     expect(result.structuredContent).toMatchObject({
       article_status: "private_draft",
@@ -367,14 +383,18 @@ describe("023 T26b get_session_article access and shape", () => {
     });
   });
 
-  it("returns none without a raw database error when the column is missing", async () => {
+  it("reports unavailable without fabricating an absent article when the column is missing", async () => {
     db.articleSessionIdMissing = true;
     const result: any = await (getSessionArticle as any).handler(
       { session_id: SESSION },
-      ctx("host-023"),
+      ctx(HOST),
     );
-    expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toMatchObject({ article_status: "none", article_url: null });
+    expect(db.tables.articles).toHaveLength(1);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("article_read_unavailable");
+    expect(result.structuredContent).not.toHaveProperty("article_status");
+    expect(result.structuredContent).not.toHaveProperty("article_url");
+    expect(JSON.stringify(result)).not.toContain("Saturday Futsal story");
     expect(JSON.stringify(result)).not.toMatch(/column|does not exist|42703/);
   });
 });
@@ -385,7 +405,7 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
   const article = () => db.tables.articles[0];
 
   it("refuses non-staff and writes nothing", async () => {
-    const result: any = await handler({ session_id: SESSION, reason }, ctx("player-023"));
+    const result = await handler({ session_id: SESSION, reason }, ctx(PLAYER));
     expect(result.isError).toBe(true);
     expect(result.structuredContent.error.code).toBe("forbidden");
     expect(article().metadata.ai_status).toBe("ready");
@@ -394,13 +414,13 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
 
   it("refuses a reason shorter than 8 characters", async () => {
     db.staffRoles = ["store_manager"];
-    const result: any = await handler({ session_id: SESSION, reason: "short" }, ctx("staff-023"));
+    const result = await handler({ session_id: SESSION, reason: "short" }, ctx(STAFF));
     expect(result.structuredContent.error.code).toBe("invalid_input");
   });
 
   it("returns a preview with a confirm_token and does not write on the preview call", async () => {
     db.staffRoles = ["store_manager"];
-    const result: any = await handler({ session_id: SESSION, reason }, ctx("staff-023"));
+    const result = await handler({ session_id: SESSION, reason }, ctx(STAFF));
 
     expect(result.isError).toBeFalsy();
     expect(body(result).mode).toBe("preview");
@@ -412,7 +432,7 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
     db.staffRoles = ["store_manager"];
     const result: any = await handler(
       { session_id: SESSION, reason, confirm_token: "v2.bogus.1.2.3.4" },
-      ctx("staff-023"),
+      ctx(STAFF),
     );
 
     expect(result.isError).toBe(true);
@@ -424,7 +444,7 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
   it("refuses prose locked by staff edits (metadata.auto=false), even with a token", async () => {
     db.staffRoles = ["store_manager"];
     article().metadata = { ...article().metadata, auto: false };
-    const preview: any = await handler({ session_id: SESSION, reason }, ctx("staff-023"));
+    const preview = await handler({ session_id: SESSION, reason }, ctx(STAFF));
 
     expect(preview.isError).toBe(true);
     expect(preview.structuredContent.error.code).toBe("staff_locked_prose");
@@ -433,13 +453,13 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
 
   it("resets to pending on confirm, keeps auto, writes one audit row, and refuses a replayed token", async () => {
     db.staffRoles = ["store_manager"];
-    const preview: any = await handler({ session_id: SESSION, reason }, ctx("staff-023"));
+    const preview = await handler({ session_id: SESSION, reason }, ctx(STAFF));
     const token = body(preview).confirm_token as string;
 
     const before = { ...article().metadata };
     const applied: any = await handler(
       { session_id: SESSION, reason, confirm_token: token },
-      ctx("staff-023"),
+      ctx(STAFF),
     );
     expect(applied.isError).toBeFalsy();
     expect(body(applied)).toMatchObject({ mode: "applied", ok: true, ai_status: "pending" });
@@ -453,7 +473,7 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
 
     expect(db.tables.store_audit_log).toHaveLength(1);
     expect(db.tables.store_audit_log[0]).toMatchObject({
-      actor: "staff-023",
+      actor: STAFF,
       action: "mcp.admin_regenerate_session_article",
       entity: "articles",
     });
@@ -462,7 +482,7 @@ describe("023 T26b admin_regenerate_session_article (staff, preview then confirm
     article().metadata = before;
     const replay: any = await handler(
       { session_id: SESSION, reason, confirm_token: token },
-      ctx("staff-023"),
+      ctx(STAFF),
     );
     expect(replay.isError).toBe(true);
     expect(replay.structuredContent.error.code).toBe("confirm_token_used");
@@ -506,10 +526,10 @@ describe("023 T26b host_create_session returns article_url after create", () => 
     db.tables.articles[1].session_id = CREATED;
 
     const form = answers();
-    const preview: any = await handler(form, ctx("host-023"));
+    const preview = await handler(form, ctx(HOST));
     const created: any = await handler(
       { ...form, confirm_token: body(preview).confirm_token },
-      ctx("host-023"),
+      ctx(HOST),
     );
 
     expect(body(created).status).toBe("created");
@@ -518,10 +538,10 @@ describe("023 T26b host_create_session returns article_url after create", () => 
 
   it("returns article_url null when no article exists yet", async () => {
     const form = answers();
-    const preview: any = await handler(form, ctx("host-023"));
+    const preview = await handler(form, ctx(HOST));
     const created: any = await handler(
       { ...form, confirm_token: body(preview).confirm_token },
-      ctx("host-023"),
+      ctx(HOST),
     );
 
     expect(body(created).status).toBe("created");

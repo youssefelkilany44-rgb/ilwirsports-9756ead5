@@ -1,5 +1,5 @@
 import type { ToolContext } from "@lovable.dev/mcp-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import adminPaymentsActionTool from "@/lib/mcp/tools/admin-payments-action";
 import adminPaymentsHealthTool from "@/lib/mcp/tools/admin-payments-health";
 
@@ -71,7 +71,10 @@ vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
   requestMatchesStaffContext: () => state.contextMatches,
 }));
 
-function ctx(userId = "admin-user-1"): ToolContext {
+const ADMIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+const OTHER_ADMIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+
+function ctx(userId = ADMIN): ToolContext {
   return {
     isAuthenticated: () => true,
     getUserId: () => userId,
@@ -89,16 +92,18 @@ const invokePaymentsHealthTool = (
   context: ToolContext = ctx(),
 ) => (adminPaymentsHealthTool.handler as any)(input, context);
 
-const FIXTURES: Record<string, Record<string, unknown>> = {
+const INITIAL_FIXTURES: Record<string, Record<string, unknown>> = {
   payments: {
     id: "44444444-4444-4444-8444-444444444444",
     order_id: "66666666-6666-4666-8666-666666666666",
     amount_cents: 2500,
     currency: "MYR",
-    status: "pending",
+    status: "pending_review",
+    provider: "duitnow",
+    provider_ref: "synthetic-receipt-object",
     user_id: "77777777-7777-4777-8777-777777777777",
   },
-  profiles: { display_name: "Aisha Rahman" },
+  profiles: { id: "77777777-7777-4777-8777-777777777777", display_name: "Aisha Rahman" },
   organizer_payouts: {
     id: "55555555-5555-4555-8555-555555555555",
     status: "pending",
@@ -110,20 +115,26 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   },
   orders: {
     id: "66666666-6666-4666-8666-666666666666",
-    status: "pending",
+    status: "pending_review",
     total_cents: 2500,
     currency: "MYR",
     user_id: "77777777-7777-4777-8777-777777777777",
   },
 };
 
+let fixtures: typeof INITIAL_FIXTURES;
+
 const PAYMENT_ID = "44444444-4444-4444-8444-444444444444";
 const PAYOUT_ID = "55555555-5555-4555-8555-555555555555";
 const ORDER_ID = "66666666-6666-4666-8666-666666666666";
 
 describe("T065 MCP admin_payments_action & admin_payments_health", () => {
+  afterEach(()=>vi.unstubAllEnvs());
   beforeEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
+    for(const name of ["HITPAY_SANDBOX_API_KEY","HITPAY_SANDBOX_SALT","HITPAY_SANDBOX_WEBHOOK_SALT"])vi.stubEnv(name,"fixture-present");
+    for(const name of ["HITPAY_LIVE_API_KEY","HITPAY_LIVE_SALT","HITPAY_LIVE_WEBHOOK_SALT"])vi.stubEnv(name,"");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-secret-key");
+    fixtures = structuredClone(INITIAL_FIXTURES);
     state.auditRows = [];
     state.usedNonces = new Set();
     state.auditFails = false;
@@ -131,14 +142,14 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
 
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
-      userId: "admin-user-1",
+      userId: ADMIN,
     });
 
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: () => Promise.resolve({ data: FIXTURES[table] ?? null, error: null }),
+            maybeSingle: () => Promise.resolve({ data: fixtures[table] ?? null, error: null }),
           }),
         }),
         insert: (row: Record<string, unknown>) => {
@@ -159,7 +170,13 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
       }),
     }));
 
-    state.approveManualPayment.mockReset().mockResolvedValue({ ok: true });
+    state.approveManualPayment.mockReset().mockImplementation(async () => {
+      // The canonical approval service updates both records; its acknowledgment
+      // alone must not make the adapter report a verified payment outcome.
+      fixtures.payments.status = "succeeded";
+      fixtures.orders.status = "paid";
+      return { ok: true };
+    });
     state.rejectManualPayment.mockReset().mockResolvedValue({ ok: true });
     state.markOrganizerPayoutPaid.mockReset().mockResolvedValue({ ok: true });
     state.markOrganizerPayoutFailed.mockReset().mockResolvedValue({ ok: true });
@@ -224,90 +241,72 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     expect(state.checkHitpayBootStatus).not.toHaveBeenCalled();
   });
 
-  it("requires preview -> confirm_token for approve_manual, mark_payout, and retry_webhook and writes audit rows", async () => {
-    const approvePreview = await invokePaymentsActionTool(
-      {
-        action: "approve_manual",
-        payment_id: PAYMENT_ID,
-        reason: "Verified bank receipt match for order",
-      },
-      ctx(),
-    );
+  it("requires preview -> confirm_token for manual approval and audits the verified receipt", async () => {
+    const input = {
+      action: "approve_manual",
+      payment_id: PAYMENT_ID,
+      reason: "Verified bank receipt match for order",
+    };
+    const approvePreview = await invokePaymentsActionTool(input);
     expect(approvePreview.isError).toBeFalsy();
-    const approveToken = (approvePreview.structuredContent as any).confirm_token;
+    const preview = approvePreview.structuredContent.payment_action;
+    expect(preview).toMatchObject({ mode: "preview", requires_confirmation: true });
     expect(state.approveManualPayment).not.toHaveBeenCalled();
+    expect(state.usedNonces.size).toBe(0);
+    expect(state.auditRows).toEqual([]);
 
-    const approveConfirm = await invokePaymentsActionTool(
-      {
-        action: "approve_manual",
-        payment_id: PAYMENT_ID,
-        reason: "Verified bank receipt match for order",
-        confirm_token: approveToken,
-      },
-      ctx(),
-    );
-    expect((approveConfirm.structuredContent as any).ok).toBe(true);
-    expect(state.approveManualPayment).toHaveBeenCalledWith({
-      data: {
-        payment_id: PAYMENT_ID,
-      },
+    const approveConfirm = await invokePaymentsActionTool({
+      ...input,
+      confirm_token: preview.confirm_token,
     });
+    expect(approveConfirm.isError).toBeFalsy();
+    expect(approveConfirm.structuredContent.payment_action).toMatchObject({
+      ok: true,
+      mode: "confirmed",
+      result: { payment_status: "succeeded", order_status: "paid", bank_transfer_performed: false },
+    });
+    expect(state.approveManualPayment).toHaveBeenCalledExactlyOnceWith({
+      data: { payment_id: PAYMENT_ID },
+    });
+    expect(state.usedNonces.size).toBe(1);
+    expect(state.auditRows).toHaveLength(1);
+    expect(state.auditRows[0].table).toBe("store_audit_log");
+  });
 
-    const payoutPreview = await invokePaymentsActionTool(
-      {
-        action: "mark_payout",
+  it.each(["reject_manual", "mark_payout", "retry_webhook"])(
+    "keeps unavailable %s closed before confirmation or business writes",
+    async (action) => {
+      const input = {
+        action,
+        payment_id: PAYMENT_ID,
         payout_id: PAYOUT_ID,
         payout_status: "paid",
         payout_reference: "DUITNOW-REF-9001",
-        reason: "Settled organizer payout via DuitNow",
-      },
-      ctx(),
-    );
-    const payoutConfirm = await invokePaymentsActionTool(
-      {
-        action: "mark_payout",
-        payout_id: PAYOUT_ID,
-        payout_status: "paid",
-        payout_reference: "DUITNOW-REF-9001",
-        reason: "Settled organizer payout via DuitNow",
-        confirm_token: (payoutPreview.structuredContent as any).confirm_token,
-      },
-      ctx(),
-    );
-    expect((payoutConfirm.structuredContent as any).ok).toBe(true);
-    expect(state.markOrganizerPayoutPaid).toHaveBeenCalledWith({
-      data: {
-        payoutId: PAYOUT_ID,
-        payoutReference: "DUITNOW-REF-9001",
-        notes: "Settled organizer payout via DuitNow",
-      },
-    });
-
-    const retryPreview = await invokePaymentsActionTool(
-      {
-        action: "retry_webhook",
         order_id: ORDER_ID,
-        reason: "Replay sandbox HitPay webhook after transient timeout",
-      },
-      ctx(),
-    );
-    const retryConfirm = await invokePaymentsActionTool(
-      {
-        action: "retry_webhook",
-        order_id: ORDER_ID,
-        reason: "Replay sandbox HitPay webhook after transient timeout",
-        confirm_token: (retryPreview.structuredContent as any).confirm_token,
-      },
-      ctx(),
-    );
-    expect((retryConfirm.structuredContent as any).ok).toBe(true);
-    expect(state.replayHitpayCompletedWebhook).toHaveBeenCalledWith({
-      data: {
-        orderId: ORDER_ID,
-        status: undefined,
-      },
-    });
-    expect(state.auditRows).toHaveLength(3);
+        reason: "Owner reviewed the requested operation",
+      };
+      // Both preview and a caller-supplied old token must stop at the same gate.
+      for (const confirm_token of [undefined, "synthetic-old-confirmation-token"]) {
+        const result = await invokePaymentsActionTool({ ...input, confirm_token });
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent.error).toMatchObject({
+          code: "action_unavailable",
+          outcome: "not_attempted",
+        });
+        expect(result.structuredContent.payment_action).toBeUndefined();
+      }
+      expect(state.supabaseServiceRole).not.toHaveBeenCalled();
+      expect(state.usedNonces.size).toBe(0);
+      expect(state.auditRows).toEqual([]);
+      for (const mutation of [
+        state.approveManualPayment,
+        state.rejectManualPayment,
+        state.markOrganizerPayoutPaid,
+        state.markOrganizerPayoutFailed,
+        state.replayHitpayCompletedWebhook,
+      ]) {
+        expect(mutation).not.toHaveBeenCalled();
+      }
   });
 
   it("returns HitPay mode and boolean secret presence by name without leaking secret values", async () => {
@@ -338,13 +337,33 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
         HITPAY_SANDBOX_WEBHOOK_SALT: true,
       },
       live: {
-        HITPAY_LIVE_API_KEY: false,
+        HITPAY_LIVE_API_KEY: true,
         HITPAY_LIVE_SALT: false,
         HITPAY_LIVE_WEBHOOK_SALT: false,
       },
     });
   });
 
+  it("validates diagnostic shape, strips unexpected credential fields and labels fingerprints as environment-only",async()=>{
+    state.saltCandidateReport.mockResolvedValue([{name:"HITPAY_SANDBOX_WEBHOOK_SALT",fingerprint:"a1b2c3",length:32,value:"PRIVATE_SALT"}]);
+    const r=await invokePaymentsHealthTool({reason:"Check local configuration metadata"});
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent.salt_fingerprint_scope).toBe("environment_only");
+    expect(r.structuredContent.salt_fingerprints.event).toEqual([{name:"HITPAY_SANDBOX_WEBHOOK_SALT",fingerprint:"a1b2c3",length:32}]);
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_SALT");
+    state.saltCandidateReport.mockResolvedValue([{name:"PRIVATE_SALT",fingerprint:"not-valid",length:32}]);
+    const denied=await invokePaymentsHealthTool({reason:"Check invalid diagnostic metadata"});
+    expect(denied.structuredContent.error.code).toBe("backend_unavailable");
+    expect(JSON.stringify(denied)).not.toContain("PRIVATE_SALT");
+  });
+  it("distinguishes exact variable presence, unavailable probes and private audit text",async()=>{
+    for(const name of ["HITPAY_SANDBOX_API_KEY","HITPAY_SANDBOX_SALT","HITPAY_SANDBOX_WEBHOOK_SALT"])vi.stubEnv(name,"");
+    const r=await invokePaymentsHealthTool({reason:"PRIVATE_REQUEST_TEXT"});
+    expect(r.structuredContent.secret_names.sandbox).toEqual({HITPAY_SANDBOX_API_KEY:false,HITPAY_SANDBOX_SALT:false,HITPAY_SANDBOX_WEBHOOK_SALT:false});
+    expect(r.structuredContent.environments.sandbox.apiKey).toBe(true);
+    expect(r.structuredContent.runtime.live).toEqual({state:"unavailable",ready:false,credential_source:null});
+    expect(JSON.stringify(r)).not.toContain("PRIVATE_REQUEST_TEXT");
+  });
   it("uses actual owner settings and Vault readiness over stale sandbox environment", async () => {
     state.resolveHitpayCurrentMode.mockResolvedValue({
       mode: "live", modeSource: "settings",
@@ -362,7 +381,7 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     expect(body.environment_mode).toBe("sandbox");
     expect(body.environment_ready).toBe(true);
     expect(body.runtime.mode_source).toBe("settings");
-    expect(body.runtime.live).toEqual({ready:true,credential_source:"vault"});
+    expect(body.runtime.live).toEqual({state:"resolved",ready:true,credential_source:"vault"});
     expect(body.secret_names.live.HITPAY_LIVE_API_KEY).toBe(false);
     expect(body.credential_presence_scope).toBe("environment_only");
     expect(JSON.stringify(body)).not.toContain(FAKE_LIVE_KEY);
@@ -383,25 +402,41 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
   it("refuses a replayed confirm_token (single-use) for the same action", async () => {
     const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
     const preview = await invokePaymentsActionTool(input);
-    const confirmed = { ...input, confirm_token: (preview.structuredContent as any).confirm_token };
-    expect(((await invokePaymentsActionTool(confirmed)).structuredContent as any).ok).toBe(true);
+    const confirmed = {
+      ...input,
+      confirm_token: preview.structuredContent.payment_action.confirm_token,
+    };
+    expect((await invokePaymentsActionTool(confirmed)).structuredContent.payment_action.ok).toBe(
+      true,
+    );
+    // Restore only domain facts to isolate single-use token enforcement from
+    // the independent stale-record fingerprint check. Keep the nonce ledger.
+    fixtures = structuredClone(INITIAL_FIXTURES);
     const replay = await invokePaymentsActionTool(confirmed);
     expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.approveManualPayment).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a confirm_token whose parameters changed after preview", async () => {
     const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
     const preview = await invokePaymentsActionTool(input);
-    const res = await invokePaymentsActionTool({ ...input, ...{"notes":"changed"}, confirm_token: (preview.structuredContent as any).confirm_token });
+    const res = await invokePaymentsActionTool({
+      ...input,
+      ...{ notes: "changed" },
+      confirm_token: preview.structuredContent.payment_action.confirm_token,
+    });
     expect(res.isError).toBe(true);
     expect((res.structuredContent as any).error.code).toMatch(/^confirm_token_/);
   });
 
   it("refuses a confirm_token minted for another admin", async () => {
     const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
-    const preview = await invokePaymentsActionTool(input, ctx("admin-user-1"));
-    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: "admin-user-2" });
-    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token }, ctx("admin-user-2"));
+    const preview = await invokePaymentsActionTool(input, ctx(ADMIN));
+    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: OTHER_ADMIN });
+    const res = await invokePaymentsActionTool(
+      { ...input, confirm_token: preview.structuredContent.payment_action.confirm_token },
+      ctx(OTHER_ADMIN),
+    );
     expect((res.structuredContent as any).error.code).toBe("confirm_token_invalid");
   });
 
@@ -409,10 +444,15 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     state.auditFails = true;
     const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
     const preview = await invokePaymentsActionTool(input);
-    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    const res = await invokePaymentsActionTool({
+      ...input,
+      confirm_token: preview.structuredContent.payment_action.confirm_token,
+    });
     expect(res.isError).toBeFalsy();
-    expect((res.structuredContent as any).ok).toBe(true);
-    expect((res.structuredContent as any).audit_failed).toBe(true);
+    expect(res.structuredContent.payment_action.ok).toBe(true);
+    expect(res.structuredContent.payment_action.audit_failed).toBe(true);
+    expect(fixtures.payments.status).toBe("succeeded");
+    expect(fixtures.orders.status).toBe("paid");
   });
 
   it("refuses when the MCP identity does not match the active request", async () => {
@@ -421,29 +461,58 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
     expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
   });
 
-  it("throws when the service signing secret is missing", async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    await expect(invokePaymentsActionTool({"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"})).rejects.toThrow(/service key not configured/);
+  it("fails safely before approval when the service signing secret is missing", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const result = await invokePaymentsActionTool({
+      action: "approve_manual",
+      payment_id: PAYMENT_ID,
+      reason: "Verified bank receipt match for order",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({
+      code: "read_failed",
+      outcome: "not_attempted",
+      trace_id: null,
+    });
+    expect(result.structuredContent.payment_action).toBeUndefined();
+    expect(state.approveManualPayment).not.toHaveBeenCalled();
+    expect(state.usedNonces.size).toBe(0);
+    expect(JSON.stringify(result)).not.toContain("service key not configured");
   });
 
   it("preview shows the record with a masked payer and never the full name", async () => {
     const res = await invokePaymentsActionTool({ action: "approve_manual", payment_id: PAYMENT_ID, reason: "Verified bank receipt match for order" });
     const body = res.structuredContent as any;
-    expect(body.preview.record).toMatchObject({ amount_cents: 2500, currency: "MYR", state: "pending", payer: "A•••" });
+    expect(body.payment_action.preview.record).toMatchObject({
+      amount_cents: 2500,
+      currency: "MYR",
+      state: "pending_review",
+      payer: "A•••",
+    });
     expect(JSON.stringify(body)).not.toContain("Aisha Rahman");
   });
 
-  it("drops retry_webhook amount/currency/payment_request_id params and whitelists the replay result", async () => {
-    state.replayHitpayCompletedWebhook.mockResolvedValueOnce({
-      ok: true,
-      http_status: 200,
-      body: "raw provider body with secrets",
-      target_url: "https://provider.example/webhook",
+  it("never forwards caller-provided settlement facts to the unavailable webhook replay", async () => {
+    const input = {
+      action: "retry_webhook",
+      order_id: ORDER_ID,
+      reason: "Replay missed completed webhook for order",
+      amount: "9999",
+      currency: "USD",
+      payment_request_id: "untrusted-provider-reference",
+      webhook_status: "completed",
+      confirm_token: "synthetic-old-confirmation-token",
+    };
+    const result = await invokePaymentsActionTool(input);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({
+      code: "action_unavailable",
+      outcome: "not_attempted",
     });
-    const input = { action: "retry_webhook", order_id: ORDER_ID, reason: "Replay missed completed webhook for order" };
-    const preview = await invokePaymentsActionTool(input);
-    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
-    expect((res.structuredContent as any).result).toEqual({ ok: true, http_status: 200 });
-    expect(JSON.stringify(res.structuredContent)).not.toContain("raw provider body");
+    expect(state.replayHitpayCompletedWebhook).not.toHaveBeenCalled();
+    expect(state.supabaseServiceRole).not.toHaveBeenCalled();
+    expect(state.usedNonces.size).toBe(0);
+    expect(JSON.stringify(result)).not.toContain("untrusted-provider-reference");
+    expect(result.structuredContent.payment_action).toBeUndefined();
   });
 });

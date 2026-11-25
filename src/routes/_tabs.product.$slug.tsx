@@ -1,3 +1,4 @@
+import {entitySocialMeta,entitySocialImage} from "@/lib/store/entity-social-meta";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { RefreshCw, ArrowRight, ShoppingBag } from "lucide-react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -194,20 +195,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const price = (seo.min_price_cents / 100).toFixed(2);
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
-    const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
-    const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
-    // D-341: the root layout advertises og:image:type image/jpeg for its own
-    // default card. A PDP whose og:image is a .webp contradicted that. Derive
-    // the type from the real asset extension and let it override the root.
-    const shareImageType = (() => {
-      const lower = shareImage.split("?")[0].toLowerCase();
-      if (lower.endsWith(".webp")) return "image/webp";
-      if (lower.endsWith(".png")) return "image/png";
-      if (lower.endsWith(".avif")) return "image/avif";
-      if (lower.endsWith(".gif")) return "image/gif";
-      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-      return null;
-    })();
+    const shareImage = entitySocialImage(seo.image_url);
 
     // ONE shared per-kind builder (FR-019-05) — the same source the MCP
     // `validate_product_jsonld` tool uses, so emitted and validated graphs
@@ -242,14 +230,6 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { url },
     );
 
-    const videoMime = (() => {
-      if (!seo.video_url) return null;
-      const lower = seo.video_url.split("?")[0].toLowerCase();
-      if (lower.endsWith(".webm")) return "video/webm";
-      if (lower.endsWith(".mov")) return "video/quicktime";
-      return "video/mp4";
-    })();
-
     const meta = [
       { title },
       { name: "description", content: description },
@@ -261,39 +241,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { property: "og:site_name", content: "ILWIR Store" },
       { property: "product:price:amount", content: price },
       { property: "product:price:currency", content: seo.currency },
-      { property: "og:image", content: shareImage },
-      { property: "og:image:secure_url", content: shareImage },
-      { property: "og:image:alt", content: seo.title },
-      { name: "twitter:image:alt", content: seo.title },
-      ...(shareImageType ? [{ property: "og:image:type", content: shareImageType }] : []),
-      { name: "twitter:image", content: shareImage },
-      // Video-as-cover: emit og:video + twitter:player so FB/Twitter can
-      // play the video inline; WhatsApp/Discord still get the poster card.
-      ...(seo.video_url && videoMime
-        ? [
-            { property: "og:video", content: seo.video_url },
-            { property: "og:video:secure_url", content: seo.video_url },
-            { property: "og:video:type", content: videoMime },
-            ...(seo.video_width
-              ? [{ property: "og:video:width", content: String(seo.video_width) }]
-              : []),
-            ...(seo.video_height
-              ? [{ property: "og:video:height", content: String(seo.video_height) }]
-              : []),
-            { name: "twitter:card", content: "player" },
-            { name: "twitter:player", content: seo.video_url },
-            { name: "twitter:player:stream", content: seo.video_url },
-            { name: "twitter:player:stream:content_type", content: videoMime },
-            ...(seo.video_width
-              ? [{ name: "twitter:player:width", content: String(seo.video_width) }]
-              : [{ name: "twitter:player:width", content: "1280" }]),
-            ...(seo.video_height
-              ? [{ name: "twitter:player:height", content: String(seo.video_height) }]
-              : [{ name: "twitter:player:height", content: "720" }]),
-          ]
-        : [{ name: "twitter:card", content: "summary_large_image" }]),
-      { name: "twitter:title", content: title },
-      { name: "twitter:description", content: description },
+      ...entitySocialMeta({title,description,image:shareImage,alt:seo.title}),
       { name: "robots", content: "index,follow" },
     ];
 

@@ -1,19 +1,26 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { supabaseForUser, errorResult, jsonResult } from "./_admin";
+import { z } from "zod";
+import { supabaseForUser, errorResult } from "./_admin";
+import { checkedCustomerResult } from "./_customer-read-contracts";
+const outputSchema={
+  profile:z.object({username:z.string().nullable(),display_name:z.string().nullable(),avatar_url:z.string().nullable(),city:z.string().nullable(),gender:z.string().nullable(),tier:z.string().nullable(),verified:z.boolean(),onboarded:z.boolean()}).strict(),
+  contact_status:z.object({phone:z.enum(["missing","verified","unverified"]),email:z.enum(["present","missing"])}).strict(),
+  next_action:z.string(),
+};
 
 export default defineTool({
   name: "get_my_profile_summary",
   title: "Ask ILWIR: my profile summary",
   description:
     "Warm summary of the signed-in player's ILWIR profile — identity, contact status (present/verified only, no full values), onboarding, tier, and the single next action to take.",
-  inputSchema: {},
+  inputSchema: {},outputSchema,
   annotations: {
     readOnlyHint: true,
     idempotentHint: true,
     openWorldHint: false,
   },
   handler: async (_input, ctx) => {
-    if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
+    if (!ctx.isAuthenticated()||!ctx.getUserId()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const uid = ctx.getUserId() as string;
     const [
@@ -31,13 +38,17 @@ export default defineTool({
     ]);
     if (error || privateError || tierError)
       return errorResult("Could not load your profile.", "profile_read_failed");
+    if(p&&p.id!==uid)return errorResult("Profile ownership could not be verified.","backend_contract_error");
     const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
 
     const emailFromClaim = ctx.getUserEmail?.() ?? null;
-    const hasPhone = !!privateRow?.phone;
+    const phone= z.string().nullable().safeParse(privateRow?.phone??null);
+    const verification=z.string().datetime({offset:true}).nullable().safeParse(privateRow?.phone_verified_at??null);
+    if(!phone.success||!verification.success)return errorResult("Could not verify the profile contact response.","backend_contract_error");
+    const hasPhone = !!phone.data;
     const phoneStatus = !hasPhone
       ? "missing"
-      : privateRow?.phone_verified_at
+      : verification.data!==null
         ? "verified"
         : "unverified";
     const emailStatus = emailFromClaim ? "present" : "missing";
@@ -56,7 +67,7 @@ export default defineTool({
                 ? "Complete your profile (gender helps match sessions)."
                 : "Explore sessions near you.";
 
-    return jsonResult({
+    return checkedCustomerResult(outputSchema,{
       profile: {
         username: (p as any)?.username ?? null,
         display_name: (p as any)?.display_name ?? null,

@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
 export type StorefrontImage = { url: string; position: number; id?: string; alt?: string | null };
@@ -56,6 +57,7 @@ export type StorefrontProduct = {
   download_limit?: number | null;
   preorder?: boolean;
   created_at?: string | null;
+  updated_at?: string | null;
   product_images: StorefrontImage[];
   /** 512x512 WebP square thumbnail (importer pipeline). Null => fall back to the first image. */
   thumb_url?: string | null;
@@ -92,12 +94,12 @@ export type StorefrontRelated = {
   price_cents: number;
   currency: string;
   product_images?: StorefrontImage[] | null;
+  thumb_url?: string | null;
 };
 
 export type StorefrontSource = "live" | "preview";
 export type StorefrontMode = "real" | "sandbox";
 
 export function pickImage(p: { product_images?: StorefrontImage[] | null }): string {
-  const imgs = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
-  return imgs[0]?.url ?? "";
+  return resolveProductMedia(p).primary ?? "";
 }

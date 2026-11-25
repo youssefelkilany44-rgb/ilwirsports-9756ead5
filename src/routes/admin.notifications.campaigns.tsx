@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { MarketingEmailCampaignPanel } from "@/components/admin/MarketingEmailCampaignPanel";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -604,6 +605,7 @@ function CampaignCenter() {
       </header>
 
       <FcmBanner />
+      <MarketingEmailCampaignPanel />
 
       {search.productSlug && (
         <p role="status" className="rounded-xl border border-emerald-500/20 bg-card px-4 py-3 text-sm text-muted-foreground">

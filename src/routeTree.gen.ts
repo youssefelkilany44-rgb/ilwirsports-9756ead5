@@ -80,6 +80,7 @@ import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports
 import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
 import { Route as SitemapVenuesDotxmlRouteImport } from './routes/sitemap-venues[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SkillDotmdRouteImport } from './routes/skill[.]md'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SupportRouteImport } from './routes/support'
@@ -88,6 +89,7 @@ import { Route as UcpSkillDottxtRouteImport } from './routes/ucp-skill[.]txt'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport } from './routes/[.mcp]/merchant-guidance[.]md'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -213,6 +215,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
@@ -234,6 +237,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
 import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
@@ -309,7 +313,9 @@ import { Route as AdminStoreImportRouteImport } from './routes/admin.store.impor
 import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
 import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
 import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
+import { Route as AdminStoreMediaRouteImport } from './routes/admin.store.media'
 import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
+import { Route as AdminStorePagesRouteImport } from './routes/admin.store.pages'
 import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
@@ -794,6 +800,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SkillDotmdRoute = SkillDotmdRouteImport.update({
+  id: '/skill.md',
+  path: '/skill.md',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
   id: '/sports-app-malaysia',
   path: '/sports-app-malaysia',
@@ -833,6 +844,12 @@ const Char91DotmcpChar93ListToolsRoute =
   Char91DotmcpChar93ListToolsRouteImport.update({
     id: '/.mcp/list-tools',
     path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute =
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport.update({
+    id: '/.mcp/merchant-guidance.md',
+    path: '/.mcp/merchant-guidance.md',
     getParentRoute: () => rootRouteImport,
   } as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
@@ -1486,6 +1503,11 @@ const ClubsNewRoute = ClubsNewRouteImport.update({
   path: '/clubs/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/collections/$slug',
+  path: '/collections/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
   id: '/country/$code',
   path: '/country/$code',
@@ -1590,6 +1612,11 @@ const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
   id: '/phone',
   path: '/phone',
   getParentRoute: () => OnboardingRoute,
+} as any)
+const PagesSlugRoute = PagesSlugRouteImport.update({
+  id: '/pages/$slug',
+  path: '/pages/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
@@ -1978,9 +2005,19 @@ const AdminStoreMcpControlRoute = AdminStoreMcpControlRouteImport.update({
   path: '/mcp-control',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreMediaRoute = AdminStoreMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
   id: '/offers',
   path: '/offers',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStorePagesRoute = AdminStorePagesRouteImport.update({
+  id: '/pages',
+  path: '/pages',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStorePdpCheckRoute = AdminStorePdpCheckRouteImport.update({
@@ -2762,6 +2799,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -2769,6 +2807,7 @@ export interface FileRoutesByFullPath {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -2891,6 +2930,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -2911,6 +2951,7 @@ export interface FileRoutesByFullPath {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2988,7 +3029,9 @@ export interface FileRoutesByFullPath {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -3190,6 +3233,7 @@ export interface FileRoutesByTo {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -3197,6 +3241,7 @@ export interface FileRoutesByTo {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -3318,6 +3363,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3338,6 +3384,7 @@ export interface FileRoutesByTo {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3415,7 +3462,9 @@ export interface FileRoutesByTo {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -3620,6 +3669,7 @@ export interface FileRoutesById {
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill.md': typeof SkillDotmdRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/support': typeof SupportRoute
@@ -3627,6 +3677,7 @@ export interface FileRoutesById {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.mcp/merchant-guidance.md': typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -3749,6 +3800,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3769,6 +3821,7 @@ export interface FileRoutesById {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3847,7 +3900,9 @@ export interface FileRoutesById {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pages': typeof AdminStorePagesRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -4053,6 +4108,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4060,6 +4116,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4182,6 +4239,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4202,6 +4260,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4279,7 +4338,9 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
@@ -4481,6 +4542,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4488,6 +4550,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4609,6 +4672,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4629,6 +4693,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4706,7 +4771,9 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -4910,6 +4977,7 @@ export interface FileRouteTypes {
     | '/sitemap-uk.xml'
     | '/sitemap-venues.xml'
     | '/sitemap.xml'
+    | '/skill.md'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/support'
@@ -4917,6 +4985,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.mcp/merchant-guidance.md'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -5039,6 +5108,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -5059,6 +5129,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -5137,7 +5208,9 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
+    | '/admin/store/pages'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
@@ -5343,12 +5416,14 @@ export interface RootRouteChildren {
   SitemapUkDotxmlRoute: typeof SitemapUkDotxmlRoute
   SitemapVenuesDotxmlRoute: typeof SitemapVenuesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SkillDotmdRoute: typeof SkillDotmdRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UcpSkillDottxtRoute: typeof UcpSkillDottxtRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute: typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -5376,6 +5451,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
@@ -5390,6 +5466,7 @@ export interface RootRouteChildren {
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
   OgSportCityRoute: typeof OgSportCityRoute
+  PagesSlugRoute: typeof PagesSlugRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -6004,6 +6081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/skill.md': {
+      id: '/skill.md'
+      path: '/skill.md'
+      fullPath: '/skill.md'
+      preLoaderRoute: typeof SkillDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sports-app-malaysia': {
       id: '/sports-app-malaysia'
       path: '/sports-app-malaysia'
@@ -6058,6 +6142,13 @@ declare module '@tanstack/react-router' {
       path: '/.mcp/list-tools'
       fullPath: '/.mcp/list-tools'
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/merchant-guidance.md': {
+      id: '/.mcp/merchant-guidance.md'
+      path: '/.mcp/merchant-guidance.md'
+      fullPath: '/.mcp/merchant-guidance.md'
+      preLoaderRoute: typeof Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/apple-app-site-association': {
@@ -6935,6 +7026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/country/$code': {
       id: '/country/$code'
       path: '/country/$code'
@@ -7081,6 +7179,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding/phone'
       preLoaderRoute: typeof OnboardingPhoneRouteImport
       parentRoute: typeof OnboardingRoute
+    }
+    '/pages/$slug': {
+      id: '/pages/$slug'
+      path: '/pages/$slug'
+      fullPath: '/pages/$slug'
+      preLoaderRoute: typeof PagesSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/qa/ai-plan': {
       id: '/qa/ai-plan'
@@ -7607,11 +7712,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreMcpControlRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/media': {
+      id: '/admin/store/media'
+      path: '/media'
+      fullPath: '/admin/store/media'
+      preLoaderRoute: typeof AdminStoreMediaRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/offers': {
       id: '/admin/store/offers'
       path: '/offers'
       fullPath: '/admin/store/offers'
       preLoaderRoute: typeof AdminStoreOffersRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/pages': {
+      id: '/admin/store/pages'
+      path: '/pages'
+      fullPath: '/admin/store/pages'
+      preLoaderRoute: typeof AdminStorePagesRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/pdp-check': {
@@ -8744,7 +8863,9 @@ interface AdminStoreRouteChildren {
   AdminStoreJsonldCheckRoute: typeof AdminStoreJsonldCheckRoute
   AdminStoreMcpAuditRoute: typeof AdminStoreMcpAuditRoute
   AdminStoreMcpControlRoute: typeof AdminStoreMcpControlRoute
+  AdminStoreMediaRoute: typeof AdminStoreMediaRoute
   AdminStoreOffersRoute: typeof AdminStoreOffersRoute
+  AdminStorePagesRoute: typeof AdminStorePagesRoute
   AdminStorePdpCheckRoute: typeof AdminStorePdpCheckRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
@@ -8770,7 +8891,9 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreJsonldCheckRoute: AdminStoreJsonldCheckRoute,
   AdminStoreMcpAuditRoute: AdminStoreMcpAuditRoute,
   AdminStoreMcpControlRoute: AdminStoreMcpControlRoute,
+  AdminStoreMediaRoute: AdminStoreMediaRoute,
   AdminStoreOffersRoute: AdminStoreOffersRoute,
+  AdminStorePagesRoute: AdminStorePagesRoute,
   AdminStorePdpCheckRoute: AdminStorePdpCheckRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
@@ -9281,12 +9404,15 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapUkDotxmlRoute: SitemapUkDotxmlRoute,
   SitemapVenuesDotxmlRoute: SitemapVenuesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SkillDotmdRoute: SkillDotmdRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UcpSkillDottxtRoute: UcpSkillDottxtRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
+  Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute:
+    Char91DotmcpChar93MerchantGuidanceChar91DotChar93mdRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
@@ -9317,6 +9443,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  CollectionsSlugRoute: CollectionsSlugRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
@@ -9331,6 +9458,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
   OgSportCityRoute: OgSportCityRoute,
+  PagesSlugRoute: PagesSlugRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,

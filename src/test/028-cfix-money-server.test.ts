@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
     guest_email: null,
   },
   writes: [] as Record<string, unknown>[],
+  entitlements: [] as {id:string;kind:string}[],
+  entitlementError: null as {message:string}|null,
   settings: null as Record<string, unknown> | null,
   settingsError: null as { message: string } | null,
   settingsThrows: false,
@@ -58,10 +60,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: h.rpc,
     from(table: string) {
+      if(table==="order_entitlements")return {select:()=>({eq:async()=>({data:h.entitlements,error:h.entitlementError})})};
       let update: Record<string, unknown> | null = null;
       const q: MockQuery = {
         select: () => q,
-        eq: () => q,
+        eq: () => table==="order_entitlements" ? Promise.resolve({data:[],error:null}) as unknown as MockQuery : q,
         update: (value: Record<string, unknown>) => {
           update = value;
           h.writes.push(value);
@@ -112,6 +115,7 @@ beforeEach(() => {
   h.roles = ["admin"];
   h.order = { id: ORDER, status: "refund_requested", user_id: null, guest_email: null };
   h.writes = [];
+  h.entitlements=[]; h.entitlementError=null;
   h.settings = {
     duitnow_enabled: true,
     duitnow_qr_verified_at: "2026-11-01T00:00:00Z",
@@ -131,44 +135,21 @@ describe("product rail audit boundary", () => {
       data: { ...(bulk ? { product_ids: [PRODUCT] } : { product_id: PRODUCT }), payment_rails: rails },
     });
 
-  it.each(["admin", "super_admin", "store_manager"])(
-    "allows the UI's explicit %s edit role through to the atomic authority",
-    async (role) => {
-      h.roles = [role];
-      await expect(call(false)).resolves.toMatchObject({ ok: true });
-      expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-        p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-      });
-    },
-  );
-
-  it("blocks a view-only moderator before the product or audit mutation", async () => {
-    h.roles = ["moderator"];
+  it.each(["admin","super_admin","store_manager"])("refuses unsigned legacy single and bulk writes even for %s",async role=>{
+    h.roles=[role];
+    await expect(call(false)).rejects.toThrow(/preview_required/);
+    await expect(call(true)).rejects.toThrow(/preview_required/);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.writes).toEqual([]);
+  });
+  it("denies a view-only moderator before any write",async()=>{
+    h.roles=["moderator"];
     await expect(call(false)).rejects.toThrow(/not authorized.*edit/i);
+    await expect(call(true)).rejects.toThrow(/not authorized.*edit/i);
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.writes).toEqual([]);
   });
 
-  it.each([false, true])("uses the atomic audit RPC for product rails (bulk=%s)", async (bulk) => {
-    await expect(call(bulk)).resolves.toMatchObject({ ok: true });
-    expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-      p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-    });
-    expect(h.writes).toEqual([]);
-  });
-
-  it("does not report a single or bulk rail update as successful when atomic audit fails", async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: "audit_missing" } });
-    await expect(call(false)).rejects.toThrow(/product_rails_update_failed/i);
-    await expect(call(true)).resolves.toMatchObject({ updated_count: 0, results: [{ product_id: PRODUCT, ok: false }] });
-    expect(h.writes).toEqual([]);
-  });
-
-  it("surfaces the paid-variant refusal as product_needs_a_rail", async () => {
-    h.product.price_cents = 0;
-    h.rpc.mockResolvedValue({ data: null, error: { message: "product_needs_a_rail" } });
-    await expect(call(false, { hitpay: false, whatsapp: false, duitnow: false })).rejects.toThrow(/\[product_needs_a_rail\]/i);
-  });
 });
 
 describe("generic order transition payment boundary", () => {
@@ -194,6 +175,14 @@ describe("generic order transition payment boundary", () => {
     expect(h.writes).toEqual([]);
   });
 
+  it("refuses a competition entitlement and a failed classification read before fulfillment",async()=>{
+    h.order.status="paid";
+    h.entitlements=[{id:"entry",kind:"flex_entry"}];
+    await expect(invoke("packed","paid")).rejects.toThrow(/cannot enter the store parcel workflow/);
+    h.entitlements=[];h.entitlementError={message:"unavailable"};
+    await expect(invoke("packed","paid")).rejects.toThrow(/order_classification_unavailable/);
+    expect(h.writes).toEqual([]);
+  });
   it("still permits a legitimate fulfilment transition and refuses a moderator", async () => {
     h.order.status = "paid";
     await expect(invoke("packed", "paid")).resolves.toMatchObject({

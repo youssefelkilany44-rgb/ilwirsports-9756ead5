@@ -1,0 +1,64 @@
+{
+  "sha": "6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f",
+  "pr": 193,
+  "main_verified": true,
+  "import_verified": true,
+  "deployment_id": "e1d93472-24fa-4cec-b8a7-4ad802609330",
+  "published_identity_verified_at": "2026-11-25T00:30:13.933Z",
+  "source_integrity": {
+    "scheme": "ilwir-runtime-source-v1",
+    "digest": "8789cb4c41f356ab6e817ef6fe709e4ac1adc2d8ba2edac5556f63a2f619e398",
+    "files": 2368
+  },
+  "domains": [
+    "https://ilwirsports.app",
+    "https://ilwirsports-app.lovable.app"
+  ],
+  "build_field": "unknown",
+  "guest_smoke": {
+    "passed": 29,
+    "total": 29,
+    "exit_code": 0,
+    "viewport": {
+      "width": 375,
+      "height": 812
+    },
+    "log": "R10-release-c-live-smoke.log"
+  },
+  "authenticated_health": {
+    "schema_version": "1.0.0",
+    "result": "authenticated_staff_remote_handler_executed",
+    "checked_at_utc": "2026-11-25T00:31:05.932Z",
+    "resource": "https://ilwirsports.app/mcp",
+    "actor_role": "admin",
+    "oauth_role_check": "passed",
+    "granted_oauth_scopes": [
+      "openid",
+      "email",
+      "offline_access",
+      "profile",
+      "phone"
+    ],
+    "scope_enforcement": "ROLE_ONLY_CURRENTLY; PER_FAMILY_SCOPE_CONTRACT_NOT_PROVEN",
+    "connectivity_scope": "THIS_TOOL_ONLY",
+    "hosted_pc_off_acceptance": "NOT_TESTED",
+    "next_steps": {
+      "other_tools": "Call each desired tool from an authenticated remote client; check its own permissions, preview, confirmation and audit receipt.",
+      "alias_error": "If ilwir works but ilwirsports fails on Echo, inspect the duplicate connector installation and OAuth registration, without removing ilwir.",
+      "high_risk": "Money, inventory overrides, publishing, refunds and campaigns require separately approved actions."
+    }
+  },
+  "auth_denial": {
+    "passed": 4,
+    "total": 4,
+    "expected_http": 401,
+    "receipt": "R10-release-c-auth-denial.json"
+  },
+  "sql_changes_for_release": 0,
+  "limits": [
+    "Cloudflare Worker check failed without diagnostics; not claimed repaired",
+    "Signed-in browser storageState journeys not run",
+    "Per-family OAuth,24/72-hour PC-off soak and wider merchant acceptance remain open"
+  ],
+  "receipt_reconciled_at": "2026-11-25T00:48:31.686Z"
+}

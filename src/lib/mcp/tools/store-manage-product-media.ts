@@ -13,10 +13,12 @@ import {
 import {
   MEDIA_PROTOCOL_ACTIONS,
   mediaPatchFor,
+  mediaArtworkInputSchema,
   mediaPrimaryInputSchema,
   mediaSpinFramesSchema,
   mediaVideoInputSchema,
 } from "@/lib/store-media-input";
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 import { classifyToolError } from "../_telemetry";
 import { PRODUCT_MEDIA_GUIDANCE } from "@/lib/store/merchandising-presentation";
 
@@ -43,10 +45,10 @@ export default defineTool({
   name: "store_manage_product_media",
   title: "Store: add, remove, reorder or label product photos",
   description:
-    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position), recommended sizes and storefront fitting rules; use make_primary or reorder to select the card/featured artwork. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
+    "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position) and independent media references, recommended artwork sizes and storefront fitting rules. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). set_grid_thumbnail and set_video_poster use asset_id from the verified media library, an existing gallery image_id, or artwork_url (public HTTPS artwork or null to clear); preview and confirm independently without changing gallery order or video URL. Only use images the owner has the rights to.",
   inputSchema: {
     product_id: z.string().uuid(),
-    action: z.enum(["list", "add", "remove", "set_alt", "reorder", "make_primary", "set_video", "set_spin", "set_primary_media"]),
+    action: z.enum(["list", "add", "remove", "set_alt", "reorder", "make_primary", "set_video", "set_spin", "set_primary_media", "set_grid_thumbnail", "set_video_poster"]),
     image_url: z.string().url().max(2048).optional(),
     image_id: z.string().uuid().optional(),
     image_ids: z.array(z.string().uuid()).max(30).optional(),
@@ -54,6 +56,8 @@ export default defineTool({
     video: mediaVideoInputSchema.optional(),
     spin_frames: mediaSpinFramesSchema.optional(),
     primary_media: mediaPrimaryInputSchema.optional(),
+    artwork_url: mediaArtworkInputSchema.optional(),
+    asset_id: z.string().uuid().optional(),
     confirm: z.boolean().default(false),
     diff_hash: z.string().min(16).max(128).optional(),
   },
@@ -65,7 +69,7 @@ export default defineTool({
 
     const { data: product, error: productError } = await sb
       .from("products")
-      .select("id, title, slug, is_active")
+      .select("id, title, slug, is_active, thumb_url, video_url, video_poster_url, primary_media")
       .eq("id", input.product_id)
       .maybeSingle();
     if (productError) return safeDatabaseError("read the product", productError);
@@ -87,7 +91,7 @@ export default defineTool({
         return safeDatabaseError("verify the product media state", error);
       }
       return jsonResult(
-        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images, media_guidance: PRODUCT_MEDIA_GUIDANCE, ...extra },
+        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images, media: resolveProductMedia({...product, product_images:images}), media_guidance: PRODUCT_MEDIA_GUIDANCE, ...extra },
         "product_media",
       );
     };
@@ -96,6 +100,23 @@ export default defineTool({
       case "set_video":
       case "set_spin":
       case "set_primary_media":
+      case "set_grid_thumbnail":
+      case "set_video_poster":
+        if(input.action==="set_grid_thumbnail"||input.action==="set_video_poster"){
+          const count=Number(input.asset_id!==undefined)+Number(input.image_id!==undefined)+Number(input.artwork_url!==undefined);
+          if(count!==1)return errorResult("Choose exactly one asset_id, existing gallery image_id, or artwork_url (null clears).","invalid_input");
+          try{
+            if(input.asset_id){
+              const a=await (await import("@/lib/store/media-library.server")).readVerifiedMediaAsset(guard.userId,input.asset_id);
+              if(!a.mime.startsWith("image/"))return errorResult("Artwork must be an image.","invalid_input");
+              input={...input,artwork_url:mediaArtworkInputSchema.parse(a.publicUrl)};
+            }else if(input.image_id){
+              const photo=(await readImages()).find(i=>i.id===input.image_id);
+              if(!photo)return errorResult("Gallery image does not belong to this product.","not_found");
+              input={...input,artwork_url:mediaArtworkInputSchema.parse(photo.url)};
+            }
+          }catch{return errorResult("Could not verify the selected artwork. No reference was changed.","media_processing_failed");}
+        }else if(input.asset_id)return errorResult("asset_id is supported for independent grid artwork and video poster only.","invalid_input");
         return mediaProtocol(input as ProtocolMediaInput, guard.userId, ctx, sb);
       case "list":
         return done();
@@ -219,6 +240,7 @@ type ProtocolMediaInput = {
   video?: z.infer<typeof mediaVideoInputSchema>;
   spin_frames?: string[];
   primary_media?: "image" | "video";
+  artwork_url?: string | null;
   confirm: boolean;
   diff_hash?: string;
 };

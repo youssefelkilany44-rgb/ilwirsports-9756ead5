@@ -1,0 +1,115 @@
+{
+  "at": "2026-11-25T01:33:41.445Z",
+  "base": "470ed145fc645922baec28a6696503ce0e697382",
+  "rows": 783,
+  "scoped_entries": [
+    {
+      "id": "L086",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L086",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L292",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L292",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L165",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L165",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L196",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L196",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L198",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L198",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L361",
+      "field": "review_evidence"
+    },
+    {
+      "id": "L361",
+      "field": "integration_evidence"
+    },
+    {
+      "id": "L376",
+      "field": "migration_evidence"
+    }
+  ],
+  "whole_row_live_promotions": 0,
+  "all_status_and_stage_values_preserved": true,
+  "all_identity_owner_and_prior_fields_preserved": true,
+  "regeneration_full_equality": true,
+  "inventory": "{\"named\":484,\"narrative\":299,\"candidates\":122,\"unique\":783,\"manifest\":236}",
+  "guard": "Spec038 evidence guard OK {\"rows\":783,\"named\":484,\"narrative\":276,\"round5\":18,\"round10\":5,\"source_candidates\":122,\"live_verified\":0}",
+  "ledger_tests": "✔ current ledger preserves 778 obligations and five owner additions (414.2014ms)\n✔ missing row fails (13.7616ms)\n✔ duplicate row fails (12.0387ms)\n✔ unassigned requirement fails (12.5946ms)\n✔ false live acceptance fails (13.6715ms)\n✔ false deployment fails (13.6897ms)\n✔ false review fails (13.2124ms)\n✔ round 5 ID replacement fails (12.9956ms)\n✔ master ID substitution with unchanged total fails (12.5158ms)\n✔ master wording or owner alteration fails (25.4613ms)\n✔ master capability renamed without count change fails (11.6801ms)\n✔ Round 10 owner obligation cannot disappear (15.2134ms)\n✔ owner publication policy and provenance cannot be weakened (31.0339ms)\n✔ execution owner, real path, dependencies and evidence gates are required (48.8608ms)\n✔ generic placeholder next task is rejected (13.3377ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 761.4128",
+  "copied_evidence": [
+    {
+      "source": "R10-release-d-ready-local-only.json",
+      "path": "specs/038-omnicommerce/r10-release-d-local-validation.json",
+      "sha256": "cd2e7a6d5e7097ba61693705e0d8a6a38968c5291c6942b6638e3f4744beb3cd",
+      "bytes": 8175
+    },
+    {
+      "source": "R10-release-e-blocked-local-only.json",
+      "path": "specs/038-omnicommerce/r10-release-e-bba278e-failed-validation.json",
+      "sha256": "ae9096ea6ed7d77b53684e6b5e2c6fa010f790cc061b7cce01c44f56f2dfc3c0",
+      "bytes": 18064
+    },
+    {
+      "source": "R10-release-d-feature-push-auto-review-block.json",
+      "path": "specs/038-omnicommerce/r10-publication-auto-review-hold.json",
+      "sha256": "93f5e8af8f17de0385506858de787b77065bb3ae20b5cc3069df600c6130eaae",
+      "bytes": 1530
+    },
+    {
+      "source": "R10-marketing-lease-fence-1c7b45e-independent-review.md",
+      "path": "specs/038-omnicommerce/r10-marketing-lease-fence-independent-review.md",
+      "sha256": "48a597240680505fe4ce603f7455f48cd3130dc49ac8cec982e0db7fc77854c7",
+      "bytes": 12744,
+      "source_sha256": "a4dc91560106aa9576f9e0777d326dbc4b2abc78224bee78e863718bf369257d",
+      "copy_normalization": "Three Markdown hard-break trailing-space lines changed to separate paragraphs to satisfy the repository whitespace check; original reviewer receipt and recorded original hash retained."
+    },
+    {
+      "source": "R10-wishlist-target-notify-definition.json",
+      "path": "specs/038-omnicommerce/r10-wishlist-target-notify-definition.json",
+      "sha256": "98134892ec4cdc8c4b34a77bb8581c55b9f41db2e6488fb0b08201c1a80079da",
+      "bytes": 1036
+    },
+    {
+      "source": "R10-MARKETING-FENCE-INTEGRATION.json",
+      "path": "specs/038-omnicommerce/r10-marketing-lease-fence-integration.json",
+      "sha256": "39c38145926d7f319ac40e1c495f88e34dff9edbeb2ca3fd44afdb536179317f",
+      "bytes": 1812
+    },
+    {
+      "source": "R10-INTEGRATED-D-E-FOCUSED.json",
+      "path": "specs/038-omnicommerce/r10-d-e-focused-integration.json",
+      "sha256": "2126a84d9e42f9e97727bbd127c005b386dc5335e5d7f5db568fd7adced4e2a0",
+      "bytes": 1386
+    }
+  ],
+  "remote_write": false,
+  "publication": "BLOCKED_BY_AUTO_REVIEW",
+  "formatting_correction_at": "2026-11-25T01:35:01.955Z"
+}

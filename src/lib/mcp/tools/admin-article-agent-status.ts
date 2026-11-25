@@ -22,7 +22,7 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const sb = supabaseServiceRole();
-    const [runs, articles, gsc, heroes, memory, weekly] = await Promise.all([
+    const [runs, articles, gsc, heroes, memory, weekly, productEvents, publicationReceipts, boundReceipts] = await Promise.all([
       sb.from("article_agent_runs")
         .select("id,run_day,kind,status,claimed_at,finished_at,detail")
         .order("claimed_at", { ascending: false }).limit(limit),
@@ -43,6 +43,15 @@ export default defineTool({
       sb.from("article_agent_weekly_reports")
         .select("week_start,status,attempts,claimed_at,sent_at,detail")
         .order("week_start", { ascending: false }).limit(limit),
+      sb.from("article_product_event_receipts" as never)
+        .select("event_id,product_id,outcome,consumed_at")
+        .order("consumed_at", { ascending: false }).limit(limit),
+      sb.from("article_product_publication_receipts")
+        .select("id,article_id,product_id,article_slug,canonical_url,published_at,recorded_at,observed_product_updated_at,prior_publication_event_id,source_public_at_receipt,evidence")
+        .order("recorded_at", {ascending:false}).limit(limit),
+      sb.from("article_product_publication_receipts" as never)
+        .select("id,article_id,canonical_url,origin_event_id,product_revision,media_revision,source_fingerprint,public_probe_attempts,public_probe_observed_at,public_probe_evidence")
+        .not("source_fingerprint","is",null).order("recorded_at",{ascending:false}).limit(limit),
     ]);
     if (articles.error) return errorResult("Article agent status unavailable: article query failed.", "database_unavailable");
     const gscEvidence = summarizeGscSnapshotEvidence((gsc.data ?? []) as GscSnapshotEvidenceRow[]);
@@ -66,6 +75,14 @@ export default defineTool({
           last_updated: a.updated_at,
         };
       }),
+      product_event_reconciliation: productEvents.error
+        ? { state: "unavailable", receipts: [] }
+        : { state: "readable", receipts: productEvents.data ?? [],
+            note: "These are event-consumption receipts, not proof of article publication or indexing." },
+      cms_publication_receipts: publicationReceipts.error
+        ? {state:"unavailable",receipts:[]}
+        : {state:"readable",receipts:publicationReceipts.data??[],note:"Committed CMS transitions; prior event is an observation, not causal proof. Verify public HTTP and Search Console separately."},
+      bound_publication_evidence: boundReceipts.error ? {state:"unavailable",receipts:[]} : {state:"readable",receipts:boundReceipts.data??[],note:"Origin event and source revisions bind the CMS transition; public HTTP and sitemap observations are separate, and do not establish Google indexing."},
       hero_monitoring: heroes.error ? { state: "unavailable", jobs: [] } : {
         state: "available",
         jobs: (heroes.data ?? []).map((a) => ({

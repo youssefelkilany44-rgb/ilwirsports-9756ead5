@@ -28,7 +28,7 @@ function dbFor(options: {
       products: { ...product(options.giftMetadata), id: "pg", slug: "gift" } },
   ];
   const values: Record<string, unknown> = {
-    orders: { count: 1, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },

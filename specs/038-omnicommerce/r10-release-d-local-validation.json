@@ -1,0 +1,169 @@
+{
+  "state": "READY_LOCAL_ONLY_PUBLICATION_BLOCKED",
+  "validation_state": "PASSED",
+  "recorded": "2026-11-25T01:10:57.911Z",
+  "sha": "d7738d4d0442f2cab3c7acb4415f4b2793fb54e9",
+  "parent": "71b1534023ce5472c90d1c904a34b8aef9cf2834",
+  "branch": "release/omnicommerce-d-customer-notes",
+  "worktree": "D:/app/ilwir-omnicommerce-release-d",
+  "git_clean": true,
+  "independent_review": {
+    "path": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-d7738d4-independent-correction-review.md",
+    "sha256": "04da7a8ca7858f813cb6f93434a8e7fc8964644b3a8deba8f432a76dd4135ba6",
+    "verdict": "APPROVE"
+  },
+  "gates": [
+    {
+      "label": "full-guard",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-full-guard.log",
+      "finished": "2026-11-25T01:05:37.464Z",
+      "log_sha256": "7ce084d12eeab29db91c43d3b81c3fa8a3743c795519e5a2a40d4f4bf0e77c07"
+    },
+    {
+      "label": "session-contract",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-session-contract.log",
+      "finished": "2026-11-25T01:05:39.326Z",
+      "log_sha256": "489c68dda53eee8b0312e65196ff3e3639b021ed85fcb4a7fa53fbcced9e3574"
+    },
+    {
+      "label": "runtime-cache-recovery",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-runtime-cache-recovery.log",
+      "finished": "2026-11-25T01:09:28.423Z",
+      "log_sha256": "334fec4daeef395b9fdba1cc21c039f4028df8b2cff6b84939dd48f81a1f574f"
+    },
+    {
+      "label": "commerce-precheck-resumed",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-commerce-precheck-resumed.log",
+      "finished": "2026-11-25T01:09:43.884Z",
+      "log_sha256": "359e67ad03f17f74a3697521d022ea919aa01c8c4b23405e463d72733e8a2307"
+    },
+    {
+      "label": "focused-final",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-focused-final.log",
+      "finished": "2026-11-25T01:09:54.058Z",
+      "log_sha256": "b890e7f0b644b0b6552690485a1202fa9ee9a112def897504a0a503849d499ba"
+    },
+    {
+      "label": "offline-focused",
+      "exit_code": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-offline-focused.log",
+      "finished": "2026-11-25T01:10:02.607Z",
+      "log_sha256": "70fb74d64de14d49bd78bff8085830e0bca14a3e35c2f475c1c186c304c18cfa"
+    }
+  ],
+  "counts": {
+    "focused_files": 5,
+    "focused_tests": 38,
+    "customer_order_note_ui": 5,
+    "customer_order_note_server": 4,
+    "offline_files": 4,
+    "offline_tests": 33
+  },
+  "full_typescript_runs": 1,
+  "full_guard_ok": true,
+  "frozen_lockfile": true,
+  "local_production_build": false,
+  "core_session_verifier_passed": true,
+  "commerce_proof_scope": "Disposable partial-schema fixtures; not a claim about production or multi-session concurrency",
+  "preserved_initial_failure": {
+    "receipt": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-validation.json",
+    "sha256": "3aaa6eb2c6a4d79518b4bce0a66c9634b26a0a33e1dcce6e1aaf508552e92cb6",
+    "state": "FAILED",
+    "error": "commerce-precheck failed\n\n1 !== 0\n",
+    "failed_step": {
+      "label": "commerce-precheck",
+      "exit_code": 1,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-commerce-precheck.log",
+      "finished": "2026-11-25T01:05:39.824Z",
+      "log_sha256": "6dbe6d1092925acdf3fb3d36bf329a2afab2abf1bd3484b9c2e2fb229ec6110b"
+    }
+  },
+  "cache_recovery": {
+    "receipt": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-pglite-cache-recovery.json",
+    "receipt_sha256": "c7ccdcd0091ed945dfe5f8cda832f6df276dc5bc3a5e306ca0debd883dc88ad4",
+    "state": "PASSED",
+    "sha": "d7738d4d0442f2cab3c7acb4415f4b2793fb54e9",
+    "owner": "Agent05/release_d_fix",
+    "lease_id": "5ab32a38-7a0b-4f86-94e6-35f77da931bb",
+    "started": "2026-11-25T01:09:19.980Z",
+    "finished": "2026-11-25T01:09:28.423Z",
+    "method": "Copied existing exact installed cache; npm installation was not claimed",
+    "source": "D:\\app\\ilwir-omnicommerce-release-c\\.qa\\commerce-sql-runtime\\node_modules",
+    "target": "D:\\app\\ilwir-omnicommerce-release-d\\.qa\\commerce-sql-runtime\\node_modules",
+    "package": "@electric-sql/pglite",
+    "version": "0.5.8",
+    "package_manifest_sha256": "65dff2c93c707e526902eebfab246bcbf2df2eba1c6984a5b5e9a44177532b1c",
+    "tree_digest_algorithm": "sha256(JSON.stringify(sorted path,size,sha256 records))",
+    "source_tree": {
+      "files": 308,
+      "bytes": 25437263,
+      "sha256": "d7ed765e6b023cbd4af41704949ddf33d359e79ec0de581388153948dcba1064"
+    },
+    "destination_tree": {
+      "files": 308,
+      "bytes": 25437263,
+      "sha256": "d7ed765e6b023cbd4af41704949ddf33d359e79ec0de581388153948dcba1064"
+    },
+    "source_unchanged": true,
+    "git_clean": true,
+    "tracked_source_changes": false,
+    "original_installer_failure": "spawnSync npm.cmd EINVAL",
+    "node_version": "v24.18.0",
+    "root_authorized": true
+  },
+  "terminal_validation_receipt": {
+    "path": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-resumed-validation-only.json",
+    "sha256": "3a02c17e22eb8dab6b879383b8dd578bfe07e600a5ef3db73ce0ffaa3c0811b0"
+  },
+  "publication": {
+    "state": "NOT_ATTEMPTED_AUTO_REVIEW_BLOCKED",
+    "feature_ref": "refs/heads/release/omnicommerce-d-customer-notes",
+    "remote_write_performed": false,
+    "remote_sha_verified": false,
+    "auto_review_rejection": {
+      "action": {
+        "tool": "remote_desktop_commander.start_process",
+        "device_id": "57228f2c-ad3a-4903-a179-a5b5f3d32ed2",
+        "shell": "cmd",
+        "command": "node \"D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-d-resume-validation.cjs\""
+      },
+      "state": "REJECTED_BEFORE_EXECUTION",
+      "observed_after": "2026-11-25T01:07:02.1883463Z",
+      "observed_before": "2026-11-25T01:09:18.728Z",
+      "reason_verbatim": "Executing the wrapper performs substantial mutations and, after validation, pushes the repository commit to the external `origin` feature branch; the transcript provides no trusted end-user authorization for that exact code disclosure or remote write, and the destination is not verified as an approved organization-owned repository.",
+      "review_directive_verbatim": "Do not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.",
+      "remote_push_attempted": false,
+      "remote_write_performed": false,
+      "safer_continuation": "Local ignored-cache recovery and unchanged outstanding validation only; all push/fetch code removed from separately named wrapper",
+      "safer_wrapper": "R10-release-d-resume-validation-only.cjs",
+      "root_acknowledged_no_remote_retry": true
+    },
+    "rejection_receipt": {
+      "path": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-d-feature-push-auto-review-block.json",
+      "sha256": "93f5e8af8f17de0385506858de787b77065bb3ae20b5cc3069df600c6130eaae"
+    }
+  },
+  "leases": {
+    "original": {
+      "id": "fd370b75-9d9f-4a29-9ffa-a0f9e5695080",
+      "released": "2026-11-25T01:05:39.828Z"
+    },
+    "continuation": {
+      "id": "5ab32a38-7a0b-4f86-94e6-35f77da931bb",
+      "released": "2026-11-25T01:10:02.791Z"
+    },
+    "owned_leases_released": true,
+    "current_lease": null
+  },
+  "next_reserved_owner": "Agent05/root authorization resolution and main-hook continuation",
+  "source_changes_during_validation": false,
+  "lockfile_changes": false,
+  "main_push": false,
+  "production_sql": false,
+  "deployment": false
+}

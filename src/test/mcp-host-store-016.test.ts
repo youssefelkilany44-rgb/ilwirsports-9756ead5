@@ -29,6 +29,7 @@ function builder(table: string) {
   let op: "select" | "insert" | "update" | "upsert" | "delete" = "select";
   let payload: any = null;
   let head = false;
+  let scalarColumns: string[] | null = null;
   let limitN: number | null = null;
   let mode: "many" | "single" | "maybe" = "many";
 
@@ -56,7 +57,15 @@ function builder(table: string) {
     }
     const out = limitN != null ? hit.slice(0, limitN) : hit;
     if (head) return { data: null, error: null, count: hit.length };
-    return { data: out, error: null, count: hit.length };
+    // Model scalar column projection, so contact fields outside the requested
+    // profile projection cannot accidentally become the API response.
+    const selected =
+      scalarColumns === null
+        ? out
+        : out.map((row) =>
+            Object.fromEntries(scalarColumns!.map((column) => [column, row[column]])),
+          );
+    return { data: selected, error: null, count: hit.length };
   };
 
   const finish = () => {
@@ -69,7 +78,9 @@ function builder(table: string) {
   };
 
   const b: any = {
-    select: (_cols?: string, opts?: { head?: boolean }) => {
+    select: (cols?: string, opts?: { head?: boolean; count?: "exact" }) => {
+      const columns = cols?.split(",").map((column) => column.trim());
+      scalarColumns = columns?.every((column) => /^[a-z_]+$/i.test(column)) ? columns : null;
       if (opts?.head) head = true;
       return b;
     },
@@ -182,6 +193,7 @@ function session(id: string, over: Row = {}): Row {
     status: "scheduled",
     slug: "friday-futsal",
     visibility: "public",
+    include_host: true,
     payment_qr_url: null,
     ...over,
   };
@@ -205,10 +217,30 @@ beforeEach(() => {
       session(OTHER_HOST, { host_id: STRANGER, slug: "other" }),
     ],
     session_participants: [
-      { session_id: FUTURE, user_id: P1, status: "joined", joined_at: "1" },
-      { session_id: FUTURE, user_id: P2, status: "joined", joined_at: "2" },
-      { session_id: FUTURE, user_id: STRANGER, status: "waitlist", joined_at: "3" },
-      { session_id: STARTED, user_id: P1, status: "joined", joined_at: "1" },
+      {
+        session_id: FUTURE,
+        user_id: P1,
+        status: "joined",
+        joined_at: "2026-11-24T01:00:00.000000Z",
+      },
+      {
+        session_id: FUTURE,
+        user_id: P2,
+        status: "joined",
+        joined_at: "2026-11-24T01:01:00.000000Z",
+      },
+      {
+        session_id: FUTURE,
+        user_id: STRANGER,
+        status: "waitlist",
+        joined_at: "2026-11-24T01:02:00.000000Z",
+      },
+      {
+        session_id: STARTED,
+        user_id: P1,
+        status: "joined",
+        joined_at: "2026-11-24T01:00:00.000000Z",
+      },
     ],
     profiles: [
       { id: P1, display_name: "Ali", username: "ali", phone: "+60123456789", email: "ali@example.com" },
@@ -375,6 +407,7 @@ describe("016 host_edit_session rules", () => {
 describe("016 host roster / cancel / message / share", () => {
   it("roster never includes phone or email", async () => {
     const res = await call("host-get-roster", { session_id: FUTURE }, HOST);
+    expect(res.isError, JSON.stringify(res)).toBeUndefined();
     const text = JSON.stringify(res);
     expect(text).not.toMatch(/\+601|@example\.com|phone|email/);
     // Spec 017 adds is_host; still no phone/email keys.

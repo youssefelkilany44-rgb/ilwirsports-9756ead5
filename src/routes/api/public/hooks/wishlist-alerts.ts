@@ -19,12 +19,13 @@ export const Route = createFileRoute("/api/public/hooks/wishlist-alerts")({
         if (unauth) return unauth;
         const { drainWishlistAlerts } = await import("@/lib/wishlist-alerts.server");
         try {
-          const result = await drainWishlistAlerts(50);
-          return Response.json({ ok: true, ...result });
+          const result = await drainWishlistAlerts(3);
+          // Acknowledgement of the HTTP hook is not acceptance of a send.
+          return Response.json({ ok: result.failed===0, ...result });
         } catch (err) {
-          console.error("[wishlist-alerts] drain failed", err);
-          // Always 200 — never let pg_net retry-loop.
-          return Response.json({ ok: false, error: (err as Error).message });
+          console.error("[wishlist-alerts] drain failed");
+          // Existing periodic cron retries only database-authorized pre-start work.
+          return Response.json({ ok: false, error: "wishlist_dispatch_unavailable" });
         }
       },
     },

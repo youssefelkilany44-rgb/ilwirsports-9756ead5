@@ -172,6 +172,14 @@ if (existsSync(path.join(root, "specs/037-store-commerce-reliability/owner-annot
   }
 }
 
+// Spec038 structural evidence; candidate registration is never live acceptance.
+if (existsSync(path.join(root, "specs/038-omnicommerce/requirements.json"))) {
+  try {
+    sh(`"${process.execPath}" scripts/verify-omni-completion-ledger.mjs`, {timeout:60_000});
+    sh(`"${process.execPath}" --test scripts/verify-omni-completion-ledger.test.mjs`, {timeout:120_000});
+    ok("Spec038 778 obligations / evidence gates / negative controls");
+  } catch(e) { bad("Spec038 evidence guard failed: "+String(e.stdout||e.message)); }
+}
 // 4. Type check + guard tests.
 if (!quick) {
   try {

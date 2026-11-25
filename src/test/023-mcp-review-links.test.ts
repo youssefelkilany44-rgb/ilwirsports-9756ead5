@@ -15,6 +15,8 @@ const h = vi.hoisted(() => {
   };
   const queryBuilder = (table: string) => {
     const filters: Array<{ kind: "eq" | "in"; column: string; value: unknown }> = [];
+    let head = false;
+    let exactCount = false;
     const matches = (row: Record<string, unknown>) =>
       filters.every((filter) =>
         filter.kind === "eq"
@@ -22,7 +24,11 @@ const h = vi.hoisted(() => {
           : (filter.value as unknown[]).includes(row[filter.column]),
       );
     const query: any = {
-      select: () => query,
+      select: (_columns: string, options?: { head?: boolean; count?: string }) => {
+        head = options?.head === true;
+        exactCount = options?.count === "exact";
+        return query;
+      },
       eq: (column: string, value: unknown) => {
         filters.push({ kind: "eq", column, value });
         return query;
@@ -34,7 +40,11 @@ const h = vi.hoisted(() => {
       maybeSingle: async () => ({ data: rowsFor(table).find(matches) ?? null, error: null }),
       then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => {
         const data = rowsFor(table).filter(matches);
-        return Promise.resolve({ data, count: data.length, error: null }).then(resolve, reject);
+        return Promise.resolve({
+          data: head ? null : data,
+          count: exactCount ? data.length : null,
+          error: null,
+        }).then(resolve, reject);
       },
     };
     return query;
@@ -63,9 +73,11 @@ import getSessionReviewLink from "@/lib/mcp/tools/get-session-review-link";
 import hostRequestReviews from "@/lib/mcp/tools/host-request-reviews";
 
 const sessionId = "11111111-1111-4111-8111-111111111023";
+const hostId = "44444444-4444-4444-8444-444444444023";
 const context = {
   isAuthenticated: () => true,
-  getUserId: () => "host-023",
+  getUserId: () => hostId,
+  getToken: () => "synthetic-session-review-token",
 } as any;
 
 beforeEach(() => {
@@ -73,7 +85,7 @@ beforeEach(() => {
     id: sessionId,
     title: "Saturday Futsal",
     slug: "saturday-futsal",
-    host_id: "host-023",
+    host_id: hostId,
     end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     status: "completed",
   };
@@ -102,7 +114,7 @@ describe("Spec 023 MCP session review links", () => {
       id: sessionId,
       title: "Saturday Futsal",
       slug: null,
-      host_id: "host-023",
+      host_id: hostId,
       end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
       status: "completed",
     };
@@ -125,7 +137,7 @@ describe("Spec 023 MCP session review links", () => {
     });
     expect(h.nudge).toHaveBeenCalledWith({
       sessionId,
-      userId: "host-023",
+      userId: hostId,
       supabase: expect.any(Object),
     });
   });

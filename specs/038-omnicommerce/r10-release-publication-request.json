@@ -1,0 +1,172 @@
+{
+  "at": "2026-11-25T01:57:37.515Z",
+  "timezone": "Asia/Kuala_Lumpur",
+  "state": "READY_LOCAL_ONLY_PUBLICATION_BLOCKED",
+  "repository": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5",
+  "local_integration_source_head": "e6dc4402c220064fb108b0f0e4c5c55c7960a541",
+  "full_broad_integration_guard": "NOT_RUN",
+  "releases": [
+    {
+      "release": "D",
+      "feature": "Customer-owned public order updates; cross-account placeholder isolation and local retry",
+      "sha": "d7738d4d0442f2cab3c7acb4415f4b2793fb54e9",
+      "branch": "release/omnicommerce-d-customer-notes",
+      "validation": "PASSED",
+      "focused_tests": 38,
+      "offline_tests": 33,
+      "receipt": "specs/038-omnicommerce/r10-release-d-local-validation.json"
+    },
+    {
+      "release": "E",
+      "feature": "Authored homepage hero settings; bounded public product references; UUID handling; serialized DTO; SSR/error recovery",
+      "sha": "8a8fa85455ddde34de979613b6e9658dd9765f4d",
+      "base_d": "d7738d4d0442f2cab3c7acb4415f4b2793fb54e9",
+      "branch": "release/omnicommerce-e-storefront",
+      "validation": "PASSED",
+      "focused_tests": 91,
+      "offline_tests": 33,
+      "source_review_sha256": "6e47879a12e2a4ebb672dd86d7834874c1f2a90588ffc5179ea3d2c88633a119",
+      "expected_source_integrity": {
+        "status": "complete",
+        "scheme": "ilwir-runtime-source-v1",
+        "algorithm": "sha256",
+        "digest": "fc72d6c0b6f2ad77d3735b0aeca1136bb5483eefafde5c6771da92695be4d409",
+        "files": 2372
+      },
+      "receipt": "specs/038-omnicommerce/r10-release-e-local-validation.json"
+    }
+  ],
+  "live": {
+    "release": "C",
+    "source_sha": "6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f",
+    "pr": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/193",
+    "deployment_id": "e1d93472-24fa-4cec-b8a7-4ad802609330",
+    "last_identity_observation": "2026-11-25T01:42:47.986Z",
+    "both_domains_http200": true,
+    "source_digest": "8789cb4c41f356ab6e817ef6fe709e4ac1adc2d8ba2edac5556f63a2f619e398",
+    "build_field": "unknown; verified fingerprint is not a stamped Git SHA",
+    "previous_guest_smoke": "29/29",
+    "previous_authenticated_admin_health": "passed",
+    "previous_auth_denials": "4/4"
+  },
+  "media": {
+    "applied_versions": [
+      "20261124223000",
+      "20261124223100",
+      "20261124223750",
+      "20261124224600"
+    ],
+    "exact_history_and_catalog_verified": true,
+    "tables": 9,
+    "functions": 12,
+    "triggers": 30,
+    "reference_sources_backfilled": 0,
+    "reference_sources_total": 14,
+    "app_upload_backup_acceptance": "still open"
+  },
+  "marketing": {
+    "source_candidate": "1c7b45e4d4f6d6eacd4bfa13de38ea16587fcdd5",
+    "local_integration": "470ed145fc645922baec28a6696503ce0e697382",
+    "native_pg_version": "17.6",
+    "expiry_after_consent_wait_regression": "red-to-green, exact corrected body and observed lock contention",
+    "independent_source_review": "approved",
+    "migration24300": "not applied",
+    "migration24700": "not applied",
+    "activation": "held",
+    "remaining": "reviewed source-first rollout, old-worker quiescence, SQL target gates and provider acceptance"
+  },
+  "approval": {
+    "state": "REQUIRED_BY_AUTOMATIC_APPROVAL_REVIEW",
+    "blocked_action": "feature-branch push in original Release D resume wrapper",
+    "reason": "Trusted end-user authorization for the exact external code write and approved repository ownership were not verified by automatic review.",
+    "receipt": "specs/038-omnicommerce/r10-publication-auto-review-hold.json",
+    "requested_actions": [
+      "Push the exact reviewed D and E release branches to the named repository",
+      "Create/review their release PRs and promote normally to main after fresh required checks",
+      "Publish the resulting reviewed application through existing Lovable project30f83fcd-12f5-4c50-9ee3-df47d5332543 and verify both live domains"
+    ],
+    "effect": "Uploads the reviewed code and updates the live website",
+    "approval_received": false,
+    "publication_attempted": false,
+    "new_production_sql_in_this_request": false,
+    "provider_activation_in_this_request": false
+  },
+  "requirements": {
+    "count": 783,
+    "original": 760,
+    "round5": 18,
+    "round10": 5,
+    "all_identity_owner_status_stage_values_preserved": true,
+    "whole_row_live_promotions": 0,
+    "inventory_regeneration_equal": true,
+    "inventory": "{\"named\":484,\"narrative\":299,\"candidates\":122,\"unique\":783,\"manifest\":236}",
+    "ledger_guard": "Spec038 evidence guard OK {\"rows\":783,\"named\":484,\"narrative\":276,\"round5\":18,\"round10\":5,\"source_candidates\":122,\"live_verified\":0}"
+  },
+  "remaining_acceptance": [
+    "Signed-in customer journeys for D/E after deployment",
+    "Whole-app responsive and measured performance acceptance",
+    "Media reference backfill, real upload and backup acceptance",
+    "Controlled marketing/wishlist/provider acceptance",
+    "Complete MYT-day ten-quality-first-publication evidence",
+    "Actual24/72-hour connection soak and per-family OAuth acceptance",
+    "Broad combined source review/guard/deployment beyond isolated D/E"
+  ],
+  "copied_evidence": [
+    {
+      "source": "R10-release-e-r3-8a8fa8545-ready-local-only.json",
+      "path": "specs/038-omnicommerce/r10-release-e-local-validation.json",
+      "sha256": "c46c6b7ac104e03e0e32d7f2f05d55c14b87600637271330f605836c0e2a5208",
+      "bytes": 21226
+    },
+    {
+      "source": "R10-release-e-r2-9a835df41-blocked-local-only.json",
+      "path": "specs/038-omnicommerce/r10-release-e-9a835df-failed-validation.json",
+      "sha256": "1f2fefe5f4ccd80534ced64befecf564229ca22101eb49f23275c53185f7bb82",
+      "bytes": 19423
+    },
+    {
+      "source": "R10-release-e-9a835df-independent-serialization-review.md",
+      "path": "specs/038-omnicommerce/r10-release-e-serialization-independent-review.md",
+      "sha256": "e220cfad2cc46a989cd5e5198db9e451ec67265cfc6a5d015be56a52fe9993a3",
+      "bytes": 9389
+    },
+    {
+      "source": "R10-release-e-8a8fa85-independent-test-union-review.md",
+      "path": "specs/038-omnicommerce/r10-release-e-test-union-independent-review.md",
+      "sha256": "6e47879a12e2a4ebb672dd86d7834874c1f2a90588ffc5179ea3d2c88633a119",
+      "bytes": 4870
+    },
+    {
+      "source": "R10-release-e-expected-fingerprint-8a8fa85.json",
+      "path": "specs/038-omnicommerce/r10-release-e-expected-source-fingerprint.json",
+      "sha256": "36dc27e8585286f1fb9435c9376b2aa2a31a285bc5580072ba81b0a152c84a48",
+      "bytes": 838
+    },
+    {
+      "source": "R10-E-SERIALIZATION-INTEGRATION.json",
+      "path": "specs/038-omnicommerce/r10-release-e-serialization-integration.json",
+      "sha256": "43d705e9145251875cb42908ba7ed0ed5f346698def5ffa7d0b96da1c10f5cd1",
+      "bytes": 1358
+    },
+    {
+      "source": "R10-E-UNIONTEST-INTEGRATION.json",
+      "path": "specs/038-omnicommerce/r10-release-e-test-union-integration.json",
+      "sha256": "058a223b779f89d57d4cd9b1b69b28da9e3920f09f74db091c591290cae3467e",
+      "bytes": 856
+    },
+    {
+      "source": "R10-reconciliation-470ed145-43b83b6-media-native-independent-review.json",
+      "path": "specs/038-omnicommerce/r10-local-checkpoint-independent-review.json",
+      "sha256": "45b1a4ab22d5d84d2cad123309b61ccfc3ec1f90424b583aa4a8b9fcee447a3d",
+      "bytes": 5729
+    },
+    {
+      "source": "R10-final-live-identity-readonly.json",
+      "path": "specs/038-omnicommerce/r10-release-c-latest-live-identity.json",
+      "sha256": "233d33dee6a6f6011c9aef54310879232fc0eab383dcd3321eaf1fbff56b2f51",
+      "bytes": 1806
+    }
+  ],
+  "local_production_build": false,
+  "remote_write": false
+}

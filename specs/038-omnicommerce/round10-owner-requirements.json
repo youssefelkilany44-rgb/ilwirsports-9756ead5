@@ -1,0 +1,72 @@
+[
+  {
+    "requirement_id": "R10-UI",
+    "assigned_agent": 3,
+    "title": "Whole-app premium frontend",
+    "requirement_text": "Extend the existing ILWIR SPORTS frontend with a consistent premium experience across commerce and preserved sports/app surfaces. Verify real journeys at 320, 375, 768 and 1280 pixels, mobile safe areas, keyboard access and accessibility; source styling or screenshots alone do not close acceptance.",
+    "master_spec_section": "Round 10 owner instruction: MAKE FULL SCOPE EXECUTABLE / OWN INTEGRATED LIVE ACCEPTANCE",
+    "source_provenance": {
+      "document": "Pasted text.txt",
+      "prepared_date_myt": "2026-11-25",
+      "sha256": "a8af651f90a8ecc99dc077c10552de6f2e812171c37f4ec91a8064bd578f7309",
+      "authority": "Owner instruction: AGENT 05 — COMPLETE INTEGRATION, MIGRATIONS, RELEASE AND LOVABLE ACCEPTANCE"
+    },
+    "acceptance": "Reviewed source; component and interaction regressions; exact deployed identity; browser evidence at all four widths; sports/session/auth/faith regression evidence."
+  },
+  {
+    "requirement_id": "R10-PERF",
+    "assigned_agent": 3,
+    "title": "Loading and memory performance evidence",
+    "requirement_text": "Measure and improve loading, interaction and memory behavior using the existing runtime. For a claimed memory leak fix, record ten repeated interactions, baseline/target/reverted snapshots and retaining-path proof with the named Chrome memory workflow. LCP <=2.5s, INP <=200ms and CLS <=0.1 are p75 field targets; do not represent lab timing or route-to-next-frame measurements as achieved field Core Web Vitals.",
+    "master_spec_section": "Round 10 owner instruction: MAKE FULL SCOPE EXECUTABLE / OWN INTEGRATED LIVE ACCEPTANCE",
+    "source_provenance": {
+      "document": "Pasted text.txt",
+      "prepared_date_myt": "2026-11-25",
+      "sha256": "a8af651f90a8ecc99dc077c10552de6f2e812171c37f4ec91a8064bd578f7309",
+      "authority": "Owner instruction: AGENT 05 — COMPLETE INTEGRATION, MIGRATIONS, RELEASE AND LOVABLE ACCEPTANCE"
+    },
+    "acceptance": "Reproducible baseline and final measurements; ten-cycle memory evidence with retaining paths and reversion control; consent-safe field aggregation with sample counts and date range."
+  },
+  {
+    "requirement_id": "R10-ANALYTICS",
+    "assigned_agent": 4,
+    "title": "Comprehensive permitted analytics",
+    "requirement_text": "Complete permitted app-wide analytics using event-time account attribution and accurate distinct user/event counts. Separate live, sandbox, free and paid activity and reconcile currency-specific orders, payments and refunds. Preserve consent, worship telemetry exclusions and private-data boundaries; missing evidence must remain distinguishable from zero.",
+    "master_spec_section": "Round 10 owner instruction: MAKE FULL SCOPE EXECUTABLE / OWN INTEGRATED LIVE ACCEPTANCE",
+    "source_provenance": {
+      "document": "Pasted text.txt",
+      "prepared_date_myt": "2026-11-25",
+      "sha256": "a8af651f90a8ecc99dc077c10552de6f2e812171c37f4ec91a8064bd578f7309",
+      "authority": "Owner instruction: AGENT 05 — COMPLETE INTEGRATION, MIGRATIONS, RELEASE AND LOVABLE ACCEPTANCE"
+    },
+    "acceptance": "Identity-switch and logout race regressions; consent and private-route exclusions; exact event deduplication; per-currency paid/free/sandbox/refund reconciliation and approved live read-back."
+  },
+  {
+    "requirement_id": "R10-ARTICLE10",
+    "assigned_agent": 4,
+    "title": "At least ten quality first publications per MYT day",
+    "requirement_text": "Make the existing Article Brain produce at least ten distinct first publications with successful public receipts per complete Asia/Kuala_Lumpur day. Deliberately replace the former five-per-UTC-day policy, update the existing schedule once, remove the one-review-slot bottleneck and budget every stage while retaining quality, factual provenance, manual-draft protection and spent failed/uncertain paid claims. Do not count republications, noindex session stories, thin filler, attempted jobs or unpublished/failed public receipts as the target.",
+    "master_spec_section": "Round 10 owner instruction: MAKE FULL SCOPE EXECUTABLE / OWN INTEGRATED LIVE ACCEPTANCE",
+    "source_provenance": {
+      "document": "Pasted text.txt",
+      "prepared_date_myt": "2026-11-25",
+      "sha256": "a8af651f90a8ecc99dc077c10552de6f2e812171c37f4ec91a8064bd578f7309",
+      "authority": "Owner instruction: AGENT 05 — COMPLETE INTEGRATION, MIGRATIONS, RELEASE AND LOVABLE ACCEPTANCE"
+    },
+    "acceptance": "Exact reviewed policy/source/SQL/schedule receipts; target PostgreSQL compatibility; stage-budget and queue-fairness tests; a full observed MYT day with ten unique first-publication IDs, quality and successful canonical public receipts, or a truthful shortfall/cause/correction record."
+  },
+  {
+    "requirement_id": "R10-FCM",
+    "assigned_agent": 4,
+    "title": "Truthful FCM dispatch and tracking",
+    "requirement_text": "Complete consent-controlled FCM journeys with deduplication, retry/cancel/unsubscribe and truthful metrics. Bind dispatch and registration state to the exact eligible operation, preserve uncertain provider outcomes and distinguish provider acceptance from device delivery and user interaction. Use authorized QA recipients and retain durable versioned receipts.",
+    "master_spec_section": "Round 10 owner instruction: CLOSE MIGRATION DEPENDENCIES / OWN INTEGRATED LIVE ACCEPTANCE journey F",
+    "source_provenance": {
+      "document": "Pasted text.txt",
+      "prepared_date_myt": "2026-11-25",
+      "sha256": "a8af651f90a8ecc99dc077c10552de6f2e812171c37f4ec91a8064bd578f7309",
+      "authority": "Owner instruction: AGENT 05 — COMPLETE INTEGRATION, MIGRATIONS, RELEASE AND LOVABLE ACCEPTANCE"
+    },
+    "acceptance": "Registration-version and dispatch contention tests; no resend on uncertain acceptance; signed bounded tracking; exact compatible migration/source deployment; approved-recipient live receipts for consent, cancel, unsubscribe and deduplication."
+  }
+]

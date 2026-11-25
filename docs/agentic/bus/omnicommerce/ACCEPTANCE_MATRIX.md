@@ -1,0 +1,19 @@
+# Integration QA fixture and acceptance matrix — v0.1
+Baseline: 34a9ffd7c40288ed359d3195bb11bd9a9414060c. All eight journeys OPEN. Never use actual customers' orders, assets, PII, or money. Use authorized existing QA account states only; no credentials in Git/logs. QA run ID = unique opaque identifier per isolated run, reflected in fixtures and receipts; keep created IDs in private evidence. Sandbox only. Non-production first; public QA publish only in approved context, then restore/archive through normal APIs. Screens at 320/375/768/1280 px with browser console/network/route evidence. Each case records candidate SHA, runtime fingerprint, actor scope, expected/actual, receipt and cleanup.
+| ID | Owner | Fixture | Assertions | Status |
+|---|---|---|---|---|
+| A1 | 02/03 | isolated draft physical product, two variant SKUs | draft invisible to guest; prices minor units, inventory; upload allowed image and video, chosen thumbnail; preview retains revision; approved publish, canonical/premium link and public payload; no private metadata | OPEN |
+| A2 | 02/03 | invalid mime, oversize media, stale revision | reject unsafe input, SSRF/HTML, stale CAS and cross-merchant resource; no half-publish | OPEN |
+| B1 | 03 | isolated page and baseline revision | add hero, grid, video, edit/reorder; mobile preview; confirm publish and restore exact prior revision | OPEN |
+| B2 | 03 | conflicting editors | stale save and publish fail safely; sanitized rendering; unapproved draft private | OPEN |
+| C1 | 02 | QA physical product, member/customer, promo, sandbox checkout | exact quote with discount/membership/XP, cart, webhook signature, paid order, fulfillment, sandbox refund and ledger parity | OPEN |
+| C2 | 02 | two independent connections, last stock, same/changed idempotency key | one stock reservation; exact replay receipt; conflict on changed payload; duplicate webhook/refund no double money | OPEN |
+| D1 | 02 | isolated private PDF, free and sandbox paid paths | entitlement only after eligible purchase, library, signed download and expiration, unauthenticated/nonowner denied, repeat according to policy | OPEN |
+| E1 | 04 | verified public QA product event and nonpublic/manual-lock controls | article provenance, approved hero, quality and unattended publish, real public canonical/sitemap/inspection receipt; manual body preserved, no indexing guarantee | OPEN |
+| E2 | 04 | repeated and stale product events, provider failure | no duplicate article/job, bounded retry/receipt, current source revision checked; failed job not marked published | OPEN |
+| F1 | 04 | isolated workflow and test event | activate, dispatch, receipt, duplicate suppression, controlled failure, retry/recovery, no unintended notification | OPEN |
+| G1 | 01/05 | merchant, restricted staff, customer, expired and absent token | real initialize, list, one or more calls per domain; complete per-tool positive/negative automated contract; role and resource checks; invalid schema, reconnect, confirmation replay | OPEN |
+| G2 | 01/05 | shopper/public boundary | cannot discover merchant tools, cannot read private data or bypass hosted checkout; no OAuth downgrade; test exact registered vs manifest vs live lists | OPEN |
+| H1 | 05 | isolated free/paid sports session and QA player/host | sign-in/onboarding phone/category, join/leave and position retention, payment approval test fixture, no regression in membership, XP, competition, public routing | OPEN |
+| H2 | 05 | public guest and signed-in QA | repository live-smoke, no uncaught page errors/5xx, mobile no horizontal overflow, live identity or explicit gap, check cron/error/provider health | OPEN |
+Gate: per-tool matrix not replaced by representative sample. All critical permission negatives must pass. Exact master and assignments must be reconciled before declaring coverage. |

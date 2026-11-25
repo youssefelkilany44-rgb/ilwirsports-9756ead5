@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { HomepageSectionSchema } from "@/lib/store/homepage-theme";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -18,7 +19,6 @@ import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-regist
 import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
-import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 import { executeStaffCatalogRollback } from "@/lib/store/catalog-rollback.server";
 
 async function auditSafe(args: {
@@ -233,25 +233,10 @@ export const deleteCollection = createServerFn({ method: "POST" })
 
 // ============ HOMEPAGE SECTIONS ============
 
-const SECTION_KINDS = z.enum([
-  "hero_banner",
-  "featured_grid",
-  "drop_teaser",
-  "xp_reward_strip",
-  "countdown",
-  "collection_row",
-  "rich_text",
-]);
-
-const sectionSchema = z.object({
-  id: z.string().uuid().optional(),
-  kind: SECTION_KINDS,
-  title: z.string().max(120).nullable().optional(),
-  payload: z.record(z.string(), z.any()).default({}),
-  sort: z.number().int().min(0).max(9999).default(0),
-  status: STATUS.default("draft"),
-  publish_at: z.string().datetime().nullable().optional(),
-});
+const sectionSchema = HomepageSectionSchema.refine(
+  (section) => section.status !== "published",
+  "Stage the section as a draft, then publish an approved Store Version.",
+);
 
 export const listHomepageSections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -269,35 +254,53 @@ export const listHomepageSections = createServerFn({ method: "GET" })
 
 export const upsertHomepageSection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) => sectionSchema.parse(d))
+  .inputValidator((d: any) => {
+    const { expected_updated_at, ...section } = d;
+    const parsed = sectionSchema.parse(section);
+    const expected = z.string().datetime({ offset: true }).optional().parse(expected_updated_at);
+    if (parsed.id && !expected) throw new Error("Reload the working copy before editing this section.");
+    return { ...parsed, expected_updated_at: expected };
+  })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
-    const payload: any = { ...data, created_by: userId };
-    if (!payload.id) delete payload.id;
-    const beforeId = payload.id as string | undefined;
-    const { data: before } = beforeId
-      ? await supabaseAdmin
-          .from("store_homepage_sections")
-          .select("*")
-          .eq("id", beforeId)
-          .maybeSingle()
-      : { data: null as any };
+    const { id, expected_updated_at, ...patch } = data;
+    if (id) {
+      // The same atomic working-copy authority as MCP. Key is bound to the
+      // actor, target, expected revision and exact validated settings.
+      const bytes = new TextEncoder().encode(JSON.stringify({ userId, id, expected_updated_at, patch }));
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const key = "theme-section:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2,"0")).join("");
+      const { data: receipt, error } = await supabaseAdmin.rpc("confirm_store_homepage_section_edit" as never, {
+        p_actor: userId, p_section_id: id, p_expected_updated_at: expected_updated_at,
+        p_patch: patch, p_receipt_key: key,
+      } as never);
+      if (error) {
+        if (error.message.includes("theme_stale_preview")) throw new Error("Another editor changed this section. Reload the working copy and review your changes.");
+        throw new Error(error.message);
+      }
+      const result = z.object({section:z.object({id:z.string().uuid(),kind:z.string(),title:z.string().nullable(),payload:z.unknown(),sort:z.number(),status:z.string(),publish_at:z.string().nullable(),updated_at:z.string()}),audit_id:z.string().uuid()}).safeParse(receipt);
+      if (!result.success || result.data.section.id!==id) throw new Error("Section save receipt missing or invalid.");
+      const {updated_at,...section}=result.data.section;
+      return {...sectionSchema.parse(section),updated_at};
+    }
+    const payload: any = { ...patch, created_by: userId };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
-      .upsert(payload)
+      .insert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
-      action: "store.homepage_update",
+      action: "store.homepage_create",
       targetTable: "store_homepage_sections",
-      targetId: row?.id ?? beforeId ?? null,
-      before,
+      targetId: row?.id ?? null,
+      before: null,
       after: row,
     });
-    return row;
+    if(!row)throw new Error("Section save receipt missing.");
+    return {...sectionSchema.parse({id:row.id,kind:row.kind,title:row.title,payload:row.payload,sort:row.sort,status:row.status,publish_at:row.publish_at}),updated_at:row.updated_at};
   });
 
 export const deleteHomepageSection = createServerFn({ method: "POST" })
@@ -1721,12 +1724,6 @@ async function getCachedRegisteredEmails(): Promise<Set<string>> {
   return emails;
 }
 
-function isMissingColumnError(err: any, colName: string): boolean {
-  const code = String(err?.code ?? "");
-  const msg = `${err?.message ?? ""} ${err?.details ?? ""} ${err?.hint ?? ""}`;
-  return code === "42703" || code === "PGRST204" || msg.includes(colName);
-}
-
 export const setOrderProductionLock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
@@ -2093,142 +2090,18 @@ export const transitionOrder = createServerFn({ method: "POST" })
     };
   });
 
-// ============ T107 PER-PRODUCT PAYMENT RAILS ============
-
-export const updateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_id: z.string().uuid(),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    let prodRes = await supabaseAdmin
-      .from("products")
-      .select("id, title, product_kind, price_cents, is_active, payment_rails")
-      .eq("id", data.product_id)
-      .maybeSingle();
-
-    if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-      throw new Error(
-        "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-      );
-    }
-    const prod = prodRes.data;
-    if (prodRes.error || !prod) {
-      throw new Error(`[product_not_found] Product ${data.product_id} was not found — refresh catalog`);
-    }
-
-    const rails = { ...data.payment_rails };
-    if (prod.product_kind === "power_up") {
-      if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-        throw new Error(
-          "[rail_not_allowed_for_domain] Boost XP (power_up) products allow HitPay only — keep HitPay enabled and manual rails off",
-        );
-      }
-    }
-
-    const priceCents = prod.price_cents ?? 0;
-    if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-      throw new Error(
-        "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
-      );
-    }
-
-    await saveProductPaymentRails(supabaseAdmin, userId, data.product_id, rails);
-
-    return { ok: true, product_id: data.product_id, payment_rails: rails };
-  });
-
-export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_ids: z.array(z.string().uuid()).min(1).max(200),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    const results: { product_id: string; ok: boolean; error?: string }[] = [];
-
-    for (const pid of data.product_ids) {
-      try {
-        const prodRes = await supabaseAdmin
-          .from("products")
-          .select("id, product_kind, price_cents, is_active, payment_rails")
-          .eq("id", pid)
-          .maybeSingle();
-
-        if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-          throw new Error(
-            "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-          );
-        }
-        const prod = prodRes.data;
-        if (!prod) {
-          results.push({ product_id: pid, ok: false, error: "[product_not_found]" });
-          continue;
-        }
-
-        let rails = { ...data.payment_rails };
-        if (prod.product_kind === "power_up") {
-          if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-            results.push({
-              product_id: pid,
-              ok: false,
-              error: "[rail_not_allowed_for_domain] Boost XP allows HitPay only",
-            });
-            continue;
-          }
-          rails = { hitpay: true, whatsapp: false, duitnow: false };
-        }
-
-        const priceCents = prod.price_cents ?? 0;
-        if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-          results.push({ product_id: pid, ok: false, error: "[product_needs_a_rail]" });
-          continue;
-        }
-
-        await saveProductPaymentRails(supabaseAdmin, userId, pid, rails);
-
-        results.push({ product_id: pid, ok: true });
-      } catch (err: any) {
-        if (String(err?.message ?? "").includes("[feature_pending_migration]")) {
-          throw err;
-        }
-        results.push({ product_id: pid, ok: false, error: err.message });
-      }
-    }
-
-    return {
-      ok: true,
-      updated_count: results.filter((r) => r.ok).length,
-      total_requested: data.product_ids.length,
-      results,
-    };
-  });
+// Legacy clients must not write unfenced product preferences.
+export const updateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_id:z.string().uuid(),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound Product Payment Methods.");
+ });
+export const bulkUpdateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_ids:z.array(z.string().uuid()).min(1).max(200),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound bulk payment preview.");
+ });

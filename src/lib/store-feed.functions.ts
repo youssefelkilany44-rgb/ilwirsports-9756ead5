@@ -22,7 +22,8 @@ export const getStoreFeedPreview = createServerFn({ method: "GET" })
     });
     if (!isAdmin) throw new Error("Forbidden");
 
-    const { items, skipped } = await loadFeedItems();
+    const { items, skipped, error } = await loadFeedItems();
+    if (error) throw new Error("Public catalogue feed is unavailable; retry after source recovery.");
     const meta = feedMeta(items, "preview");
     return {
       included: items.length,
