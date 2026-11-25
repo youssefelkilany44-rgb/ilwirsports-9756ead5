@@ -8542,3 +8542,17 @@ The actual full protected guard on c90120d10 FAILED TypeScript at00:53:46Z; all 
 - Primary references already checked: TanStack call-site fetch precedence (`https://tanstack.com/start/latest/docs/framework/react/guide/middleware`), Query cancellation (`https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation`), React layout cleanup (`https://react.dev/reference/react/useLayoutEffect`), installed client-core request options and the actual global auth middleware. No new transport or server identity policy was invented.
 - Integrated full TypeScript/protected guard, actual authenticated/guest browser account-switch acceptance and deployed service availability remain OPEN. A request already emitted before a later account change may have committed; the client does not claim rollback. No full tsc/build, browser, dependency installation, SQL/apply, push, main merge, deployment or LIVE_ACCEPTED claim by this helper.
 - Skills applied: WorkBuddy Frontend Developer and Performance Testing Expert SKILL.md/personas; narrow existing-boundary reuse, real race reproduction, positive controls, immutable request recovery, serialized bounded validation and explicit source-versus-live evidence.
+
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+## Agent03 R11 promoted main compatibility — 25 November 2026 MYT
+
+Merged exact promoted main 8a8fa85455ddde34de979613b6e9658dd9765f4d (Release E including D). Resolved the overlapping homepage work in favor of its reviewed authored hero, public reference hydration, canonical UUID, failure/retry and serialized DTO behavior. The store route combines the shared fetchLiveStorefrontHome read with Agent03's independently bounded released-navigation load and retains the publicCatalog/navigation loader contract and header/footer consumers. Existing authored source, account fences, private order notes, root author/vitals packages and both parent handoff histories are preserved.
+
+Merge-specific focused checks, exact final source review, root full protected guard and normal feature push remain pending. Upstream main promotion is source evidence only; this lane has not claimed a new deployment or authenticated production acceptance.
