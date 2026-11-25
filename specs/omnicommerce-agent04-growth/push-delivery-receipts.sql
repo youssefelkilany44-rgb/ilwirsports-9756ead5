@@ -423,6 +423,14 @@ BEGIN
  SELECT * INTO d FROM public.push_delivery_attempts WHERE id=p_id FOR UPDATE;
  IF NOT FOUND OR d.state<>'claimed' OR d.claim_token IS DISTINCT FROM p_claim_token OR d.lease_until<=clock_timestamp()
   OR c.status<>'sending' OR c.cancelled_at IS NOT NULL OR c.uncertain_count>0 THEN RETURN false; END IF;
+ -- Inbox read/click updates do not take campaign or attempt locks. Acquire
+ -- their exact history row now so the final state write cannot wait after
+ -- source, recipient, promotional, journey and lease authorization.
+ PERFORM 1 FROM public.notification_history WHERE id=d.notification_id AND user_id=d.recipient_id
+  AND campaign_id=c.id AND push_metrics_version=2 FOR UPDATE;
+ IF NOT FOUND THEN
+  UPDATE public.push_delivery_attempts SET state='skipped',error_code='notification_history_changed',finished_at=clock_timestamp() WHERE id=d.id; RETURN false;
+ END IF;
  -- Product source triggers must not introduce a wait after final checks.
  -- Lock source now; the retained trigger rechecks the same already-held row.
  IF NOT public.push_producer_source_allowed(c.id) THEN

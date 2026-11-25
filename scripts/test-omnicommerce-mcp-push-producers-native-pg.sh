@@ -50,7 +50,7 @@ contend(){
  PGOPTIONS='-c request.jwt.claim.role=service_role -c TimeZone=UTC' PGAPPNAME="producer-$label-second" psql -X -qAt -v ON_ERROR_STOP=1 -d "$db" -c "$second_sql" >"$tmp/$label-second.log" 2>&1 & second_pid=$!
  blocked=0
  for _ in $(seq 1 100); do
-  if test "$(q -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='producer-$label-second' AND wait_event_type='Lock' AND cardinality(pg_blocking_pids(pid))>0")" = 1; then blocked=1;break;fi
+  if test "$(q -c "SELECT count(*) FROM pg_stat_activity waiter WHERE application_name='producer-$label-second' AND wait_event_type='Lock' AND EXISTS(SELECT 1 FROM pg_stat_activity owner WHERE owner.application_name='producer-$label-first' AND owner.pid=ANY(pg_blocking_pids(waiter.pid)))")" = 1; then blocked=1;break;fi
   sleep 0.02
  done
  if test "$blocked" = 1; then printf 'OBSERVED independent-session lock wait: %s\n' "$label"; fi
@@ -59,6 +59,7 @@ contend(){
  if ! wait "$first_pid"; then cat "$tmp/$label-first.log"; return 1; fi
  if ! wait "$second_pid"; then cat "$tmp/$label-second.log"; return 1; fi
  test "$blocked" = 1
+ if [[ "$label" == history-* ]]; then cat "$tmp/$label-first.log" "$tmp/$label-second.log"; fi
  printf 'PASS observed independent-session contention: %s\n' "$label"
 }
 contend nonce \
@@ -165,5 +166,30 @@ FROM fixture_start_waits w JOIN push_delivery_attempts d ON d.id=w.attempt_id JO
 JOIN promo_delivery_reservations r ON r.campaign_id=c.id AND r.user_id=w.user_id WHERE w.name='start-missing-hook';
 ALTER FUNCTION public.fixture_missing_producer_hook(uuid) RENAME TO omni_mcp_push_producer_source_allowed;
 SELECT 'PASS product/preference-lock lease/quiet fences, current lease positive control and missing-hook refusal';
+SQL
+
+# A real authenticated inbox update holds only the exact history row. Its
+# permitted opened_at/clicked_at mutation occurs under the actual RLS policy
+# and column grants, then remains uncommitted while provider-start waits.
+# Keep observations for all cases before asserting the old-vs-fixed outcome.
+for spec in 'lease N O opened_at' 'quiet P Q clicked_at' 'current R S opened_at'; do
+ read -r history_kind draft_nonce approval_nonce history_column <<<"$spec"
+ history_name="history-$history_kind"
+ q -c "SELECT fixture_prepare_start_wait('$history_name',repeat('$draft_nonce',22),repeat('$approval_nonce',22),'$history_kind');"
+ read -r history_user history_id <<<"$(q -F ' ' -c "SELECT user_id,history_id FROM fixture_start_waits WHERE name='$history_name'")"
+ history_lock="SET LOCAL request.jwt.claim.role='authenticated'; SET LOCAL request.jwt.claim.sub='$history_user'; SET LOCAL ROLE authenticated;
+ WITH changed AS (UPDATE public.notification_history SET $history_column=coalesce($history_column,clock_timestamp()) WHERE id='$history_id' AND user_id=auth.uid() RETURNING id)
+ SELECT test_assert(current_user='authenticated' AND auth.role()='authenticated' AND (SELECT count(*) FROM changed)=1,'authenticated inbox mutation holds exact history'),
+ jsonb_build_object('case','$history_name','mutation_role',current_user,'jwt_role',auth.role(),'updated_rows',(SELECT count(*) FROM changed));
+ RESET ROLE; SET LOCAL request.jwt.claim.role='service_role';"
+ history_release='COMMIT;'
+ if test "$history_kind" != current; then
+  history_release="SELECT test_assert((SELECT query_start FROM pg_stat_activity WHERE application_name='producer-$history_name-second')<(SELECT boundary_at FROM fixture_start_waits WHERE name='$history_name'),'history provider call began before boundary'); SELECT pg_sleep(greatest(0,extract(epoch FROM ((SELECT boundary_at FROM fixture_start_waits WHERE name='$history_name')-clock_timestamp())))+0.05); COMMIT;"
+ fi
+ contend "$history_name" "$history_lock" "SELECT fixture_history_start_result('$history_name');" "$history_release"
+done
+q <<'SQL'
+SELECT fixture_assert_history_waits();
+SELECT 'PASS authenticated history waits: expired lease rollback, quiet refusal and valid provider-start control';
 SQL
 printf 'PASS actual old RPC + canonical approval/delivery + atomic draft patch: ACL, audit/nonce rollback, replay, stale source, delayed fresh cap, concurrent admissions, product-lock timing, provider-start revocation and late evidence. No provider/network sends.\n'

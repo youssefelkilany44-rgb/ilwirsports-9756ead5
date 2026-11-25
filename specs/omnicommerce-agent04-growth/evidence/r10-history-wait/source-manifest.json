@@ -1,0 +1,84 @@
+{
+  "base_sha": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "branch": "feat/omnicommerce-04-history-regression-r10",
+  "fixture_files": {
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "cd5f440f5ad70cb8b309c2ee894c1b82444e7dd6742992b5b67fd47b3c8681ce",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "1f528b6a7aabce48a536b9a24f2bf03f06a4303b5a2251a0ce086a3a65418574",
+    "scripts/test-omnicommerce-free-journey-native-pg.sh": "2b9cb4a4915dc692a90451fa0a484d3ade146e318058159d0e5bbd53f3540f37",
+    "scripts/fixtures/omnicommerce-free-journey-lock-clock-cases.sql": "4f454bcb2b0a59a4f371b698d373d4de956bac6f8d42338491045468a60f45e9"
+  },
+  "baseline_source_files": {
+    "scripts/test-omnicommerce-free-journey-native-pg.sh": "2b9cb4a4915dc692a90451fa0a484d3ade146e318058159d0e5bbd53f3540f37",
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "cd5f440f5ad70cb8b309c2ee894c1b82444e7dd6742992b5b67fd47b3c8681ce",
+    "scripts/fixtures/omnicommerce-free-journey-native-schema.sql": "22b4b048933898f0fa27e1a78ea41055948beb5927c331147163a1a51021027b",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "1f528b6a7aabce48a536b9a24f2bf03f06a4303b5a2251a0ce086a3a65418574",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-schema.sql": "051fa37b354177ded88c6f2d53e3d2fd62dd2843180f732bc84e99a912958366",
+    "scripts/fixtures/omnicommerce-free-reward-quote-authority.sql": "cab3b230e03ca2032e8b7c1d6f98b3488963278eee029915cb750c625eb56300",
+    "scripts/fixtures/omnicommerce-free-journey-lock-clock-cases.sql": "4f454bcb2b0a59a4f371b698d373d4de956bac6f8d42338491045468a60f45e9",
+    "scripts/fixtures/omnicommerce-free-journey-native-cases.sql": "6ff271ee98525c2f7d407b3cf6a9df31cb565e86c46a75d1684b059fd1bb3a88",
+    "scripts/fixtures/omnicommerce-push-native-schema.sql": "f976b4320b5f058eb8125f870fae74eb077ed5e3b1829ea640539005ffc0c331",
+    "specs/omnicommerce-agent04-growth/push-campaign-approval.sql": "3e5936a94adee9c3fb15284a18d3c4720ee5d355b384fbf5cc038313c2003554",
+    "specs/omnicommerce-agent04-growth/free-product-journey.sql": "a5f08a7764e6c3cae91b19fce2efc2d825858be5bdc9eb07e0c490baf74e2172",
+    "specs/omnicommerce-agent04-growth/mcp-push-producer-drafts.sql": "5c516ac474d1fd6575897f6c4472ce77813030f39c06db43126c64be77e48131",
+    "specs/omnicommerce-agent04-growth/push-delivery-receipts.sql": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+    "supabase/migrations/20261102160000_product_launch_campaign_atomic_queue.sql": "0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63"
+  },
+  "baseline_runtime_sha256": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+  "tested_corrected_runtime_sha256": "24ebab849d686290e489a8143c7af47f87728a3f95850eedfe2b3abfac22bc02",
+  "runtime_owner": "root",
+  "runtime_sql_in_child_commit": "unchanged baseline; correction supplied only as external native overlay",
+  "postgres_version": "17.6",
+  "receipts": {
+    "producer-red": {
+      "exit_code": 3,
+      "receipt_sha256": "8f171fba91422cac4d14ab5e2b659fd34ec3e110c0a3cce89c8e4299525df70f",
+      "log_sha256": "00d5c0c43c85915bd8ac517b560b480cc9e4d1471fc4cf42c7dc4b38d30a502a",
+      "started_at": "2026-11-25T02:05:51.050893+00:00",
+      "finished_at": "2026-11-25T02:06:04.108257+00:00",
+      "executed_by": "analytics_report_truth"
+    },
+    "journey-red": {
+      "exit_code": 1,
+      "receipt_sha256": "786e1f6aa6bb43513acd18dd54cb279e00b16773e0b49bc09c4041a146215c3a",
+      "log_sha256": "c44809795afb8fbcc176f0854a2d0ced729f9ad792b3eb7aa7d8ea0b2878bf27",
+      "started_at": "2026-11-25T02:05:51.062892+00:00",
+      "finished_at": "2026-11-25T02:05:58.684451+00:00",
+      "executed_by": "analytics_report_truth"
+    },
+    "producer-green": {
+      "exit_code": 0,
+      "receipt_sha256": "9134288025ee9b2bc238822f175eb4e2536e2e74f845fab883ca13340b17fb4d",
+      "log_sha256": "68fdb0f8416c649d0cc6373356a5795755ae6b508e1f26af9c68a47d7e161db0",
+      "started_at": "2026-11-25T02:07:26.860986+00:00",
+      "finished_at": "2026-11-25T02:07:39.856372+00:00",
+      "executed_by": "analytics_report_truth"
+    },
+    "journey-green": {
+      "exit_code": 0,
+      "receipt_sha256": "66d8fc1796caaf9126137b8a4d0a4023163b15d7b733a4c16147dde9f532d8f3",
+      "log_sha256": "8ae4bb9c9be149970b3cbae7993ce3a6135607c69c234d002b49ed228435d9af",
+      "started_at": "2026-11-25T02:07:26.893611+00:00",
+      "finished_at": "2026-11-25T02:07:36.721552+00:00",
+      "executed_by": "analytics_report_truth"
+    },
+    "core-green": {
+      "exit_code": 0,
+      "receipt_sha256": "c073fcd193f4d0cf07b61ac84610cd6b3a3a921ce0cce30b078d3907a968b2be",
+      "log_sha256": "01de83565e23f7cb53a0191490494cc3e5cb95e46d2a8450098ac88dcab25056",
+      "started_at": "2026-11-25T02:01:07.022400+00:00",
+      "finished_at": "2026-11-25T02:01:09.674945+00:00",
+      "executed_by": "root"
+    },
+    "integrated-green": {
+      "exit_code": 0,
+      "receipt_sha256": "fe514ef1b29e605c51d34081bf0e28bac1751c9c6b28f82aad62b47cdd15fe10",
+      "log_sha256": "9daca457c18eebc2f47cfd4dea6cfc7e0ea6e4374c22b3989bc2cfeaa2ac6109",
+      "started_at": "2026-11-25T02:01:56.652872+00:00",
+      "finished_at": "2026-11-25T02:01:57.604077+00:00",
+      "executed_by": "root"
+    }
+  },
+  "production_writes": false,
+  "provider_requests": false,
+  "independent_review": "pending parent assembled runtime + fixture candidate"
+}

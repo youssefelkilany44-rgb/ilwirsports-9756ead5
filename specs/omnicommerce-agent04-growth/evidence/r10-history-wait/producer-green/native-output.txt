@@ -1,0 +1,105 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:726: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+
+PASS negative control: original product-launch RPC is incompatible with canonical draft guard
+
+
+
+
+
+
+
+
+PASS draft only, canonical policy, exact replay and evidence retention
+
+
+
+
+PASS canonical copy bounds and draft-only payload allowlist
+
+
+
+
+
+PASS atomic mandatory audit rollback and same-token recovery
+PASS verified source, no money defaults, draft cap and revocation before approval
+PASS delayed approval checks current cap and reserves fresh admission time
+PASS per-device source fence, cap rollback and late settlement after revocation
+
+
+PASS strict service/admin authority at the transaction boundary
+
+
+
+
+
+PASS nonce write failure and cross-tool replay leave no orphan draft/audit
+
+
+OBSERVED independent-session lock wait: nonce
+PASS observed independent-session contention: nonce
+
+OBSERVED independent-session lock wait: delayed-approval
+PASS observed independent-session contention: delayed-approval
+
+
+
+OBSERVED independent-session lock wait: draft-cap
+PASS observed independent-session contention: draft-cap
+
+
+OBSERVED independent-session lock wait: source-revoke
+PASS observed independent-session contention: source-revoke
+
+
+
+
+{"replayed": false, "campaign_id": "e5501264-df8c-4f4e-97fd-6b5c69e7307d", "confirmed_at": "2026-11-25T02:07:28.060116+00:00", "scheduled_at": null, "campaign_status": "queued", "approved_recipients": 1, "approval_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+OBSERVED independent-session lock wait: waited-cap
+PASS observed independent-session contention: waited-cap
+
+
+OBSERVED independent-session lock wait: start-lease
+PASS observed independent-session contention: start-lease
+
+
+OBSERVED independent-session lock wait: start-quiet
+PASS observed independent-session contention: start-quiet
+
+
+OBSERVED independent-session lock wait: start-prefs-quiet
+PASS observed independent-session contention: start-prefs-quiet
+
+
+OBSERVED independent-session lock wait: start-current
+PASS observed independent-session contention: start-current
+
+
+
+
+PASS product/preference-lock lease/quiet fences, current lease positive control and missing-hook refusal
+
+OBSERVED independent-session lock wait: history-lease
+|{"case": "history-lease", "jwt_role": "authenticated", "updated_rows": 1, "mutation_role": "authenticated"}
+
+
+{"case": "history-lease", "error": "push_claim_expired_before_provider", "sqlstate": "P0001", "cap_retimed": false, "observed_at": "2026-11-25T02:07:36.593207+00:00", "inbox_opened": true, "attempt_error": null, "attempt_state": "claimed", "history_state": "claimed", "inbox_clicked": false, "start_allowed": null, "provider_count": 0, "device_received": false, "provider_started": false, "cap_original_retained": false}
+PASS observed independent-session contention: history-lease
+
+OBSERVED independent-session lock wait: history-quiet
+|{"case": "history-quiet", "jwt_role": "authenticated", "updated_rows": 1, "mutation_role": "authenticated"}
+
+
+{"case": "history-quiet", "error": null, "sqlstate": null, "cap_retimed": false, "observed_at": "2026-11-25T02:07:39.661756+00:00", "inbox_opened": false, "attempt_error": "promotional_policy_changed", "attempt_state": "skipped", "history_state": "claimed", "inbox_clicked": true, "start_allowed": false, "provider_count": 0, "device_received": false, "provider_started": false, "cap_original_retained": false}
+PASS observed independent-session contention: history-quiet
+
+OBSERVED independent-session lock wait: history-current
+|{"case": "history-current", "jwt_role": "authenticated", "updated_rows": 1, "mutation_role": "authenticated"}
+{"case": "history-current", "error": null, "sqlstate": null, "cap_retimed": true, "observed_at": "2026-11-25T02:07:39.719119+00:00", "inbox_opened": true, "attempt_error": null, "attempt_state": "provider_started", "history_state": "provider_started", "inbox_clicked": false, "start_allowed": true, "provider_count": 1, "device_received": false, "provider_started": true, "cap_original_retained": true}
+PASS observed independent-session contention: history-current
+
+PASS authenticated history waits: expired lease rollback, quiet refusal and valid provider-start control
+PASS actual old RPC + canonical approval/delivery + atomic draft patch: ACL, audit/nonce rollback, replay, stale source, delayed fresh cap, concurrent admissions, product-lock timing, provider-start revocation and late evidence. No provider/network sends.

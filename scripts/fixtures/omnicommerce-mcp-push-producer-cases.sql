@@ -207,11 +207,11 @@ SELECT fixture_age_draft(campaign_id) FROM fixture_saved WHERE name='delayed-sec
 -- shortened so an observed row wait can cross it without sleeping two minutes.
 CREATE TABLE fixture_start_waits (
  name text PRIMARY KEY,campaign_id uuid NOT NULL,attempt_id uuid NOT NULL,
- user_id uuid NOT NULL,boundary_at timestamptz,reserved_at timestamptz NOT NULL
+ user_id uuid NOT NULL,history_id uuid NOT NULL,boundary_at timestamptz,reserved_at timestamptz NOT NULL
 );
 CREATE FUNCTION public.fixture_prepare_start_wait(p_name text,p_nonce text,p_approval_nonce text,p_kind text) RETURNS void
 LANGUAGE plpgsql AS $$
-DECLARE u uuid := gen_random_uuid(); c uuid; a uuid; boundary timestamptz; reserved timestamptz;
+DECLARE u uuid := gen_random_uuid(); c uuid; a uuid; h uuid; boundary timestamptz; reserved timestamptz;
 BEGIN
  PERFORM fixture_cancel_drafts();
  DELETE FROM promo_delivery_reservations;
@@ -226,12 +226,64 @@ BEGIN
  c := (fixture_save_draft(p_nonce,'00000000-0000-4000-8000-000000000010')->>'campaign_id')::uuid;
  PERFORM fixture_approve_draft(c,p_approval_nonce);
  PERFORM fixture_prepare(c);
- SELECT id INTO STRICT a FROM push_delivery_attempts WHERE campaign_id=c AND recipient_id=u;
+ SELECT id,notification_id INTO STRICT a,h FROM push_delivery_attempts WHERE campaign_id=c AND recipient_id=u;
  IF p_kind='lease' THEN
   boundary := clock_timestamp()+interval '1 second';
   UPDATE push_delivery_attempts SET lease_until=boundary WHERE id=a;
  END IF;
  SELECT reserved_at INTO STRICT reserved FROM promo_delivery_reservations WHERE campaign_id=c AND user_id=u;
- INSERT INTO fixture_start_waits VALUES(p_name,c,a,u,boundary,reserved);
+ INSERT INTO fixture_start_waits VALUES(p_name,c,a,u,h,boundary,reserved);
 END;
 $$;
+
+-- Observe all history cases before asserting, so the old implementation's
+-- lease and quiet failures are both retained. The real start RPC is unchanged;
+-- an exception subtransaction preserves its atomic rollback evidence.
+CREATE TABLE fixture_history_wait_results(name text PRIMARY KEY,result jsonb NOT NULL);
+CREATE FUNCTION fixture_history_start_result(p_name text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE w fixture_start_waits; d push_delivery_attempts; c push_campaigns;
+ h notification_history; r promo_delivery_reservations; allowed boolean; failure text; failure_state text; result jsonb;
+BEGIN
+ SELECT * INTO STRICT w FROM fixture_start_waits WHERE name=p_name;
+ SELECT * INTO STRICT d FROM push_delivery_attempts WHERE id=w.attempt_id;
+ BEGIN
+  allowed:=start_push_delivery(d.id,d.claim_token);
+ EXCEPTION WHEN OTHERS THEN failure:=SQLERRM; failure_state:=SQLSTATE;
+ END;
+ SELECT * INTO STRICT d FROM push_delivery_attempts WHERE id=w.attempt_id;
+ SELECT * INTO STRICT c FROM push_campaigns WHERE id=w.campaign_id;
+ SELECT * INTO STRICT h FROM notification_history WHERE id=w.history_id;
+ SELECT * INTO STRICT r FROM promo_delivery_reservations WHERE campaign_id=w.campaign_id AND user_id=w.user_id;
+ result:=jsonb_build_object('case',p_name,'start_allowed',allowed,'error',failure,'sqlstate',failure_state,
+  'attempt_state',d.state,'attempt_error',d.error_code,'provider_started',d.provider_started_at IS NOT NULL,
+  'provider_count',c.provider_started_count,'cap_retimed',r.reserved_at IS DISTINCT FROM w.reserved_at,
+  'cap_original_retained',r.initial_reserved_at IS NOT DISTINCT FROM w.reserved_at,
+  'history_state',h.push_state,'inbox_opened',h.opened_at IS NOT NULL,'inbox_clicked',h.clicked_at IS NOT NULL,
+  'device_received',h.push_received_at IS NOT NULL,'observed_at',clock_timestamp());
+ INSERT INTO fixture_history_wait_results VALUES(p_name,result);
+ RETURN result;
+END $$;
+CREATE FUNCTION fixture_assert_history_waits() RETURNS void LANGUAGE plpgsql AS $$
+DECLARE result jsonb; case_name text;
+BEGIN
+ PERFORM test_assert((SELECT count(*)=3 FROM fixture_history_wait_results),'all three history outcomes observed');
+ SELECT r.result INTO STRICT result FROM fixture_history_wait_results r WHERE r.name='history-lease';
+ PERFORM test_assert(result->>'error'='push_claim_expired_before_provider' AND result->>'sqlstate'='P0001'
+  AND result->>'start_allowed' IS NULL AND result->>'attempt_state'='claimed','history wait crossing lease rolls back with exact final authorization failure');
+ SELECT r.result INTO STRICT result FROM fixture_history_wait_results r WHERE r.name='history-quiet';
+ PERFORM test_assert(result->>'start_allowed'='false' AND result->>'error' IS NULL
+  AND result->>'attempt_state'='skipped' AND result->>'attempt_error'='promotional_policy_changed','history wait crossing quiet hours refuses provider');
+ FOR case_name IN SELECT unnest(ARRAY['history-lease','history-quiet']) LOOP
+  SELECT r.result INTO STRICT result FROM fixture_history_wait_results r WHERE r.name=case_name;
+  PERFORM test_assert(result->>'provider_started'='false' AND result->>'provider_count'='0'
+   AND result->>'cap_retimed'='false' AND result->>'cap_original_retained'='false'
+   AND result->>'history_state'='claimed','history refusal has no provider/history/cap mutation: '||case_name);
+ END LOOP;
+ SELECT r.result INTO STRICT result FROM fixture_history_wait_results r WHERE r.name='history-current';
+ PERFORM test_assert(result->>'start_allowed'='true' AND result->>'error' IS NULL
+  AND result->>'attempt_state'='provider_started' AND result->>'provider_started'='true' AND result->>'provider_count'='1'
+  AND result->>'cap_retimed'='true' AND result->>'cap_original_retained'='true'
+  AND result->>'history_state'='provider_started','valid history waiter records exactly one provider start and retimes the original cap');
+ PERFORM test_assert((SELECT bool_and(r.result->>'device_received'='false'
+  AND (r.result->>'inbox_opened'='true' OR r.result->>'inbox_clicked'='true')) FROM fixture_history_wait_results r),'authorized inbox actions persist without inventing device delivery');
+END $$;

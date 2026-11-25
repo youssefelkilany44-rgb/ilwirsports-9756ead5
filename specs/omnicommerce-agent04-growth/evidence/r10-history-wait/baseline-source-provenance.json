@@ -1,0 +1,20 @@
+{
+  "base": "0d5aa369ac6d15e5bafba8e19860ccc7e4846f90",
+  "sha256": {
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "c2edb068f153e23e23992d2ae68dcf12a1612d2793036fdc4858c56784719ac7",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "4d743bc92825deecef03748b9d16dfae90a5a516090eadb8ffac644c02c8a1d8",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-schema.sql": "051fa37b354177ded88c6f2d53e3d2fd62dd2843180f732bc84e99a912958366",
+    "scripts/fixtures/omnicommerce-push-native-schema.sql": "f976b4320b5f058eb8125f870fae74eb077ed5e3b1829ea640539005ffc0c331",
+    "specs/omnicommerce-agent04-growth/push-delivery-receipts.sql": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+    "specs/omnicommerce-agent04-growth/push-campaign-approval.sql": "3e5936a94adee9c3fb15284a18d3c4720ee5d355b384fbf5cc038313c2003554",
+    "specs/omnicommerce-agent04-growth/mcp-push-producer-drafts.sql": "5c516ac474d1fd6575897f6c4472ce77813030f39c06db43126c64be77e48131",
+    "supabase/migrations/20261102160000_product_launch_campaign_atomic_queue.sql": "0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63",
+    "scripts/test-omnicommerce-free-journey-native-pg.sh": "7c2579af8a23772a13166d10abe7dc83ca014c46d50ea6c53675a83294d4b6c8",
+    "scripts/fixtures/omnicommerce-free-journey-native-schema.sql": "22b4b048933898f0fa27e1a78ea41055948beb5927c331147163a1a51021027b",
+    "scripts/fixtures/omnicommerce-free-journey-native-cases.sql": "6ff271ee98525c2f7d407b3cf6a9df31cb565e86c46a75d1684b059fd1bb3a88",
+    "scripts/fixtures/omnicommerce-free-journey-lock-clock-cases.sql": "d5729978743529086b5704ee5d2111f46d64e37e9cb8b0ce77adf2c308de823e",
+    "scripts/fixtures/omnicommerce-free-reward-quote-authority.sql": "cab3b230e03ca2032e8b7c1d6f98b3488963278eee029915cb750c625eb56300",
+    "specs/omnicommerce-agent04-growth/free-product-journey.sql": "a5f08a7764e6c3cae91b19fce2efc2d825858be5bdc9eb07e0c490baf74e2172",
+    "overlays/push-delivery-receipts-corrected.sql": "24ebab849d686290e489a8143c7af47f87728a3f95850eedfe2b3abfac22bc02"
+  }
+}
