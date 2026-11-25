@@ -1,6 +1,9 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { normalizeLiveStorefrontHome } from "@/components/store/useStorefrontData";
+import { describe, expect, it, vi } from "vitest";
+import {
+  fetchLiveStorefrontHome,
+  normalizeLiveStorefrontHome,
+} from "@/components/store/useStorefrontData";
 
 describe("R10: shared browser and SSR featured-product payload", () => {
   it("carries current public section products without changing the grid or its count", () => {
@@ -41,5 +44,66 @@ describe("R10: shared browser and SSR featured-product payload", () => {
         }),
       ).toEqual({ products: [], collections: [], sections: [] });
     }
+  });
+});
+
+describe("R10-HERO-01: shared live home failure contract", () => {
+  it.each(["deployment", "version", "references", "transport"])(
+    "preserves a safe %s failure alongside healthy catalog data",
+    (stage) => {
+      const home = normalizeLiveStorefrontHome([{ id: "grid", title: "Public item" }], {
+        sections: [],
+        collections: [],
+        content_error: { code: "homepage_unavailable", stage, message: "private-database-detail" },
+      });
+      expect(home.products[0].id).toBe("grid");
+      expect(home.contentError).toEqual({ code: "homepage_unavailable", stage });
+      expect(JSON.stringify(home)).not.toContain("private-database-detail");
+    },
+  );
+
+  it.each([null, undefined, false, {}, { sections: [] }])(
+    "does not turn malformed or absent homepage content into successful empty content: %s",
+    (content) => {
+      expect(normalizeLiveStorefrontHome([], content).contentError).toEqual({
+        code: "homepage_unavailable",
+        stage: "transport",
+      });
+    },
+  );
+
+  it("sanitizes unknown error classifications", () => {
+    const result = normalizeLiveStorefrontHome([], {
+      sections: [],
+      collections: [],
+      content_error: { stage: "private-database-detail" },
+    });
+    expect(result.contentError).toEqual({ code: "homepage_unavailable", stage: "transport" });
+  });
+
+  it("preserves the healthy grid on transport failure and clears the error on retry", async () => {
+    const grid = vi.fn().mockResolvedValue([{ id: "grid", title: "Public item" }]);
+    const content = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("private-database-detail"))
+      .mockResolvedValueOnce({ sections: [], collections: [] });
+    const failed = await fetchLiveStorefrontHome(grid, content);
+    expect(grid).toHaveBeenCalledWith({ data: { sort: "new", limit: 40 } });
+    expect(failed.products[0].id).toBe("grid");
+    expect(failed.contentError).toEqual({ code: "homepage_unavailable", stage: "transport" });
+    expect(JSON.stringify(failed)).not.toContain("private-database-detail");
+    const recovered = await fetchLiveStorefrontHome(grid, content);
+    expect(recovered.contentError).toBeUndefined();
+    expect(recovered.products[0].id).toBe("grid");
+  });
+
+  it("keeps catalog failures in the existing rejecting catalog error path", async () => {
+    const failure = new Error("catalog unavailable");
+    await expect(
+      fetchLiveStorefrontHome(
+        vi.fn().mockRejectedValue(failure),
+        vi.fn().mockResolvedValue({ sections: [], collections: [] }),
+      ),
+    ).rejects.toBe(failure);
   });
 });
