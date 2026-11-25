@@ -71,6 +71,26 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
     expect(flat).not.toMatch(/Unavailable/);
   });
 
+  it.each([
+    ["degraded", SEO_DEGRADED],
+    ["not found", null],
+  ])("retains a complete safe branded social image when SEO is %s", (_name, value) => {
+    const { meta } = head({
+      params: { slug: "fixture-product" },
+      loaderData: { seo: value },
+    });
+    const content = (key: string) =>
+      meta.find((entry) => entry.property === key || entry.name === key)?.content;
+    expect(content("og:image")).toBe("https://ilwirsports.app/og-default.jpg");
+    expect(content("og:image:secure_url")).toBe(content("og:image"));
+    expect(content("twitter:image")).toBe(content("og:image"));
+    expect(content("og:image:type")).toBe("image/jpeg");
+    expect(content("og:image:alt")).toBe("ILWIR SPORTS");
+    expect(content("twitter:card")).toBe("summary_large_image");
+    expect(content("og:image:width")).toBeUndefined();
+    expect(content("og:image:height")).toBeUndefined();
+  });
+
   // Live 2026-10-11: tapping a product left the store screen up 3.9-5.6 s
   // because in-app navigation waited on this SEO-only read (6 s deadline). In
   // the browser the read is capped short; the PDP loads the product itself.

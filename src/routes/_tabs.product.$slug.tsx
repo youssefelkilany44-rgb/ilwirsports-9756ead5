@@ -181,8 +181,15 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       return {
         meta: [
           { title: "ILWIR Store" },
+          { property: "og:title", content: "ILWIR Store" },
           { property: "og:url", content: url },
           { property: "og:type", content: "product" },
+          ...entitySocialMeta({
+            title: "ILWIR Store",
+            description: "Explore ILWIR SPORTS products and their current details.",
+            image: null,
+            alt: "ILWIR SPORTS",
+          }),
         ],
         links: [{ rel: "canonical", href: url }],
       };
@@ -197,8 +204,15 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
           { title: "Unavailable — ILWIR Store" },
           { name: "description", content: "This product is no longer available." },
           { name: "robots", content: "noindex,follow" },
+          { property: "og:title", content: "Unavailable — ILWIR Store" },
           { property: "og:url", content: url },
           { property: "og:type", content: "product" },
+          ...entitySocialMeta({
+            title: "Unavailable — ILWIR Store",
+            description: "This product is no longer available.",
+            image: null,
+            alt: "ILWIR SPORTS",
+          }),
         ],
         links: [{ rel: "canonical", href: url }],
       };
