@@ -23,8 +23,11 @@ CREATE TABLE order_items(id uuid PRIMARY KEY,order_id uuid,variant_id uuid,unit_
 CREATE TABLE product_entitlements(id uuid PRIMARY KEY,product_id uuid,order_id uuid,order_item_id uuid,free_claim_id uuid,user_id uuid,email_hash text,status text,downloads_used integer DEFAULT 0,created_at timestamptz);
 CREATE TABLE order_entitlements(order_id uuid);
 CREATE TABLE payments(order_id uuid);
-CREATE TABLE commerce_free_reward_policies(source_product_id uuid PRIMARY KEY,enabled boolean DEFAULT false,percent integer,expiry_days integer,currency text,min_margin_bps integer,targets jsonb,cost_evidence text,revision uuid DEFAULT gen_random_uuid());
-CREATE TABLE commerce_free_reward_grants(id uuid PRIMARY KEY,user_id uuid UNIQUE,source_claim_id uuid UNIQUE,source_product_id uuid,policy_revision uuid,issued_targets jsonb,issued_min_margin_bps integer,percent integer,currency text,issued_at timestamptz,expires_at timestamptz);
+-- Nullable scope columns match Agent02 30f7ce5 after issued-terms + scope.
+-- Only the actual read functions are loaded below. Issuance/configuration and
+-- immutable-write guards remain Agent02's separate full migration fixture.
+CREATE TABLE commerce_free_reward_policies(source_product_id uuid PRIMARY KEY,enabled boolean DEFAULT false,percent integer,expiry_days integer,currency text,min_margin_bps integer,targets jsonb,cost_evidence text,revision uuid DEFAULT gen_random_uuid(),scope jsonb);
+CREATE TABLE commerce_free_reward_grants(id uuid PRIMARY KEY,user_id uuid UNIQUE,source_claim_id uuid UNIQUE,source_product_id uuid,policy_revision uuid,issued_targets jsonb,issued_min_margin_bps integer,percent integer,currency text,issued_at timestamptz,expires_at timestamptz,issued_scope jsonb);
 CREATE TABLE commerce_welcome_claims(user_id uuid PRIMARY KEY,order_id uuid);
 -- Agent02 welcome-money-integrity-candidate.sql predicate, unchanged.
 CREATE VIEW commerce_welcome_blocking_orders_v1 WITH (security_invoker=true) AS

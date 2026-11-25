@@ -1,0 +1,24 @@
+{
+  "started_at": "2026-11-25T01:52:11.634199+00:00",
+  "server_version": "postgres (PostgreSQL) 17.6",
+  "production_writes": false,
+  "scope": "owned disposable localhost fixture",
+  "source_root": "/workspace/scratch/0100f94bc16e/agent04-journey-authority-native",
+  "script": "scripts/test-omnicommerce-free-journey-native-pg.sh",
+  "source_files": {
+    "scripts/test-omnicommerce-free-journey-native-pg.sh": "7c2579af8a23772a13166d10abe7dc83ca014c46d50ea6c53675a83294d4b6c8",
+    "specs/omnicommerce-agent04-growth/free-product-journey.sql": "a5f08a7764e6c3cae91b19fce2efc2d825858be5bdc9eb07e0c490baf74e2172",
+    "specs/omnicommerce-agent04-growth/push-campaign-approval.sql": "3e5936a94adee9c3fb15284a18d3c4720ee5d355b384fbf5cc038313c2003554",
+    "specs/omnicommerce-agent04-growth/push-delivery-receipts.sql": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+    "scripts/fixtures/omnicommerce-free-journey-lock-clock-cases.sql": "d5729978743529086b5704ee5d2111f46d64e37e9cb8b0ce77adf2c308de823e",
+    "scripts/fixtures/omnicommerce-free-journey-native-cases.sql": "6ff271ee98525c2f7d407b3cf6a9df31cb565e86c46a75d1684b059fd1bb3a88",
+    "scripts/fixtures/omnicommerce-free-journey-native-schema.sql": "22b4b048933898f0fa27e1a78ea41055948beb5927c331147163a1a51021027b",
+    "scripts/fixtures/omnicommerce-free-reward-quote-authority.sql": "cab3b230e03ca2032e8b7c1d6f98b3488963278eee029915cb750c625eb56300",
+    "scripts/fixtures/omnicommerce-push-native-schema.sql": "f976b4320b5f058eb8125f870fae74eb077ed5e3b1829ea640539005ffc0c331"
+  },
+  "postgres_binary_sha256": "21a6616e01429167f21739b5a6759c6a0ba96a198178bf01209cb5e144b51a69",
+  "port": 42233,
+  "exit_code": 0,
+  "finished_at": "2026-11-25T01:52:16.257196+00:00",
+  "log_sha256": "b85a2b690e23e0fbaaef0993a6659f22c3b8d2c41ad41dc23c53c4f259a91dec"
+}

@@ -13,6 +13,9 @@ q -f specs/omnicommerce-agent04-growth/push-delivery-receipts.sql >"$tmp/migrati
 q -c "DROP FUNCTION public.omni_push_campaign_approved_users(uuid); DROP TABLE fixture_approved_users; CREATE TABLE mcp_confirm_token_uses(nonce text PRIMARY KEY,actor_id uuid,tool text);" >/dev/null
 q -f specs/omnicommerce-agent04-growth/push-campaign-approval.sql >>"$tmp/migration.log"
 q -f scripts/fixtures/omnicommerce-free-journey-native-schema.sql >>"$tmp/migration.log"
+# Exact Agent02 30f7ce5 scoped quote + private shape helper, with immutable
+# issued terms. Provenance/checksums are pinned in the fixture SQL; this runner
+# tests the journey consumer and does not apply Agent02 issuance migrations.
 q -f scripts/fixtures/omnicommerce-free-reward-quote-authority.sql >>"$tmp/migration.log"
 q -f specs/omnicommerce-agent04-growth/free-product-journey.sql >>"$tmp/migration.log"
 q -c "SELECT version()"
@@ -123,4 +126,4 @@ for spec in 'email quiet advisory' 'email quiet source' 'push quiet journey' 'pu
  q -c "SELECT test_clock_wait_assert('$case_name','$channel','$boundary')" >/dev/null
  printf 'PASS observed lock boundary: %s\n' "$case_name"
 done
-echo 'PASS durable digital journey: exact Agent02 grant/access/quote binding, default-off/ACL, three contacts/immutable21d/DST, download dedupe, permanent consent/revocation stops, paid conversion, reward drift, cancellation/unknown no resend, actual linked push approval/start/receipts, cross-channel fresh caps, bounded enrollment without starvation, and observed concurrent starts/source-revocation fencing. No provider/network sends.'
+echo 'PASS durable digital journey: exact Agent02 scoped issued-term quote binding, future-policy edit/disable preserves grants, malformed scope/source/welcome refusals, default-off/ACL, three contacts/immutable21d/DST, download dedupe, permanent consent/revocation stops, paid conversion, cancellation/unknown no resend, actual linked push approval/start/receipts, cross-channel fresh caps, bounded enrollment without starvation, and observed concurrent starts/source-revocation fencing. No provider/network sends.'

@@ -1,0 +1,23 @@
+{
+  "base_commit": "24fa12b62fc50115ca9cda025b0309bec947ea8d",
+  "agent02_commit": "30f7ce501af728fe3d6516228b7e190b42878e35",
+  "upstream_sha256": {
+    "free-reward-core-candidate.sql": "09ac8a23f824a97f0240814f2854a9352e71eced31bb428a5c899463ef8323c0",
+    "free-reward-issued-terms-candidate.sql": "17d87c27c95291482ad73364ded74ccaecdd85dc73d6e2ae874912d6ac62e6b1",
+    "free-reward-scope-candidate.sql": "15f45d101b6f28a898aa97596a468ef09bbd8368e210684a15ad3a9a44717669"
+  },
+  "copied_functions_and_acl": {
+    "scope_shape": {
+      "exact_upstream_match": true,
+      "sha256": "c1ccc43c6b64e87bc6c387deec1bd39b9cdee32eecc247b97fb36293fbc4cadb"
+    },
+    "quote": {
+      "exact_upstream_match": true,
+      "sha256": "4fab39c2a1a4a4efe4ed6141cd5f9bb985c9495a8d874a706f3e19c27783b1d4"
+    }
+  },
+  "journey_sql_unchanged_sha256": "a5f08a7764e6c3cae91b19fce2efc2d825858be5bdc9eb07e0c490baf74e2172",
+  "base_receipt_sql_unchanged_sha256": "2cf8375101304ab14ba285263da881f60c8de5bded5e2e32bba7018b8b4429da",
+  "assembled_fixture_only_receipt_overlay_sha256": "e0096672b1945a96fb4defbeb7d57506a15a0623dac7ed4b5752ec0884383a62",
+  "production_writes": false
+}

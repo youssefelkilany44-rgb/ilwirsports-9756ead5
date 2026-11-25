@@ -1,0 +1,9 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:718: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+psql:scripts/fixtures/omnicommerce-free-journey-native-cases.sql:224: ERROR:  assertion failed: reward revision drift stops frozen copy
+CONTEXT:  PL/pgSQL function test_assert(boolean,text) line 2 at RAISE
+SQL statement "SELECT test_assert(NOT omni_begin_free_journey_email(c,(r->>'lease_token')::uuid,(s->>'user')::uuid,'fixture-'||(s->>'user')||'@example.test',true),'reward revision drift stops frozen copy')"
+PL/pgSQL function inline_code_block line 63 at PERFORM
+FAIL at line 10: PGOPTIONS='-c request.jwt.claim.role=service_role -c TimeZone=UTC' psql -X -qAt -v ON_ERROR_STOP=1 -d "$db" "$@"
