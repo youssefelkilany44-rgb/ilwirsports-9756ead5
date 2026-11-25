@@ -18,6 +18,7 @@ CREATE TABLE
 CREATE TABLE
 CREATE TABLE
 CREATE TABLE
+Observed contention: source_ready=1 blocked_backfill=1 processed=1 old_refs=0 new_refs=1
 PASS concurrent source update and backfill preserve committed reference truth
 PASS bounded keyset progress and exact request replay
 PASS rollback and direct service-role write denial
@@ -26,16 +27,16 @@ CREATE TYPE
 CREATE FUNCTION
 CREATE CAST
 ALTER TABLE
-Update on products (actual time=0.085..0.085 rows=0 loops=1)
+Update on products (actual time=0.037..0.038 rows=0 loops=1)
   Buffers: shared hit=5
-  ->  Index Scan using products_pkey on products (actual time=0.008..0.009 rows=1 loops=1)
+  ->  Index Scan using products_pkey on products (actual time=0.009..0.010 rows=1 loops=1)
         Index Cond: (id = '03000000-0000-4000-8000-000000000080'::uuid)
         Buffers: shared hit=2
 Planning:
   Buffers: shared hit=84
-Planning Time: 0.171 ms
-Trigger store_media_capture_ref: time=1.265 calls=1
-Execution Time: 1.388 ms
+Planning Time: 0.177 ms
+Trigger store_media_capture_ref: time=1.455 calls=1
+Execution Time: 1.534 ms
 PASS unrelated JSON cast never invoked by capture/update/backfill/delete
 PASS compressed oversized JSONB gap, nested/key paths and numeric-safe extraction
 PASS oversized text bound and replacement recovery

@@ -1,10 +1,10 @@
 {
-  "source_commit": "f01a4cb7d1a3af54521c74e311cbf895e92d7ad8",
-  "started": 1795565049.9533205,
-  "finished": 1795565052.1769865,
+  "source_commit": "7695226ad6216a2fab830b03964000f6ff54e3a8",
+  "started": 1795565420.0543413,
+  "finished": 1795565421.4228005,
   "exit_code": 0,
   "transport": "TCP localhost only",
-  "port": 41473,
+  "port": 48713,
   "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
   "pg_version": "postgres (PostgreSQL) 17.6",
   "pg_source_sha256": "e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
@@ -31,12 +31,12 @@
     },
     {
       "path": "scripts/test-omnicommerce-media-reference-native-pg.sh",
-      "sha256": "d5b580eebcac7ba97bbcde8da43665d5359f2438979ca92cc9412d0e1f46b602",
-      "bytes": 12450
+      "sha256": "df3bd35aa15791953aa6ea8c9461873b21de21bc031ac07e8e5bb4b23effaa68",
+      "bytes": 13723
     }
   ],
-  "log_sha256": "f8c36a81c2695cdf7991c07e4181fee95876f1f241df5e1af607042af324ad4c",
-  "log": "/workspace/scratch/b8abe423a7b7/r10_media_native/native17-tcp-result.log",
+  "log_sha256": "3154851b9245acb838341a048295df71b066d06a9824930392dbc8fb5488acb2",
+  "log": "/workspace/scratch/b8abe423a7b7/r10_media_native/native17-contention-result.log",
   "assertion_groups": [
     "PASS concurrent source update and backfill preserve committed reference truth",
     "PASS bounded keyset progress and exact request replay",
@@ -47,8 +47,8 @@
     "PASS oversized text bound and replacement recovery",
     "PASS source truncation event resets index coverage; no physical deletion authority"
   ],
-  "started_utc": "2026-11-25T00:04:09.953321+00:00",
-  "finished_utc": "2026-11-25T00:04:12.176986+00:00",
+  "started_utc": "2026-11-25T00:10:20.054Z",
+  "finished_utc": "2026-11-25T00:10:21.422Z",
   "persisted_log": "specs/038-omnicommerce/r10-media-pg17-native.log",
   "build": {
     "started": 1795564607.9729786,
@@ -135,20 +135,36 @@
   "production_acceptance": "NOT_RUN",
   "independent_review": "PENDING_COORDINATOR",
   "concurrent_case": {
-    "connections": 2,
-    "actors": [
-      "source UPDATE transaction holding its row lock",
-      "keyset backfill transaction"
-    ],
+    "competing_worker_connections": 2,
+    "observations": "Short-lived read-only observer connections inspect pg_stat_activity and pg_blocking_pids.",
+    "source_commit_release": "FIFO command input holds the source transaction open until the backfill is observed blocked by its PID.",
     "worker_exit_codes": [
       0,
       0
     ],
     "assertion_values": {
+      "source_ready": 1,
+      "blocked_backfill": 1,
       "backfill_processed": 1,
       "old_sha_reference_count": 0,
       "new_sha_reference_count": 1
     },
-    "evidence": "The pinned harness waits for both workers and asserts these exact values before emitting its first PASS group."
+    "evidence": "Observed contention: source_ready=1 blocked_backfill=1 processed=1 old_refs=0 new_refs=1"
+  },
+  "contention_observations": [
+    "Observed contention: source_ready=1 blocked_backfill=1 processed=1 old_refs=0 new_refs=1"
+  ],
+  "previous_rehearsal": {
+    "source_commit": "f01a4cb7d1a3af54521c74e311cbf895e92d7ad8",
+    "exit_code": 0,
+    "log_sha256": "f8c36a81c2695cdf7991c07e4181fee95876f1f241df5e1af607042af324ad4c",
+    "explicit_lock_wait_observed": false
+  },
+  "fixture_scope": {
+    "server_version": "Matches target PostgreSQL 17.6",
+    "architecture": "x86_64 fixture; target aarch64",
+    "source_types": "Relevant existing allowlisted column types reproduced; actual four migration files applied",
+    "storage": "Minimal storage catalog fixture; no live provider object operations",
+    "sandbox_exec": "Target default table grants to sandbox_exec are not modeled. Coordinator must verify role attributes, RLS behavior and effective target ACLs."
   }
 }
