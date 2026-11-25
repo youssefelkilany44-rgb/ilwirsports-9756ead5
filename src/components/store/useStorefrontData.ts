@@ -4,7 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listProducts, getProduct } from "@/lib/store.functions";
 import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.functions";
-import { getLiveStorefrontContent } from "@/lib/store-public.functions";
+import {
+  getLiveStorefrontContent,
+  type LiveStorefrontContentError,
+} from "@/lib/store-public.functions";
 import { parsePublishedProductInput } from "@/lib/product-personalization";
 import { safeThemeLink, safeThemeMedia } from "@/lib/store/homepage-theme";
 import type {
@@ -182,6 +185,8 @@ export type StorefrontHomePayload = {
   products: StorefrontProduct[];
   /** Current public products referenced by released heroes, outside the grid cap. */
   sectionProducts?: StorefrontProduct[];
+  /** Partial homepage failure: the independently read public catalog remains usable. */
+  contentError?: LiveStorefrontContentError;
   collections: StorefrontCollection[];
   sections: StorefrontSection[];
 };
@@ -189,21 +194,69 @@ export type StorefrontHomePayload = {
 /** R224: one shared public projection for server-rendered catalog and client
  * query. No parallel pricing, availability, badges or visibility logic. */
 export function normalizeLiveStorefrontHome(
-  rows: unknown, content: unknown,
+  rows: unknown,
+  content: unknown,
 ): StorefrontHomePayload {
-  const home = content && typeof content === "object" &&
-    !Array.isArray(content) ? content as {
-      collections?: unknown; sections?: unknown; section_products?: unknown;
-    } : {};
+  const home =
+    content && typeof content === "object" && !Array.isArray(content)
+      ? (content as {
+          collections?: unknown;
+          sections?: unknown;
+          section_products?: unknown;
+          content_error?: unknown;
+        })
+      : {};
   const productRows = Array.isArray(rows) ? rows : [];
   const collections = Array.isArray(home.collections) ? home.collections : [];
   const sections = Array.isArray(home.sections) ? home.sections : [];
+  const failure =
+    home.content_error && typeof home.content_error === "object"
+      ? (home.content_error as { stage?: unknown })
+      : null;
+  const stage = failure?.stage;
+  const unavailable =
+    home.content_error != null || !Array.isArray(home.sections) || !Array.isArray(home.collections);
   return {
     products: productRows.map(normalizeProduct),
-    ...(Array.isArray(home.section_products) ? { sectionProducts: home.section_products.map(normalizeProduct) } : {}),
+    ...(unavailable
+      ? {
+          contentError: {
+            code: "homepage_unavailable" as const,
+            stage:
+              stage === "deployment" || stage === "version" || stage === "references"
+                ? stage
+                : ("transport" as const),
+          },
+        }
+      : {}),
+    ...(Array.isArray(home.section_products)
+      ? { sectionProducts: home.section_products.map(normalizeProduct) }
+      : {}),
     collections: collections.map(normalizeCollection),
     sections: sections.map(normalizeSection),
   };
+}
+
+/** Same partial-failure semantics for SSR and browser reads. Catalog failures
+ * still reject; unavailable homepage content never becomes an empty success. */
+export async function fetchLiveStorefrontHome(
+  live: (args: {
+    data: { sort: "new"; limit: number };
+  }) => Promise<unknown> = listProducts as never,
+  liveContent: () => Promise<unknown> = getLiveStorefrontContent as never,
+): Promise<StorefrontHomePayload> {
+  const contentRead = Promise.resolve()
+    .then(() => liveContent())
+    .catch(() => ({
+      sections: [],
+      collections: [],
+      content_error: { code: "homepage_unavailable", stage: "transport" },
+    }));
+  const [rows, content] = await Promise.all([
+    live({ data: { sort: "new", limit: 40 } }),
+    contentRead,
+  ]);
+  return normalizeLiveStorefrontHome(rows, content);
 }
 
 /**
@@ -227,16 +280,13 @@ export function useStorefrontHome(source: StorefrontSource, initialHome?: Storef
           sections: (res?.sections ?? []).map(normalizeSection),
         };
       }
-      const [rows, content] = await Promise.all([
-        live({ data: { sort: "new", limit: 40 } }) as Promise<any>,
-        liveContent().catch(() => ({ sections: [], collections: [] })) as Promise<any>,
-      ]);
-      return normalizeLiveStorefrontHome(rows, content);
+      return fetchLiveStorefrontHome(live, liveContent);
     },
     // Only public LIVE data may seed the public store. Preview/draft views
     // still use their own authenticated query and must never be mixed.
     initialData: source === "live" ? (initialHome ?? undefined) : undefined,
-    staleTime: 60_000,
+    // Failed SSR content must retry on mount instead of being fresh for a minute.
+    staleTime: (query) => (query.state.data?.contentError ? 0 : 60_000),
     gcTime: 5 * 60_000,
     // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).
     // The app default is refetchOnMount:false; the storefront opts back in so a

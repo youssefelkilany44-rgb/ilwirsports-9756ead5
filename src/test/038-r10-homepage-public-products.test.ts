@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
     values?: string[];
     limit?: number;
   }>,
-  failPublicRead: false,
+  failPublicRead: "" as string,
+  failMetadataRead: "" as string,
+  hasDeployment: true,
+  hasVersion: true,
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -28,11 +31,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         select: () => query,
         eq: () => query,
         maybeSingle: async () => ({
-          error: null,
+          error:
+            state.failMetadataRead === table
+              ? { code: "42501", message: "private-database-detail" }
+              : null,
           data:
-            table === "store_deployment"
-              ? { active_version_id: "released-version" }
-              : { snapshot: state.snapshot },
+            state.failMetadataRead === table
+              ? null
+              : table === "store_deployment"
+                ? state.hasDeployment
+                  ? { active_version_id: "released-version" }
+                  : null
+                : state.hasVersion
+                  ? { snapshot: state.snapshot }
+                  : null,
         }),
       };
       return query;
@@ -70,10 +82,10 @@ vi.mock("@/lib/store-public-client.server", () => ({
         },
         returns: () => query,
         then: (resolve: (value: unknown) => unknown) => {
-          if (state.failPublicRead)
+          if (state.failPublicRead === table)
             return Promise.resolve({
               data: null,
-              error: { code: "42501", message: "unavailable" },
+              error: { code: "42501", message: "private-database-detail" },
             }).then(resolve);
           let rows =
             table === "store_public_products"
@@ -134,6 +146,7 @@ const product = (extra: Record<string, unknown> = {}) => ({
 type HomeResult = {
   sections: unknown[];
   collections: unknown[];
+  content_error?: { code: string; stage: string };
   section_products?: Array<{
     id: string;
     product_variants?: Array<{ available: number; stock: number }>;
@@ -148,7 +161,10 @@ beforeEach(() => {
   };
   state.publicRows = [product()];
   state.calls = [];
-  state.failPublicRead = false;
+  state.failPublicRead = "";
+  state.failMetadataRead = "";
+  state.hasDeployment = true;
+  state.hasVersion = true;
 });
 
 describe("R10: published homepage product references use current public catalog", () => {
@@ -240,10 +256,69 @@ describe("R10: published homepage product references use current public catalog"
     ]);
   });
 
-  it("retains canonical QA exclusions and fails closed on public read errors", async () => {
+  it("retains canonical QA exclusions without treating successful zero rows as a failure", async () => {
     state.publicRows = [product({ slug: "qa-free-dua-card" })];
-    expect((await read()).section_products).toEqual([]);
-    state.failPublicRead = true;
+    const result = await read();
+    expect(result.section_products).toEqual([]);
+    expect(result.content_error).toBeUndefined();
+  });
+
+  it.each([
+    "store_public_products",
+    "store_public_product_images",
+    "store_public_product_variants",
+    "store_public_product_packages",
+  ])(
+    "preserves released sections and reports a safe reference error when %s fails",
+    async (table) => {
+      const textSection = section({
+        id: "03000000-0000-4000-8000-000000000203",
+        kind: "rich_text",
+        title: "Released information",
+        sort: 2,
+        payload: { theme_version: 1, body: "Known released text" },
+      });
+      state.snapshot = { sections: [section(), textSection] };
+      state.failPublicRead = table;
+      const result = await read();
+      expect(result.content_error).toEqual({ code: "homepage_unavailable", stage: "references" });
+      expect(result.sections).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: sectionId }),
+          expect.objectContaining({ id: textSection.id, payload: textSection.payload }),
+        ]),
+      );
+      expect(result.section_products ?? []).toEqual([]);
+      expect(JSON.stringify(result)).not.toContain("private-database-detail");
+      state.failPublicRead = "";
+      const recovered = await read();
+      expect(recovered.content_error).toBeUndefined();
+      expect(recovered.section_products?.[0]?.id).toBe(productId);
+    },
+  );
+
+  it.each([
+    ["store_deployment", "deployment"],
+    ["store_versions", "version"],
+  ])("does not report empty success when %s fails", async (table, stage) => {
+    state.failMetadataRead = table;
+    const result = await read();
+    expect(result).toEqual({
+      sections: [],
+      collections: [],
+      content_error: { code: "homepage_unavailable", stage },
+    });
+    expect(state.calls).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("private-database-detail");
+  });
+
+  it("distinguishes no deployment from a deployed version that cannot be read", async () => {
+    state.hasDeployment = false;
     expect(await read()).toEqual({ sections: [], collections: [] });
+    state.hasDeployment = true;
+    state.hasVersion = false;
+    expect(await read()).toMatchObject({
+      content_error: { code: "homepage_unavailable", stage: "version" },
+    });
   });
 });

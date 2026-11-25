@@ -1,16 +1,20 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const state = vi.hoisted(() => ({ home: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({
+  home: {} as Record<string, unknown>,
+  refetch: vi.fn(),
+  fetching: false,
+}));
 vi.mock("@/components/store/useStorefrontData", () => ({
   useStorefrontHome: () => ({
     data: state.home,
     isLoading: false,
     isError: false,
-    isFetching: false,
-    refetch: vi.fn(),
+    isFetching: state.fetching,
+    refetch: state.refetch,
   }),
 }));
 vi.mock("@/components/store/useStorePresence", () => ({ useStorePresence: () => undefined }));
@@ -77,6 +81,8 @@ vi.mock("@/components/store/useAddToCartFlow", () => ({
 }));
 
 import { Storefront } from "@/components/store/Storefront";
+import { track } from "@/lib/analytics";
+import { trackViewItemList } from "@/lib/commerce-events";
 
 const product = {
   id: "03000000-0000-4000-8000-000000000101",
@@ -114,6 +120,8 @@ function mount() {
   );
 }
 beforeEach(() => {
+  vi.clearAllMocks();
+  state.fetching = false;
   state.home = { products: [product], collections: [], sections: [section] };
 });
 afterEach(cleanup);
@@ -203,5 +211,70 @@ describe("R10: authored featured hero uses live public product fallbacks", () =>
     mount();
     const hero = screen.getByRole("heading", { name: section.headline }).closest("section")!;
     expect(within(hero).queryByRole("link", { name: section.cta_label })).toBeNull();
+  });
+});
+
+describe("R10-HERO-01: unavailable homepage content is recoverable", () => {
+  it("retains the public grid and known text but hides unknown product heroes and success analytics", () => {
+    state.home = {
+      products: [product],
+      collections: [],
+      sections: [
+        section,
+        {
+          id: "released-text",
+          kind: "rich_text",
+          headline: "Useful information",
+          body: "Known released text",
+          sort: 2,
+        },
+      ],
+      contentError: { code: "homepage_unavailable", stage: "references" },
+    };
+    mount();
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("Some store content is temporarily unavailable")).toBeTruthy();
+    expect(screen.getByText("Known released text")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: section.headline })).toBeNull();
+    // A catalog card remains, but the unrelated fallback hero must not appear.
+    expect(screen.getByTitle(product.title)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: product.title })).toBeNull();
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry featured content" }));
+    expect(state.refetch).toHaveBeenCalledOnce();
+    expect(track).toHaveBeenCalledWith(
+      "storefront_load_error",
+      expect.objectContaining({
+        code: "homepage_unavailable",
+        stage: "references",
+      }),
+    );
+    expect(vi.mocked(track).mock.calls.map(([name]) => name)).not.toContain("storefront_loaded");
+    expect(vi.mocked(track).mock.calls.map(([name]) => name)).not.toContain("store_view");
+    expect(trackViewItemList).not.toHaveBeenCalled();
+  });
+
+  it("does not invent a default hero when deployment content is unknown", () => {
+    state.home = {
+      products: [product],
+      collections: [],
+      sections: [],
+      contentError: { code: "homepage_unavailable", stage: "deployment" },
+    };
+    state.fetching = true;
+    mount();
+    const retry = screen.getByRole("button", { name: "Retrying featured content" });
+    expect((retry as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTitle(product.title)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: product.title })).toBeNull();
+    expect(trackViewItemList).not.toHaveBeenCalled();
+  });
+
+  it("still uses the default public hero after a successful empty homepage read", () => {
+    state.home = { products: [product], collections: [], sections: [] };
+    mount();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTitle(product.title)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: product.title })).toBeTruthy();
+    expect(track).toHaveBeenCalledWith("storefront_loaded", expect.objectContaining({ count: 1 }));
   });
 });

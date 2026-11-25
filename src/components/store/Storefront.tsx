@@ -100,6 +100,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   const { user } = useAuth();
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
+  const contentError = data?.contentError;
 
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
   // Shared count hook — reads the SAME ["cart"]/["preview-cart"] cache the Cart
@@ -267,11 +268,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
   useEffect(() => {
     if (isLoading || isFetching) return;
-    if (isError) {
+    if (isError || contentError) {
       track("storefront_load_error", {
         source,
         mode,
-        message: (error as Error)?.message ?? "unknown",
+        ...(contentError
+          ? { code: contentError.code, stage: contentError.stage }
+          : { message: (error as Error)?.message ?? "unknown" }),
       });
     } else {
       track("storefront_loaded", { source, mode, count: products.length });
@@ -288,7 +291,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, isFetching, isError, products.length]);
+  }, [isLoading, isFetching, isError, contentError, products.length]);
 
   const themeSections = useMemo(() => sections
     .filter((s) => ["hero", "hero_banner", "countdown", "rich_text"].includes(s.kind ?? ""))
@@ -299,7 +302,13 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   );
   const releasedHeroProduct = (s: StorefrontSection) =>
     sectionProducts.find((p) => p.id === s.featured_product_id && !isPowerUp(p));
-  const hasAuthoredHero = themeSections.some((s) => (s.kind === "hero" || s.kind === "hero_banner") && (!s.featured_product_id || !!releasedHeroProduct(s)));
+  const canRenderReleasedHero = (section: StorefrontSection) =>
+    (!contentError ||
+      (!section.featured_product_id && !section.cta_href?.startsWith("/product/"))) &&
+    (!section.featured_product_id || !!releasedHeroProduct(section));
+  const hasAuthoredHero = themeSections.some(
+    (s) => (s.kind === "hero" || s.kind === "hero_banner") && canRenderReleasedHero(s),
+  );
 
   const eligibleHeroProducts = physical.filter(p => p.product_kind === "physical" || p.product_kind == null);
   const jerseys = eligibleHeroProducts.filter(p => categoryOf(p) === "jersey");
@@ -432,27 +441,67 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       <CartDrawer open={cartOpen} onOpenChange={setCartOpen} source={source} mode={mode} />
 
+      {!isLoading && !isError && contentError && (
+        <section
+          role="alert"
+          aria-busy={isFetching}
+          data-testid="store-homepage-error"
+          className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
+          <h2 className="font-semibold text-pearl">
+            Some store content is temporarily unavailable
+          </h2>
+          <p className="mt-1 text-xs">
+            You can still browse the catalog. Try again to load the featured content.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-3 min-h-11 rounded-full bg-gradient-gold px-4 py-2 text-xs font-bold text-onyx disabled:opacity-60"
+          >
+            {isFetching ? "Retrying featured content" : "Retry featured content"}
+          </button>
+        </section>
+      )}
+
       {/* Search/filter results start at the top rather than below a full hero. */}
-      {!filtering && !hasAuthoredHero && <Reveal reduced={reduced}>
-        <HeroBanner section={null} fallback={heroProduct} source={source} reduced={reduced} />
-      </Reveal>}
-      {!filtering && themeSections.map((section) => (
-        <Reveal key={section.id} reduced={reduced}>
-          {section.kind === "hero" || section.kind === "hero_banner" ? (
-            section.featured_product_id && !releasedHeroProduct(section) ? null : (
-              <HeroBanner section={section} fallback={releasedHeroProduct(section)} source={source} reduced={reduced}
-                linkedProduct={sectionProducts.find((product) => section.cta_href === "/product/" + product.slug)} />
-            )
-          ) : section.kind === "countdown" ? (
-            <CountdownSection s={section} />
-          ) : section.body ? (
-            <section className="mx-5 mt-6 min-w-0 rounded-2xl border border-gold/20 bg-card p-5">
-              {section.headline && <h2 className="font-display text-xl font-bold text-pearl break-words">{section.headline}</h2>}
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-mist">{section.body}</p>
-            </section>
-          ) : null}
+      {!filtering && !isLoading && !isError && !contentError && !hasAuthoredHero && (
+        <Reveal reduced={reduced}>
+          <HeroBanner section={null} fallback={heroProduct} source={source} reduced={reduced} />
         </Reveal>
-      ))}
+      )}
+      {!filtering &&
+        themeSections.map((section) => (
+          <Reveal key={section.id} reduced={reduced}>
+            {section.kind === "hero" || section.kind === "hero_banner" ? (
+              !canRenderReleasedHero(section) ? null : (
+                <HeroBanner
+                  section={section}
+                  fallback={releasedHeroProduct(section)}
+                  source={source}
+                  reduced={reduced}
+                  linkedProduct={sectionProducts.find(
+                    (product) => section.cta_href === "/product/" + product.slug,
+                  )}
+                />
+              )
+            ) : section.kind === "countdown" ? (
+              <CountdownSection s={section} />
+            ) : section.body ? (
+              <section className="mx-5 mt-6 min-w-0 rounded-2xl border border-gold/20 bg-card p-5">
+                {section.headline && (
+                  <h2 className="font-display text-xl font-bold text-pearl break-words">
+                    {section.headline}
+                  </h2>
+                )}
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-mist">
+                  {section.body}
+                </p>
+              </section>
+            ) : null}
+          </Reveal>
+        ))}
 
       {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader

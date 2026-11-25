@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { sumAvailable } from "@/lib/store-availability";
+import type { HomepageSection } from "@/lib/store/homepage-theme";
 
 export type ProductSeoReview = {
   rating: number;
@@ -160,28 +161,47 @@ export const getProductSeo = createServerFn({ method: "GET" })
     };
   });
 
+/** Safe public failure classification; never includes database details. */
+export type LiveStorefrontContentError = {
+  code: "homepage_unavailable";
+  stage: "deployment" | "version" | "references" | "transport";
+};
+
 export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handler(async () => {
+  let stage: LiveStorefrontContentError["stage"] = "deployment";
+  let sections: HomepageSection[] = [];
+  const unavailable = () => ({
+    sections,
+    collections: [],
+    content_error: { code: "homepage_unavailable" as const, stage },
+  });
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // If a version is deployed, prefer its snapshot (frozen published content).
-    const { data: dep } = await supabaseAdmin
+    const { data: dep, error: deploymentError } = await supabaseAdmin
       .from("store_deployment")
       .select("active_version_id")
       .maybeSingle();
 
+    if (deploymentError) return unavailable();
     if (dep?.active_version_id) {
-      const { data: ver } = await supabaseAdmin
+      stage = "version";
+      const { data: ver, error: versionError } = await supabaseAdmin
         .from("store_versions")
         .select("snapshot")
         .eq("id", dep.active_version_id)
         .maybeSingle();
-      const snap: any = ver?.snapshot ?? null;
+      const snap = ver?.snapshot ?? null;
+      // A missing deployed version is unavailable, not an intentionally empty theme.
+      if (versionError || !snap || typeof snap !== "object" || Array.isArray(snap))
+        return unavailable();
       if (snap) {
         // Launch lock: stale frozen versions must not revive old catalog content.
         // Opt-in typed theme rows only; no products or collections from snapshots.
         const { projectReleasedHomepageSections } = await import("@/lib/store/homepage-theme");
-        const sections = projectReleasedHomepageSections(snap);
+        sections = projectReleasedHomepageSections(snap);
+        stage = "references";
         // The released projection contains at most 24 sections. Resolve only
         // their product references, independently of the latest-40 catalog.
         // Never trust products frozen into a theme snapshot: visibility,
@@ -244,11 +264,11 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
       }
     }
 
-    // Fallback: live published rows.
+    // No active deployment is a successful empty homepage.
     return { sections: [], collections: [] };
-  } catch (e: any) {
-    console.error("getLiveStorefrontContent:", e?.message ?? e);
-    // Fail silently — never blank the live store.
-    return { sections: [], collections: [] };
+  } catch {
+    // Consumers report the safe failure stage through the existing load-error event.
+    // Retain already projected sections without substituting snapshot products.
+    return unavailable();
   }
 });
