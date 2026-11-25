@@ -14,7 +14,7 @@ export function profileMatchesByline(
 
 /** Only approved profile facts belong in public structured data. An independent
  * contributor does not acquire a job, affiliation or credential from the site. */
-export function buildPublicAuthorNode(profile: PublicAuthorProfile): Record<string, unknown> {
+export function buildPublicAuthorNode(profile: PublicAuthorProfile) {
   const url = APP_ORIGIN + "/authors/" + profile.slug;
   const person = profile.kind === "person";
   const id =
