@@ -214,7 +214,7 @@ END $$;
 
 CREATE FUNCTION public.omni_article_pipeline_claim()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE p public.omni_article_skill_policy; stage text; today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date; gen_used int; review_used int; hero_used int; review_pending boolean; hero_pending boolean;
+DECLARE p public.omni_article_skill_policy; expired public.article_skill_receipts; stage text; today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date; gen_used int; review_used int; hero_used int; review_pending boolean; hero_pending boolean;
 BEGIN
  SELECT * INTO p FROM public.omni_article_skill_policy WHERE id FOR UPDATE SKIP LOCKED;
  IF NOT FOUND OR NOT p.pipeline_enabled OR NOT p.enabled OR p.pipeline_lease_until>clock_timestamp() THEN RETURN NULL; END IF;
@@ -222,6 +222,15 @@ BEGIN
  -- vanished. Expiry records failure, and never releases its daily slot.
  UPDATE public.article_agent_runs SET status='failed',finished_at=clock_timestamp(),detail='pipeline_lease_expired_outcome_uncertain'
  WHERE pipeline_lease=p.pipeline_lease AND status='claimed';
+ -- Recovery must precede stage selection. An expired reviewing receipt can be
+ -- the only remaining work after writing is exhausted; it must not depend on
+ -- a different queued review making the review stage reachable first.
+ FOR expired IN SELECT * FROM public.article_skill_receipts WHERE state='reviewing' AND lease_until<=clock_timestamp() ORDER BY lease_until,id LIMIT 10 FOR UPDATE SKIP LOCKED LOOP
+   UPDATE public.article_agent_runs SET status='failed',finished_at=clock_timestamp(),detail='article_skill_review_lease_expired'
+   WHERE id=expired.budget_run_id AND status='claimed';
+   UPDATE public.article_skill_receipts SET state=CASE WHEN attempts>=(p.pipeline_policy->>'retryLimit')::int THEN 'failed' ELSE 'retry_wait' END,lease_token=NULL,lease_until=NULL,
+     available_at=clock_timestamp()+interval '1 hour',finished_at=CASE WHEN attempts>=(p.pipeline_policy->>'retryLimit')::int THEN clock_timestamp() ELSE NULL END WHERE id=expired.id;
+ END LOOP;
  SELECT count(*) FILTER(WHERE kind IN('product','hub')),count(*) FILTER(WHERE kind='review'),count(*) FILTER(WHERE kind='hero')
  INTO gen_used,review_used,hero_used FROM public.article_agent_runs WHERE run_day=today;
  review_pending=EXISTS(SELECT 1 FROM public.article_skill_receipts WHERE state IN('queued','retry_wait') AND available_at<=clock_timestamp() AND attempts<(p.pipeline_policy->>'retryLimit')::int);
@@ -455,17 +464,11 @@ END $$;
 
 CREATE FUNCTION public.omni_article_pipeline_skill_claim(p_pipeline_lease uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE r public.article_skill_receipts; expired public.article_skill_receipts; p public.omni_article_skill_policy; b jsonb;
+DECLARE r public.article_skill_receipts; p public.omni_article_skill_policy; b jsonb;
 BEGIN
  SELECT * INTO p FROM public.omni_article_skill_policy WHERE id AND pipeline_enabled AND pipeline_last_stage='review'
  AND pipeline_lease=p_pipeline_lease AND pipeline_lease_until>clock_timestamp() FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'article_pipeline_lease_lost'; END IF;
- FOR expired IN SELECT * FROM public.article_skill_receipts WHERE state='reviewing' AND lease_until<=clock_timestamp() ORDER BY lease_until,id LIMIT 10 FOR UPDATE SKIP LOCKED LOOP
-   UPDATE public.article_agent_runs SET status='failed',finished_at=clock_timestamp(),detail='article_skill_review_lease_expired'
-   WHERE id=expired.budget_run_id AND status='claimed';
-   UPDATE public.article_skill_receipts SET state=CASE WHEN attempts>=(p.pipeline_policy->>'retryLimit')::int THEN 'failed' ELSE 'retry_wait' END,lease_token=NULL,lease_until=NULL,
-     available_at=clock_timestamp()+interval '1 hour',finished_at=CASE WHEN attempts>=(p.pipeline_policy->>'retryLimit')::int THEN clock_timestamp() ELSE NULL END WHERE id=expired.id;
- END LOOP;
  WITH stale AS (
   SELECT r1.id FROM public.article_skill_receipts r1 WHERE r1.state IN('queued','retry_wait')
   AND NOT EXISTS(SELECT 1 FROM public.articles a WHERE a.id=r1.article_id AND a.updated_at=r1.article_version

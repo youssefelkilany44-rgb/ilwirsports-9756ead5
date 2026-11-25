@@ -163,6 +163,7 @@ q <<'SQL'
 UPDATE article_agent_runs SET run_day=run_day-1;
 DO $$
 DECLARE a uuid; body text; meta jsonb; draft_row public.articles; receipt jsonb; tick jsonb; review jsonb; fingerprint text;
+ abandoned_review uuid; abandoned_budget uuid; retry_at timestamptz; review_count int;
  verdict jsonb:='{"score":95,"critical":[],"quality":[],"kind":"separate_model_review"}';
 BEGIN
  SELECT string_agg('## Planning step '||i||E'\n\n'||repeat('Example '||i||' lists agreed roles, clear timing, fair rotation and a captain checklist. ',12),E'\n\n')
@@ -206,10 +207,43 @@ BEGIN
  tick=omni_article_pipeline_claim();ASSERT (SELECT status='failed' FROM article_agent_runs WHERE id=(receipt->>'id')::uuid);
  ASSERT (SELECT count(*) FROM article_agent_runs WHERE kind='hub' AND run_day=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)=1;
  PERFORM omni_article_pipeline_finish((tick->>'lease')::uuid,'completed');
+ -- With writing exhausted, the sole abandoned review must recover without
+ -- another queued review selecting the review stage. Its paid slot stays used.
+ UPDATE omni_article_skill_policy SET pipeline_policy=pipeline_policy||'{"generationAttempts":1,"revisionAttempts":1}'::jsonb;
+ UPDATE articles SET status='draft',published_at=NULL,updated_at=clock_timestamp() WHERE id=a RETURNING * INTO draft_row;
+ fingerprint=encode(sha256(convert_to(a::text||draft_row.updated_at::text,'UTF8')),'hex');
+ receipt=omni_article_editorial_skill_enqueue(a,draft_row.updated_at,jsonb_build_object('fingerprint',fingerprint,'version','2.0.0','pass',true,'results',jsonb_build_array(jsonb_build_object('name','editorial_source_check','version','2.0.0','pass',true))));
+ ASSERT receipt->>'state'='queued';
+ tick=omni_article_pipeline_claim();ASSERT tick->>'stage'='review';
+ review=omni_article_pipeline_skill_claim((tick->>'lease')::uuid);ASSERT review->>'state'='reviewing';
+ abandoned_review=(review->>'id')::uuid;abandoned_budget=(review->>'budget_run_id')::uuid;
+ ASSERT omni_article_pipeline_provider_start((tick->>'lease')::uuid,abandoned_budget);
+ SELECT count(*) INTO review_count FROM article_agent_runs WHERE kind='review' AND run_day=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+ UPDATE article_skill_receipts SET lease_until=clock_timestamp()-interval '1 second' WHERE id=abandoned_review;
+ UPDATE omni_article_skill_policy SET pipeline_lease_until=clock_timestamp()-interval '1 second';
+ tick=omni_article_pipeline_claim();ASSERT tick->>'stage'='maintenance';
+ ASSERT (SELECT state='retry_wait' AND attempts=1 AND lease_token IS NULL AND lease_until IS NULL FROM article_skill_receipts WHERE id=abandoned_review);
+ SELECT available_at INTO retry_at FROM article_skill_receipts WHERE id=abandoned_review;
+ ASSERT retry_at>clock_timestamp()+interval '59 minutes';
+ ASSERT (SELECT status='failed' AND provider_started_at IS NOT NULL FROM article_agent_runs WHERE id=abandoned_budget);
+ ASSERT (SELECT count(*) FROM article_agent_runs WHERE kind='review' AND run_day=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)=review_count;
+ PERFORM omni_article_pipeline_finish((tick->>'lease')::uuid,'completed');
+ tick=omni_article_pipeline_claim();ASSERT tick->>'stage'='maintenance';
+ ASSERT (SELECT available_at=retry_at FROM article_skill_receipts WHERE id=abandoned_review);
+ PERFORM omni_article_pipeline_finish((tick->>'lease')::uuid,'completed');
+ -- Advance only this disposable fixture's availability, not the real clock.
+ UPDATE article_skill_receipts SET available_at=clock_timestamp()-interval '1 second' WHERE id=abandoned_review;
+ tick=omni_article_pipeline_claim();ASSERT tick->>'stage'='review';
+ review=omni_article_pipeline_skill_claim((tick->>'lease')::uuid);
+ ASSERT (review->>'id')::uuid=abandoned_review AND (review->>'attempts')::int=2 AND (review->>'budget_run_id')::uuid<>abandoned_budget;
+ ASSERT (SELECT count(*) FROM article_agent_runs WHERE kind='review' AND run_day=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)=review_count+1;
+ ASSERT omni_article_pipeline_provider_start((tick->>'lease')::uuid,(review->>'budget_run_id')::uuid);
+ review=omni_article_pipeline_skill_finish((review->>'id')::uuid,(review->>'lease_token')::uuid,'passed',verdict);ASSERT review->>'state'='passed';
+ PERFORM omni_article_pipeline_finish((tick->>'lease')::uuid,'completed');
 END $$;
 SQL
 if q -c 'SET ROLE authenticated; SELECT omni_article_pipeline_claim()' >"$tmp/acl" 2>&1; then exit 1; fi
 grep -q 'permission denied' "$tmp/acl"
 if q -c "UPDATE omni_article_skill_policy SET pipeline_policy=pipeline_policy- 'publicationTarget'" >"$tmp/policy" 2>&1; then exit 1; fi
 grep -q 'violates check constraint' "$tmp/policy"
-printf '%s\n' 'PASS native Article Brain: two real claim/budget connections, ten generations and ten independent review/publication receipts, first-publication replay/history exclusion, rollback, 90 score gate, bounded daily stages, MYT midnight/full-day window, hub review/revision/publication queue, uncertain-call reservation, legacy/ACL/policy fail closed'
+printf '%s\n' 'PASS native Article Brain: two real claim/budget connections, ten generations and ten independent review/publication receipts, first-publication replay/history exclusion, rollback, 90 score gate, bounded daily stages, MYT midnight/full-day window, hub review/revision/publication queue, exhausted-writing abandoned-review recovery/backoff/paid-slot retention, uncertain-call reservation, legacy/ACL/policy fail closed'

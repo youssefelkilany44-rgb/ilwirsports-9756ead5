@@ -210,3 +210,22 @@ original bounded editing/style pass plus the separate evidence review described
 above. Complete capability mapping, source/license pinning, broader citation and
 internal-link support, decay/refresh, localization and upstream integration
 remain explicit integration work rather than being inferred from prompt text.
+
+### Independent review correction: abandoned review recovery
+
+The independent review of `754665521cc2f65eb463915ab3e9fce5793c4199`
+found that an expired `reviewing` receipt could be stranded when generation was
+exhausted: stage selection saw no queued review, while recovery was reachable
+only after selecting the review stage. Bounded recovery now runs under the
+singleton lock before stage selection. The original paid reservation remains
+consumed, retries retain their one-hour delay and per-revision attempt limit,
+and a later eligible tick can claim the recovered review.
+
+The native fixture now exercises a sole abandoned review after writing is
+exhausted, maintenance during backoff, unchanged retry availability on repeated
+ticks, and a successful later claim with a distinct charged reservation. Native
+execution is still pending the coordinated owner release at this checkpoint;
+this is a prepared behavioral regression, not a claimed passing result.
+
+Candidate SQL SHA-256 after this correction:
+`7d75349a1c01ccbdbcbef0b3a5a7eb1450983e6b3b929f2d85bc39892554e2d4`.
