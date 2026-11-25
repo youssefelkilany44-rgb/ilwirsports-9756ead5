@@ -10,9 +10,18 @@ export type VitalsBoundary = {
 };
 type MetricCallback = (metric: unknown) => void;
 export type StandardWebVitals = {
-  onLCP: (callback: MetricCallback, options: { reportAllChanges: false; reportSoftNavs: false }) => void;
-  onINP: (callback: MetricCallback, options: { reportAllChanges: false; reportSoftNavs: false }) => void;
-  onCLS: (callback: MetricCallback, options: { reportAllChanges: false; reportSoftNavs: false }) => void;
+  onLCP: (
+    callback: MetricCallback,
+    options: { reportAllChanges: false; reportSoftNavs: false },
+  ) => void;
+  onINP: (
+    callback: MetricCallback,
+    options: { reportAllChanges: false; reportSoftNavs: false },
+  ) => void;
+  onCLS: (
+    callback: MetricCallback,
+    options: { reportAllChanges: false; reportSoftNavs: false },
+  ) => void;
 };
 type Phase = "waiting" | "loading" | "active" | "closed";
 type Actor = Pick<VitalsBoundary, "userId" | "actorRevision">;
@@ -49,14 +58,26 @@ export function createPublicDocumentVitals<Context extends object>(input: {
     const release = unsubscribe;
     unsubscribe = null;
     context = null;
-    try { release?.(); } catch { /* Optional measurement must not break navigation. */ }
+    try {
+      release?.();
+    } catch {
+      /* Optional measurement must not break navigation. */
+    }
   };
   const boundary = (): VitalsBoundary | null => {
     if (phase === "closed") return null;
     let current: VitalsBoundary;
-    try { current = input.readBoundary(); } catch { close(); return null; }
-    if (current.consent !== "granted" || !eligibleWebVitalsPath(current.pathname) ||
-        (!actor && current.pathname !== input.documentPath)) {
+    try {
+      current = input.readBoundary();
+    } catch {
+      close();
+      return null;
+    }
+    if (
+      current.consent !== "granted" ||
+      !eligibleWebVitalsPath(current.pathname) ||
+      (!actor && current.pathname !== input.documentPath)
+    ) {
       close();
       return null;
     }
@@ -64,13 +85,19 @@ export function createPublicDocumentVitals<Context extends object>(input: {
       if (actor) close();
       return null;
     }
-    if (!Number.isSafeInteger(current.actorRevision) || current.actorRevision < 0 ||
-        current.userId !== current.sessionUserId ||
-        (current.userId !== null && (typeof current.userId !== "string" || !current.userId))) {
+    if (
+      !Number.isSafeInteger(current.actorRevision) ||
+      current.actorRevision < 0 ||
+      current.userId !== current.sessionUserId ||
+      (current.userId !== null && (typeof current.userId !== "string" || !current.userId))
+    ) {
       close();
       return null;
     }
-    if (actor && (actor.actorRevision !== current.actorRevision || actor.userId !== current.userId)) {
+    if (
+      actor &&
+      (actor.actorRevision !== current.actorRevision || actor.userId !== current.userId)
+    ) {
       close();
       return null;
     }
@@ -89,7 +116,9 @@ export function createPublicDocumentVitals<Context extends object>(input: {
       lastValues.delete(key);
       lastValues.set(key, sample.value);
       if (lastValues.size > 128) lastValues.delete(lastValues.keys().next().value!);
-    } catch { /* No fabricated success metric or recursive telemetry on failure. */ }
+    } catch {
+      /* No fabricated success metric or recursive telemetry on failure. */
+    }
   };
   const start = async () => {
     const current = boundary();
@@ -113,7 +142,12 @@ export function createPublicDocumentVitals<Context extends object>(input: {
   };
   const check = (change?: { restoredWidth: number }) => {
     if (change) {
-      if (phase !== "active" || !boundary() || !Number.isFinite(change.restoredWidth) || change.restoredWidth <= 0) {
+      if (
+        phase !== "active" ||
+        !boundary() ||
+        !Number.isFinite(change.restoredWidth) ||
+        change.restoredWidth <= 0
+      ) {
         close();
         return;
       }
@@ -123,12 +157,17 @@ export function createPublicDocumentVitals<Context extends object>(input: {
         viewportWidth = change.restoredWidth;
         restoredVisit = true;
         lastValues.clear();
-      } catch { close(); }
+      } catch {
+        close();
+      }
     }
     void start();
   };
-  if (!eligibleWebVitalsPath(input.documentPath) ||
-      !Number.isFinite(input.initialWidth) || input.initialWidth <= 0) {
+  if (
+    !eligibleWebVitalsPath(input.documentPath) ||
+    !Number.isFinite(input.initialWidth) ||
+    input.initialWidth <= 0
+  ) {
     close();
   } else {
     // Subscribe before the async import so A-B-A cannot disappear between snapshots.
