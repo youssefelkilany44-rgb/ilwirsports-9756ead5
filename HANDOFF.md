@@ -8504,6 +8504,27 @@ App source0e17efec4ba7a835376adf89ee16c3364a59792e; see docs/agentic/bus/omnicom
 The actual full protected guard on c90120d10 FAILED TypeScript at00:53:46Z; all other gates and auth tests passed, own lease released only after exit, unchanged candidate verified. Known unknown-artwork/homepage serialization errors corrected by0e17 with independent source APPROVE. Complete diagnostic count and successful full rerun remain pending. Latest canonical783 records (760+18+5),147 Agent03 obligations preserved. New GLB/author/actor-fence packages remain isolated and cannot be inferred integrated from their files or exports. No local production builds, production migration/application, main push, paid Lovable AI or live acceptance claim.
 
 
+## 2026-11-25 UTC — Agent03 R10 static GLB core (source only)
+
+DID: Isolated `fix/omnicommerce-03-r10-glb` from exact `a80bf8a5efa13f8f72806bdfcd1532353faeb656`. Added the pure `inspectStaticGlb` / `hasGlb2Header` contract and server `verifyStaticGlb`, plus generated fixtures and two focused suites. Profile `ilwir-glb-static-v1` accepts one embedded GLB2 scene with static triangles, finite checked float attributes/unsigned indices, bounded TRS or affine transforms, metallic/roughness materials and embedded PNG/JPEG only. Authored URIs, extensions, animation, skins, morphs, compression, unknown fields, invalid graph/reference/span/stride layouts and wholly degenerate scenes are refused. Scene bounds use actual indexed vertices through parent transforms; rendered counts include mesh instances. Both final padded interleave strides and attributes crossing a vertex stride are rejected to match the installed Three reader.
+
+The deterministic summary contains policyVersion, nodeCount, meshCount, primitiveCount, vertexCount, triangleCount, materialCount, textureCount, texturePixels, geometryBytes and worldBounds; no authored metadata or URL. Pure inspection exposes headerTexturePixels separately and never issues decoded-pixel proof. The server sequentially decodes every embedded raster, verifies actual dimensions, and charges duplicated texture declarations plus unused images conservatively. Caps: 20 MiB file, 512 KiB JSON, depth 32, 128 nodes, 64 meshes/primitives, 600k rendered vertices, 200k triangles, 32 materials, four textures/images, four million aggregate decoded pixels, 16 MiB geometry charge and coordinates within ±1,000,000. Geometry charge includes view copies, accessor outputs and a missing-normal reserve; it is a policy charge, not measured runtime peak memory.
+
+EVIDENCE: Both focused unit suites passed 88/88 at Node 512 MB, one worker, no file parallelism, with real Photon PNG/JPEG decoding, malformed decode refusal and successful decoding afterward. Cases cover binary coordinates/indices/bounds, instance amplification, overlapping views, graph/transform failures, interleaving, external/unsupported resources, pixel amplification, exact decoder dimensions and sequential decode. Five-file Prettier and final scoped ESLint passed with zero errors/warnings. The bounded runner used a fresh process/memory scan, an atomic uniquely owned shared lease and 60-second child limits; own lease released at 01:25:36Z. Receipts are ignored `.qa/glb-core-validation.json` and `.qa/glb-core-lint-followup-validation.json`, mirrored to unique shared bus receipts.
+
+FAILED: The initial batch passed all 88 tests but lint classified the plain `useView` helper as a React hook. Renamed it `markViewRole`; no rule suppression or behavior change. The follow-up reconstructs the original name and matches all five SHA-256 hashes to the tested files before running final format/lint. No optional test rerun was needed for this exact rename.
+
+NOT DONE / BLOCKED: No ingestion enablement, SQL application, new MIME in shared production modules, product model attachment, browser/GPU acceptance, Workers resource proof, full TypeScript, production build, push or deployment. Root separately owns the capability/receipt/SQL/ingestion candidate. Isolated viewer drafts remain ignored and uncommitted; exact Three types and private dependency preparation follow as a separate package. The existing node_modules junction is read-only and no install was performed. Canonical ledgers remain Agent05-owned.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual full SKILL.md read from C:/Users/joo/.claude/skills; repository AGENTS and relevant DESIGN rules read | Bounded parsing/runtime contracts, explicit-click viewer plan, semantic focus and cleanup requirements |
+| wb-expert-code-review-expert | Actual full SKILL.md read during this continuing helper task | Exact pinned independent source reviews, authority/replay checks and separation of source tests from native/live acceptance |
+
+NEXT: Root independently reviews the exact core pin, integrates it into the isolated model authority worktree, then validates its seven SQL/eight server cases. A later separate viewer commit must use real compatible Three types, private dependency materialization and focused cleanup/actor-lifetime tests. Source readiness self-score: 8/10; integrated/native/deployed acceptance remains open.
+
+
 ## 2026-11-25 — Agent03 R10 media authenticated lifetime and request emission (source only)
 
 - Separate package after reward UI `3ee1059439e261d4c054e0ed07e565d048feb880`, isolated `fix/omnicommerce-03-r10-foundations`. Ownership is recorded in shared bus `R10-AGENT03-MEDIA-ACTOR-CLAIM.md`. Only MediaLibrary, its new scope helper, focused regression and this handoff are changed; no server authority, upload client, model ingestion, job cancellation policy, SQL or other actor's worktree was edited.
@@ -8564,3 +8585,70 @@ The primary link accessible name now follows the translated visible label and in
 Actual validation: R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json, nav job, 16/16 tests, zero pending/failures/unhandled errors, two files linted with zero warnings; lease released at 15:17:48 MYT. Earlier run01 established RED 14 failures/2 passes and GREEN 16/16 before lint blocked on formatting; run02 stopped on the inherited cleanup-ref warning, run03 refused a foreign lease without changes. Failed receipts are preserved. The final source and test hashes are in the successful receipt.
 
 Independent source review of the correction was completed before execution; final pinned-commit review is recorded separately on the shared bus. This does not establish screen-reader/browser acceptance, whole-app R10-UI completion, full TypeScript, protected guard, remote push or deployment. Those remain separate gates.
+
+## 2026-11-25 UTC — Agent03 R10 explicit static GLB viewer (source only)
+
+DID: Separate follow-up above core `c6d576a6288c84cbbf9ec9f8a365c054c92ecdc2` in `fix/omnicommerce-03-r10-glb`. Added `StaticGlbViewer`, a bounded receipt/object reader, the dynamically imported Three runtime and three focused suites. The component accepts `asset: { publicUrl, sha256, bytes, inspection: unknown, name, alt? }` plus `scopeKey`; private callers include actor ID, session epoch and selected asset ID. No renderer or Three import is requested until explicit Open/Retry. Missing or invalid verification details produce a static recovery message before the heavy import or model fetch. Transient transfer/decode/GPU failures retain a generic retry. Selection/actor keys, sequence checks, abort controllers and synchronous browser layout cleanup fence late work; close restores focus and ready controls receive focus.
+
+The reader permits only the configured Supabase origin and exact public `store-assets/library/<sha256>.glb` object, without authored capability query strings, redirects or credentials. It caps the stream by the immutable receipt, checks SHA-256, re-inspects the binary geometry and compares the measured summary before parsing. The runtime uses the existing Three 0.184 runtime with a strict embedded-raster plugin; its loading manager rejects every URL request. It serializes bitmap decoding, checks dimensions, normalizes the measured world bounds, requires WebGL2, exposes 44px keyboard controls and renders only on interaction/resize. Drawing size is capped at one million pixels, 2048 logical pixels and DPR 1.5. Cleanup owns geometry/material/texture/bitmap/control/observer/frame/canvas/context lifetimes, including late completions. These are policy limits and lifecycle controls, not a measured peak-memory or GPU-quality claim.
+
+DEPENDENCIES: Added exact development dependency `@types/three@0.184.1` and only its required graph to package.json, bun.lock and package-lock.json. Bun's generated hoisting places Tween 23.1.3 for the type graph and preserves each existing globe consumer's exact 25.0.0 dependency in nested entries. npm preserves all 1,736 existing package entries and all unrelated root declarations, adding six development entries and the new root type declaration only. No runtime package version is upgraded. A final source diff restored the original position of npm's unchanged string_decoder entry; its parsed JSON remains identical to the verified additive graph.
+
+EVIDENCE: The three focused suites passed 37/37 unique cases with no unhandled errors: receipt-bound fetches, actual-byte checksum/summary checks, explicit loading, missing verification, actor/selection A-B-A races, synchronous cleanup, focus and resource ownership. Real GLTFLoader and OrbitControls parse generated fixtures; WebGLRenderer and ImageBitmap are test doubles, so these tests do not certify GPU rendering or visual appearance. Scoped viewer/core TypeScript passed using the actual private 0.184.1 declarations. Final six-file ESLint passed with zero errors/warnings; the corrected component suite passed 12/12 again (already included in the 37 unique cases). Production hashes are identical to the original 37-pass run, and the sole test signal-holder correction has an exact inverse-hash proof to that tested fixture. Frozen Bun lock-only verification passed without a dependency tree installation in the manifest prefix. Own final lease `dce5841d-1f56-4896-ae9f-31ac3b8ddfdb` released at `2026-11-25T02:27:05.074Z`; DC session 55092 exited 0. Receipts: ignored `.qa/glb-viewer-run01/`, `.qa/glb-viewer-run02/`, `.qa/glb-viewer-final-validation.json` and shared `R10-AGENT03-GLB-VIEWER-FINAL-VALIDATION.json`.
+
+FAILED / RECOVERED: The first private full-manifest npm lock-only attempt reached its 60-second process bound without changing the copied npm lock. The recovery used a small official-registry graph and actual private types; all 37 tests and scoped TypeScript passed, while the lock assembler refused unrelated pre-existing root drift and lint found one prefer-const in a new test. Preserved both failure receipts. The final package deliberately keeps that existing npm drift, and the test-only mutable signal holder now satisfies lint. A foreign Agent04 full-guard lease caused one safe preflight refusal; the bounded waiter required its matching terminal receipt, absent lease, zero actual heavy/browser processes and fresh headroom before atomic acquisition. No foreign lease or process was modified.
+
+The existing npm root declarations below remain untouched; full npm frozen consistency is NOT claimed:
+
+| Dependency | Existing npm root declaration | Existing package.json declaration |
+|---|---|---|
+| @capacitor/android | ^8.3.4 | 8.3.5 |
+| @capacitor/ios | ^8.3.4 | 8.3.5 |
+| @capacitor/push-notifications | missing | ^8 |
+| @tanstack/react-router | 1.163.3 | 1.170.41 |
+| @tanstack/react-start | 1.163.3 | 1.168.60 |
+| @tanstack/router-plugin | 1.163.3 | 1.168.42 |
+| @lovable.dev/vite-tanstack-config | 2.23.1 | 2.27.1 |
+| fast-png | missing | 6.4.0 |
+| drizzle-kit | missing | 0.x |
+| drizzle-orm | missing | 0.x |
+| postgres | missing | ^3.4.9 |
+
+NOT DONE / BLOCKED: The worktree node_modules remains the unchanged junction to the parent lane. Exact types were installed only at `D:/app/ilwir-omni-agent03-r10-glb/.qa/glb-types/node_modules/@types/three`; temporary TypeScript path mapping is ignored and no ambient-any declaration or committed path workaround exists. Root must materialize reviewed dependencies under its own exclusive install/validation lease before integrated full-guard acceptance. No full application TypeScript/build, browser/GPU acceptance, Workers resource benchmark, production SQL application, model attachment to product slots, ingestion-authority change, push or deployment was performed. Root owns media capability/receipt/SQL/MediaLibrary integration; canonical ledgers remain Agent05-owned.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual complete SKILL.md, repository AGENTS and relevant DESIGN accessibility rules read in this continuing task | Explicit user-controlled loading, semantic focus, bounded resources, meaningful states and cleanup |
+| wb-expert-code-review-expert | Actual complete SKILL.md read in this continuing task | Exact pinned source reviews, unchanged authority contracts and source/native/live evidence separation |
+
+NEXT: Root independently reviews the six viewer/test files and three manifest diffs, integrates the pinned package with its separate media authority/UI candidate, and validates actual installed types plus the coherent runtime/DB suites. Real device/browser rendering and deployment acceptance remain open. Source readiness self-score: 8/10.
+
+
+## 2026-11-25 UTC — Agent03 R10 GLB decoded-orientation correction (source only)
+
+DID: Separate follow-up above frozen viewer ec1781dba36bcc91618112dbece0aea7f86e5e3b in the existing isolated GLB branch. The embedded bitmap boundary now accepts exactly the verified encoded width/height or their exact transpose, allowing ImageBitmap's legal quarter-turn orientation of non-square images. Other dimension changes still close the bitmap and fail before renderer construction. Receipt/hash verification, the strict GLB profile, aggregate pixel charge, generic recovery, cancellation and resource cleanup are unchanged.
+
+EVIDENCE: The affected runtime suite passed 14/14 with zero unhandled errors, including four new decoder-boundary cases: encoded 4x3 and transposed 3x4 succeed with the unchanged 12-pixel charge and disposal; 4x4 and equal-area 2x6 fail, close the bitmap and never create a renderer. The fixture uses generated GLB bytes and the real strict inspector/GLTFLoader, but ImageBitmap and WebGLRenderer remain test doubles. This proves the boundary decision and ownership behavior, not actual browser EXIF decoding or GPU output. Two-file formatting and scoped ESLint passed with zero errors/warnings. Existing scoped viewer/core TypeScript passed against the private exact Three declarations; manifests, ignored type config and shared node_modules junction were unchanged.
+
+VALIDATION RECEIPT: The independently reviewed bounded run05 used Node 512 MB, one Vitest worker, no file parallelism, fresh physical >=12 GiB / virtual >=14 GiB checks and atomic owned lease 21f6a0b9-f254-4958-80cd-17795f882f77. All four children exited zero without timing out; post-child and final process censuses confirmed no owned survivors or competing validators. DC session 35348 / wrapper 10624 exited zero, and the lease released at 2026-11-25T07:02:44.288Z. Exact receipts: ignored .qa/glb-orientation-20261125-0636-run05/validation.json and shared R10-AGENT03-GLB-ORIENTATION-20261125-0636-RUN05-VALIDATION.json. Tested SHA-256: runtime 6c5ca83fd0c7bc1d48be8c6aa886de6a1895076b5190bd56ace1a0d541bbd5ff; test 87a70140bc2ac4f80231d89033839bbda6ce3708dca076ff83e7040f909e7795.
+
+FAILED / RECOVERED: Run01 safely refused a foreign lease. Run02 was cancelled while idle to replace a swallowed taskkill-failure path; independent prelaunch review additionally required exact child creation identity and this live wrapper as parent before any termination. Failed or unverified tree cleanup now retains a CLEANUP_UNCONFIRMED lease and receipt. Runs03/04 were cancelled idle, without a lease or validation child, while the browser census was corrected to recognize ordinary interactive browser families and inherited Crashpad profile arguments. Each cancellation has a separate receipt and confirmed no owned survivors. The final reviewed runner blocks actual validators, tinypool/native/workerd processes and unknown/automated browsers, while logging verified Explorer-launched user browsers as ambient. No user browser or foreign process/lease was modified. All previous runner/refusal/cancellation evidence is preserved.
+
+NOT DONE / BLOCKED: No new dependency installation, shared node_modules write, full application compiler/build, live decoder/GPU proof, Workers resource benchmark, SQL application, ingestion authority change, push or deployment. The private-prefix type check does not replace root's actual installed-dependency full guard. The final committed correction still requires historical's exact-SHA independent review before integration. Vitals client binding remains paused and unmounted pending the actual factory and an approved captured-context analytics port.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual complete SKILL.md, AGENTS and relevant DESIGN instructions read earlier in this continuing task | Preserved explicit loading, truthful retry states, bounded resources and owned cleanup |
+| wb-expert-code-review-expert | Actual complete SKILL.md read earlier in this continuing task | Exact pinned review, narrowly repaired decoder contract and separate source/runtime/live evidence |
+
+NEXT: Historical independently reviews this exact follow-up pin; root integrates it with the reviewed viewer and separately owns dependency materialization and coherent media validation. Source readiness self-score: 8/10; live rendering and deployed acceptance remain open.
+
+## Agent03 R11 combined model media validation — 25 November 2026 MYT
+
+The coherent media source includes model validation/receipts, actor-scoped upload controls, canonical capability read and MCP export, static GLB viewer, and the independently approved EXIF-orientation dimension correction. Viewer merge 73b38780c822ecb9784c4cf035bce566a250766a and orientation merge e002309bd230479bd800893ded5b7f08b50d2679 preserve both parents' handoff evidence. This commit records the formatter output for the ten scoped files and this evidence.
+
+Actual combined validation: R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json, media job, 55/55 across model DB-contract (7), model service (8), capability MCP (11), and media actor scope (29); ten files linted with zero warnings; zero pending/failures/unhandled errors; lease released 15:17:48 MYT. The independently approved orientation correction 5bf0ee8695b4af1977510b4741962bbfb168ffcd separately passed 14 affected runtime cases, scoped types, lint and formatting. These counts overlap historical packages and are not added into a cumulative total.
+
+The final formatter hashes and actual commands are pinned in the successful receipt; final commit review is recorded separately. Model SQL specs/omnicommerce-agent03-media/media-model-validation.sql remains a candidate requiring Agent05 reservation/native verification/application. Agent01 still owns central store_media_upload_capabilities registration/policy/generated manifest. Public PDF remains disabled, no production SQL or physical deletion occurred, and real storage/GPU/browser/authenticated/deployed acceptance remains open. Full root TypeScript/protected guard and normal branch push are still pending.
