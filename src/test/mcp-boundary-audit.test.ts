@@ -9,7 +9,10 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const indexSrc = readFileSync("src/lib/mcp/index.ts", "utf8");
   // Spec 019 T103 removed the legacy publish_product_with_confirmation bypass; the single
   // publish path is store_publish_product_with_confirmation (preview then confirm token).
-  const publishSrc = readFileSync("src/lib/mcp/tools/store-publish-product-with-confirmation.ts", "utf8");
+  const publishSrc = readFileSync(
+    "src/lib/mcp/tools/store-publish-product-with-confirmation.ts",
+    "utf8",
+  );
   const attachSrc = readFileSync(
     "src/lib/mcp/tools/attach-product-media-with-confirmation.ts",
     "utf8",
@@ -19,10 +22,30 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
 
   // ---------------- S-M01: Inventory & Reachability ----------------
-  it("S-M01: 110 tools are registered in index.ts with strict helper isolation", () => {
+  it("S-M01: every tool is registered exactly once with strict helper isolation", () => {
     const allFiles = readdirSync("src/lib/mcp/tools");
     const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
-    expect(nonHelpers.length).toBe(150); // Phase C: playoff-size + guarded lifecycle tool; see all-mcp-tools-registered.test.ts
+    expect(nonHelpers.length).toBeGreaterThanOrEqual(150);
+    const registered =
+      indexSrc
+        .match(/tools:\s*wrapTools\(\[\s*([\s\S]*?)\s*\]\)/)?.[1]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean) ?? [];
+    expect(registered).toHaveLength(nonHelpers.length);
+    expect(new Set(registered).size).toBe(nonHelpers.length);
+    const imported = new Map<string, string>(
+      Array.from(indexSrc.matchAll(/import\s+(\w+)\s+from\s+["']\.\/tools\/([^"']+)["']/g), (m) => [
+        m[2].replace(/\.ts$/, ""),
+        m[1],
+      ]),
+    );
+    for (const file of nonHelpers) {
+      expect(registered).toContain(imported.get(file.replace(/\.ts$/, "")));
+    }
+    for (const file of allFiles.filter((f) => f.startsWith("_") && f.endsWith(".ts"))) {
+      expect(imported.has(file.replace(/\.ts$/, ""))).toBe(false);
+    }
 
     for (const file of nonHelpers) {
       const stem = file.replace(/\.ts$/, "");
@@ -39,6 +62,10 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
     "get_my_profile_sensitive_fields",
     "get_active_membership_tier",
     "admin_list_public_schema_metadata",
+    // Caller-owned scalar balance; STABLE and grant-restricted in the reconciliation migration.
+    "get_my_reward_points_balance",
+    // Visibility-scoped STABLE aggregate, with no roster identifiers.
+    "get_session_occupancy",
   ]);
 
   function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
@@ -89,6 +116,8 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
       "find-clubs.ts",
       "find-competitions.ts",
       "get-match-day-checklist.ts",
+      "get-session-brief.ts",
+      "get-my-qr-check-in-status.ts",
       "get-my-progress.ts",
       "echo.ts",
     ];
@@ -99,6 +128,25 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
       expect(result.violations, `Tool ${tool} violated read-only invariant`).toEqual([]);
       expect(result.ok).toBe(true);
     }
+    const shared = verifyReadOnlyTool(
+      readFileSync("src/lib/mcp/session-guidance-read.server.ts", "utf8"),
+    );
+    expect(shared.violations).toEqual([]);
+    expect(shared.ok).toBe(true);
+    const rewardRpc = readFileSync(
+      "supabase/migrations/20261124224000_omnicommerce_reward_balance_reconcile.sql",
+      "utf8",
+    );
+    expect(rewardRpc).toContain("RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER");
+    expect(rewardRpc).toMatch(/WHERE user_id\s*=\s*\(SELECT auth\.uid\(\)\)/);
+    const occupancyRpc = readFileSync(
+      "supabase/migrations/20260926120000_session_occupancy_aggregate.sql",
+      "utf8",
+    );
+    expect(occupancyRpc).toMatch(/STABLE\s+SECURITY DEFINER\s+SET search_path = ''/);
+    expect(occupancyRpc).toContain("p.status IN ('joined', 'attended')");
+    expect(occupancyRpc).toContain("public.can_view_session(s.id, auth.uid())");
+    expect(occupancyRpc).toContain("RETURNS TABLE(session_id uuid, joined_count integer)");
   });
 
   it("S-M02a negative control: verifyReadOnlyTool fails when a tool calls an unauthorized mutating RPC", () => {

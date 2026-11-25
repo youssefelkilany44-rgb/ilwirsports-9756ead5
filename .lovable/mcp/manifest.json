@@ -1585,7 +1585,7 @@
       {
         "name": "get_my_session_detail",
         "title": "Get my session detail",
-        "description": "Detail for a single ILWIR session the signed-in user can view (RLS enforced).",
+        "description": "Read-only details and cross-checked, bounded caller-visible participant statuses for a session the signed-in user can view (RLS enforced). Not a transactional snapshot.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1605,7 +1605,166 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "start_at": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$"
+                    },
+                    "end_at": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/detail/properties/session/properties/start_at"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "venue_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "venue_address": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "scheduled",
+                        "live",
+                        "completed",
+                        "cancelled"
+                      ]
+                    },
+                    "sport_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/detail/properties/session/properties/id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "host_id": {
+                      "$ref": "#/properties/detail/properties/session/properties/id"
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private",
+                        "club",
+                        "unlisted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "start_at",
+                    "end_at",
+                    "venue_name",
+                    "venue_address",
+                    "status",
+                    "sport_id",
+                    "host_id",
+                    "capacity",
+                    "description",
+                    "visibility"
+                  ],
+                  "additionalProperties": false
+                },
+                "participants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "user_id": {
+                        "$ref": "#/properties/detail/properties/session/properties/id"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "joined",
+                          "waitlist",
+                          "left",
+                          "kicked",
+                          "attended"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "user_id",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 1000
+                }
+              },
+              "required": [
+                "session",
+                "participants"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "detail"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "list_my_orders",
@@ -7471,7 +7630,7 @@
       {
         "name": "get_session_brief",
         "title": "Ask ILWIR: session brief",
-        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, QR check-in status, prayer/mosque note, and the next best action.",
+        "description": "Read-only caller-visible session brief, occupied-seat count, fee, caller attendance and prayer guidance. Availability is a read, not a confirmed reservation.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7491,7 +7650,520 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "start_at": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$"
+                },
+                "end_at": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/session/properties/start_at"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "venue_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "venue_address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "live",
+                    "completed",
+                    "cancelled"
+                  ]
+                },
+                "city": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fee_cents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12
+                },
+                "lat": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lng": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sport_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/session/properties/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "host_id": {
+                  "$ref": "#/properties/session/properties/id"
+                },
+                "capacity": {
+                  "$ref": "#/properties/session/properties/fee_cents"
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 20000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "visibility": {
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "private",
+                    "club",
+                    "unlisted"
+                  ]
+                },
+                "min_skill": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "beginner",
+                        "intermediate",
+                        "advanced",
+                        "pro"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "access": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "sports": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "start_at",
+                "end_at",
+                "venue_name",
+                "venue_address",
+                "status",
+                "city",
+                "fee_cents",
+                "currency",
+                "lat",
+                "lng",
+                "sport_id",
+                "host_id",
+                "capacity",
+                "description",
+                "visibility",
+                "min_skill",
+                "access",
+                "sports"
+              ],
+              "additionalProperties": false
+            },
+            "spots_left": {
+              "$ref": "#/properties/session/properties/fee_cents"
+            },
+            "joined": {
+              "type": "boolean"
+            },
+            "fee_text": {
+              "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+            },
+            "qr_check_in": {
+              "type": "object",
+              "properties": {
+                "checked_in": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "checked_in",
+                    "pending",
+                    "not_joined",
+                    "cancelled",
+                    "ended"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "checked_in_at": {
+                  "$ref": "#/properties/session/properties/start_at"
+                },
+                "membership_status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "joined",
+                        "waitlist",
+                        "left",
+                        "kicked",
+                        "attended"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attendance_provenance": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "host_attested",
+                    "not_attended"
+                  ]
+                }
+              },
+              "required": [
+                "checked_in",
+                "status",
+                "message",
+                "membership_status",
+                "attendance_provenance"
+              ],
+              "additionalProperties": false
+            },
+            "prayer": {
+              "type": "object",
+              "properties": {
+                "qibla": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bearing_deg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 360
+                        },
+                        "compass": {
+                          "type": "string",
+                          "enum": [
+                            "N",
+                            "NE",
+                            "E",
+                            "SE",
+                            "S",
+                            "SW",
+                            "W",
+                            "NW"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "bearing_deg",
+                        "compass"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "mosque": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "$ref": "#/properties/session/properties/title"
+                            },
+                            "distance_m": {
+                              "$ref": "#/properties/session/properties/fee_cents"
+                            },
+                            "osm_url": {
+                              "type": "string",
+                              "maxLength": 2048,
+                              "format": "uri"
+                            },
+                            "found": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "lat": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "lng": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            "address": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "stale_since": {
+                              "$ref": "#/properties/session/properties/start_at"
+                            },
+                            "cache_source": {
+                              "type": "string",
+                              "enum": [
+                                "memory",
+                                "db",
+                                "overpass"
+                              ]
+                            },
+                            "overpass_latency_ms": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "distance_m",
+                            "osm_url",
+                            "found",
+                            "lat",
+                            "lng",
+                            "address"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "found": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "no_results",
+                                "unavailable"
+                              ]
+                            },
+                            "cache_source": {
+                              "$ref": "#/properties/prayer/properties/mosque/anyOf/0/anyOf/0/properties/cache_source"
+                            },
+                            "overpass_latency_ms": {
+                              "$ref": "#/properties/prayer/properties/mosque/anyOf/0/anyOf/0/properties/overpass_latency_ms"
+                            }
+                          },
+                          "required": [
+                            "found",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "low",
+                    "unknown"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "deen_link": {
+                  "type": "string",
+                  "const": "/deen"
+                }
+              },
+              "required": [
+                "qibla",
+                "mosque",
+                "confidence",
+                "note",
+                "deen_link"
+              ],
+              "additionalProperties": false
+            },
+            "brief": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "maxLength": 2100
+                },
+                "when": {
+                  "$ref": "#/properties/session/properties/start_at"
+                },
+                "where": {
+                  "type": "string",
+                  "maxLength": 2100
+                },
+                "fee": {
+                  "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+                },
+                "spots": {
+                  "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+                },
+                "access": {
+                  "$ref": "#/properties/session/properties/venue_name/anyOf/0"
+                },
+                "prayer": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "what",
+                "when",
+                "where",
+                "fee",
+                "spots",
+                "access",
+                "prayer"
+              ],
+              "additionalProperties": false
+            },
+            "where_to_go_next": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
+            },
+            "next_action": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
+            }
+          },
+          "required": [
+            "session",
+            "spots_left",
+            "joined",
+            "fee_text",
+            "qr_check_in",
+            "prayer",
+            "brief",
+            "where_to_go_next",
+            "next_action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "join_session_with_confirmation",
@@ -7577,7 +8249,7 @@
       {
         "name": "get_match_day_checklist",
         "title": "Ask ILWIR: match-day checklist",
-        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in status, Qibla + nearest mosque, kit to bring, and the ILWIR player pledge.",
+        "description": "Read-only session checklist with venue, fee, caller-owned QR status, prayer context, kit and next action. Does not authorize check-in or reward credit.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7597,7 +8269,234 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "checklist": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "Arrive by"
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "Venue"
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 6000
+                      },
+                      "directions_url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value",
+                      "directions_url"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "Fee"
+                      },
+                      "value": {
+                        "$ref": "#/properties/checklist/items/anyOf/1/properties/value"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "QR check-in"
+                      },
+                      "value": {
+                        "$ref": "#/properties/checklist/items/anyOf/1/properties/value"
+                      },
+                      "next_step": {
+                        "$ref": "#/properties/checklist/items/anyOf/0/properties/note"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "Prayer"
+                      },
+                      "value": {
+                        "$ref": "#/properties/checklist/items/anyOf/1/properties/value"
+                      },
+                      "qibla_deg": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 360
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "qibla_compass": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "N",
+                              "NE",
+                              "E",
+                              "SE",
+                              "S",
+                              "SW",
+                              "W",
+                              "NW"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "nearest_mosque": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              "distance_m": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "osm_url": {
+                                "type": "string",
+                                "maxLength": 2048,
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "distance_m",
+                              "osm_url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value",
+                      "qibla_deg",
+                      "qibla_compass",
+                      "nearest_mosque"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "const": "Kit"
+                      },
+                      "value": {
+                        "$ref": "#/properties/checklist/items/anyOf/1/properties/value"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "where_to_go_next": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
+            },
+            "player_pledge": {
+              "$ref": "#/properties/checklist/items/anyOf/0/properties/note"
+            }
+          },
+          "required": [
+            "session_id",
+            "checklist",
+            "where_to_go_next",
+            "player_pledge"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_my_progress",
