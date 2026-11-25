@@ -1,3 +1,4 @@
+import { FreeProductJourneyPanel } from "@/components/admin/FreeProductJourneyPanel";
 import { OmniWorkflowPanel } from "@/components/admin/OmniWorkflowPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -141,6 +142,7 @@ function AutomationPage() {
         </StoreAdminSurfaceState>
       </div>
       <OmniWorkflowPanel />
+      <FreeProductJourneyPanel />
     </div>
   );
 }
