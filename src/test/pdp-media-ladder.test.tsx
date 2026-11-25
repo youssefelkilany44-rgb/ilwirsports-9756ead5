@@ -27,6 +27,7 @@ vi.mock("@/lib/i18n", () => ({
         "store.product.nextImage": "Next image",
         "store.product.viewerHint": "Tap to zoom",
         "store.product.moreThumbs": `+${params?.count} more`,
+        "store.product.scrollThumbs": "Scroll for more images",
       };
       return map[key] ?? key;
     },

@@ -595,9 +595,7 @@ export function ProductGallery({
           className="mt-1 text-[11px] tabular-nums text-mist"
           aria-hidden="true"
         >
-          {t("store.product.moreThumbs", {
-            count: (videoThumb ? images.length + 1 : images.length) - (videoThumb ? 5 : 4),
-          })}
+          {t("store.product.scrollThumbs")}
         </p>
       )}
 

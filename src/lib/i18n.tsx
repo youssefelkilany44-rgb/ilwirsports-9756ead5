@@ -6561,6 +6561,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.product.galleryCounter": ["{current} / {total}", "{current} / {total}", "{current} / {total}", "{current} / {total}", "{current} / {total}", "{current} / {total}", "{current} / {total}"],
   "store.product.thumbnailsLabel": ["Product images", "Imej produk", "صور المنتج", "Gambar produk", "Ürün görselleri", "پروڈکٹ تصاویر", "Images du produit"],
   "store.product.moreThumbs": ["+{count} more", "+{count} lagi", "+{count} المزيد", "+{count} lagi", "+{count} daha", "+{count} مزید", "+{count} de plus"],
+  "store.product.scrollThumbs": ["Scroll for more images", "Tatal untuk lebih banyak imej", "مرّر لعرض المزيد من الصور", "Gulir untuk melihat gambar lainnya", "Daha fazla görsel için kaydırın", "مزید تصاویر کے لیے اسکرول کریں", "Faites défiler pour voir plus d’images"],
   "store.product.openViewer": ["Open full-screen image viewer", "Buka paparan imej penuh", "فتح عارض الصور بملء الشاشة", "Buka penampil gambar layar penuh", "Tam ekran görüntüleyiciyi aç", "فل اسکرین امیج ویوور کھولیں", "Ouvrir la visionneuse plein écran"],
   "store.product.closeViewer": ["Close viewer", "Tutup paparan", "إغلاق العارض", "Tutup penampil", "Görüntüleyiciyi kapat", "ویوور بند کریں", "Fermer la visionneuse"],
   "store.product.prevImage": ["Previous image", "Imej sebelumnya", "الصورة السابقة", "Gambar sebelumnya", "Önceki görsel", "پچھلی تصویر", "Image précédente"],

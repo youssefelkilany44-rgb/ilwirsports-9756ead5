@@ -34,6 +34,7 @@ vi.mock("@/lib/i18n", () => ({
         "store.product.viewerHint": "Tap to zoom",
         "store.product.playVideo": "Play product video",
         "store.product.moreThumbs": `+${params?.count} more`,
+        "store.product.scrollThumbs": "Scroll for more images",
       };
       return map[key] ?? key;
     },
@@ -152,7 +153,7 @@ describe("T-014-021 thumbnail rail completeness", () => {
     expect(onSelect).toHaveBeenCalled();
   });
 
-  it("signposts rail overflow with a count when the rail must scroll", () => {
+  it("signposts rail overflow without assuming a fixed visible thumbnail count", () => {
     render(<ProductGallery {...base} />);
     const rail = screen.getByTestId("pdp-gallery-thumbs");
     // jsdom reports 0 for both scrollWidth and clientWidth, so the component
@@ -161,7 +162,7 @@ describe("T-014-021 thumbnail rail completeness", () => {
     Object.defineProperty(rail, "scrollWidth", { value: 800, configurable: true });
     Object.defineProperty(rail, "clientWidth", { value: 320, configurable: true });
     fireEvent.scroll(rail);
-    expect(screen.getByTestId("pdp-thumb-overflow")).toBeInTheDocument();
+    expect(screen.getByTestId("pdp-thumb-overflow")).toHaveTextContent("Scroll for more images");
   });
 
   it("hides the overflow signpost when every thumb fits", () => {
