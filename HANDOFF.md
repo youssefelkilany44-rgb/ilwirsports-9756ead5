@@ -8507,3 +8507,7 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 ## 2026-11-25 MYT - Release C promotion reconciliation
 
 Earlier pending-stage statements above are historical source checkpoints. Exact6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f independent source review and normal main pre-push guard passed; remote main matched at00:08:26Z. Lovable imported the exactSHA; deployment e1d93472-24fa-4cec-b8a7-4ad802609330 was requested once and live readback remains pending. No SQL applied. Owner-scope/783execution-plan commit67cd3e9 preserves original evidence stages; no full-scope acceptance claim.
+
+## Agent05 R10 release/SQL receipt reconciliation
+
+Release C6ccf312 is verified published on both domains with exact runtime fingerprint,29/29 guest smoke, one authenticated admin store_remote_health call and4/4 HTTP401 denial probes. Four exact media phases are applied and target-catalog matched;14 sources have zero backfill scanned. Root appended scoped evidence to28 original requirement IDs without any whole-row LIVE_VERIFIED promotion. Original783 obligations/owners/provenance and earlier evidence are retained. The inventory now preserves IN_PROGRESS status; regeneration must preserve this checkpoint. Canonical ops registration, D/E release, authenticated media acceptance and actual elapsed soak remain separate open gates. See the new production receipts and updated T036/T038/T039/T044.

@@ -69,7 +69,7 @@ if(existsSync(target)){
     if(!old)continue;
     for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages","backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task","execution_plan"]) if(old[k]!=null && !(r5Evidence[r.requirement_id]?.[k]))r[k]=old[k];
     if(r.existing_implementation && r.stages.implementation==="NOT_STARTED")r.stages.implementation="IN_PROGRESS";
-    if(["CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
+    if(["IN_PROGRESS","CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
   }
 }
 writeFileSync(target, JSON.stringify(rows,null,2)+"\n");
