@@ -1,0 +1,61 @@
+{
+  "at": "2026-11-25T06:56:04.089Z",
+  "source_commit": "f6f6bb5c4a230792f9776991c3d5e0539df39de4",
+  "reason": "Generic *.log ignore excludes portable validation logs; exact byte copies use .raw.txt without weakening ignore rules.",
+  "logs": [
+    {
+      "original": "review-diff.log",
+      "portable": "review-diff.raw.txt",
+      "bytes": 122,
+      "sha256": "dc6538ac61b7cd05f6e044e7e18c32b8c12c4acc3d64a7b0ce6339649672c6f9"
+    },
+    {
+      "original": "run01-baseline-lint.log",
+      "portable": "run01-baseline-lint.raw.txt",
+      "bytes": 7054,
+      "sha256": "67fb0b18ecdd53cfe12ec95e86897f0b442188c876f833dfc9cfb8ebd92bfde0"
+    },
+    {
+      "original": "run01-format.log",
+      "portable": "run01-format.raw.txt",
+      "bytes": 346,
+      "sha256": "9a52dba05af07f29ab6ca7a7ce10de7b5d275572fbc0b2226d3cfe4718e71620"
+    },
+    {
+      "original": "run01-strict-lint.log",
+      "portable": "run01-strict-lint.raw.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "run02-baseline-lint.log",
+      "portable": "run02-baseline-lint.raw.txt",
+      "bytes": 1210,
+      "sha256": "06fab4668cc5a890c96d7fa8911aeffcea4037591393d7376b97e04da16575d9"
+    },
+    {
+      "original": "run02-focused.log",
+      "portable": "run02-focused.raw.txt",
+      "bytes": 2693,
+      "sha256": "ad27f91d0e71e83e92dc6460357e2b1e4e73cdf81297f52915cadfd1ef2b8a0c"
+    },
+    {
+      "original": "run02-format-check.log",
+      "portable": "run02-format-check.raw.txt",
+      "bytes": 352,
+      "sha256": "41ed52ab42fe4a078117a92a644e9ea87d98baf820c386be7eee999cfe34523a"
+    },
+    {
+      "original": "run02-format.log",
+      "portable": "run02-format.raw.txt",
+      "bytes": 346,
+      "sha256": "9a52dba05af07f29ab6ca7a7ce10de7b5d275572fbc0b2226d3cfe4718e71620"
+    },
+    {
+      "original": "run02-strict-lint.log",
+      "portable": "run02-strict-lint.raw.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

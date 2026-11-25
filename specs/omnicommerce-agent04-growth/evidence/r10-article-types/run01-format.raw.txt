@@ -1,0 +1,1 @@
+{"mode":"format","files":["src/lib/article-rpc-result.ts","src/test/omnicommerce-article-pipeline-policy.test.ts","src/test/omnicommerce-article-public-evidence.test.ts","src/test/omnicommerce-article-runtime-writing.test.ts","src/test/omnicommerce-article-revision-boundary.test.ts","src/test/omnicommerce-article-shortfall-template.test.tsx"]}

@@ -1,0 +1,28 @@
+[1m[43m DEPRECATED [49m[22m [33mThe workspace file is deprecated and will be removed in the next major. Please, use the `test.projects` field in D:/app/ilwir-omnicommerce-agent04-article-types-r10/vitest.config.ts instead.[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern:
+[90m│[39m  [34msrc\**\*.stories.@(js|jsx|mjs|ts|tsx)[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern: [34msrc\**\*.mdx[39m
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/app/ilwir-omnicommerce-agent04-article-types-r10[39m
+
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-revision-boundary.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-pipeline-policy.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-runtime.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-pipeline-worker.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-runtime-writing.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-independent-review.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+[90mstderr[2m | src/test/omnicommerce-article-stages.test.ts[2m > [22m[2mbounded staged worker progress[2m > [22m[2mdoes not let a free hero maintenance error or a public probe starve writing
+[22m[39m[article-autopilot] hero maintenance failed Error
+
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-stages.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-shortfall-template.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m50 passed[39m[22m[90m (50)[39m
+[2m   Start at [22m 14:52:29
+[2m   Duration [22m 16.45s[2m (transform 1.24s, setup 1.85s, collect 3.73s, tests 283ms, environment 6.65s, prepare 1.71s)[22m
+
+JSON report written to D:/app/ilwir-omnicommerce-agent04-article-types-r10/specs/omnicommerce-agent04-growth/evidence/r10-article-types/run02-tests.json
