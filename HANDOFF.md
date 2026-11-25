@@ -8495,3 +8495,15 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 - Nine regressions reproduced before repair (13 pass/9 fail); after repair wishlist+campaign suites 30/30 passed. Scoped ESLint exit0. Provider sends remain disabled and no production data was changed.
 - Isolated Agent05 frontend/media workers handle the other three review findings. Exact file ownership recorded in R10-OWNERSHIP.json and R10-MEDIA-OWNERSHIP.json in shared bus.
 - NOT DONE: independent re-review, integrated guard, dependent migration, deployment and live provider acceptance. Production remains separately evidenced.
+
+## 2026-11-25 MYT — Agent05 Release C: deployed MCP role guards
+
+- Adapted Agent01 `4fd652c3` admin/staff authorization correction onto current main `33922fc010cede2afc16c47b83fe684357e04dbe`; new modular principal is not in this release because its transport dependencies are not on main.
+- Explicit boolean role evidence, verified actor/token requirement and sanitized backend failures. Existing role sets and preview-auth guards retained; no SQL or registry change.
+- Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
+- NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
+- Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.
+
+## 2026-11-25 MYT - Release C promotion reconciliation
+
+Earlier pending-stage statements above are historical source checkpoints. Exact6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f independent source review and normal main pre-push guard passed; remote main matched at00:08:26Z. Lovable imported the exactSHA; deployment e1d93472-24fa-4cec-b8a7-4ad802609330 was requested once and live readback remains pending. No SQL applied. Owner-scope/783execution-plan commit67cd3e9 preserves original evidence stages; no full-scope acceptance claim.

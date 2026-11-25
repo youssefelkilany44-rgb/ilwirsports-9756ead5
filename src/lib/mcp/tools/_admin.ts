@@ -39,37 +39,34 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
       error: "Not authenticated — sign in as an admin to use this tool.",
     };
   }
-  const sb = supabaseForUser(ctx);
-  const userId = ctx.getUserId() as string;
-  const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error) {
+  const userId = ctx.getUserId();
+  if (typeof userId !== "string" || !userId.trim() || !ctx.getToken()) {
     return {
       ok: false,
-      code: "role_check_failed",
-      error: "Could not verify admin role.",
+      code: "unauthenticated",
+      error: "Not authenticated: verified user and token required.",
     };
   }
-  if (!data) {
-    const { data: isSuper, error: superErr } = await sb.rpc("has_role", {
-      _user_id: userId,
-      _role: "super_admin",
-    });
-    if (superErr) {
-      return {
-        ok: false,
-        code: "role_check_failed",
-        error: "Could not verify admin role.",
-      };
+  const unavailable = {
+    ok: false,
+    code: "role_check_failed",
+    error: "Could not verify admin role.",
+  } as const;
+  try {
+    const sb = supabaseForUser(ctx);
+    for (const role of ["admin", "super_admin"] as const) {
+      const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: role });
+      if (error || typeof data !== "boolean") return unavailable;
+      if (data === true) return { ok: true, userId };
     }
-    if (!isSuper) {
-      return {
-        ok: false,
-        code: "forbidden",
-        error: "Admin access required — this tool is restricted to store admins.",
-      };
-    }
+    return {
+      ok: false,
+      code: "forbidden",
+      error: "Admin access required: restricted to store admins.",
+    };
+  } catch {
+    return unavailable;
   }
-  return { ok: true, userId };
 }
 
 /**
