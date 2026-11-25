@@ -79,8 +79,13 @@ describe("generic admin tools can't write sessions", () => {
 describe("host is on the roster; joiners get a real QR state", () => {
   it("roster reports host seat and offers host_seat_myself", () => {
     const ops = read("src/lib/session-host-ops.server.ts");
-    expect(ops).toContain("host_on_roster: hostSeated");
-    expect(ops).toContain("is_host: r.user_id === session.host_id");
+    expect(ops).toContain("host_on_roster: hostOnRoster");
+    expect(ops).toContain("is_host: row.user_id === session.host_id");
+    expect(ops).toContain("const hostOnRoster = players.some((player) => player.is_host);");
+    expect(ops).toContain("host_note: hostPlays && !hostOnRoster ? HOST_NOT_ON_ROSTER_NOTE : null");
+    expect(read("src/lib/session-host-roster.ts")).toContain(
+      "Use host_seat_myself to take your spot.",
+    );
     expect(read("src/lib/mcp/tools/host-seat-myself.ts")).toContain('sb.rpc("join_session"');
   });
   it("attendance pass reports the check-in window instead of an empty credential", () => {
