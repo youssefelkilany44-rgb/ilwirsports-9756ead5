@@ -133,7 +133,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
       throw new Error(PRIVATE);
     });
     const { tool } = makeTool();
-    expect(await tool.handler({}, ctx)).toBe(SUCCESS);
+    expect(await tool.handler({ reason: undefined }, ctx)).toBe(SUCCESS);
     expect(db.insert).not.toHaveBeenCalled();
     expectDiagnostic("exception");
   });
@@ -143,7 +143,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
     async (variable) => {
       vi.stubEnv(variable, "");
       const { tool } = makeTool();
-      expect(await tool.handler({}, ctx)).toBe(SUCCESS);
+      expect(await tool.handler({ reason: undefined }, ctx)).toBe(SUCCESS);
       expect(db.create).not.toHaveBeenCalled();
       expectDiagnostic("not_configured");
     },
@@ -152,7 +152,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
   it("preserves the business error classification when its audit insert fails", async () => {
     db.insert.mockResolvedValue({ error: { message: PRIVATE } });
     const { tool } = makeTool(FAILURE);
-    const result = await tool.handler({}, ctx);
+    const result = await tool.handler({ reason: undefined }, ctx);
     expect(result).toEqual(normalizeIsErrorResult(FAILURE, tool.name));
     expect(result.isError).toBe(true);
     expectDiagnostic("insert_error");
@@ -162,7 +162,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
     db.insert.mockRejectedValue(new Error(PRIVATE));
     const { tool, original } = makeTool();
     original.mockRejectedValue(new Error("Synthetic handler exception"));
-    const result = await tool.handler({}, ctx);
+    const result = await tool.handler({ reason: undefined }, ctx);
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.error).toMatchObject({ code: "uncaught" });
     expectDiagnostic("exception");
@@ -174,7 +174,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
       throw new Error("Synthetic logger failure");
     });
     const { tool } = makeTool();
-    expect(await tool.handler({}, ctx)).toBe(SUCCESS);
+    expect(await tool.handler({ reason: undefined }, ctx)).toBe(SUCCESS);
     expect(console.warn).toHaveBeenCalledTimes(1);
   });
 
@@ -191,7 +191,7 @@ describe("real tool wrapper telemetry persistence diagnostics", () => {
       waitUntil: (promise: Promise<unknown>) => pending.push(promise),
     } as unknown as ToolContext;
     const { tool } = makeTool();
-    expect(await tool.handler({}, backgroundCtx)).toBe(SUCCESS);
+    expect(await tool.handler({ reason: undefined }, backgroundCtx)).toBe(SUCCESS);
     expect(pending).toHaveLength(1);
     expect(console.warn).not.toHaveBeenCalled();
     resolveReceipt({ error: { message: PRIVATE } });

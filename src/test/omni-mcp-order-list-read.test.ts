@@ -58,7 +58,18 @@ function page(rows = [row], total = rows.length, offset = 0, limit = 20) {
   };
 }
 async function call(raw: Record<string, unknown> = {}) {
-  return (await list.handler(orderListInputSchema.parse(raw), {} as never)) as {
+  const input = orderListInputSchema.parse(raw);
+  return (await list.handler(
+    {
+      status: undefined,
+      payment_status: undefined,
+      since: undefined,
+      q: undefined,
+      before: undefined,
+      ...input,
+    },
+    {} as never,
+  )) as {
     isError?: boolean;
     structuredContent: { orders?: unknown; error?: unknown };
     content: unknown;
