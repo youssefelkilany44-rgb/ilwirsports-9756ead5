@@ -362,7 +362,7 @@ export function ProductGallery({
   }, [measureThumbs, images.length, videoThumb]);
 
   return (
-    <div data-testid="pdp-gallery">
+    <div className="min-w-0 max-w-full" data-testid="pdp-gallery">
       {/* Hero: override (video) or still carousel. The collection behind the
           hero never changes with the selection — only the active frame does. */}
       <div
