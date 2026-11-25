@@ -90,7 +90,7 @@ export const productSchema = z.object({
   length_cm: z.number().int().positive().nullable().optional(),
   width_cm: z.number().int().positive().nullable().optional(),
   height_cm: z.number().int().positive().nullable().optional(),
-  validation_intent: z.enum(["edit", "publish"]).optional(),
+  validation_intent: z.enum(["edit", "publish", "stage_publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),
   spin_frames: z.array(z.string().url()).max(72).nullable().optional(),

@@ -191,6 +191,9 @@ import adminGeneratePillarCopyTool from "./tools/admin-generate-pillar-copy";
 import adminBroadcastProductLaunchTool from "./tools/admin-broadcast-product-launch";
 import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminSetProductPaymentRailsTool from "./tools/admin-set-product-payment-rails";
+import adminGetFreeProductRewardTool from "./tools/admin-get-free-product-reward";
+import adminSetFreeProductRewardTool from "./tools/admin-set-free-product-reward";
+import storeAddOrderNoteTool from "./tools/store-add-order-note";
 import adminSetStoreDuitnowQrTool from "./tools/admin-set-store-duitnow-qr";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
 import adminErrorsTool from "./tools/admin-errors";
@@ -434,6 +437,9 @@ export default defineMcp({
     adminBroadcastProductLaunchTool,
     adminGetStoreAnalyticsTool,
     adminSetProductPaymentRailsTool,
+    adminGetFreeProductRewardTool,
+    adminSetFreeProductRewardTool,
+    storeAddOrderNoteTool,
     adminSetStoreDuitnowQrTool,
     adminRecentSignupsTool,
     adminErrorsTool,

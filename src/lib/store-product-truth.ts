@@ -31,6 +31,7 @@ export type ProductCatalogTruth = {
   description?: string | null;
   price_cents?: number | null;
   stock?: number | null;
+  video_url?: string | null;
   video_poster_url?: string | null;
   // Spec 015 FR-A03 — capability-aware publish readiness reads these.
   product_kind?: string | null;
@@ -49,7 +50,7 @@ export type ProductCatalogTruthResult = {
   warnings: string[];
 };
 
-export type ProductMutationIntent = "edit" | "publish";
+export type ProductMutationIntent = "edit" | "publish" | "stage_publish";
 
 /**
  * Existing-product mutations must never continue after an uncertain pre-read.
@@ -76,6 +77,7 @@ export function shouldValidateProductCatalogTruth(input: {
 }): boolean {
   return (
     input.intent === "publish" ||
+    input.intent === "stage_publish" ||
     (!input.existed && input.willBeActive) ||
     (!input.wasActive && input.willBeActive)
   );
@@ -120,7 +122,12 @@ export function validateProductCatalogTruth(
     errors.push("Write a product description of at least 40 characters.");
   // Spec 015 FR-A03: a free line (`billing_model='free'`) is legitimately
   // priced at zero. The strict > 0 rule still holds for every paid product.
-  const priceOk = priceMatchesBilling(product.billing_model, product.price_cents);
+  // External links have payment_policy=none and do not sell through this cart.
+  // Preserve their URL-based readiness without inventing a local selling price.
+  const priceOk =
+    product.product_kind === "external_link"
+      ? Number.isInteger(product.price_cents) && Number(product.price_cents) >= 0
+      : priceMatchesBilling(product.billing_model, product.price_cents);
   if (!priceOk) {
     errors.push("Set a verified selling price greater than zero.");
   }

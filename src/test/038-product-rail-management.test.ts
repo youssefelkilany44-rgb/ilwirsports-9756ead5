@@ -6,7 +6,7 @@ const h=vi.hoisted(()=>({rpc:vi.fn(),staff:vi.fn(),getProduct:vi.fn(),settings:v
 vi.mock("@/lib/staff-guard.server",()=>({assertStaff:h.staff,STORE_WRITE_ROLES:["admin","store_manager"]}));
 vi.mock("@/lib/hitpay-runtime.server",()=>({supabaseRuntimeDb:()=>({rpc:h.rpc}),resolvePaymentRailSettings:h.settings}));
 vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:()=>({select:(columns:string)=>({eq:(_col:string,id:string)=>({maybeSingle:()=>h.getProduct(id,columns)})})})}}));
-import {manageProductRails,manageBulkProductRails} from "@/lib/store/product-rail-management.server";
+import {manageProductRails,manageBulkProductRails,readPublicationRailProof,readPublicationState} from "@/lib/store/product-rail-management.server";
 import {saveProductPaymentRails} from "@/lib/store/product-payment-rails.server";
 import type {ProductRailResult} from "@/lib/store/product-rail-policy";
 const product="11111111-1111-4111-8111-111111111111",draft="22222222-2222-4222-8222-222222222222",actor="33333333-3333-4333-8333-333333333333",other="44444444-4444-4444-8444-444444444444";
@@ -20,7 +20,17 @@ function exact(p:ProductRailResult){
 beforeEach(()=>{
  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","local-fixture-not-a-real-key");
  snapshots.clear();receipts.clear();
- for(const id of [product,draft])snapshots.set(id,{product_id:id,revision:rev,configuration_revision:cfg,active:id===product,paid:true,boost:false,saved:all});
+ for(const id of [product,draft])snapshots.set(id,{
+  product_id:id,revision:rev,configuration_revision:cfg,publication_revision:"d".repeat(32),
+  active:id===product,paid:true,boost:false,saved:all,
+  product:{id,title:id===product?"Match jersey":"Draft jersey",slug:id===product?"match-jersey":"draft-jersey",
+   description:"A verified match jersey with its actual catalog details.",product_kind:"physical",billing_model:"one_time",
+   price_cents:12900,inventory_policy:"finite",status:id===product?"published":"draft",is_active:id===product,
+   catalog_visible:id===product,archived_at:null,draft_of:null,
+   product_variants:[{id:"variant-a",size:"M",color:"Black",stock:5,price_cents:12900}],
+   product_packages:[],product_images:[{id:"image-a",url:"https://cdn.example.test/jersey.webp",alt:"Match jersey"}],
+   product_digital_assets:[]},
+ });
  h.staff.mockReset().mockResolvedValue(["admin"]);
  h.settings.mockReset().mockResolvedValue({hitpayEnabled:true,whatsappEnabled:false,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES});
  h.getProduct.mockReset().mockImplementation(async(id:string,columns:string)=>{
@@ -30,6 +40,7 @@ beforeEach(()=>{
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_rail_snapshot_v1")return {data:structuredClone(s),error:null};
+   if(name==="admin_product_publication_snapshot_v1")return {data:structuredClone(s),error:null};
    if(name!=="admin_confirm_product_payment_rails_v1")throw new Error("unexpected RPC");
    const prior=receipts.get(args.p_key);
    if(prior)return {data:{...prior,replayed:true},error:null};
@@ -108,5 +119,48 @@ describe("honest inventory status",()=>{
  it("distinguishes preorder and non-stock-gated products",()=>{
   expect(merchantStockState({...p,preorder:true})).toBe("preorder");
   expect(merchantStockState({product_kind:"digital_download"})).toBe("not_stock_gated");
+ });
+});
+
+describe("publication proof",()=>{
+ it("blocks paid drafts with no ready rail even while inactive",async()=>{
+  snapshots.get(draft).saved=off;
+  expect(await readPublicationRailProof(draft,"physical","one_time")).toMatchObject({effective:off,blockers:["payment_rail_unavailable"]});
+ });
+ it("binds effective rails, exact publication state and configuration for a paid draft",async()=>{
+  const result=await readPublicationState(draft);
+  expect(result.product).toMatchObject({id:draft,product_kind:"physical",billing_model:"one_time"});
+  expect(result.proof).toMatchObject({revision:rev,configuration_revision:cfg,publication_revision:"d".repeat(32),effective:{hitpay:true,whatsapp:false,duitnow:true},blockers:[]});
+  expect(result.proof.rails).toHaveLength(3);
+  expect(result.proof.rails.find(r=>r.rail==="whatsapp")).toMatchObject({saved:true,global_enabled:false,effective:false,reason:"global_disabled"});
+ });
+ it("allows free and external products without contacting a payment provider",async()=>{
+  const snapshot=snapshots.get(draft);
+  snapshot.paid=false;
+  Object.assign(snapshot.product,{product_kind:"digital_download",billing_model:"free",price_cents:0,product_variants:[]});
+  expect(await readPublicationRailProof(draft,"digital_download","free")).toMatchObject({effective:off,blockers:[]});
+  Object.assign(snapshot.product,{product_kind:"external_link",billing_model:"one_time",external_url:"https://partner.example.test/gear"});
+  expect(await readPublicationRailProof(draft,"external_link","one_time")).toMatchObject({effective:off,blockers:[]});
+  expect(h.settings).not.toHaveBeenCalled();
+ });
+ it.each(["product_variants","product_packages"])("rejects a free product with positive %s pricing",async(field)=>{
+  const snapshot=snapshots.get(draft);
+  Object.assign(snapshot.product,{product_kind:"digital_download",billing_model:"free",price_cents:0,product_variants:[],product_packages:[]});
+  snapshot.product[field]=[{id:"paid-child",price_cents:900}];
+  snapshot.paid=true;
+  expect(await readPublicationRailProof(draft,"digital_download","free")).toMatchObject({blockers:["free_price_not_zero"]});
+ });
+ it("ignores caller kind and billing overrides when persisted paid state needs a provider",async()=>{
+  snapshots.get(draft).saved=off;
+  expect(await readPublicationRailProof(draft,"external_link","free")).toMatchObject({blockers:["payment_rail_unavailable"]});
+  expect(h.settings).toHaveBeenCalledTimes(1);
+ });
+ it("rejects a boost whose saved flags violate HitPay-only policy",async()=>{
+  snapshots.get(draft).boost=true;
+  expect(await readPublicationRailProof(draft,"power_up","one_time")).toMatchObject({blockers:["boost_rail_invalid"]});
+ });
+ it.each(["configuration_revision","publication_revision"])("refuses proof if %s changes during provider resolution",async(field)=>{
+  h.settings.mockImplementationOnce(async()=>{snapshots.get(draft)[field]=next;return {};});
+  await expect(readPublicationRailProof(draft,"physical","one_time")).rejects.toThrow("changed");
  });
 });

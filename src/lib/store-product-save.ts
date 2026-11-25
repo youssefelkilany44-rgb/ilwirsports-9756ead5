@@ -1,4 +1,4 @@
-export type ProductSaveMode = "draft" | "publish";
+export type ProductSaveMode = "draft" | "publish" | "stage_publish";
 
 type SaveProduct = (payload: unknown) => Promise<any>;
 type SaveDraft = (input: {
@@ -23,7 +23,7 @@ export async function saveProductWithContent(args: {
   const productId = saved?.id ?? args.fallbackProductId ?? null;
   if (!productId) throw new Error("Product save returned no id");
 
-  if (args.mode === "draft") {
+  if (args.mode === "draft" || args.mode === "stage_publish") {
     await args.saveDraft({
       data: {
         product_id: productId,

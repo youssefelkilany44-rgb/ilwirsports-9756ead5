@@ -29,12 +29,11 @@ const TOOL = "store_publish_product_with_confirmation";
 const FP = fingerprintConfirmState({ reasons: [], title: "Tee", price_cents: 100 });
 
 describe("T042 confirm tokens — bind preview, expire, refuse tamper", () => {
-  const OLD_ENV = process.env.SUPABASE_SERVICE_ROLE_KEY;
   beforeEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
   });
   afterEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = OLD_ENV;
+    vi.unstubAllEnvs();
   });
 
   it("round-trips a fresh token", () => {
@@ -136,8 +135,9 @@ describe("T042 new tools — staff guard, authority delegation, audit", () => {
     // behaviour in mcp-attach-digital-asset-authority-audit.test.ts. The tool must not add a second row.
     expect(tool("store-attach-digital-asset")).not.toContain("logAdminMutation");
     expect(tool("store-publish-product-with-confirmation")).toContain("publishProduct(");
-    // T160: the publish audit row (store.product_publish) is written by publishProduct in the product authority.
-    // Its behaviour is proven in 022-s-publish-idempotent.test.ts (real authority, audit rows asserted).
+    // Publication delegates to the authority's atomic SQL receipt. The adapter
+    // adds neither another audit row nor a separately consumed publication nonce.
+    // Real authority/receipt behavior is covered by the 022/038 suites.
     expect(tool("store-publish-product-with-confirmation")).not.toContain("logAdminMutation");
   });
 
@@ -162,34 +162,57 @@ describe("T042 new tools — staff guard, authority delegation, audit", () => {
 
 describe("T042 publish flow — two-step token, patch application, preview-first page", () => {
   const publish = tool("store-publish-product-with-confirmation");
+  // Ignore formatting while preserving exact calls, fields and separate token scopes.
+  const compactPublish = publish.replace(/\s+/g, "").replace(/,(?=[)\]}])/g, "");
 
-  it("previews without a token and refuses stale/expired tokens", () => {
+  it("delegates preview, confirmation and committed retry to the shared publication authority", () => {
     expect(publish).toContain("confirm_token");
     expect(publish).toContain("redeemConfirmTokens");
     expect(publish).toContain("confirm_token_expired");
     expect(publish).toContain("confirm_token_stale");
     expect(publish).toContain("pending_field_patches");
+    expect(compactPublish).toContain("previewProductPublication({productId:product_id},ctxLike)");
+    expect(compactPublish).toContain("publishProduct({productId:product_id,confirmToken:confirm_token},ctxLike)");
+    expect(compactPublish).toContain("committed_published:row.committed_published");
+    expect(compactPublish).toContain("read_back:row.read_back");
+    const normalFlowAt = compactPublish.indexOf("const{previewProductPublication");
+    expect(normalFlowAt).toBeGreaterThanOrEqual(0);
+    const normalFlow = compactPublish.slice(normalFlowAt);
+    expect(normalFlow).not.toContain("redeemConfirmTokens(");
+    expect(normalFlow).not.toContain('from("mcp_confirm_token_uses")');
   });
 
-  it("applies at most one explicit field patch, allow-listed, before re-checking readiness", () => {
+  it("applies at most one explicit allow-listed field patch under a distinct signed intent", () => {
     expect(publish).toContain("apply_draft_id");
     expect(publish).toContain("ALLOWED_PATCH_FIELDS");
     // T160 wording: the refusal is pinned by behaviour in mcp-publish-patch-allowlist.test.ts (code unknown_field).
     expect(publish).toContain("fields this action cannot change");
     expect(publish).toContain("This draft is not a field patch for this product.");
-    expect(publish).toContain("updateProductDraft(");
-    // Readiness re-runs inside publishProduct on post-patch state.
+    expect(publish).toContain("confirmMutation(");
+    expect(publish).toContain("apply_field_patch_only");
+    expect(publish).toContain('const FIELD_PATCH_TOOL = "store_apply_product_field_patch"');
+    expect(compactPublish).toContain("tool:FIELD_PATCH_TOOL");
+    expect(compactPublish).toContain("field_patch_applied:true,published:false");
+    // Publication requires a fresh preview of the resulting state.
     expect(publish).toContain("PUBLISH_NOT_READY");
   });
 
-  it("makes publish-product-page two-step without changing its copy semantics", () => {
+  it("binds page-content approval to its author and source, then verifies content and audit readback separately from activation", () => {
     const page = tool("publish-product-page");
     expect(page).toContain("confirm: z.boolean().default(false)");
-    expect(page).toContain("would_copy");
     expect(page).toContain("confirmation_required");
-    // The actual copy still deletes the seo draft and audits.
-    expect(page).toContain('from("product_seo_drafts").delete()');
-    expect(page).toContain('"product_published"');
+    expect(page).toContain("Only the author may publish this page section draft.");
+    expect(page).toMatch(/created_by\s*!==\s*guard\.userId/);
+    expect(page).toContain("source, reason:input.reason??null, product_id:input.product_id,diff_hash:");
+    expect(page).toContain("verifyConfirmToken({");
+    expect(page).toContain("actorId:guard.userId,tool:TOOL,target");
+    expect(page).toContain("previewMutation(mutation,authority)");
+    expect(page).toContain("confirmMutation({...mutation,diffHash:input.diff_hash},authority)");
+    expect(page).toContain("readback_mismatch");
+    expect(page).toContain("audit_receipt_unverified");
+    expect(page).toContain("activation_unchanged:true");
+    expect(page).toContain("activation remains store_publish_product_with_confirmation");
+    expect(page).not.toContain("publishProduct(");
   });
 
   it("non-staff callers are denied (unit-shaped guard contract)", () => {
@@ -206,7 +229,7 @@ describe("T042 publish flow — two-step token, patch application, preview-first
       const src = tool(name);
       const guardAt = src.indexOf("requireStaff(ctx, STORE_ROLES)");
       const workAt = Math.min(
-        ...["createProductDraft(", "updateProductDraft(", "previewMutation(", "confirmMutation(", "previewVariants(", "confirmVariants(", "setVariants(", "attachDigitalAsset(", "publishProduct(", "fetch("]
+        ...["createProductDraft(", "updateProductDraft(", "previewMutation(", "confirmMutation(", "previewVariants(", "confirmVariants(", "setVariants(", "attachDigitalAsset(", "previewProductPublication(", "publishProduct(", "fetch("]
           .map((m) => (src.indexOf(m) === -1 ? Infinity : src.indexOf(m))),
       );
       expect(guardAt, name).toBeGreaterThanOrEqual(0);

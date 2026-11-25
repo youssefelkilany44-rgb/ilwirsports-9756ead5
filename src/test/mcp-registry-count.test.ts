@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import {readMcpSourceManifestParity} from "./support/mcp-source-manifest-parity";
 
 /**
  * 005 capability matrix — registration + super_admin answers (code side).
  *
- *  - Registration is 103 tools (65 at 005; 015 T042 added five `store-*` tools and
- *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the eight underscore-prefixed helper
+ *  - Authored tool names, explicit registry entries and committed manifest names
+ *    must agree exactly. Underscore-prefixed helper
  *    modules (`_admin`, `_admin-audit`, `_admin-pulse`, `_mask`, `_prayer-context`, `_staff`,
  *    `_store-catalog-guard`, `_safe-store-error`) must NEVER be registered as
  *    tools. Pinned here so adding/removing a tool is a conscious, reviewed act.
@@ -16,10 +17,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
  *    super_admin) and are unaffected. The live `SELECT prosrc` + role census
  *    stay owner-gated; this file pins the code-side consequences.
  */
-// 021 G2 registers store_delete_product (T039): 107 -> 108. T043 adds store_create_digital_upload and T044 adds
-// C3-E adds the guarded season playoff-size tool; C3-E Task 2 adds the guarded lifecycle tool.
-describe("005/015/OmniCommerce: MCP registry source parity, helpers unregistered", () => {
-  it("all tool modules imported exactly once, none underscore-prefixed", () => {
+describe("005/015: MCP registry matches authored source and committed manifest", () => {
+  it("registers every authored tool exactly once without exposing helpers", () => {
+    const parity = readMcpSourceManifestParity();
+    expect(parity.errors, parity.errors.join("\n")).toEqual([]);
+    expect(parity.authoredNames).toEqual(parity.registeredNames);
+    expect(parity.registeredNames).toEqual(parity.manifestNames);
+    expect(parity.registeredNames).toContain("echo");
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
     const expected=readdirSync("src/lib/mcp/tools").filter(n=>n.endsWith(".ts")&&!n.startsWith("_")).map(n=>n.slice(0,-3)).sort();
@@ -35,7 +39,7 @@ describe("005/015/OmniCommerce: MCP registry source parity, helpers unregistered
     expect(registry).not.toContain("./tools/_import-status");
   });
 
-  it("the eight helper modules exist and stay out of the registry", () => {
+  it("the established helper modules exist and stay out of the registry", () => {
     const helpers = ["_admin", "_admin-audit", "_admin-pulse", "_mask", "_prayer-context", "_safe-store-error", "_staff", "_store-catalog-guard"];
     const onDisk = readdirSync("src/lib/mcp/tools");
     for (const h of helpers) {
@@ -60,9 +64,12 @@ describe("005 T032 code half: requireAdmin is admin-exact, requireStaff loops ro
 
   it("requireAdmin checks admin, then falls back to super_admin in code (T028, FR-011)", () => {
     const guard = readFileSync("src/lib/mcp/tools/_admin.ts", "utf8");
-    expect(guard).toContain('_role: "admin"');
-    // The MCP gate inherits super_admin itself, so it does not depend on the database superset.
-    expect(guard).toContain('_role: "super_admin"');
+    const compactGuard = guard.replace(/\s+/g, "");
+    // Both exact roles are tried by the deployed guard; neither is inferred from truthy data.
+    expect(compactGuard).toContain('for(constroleof["admin","super_admin"]asconst)');
+    expect(compactGuard).toContain('sb.rpc("has_role",{_user_id:userId,_role:role})');
+    expect(compactGuard).toContain('typeofdata!=="boolean"');
+    expect(compactGuard).toContain("if(data===true)");
     // requireStaff loops an explicit list INCLUDING super_admin.
     const staff = readFileSync("src/lib/mcp/tools/_staff.ts", "utf8");
     expect(staff).toContain('"super_admin"');

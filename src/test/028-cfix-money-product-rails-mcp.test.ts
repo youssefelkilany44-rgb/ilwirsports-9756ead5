@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   directUpdate: vi.fn(),
   productPrice: 1000,
   createDraft: vi.fn(async () => ({ id: "55555555-5555-4555-8555-555555555555", slug: "test-product" })),
+  publicationPreview: vi.fn(),
   publish: vi.fn(async () => ({})),
   setVariants: vi.fn(async () => ({})),
   redeem: vi.fn(async () => ({ ok: true })),
@@ -27,7 +28,6 @@ const h = vi.hoisted(() => ({
 vi.mock("@lovable.dev/mcp-js", () => ({ defineTool: (value: unknown) => value }));
 vi.mock("@/lib/mcp/tools/_confirm-token", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/mcp/tools/_confirm-token")>(),
-  fingerprintConfirmState: () => "fingerprint",
   redeemConfirmTokens: h.redeem,
 }));
 vi.mock("@/integrations/supabase/client.server",()=>({
@@ -39,7 +39,8 @@ vi.mock("@/lib/hitpay-runtime.server",()=>({
 }));
 vi.mock("@/lib/mcp/tools/store-create-product-from-json", () => ({ slugifyProductTitle: () => "test-product" }));
 vi.mock("@/lib/store/product-authority.server", () => ({
-  createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: h.setVariants,
+  createProductDraft: h.createDraft, previewProductPublication: h.publicationPreview,
+  publishProduct: h.publish, setVariants: h.setVariants,
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
   supabaseForUser: () => ({ rpc: h.roleRpc }),
@@ -70,7 +71,8 @@ type Tool = { handler(input: Record<string, unknown>, context: object): Promise<
 const actor = "11111111-1111-4111-8111-111111111111";
 const product = "55555555-5555-4555-8555-555555555555";
 const rails = { hitpay: true, whatsapp: false, duitnow: true };
-const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId });
+const PUBLICATION_TOKEN = "publication-specific-token-from-persisted-state";
+const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId, getToken: () => "test-user-token" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,7 +93,13 @@ beforeEach(() => {
   });
   h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
   h.setVariants.mockReset().mockResolvedValue({});
-  h.createDraft.mockImplementation(async()=>{h.railActive=false;return {id:product,slug:"test-product"};});
+  h.createDraft.mockReset().mockImplementation(async()=>{h.railActive=false;return {id:product,slug:"test-product"};});
+  h.publicationPreview.mockReset().mockImplementation(async()=>({
+    product_id:product,title:"Test product",publishable:true,reasons:[],
+    publication_revision:"d".repeat(32),configuration_revision:h.railConfigRevision,
+    effective_payment_rails:{...h.railSaved},payment_rail_diagnostics:[],
+    confirm_token:PUBLICATION_TOKEN,next_action:"Approve this exact publication before confirming.",
+  }));
 });
 
 afterEach(()=>vi.unstubAllEnvs());
@@ -179,21 +187,28 @@ describe("MCP product rail audit boundary", () => {
     expect(result.structuredContent.error.message).toContain(product);
     expect(result.structuredContent).not.toHaveProperty("payment_rails");
     expect(h.publish).not.toHaveBeenCalled();
+    expect(h.publicationPreview).not.toHaveBeenCalled();
   });
 
-  it("can publish only after the requested draft rails were atomically saved", async () => {
+  it("returns a separate publication preview only after draft rails were atomically saved", async () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
     }, staffContext());
     expect(result.isError).not.toBe(true);
-    expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails });
+    expect(result.structuredContent).toMatchObject({
+      product_id:product,payment_rails:rails,status:"draft",is_active:false,requires_publish_confirmation:true,
+      publication_preview:{product_id:product,confirm_token:PUBLICATION_TOKEN,effective_payment_rails:rails},
+    });
     expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails}));
     expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.publish).toHaveBeenCalledTimes(1);
+    expect(h.publish).not.toHaveBeenCalled();
+    expect(h.publicationPreview).toHaveBeenCalledTimes(1);
+    expect(h.publicationPreview).toHaveBeenCalledWith({productId:product},expect.objectContaining({userId:actor}));
     const writeIndex=h.railRpc.mock.calls.findIndex(c=>c[0]==="admin_confirm_product_payment_rails_v1");
     expect(writeIndex).toBeGreaterThanOrEqual(0);
-    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.publicationPreview.mock.invocationCallOrder[0]);
+    expect(h.railActive).toBe(false);
   });
 
   it("preserves the draft and refuses publication when variant save fails", async () => {
@@ -207,16 +222,83 @@ describe("MCP product rail audit boundary", () => {
     expect(result.structuredContent.error.message).toContain(product);
     expect(result.structuredContent.error.message).toMatch(/draft.*variant.*retry/i);
     expect(h.publish).not.toHaveBeenCalled();
+    expect(h.publicationPreview).not.toHaveBeenCalled();
   });
 
-  it("can publish after the requested variants were saved", async () => {
+  it("previews the persisted product only after requested variants are saved, without publishing", async () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       inventory_count: 3, payment_rails: rails, confirm_token: "token",
     }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(h.setVariants).toHaveBeenCalledTimes(1);
-    expect(h.publish).toHaveBeenCalledTimes(1);
-    expect(h.setVariants.mock.invocationCallOrder[0]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    expect(h.setVariants).toHaveBeenCalledWith(
+      {productId:product,variants:[{stock:3,price_cents:1000}]},expect.objectContaining({userId:actor}),
+    );
+    expect(h.publish).not.toHaveBeenCalled();
+    expect(h.publicationPreview).toHaveBeenCalledTimes(1);
+    expect(h.setVariants.mock.invocationCallOrder[0]).toBeLessThan(h.publicationPreview.mock.invocationCallOrder[0]);
+    expect(result.structuredContent).toMatchObject({status:"draft",is_active:false,requires_publish_confirmation:true});
+    expect(h.railActive).toBe(false);
+  });
+
+  it("keeps creation approval separate from the returned publication token",async()=>{
+    const input={title:"Test product",price_cents:1000,product_type:"physical",is_published:true,payment_rails:rails};
+    const plan=await (createTool as unknown as Tool).handler(input,staffContext());
+    expect(plan.isError).not.toBe(true);
+    expect(plan.structuredContent).toMatchObject({mode:"preview",publishes_product:false});
+    const creationToken=(plan.structuredContent as unknown as {confirm_token:string}).confirm_token;
+    expect(typeof creationToken).toBe("string");
+    expect(creationToken.length).toBeGreaterThan(0);
+    expect(h.redeem).not.toHaveBeenCalled();
+    expect(h.createDraft).not.toHaveBeenCalled();
+    expect(h.railRpc).not.toHaveBeenCalled();
+    expect(h.publicationPreview).not.toHaveBeenCalled();
+    expect(h.publish).not.toHaveBeenCalled();
+
+    const created=await (createTool as unknown as Tool).handler({...input,confirm_token:creationToken},staffContext());
+    expect(created.isError).not.toBe(true);
+    expect(h.redeem).toHaveBeenCalledWith(expect.anything(),{
+      actorId:actor,tool:"admin_create_advanced_product",
+      entries:[{token:creationToken,target:"test-product",fingerprint:expect.stringMatching(/^[a-f0-9]{64}$/)}],
+    });
+    expect(h.createDraft).toHaveBeenCalledTimes(1);
+    expect(created.structuredContent).toMatchObject({
+      status:"draft",is_active:false,requires_publish_confirmation:true,
+      publication_preview:{product_id:product,confirm_token:PUBLICATION_TOKEN},
+    });
+    expect(PUBLICATION_TOKEN).not.toBe(creationToken);
+    expect(h.publish).not.toHaveBeenCalled();
+  });
+
+  it("creates a plain draft without preparing or applying publication",async()=>{
+    const result=await (createTool as unknown as Tool).handler({
+      title:"Test product",price_cents:1000,product_type:"physical",is_published:false,
+      payment_rails:rails,confirm_token:"creation-token",
+    },staffContext());
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      product_id:product,status:"draft",is_active:false,requires_publish_confirmation:false,payment_rails:rails,
+    });
+    expect(result.structuredContent).not.toHaveProperty("publication_preview");
+    expect(h.createDraft).toHaveBeenCalledTimes(1);
+    expect(h.publicationPreview).not.toHaveBeenCalled();
+    expect(h.publish).not.toHaveBeenCalled();
+  });
+
+  it("keeps a saved draft recoverable when publication preview is unavailable",async()=>{
+    h.publicationPreview.mockRejectedValueOnce(new Error("Snapshot unavailable"));
+    const result=await (createTool as unknown as Tool).handler({
+      title:"Test product",price_cents:1000,product_type:"physical",is_published:true,
+      payment_rails:rails,confirm_token:"creation-token",
+    },staffContext());
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      product_id:product,status:"draft",is_active:false,requires_publish_confirmation:true,
+      publish_blocked_reason:expect.stringContaining("fresh publication preview"),
+    });
+    expect(result.structuredContent).not.toHaveProperty("publication_preview");
+    expect(h.createDraft).toHaveBeenCalledTimes(1);
+    expect(h.publish).not.toHaveBeenCalled();
   });
 });

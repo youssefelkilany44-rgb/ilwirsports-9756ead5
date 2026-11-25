@@ -5052,7 +5052,7 @@
       {
         "name": "store_publish_product_with_confirmation",
         "title": "Publish a product via the product authority (two-step)",
-        "description": "Staff only (admin/store_manager). First call returns a readiness preview plus a 15-minute confirm token — publish happens ONLY on a second call echoing that token, and only if readiness still passes on fresh state. Optionally applies one explicit field_patch draft at confirm time. Every call is audited. Never invents price, stock, images, or identifiers.",
+        "description": "Staff only (admin/store_manager). First call returns a readiness preview plus a 15-minute confirm token — publish happens ONLY on a second call echoing that token, and only if readiness still passes on fresh state. Supply apply_draft_id on both preview and confirmation to apply exactly one field patch without publishing; then preview the resulting product before publication. Every committed mutation is audited. Never invents price, stock, images, or identifiers.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -9949,7 +9949,7 @@
       {
         "name": "admin_create_advanced_product",
         "title": "Admin: create advanced product (preview & confirm)",
-        "description": "Staff only (admin/super_admin/store_manager). Two-step creation of an advanced store product (physical, digital, or free) with tier restriction, inventory, payment rails, and digital assets. First call returns a plan and a 15-minute confirm_token; second call executes and logs to store_audit_log.",
+        "description": "Staff only (admin/super_admin/store_manager). Two-step creation of a private product draft with tier restriction, inventory, payment preferences, and digital assets. First call returns a plan and a 15-minute confirm_token; second call creates the draft. is_published requests a separate publication preview of the persisted product; creation approval never activates it.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -10501,6 +10501,594 @@
         }
       },
       {
+        "name": "admin_get_free_product_reward",
+        "title": "Read free-product reward policy",
+        "description": "Admin only. Read saved policy, revision and approved cost evidence; null means no policy. No change or activation.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source_product_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "source_product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "policy": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "percent": {
+                      "type": "number",
+                      "enum": [
+                        5,
+                        10
+                      ]
+                    },
+                    "expiry_days": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "min_margin_bps": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "variant_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "unit_cost_cents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 999999999
+                          }
+                        },
+                        "required": [
+                          "variant_id",
+                          "unit_cost_cents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "cost_evidence": {
+                      "type": "string",
+                      "maxLength": 250
+                    },
+                    "source_product_id": {
+                      "$ref": "#/properties/policy/anyOf/0/properties/targets/items/properties/variant_id"
+                    },
+                    "revision": {
+                      "$ref": "#/properties/policy/anyOf/0/properties/targets/items/properties/variant_id"
+                    },
+                    "updated_by": {
+                      "$ref": "#/properties/policy/anyOf/0/properties/targets/items/properties/variant_id"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "percent",
+                    "expiry_days",
+                    "currency",
+                    "min_margin_bps",
+                    "targets",
+                    "cost_evidence",
+                    "source_product_id",
+                    "revision",
+                    "updated_by",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "admin_set_free_product_reward",
+        "title": "Preview and confirm free-product reward policy",
+        "description": "Admin only. Set 5% or 10% account-bound free-to-paid reward, expiry, explicit target variant costs and positive margin floor. Preview first; confirm exact policy, revision and token with explicit owner cost approval when enabling. Issued terms are retained; changed scope and stricter costs apply. Disabling suspends unredeemed grants. No global code changes or automatic activation.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source_product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "policy": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "percent": {
+                  "type": "number",
+                  "enum": [
+                    5,
+                    10
+                  ]
+                },
+                "expiry_days": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 90
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "min_margin_bps": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "$ref": "#/properties/source_product_id"
+                      },
+                      "unit_cost_cents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 999999999
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "unit_cost_cents"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "cost_evidence": {
+                  "type": "string",
+                  "maxLength": 250
+                }
+              },
+              "required": [
+                "enabled",
+                "percent",
+                "expiry_days",
+                "currency",
+                "min_margin_bps",
+                "targets",
+                "cost_evidence"
+              ],
+              "additionalProperties": false
+            },
+            "expected_revision": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/source_product_id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirm_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "approval": {
+              "type": "string",
+              "const": "APPROVE REWARD COSTS"
+            }
+          },
+          "required": [
+            "source_product_id",
+            "policy"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "current": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "percent": {
+                              "type": "number",
+                              "enum": [
+                                5,
+                                10
+                              ]
+                            },
+                            "expiry_days": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 90
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            },
+                            "min_margin_bps": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "variant_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "unit_cost_cents": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 999999999
+                                  }
+                                },
+                                "required": [
+                                  "variant_id",
+                                  "unit_cost_cents"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "cost_evidence": {
+                              "type": "string",
+                              "maxLength": 250
+                            },
+                            "source_product_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                            },
+                            "revision": {
+                              "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                            },
+                            "updated_by": {
+                              "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "percent",
+                            "expiry_days",
+                            "currency",
+                            "min_margin_bps",
+                            "targets",
+                            "cost_evidence",
+                            "source_product_id",
+                            "revision",
+                            "updated_by",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "proposed": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/enabled"
+                        },
+                        "percent": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/percent"
+                        },
+                        "expiry_days": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/expiry_days"
+                        },
+                        "currency": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/currency"
+                        },
+                        "min_margin_bps": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/min_margin_bps"
+                        },
+                        "targets": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets"
+                        },
+                        "cost_evidence": {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/cost_evidence"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "percent",
+                        "expiry_days",
+                        "currency",
+                        "min_margin_bps",
+                        "targets",
+                        "cost_evidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "expected_revision": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "warning": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "current",
+                    "proposed",
+                    "expected_revision",
+                    "confirm_token",
+                    "warning"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "audit_id": {
+                      "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0/properties/targets/items/properties/variant_id"
+                    },
+                    "policy": {
+                      "$ref": "#/properties/result/anyOf/0/properties/current/anyOf/0"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "read_back": {
+                      "type": "string",
+                      "enum": [
+                        "verified",
+                        "superseded",
+                        "unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "audit_id",
+                    "policy",
+                    "replayed",
+                    "read_back"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_add_order_note",
+        "title": "Preview and confirm an order note",
+        "description": "Staff only. Supply a UUID operation_id and the exact note text. Default internal; explicit false makes the note visible to the order owner. Preview then confirm identical text, visibility, operation ID and token after approval. Retry with the same operation ID; no email or notification is sent.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "operation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "is_internal": {
+              "type": "boolean",
+              "default": true
+            },
+            "confirm_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "order_id",
+            "operation_id",
+            "body"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "operation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "is_internal": {
+                      "type": "boolean"
+                    },
+                    "body_length": {
+                      "type": "integer"
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "warning": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "order_id",
+                    "operation_id",
+                    "is_internal",
+                    "body_length",
+                    "confirm_token",
+                    "warning"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "note_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "order_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "audit_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "is_internal": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "replayed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "note_id",
+                        "order_id",
+                        "audit_id",
+                        "is_internal",
+                        "created_at",
+                        "replayed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "receipt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "admin_set_store_duitnow_qr",
         "title": "Admin: set store DuitNow QR (preview & confirm)",
         "description": "Admin only. Two-step upload and verification of the official ILWIR Store DuitNow QR code. Fetches via SSRF guard, verifies EMVCo Malaysia DuitNow standard via verifyPaymentQrBytes, decodes merchant name, and updates hitpay_settings with history and audit logging upon confirmation.",
@@ -11022,7 +11610,7 @@
       {
         "name": "store_bulk_update_products",
         "title": "Store: bulk edit products",
-        "description": "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Call once to preview the plan and its plan_hash, then call again with confirm=true and that exact plan_hash. A product that changed in between is refused as stale_preview and nothing is written; a retry of a plan already applied reports already_applied. Never invent prices.",
+        "description": "Staff only. Edit prices/tags or unpublish up to 50 products with the existing plan_hash preview and confirmation. Publication is separate: set only active=true with up to 10 product IDs to obtain independently signed publication previews; approve them and call again with confirm=true and matching publication_commands. Each product has its own atomic receipt and readback; partial outcomes are explicit. Save field changes before requesting publication previews. Never invent prices or infer publication from a plan hash.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -11086,6 +11674,30 @@
               "type": "string",
               "minLength": 64,
               "maxLength": 64
+            },
+            "publication_commands": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "confirm_token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "confirm_token"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 10
             }
           },
           "required": [

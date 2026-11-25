@@ -10,8 +10,22 @@ const state = vi.hoisted(() => ({
   products: null as unknown,
   recentBlocked: null as unknown,
   rpcResult: { ok: true, product_id: "p1" } as unknown,
+  atomicAudits:[] as Array<Record<string,unknown>>,
+  readback:"verified" as "verified"|"superseded"|"unavailable",
+  published:vi.fn(),
 }));
 
+vi.mock("@/lib/store/product-rail-management.server",()=>({
+  readPublicationState:vi.fn(async(id:string)=>({product:{id,...state.products as object},proof:{
+    revision:"a".repeat(32),configuration_revision:"b".repeat(32),publication_revision:"c".repeat(32),
+    effective:{hitpay:true,whatsapp:false,duitnow:false},blockers:[],rails:[],
+  }})),
+  readPublicationSnapshot:vi.fn(async(id:string)=>{
+    if(state.readback==="unavailable")throw new Error("readback unavailable");
+    return {product:{id,...state.products as object},publication_revision:(state.readback==="verified"?"d":"e").repeat(32)};
+  }),
+}));
+vi.mock("@/lib/store/publish-effects.server",()=>({onProductPublished:state.published,onProductUnpublished:vi.fn()}));
 vi.mock("@/integrations/supabase/client.server", () => {
   const result = (table: string, op: string) => {
     if (table === "products") return { data: state.products, error: null };
@@ -38,6 +52,12 @@ vi.mock("@/integrations/supabase/client.server", () => {
   });
   const rpc = (fn: string, args: unknown) => {
     state.writes.push({ table: `rpc:${fn}`, op: "rpc", arg: args });
+    const receipt=state.rpcResult as Record<string,unknown>;
+    if(fn==="publish_product_atomic"&&receipt?.ok===true&&typeof receipt.audit_id==="string"){
+      state.products={...state.products as object,status:"published",is_active:true,catalog_visible:true};
+      state.atomicAudits.push({id:receipt.audit_id,actor:(args as Record<string,unknown>)._actor,
+        action:"store.product_publish",operation_key:(args as Record<string,unknown>)._operation_key});
+    }
     return Promise.resolve({ data: state.rpcResult, error: null });
   };
   return { supabaseAdmin: { from, rpc } };
@@ -56,6 +76,7 @@ const READY = {
   description: "A heavyweight training layer for disciplined warm-ups.",
   price_cents: 25980,
   product_kind: "physical",
+  billing_model:"one_time",inventory_policy:"finite",status:"scheduled",is_active:false,catalog_visible:false,
   product_images: [{ url: "https://cdn.example.com/a.jpg", alt: "Product front" }],
   product_variants: [{ size: "M", color: "Black", stock: 5, price_cents: 25980 }],
 };
@@ -72,21 +93,28 @@ beforeEach(() => {
   state.writes.length = 0;
   state.products = null;
   state.recentBlocked = null;
-  state.rpcResult = { ok: true, product_id: "p1" };
+  state.rpcResult = {ok:true,audit_id:"55555555-5555-4555-8555-555555555555",changed:true,
+    committed_changed:true,replayed:false,revision:"d".repeat(32)};
+  state.atomicAudits=[];state.readback="verified";state.published.mockReset().mockResolvedValue(undefined);
 });
 
 describe("T104 publishScheduledProduct", () => {
-  it("ready → publishes via publish_product_atomic(_product_id, NULL) and audits with actor NULL", async () => {
+  it("ready → publishes exact persisted state with a system operation key and atomic actor-NULL receipt", async () => {
     state.products = READY;
     const res = await publishScheduledProduct("p1");
     expect(res).toEqual({ ok: true, productId: "p1" });
     // Publish effects may call their own unrelated RPCs after the product transaction.
     const publicationCalls = rpcCalls().filter((w) => w.table === "rpc:publish_product_atomic");
     expect(publicationCalls).toHaveLength(1);
-    expect(publicationCalls[0]).toMatchObject({ table: "rpc:publish_product_atomic", arg: { _product_id: "p1", _actor: null } });
-    const audit = auditInserts("store.product_publish");
-    expect(audit).toHaveLength(1);
-    expect((audit[0].arg as { actor: unknown }).actor).toBeNull();
+    expect(publicationCalls[0]).toMatchObject({ table: "rpc:publish_product_atomic", arg: { _product_id: "p1", _actor: null,
+      _product_revision:"a".repeat(32),_configuration_revision:"b".repeat(32),_publication_revision:"c".repeat(32),
+      _effective:{hitpay:true,whatsapp:false,duitnow:false},_operation_key:expect.any(String),_confirmation:null} });
+    expect(Object.keys(publicationCalls[0].arg as object)).toHaveLength(8);
+    expect(state.atomicAudits).toHaveLength(1);
+    expect(state.atomicAudits[0].actor).toBeNull();
+    expect(auditInserts("store.product_publish")).toHaveLength(0);
+    expect(state.published).toHaveBeenCalledTimes(1);
+    expect(state.published).toHaveBeenCalledWith("p1",{userId:null});
   });
 
   it("ready QA fixture remains private with a blocked audit and no publish RPC", async () => {
@@ -125,6 +153,32 @@ describe("T104 publishScheduledProduct", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.audited).toBe(false);
     expect(auditInserts(SCHEDULED_PUBLISH_BLOCKED_ACTION)).toHaveLength(0);
+  });
+
+  it("requires a complete typed atomic receipt before reporting a scheduled publication",async()=>{
+    state.products=READY;state.rpcResult={ok:true};
+    await expect(publishScheduledProduct("p1")).rejects.toMatchObject({code:"publication_result_invalid"});
+    expect(state.atomicAudits).toHaveLength(0);
+    expect(auditInserts("store.product_publish")).toHaveLength(0);
+    expect(state.published).not.toHaveBeenCalled();
+  });
+
+  it.each(["superseded","unavailable"] as const)("reports committed publication with %s readback as unverified",async(readback)=>{
+    state.products=READY;state.readback=readback;
+    const warning=vi.spyOn(console,"warn").mockImplementation(()=>undefined);
+    try{
+      expect(await publishScheduledProduct("p1")).toEqual({ok:false,productId:"p1",audited:true,
+        reasons:["publication_readback_"+readback]});
+      expect(state.atomicAudits).toHaveLength(1);
+    }finally{warning.mockRestore();}
+  });
+
+  it.each([false,true])("does not repeat effects for an unchanged receipt (replayed=%s)",async(replayed)=>{
+    state.products=READY;
+    state.rpcResult={ok:true,audit_id:"55555555-5555-4555-8555-555555555555",changed:false,
+      committed_changed:replayed,replayed,revision:"d".repeat(32)};
+    expect(await publishScheduledProduct("p1")).toEqual({ok:true,productId:"p1"});
+    expect(state.published).not.toHaveBeenCalled();
   });
 
   it("a blocked run older than 24h writes again", async () => {

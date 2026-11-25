@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {readMcpSourceManifestParity} from "./support/mcp-source-manifest-parity";
 
 // Lovable reads the COMMITTED manifest at deployment time. Merely importing
 // a tool in src/lib/mcp/index.ts is not sufficient to expose it to clients.
@@ -16,8 +17,11 @@ const tools = manifest.mcp.tools;
 const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
 describe("ILWIR committed MCP manifest", () => {
-  it("includes all 157 preexisting tools plus all 3 new merchant/health tools", () => {
-    expect(tools.length).toBeGreaterThanOrEqual(160);
+  it("matches every authored and registered tool and retains merchant/health contracts", () => {
+    const parity = readMcpSourceManifestParity();
+    expect(parity.errors, parity.errors.join("\n")).toEqual([]);
+    expect(parity.authoredNames).toEqual(parity.registeredNames);
+    expect(parity.registeredNames).toEqual(parity.manifestNames);
     expect(byName.size).toBe(tools.length);
     for (const name of ["store_operations_health", "store_manage_kit_prices",
       "store_manage_shipping_policy"]) {

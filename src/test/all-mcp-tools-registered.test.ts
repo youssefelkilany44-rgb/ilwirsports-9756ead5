@@ -6,8 +6,8 @@
  * Registering an _-prefixed helper would introduce a bug / security hole.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {readMcpSourceManifestParity} from "./support/mcp-source-manifest-parity";
 
 const TOOLS_DIR = "src/lib/mcp/tools";
 const INDEX_PATH = "src/lib/mcp/index.ts";
@@ -32,11 +32,12 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
     // Failure to read index.ts would make vacuously passing tests; enforce anchors.
     expect(indexSrc).toContain("echoTool");
     expect(indexSrc).toContain("adminStaffRecoveryTool");
-    expect(registeredIdentifiers.length).toBeGreaterThan(50);
+    expect(registeredIdentifiers).toContain("echoTool");
+    expect(registeredIdentifiers).toContain("adminStaffRecoveryTool");
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // Anchors detect missing helpers without pinning the total.
+    // Anchor real internal helpers without freezing the number of helper modules.
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_admin-pulse.ts");
     expect(helperFiles).toContain("_confirm-token.ts");
@@ -44,8 +45,13 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147/T183 adds 6 review/article tools: 138.
-  it("registered tools equal the non-helper source modules, with no duplicates", () => {
+  it("authored modules, registered names and manifest names are the exact same set", () => {
+    const parity = readMcpSourceManifestParity();
+    // Orphans, duplicate names and equal-count substitutions are real failures.
+    expect(parity.errors, parity.errors.join("\n")).toEqual([]);
+    expect(parity.authoredNames).toEqual(parity.registeredNames);
+    expect(parity.registeredNames).toEqual(parity.manifestNames);
+    expect(toolFiles).toHaveLength(parity.registeredNames.length);
     expect(registeredIdentifiers).toHaveLength(toolFiles.length);
     expect(new Set(registeredIdentifiers).size).toBe(toolFiles.length);
   });

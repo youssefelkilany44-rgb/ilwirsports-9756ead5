@@ -6,10 +6,10 @@
  *     every named negative control returns its stable reason code.
  *  2. `src/lib/store/product-authority.server.ts` — the single write path.
  *     The service client is mocked (no network); we assert the staff gate runs
- *     BEFORE any write, publish/unpublish move the three visibility flags in
- *     exactly one UPDATE, and a not-ready product is refused.
+ *     BEFORE any write, publication passes exact state to one atomic RPC,
+ *     unpublish owns all three visibility flags, and blocked previews issue no approval.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -24,6 +24,19 @@ const state = vi.hoisted(() => ({
   results: {} as Record<string, { data?: unknown; error?: unknown; count?: number | null }>,
 }));
 
+vi.mock("@/lib/store/product-rail-management.server",()=>({
+  readPublicationState:vi.fn(async()=>{
+    const result=state.results["products:select"];
+    if(result?.error||!result?.data)throw new Error("publication snapshot unavailable");
+    return {product:structuredClone(result.data),proof:{revision:"a".repeat(32),configuration_revision:"b".repeat(32),
+      publication_revision:"c".repeat(32),effective:{hitpay:true,whatsapp:false,duitnow:false},blockers:[],rails:[]}};
+  }),
+  readPublicationSnapshot:vi.fn(async()=>({
+    publication_revision:"d".repeat(32),
+    product:{...(state.results["products:select"]?.data as object),is_active:true,status:"published",catalog_visible:true},
+  })),
+}));
+vi.mock("@/lib/store/publish-effects.server",()=>({onProductPublished:vi.fn(),onProductUnpublished:vi.fn()}));
 vi.mock("@/integrations/supabase/client.server", () => {
   const chain = (result: unknown): any => {
     const p: any = Promise.resolve(result);
@@ -71,11 +84,16 @@ function rpcWrites(fn: string) {
 const ctx = { supabase: {} as never, userId: "staff-uid" };
 
 beforeEach(() => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","015-authority-test-only-signing-key");
   state.writes.length = 0;
   for (const key of Object.keys(state.results)) delete state.results[key];
   state.results["user_roles:select"] = { data: [{ role: "admin" }], error: null };
   state.results["store_audit_log:insert"] = { data: null, error: null };
+  state.results["store_audit_log:select"] = { data: null, error: null };
+  state.results["rpc:publish_product_atomic"] = {data:{ok:true,audit_id:"55555555-5555-4555-8555-555555555555",
+    changed:true,committed_changed:true,replayed:false,revision:"d".repeat(32)},error:null};
 });
+afterEach(()=>vi.unstubAllEnvs());
 
 /* ── Readiness ─────────────────────────────────────────────────────────── */
 
@@ -242,13 +260,21 @@ describe("product authority — staff gate and visibility flags", () => {
       },
       error: null,
     };
-    const { publishProduct } = await import("@/lib/store/product-authority.server");
-
-    await publishProduct({ productId: "p1" }, ctx);
+    const { previewProductPublication, publishProduct } = await import("@/lib/store/product-authority.server");
+    const preview=await previewProductPublication({productId:"p1"},ctx);
+    expect(preview.publishable).toBe(true);
+    expect(state.writes).toHaveLength(0);
+    const result=await publishProduct({ productId: "p1",confirmToken:preview.confirm_token }, ctx);
 
     const calls = rpcWrites("publish_product_atomic");
     expect(calls).toHaveLength(1);
-    expect(calls[0].arg).toEqual({ _product_id: "p1", _actor: "staff-uid" });
+    expect(calls[0].arg).toEqual({ _product_id: "p1", _actor: "staff-uid", _product_revision:"a".repeat(32),
+      _configuration_revision:"b".repeat(32),_publication_revision:"c".repeat(32),_effective:{hitpay:true,whatsapp:false,duitnow:false},
+      _operation_key:expect.any(String),_confirmation:{nonce:preview.confirm_token!.split(".")[1],
+        tool:"store_publish_product_with_confirmation",fingerprint:preview.confirm_token!.split(".")[4],
+        expires_at:Number(preview.confirm_token!.split(".")[2])}});
+    expect(result).toMatchObject({published:true,committed_published:true,read_back:"verified",
+      audit_id:"55555555-5555-4555-8555-555555555555"});
     // The visibility flags are no longer written by a direct products update.
     // Spec 019 T204 publish effects DO update products afterwards (SEO fill into
     // metadata/faq/pillars, metadata.launched_at), so assert on the flags, not
@@ -265,7 +291,7 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(probe).toHaveLength(1);
   });
 
-  it("publishProduct refuses a not-ready product without writing", async () => {
+  it("refuses a not-ready publication preview and due-schedule without writing", async () => {
     state.results["products:select"] = {
       data: {
         id: "p1",
@@ -279,22 +305,24 @@ describe("product authority — staff gate and visibility flags", () => {
       },
       error: null,
     };
-    const { publishProduct } = await import("@/lib/store/product-authority.server");
-
-    await expect(publishProduct({ productId: "p1" }, ctx)).rejects.toMatchObject({
+    const { previewProductPublication, assertDuePublishReady } = await import("@/lib/store/product-authority.server");
+    const preview=await previewProductPublication({productId:"p1"},ctx);
+    expect(preview).toMatchObject({publishable:false,reasons:expect.arrayContaining(["no_variants"])});
+    expect(preview.confirm_token).toBeUndefined();
+    await expect(assertDuePublishReady("p1", ctx)).rejects.toMatchObject({
       code: "PUBLISH_NOT_READY",
       reasons: expect.arrayContaining(["no_variants"]),
     });
-    expect(productWrites()).toHaveLength(0);
+    expect(state.writes).toHaveLength(0);
   });
 
-  it("publishProduct and due-schedule reject ready QA fixtures before any write", async () => {
+  it("publication preview and due-schedule reject otherwise-ready QA fixtures before any write", async () => {
     state.results["products:select"] = {
       data: {
         id: "qa-p1",
         title: "[QA] Ready Test Item",
         slug: "qa-free-dua-card",
-        description: "Private checkout fixture",
+        description: "A private checkout fixture with complete verified catalog details.",
         price_cents: 25980,
         product_kind: "physical",
         product_images: [{ url: image.url, alt: image.alt }],
@@ -302,11 +330,10 @@ describe("product authority — staff gate and visibility flags", () => {
       },
       error: null,
     };
-    const { publishProduct, assertDuePublishReady } = await import("@/lib/store/product-authority.server");
-    await expect(publishProduct({ productId: "qa-p1" }, ctx)).rejects.toMatchObject({
-      code: "PUBLISH_NOT_READY",
-      reasons: ["qa_fixture_private"],
-    });
+    const { previewProductPublication, assertDuePublishReady } = await import("@/lib/store/product-authority.server");
+    const preview=await previewProductPublication({productId:"qa-p1"},ctx);
+    expect(preview).toMatchObject({publishable:false,reasons:["qa_fixture_private"]});
+    expect(preview.confirm_token).toBeUndefined();
     await expect(assertDuePublishReady("qa-p1", ctx)).rejects.toMatchObject({
       code: "PUBLISH_NOT_READY",
       reasons: ["qa_fixture_private"],
@@ -329,7 +356,7 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(productWrites()).toHaveLength(0);
   });
 
-  it("every mutation writes a store_audit_log row", async () => {
+  it("publication requires the atomic audit receipt and never adds a second audit row", async () => {
     state.results["products:select"] = {
       data: {
         id: "p1",
@@ -344,13 +371,12 @@ describe("product authority — staff gate and visibility flags", () => {
       error: null,
     };
     state.results["products:update"] = { data: { id: "p1" }, error: null };
-    const { publishProduct } = await import("@/lib/store/product-authority.server");
-
-    await publishProduct({ productId: "p1" }, ctx);
-
-    expect(
-      state.writes.some((w) => w.table === "store_audit_log" && w.op === "insert"),
-    ).toBe(true);
+    const { previewProductPublication,publishProduct } = await import("@/lib/store/product-authority.server");
+    const preview=await previewProductPublication({productId:"p1"},ctx);
+    const result=await publishProduct({ productId: "p1",confirmToken:preview.confirm_token }, ctx);
+    expect(result).toMatchObject({audit_id:"55555555-5555-4555-8555-555555555555",audit_failed:false});
+    expect(state.writes.filter(w=>w.table==="store_audit_log"&&w.op==="insert")).toHaveLength(0);
+    expect(rpcWrites("publish_product_atomic")).toHaveLength(1);
   });
 });
 
