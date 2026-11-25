@@ -29,6 +29,9 @@ vi.mock("@/components/admin/FreeProductJourneyPanel", () => ({
 vi.mock("@/components/admin/OmniWorkflowPanel", () => ({
   OmniWorkflowPanel: () => <div data-testid="preserved-workflow-panel" />,
 }));
+vi.mock("@/components/admin/StoreBackgroundJobsPanel", () => ({
+  StoreBackgroundJobsPanel: () => <div data-testid="preserved-paid-job-panel" />,
+}));
 
 import { Route } from "@/routes/admin.store.automation";
 const Page = Route.options.component as ComponentType;
@@ -136,6 +139,7 @@ describe("actual automation observation screen", () => {
     render(<Page />);
     expect(screen.getByTestId("preserved-workflow-panel")).toBeTruthy();
     expect(screen.getByTestId("preserved-journey-panel")).toBeTruthy();
+    expect(screen.getByTestId("preserved-paid-job-panel")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(query.refetch).toHaveBeenCalledTimes(1);
   });

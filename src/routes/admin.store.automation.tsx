@@ -1,3 +1,4 @@
+import { StoreBackgroundJobsPanel } from "@/components/admin/StoreBackgroundJobsPanel";
 import { FreeProductJourneyPanel } from "@/components/admin/FreeProductJourneyPanel";
 import { OmniWorkflowPanel } from "@/components/admin/OmniWorkflowPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -168,6 +169,7 @@ function AutomationPage() {
           </p>
         </StoreAdminSurfaceState>
       </div>
+      <StoreBackgroundJobsPanel />
       <OmniWorkflowPanel />
       <FreeProductJourneyPanel />
     </div>

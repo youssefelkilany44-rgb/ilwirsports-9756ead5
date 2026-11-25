@@ -1,0 +1,12 @@
+{
+  "checked": "2026-11-25T07:34:56.662Z",
+  "command": [
+    "git",
+    "diff",
+    "--cached",
+    "--check"
+  ],
+  "exit": 0,
+  "stdout": "",
+  "stderr": ""
+}

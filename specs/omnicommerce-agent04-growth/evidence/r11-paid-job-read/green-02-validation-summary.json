@@ -1,0 +1,181 @@
+{
+  "generated": "2026-11-25T07:32:32.633Z",
+  "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "label": "green-02",
+  "receipt": "green-02-receipt.json",
+  "receipt_sha256": "28dee1b00c9c4e48b01281cefc962417eb8e056b61adb3a83a92b4a8b623a1c8",
+  "lease_id": "7efcde75-3682-4fc0-a45a-317d39eaa8f5",
+  "started": "2026-11-25T07:31:46.555Z",
+  "finished": "2026-11-25T07:32:05.438Z",
+  "released": "2026-11-25T07:32:06.202Z",
+  "child_completion": {
+    "verified": true,
+    "processes": [],
+    "checked": "2026-11-25T07:32:06.202Z"
+  },
+  "tests": {
+    "total": 67,
+    "passed": 67,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0,
+    "file_count": 5,
+    "files": [
+      {
+        "file": "src/test/omnicommerce-paid-job-contract.test.ts",
+        "status": "passed",
+        "assertions": 26,
+        "duration_ms": 15.15087890625
+      },
+      {
+        "file": "src/test/omnicommerce-paid-job-mcp.test.ts",
+        "status": "passed",
+        "assertions": 8,
+        "duration_ms": 10.85595703125
+      },
+      {
+        "file": "src/test/omnicommerce-paid-job-reader.test.ts",
+        "status": "passed",
+        "assertions": 16,
+        "duration_ms": 17.708740234375
+      },
+      {
+        "file": "src/test/omnicommerce-paid-job-ui.test.tsx",
+        "status": "passed",
+        "assertions": 9,
+        "duration_ms": 508.235595703125
+      },
+      {
+        "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+        "status": "passed",
+        "assertions": 8,
+        "duration_ms": 102.64892578125
+      }
+    ]
+  },
+  "lint": {
+    "route": "src/routes/admin.store.automation.tsx",
+    "baseline_count": 3,
+    "candidate_count": 3,
+    "added": 0
+  },
+  "wiring": {
+    "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+    "result": [
+      {
+        "file": "src/routes/admin.store.automation.tsx",
+        "only_exact_additions": true,
+        "unchanged_base_sha256": "d016dac0b5bf967137fb51b9ef4d2f6f0471178fe38afc24e78a0d95cf240856"
+      },
+      {
+        "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+        "only_exact_additions": true,
+        "unchanged_base_sha256": "4546d2cd9d97ae4bdbcc011b2c115d401b25bfe8f532bdd5dff389783e8676e5"
+      }
+    ]
+  },
+  "source_hashes": {
+    "src/components/admin/StoreBackgroundJobsPanel.tsx": "ea5aedb0efd0d44bbbdfddbb4af7fd77521a582b271cdc0beae4dd5ed9146be7",
+    "src/lib/mcp/tools/store-get-background-jobs.ts": "63bcf21f68bd63b1f9420ee172287405c5ccebbedbaf74de4ea02e88340a2805",
+    "src/lib/store/background-jobs.server.ts": "3af67cd88269b197b717b1f568241a3a5735de2d01b8979da1659c434ba018f9",
+    "src/lib/store/background-jobs.ts": "80e4b1457c5e7087a8f710ee3ca6c9deb493964d320a1aafcb5c77cf9bc4c2e9",
+    "src/lib/store-background-jobs.functions.ts": "1a5acd41f685864d310443093f174ad68c5fb2635eb9a4ce46dfe3df5756ca72",
+    "src/test/fixtures/paid-job-read.ts": "12d644a7124378208f244499f9853dc0764e27ce33d6aeebc4436748899ed5ba",
+    "src/test/omnicommerce-paid-job-contract.test.ts": "c8b794a204bb8793774b68f31a7601303e9277a88145ef467ee6491240d0eb45",
+    "src/test/omnicommerce-paid-job-mcp.test.ts": "41e790499f93f768085387bec5d610e8c79b728f70c1992be2ece64ee7863ee9",
+    "src/test/omnicommerce-paid-job-reader.test.ts": "e7babb32f8e2f2c198960d4e0c5762a217da4796811096170310d02daf0e2a08",
+    "src/test/omnicommerce-paid-job-ui.test.tsx": "eb420690b58e27abeaab196f701cb5d4c641c04f029dbe0d98db013d7df477d8",
+    "src/routes/admin.store.automation.tsx": "1b680542b1cd58e9296d4c4ac48b6a4dea805ba4f6c49da8aa1ebb8166e29b43",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "b5c2c561b48d016ce6869aed9b96a2957a658610900072f054fd52875e884f66"
+  },
+  "logs": [
+    {
+      "receipt": "green-02-receipt.json",
+      "step": "format",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-format.log",
+      "retained": "run-output/green-02-format.txt.gz",
+      "raw_bytes": 935,
+      "raw_sha256": "71323ce94f6a6f5de881bfa527e2e2e9b155b1985d31d0442259aa0e3f944d44",
+      "stored_sha256": "a77c79564f3d7e6faa3d56166790a0d61a43a3c9c1408d3c9c7561ba91148251"
+    },
+    {
+      "receipt": "green-02-receipt.json",
+      "step": "lint",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-lint.log",
+      "retained": "run-output/green-02-lint.txt.gz",
+      "raw_bytes": 0,
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "receipt": "green-02-receipt.json",
+      "step": "baseline-lint",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-baseline-lint.log",
+      "retained": "run-output/green-02-baseline-lint.txt.gz",
+      "raw_bytes": 52,
+      "raw_sha256": "e48b2397e68f1331f10b4f3e86c30deeb40a02d85e65f5573295a3cdd01a4c83",
+      "stored_sha256": "5dfe32fc9605cdf367a741ead9741fea0c0f69304616d5de5588f17d3fd92063"
+    },
+    {
+      "receipt": "green-02-receipt.json",
+      "step": "format-check",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-format-check.log",
+      "retained": "run-output/green-02-format-check.txt.gz",
+      "raw_bytes": 941,
+      "raw_sha256": "f4f67e65d3653ca67f66bf128885978b0259e1aaf2936cfd6c300a27a77534f5",
+      "stored_sha256": "889bbf7d9781034e66db00d0b8d42bc3676f7a81753d97172b731b46b93e2a71"
+    },
+    {
+      "receipt": "green-02-receipt.json",
+      "step": "focused",
+      "exit": 0,
+      "source": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-focused.log",
+      "retained": "run-output/green-02-focused.txt.gz",
+      "raw_bytes": 1781,
+      "raw_sha256": "cda2c1340bfaac8edd1a572628c1a769b8948ea6d06268d51cee9630b91e5953",
+      "stored_sha256": "4429c34968dc79cfff3153238aeadeb112644f76ba78f97e2b099684fd0937d6"
+    }
+  ],
+  "runners": [
+    {
+      "file": "runners/R11-paid-job-read-check.cjs",
+      "sha256": "a4a3114c8787ac6874ba66f093c8a406647550a538ca2765bab45b260f14d459"
+    },
+    {
+      "file": "runners/R11-paid-job-read-source-check.cjs",
+      "sha256": "8efa09f872296eeb06d8e5fd7ba79eef3cdad3fa4389d4c7e5aca5baedc386bd"
+    },
+    {
+      "file": "runners/R11-paid-job-read-finalize-evidence.cjs",
+      "sha256": "3f3b4eede93b1f3aa0eb944b887c081b36c7c06a728fe23ea0cd2f4c1231059c"
+    }
+  ],
+  "handoffs": [
+    {
+      "file": "R11-AGENT04-PAID-JOB-REGISTRY-HANDOFF.md",
+      "sha256": "2c3e942f3ff702c38d39ad8eaef6c1bbe9cd60d3e513a0377c9f0a5e93eaee93"
+    },
+    {
+      "file": "R11-AGENT04-D20-OBSERVATION-CONTRACT-HANDOFF.md",
+      "sha256": "8c347b988284d3605f06c56c4a6da87ef1b38c2db69e2188724e4f7bb6c3efc3"
+    }
+  ],
+  "preflight_refusal": {
+    "file": "green-01-preflight-refusal.json",
+    "sha256": "a227e5162a6fe27dda55a1b7269c62f648c6ec1cedda74512c490c424039c6cd",
+    "tests": 0,
+    "lease_acquired": false
+  },
+  "not_done": [
+    "exact committed-pin independent review",
+    "Agent01 central registration/policy and native MCP acceptance",
+    "parent integrated TypeScript/full guard",
+    "Agent05 representative native query-plan/timing acceptance",
+    "Agent05 release and signed-in deployed acceptance"
+  ],
+  "production_mutations": false
+}

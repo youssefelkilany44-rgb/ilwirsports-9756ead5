@@ -1,0 +1,221 @@
+{
+  "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "route": "src/routes/admin.store.automation.tsx",
+  "baseline_count": 3,
+  "candidate_count": 3,
+  "added": [],
+  "baseline": [
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 146,
+      "column": 54,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 146,
+      "endColumn": 57,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              6765,
+              6768
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              6765,
+              6768
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    },
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 147,
+      "column": 58,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 147,
+      "endColumn": 61,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              6827,
+              6830
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              6827,
+              6830
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    },
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 162,
+      "column": 49,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 162,
+      "endColumn": 52,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              7360,
+              7363
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              7360,
+              7363
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    }
+  ],
+  "candidate": [
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 147,
+      "column": 54,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 147,
+      "endColumn": 57,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              6853,
+              6856
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              6853,
+              6856
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    },
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 148,
+      "column": 58,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 148,
+      "endColumn": 61,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              6915,
+              6918
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              6915,
+              6918
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    },
+    {
+      "ruleId": "@typescript-eslint/no-explicit-any",
+      "severity": 2,
+      "message": "Unexpected any. Specify a different type.",
+      "line": 163,
+      "column": 49,
+      "nodeType": "TSAnyKeyword",
+      "messageId": "unexpectedAny",
+      "endLine": 163,
+      "endColumn": 52,
+      "suggestions": [
+        {
+          "messageId": "suggestUnknown",
+          "fix": {
+            "range": [
+              7448,
+              7451
+            ],
+            "text": "unknown"
+          },
+          "desc": "Use `unknown` instead, this will force you to explicitly, and safely assert the type is correct."
+        },
+        {
+          "messageId": "suggestNever",
+          "fix": {
+            "range": [
+              7448,
+              7451
+            ],
+            "text": "never"
+          },
+          "desc": "Use `never` instead, this is useful when instantiating generic type parameters that you don't need to know the type of."
+        }
+      ]
+    }
+  ]
+}

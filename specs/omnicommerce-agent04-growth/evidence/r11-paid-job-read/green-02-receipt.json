@@ -1,0 +1,136 @@
+{
+  "lease_id": "7efcde75-3682-4fc0-a45a-317d39eaa8f5",
+  "owner": "Agent04/observation_resume",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-paid-job-read-r11",
+  "sha": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "wrapper_pid": 37248,
+  "state": "FOCUSED_FINISHED",
+  "mode": "green",
+  "label": "green-02",
+  "started": "2026-11-25T07:31:46.555Z",
+  "expires": "2026-11-25T07:41:46.555Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-source-check.cjs",
+        "format"
+      ],
+      "pid": 30816,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-format.log",
+      "finished": "2026-11-25T07:31:47.238Z"
+    },
+    {
+      "label": "lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/eslint/bin/eslint.js",
+        "src/components/admin/StoreBackgroundJobsPanel.tsx",
+        "src/lib/mcp/tools/store-get-background-jobs.ts",
+        "src/lib/store/background-jobs.server.ts",
+        "src/lib/store/background-jobs.ts",
+        "src/lib/store-background-jobs.functions.ts",
+        "src/test/fixtures/paid-job-read.ts",
+        "src/test/omnicommerce-paid-job-contract.test.ts",
+        "src/test/omnicommerce-paid-job-mcp.test.ts",
+        "src/test/omnicommerce-paid-job-reader.test.ts",
+        "src/test/omnicommerce-paid-job-ui.test.tsx",
+        "src/test/omnicommerce-webhook-observation-ui.test.tsx"
+      ],
+      "pid": 37928,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-lint.log",
+      "finished": "2026-11-25T07:31:49.612Z"
+    },
+    {
+      "label": "baseline-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-source-check.cjs",
+        "lint",
+        "green-02"
+      ],
+      "pid": 36992,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-baseline-lint.log",
+      "finished": "2026-11-25T07:31:51.869Z"
+    },
+    {
+      "label": "format-check",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-source-check.cjs",
+        "format-check"
+      ],
+      "pid": 37380,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-format-check.log",
+      "finished": "2026-11-25T07:31:52.445Z"
+    },
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "src/test/omnicommerce-paid-job-contract.test.ts",
+        "src/test/omnicommerce-paid-job-mcp.test.ts",
+        "src/test/omnicommerce-paid-job-reader.test.ts",
+        "src/test/omnicommerce-paid-job-ui.test.tsx",
+        "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-paid-job-read-r11\\specs\\omnicommerce-agent04-growth\\evidence\\r11-paid-job-read\\green-02-tests.json"
+      ],
+      "pid": 31616,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-focused.log",
+      "finished": "2026-11-25T07:32:05.437Z"
+    }
+  ],
+  "command": "512MB sequential focused source checks and single-worker Vitest; no full TypeScript/build",
+  "source_hashes_before": {
+    "src/components/admin/StoreBackgroundJobsPanel.tsx": "fc89a9de9d6bdc08d045c04547e4898d216d33c5833b89a0bae8600dd0b8813e",
+    "src/lib/mcp/tools/store-get-background-jobs.ts": "4ab919e493ce567b7792b6cd008cab4756eae05d84f0d69f28e8ab1d0c7ce51e",
+    "src/lib/store/background-jobs.server.ts": "9e9f017a6e5ec0f31efc076fef5fca5f16f6c1befc02fa392773ab6cffe41a45",
+    "src/lib/store/background-jobs.ts": "8af1a09e20f691d12ed23ace54077a45e7d21737003837958ec00ed71467d949",
+    "src/lib/store-background-jobs.functions.ts": "1a5acd41f685864d310443093f174ad68c5fb2635eb9a4ce46dfe3df5756ca72",
+    "src/test/fixtures/paid-job-read.ts": "fd91a1c0daee2ec40f69358624b47d9f917cd3d84198abd486b1dceda2e3b129",
+    "src/test/omnicommerce-paid-job-contract.test.ts": "c4132f9b177f2503b27be33072503f1d765eb71ce0abff37129f6a756e63991d",
+    "src/test/omnicommerce-paid-job-mcp.test.ts": "a7627afb206845a51fcd54a32c03596a25f2a4c9a4105e18ef320116ff1d65e7",
+    "src/test/omnicommerce-paid-job-reader.test.ts": "6b5c5a5b263a027fc737b87adb4f9f08f91f1f17f107ef89051ff2cca8171bc1",
+    "src/test/omnicommerce-paid-job-ui.test.tsx": "fe526c0d19ed5647f55b3b9ed048115d4e25482981d764eff114d9f528533a8d",
+    "src/routes/admin.store.automation.tsx": "1b680542b1cd58e9296d4c4ac48b6a4dea805ba4f6c49da8aa1ebb8166e29b43",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "b5c2c561b48d016ce6869aed9b96a2957a658610900072f054fd52875e884f66"
+  },
+  "pid": 31616,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-paid-job-read-green-02-1795591906555-focused.log",
+  "active_step": "focused",
+  "exit_code": 0,
+  "finished": "2026-11-25T07:32:05.438Z",
+  "source_hashes": {
+    "src/components/admin/StoreBackgroundJobsPanel.tsx": "ea5aedb0efd0d44bbbdfddbb4af7fd77521a582b271cdc0beae4dd5ed9146be7",
+    "src/lib/mcp/tools/store-get-background-jobs.ts": "63bcf21f68bd63b1f9420ee172287405c5ccebbedbaf74de4ea02e88340a2805",
+    "src/lib/store/background-jobs.server.ts": "3af67cd88269b197b717b1f568241a3a5735de2d01b8979da1659c434ba018f9",
+    "src/lib/store/background-jobs.ts": "80e4b1457c5e7087a8f710ee3ca6c9deb493964d320a1aafcb5c77cf9bc4c2e9",
+    "src/lib/store-background-jobs.functions.ts": "1a5acd41f685864d310443093f174ad68c5fb2635eb9a4ce46dfe3df5756ca72",
+    "src/test/fixtures/paid-job-read.ts": "12d644a7124378208f244499f9853dc0764e27ce33d6aeebc4436748899ed5ba",
+    "src/test/omnicommerce-paid-job-contract.test.ts": "c8b794a204bb8793774b68f31a7601303e9277a88145ef467ee6491240d0eb45",
+    "src/test/omnicommerce-paid-job-mcp.test.ts": "41e790499f93f768085387bec5d610e8c79b728f70c1992be2ece64ee7863ee9",
+    "src/test/omnicommerce-paid-job-reader.test.ts": "e7babb32f8e2f2c198960d4e0c5762a217da4796811096170310d02daf0e2a08",
+    "src/test/omnicommerce-paid-job-ui.test.tsx": "eb420690b58e27abeaab196f701cb5d4c641c04f029dbe0d98db013d7df477d8",
+    "src/routes/admin.store.automation.tsx": "1b680542b1cd58e9296d4c4ac48b6a4dea805ba4f6c49da8aa1ebb8166e29b43",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "b5c2c561b48d016ce6869aed9b96a2957a658610900072f054fd52875e884f66"
+  },
+  "child_completion": {
+    "verified": true,
+    "processes": [],
+    "checked": "2026-11-25T07:32:06.202Z"
+  },
+  "released": "2026-11-25T07:32:06.202Z"
+}

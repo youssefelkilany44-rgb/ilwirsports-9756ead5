@@ -1,0 +1,15 @@
+{
+  "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "result": [
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "only_exact_additions": true,
+      "unchanged_base_sha256": "d016dac0b5bf967137fb51b9ef4d2f6f0471178fe38afc24e78a0d95cf240856"
+    },
+    {
+      "file": "src/test/omnicommerce-webhook-observation-ui.test.tsx",
+      "only_exact_additions": true,
+      "unchanged_base_sha256": "4546d2cd9d97ae4bdbcc011b2c115d401b25bfe8f532bdd5dff389783e8676e5"
+    }
+  ]
+}

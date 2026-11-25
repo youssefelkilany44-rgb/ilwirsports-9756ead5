@@ -1,0 +1,20 @@
+{
+  "checked": "2026-11-25T07:34:56.421Z",
+  "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "branch": "feat/omnicommerce-04-paid-job-read-r11",
+  "status": " M HANDOFF.md\n M src/routes/admin.store.automation.tsx\n M src/test/omnicommerce-webhook-observation-ui.test.tsx\n?? specs/omnicommerce-agent04-growth/evidence/r11-paid-job-read/\n?? specs/omnicommerce-agent04-growth/r11-paid-job-read-evidence.md\n?? src/components/admin/StoreBackgroundJobsPanel.tsx\n?? src/lib/mcp/tools/store-get-background-jobs.ts\n?? src/lib/store-background-jobs.functions.ts\n?? src/lib/store/background-jobs.server.ts\n?? src/lib/store/background-jobs.ts\n?? src/test/fixtures/paid-job-read.ts\n?? src/test/omnicommerce-paid-job-contract.test.ts\n?? src/test/omnicommerce-paid-job-mcp.test.ts\n?? src/test/omnicommerce-paid-job-reader.test.ts\n?? src/test/omnicommerce-paid-job-ui.test.tsx\n",
+  "source_hashes": {
+    "src/components/admin/StoreBackgroundJobsPanel.tsx": "ea5aedb0efd0d44bbbdfddbb4af7fd77521a582b271cdc0beae4dd5ed9146be7",
+    "src/lib/mcp/tools/store-get-background-jobs.ts": "63bcf21f68bd63b1f9420ee172287405c5ccebbedbaf74de4ea02e88340a2805",
+    "src/lib/store/background-jobs.server.ts": "3af67cd88269b197b717b1f568241a3a5735de2d01b8979da1659c434ba018f9",
+    "src/lib/store/background-jobs.ts": "80e4b1457c5e7087a8f710ee3ca6c9deb493964d320a1aafcb5c77cf9bc4c2e9",
+    "src/lib/store-background-jobs.functions.ts": "1a5acd41f685864d310443093f174ad68c5fb2635eb9a4ce46dfe3df5756ca72",
+    "src/test/fixtures/paid-job-read.ts": "12d644a7124378208f244499f9853dc0764e27ce33d6aeebc4436748899ed5ba",
+    "src/test/omnicommerce-paid-job-contract.test.ts": "c8b794a204bb8793774b68f31a7601303e9277a88145ef467ee6491240d0eb45",
+    "src/test/omnicommerce-paid-job-mcp.test.ts": "41e790499f93f768085387bec5d610e8c79b728f70c1992be2ece64ee7863ee9",
+    "src/test/omnicommerce-paid-job-reader.test.ts": "e7babb32f8e2f2c198960d4e0c5762a217da4796811096170310d02daf0e2a08",
+    "src/test/omnicommerce-paid-job-ui.test.tsx": "eb420690b58e27abeaab196f701cb5d4c641c04f029dbe0d98db013d7df477d8",
+    "src/routes/admin.store.automation.tsx": "1b680542b1cd58e9296d4c4ac48b6a4dea805ba4f6c49da8aa1ebb8166e29b43",
+    "src/test/omnicommerce-webhook-observation-ui.test.tsx": "b5c2c561b48d016ce6869aed9b96a2957a658610900072f054fd52875e884f66"
+  }
+}

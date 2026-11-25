@@ -1,0 +1,32 @@
+{
+  "recorded": "2026-11-25T07:25:10.805Z",
+  "label": "green-01",
+  "state": "PREFLIGHT_REFUSED",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-paid-job-read-r11",
+  "base": "4f6f1c35c34877d35c3504ab2d420a9116b865af",
+  "desktop_pid": 5872,
+  "terminal_tool_result": true,
+  "reported_exit_code": null,
+  "uncaught_node_error": "Foreign validation process active",
+  "lease_acquired": false,
+  "steps_started": 0,
+  "tests_started": 0,
+  "source_formatting_started": false,
+  "foreign_processes": [
+    {
+      "pid": 35944,
+      "parent": 37756,
+      "created_epoch_ms": 1795591453487,
+      "created_utc": "2026-11-25T07:24:13.487Z",
+      "command": "D:\\node\\node.exe node_modules/vitest/vitest.mjs run --project unit --maxWorkers=1 --minWorkers=1 src/test/038-inventory-set.test.ts src/test/038-inventory-set-mcp.test.ts src/test/038-inventory-set-mcp-transport.test.ts src/test/omnicommerce-inventory-adjustment.test.ts src/test/omnicommerce-inventory-levels.test.ts src/test/omni-mcp-scoped-transport.test.ts src/test/omni-mcp-registry.test.ts src/test/omni-mcp-domain-validation.test.ts src/test/all-mcp-tools-registered.test.ts src/test/038-mcp-source-manifest-parity.test.ts src/test/mcp-registry-count.test.ts src/test/mcp-boundary-audit.test.ts"
+    },
+    {
+      "pid": 5924,
+      "parent": 35944,
+      "created_epoch_ms": 1795591457333,
+      "created_utc": "2026-11-25T07:24:17.333Z",
+      "command": "D:\\node\\node.exe --conditions node --conditions development D:\\app\\ilwir-omnicommerce-agent05\\node_modules\\tinypool\\dist\\entry\\process.js"
+    }
+  ],
+  "recovery": "Inspect actual foreign lease/census and terminal owner release, then use unique green-02; never replay green-01 or delete foreign lease."
+}
