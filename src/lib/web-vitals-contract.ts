@@ -2,6 +2,10 @@ import { z } from "zod";
 import { isLocaleSegment } from "@/lib/locales";
 import { isWorshipContext, isAdForbiddenRoute } from "@/lib/worship-privacy";
 
+// Explicit cohort matches the current short UI prefixes used by worship privacy.
+// Keep this small policy independent of the full translation store.
+const UI_LANGUAGE_PREFIXES = new Set(["en", "ms", "ar", "id", "tr", "ur", "fr"]);
+
 export const webVitalNames = ["LCP", "INP", "CLS"] as const;
 export const webVitalNavigationTypes = [
   "navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore",
@@ -25,7 +29,7 @@ export function eligibleWebVitalsPath(pathname: string): boolean {
   if (!pathname.startsWith("/") || /[?#%\\\\]/.test(pathname) || pathname.includes("//")) return false;
   if (isWorshipContext(pathname) || isAdForbiddenRoute(pathname)) return false;
   const parts = pathname.split("/").filter(Boolean);
-  if (parts[0] && isLocaleSegment(parts[0])) parts.shift();
+  if (parts[0] && (UI_LANGUAGE_PREFIXES.has(parts[0].toLowerCase()) || isLocaleSegment(parts[0]))) parts.shift();
   const path = "/" + parts.join("/");
   if (["/", "/store", "/blog", "/clubs", "/sessions", "/play"].includes(path)) return true;
   return /^\/(product|blog|collections|pages|authors)\/[a-z0-9][a-z0-9-]{0,119}$/.test(path);

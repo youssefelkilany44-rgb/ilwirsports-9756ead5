@@ -38,12 +38,16 @@ describe("numeric public Web Vitals contract", () => {
     expect(webVitalEventSchema.safeParse({ ...valid, unit: "score" }).success).toBe(false);
   });
   it.each(["/", "/store", "/product/real-kit", "/blog/real-guide", "/collections/training",
-    "/pages/shipping", "/authors/yusuf-hatem", "/clubs", "/sessions", "/play", "/ar/store"])(
+    "/pages/shipping", "/authors/yusuf-hatem", "/clubs", "/sessions", "/play",
+    "/en/store", "/ms/store", "/ar/store", "/id/store", "/tr/store", "/ur/store", "/fr/store",
+    "/AR/store", "/en-MY/store", "/ar-SA/blog/real-guide"])(
     "admits the explicit public route %s", (path) => expect(eligibleWebVitalsPath(path)).toBe(true),
   );
   it.each(["/deen", "/ar/deen/quran", "/settings/barakah", "/profile", "/chats", "/dm/private",
     "/sessions/123/chat", "/clubs/123/chat", "/admin", "/orders", "/library", "/checkout",
-    "/cart", "/auth", "/unknown", "/store?token=private", "/store#private", "/pages/%2e%2e",
+    "/cart", "/auth", "/unknown", "/xx/store", "/zz-ZZ/store", "/AR/deen/quran",
+    "/ar-SA/settings/barakah", "/fr/admin", "/en-MY/checkout", "/ar/product/kit?ilwir_template_preview=1",
+    "/store?token=private", "/store#private", "/pages/%2e%2e",
     "//store", "/pages/../private", "/store\\private"])(
     "excludes private, worship or ambiguous route %s", (path) => expect(eligibleWebVitalsPath(path)).toBe(false),
   );
