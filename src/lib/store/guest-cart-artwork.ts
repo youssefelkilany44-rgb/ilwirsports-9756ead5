@@ -90,9 +90,13 @@ export function projectGuestCartArtwork(
     );
     const candidates = [
       ...new Set(
-        [media.cart, media.variant, media.primary, media.poster].filter(
-          (url): url is string => !!url,
-        ),
+        [
+          media.cart,
+          media.variant,
+          media.primary,
+          product.product_kind === "digital_download" ? media.digitalCover : null,
+          media.poster,
+        ].filter((url): url is string => !!url),
       ),
     ];
     result.set(variantId, {

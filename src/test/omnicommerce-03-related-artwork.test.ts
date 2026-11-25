@@ -24,6 +24,7 @@ function client(fail = false) {
   });
   const datasets: Record<string, Row[]> = {
     store_public_products: [
+      product(0, { collection_id: uid(30) }),
       product(1, { collection_id: uid(30) }),
       product(2, { collection_id: uid(30), club_id: uid(40) }),
       product(3, { club_id: uid(40) }),
@@ -112,6 +113,15 @@ describe("related public product artwork", () => {
     const { db, calls } = client();
     const related = await readRelatedProducts(db, source);
     expect(related.map((row) => row.id)).toEqual([uid(1), uid(2), uid(3), uid(4)]);
+    expect(
+      calls
+        .filter((call) => call.table === "store_public_products")
+        .every((call) =>
+          call.filters.some(
+            ([op, column, value]) => op === "neq" && column === "id" && value === source.id,
+          ),
+        ),
+    ).toBe(true);
     const product = related[1];
     expect(product.price_cents).toBe(2000);
     expect(product.product_variants).toEqual([

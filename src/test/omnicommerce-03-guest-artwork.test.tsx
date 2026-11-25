@@ -111,6 +111,39 @@ describe("guest cart public artwork projection", () => {
     expect(rows[0].image).toBe("/store/primary.jpg");
     expect(rows[0].fallbackImage).toBeNull();
   });
+  it("uses an explicit public primary slot when no gallery or cart artwork exists", () => {
+    const rows = projectGuestCartArtwork(
+      [v],
+      [variant],
+      [product],
+      [],
+      new Map([[p, [slot("primary", "/store/primary-only.jpg")]]]),
+    );
+    expect(rows[0].image).toBe("/store/primary-only.jpg");
+    expect(rows[0].fallbackImage).toBeNull();
+  });
+
+  it("uses a digital cover as a final safe fallback only for a digital product", () => {
+    const slots = new Map([[p, [slot("digital_cover", "/store/digital-cover.jpg")]]]);
+    const rows = projectGuestCartArtwork(
+      [v],
+      [variant],
+      [{ ...product, product_kind: "digital_download" }],
+      [],
+      slots,
+    );
+    expect(rows[0].image).toBe("/store/digital-cover.jpg");
+    expect(
+      projectGuestCartArtwork(
+        [v],
+        [variant],
+        [{ ...product, product_kind: "physical" }],
+        [],
+        slots,
+      )[0].image,
+    ).toBeNull();
+  });
+
   it("bounds the request to twenty UUIDs and refuses tokens, prices and quantity", () => {
     expect(() => GuestCartArtworkRequestSchema.parse({ variantIds: Array(21).fill(v) })).toThrow();
     for (const field of ["guest_token", "cart_token", "quantity", "price_cents"])

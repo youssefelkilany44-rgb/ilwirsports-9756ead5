@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { withDeadline } from "@/lib/ssr-deadline";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // PUBLIC: guests must be able to browse the store without signing in
@@ -79,6 +80,17 @@ export const getProduct = createServerFn({ method: "GET" })
     );
     const row = rows[0] ?? null;
     if (!row) throw new Error("Product not found");
+    // Start optional recommendations once the public identity is known. Their
+    // own budget includes import/query time and never extends the native PDP
+    // wait by more than 750ms, even when a recommendation read never settles.
+    const relatedPromise = withDeadline(
+      import("@/lib/store/related-products.server").then(({ readRelatedProducts }) =>
+        readRelatedProducts(publicClient, row),
+      ),
+      750,
+      [],
+      "store-product-related",
+    ).catch(() => []);
     const [hydrated] = await hydratePublicProductChildren(publicClient, [row as any]);
     const product: any = hydrated;
     // The club badge is a nested read on a separately-public table; it is
@@ -123,12 +135,6 @@ export const getProduct = createServerFn({ method: "GET" })
       reviews = [];
     }
 
-    // Optional recommendations share public catalogue eligibility and the same
-    // media-slot hydration as other public cards. A failure never blocks this PDP.
-    const related = await import("@/lib/store/related-products.server")
-      .then(({ readRelatedProducts }) => readRelatedProducts(publicClient, product))
-      .catch(() => []);
-
     // Compute honest badges from real data. Falls back to a plain stock sum if
     // the badge pipeline is unavailable, so the product still renders.
     let total_stock = 0;
@@ -161,7 +167,7 @@ export const getProduct = createServerFn({ method: "GET" })
     return {
       product: { ...(product as any), total_stock, badges },
       reviews: reviews ?? [],
-      related,
+      related: await relatedPromise,
     };
   });
 

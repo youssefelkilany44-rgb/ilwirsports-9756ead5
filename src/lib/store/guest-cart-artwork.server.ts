@@ -46,9 +46,14 @@ export async function readGuestCartArtwork(
       .order("id")
       .limit(400),
     readPublicMediaSlots(publicClient, productIds, {
-      slotKeys: ["cart", ...ids.map((variantId) => "variant:" + variantId)],
-      // At most twenty cart slots + twenty selected variants, plus one overflow row.
-      maxRows: 41,
+      slotKeys: [
+        "cart",
+        "primary",
+        "digital_cover",
+        ...ids.map((variantId) => "variant:" + variantId),
+      ],
+      // Three global fallback slots per product + twenty selected variants, plus overflow.
+      maxRows: 81,
     }),
   ]);
   if (products.error || images.error) throw new Error("Public artwork is temporarily unavailable.");

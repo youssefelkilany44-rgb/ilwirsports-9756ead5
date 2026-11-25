@@ -34,7 +34,7 @@ describe("ILWIR catalog visibility lock", () => {
     expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');
     // Recommendations are now permitted, through the same public eligibility boundary.
     const related = read("src/lib/store/related-products.server.ts");
-    expect(source).toContain("readRelatedProducts(publicClient, product)");
+    expect(source).toContain("readRelatedProducts(publicClient, row)");
     expect(related).toContain("PUBLIC_PRODUCTS_VIEW");
     expect(related).toContain("readPublicProductRows");
     expect(related).toContain("hydratePublicProductChildren");

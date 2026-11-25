@@ -81,8 +81,8 @@ describe("guest artwork public server boundary", () => {
     ).toBe(true);
     expect(result[0].image).toBe("/store/primary.jpg");
     expect(mocks.slots).toHaveBeenCalledWith(db, [p, hidden], {
-      slotKeys: ["cart", "variant:" + v, "variant:" + v2],
-      maxRows: 41,
+      slotKeys: ["cart", "primary", "digital_cover", "variant:" + v, "variant:" + v2],
+      maxRows: 81,
     });
   });
   it("rejects oversized inputs before any view query and bounds empty requests", async () => {

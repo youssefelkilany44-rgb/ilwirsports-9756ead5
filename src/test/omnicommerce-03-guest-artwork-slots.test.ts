@@ -50,7 +50,7 @@ describe("bounded guest public media slots", () => {
       { ...row, product_id: gallery },
       { ...row, slot_key: keys[1], gallery_url: "/downloads/private.jpg" },
     ]);
-    const result = await readPublicMediaSlots(db, [product], { slotKeys: keys, maxRows: 41 });
+    const result = await readPublicMediaSlots(db, [product], { slotKeys: keys, maxRows: 81 });
     expect(db.calls).toEqual([
       {
         table: "store_public_product_media_slots",
@@ -58,7 +58,7 @@ describe("bounded guest public media slots", () => {
           ["product_id", [product]],
           ["slot_key", keys],
         ],
-        range: [0, 40],
+        range: [0, 80],
       },
     ]);
     expect(result.get(product)).toEqual([
@@ -67,9 +67,9 @@ describe("bounded guest public media slots", () => {
   });
   it("fails back to normal artwork if the bounded projection fills its overflow row", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const db = client(Array.from({ length: 41 }, () => ({ ...row })));
+    const db = client(Array.from({ length: 81 }, () => ({ ...row })));
     expect(
-      (await readPublicMediaSlots(db, [product], { slotKeys: ["cart"], maxRows: 41 })).size,
+      (await readPublicMediaSlots(db, [product], { slotKeys: ["cart"], maxRows: 81 })).size,
     ).toBe(0);
     expect(db.calls).toHaveLength(1);
     expect(warn).toHaveBeenCalledWith("[store-media-slots] projection cap exceeded");
@@ -91,7 +91,7 @@ describe("bounded guest public media slots", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const db = client([], "XX000");
     expect(
-      (await readPublicMediaSlots(db, [product], { slotKeys: ["cart"], maxRows: 41 })).size,
+      (await readPublicMediaSlots(db, [product], { slotKeys: ["cart"], maxRows: 81 })).size,
     ).toBe(0);
     expect(warn).toHaveBeenCalledWith(
       "[store-media-slots] optional projection unavailable",
