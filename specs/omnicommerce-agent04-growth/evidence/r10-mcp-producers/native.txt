@@ -1,0 +1,57 @@
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:12: NOTICE:  trigger "fcm_registration_version" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:24: NOTICE:  trigger "fcm_registration_topic_cleanup" for relation "public.fcm_tokens" does not exist, skipping
+psql:specs/omnicommerce-agent04-growth/push-delivery-receipts.sql:698: NOTICE:  trigger "protect_push_campaign_evidence" for relation "public.push_campaigns" does not exist, skipping
+PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+
+PASS negative control: original product-launch RPC is incompatible with canonical draft guard
+
+
+
+
+
+
+PASS draft only, canonical policy, exact replay and evidence retention
+
+
+
+
+PASS canonical copy bounds and draft-only payload allowlist
+
+
+
+
+
+PASS atomic mandatory audit rollback and same-token recovery
+PASS verified source, no money defaults, draft cap and revocation before approval
+PASS delayed approval checks current cap and reserves fresh admission time
+PASS per-device source fence, cap rollback and late settlement after revocation
+
+
+PASS strict service/admin authority at the transaction boundary
+
+
+
+
+
+PASS nonce write failure and cross-tool replay leave no orphan draft/audit
+
+
+PASS observed independent-session contention: nonce
+
+PASS observed independent-session contention: delayed-approval
+
+
+
+PASS observed independent-session contention: draft-cap
+
+
+PASS observed independent-session contention: source-revoke
+
+
+
+
+{"replayed": false, "campaign_id": "dcce3608-a0f5-43d0-8f4d-7535806b5234", "confirmed_at": "2026-11-25T01:27:24.016405+00:00", "scheduled_at": null, "campaign_status": "queued", "approved_recipients": 1, "approval_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+PASS observed independent-session contention: waited-cap
+
+PASS actual old RPC + canonical approval/delivery + atomic draft patch: ACL, audit/nonce rollback, replay, stale source, delayed fresh cap, concurrent admissions, provider-start revocation and late evidence. No provider/network sends.

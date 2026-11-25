@@ -35,10 +35,7 @@ const h = vi.hoisted(() => {
     auditWrites: Array<Record<string, unknown>>;
     auditError: { message: string } | null;
     rpcCalls: Array<{ name: string; args: Record<string, unknown> }>;
-    confirmCampaigns: Map<
-      string,
-      { actorId: string; campaign_id: string; status: string; scheduled_at: string | null }
-    >;
+    confirmCampaigns: Map<string, Record<string, unknown>>;
     usedNonces: Set<string>;
   } = {
     product: {
@@ -95,106 +92,56 @@ const h = vi.hoisted(() => {
   const rpc = (name: string, args: Record<string, unknown>) => {
     state.rpcCalls.push({ name, args });
     const operation = atomicQueue.then(() => {
-      if (name === "admin_reconcile_product_launch_campaign_confirmation") {
-        const prior = state.confirmCampaigns.get(String(args.p_confirm_nonce));
-        if (!prior) return { data: { found: false }, error: null };
-        if (prior.actorId !== String(args.p_actor_id)) {
-          return { data: null, error: { message: "PRODUCT_LAUNCH_CONFIRM_TOKEN_USED" } };
-        }
-        const audit = state.auditWrites.find(
-          (row) =>
-            (row.after as Record<string, unknown> | undefined)?.campaign_id === prior.campaign_id,
-        );
-        if (!audit) {
-          return {
-            data: { found: true, ok: false, code: "campaign_reconciliation_required" },
-            error: null,
-          };
-        }
-        const after = audit.after as Record<string, unknown>;
-        return {
-          data: {
-            found: true,
-            ok: true,
-            campaign_id: prior.campaign_id,
-            status: prior.status,
-            scheduled_at: prior.scheduled_at,
-            channels_queued: after.channels_queued,
-            channels_not_queued: after.channels_not_queued,
-            target_segment: after.target_segment,
-            already_queued: true,
-          },
-          error: null,
-        };
+      if (name === "omni_preview_mcp_product_launch_cap") {
+        return state.capError
+          ? { data: null, error: { message: "mcp_product_launch_cap_unavailable" } }
+          : { data: { recent_campaigns: state.capCount, limit: 1 }, error: null };
       }
-      if (name !== "admin_queue_product_launch_campaign") {
-        return { data: null, error: { message: "unexpected RPC" } };
-      }
-      const nonce = String(args.p_confirm_nonce);
-      const actorId = String(args.p_actor_id);
+      const nonce = String(args.p_nonce);
       const previous = state.confirmCampaigns.get(nonce);
-      if (previous) {
-        if (previous.actorId !== actorId) {
-          return { data: null, error: { message: "PRODUCT_LAUNCH_CONFIRM_TOKEN_USED" } };
+      if (name === "omni_get_mcp_push_draft") {
+        if (
+          previous &&
+          (previous.fingerprint !== args.p_fingerprint ||
+            previous.intent_fingerprint !== args.p_intent_fingerprint)
+        ) {
+          return { data: null, error: { message: "mcp_push_draft_replay_mismatch" } };
         }
-        return { data: { ok: true, ...previous, already_queued: true }, error: null };
+        return { data: previous ?? null, error: null };
       }
-      if (state.capError || state.capCount === null) {
-        return { data: null, error: { message: "PROMO_DAILY_CAP_UNAVAILABLE" } };
-      }
-      if (state.capCount + state.campaignWrites.length >= 1) {
-        return { data: null, error: { message: "PROMO_DAILY_CAP_REACHED" } };
-      }
-      if (
-        !state.product ||
-        state.product.status !== "published" ||
-        state.product.is_active !== true ||
-        state.product.catalog_visible !== true ||
-        state.product.archived_at ||
-        state.product.draft_of
-      ) {
-        return { data: null, error: { message: "PRODUCT_LAUNCH_PRODUCT_NOT_PUBLISHED" } };
-      }
-      if (state.auditError) {
-        return { data: null, error: { message: "PRODUCT_LAUNCH_AUDIT_WRITE_FAILED" } };
-      }
-
-      const queued = {
-        ok: true,
-        actorId,
+      if (name !== "omni_save_mcp_push_draft")
+        return { data: null, error: { message: "unexpected RPC" } };
+      if (previous) return { data: previous, error: null };
+      if (state.capError || state.capCount === null)
+        return { data: null, error: { message: "mcp_product_launch_cap_unavailable" } };
+      if (state.capCount + state.campaignWrites.length >= 1)
+        return { data: null, error: { message: "mcp_product_launch_cap_reached" } };
+      if (state.auditError)
+        return { data: null, error: { message: "mcp_push_draft_audit_failed" } };
+      const payload = args.p_payload as Record<string, unknown>;
+      const receipt = {
         campaign_id: "77777777-7777-4777-8777-777777777777",
-        status: args.p_scheduled_at ? "scheduled" : "queued",
-        scheduled_at: (args.p_scheduled_at as string | null) ?? null,
-        already_queued: false,
+        campaign_status: "draft",
+        scheduled_at: payload.scheduled_at,
+        requested_scheduled_at: payload.scheduled_at,
+        audit_id: "88888888-8888-4888-8888-888888888888",
+        fingerprint: args.p_fingerprint,
+        intent_fingerprint: args.p_intent_fingerprint,
+        source_product_id: args.p_source_product_id,
+        channels_not_queued: args.p_channels_not_queued,
+        target_segment: args.p_target_segment,
+        reason: args.p_reason,
+        replayed: true,
       };
-      state.campaignWrites.push({
-        title: args.p_title,
-        body: args.p_body,
-        url: args.p_url,
-        category: "promos",
-        status: queued.status,
-        scheduled_at: queued.scheduled_at,
-        audience: args.p_audience,
-        created_by: actorId,
-        is_test: false,
-      });
+      state.campaignWrites.push({ ...payload, status: "draft" });
       state.auditWrites.push({
-        actor: actorId,
-        action: "store.broadcast_product_launch",
-        entity: "products",
-        entity_id: args.p_product_id,
-        after: {
-          campaign_id: queued.campaign_id,
-          status: queued.status,
-          channels_queued: args.p_channels_queued,
-          channels_not_queued: args.p_channels_not_queued,
-          target_segment: args.p_target_segment,
-        },
+        actor: args.p_actor,
+        action: "store.product_launch_draft_saved",
+        after: { campaign_id: receipt.campaign_id },
       });
-      state.confirmCampaigns.set(nonce, queued);
+      state.confirmCampaigns.set(nonce, receipt);
       state.usedNonces.add(nonce);
-      const { actorId: _actorId, ...result } = queued;
-      return { data: result, error: null };
+      return { data: { ...receipt, replayed: false }, error: null };
     });
     atomicQueue = operation.then(
       () => undefined,
@@ -441,7 +388,7 @@ const audienceCases = [
   },
 ] as const;
 
-describe("admin_broadcast_product_launch audience and push queue contract", () => {
+describe("admin_broadcast_product_launch audience and explicit draft contract", () => {
   it.each(audienceCases)(
     "stores a canonical, dispatcher-resolvable audience for $segment",
     async ({ segment, expectedAudience, expectedUsers }) => {
@@ -494,7 +441,7 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
       if (!parsed.success) return;
       expect(parsed.data).toEqual(expectedAudience);
       await expect(resolveAudienceUserIds(parsed.data)).resolves.toEqual(expectedUsers);
-      expect(confirmed.structuredContent?.channels_queued).toEqual(["push"]);
+      expect(confirmed.structuredContent?.channels_queued).toEqual([]);
     },
   );
 
@@ -549,26 +496,43 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     },
   );
 
-  it("queues only push for a mixed channel request and reports the rest as not queued", async () => {
+  it("saves only a push draft for mixed channels and requires separate canonical approval", async () => {
     const input = baseInput("all_athletes", ["push", "email", "in_app", "whatsapp"]);
     const preview = await tool.handler(input, actorContext);
     expect(preview.isError).not.toBe(true);
-    expect(preview.structuredContent?.channels_to_queue).toEqual(["push"]);
+    expect(preview.structuredContent?.channels_to_save).toEqual(["push"]);
     expect(preview.structuredContent?.channels_not_queued).toEqual(["email", "in_app", "whatsapp"]);
-    expect(preview.structuredContent).not.toHaveProperty("channels_queued");
+    expect(preview.structuredContent?.channels_queued).toEqual([]);
+    expect(preview.structuredContent?.confirmation_scope).toBe("save_draft_only");
 
     const confirmed = await tool.handler(
       { ...input, confirm_token: String(preview.structuredContent?.confirm_token) },
       actorContext,
     );
     expect(confirmed.isError).not.toBe(true);
-    expect(confirmed.structuredContent?.channels_queued).toEqual(["push"]);
+    expect(confirmed.structuredContent?.channels_queued).toEqual([]);
     expect(confirmed.structuredContent?.channels_not_queued).toEqual([
       "email",
       "in_app",
       "whatsapp",
     ]);
     expect(h.state.campaignWrites).toHaveLength(1);
+    expect(h.state.campaignWrites[0].status).toBe("draft");
+    expect(confirmed.structuredContent?.next_tool).toMatchObject({
+      name: "admin_campaign_action",
+      arguments: {
+        action: "schedule",
+        campaign_id: "77777777-7777-4777-8777-777777777777",
+        scheduled_at: null,
+      },
+    });
+    expect(
+      h.state.rpcCalls.some(
+        (call) =>
+          call.name.includes("confirm_push_campaign") ||
+          call.name === "admin_queue_product_launch_campaign",
+      ),
+    ).toBe(false);
   });
 
   it("rolls back campaign and nonce when the required atomic audit insert fails", async () => {
@@ -582,8 +546,8 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
 
     expect(confirmed.isError).toBe(true);
     expect(confirmed.structuredContent?.error).toMatchObject({
-      code: "audit_write_failed",
-      message: expect.stringContaining("No campaign was created"),
+      code: "mcp_push_draft_audit_failed",
+      message: expect.stringContaining("rolled back"),
     });
     expect(h.state.campaignWrites).toHaveLength(0);
     expect(h.state.auditWrites).toHaveLength(0);
@@ -609,11 +573,13 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect(h.state.campaignWrites).toHaveLength(1);
 
     vi.advanceTimersByTime(16 * 60 * 1000);
+    h.state.product = null; // Recovery reads the committed receipt, not today's catalog.
     const replay = await tool.handler({ ...input, confirm_token: token }, actorContext);
     expect(replay.isError).not.toBe(true);
     expect(replay.structuredContent).toMatchObject({
       broadcast_id: "77777777-7777-4777-8777-777777777777",
-      already_queued: true,
+      replayed: true,
+      queued_by_this_action: false,
     });
     expect(h.state.campaignWrites).toHaveLength(1);
   });
@@ -638,7 +604,9 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect([confirmA, confirmB].filter((result) => result.isError !== true)).toHaveLength(1);
     expect([confirmA, confirmB].filter((result) => result.isError === true)).toHaveLength(1);
     const failed = [confirmA, confirmB].find((result) => result.isError === true);
-    expect(failed?.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_reached" });
+    expect(failed?.structuredContent?.error).toMatchObject({
+      code: "mcp_product_launch_cap_reached",
+    });
   });
 
   it("fails closed when the daily promo cap lookup errors", async () => {
@@ -646,7 +614,9 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     h.state.capCount = null;
     const result = await tool.handler(baseInput("all_athletes"), actorContext);
     expect(result.isError).toBe(true);
-    expect(result.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_unavailable" });
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_product_launch_cap_unavailable",
+    });
     expect(h.state.campaignWrites).toHaveLength(0);
   });
 
@@ -654,7 +624,9 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     h.state.capCount = null;
     const result = await tool.handler(baseInput("all_athletes"), actorContext);
     expect(result.isError).toBe(true);
-    expect(result.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_unavailable" });
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_product_launch_cap_unavailable",
+    });
     expect(h.state.campaignWrites).toHaveLength(0);
   });
 
@@ -670,7 +642,7 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     );
     expect(confirmed.isError).toBe(true);
     expect(confirmed.structuredContent?.error).toMatchObject({
-      code: "promo_daily_cap_unavailable",
+      code: "mcp_product_launch_cap_unavailable",
     });
     expect(h.state.campaignWrites).toHaveLength(0);
     expect(h.state.usedNonces.size).toBe(0);
@@ -680,7 +652,9 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     h.state.capCount = 1;
     const result = await tool.handler(baseInput("all_athletes"), actorContext);
     expect(result.isError).toBe(true);
-    expect(result.structuredContent?.error).toMatchObject({ code: "promo_daily_cap_reached" });
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_product_launch_cap_reached",
+    });
     expect(h.state.campaignWrites).toHaveLength(0);
   });
 
@@ -710,14 +684,14 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
       };
       const result = await tool.handler(baseInput("all_athletes"), actorContext);
       expect(result.isError).toBe(true);
-      expect(result.structuredContent?.error).toMatchObject({ code: "product_not_published" });
+      expect(result.structuredContent?.error).toMatchObject({ code: "product_source_unavailable" });
     }
     expect(h.state.campaignWrites).toHaveLength(0);
   });
 
   it("marks an unavailable audience estimate as null rather than zero", async () => {
     h.state.profileCount = null;
-    h.state.profileCountError = { message: "profile count unavailable" };
+    h.state.profileCountError = null;
     const result = await tool.handler(baseInput("all_athletes"), actorContext);
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent?.recipient_estimates).toMatchObject({
@@ -727,9 +701,59 @@ describe("admin_broadcast_product_launch audience and push queue contract", () =
     expect(h.state.campaignWrites).toHaveLength(0);
   });
 
+  it.each([
+    { price_cents: null },
+    { price_cents: -1 },
+    { price_cents: 1.5 },
+    { price_cents: Number.NaN },
+    { price_cents: Number.POSITIVE_INFINITY },
+    { currency: null },
+    { currency: "ZZZ" },
+    { currency: "myr" },
+  ])("rejects unverified commercial facts without inventing defaults: %j", async (patch) => {
+    h.state.product = { ...h.state.product, ...patch };
+    const result = await tool.handler(baseInput("all_athletes"), actorContext);
+    expect(result.structuredContent?.error).toMatchObject({ code: "product_source_unavailable" });
+    expect(h.state.campaignWrites).toHaveLength(0);
+    expect(h.state.usedNonces.size).toBe(0);
+  });
+
+  it("refuses long generated titles instead of truncating the source", async () => {
+    h.state.product = { ...h.state.product, title: "A".repeat(81) };
+    const result = await tool.handler(baseInput("all_athletes"), actorContext);
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("not truncated"),
+    });
+    expect(h.state.campaignWrites).toHaveLength(0);
+  });
+
+  it("binds current price/currency/source into the draft token even with custom copy", async () => {
+    const input = {
+      ...baseInput("all_athletes"),
+      custom_announcement_note: "Review the published product",
+    };
+    const preview = await tool.handler(input, actorContext);
+    h.state.product = { ...h.state.product, price_cents: 9500 };
+    const result = await tool.handler(
+      { ...input, confirm_token: String(preview.structuredContent?.confirm_token) },
+      actorContext,
+    );
+    expect(result.structuredContent?.error).toMatchObject({ code: "confirm_token_stale" });
+    expect(h.state.campaignWrites).toHaveLength(0);
+  });
+
+  it("fails closed when the audience count query errors", async () => {
+    h.state.profileCountError = { message: "count unavailable" };
+    const result = await tool.handler(baseInput("all_athletes"), actorContext);
+    expect(result.structuredContent?.error).toMatchObject({ code: "audience_resolution_failed" });
+    expect(result.structuredContent).not.toHaveProperty("confirm_token");
+  });
+
   it("uses the actual push dispatcher parser and canonical resolver", () => {
-    const source = readFileSync("src/routes/api.public.push-dispatch.ts", "utf8");
-    expect(source).toContain("AudienceSchema.safeParse(rawAudience)");
-    expect(source).toContain("await resolveAudienceUserIds(audience)");
+    const source = readFileSync("src/lib/mcp/tools/admin-broadcast-product-launch.ts", "utf8");
+    expect(source).toContain("AudienceSchema.parse");
+    expect(source).toContain("resolveAudienceUserIds(audience)");
+    expect(source).not.toContain("admin_queue_product_launch_campaign");
   });
 });

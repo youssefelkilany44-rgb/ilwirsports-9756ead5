@@ -1,0 +1,45 @@
+{
+  "base_commit": "c5430434c9af4acf9e5431e3f6d2199b4847b3fb",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-producers-r10",
+  "branch": "feat/omnicommerce-04-producers-r10",
+  "owned_sources": {
+    "src/lib/mcp/tools/_push-producer-draft.ts": "b54ced796574100174cc91bd7f825c474ae1e40229391c8664718f90d4c074f8",
+    "src/lib/mcp/tools/admin-send-promo-campaign.ts": "f0217115b5d1464734f7c6fe7003bc111a63801147d8879087648d7600f91e5f",
+    "src/lib/mcp/tools/admin-broadcast-product-launch.ts": "ebf0b67536373fc1245f1e72f3af3526a9e0460bc4490c334c854199f04129d6",
+    "src/test/admin-broadcast-product-launch.test.ts": "d92296db7df631a9a5b92d7cf770083e9e8902768d30a0ead8395b52cfc2da5b",
+    "src/test/s019-marketing.test.ts": "9b99b3704914fd94c20201b23f350adec94723ba1761a6f0119b8aaf38fb0f92",
+    "specs/omnicommerce-agent04-growth/mcp-push-producer-drafts.sql": "63ff659244b44a985bcf0a2e897e57eb0ba049fee1fce6ec055006377fdc8ce1",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-schema.sql": "051fa37b354177ded88c6f2d53e3d2fd62dd2843180f732bc84e99a912958366",
+    "scripts/fixtures/omnicommerce-mcp-push-producer-cases.sql": "0141fb22e8b1a7b35e93c9a52d049739ce71fd60826a42a20c7393a0751fd18b",
+    "scripts/test-omnicommerce-mcp-push-producers-native-pg.sh": "a3a7e660939a5bfbc97762d98b62ae0698e2c5fa44be7443597781f870fa7823"
+  },
+  "focused": {
+    "command": "node node_modules/vitest/vitest.mjs run src/test/s019-marketing.test.ts src/test/admin-broadcast-product-launch.test.ts --maxWorkers=1 --minWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile=specs/omnicommerce-agent04-growth/evidence/r10-mcp-producers/focused-tests.json",
+    "wrapper_pid": 41444,
+    "started_at": "2026-11-25T01:27:24.710Z",
+    "passed": 57,
+    "failed": 0,
+    "exit_code": 0
+  },
+  "native": {
+    "receipt": "native-receipt.json",
+    "log": "native.txt",
+    "source_root": "/workspace/scratch/0100f94bc16e/agent04-producers",
+    "exit_code": 0,
+    "additional_loaded_source": {
+      "supabase/migrations/20261102160000_product_launch_campaign_atomic_queue.sql": "0bb084c633f4c605f9925c4df6c02717051e15ee6da8073f83c8201922adff63"
+    },
+    "integration_dependency_note": "Final native run04 uses root-provided push-delivery-receipts.sql 2cf83751 (post-guard lease correction) in the disposable fixture only. The isolated Git worktree retains base receipt SQL3151d458; no frozen root SQL is included in this child diff."
+  },
+  "gates": {
+    "scoped_eslint": "passed",
+    "prettier": "passed",
+    "diff_check": "passed",
+    "full_typescript": "not_run",
+    "full_guard": "not_run",
+    "production_build": "not_run",
+    "independent_review": "pending",
+    "production_sql": "not_applied",
+    "remote_push": "not_performed"
+  }
+}

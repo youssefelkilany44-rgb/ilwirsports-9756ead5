@@ -1,313 +1,392 @@
-/**
- * Spec 019 · Lane P3 · T303 — marketing wiring.
- *
- *  - FR-019-10: `admin_send_promo_campaign` inserts ONLY real `push_campaigns`
- *    columns (live: `campaign_type` does not exist, so every insert failed).
- *  - FR-019-11: the abandoned-cart cron is in the migrations (repo = live),
- *    idempotent, and carries no secret literal.
- *
- * Hermetic: reads files from disk and mocks the Supabase client. No DB, no network.
- */
+// @vitest-environment node
+/** MCP adapter tests; real transaction/cap/rollback proof is the native PG fixture. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import promoTool from "@/lib/mcp/tools/admin-send-promo-campaign";
+import { fingerprintConfirmState, issueConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 
 const mocks = vi.hoisted(() => {
-  const inserted: Array<{ table: string; payload: Record<string, unknown> }> = [];
-  const usedNonces = new Set<string>();
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const committed = new Map<string, Record<string, unknown>>();
+  const saved: Array<Record<string, unknown>> = [];
   const state: {
-    insertResult: { data: unknown; error: { message: string } | null };
-    auditFails: boolean;
     roleAllowed: boolean;
-  } = { insertResult: { data: null, error: null }, auditFails: false, roleAllowed: true };
+    auditFails: boolean;
+    writeError: { message: string; code?: string } | null;
+    receiptPatch: Record<string, unknown>;
+  } = { roleAllowed: true, auditFails: false, writeError: null, receiptPatch: {} };
   const client = {
-    rpc: vi.fn(async (name: string) =>
-      name === "has_role" ? { data: state.roleAllowed, error: null } : { data: null, error: null },
-    ),
-    from: vi.fn((table: string) => ({
-      insert: (payload: Record<string, unknown>) => {
-        inserted.push({ table, payload });
-        if (table === "mcp_confirm_token_uses") {
-          const nonce = String(payload.nonce);
-          if (usedNonces.has(nonce)) return Promise.resolve({ error: { code: "23505" } });
-          usedNonces.add(nonce);
-          return Promise.resolve({ error: null });
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args });
+      if (name === "has_role") return { data: state.roleAllowed, error: null };
+      const prior = committed.get(String(args.p_nonce));
+      if (name === "omni_get_mcp_push_draft") {
+        if (
+          prior &&
+          (prior.fingerprint !== args.p_fingerprint ||
+            prior.intent_fingerprint !== args.p_intent_fingerprint)
+        ) {
+          return { data: null, error: { message: "mcp_push_draft_replay_mismatch" } };
         }
-        if (table === "store_audit_log") {
-          return Promise.resolve({ error: state.auditFails ? { message: "audit unavailable" } : null });
-        }
-        if (table !== "push_campaigns") return Promise.resolve({ error: null });
-        return { select: () => ({ single: async () => state.insertResult }) };
-      },
-    })),
+        return { data: prior ?? null, error: null };
+      }
+      if (name !== "omni_save_mcp_push_draft") throw new Error("Unexpected RPC");
+      if (state.writeError) return { data: null, error: state.writeError };
+      if (state.auditFails)
+        return { data: null, error: { message: "mcp_push_draft_audit_failed" } };
+      const payload = args.p_payload as Record<string, unknown>;
+      const receipt = {
+        campaign_id: "77777777-7777-4777-8777-777777777777",
+        campaign_status: "draft",
+        scheduled_at: payload.scheduled_at,
+        requested_scheduled_at: payload.scheduled_at,
+        audit_id: "88888888-8888-4888-8888-888888888888",
+        fingerprint: args.p_fingerprint,
+        intent_fingerprint: args.p_intent_fingerprint,
+        source_product_id: null,
+        channels_not_queued: [],
+        target_segment: null,
+        reason: args.p_reason,
+        replayed: true,
+      };
+      saved.push(args);
+      committed.set(String(args.p_nonce), receipt);
+      return { data: { ...receipt, replayed: false, ...state.receiptPatch }, error: null };
+    }),
+    from: vi.fn(() => {
+      throw new Error("Producer must use atomic RPC, never direct table writes");
+    }),
   };
-  return { inserted, usedNonces, state, client };
+  return { calls, committed, saved, state, client };
 });
-
 vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => mocks.client) }));
 
+const actorId = "11111111-1111-4111-8111-111111111111";
 const adminCtx = {
   isAuthenticated: () => true,
-  getToken: () => "admin-token",
-  getUserId: () => "admin-1",
+  getToken: () => "fixture-token",
+  getUserId: () => actorId,
 } as unknown as ToolContext;
-
 type PromoInput = Parameters<typeof promoTool.handler>[0];
-/** Passes every optional key explicitly, as the repo's other MCP handler tests do. */
 const promoArgs = (a: Pick<PromoInput, "title" | "body"> & Partial<PromoInput>): PromoInput => ({
   url: undefined,
   audience: undefined,
   scheduled_at: undefined,
   dry_run: undefined,
-  reason: "Create a promo campaign for store buyers",
+  reason: "Create a reviewed promo draft",
   confirm_token: undefined,
   trace_id: undefined,
   ...a,
 });
-
-type ToolResult = {
-  isError?: boolean;
-  structuredContent?: {
-    would_insert?: Record<string, unknown>;
-    campaign?: { id?: string };
-    mode?: string;
-    ok?: boolean;
-    confirm_token?: string;
-    trace_id?: string;
-    audit_failed?: boolean;
-    error?: { code?: string; message?: string };
-    compliance?: Record<string, unknown>;
-  };
-};
-
+type ToolResult = { isError?: boolean; structuredContent?: Record<string, unknown> };
+const run = (input: PromoInput, context = adminCtx) =>
+  promoTool.handler(input, context) as Promise<ToolResult>;
 const repoFile = (rel: string) => resolve(process.cwd(), rel);
 const read = (rel: string) => readFileSync(repoFile(rel), "utf8");
-
-/** Column names of `push_campaigns.Insert` in the generated Supabase types (schema truth). */
-function pushCampaignsInsertColumns(): { all: string[]; required: string[] } {
+function pushCampaignsInsertColumns() {
   const types = read("src/integrations/supabase/types.ts");
   const table = types.indexOf("\n      push_campaigns: {");
-  expect(table, "push_campaigns table missing from types.ts").toBeGreaterThan(-1);
+  expect(table).toBeGreaterThan(-1);
   const start = types.indexOf("\n        Insert: {", table);
   const end = types.indexOf("\n        }", start);
-  expect(start, "push_campaigns.Insert missing from types.ts").toBeGreaterThan(-1);
-  const block = types.slice(start, end);
-  const all: string[] = [];
-  const required: string[] = [];
-  for (const m of block.matchAll(/^ {10}([a-z0-9_]+)(\?)?:/gm)) {
-    all.push(m[1]);
-    if (!m[2]) required.push(m[1]);
-  }
-  return { all, required };
+  return [...types.slice(start, end).matchAll(/^ {10}([a-z0-9_]+)(\?)?:/gm)].map(
+    (match) => match[1],
+  );
 }
 
-describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
-  const cols = pushCampaignsInsertColumns();
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-25T02:00:00.000Z"));
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture-signing-key");
+  mocks.calls.length = 0;
+  mocks.saved.length = 0;
+  mocks.committed.clear();
+  mocks.client.from.mockClear();
+  mocks.state.roleAllowed = true;
+  mocks.state.auditFails = false;
+  mocks.state.writeError = null;
+  mocks.state.receiptPatch = {};
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
-  beforeEach(() => {
-    mocks.inserted.length = 0;
-    mocks.usedNonces.clear();
-    mocks.client.from.mockClear();
-    mocks.state.auditFails = false;
-    mocks.state.roleAllowed = true;
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "campaign-test-signing-key");
-    mocks.state.insertResult = {
-      data: { id: "camp-1", status: "queued", scheduled_at: "2026-10-11T02:00:00.000Z" },
-      error: null,
-    };
+describe("admin_send_promo_campaign draft and canonical approval contract", () => {
+  it("dry_run uses real campaign columns, stays draft and consumes nothing", async () => {
+    const cols = pushCampaignsInsertColumns();
+    expect(cols.length).toBeGreaterThan(15);
+    expect(cols).not.toContain("campaign_type");
+    const res = await run(
+      promoArgs({ title: "Kit offer", body: "Review the store", dry_run: true }),
+    );
+    const payload = res.structuredContent?.would_insert as Record<string, unknown>;
+    expect(Object.keys(payload).filter((key) => !cols.includes(key))).toEqual([]);
+    expect(payload).toMatchObject({ status: "draft", title: "Kit offer", created_by: actorId });
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.calls.every((call) => call.name === "has_role")).toBe(true);
   });
 
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("reads a real column list from types.ts (guards against a vacuous subset check)", () => {
-    expect(cols.all.length).toBeGreaterThan(15);
-    expect(cols.required).toEqual(expect.arrayContaining(["title", "body"]));
-    for (const real of [
-      "audience",
-      "body",
-      "category",
-      "deep_link_target",
-      "image_url",
-      "scheduled_at",
-      "status",
-      "title",
-      "url",
-      "created_by",
-      "is_test",
-    ]) {
-      expect(cols.all, `${real} must be a push_campaigns column`).toContain(real);
-    }
-    expect(cols.all).not.toContain("campaign_type");
-  });
-
-  it("dry_run previews a payload whose keys are all real columns and inserts nothing", async () => {
-    const res = (await promoTool.handler(
-      promoArgs({ title: "Raya kit sale", body: "20% off all kits this weekend", dry_run: true }),
-      adminCtx,
-    )) as ToolResult;
-    expect(res.isError).toBeFalsy();
-    const payload = res.structuredContent?.would_insert ?? {};
-    const keys = Object.keys(payload);
-    expect(keys.length).toBeGreaterThan(0);
-    expect(keys.filter((k) => !cols.all.includes(k))).toEqual([]);
-    expect(cols.required.filter((k) => !keys.includes(k))).toEqual([]);
-    expect(payload).not.toHaveProperty("campaign_type");
-    expect(payload.status).toBe("draft");
-    expect(mocks.inserted).toHaveLength(0);
-  });
-
-  it("previews first, then inserts only after the bound confirmation and writes an audit row", async () => {
+  it("preview is read-only and its confirmation saves an audited draft with explicit next approval", async () => {
     const input = promoArgs({
-      title: "Raya kit sale",
-      body: "20% off all kits this weekend",
+      title: "Kit offer",
+      body: "Review the store",
       url: "/store",
-      audience: { type: "all" },
-      scheduled_at: "2026-10-30T02:00:00.000Z",
+      scheduled_at: "2026-11-26T02:00:00.000Z",
     });
-    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
-    expect(preview.structuredContent?.mode).toBe("preview");
-    expect(preview.structuredContent?.confirm_token).toEqual(expect.any(String));
-    expect(preview.structuredContent?.compliance).toMatchObject({
-      per_user_daily_cap_enforced: true,
-      per_user_daily_cap: 2,
-      per_user_daily_cap_window: "rolling_24_hours",
-      per_user_daily_cap_note: "A shared durable reservation caps promo sends across campaign and direct enqueue paths.",
-      opt_in_required: true,
+    const preview = await run(input);
+    expect(preview.structuredContent).toMatchObject({
+      mode: "preview",
+      confirmation_scope: "save_draft_only",
+      approval_required: true,
     });
-    expect(
-      (preview.structuredContent?.compliance as Record<string, unknown>)?.quiet_hours_myt,
-    ).toContain("skipped, not deferred");
-    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
-    expect(mocks.inserted.filter((entry) => entry.table === "store_audit_log")).toHaveLength(0);
-
-    const confirmed = (await promoTool.handler({
+    expect(mocks.calls.every((call) => call.name === "has_role")).toBe(true);
+    expect(mocks.saved).toHaveLength(0);
+    const result = await run({
       ...input,
-      confirm_token: preview.structuredContent!.confirm_token,
-    }, adminCtx)) as ToolResult;
-    expect(confirmed.isError).toBeFalsy();
-    expect(confirmed.structuredContent?.mode).toBe("confirmed");
-    expect(confirmed.structuredContent?.audit_failed).toBe(false);
-    expect(confirmed.structuredContent?.campaign?.id).toBe("camp-1");
-    expect(mocks.inserted.filter((entry) => entry.table === "notification_campaigns")).toHaveLength(0);
-
-    const campaignInsert = mocks.inserted.find((entry) => entry.table === "push_campaigns");
-    expect(campaignInsert).toBeDefined();
-    const payload = campaignInsert!.payload;
-    const keys = Object.keys(payload);
-    expect(keys.filter((k) => !cols.all.includes(k))).toEqual([]);
-    expect(cols.required.filter((k) => !keys.includes(k))).toEqual([]);
-    expect(payload).toMatchObject({
-      title: "Raya kit sale",
-      body: "20% off all kits this weekend",
-      url: "/store",
-      category: "promos",
-      status: "scheduled",
-      audience: { type: "all" },
-      scheduled_at: "2026-10-30T02:00:00.000Z",
-      created_by: "admin-1",
-      is_test: false,
+      confirm_token: String(preview.structuredContent?.confirm_token),
     });
-    expect(mocks.inserted.find((entry) => entry.table === "store_audit_log")?.payload).toMatchObject({
-      action: "campaign.create_promo",
-      actor: "admin-1",
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      state: "draft_saved",
+      mode: "confirmed",
+      audit_failed: false,
+      queued_by_this_action: false,
+      campaign: { id: "77777777-7777-4777-8777-777777777777", status: "draft" },
+      channels_queued: [],
+      provider_acceptance: "not_read",
+      device_delivery: "not_read",
+      next_tool: {
+        name: "admin_campaign_action",
+        arguments: {
+          action: "schedule",
+          campaign_id: "77777777-7777-4777-8777-777777777777",
+          scheduled_at: input.scheduled_at,
+          reason: input.reason,
+        },
+      },
     });
+    expect(mocks.saved).toHaveLength(1);
+    expect(mocks.saved[0]).toMatchObject({
+      p_actor: actorId,
+      p_tool: "admin_send_promo_campaign",
+      p_reason: input.reason,
+      p_payload: {
+        title: input.title,
+        body: input.body,
+        url: "https://ilwirsports.app/store",
+        category: "promos",
+        created_by: actorId,
+        is_test: false,
+      },
+    });
+    expect(mocks.saved[0].p_payload).not.toHaveProperty("status");
+    expect(mocks.saved[0].p_nonce).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(mocks.client.from).not.toHaveBeenCalled();
+    expect(mocks.calls.some((call) => call.name.includes("confirm_push_campaign"))).toBe(false);
   });
 
-  it("refuses a stale preview without inserting", async () => {
-    const input = promoArgs({ title: "Raya kit sale", body: "20% off kits" });
-    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
-    const stale = (await promoTool.handler({
+  it("changed inputs cannot spend a draft token", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    const result = await run({
       ...input,
-      body: "A different offer",
-      confirm_token: preview.structuredContent!.confirm_token,
-    }, adminCtx)) as ToolResult;
-    expect(stale.isError).toBe(true);
-    expect(stale.structuredContent?.error?.code).toBe("confirm_token_stale");
-    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+      body: "Changed offer",
+      confirm_token: String(preview.structuredContent?.confirm_token),
+    });
+    expect(result.structuredContent?.error).toMatchObject({ code: "confirm_token_stale" });
+    expect(mocks.saved).toHaveLength(0);
   });
 
-  it("refuses replay and reports when the post-write audit fails", async () => {
-    const input = promoArgs({ title: "Raya kit sale", body: "20% off kits" });
-    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
-    const confirmedInput = { ...input, confirm_token: preview.structuredContent!.confirm_token };
-    const confirmed = (await promoTool.handler(confirmedInput, adminCtx)) as ToolResult;
-    expect(confirmed.structuredContent?.ok).toBe(true);
-    const replay = (await promoTool.handler(confirmedInput, adminCtx)) as ToolResult;
-    expect(replay.structuredContent?.error?.code).toBe("confirm_token_used");
-    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(1);
-
-    mocks.usedNonces.clear();
-    mocks.inserted.length = 0;
-    mocks.state.auditFails = true;
-    const auditPreview = (await promoTool.handler(input, adminCtx)) as ToolResult;
-    const auditResult = (await promoTool.handler({
+  it("expired exact-token replay recovers the original receipt even after requested time", async () => {
+    const input = promoArgs({
+      title: "Kit offer",
+      body: "Review the store",
+      scheduled_at: "2026-11-25T02:02:00.000Z",
+    });
+    const preview = await run(input);
+    const confirmedInput = {
       ...input,
-      confirm_token: auditPreview.structuredContent!.confirm_token,
-    }, adminCtx)) as ToolResult;
-    expect(auditResult.isError).toBeFalsy();
-    expect(auditResult.structuredContent?.audit_failed).toBe(true);
-    expect(auditResult.structuredContent?.trace_id).toEqual(expect.any(String));
-  });
-
-  it("surfaces a database insert failure instead of swallowing it", async () => {
-    mocks.state.insertResult = {
-      data: null,
-      error: { message: 'column "campaign_type" of relation "push_campaigns" does not exist' },
+      confirm_token: String(preview.structuredContent?.confirm_token),
     };
-    const input = promoArgs({ title: "Raya kit sale", body: "20% off all kits" });
-    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
-    const res = (await promoTool.handler({
+    await run(confirmedInput);
+    vi.advanceTimersByTime(16 * 60 * 1000);
+    const result = await run(confirmedInput);
+    expect(result.structuredContent).toMatchObject({
+      state: "draft_saved",
+      mode: "reconciled",
+      replayed: true,
+      queued_by_this_action: false,
+    });
+    expect(mocks.saved).toHaveLength(1);
+    const different = await run({ ...confirmedInput, reason: "Changed audited reason" });
+    expect(different.structuredContent?.error).toMatchObject({
+      code: "mcp_push_draft_replay_mismatch",
+    });
+  });
+
+  it("audit failure is atomic and the same token is retryable", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    const confirmedInput = {
       ...input,
-      confirm_token: preview.structuredContent!.confirm_token,
-    }, adminCtx)) as ToolResult;
-    expect(res.isError).toBe(true);
-    expect(res.structuredContent?.error?.code).toBe("campaign_insert_failed");
-    expect(res.structuredContent?.error?.message).toContain("campaign_type");
+      confirm_token: String(preview.structuredContent?.confirm_token),
+    };
+    mocks.state.auditFails = true;
+    expect((await run(confirmedInput)).structuredContent?.error).toMatchObject({
+      code: "mcp_push_draft_audit_failed",
+    });
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.committed.size).toBe(0);
+    mocks.state.auditFails = false;
+    expect((await run(confirmedInput)).structuredContent?.state).toBe("draft_saved");
+    expect(mocks.saved).toHaveLength(1);
   });
 
-  it("still rejects PII before any insert", async () => {
-    const res = (await promoTool.handler(
-      promoArgs({ title: "Raya kit sale", body: "Mail ali@example.com for a code" }),
-      adminCtx,
-    )) as ToolResult;
-    expect(res.isError).toBe(true);
-    expect(res.structuredContent?.error?.code).toBe("pii_check_failed");
-    expect(mocks.inserted).toHaveLength(0);
+  it("an unknown write outcome is sanitized and requires same-token reconciliation", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    mocks.state.writeError = { message: "private database failure details" };
+    const result = await run({
+      ...input,
+      confirm_token: String(preview.structuredContent?.confirm_token),
+    });
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_push_draft_outcome_unknown",
+      message: expect.stringContaining("identical request and token"),
+    });
+    expect(JSON.stringify(result)).not.toContain("private database failure details");
   });
 
-  it("rejects an unsafe promo URL before preview or insert", async () => {
-    const res = (await promoTool.handler(
-      promoArgs({ title: "Raya kit sale", body: "20% off kits", url: "javascript:alert(1)" }),
-      adminCtx,
-    )) as ToolResult;
-    expect(res.isError).toBe(true);
-    expect(res.structuredContent?.error?.code).toBe("invalid_input");
-    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+  it("missing draft authority has an actionable deployment error and no legacy fallback", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    mocks.state.writeError = { message: "missing function", code: "PGRST202" };
+    const result = await run({
+      ...input,
+      confirm_token: String(preview.structuredContent?.confirm_token),
+    });
+    expect(result.structuredContent?.error).toMatchObject({ code: "mcp_push_draft_not_deployed" });
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.client.from).not.toHaveBeenCalled();
   });
 
-  it("refuses a signed-in non-admin before issuing a preview token", async () => {
+  it.each([
+    { title: "x".repeat(81), body: "Valid" },
+    { title: "Valid", body: "x".repeat(241) },
+  ])("refuses over-limit copy without truncation: $title", async (fields) => {
+    const result = await run(promoArgs(fields));
+    expect(result.structuredContent?.error).toMatchObject({ code: "invalid_input" });
+    expect(mocks.saved).toHaveLength(0);
+  });
+
+  it("accepts canonical maximum lengths and preserves selected registration ids", async () => {
+    const input = promoArgs({
+      title: "x".repeat(80),
+      body: "x".repeat(240),
+      audience: {
+        type: "tokens",
+        user_ids: [actorId],
+        registration_ids: ["22222222-2222-4222-8222-222222222222"],
+      },
+    });
+    const result = await run(input);
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent?.preview).toMatchObject({
+      title: input.title,
+      body: input.body,
+      audience: input.audience,
+    });
+  });
+
+  it.each(["javascript:alert(1)", "https://other.example/offer", "//other.example/offer"])(
+    "refuses unsupported URL %s",
+    async (url) => {
+      expect(
+        (await run(promoArgs({ title: "Kit offer", body: "Review the store", url })))
+          .structuredContent?.error,
+      ).toMatchObject({ code: "invalid_input" });
+      expect(mocks.saved).toHaveLength(0);
+    },
+  );
+  it("rejects PII before issuing a token", async () => {
+    expect(
+      (await run(promoArgs({ title: "Kit offer", body: "Email ali@example.com" })))
+        .structuredContent?.error,
+    ).toMatchObject({ code: "pii_check_failed" });
+    expect(mocks.saved).toHaveLength(0);
+  });
+  it("rejects non-admin and cross-actor confirmation", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    const other = {
+      ...adminCtx,
+      getUserId: () => "22222222-2222-4222-8222-222222222222",
+    } as ToolContext;
+    const result = await run(
+      { ...input, confirm_token: String(preview.structuredContent?.confirm_token) },
+      other,
+    );
+    expect(result.structuredContent?.error).toMatchObject({ code: "confirm_token_invalid" });
     mocks.state.roleAllowed = false;
-    const res = (await promoTool.handler(
-      promoArgs({ title: "Raya kit sale", body: "20% off kits" }),
-      adminCtx,
-    )) as ToolResult;
-    expect(res.isError).toBe(true);
-    expect(res.structuredContent?.error?.code).toBe("forbidden");
-    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+    expect((await run(input)).structuredContent?.error).toMatchObject({ code: "forbidden" });
+    expect(mocks.saved).toHaveLength(0);
   });
+  it("refuses an impossible newly-queued receipt instead of claiming a draft", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const preview = await run(input);
+    mocks.state.receiptPatch = { campaign_status: "queued" };
+    const result = await run({
+      ...input,
+      confirm_token: String(preview.structuredContent?.confirm_token),
+    });
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_push_draft_receipt_unavailable",
+    });
+    expect(result.structuredContent).not.toHaveProperty("draft_saved");
+  });
+});
 
-  it("is statically bound to the generated Insert type so drift fails tsc", () => {
-    const src = read("src/lib/mcp/tools/admin-send-promo-campaign.ts");
-    expect(src).not.toContain("campaign_type");
-    expect(src).toMatch(/TablesInsert<"push_campaigns">/);
-    expect(src).toContain("issueConfirmToken");
-    expect(src).toContain("redeemConfirmTokens");
-    expect(src).toContain("logAdminMutation");
-    expect(src).not.toContain('from("notification_campaigns")');
-    // The `as never` cast on the insert is what hid the bad column from tsc.
-    expect(src).not.toMatch(/\.insert\([^)]*as never/);
+describe("producer token scope and preview failure", () => {
+  it("refuses an unspent legacy queue token instead of promoting it to approval", async () => {
+    const input = promoArgs({ title: "Kit offer", body: "Review the store" });
+    const token = issueConfirmToken({
+      actorId,
+      tool: "admin_send_promo_campaign",
+      target: "promo:create",
+      fingerprint: fingerprintConfirmState({
+        action: "create_promo",
+        payload: {
+          title: input.title,
+          body: input.body,
+          url: null,
+          category: "promos",
+          status: "queued",
+          audience: { type: "all" },
+          deep_link_target: { type: "store", id: null },
+          scheduled_at: null,
+          created_by: actorId,
+          is_test: false,
+        },
+        reason: input.reason,
+      }),
+    });
+    const result = await run({ ...input, confirm_token: token });
+    expect(result.structuredContent?.error).toMatchObject({ code: "confirm_token_stale" });
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.calls.some((call) => call.name.includes("confirm_push_campaign"))).toBe(false);
+  });
+  it("reports an unavailable read-only preview without inventing an uncertain write", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const result = await run(promoArgs({ title: "Kit offer", body: "Review the store" }));
+    expect(result.structuredContent?.error).toMatchObject({
+      code: "mcp_push_draft_preview_unavailable",
+      message: expect.stringContaining("No draft was created"),
+    });
+    expect(mocks.saved).toHaveLength(0);
+    expect(result.structuredContent).not.toHaveProperty("confirm_token");
   });
 });
 
@@ -316,7 +395,9 @@ describe("promo MCP documentation coverage", () => {
     const instructions = read("src/lib/mcp/index.ts");
     const matrix = read("specs/005-mcp-staff-operations/capability-matrix.md");
     expect(instructions).toContain("admin_send_promo_campaign (preview -> confirm_token -> audit)");
-    expect(matrix).toMatch(/\| `admin_send_promo_campaign` \|[^\n]*\| write \(preview → confirm_token → audited\) \|/);
+    expect(matrix).toMatch(
+      /\| `admin_send_promo_campaign` \|[^\n]*\| write \(preview → confirm_token → audited\) \|/,
+    );
   });
 });
 
@@ -356,7 +437,8 @@ describe("abandoned-cart cron migration (FR-019-11)", () => {
   });
 
   it("loads the secret from Vault with the same expression as the existing hook crons", () => {
-    const header = "'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='cron_secret')";
+    const header =
+      "'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='cron_secret')";
     expect(squash(read(REFERENCE))).toContain(squash(header));
     expect(squash(sql)).toContain(squash(header));
     expect(sql).toContain("net.http_post(");
