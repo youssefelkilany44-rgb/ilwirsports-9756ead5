@@ -13,7 +13,7 @@ describe("full actual Omni MCP registry, not a one-tool transport fixture",()=>{
     const names=mcp.tools.map(t=>t.name).sort();
     const manifest=JSON.parse(readFileSync(".lovable/mcp/manifest.json","utf8"));
     expect(names).toEqual(manifest.mcp.tools.map((t:{name:string})=>t.name).sort());
-    expect(names).toEqual([...LEGACY_POLICIES.keys()].sort());
+    expect(names).toEqual([...LEGACY_POLICIES.keys(), "store_get_release_status"].sort());
     expect(omniRegisteredSnapshot().filter(t=>t.access==="unclassified")).toEqual([]);
   });
   it("all tool definitions register, initialize, list and Echo with isolated SDK",async()=>{

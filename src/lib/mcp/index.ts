@@ -51,6 +51,8 @@ import storeReconcileChannelPricesTool from "./tools/store-reconcile-channel-pri
 import { visualPageDomainModule } from "./domains/agent3-visual-pages";
 import { mediaLibraryDomainModule } from "./domains/agent3-media-library";
 import { agent4GrowthModule } from "./domains/agent4-growth";
+import { agent5OperationsModule } from "./domains/agent5-operations";
+import storeGetReleaseStatusTool from "./tools/store-get-release-status";
 import listVisualPagesTool from "./tools/store-list-pages";
 import getVisualPageTool from "./tools/store-get-page";
 import visualPageSchemaTool from "./tools/store-list-section-types";
@@ -292,7 +294,13 @@ const ILWIR_MCP_INSTRUCTIONS = [
 ].join("\n\n");
 
 // Register explicit domain contracts before wrapping the canonical tool array.
-composeOmniDomainModules([agent2CommerceModule, visualPageDomainModule, mediaLibraryDomainModule, agent4GrowthModule]);
+composeOmniDomainModules([
+  agent2CommerceModule,
+  visualPageDomainModule,
+  mediaLibraryDomainModule,
+  agent4GrowthModule,
+  agent5OperationsModule,
+]);
 
 export default defineMcp({
   name: "ilwir-mcp",
@@ -328,6 +336,7 @@ export default defineMcp({
     getMyNotificationsSummaryTool,
     adminStoreOverviewTool,
     storeOperationsHealthTool,
+    storeGetReleaseStatusTool,
     storeManageKitPricesTool,
     storeManageShippingPolicyTool,
     adminListProductsTool,

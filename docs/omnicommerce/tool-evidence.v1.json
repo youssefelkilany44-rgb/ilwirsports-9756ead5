@@ -233,7 +233,7 @@
       "name": "store_remote_product_receipts",
       "file": "store-remote-product-receipts.ts",
       "handler_line": 52,
-      "source_sha256": "7aaf12d8cc22d373669930f3c6c06f9b897e1d1c3e98b15365c6ad89b9db0f35",
+      "source_sha256": "83e7224657c016d7190620060d4e82b8b96157e40155043e7bc767bbe43fe8c0",
       "input_schema_sha256": "bbf0c2609339bbe589124600bba7fb3ecbff52897df3cce085a0f59a2ff16b03",
       "output_schema_sha256": "8d62bd6a83dded45052fc27a37fd5143a9cca9b3cbb4e188bb5f875f25f9cffa",
       "policy": {
@@ -648,6 +648,43 @@
           "expression": "requireStaff",
           "arguments": "ctx, STORE_ROLES",
           "line": 112
+        }
+      ],
+      "risk": "read",
+      "confirmation_contract": "handler_specific_review_required",
+      "idempotency_contract": "handler_specific_review_required",
+      "schema_status": "declared_output",
+      "permission_review": "explicit_audience_mapped_handler_review_incomplete",
+      "live_acceptance": "not_verified"
+    },
+    {
+      "name": "store_get_release_status",
+      "file": "store-get-release-status.ts",
+      "handler_line": 15,
+      "source_sha256": "ab282c7f546afe74350396b0083054b4075409a13f8b6f594801da8cfd6ea213",
+      "input_schema_sha256": "369962c3a56971e2e7e2ba8d901cdc806e1b843885ba5ef2e2c6c1a588dbe014",
+      "output_schema_sha256": "0cbd1d37b4df6901900aea4c10a1d137840327cbc5b7d7c53098b8000dc9d38e",
+      "policy": {
+        "domain": "merchant",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
+        "audience": [
+          "store_manager",
+          "admin",
+          "super_admin"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "guard_evidence": [
+        {
+          "expression": "requireStaff",
+          "arguments": "ctx, STORE_ROLES",
+          "line": 17
         }
       ],
       "risk": "read",
@@ -2288,7 +2325,7 @@
       "name": "get_my_profile_summary",
       "file": "get-my-profile-summary.ts",
       "handler_line": 22,
-      "source_sha256": "d00c051d16102cf51caeaa3e8f61c4437149253eabeea3e2346686d6a68dc077",
+      "source_sha256": "e12d8e85b4317b23d49a3d293cac390ba2a82f01f264a1c285eb8aa6ff2f339c",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
       "output_schema_sha256": "8fb339aafeddf38ab09a8d098f433deb2dd5546a459f89d4c9d24baebc766362",
       "policy": {
@@ -2849,7 +2886,7 @@
       "name": "get_my_account_contact_status",
       "file": "get-my-account-contact-status.ts",
       "handler_line": 19,
-      "source_sha256": "e897b671f76e505fad91044de3abb0ecfdc1e4f2d0d7b55ea8f4befcaf8ecd14",
+      "source_sha256": "1c27ef30101bdccd09dd7daf2745f8a0b386dcfb768361c7b06e37504ff60df3",
       "input_schema_sha256": "fefa2e5e4704c7faf69396081332e64d56a4f232d2bab96fea0fb3e39e65b598",
       "output_schema_sha256": "75b82add5f2c3254061bd8524b3d50b7a1f05ef51a31bdea38802e51b09c24bd",
       "policy": {
@@ -4547,12 +4584,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES) or store-order-ops guardStore; elevated modes still require their own checks",
-        "resource_scope": "authorized store resources and mode-specific canonical service checks",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -6676,9 +6713,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6712,9 +6749,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6748,9 +6785,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6784,9 +6821,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6820,9 +6857,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6856,9 +6893,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6928,9 +6965,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "aggregate source receipts and currency-separated operational evidence",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -6964,9 +7001,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "aggregate source receipts and currency-separated operational evidence",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7000,9 +7037,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "consented campaign aggregates, actor-signed queue/cancel; never bypass provider policy",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7036,9 +7073,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "consented campaign aggregates, actor-signed queue/cancel; never bypass provider policy",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7073,9 +7110,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "bounded editorial review receipts and local skill registry",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7109,9 +7146,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "actor-owned jobs and verified public licensed artwork",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7145,9 +7182,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "actor-owned jobs and verified public licensed artwork",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7182,9 +7219,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "actor-owned jobs and verified public licensed artwork",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7219,9 +7256,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7255,9 +7292,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7291,9 +7328,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized visual page and media operations; version and actor checks",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7328,12 +7365,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "authorized staff inventory reads",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7365,12 +7402,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "authorized staff inventory reads",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7401,9 +7438,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7437,9 +7474,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7473,9 +7510,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "authorized analytics and workflow controls; signed confirmation for workflow mutation",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7511,12 +7548,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "authorized order timeline",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7548,12 +7585,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "masked rail policy and aggregate verified free claims; no credentials or recipient identifiers",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7585,12 +7622,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "masked rail policy and aggregate verified free claims; no credentials or recipient identifiers",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7622,12 +7659,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "bounded signed per-product payment rail confirmations; no credential access",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -7659,9 +7696,9 @@
       "output_schema_sha256": "a03a7e8b9003eee59aa7d2376f64cd5b50069d8975e2f3c09627f2264353ef59",
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7695,9 +7732,9 @@
       "output_schema_sha256": "bccc72ef6ce58a8c11a08a1f99887bd98ffbbb8599ec53a93b26a803eb0b2857",
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7731,9 +7768,9 @@
       "output_schema_sha256": "ad9b014e0d201a543eec95fe0de37132bdea5bfd79ea2f817ad53c5ca16b42bb",
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "masked payment configuration; signed confirmation for writes",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7768,9 +7805,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "bounded pinned reference sources; never deletes content",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7805,9 +7842,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "verified asset and bounded references",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7841,9 +7878,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "verified asset and bounded references",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7878,9 +7915,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "verified asset and bounded references",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7914,9 +7951,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "merchant",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "verified asset and bounded references",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7950,9 +7987,9 @@
       "output_schema_sha256": null,
       "policy": {
         "domain": "ai_operations",
-        "access": "admin",
-        "authority": "requireAdmin(ctx)",
-        "resource_scope": "channel reconciliation read-only",
+        "access": "staff",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
           "admin",
           "super_admin"
@@ -7987,12 +8024,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -8025,12 +8062,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {
@@ -8062,12 +8099,12 @@
       "policy": {
         "domain": "merchant",
         "access": "staff",
-        "authority": "requireStaff(ctx, STORE_ROLES)",
-        "resource_scope": "canonical staff inventory or quote service; signed adjustment confirmation and receipt",
+        "authority": "handler",
+        "resource_scope": "handler",
         "audience": [
+          "store_manager",
           "admin",
-          "super_admin",
-          "store_manager"
+          "super_admin"
         ]
       },
       "annotations": {

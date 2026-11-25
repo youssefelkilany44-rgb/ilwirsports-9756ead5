@@ -2128,6 +2128,279 @@
         }
       },
       {
+        "name": "store_get_release_status",
+        "title": "Read the executing store release metadata",
+        "description": "Staff-only read-only source diagnostic. Reads the current handler's bundled build metadata and compares optional exact commit/source-digest pins. A match is only a comparison with reported metadata. GitHub main, Lovable import, completed deployment, migrations, backups and browser acceptance remain separate unverified evidence. Does not fetch a cached public version file or change any release.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "expected_commit_sha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "expected_source_digest": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "checked_at_utc": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence_scope": {
+                  "type": "string",
+                  "const": "build_metadata_from_executing_handler"
+                },
+                "commit": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "reported",
+                        "unavailable"
+                      ]
+                    },
+                    "sha": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 40,
+                          "maxLength": 40,
+                          "pattern": "^[a-f0-9]{40}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "git",
+                        "env",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "sha",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "source_snapshot": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "reported"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64,
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "files": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "unavailable"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "null"
+                        },
+                        "files": {
+                          "type": "null"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_emitted",
+                            "incomplete_or_invalid"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "comparison": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "const": "caller_supplied_pins_against_reported_metadata"
+                    },
+                    "commit_sha": {
+                      "type": "string",
+                      "enum": [
+                        "not_requested",
+                        "match",
+                        "mismatch",
+                        "unavailable"
+                      ]
+                    },
+                    "source_digest": {
+                      "$ref": "#/properties/result/properties/comparison/properties/commit_sha"
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "commit_sha",
+                    "source_digest"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence_limits": {
+                  "type": "object",
+                  "properties": {
+                    "metadata_freshness": {
+                      "type": "string",
+                      "const": "not_independently_verified"
+                    },
+                    "built_asset_contents": {
+                      "type": "string",
+                      "const": "not_verified"
+                    },
+                    "remote_main": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "lovable_import": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "deployment": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "database_migrations": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "backup_recovery": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "browser_acceptance": {
+                      "type": "string",
+                      "const": "not_checked"
+                    }
+                  },
+                  "required": [
+                    "metadata_freshness",
+                    "built_asset_contents",
+                    "remote_main",
+                    "lovable_import",
+                    "deployment",
+                    "database_migrations",
+                    "backup_recovery",
+                    "browser_acceptance"
+                  ],
+                  "additionalProperties": false
+                },
+                "next_checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "checked_at_utc",
+                "evidence_scope",
+                "commit",
+                "source_snapshot",
+                "comparison",
+                "evidence_limits",
+                "next_checks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_manage_kit_prices",
         "title": "Store: preview and atomically update three ILWIR kit prices",
         "description": "Staff only (admin/super_admin/store_manager). Update Signal Jersey, Match Kit and Complete Player System base prices in MYR cents consistently across product, all 3 package rows and all 30 existing size variants. First call previews existing/target prices and returns diff_hash; confirm=true with the same input and hash applies ONE atomic server-side transaction with audit and idempotency. Does not alter stock, size, SKU, order history, member discounts, product media or shipping. Never invent requested prices. If blocked, report the error code instead of using arbitrary SQL.",
