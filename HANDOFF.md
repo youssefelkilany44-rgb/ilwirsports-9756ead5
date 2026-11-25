@@ -8502,3 +8502,42 @@ SKILLS TABLE:
 | wb-expert-code-review-expert | Actual full SKILL.md read during this continuing helper task | Exact pinned independent source reviews, authority/replay checks and separation of source tests from native/live acceptance |
 
 NEXT: Root independently reviews the exact core pin, integrates it into the isolated model authority worktree, then validates its seven SQL/eight server cases. A later separate viewer commit must use real compatible Three types, private dependency materialization and focused cleanup/actor-lifetime tests. Source readiness self-score: 8/10; integrated/native/deployed acceptance remains open.
+
+
+## 2026-11-25 UTC — Agent03 R10 explicit static GLB viewer (source only)
+
+DID: Separate follow-up above core `c6d576a6288c84cbbf9ec9f8a365c054c92ecdc2` in `fix/omnicommerce-03-r10-glb`. Added `StaticGlbViewer`, a bounded receipt/object reader, the dynamically imported Three runtime and three focused suites. The component accepts `asset: { publicUrl, sha256, bytes, inspection: unknown, name, alt? }` plus `scopeKey`; private callers include actor ID, session epoch and selected asset ID. No renderer or Three import is requested until explicit Open/Retry. Missing or invalid verification details produce a static recovery message before the heavy import or model fetch. Transient transfer/decode/GPU failures retain a generic retry. Selection/actor keys, sequence checks, abort controllers and synchronous browser layout cleanup fence late work; close restores focus and ready controls receive focus.
+
+The reader permits only the configured Supabase origin and exact public `store-assets/library/<sha256>.glb` object, without authored capability query strings, redirects or credentials. It caps the stream by the immutable receipt, checks SHA-256, re-inspects the binary geometry and compares the measured summary before parsing. The runtime uses the existing Three 0.184 runtime with a strict embedded-raster plugin; its loading manager rejects every URL request. It serializes bitmap decoding, checks dimensions, normalizes the measured world bounds, requires WebGL2, exposes 44px keyboard controls and renders only on interaction/resize. Drawing size is capped at one million pixels, 2048 logical pixels and DPR 1.5. Cleanup owns geometry/material/texture/bitmap/control/observer/frame/canvas/context lifetimes, including late completions. These are policy limits and lifecycle controls, not a measured peak-memory or GPU-quality claim.
+
+DEPENDENCIES: Added exact development dependency `@types/three@0.184.1` and only its required graph to package.json, bun.lock and package-lock.json. Bun's generated hoisting places Tween 23.1.3 for the type graph and preserves each existing globe consumer's exact 25.0.0 dependency in nested entries. npm preserves all 1,736 existing package entries and all unrelated root declarations, adding six development entries and the new root type declaration only. No runtime package version is upgraded. A final source diff restored the original position of npm's unchanged string_decoder entry; its parsed JSON remains identical to the verified additive graph.
+
+EVIDENCE: The three focused suites passed 37/37 unique cases with no unhandled errors: receipt-bound fetches, actual-byte checksum/summary checks, explicit loading, missing verification, actor/selection A-B-A races, synchronous cleanup, focus and resource ownership. Real GLTFLoader and OrbitControls parse generated fixtures; WebGLRenderer and ImageBitmap are test doubles, so these tests do not certify GPU rendering or visual appearance. Scoped viewer/core TypeScript passed using the actual private 0.184.1 declarations. Final six-file ESLint passed with zero errors/warnings; the corrected component suite passed 12/12 again (already included in the 37 unique cases). Production hashes are identical to the original 37-pass run, and the sole test signal-holder correction has an exact inverse-hash proof to that tested fixture. Frozen Bun lock-only verification passed without a dependency tree installation in the manifest prefix. Own final lease `dce5841d-1f56-4896-ae9f-31ac3b8ddfdb` released at `2026-11-25T02:27:05.074Z`; DC session 55092 exited 0. Receipts: ignored `.qa/glb-viewer-run01/`, `.qa/glb-viewer-run02/`, `.qa/glb-viewer-final-validation.json` and shared `R10-AGENT03-GLB-VIEWER-FINAL-VALIDATION.json`.
+
+FAILED / RECOVERED: The first private full-manifest npm lock-only attempt reached its 60-second process bound without changing the copied npm lock. The recovery used a small official-registry graph and actual private types; all 37 tests and scoped TypeScript passed, while the lock assembler refused unrelated pre-existing root drift and lint found one prefer-const in a new test. Preserved both failure receipts. The final package deliberately keeps that existing npm drift, and the test-only mutable signal holder now satisfies lint. A foreign Agent04 full-guard lease caused one safe preflight refusal; the bounded waiter required its matching terminal receipt, absent lease, zero actual heavy/browser processes and fresh headroom before atomic acquisition. No foreign lease or process was modified.
+
+The existing npm root declarations below remain untouched; full npm frozen consistency is NOT claimed:
+
+| Dependency | Existing npm root declaration | Existing package.json declaration |
+|---|---|---|
+| @capacitor/android | ^8.3.4 | 8.3.5 |
+| @capacitor/ios | ^8.3.4 | 8.3.5 |
+| @capacitor/push-notifications | missing | ^8 |
+| @tanstack/react-router | 1.163.3 | 1.170.41 |
+| @tanstack/react-start | 1.163.3 | 1.168.60 |
+| @tanstack/router-plugin | 1.163.3 | 1.168.42 |
+| @lovable.dev/vite-tanstack-config | 2.23.1 | 2.27.1 |
+| fast-png | missing | 6.4.0 |
+| drizzle-kit | missing | 0.x |
+| drizzle-orm | missing | 0.x |
+| postgres | missing | ^3.4.9 |
+
+NOT DONE / BLOCKED: The worktree node_modules remains the unchanged junction to the parent lane. Exact types were installed only at `D:/app/ilwir-omni-agent03-r10-glb/.qa/glb-types/node_modules/@types/three`; temporary TypeScript path mapping is ignored and no ambient-any declaration or committed path workaround exists. Root must materialize reviewed dependencies under its own exclusive install/validation lease before integrated full-guard acceptance. No full application TypeScript/build, browser/GPU acceptance, Workers resource benchmark, production SQL application, model attachment to product slots, ingestion-authority change, push or deployment was performed. Root owns media capability/receipt/SQL/MediaLibrary integration; canonical ledgers remain Agent05-owned.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| wb-expert-frontend-developer | Actual complete SKILL.md, repository AGENTS and relevant DESIGN accessibility rules read in this continuing task | Explicit user-controlled loading, semantic focus, bounded resources, meaningful states and cleanup |
+| wb-expert-code-review-expert | Actual complete SKILL.md read in this continuing task | Exact pinned source reviews, unchanged authority contracts and source/native/live evidence separation |
+
+NEXT: Root independently reviews the six viewer/test files and three manifest diffs, integrates the pinned package with its separate media authority/UI candidate, and validates actual installed types plus the coherent runtime/DB suites. Real device/browser rendering and deployment acceptance remain open. Source readiness self-score: 8/10.
