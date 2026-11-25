@@ -1,54 +1,228 @@
-import {mediaSignedPut,mediaSignedPutUrl} from "@/lib/store/media-upload-client";
-import {useAuth} from "@/lib/auth";
-import {isRasterMime} from "@/lib/store/media-raster";
-import {useEffect,useRef,useState} from "react";
-import {useServerFn} from "@tanstack/react-start";
-import {createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn,importMediaArtworkFn,getMediaLineageFn,backfillMediaReferenceSourceFn} from "@/lib/store/media-library.functions";
-import {mediaMimes,publicUploadMimes,MEDIA_MAX,type MediaAsset,type MediaMime} from "@/lib/store/media-library";
-const button="min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
-const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
-type LibraryProps={onSelect?:(asset:MediaAsset)=>void;imagesOnly?:boolean};
-export function MediaLibrary(props:LibraryProps){
- const {user,session,loading}=useAuth();
- if(loading||!user||!session||session.user.id!==user.id)return <p role="status" className="text-sm text-muted-foreground">Sign in to manage media.</p>;
- return <ScopedMediaLibrary key={user.id} {...props} actor={user.id} accessToken={session.access_token}/>;
+import { mediaSignedPut, mediaSignedPutUrl } from "@/lib/store/media-upload-client";
+import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { createMediaActorScope, MediaActorScopeEnded } from "@/lib/store/media-actor-scope";
+import { isRasterMime } from "@/lib/store/media-raster";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  createMediaUploadFn,
+  finalizeMediaUploadFn,
+  mediaUploadStatusFn,
+  cancelMediaUploadFn,
+  listMediaAssetsFn,
+  editMediaAssetFn,
+  getMediaUsageFn,
+  listMediaJobsFn,
+  createMediaDerivativeFn,
+  importMediaArtworkFn,
+  getMediaLineageFn,
+  backfillMediaReferenceSourceFn,
+} from "@/lib/store/media-library.functions";
+import {
+  mediaMimes,
+  publicUploadMimes,
+  MEDIA_MAX,
+  type MediaAsset,
+  type MediaMime,
+} from "@/lib/store/media-library";
+const button = "min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
+const field = "min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+type LibraryProps = { onSelect?: (asset: MediaAsset) => void; imagesOnly?: boolean };
+export function MediaLibrary(props: LibraryProps) {
+  const { user, session, loading, authConfirmed, actorRevision } = useAuth();
+  if (loading || !authConfirmed)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Checking your account…
+      </p>
+    );
+  if (!user || !session || session.user.id !== user.id)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Sign in to manage media.
+      </p>
+    );
+  return (
+    <ScopedMediaLibrary
+      key={user.id + ":" + actorRevision}
+      {...props}
+      actor={user.id}
+      actorRevision={actorRevision}
+    />
+  );
 }
-function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:LibraryProps&{actor:string;accessToken:string}){
- const list=useServerFn(listMediaAssetsFn),create=useServerFn(createMediaUploadFn),finalize=useServerFn(finalizeMediaUploadFn),status=useServerFn(mediaUploadStatusFn),cancel=useServerFn(cancelMediaUploadFn),edit=useServerFn(editMediaAssetFn);
- const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn),importArtwork=useServerFn(importMediaArtworkFn),getLineage=useServerFn(getMediaLineageFn),backfill=useServerFn(backfillMediaReferenceSourceFn);
- const [sourceUrl,setSourceUrl]=useState("");
- const [jobs,setJobs]=useState<Awaited<ReturnType<typeof listMediaJobsFn>>["items"]>([]),[jobNext,setJobNext]=useState<number|null>(0),[showArchived,setShowArchived]=useState(false);
- const [width,setWidth]=useState(1200),[height,setHeight]=useState(630),[mode,setMode]=useState<"contain"|"crop">("contain");
- const [lineage,setLineage]=useState<Awaited<ReturnType<typeof getMediaLineageFn>>|null>(null);
- const backfillRequest=useRef<{source:string;requestId:string}|null>(null);
- const [usage,setUsage]=useState<Awaited<ReturnType<typeof getMediaUsageFn>>|null>(null);
- const [rows,setRows]=useState<MediaAsset[]>([]),[search,setSearch]=useState(""),[folder,setFolder]=useState(""),[mime,setMime]=useState<MediaMime|"">(""),[next,setNext]=useState<number|null>(0),[selected,setSelected]=useState<MediaAsset|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),[licensed,setLicensed]=useState(false),[job,setJob]=useState<string|null>(null),[phase,setPhase]=useState(""),[uploadFolder,setUploadFolder]=useState("");
- const lock=useRef(false),transfer=useRef<XMLHttpRequest|null>(null);
- const [progress,setProgress]=useState<number|null>(null);
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn()}catch(e){setError(e instanceof Error?e.message:"Media operation failed.")}finally{lock.current=false;setBusy(false);setProgress(null)}}
- async function load(offset=0,archived=showArchived){
-  const result=await list({data:{search,offset,archived,...(folder?{folder}:{}),...(mime?{mime}:{})}});
-  setRows(prev=>offset?[...prev,...result.items]:result.items);setNext(result.nextOffset);
- }
- async function loadJobs(offset=0){const result=await listJobs({data:{offset}});setJobs(prev=>offset?[...prev,...result.items]:result.items);setJobNext(result.nextOffset)}
- useEffect(()=>{void run(async()=>{await load();await loadJobs()});return()=>transfer.current?.abort()},[]);
- async function finish(id:string){setPhase("Verifying bytes and checksum");const result=await finalize({data:{id}});if(!imagesOnly||result.asset.mime.startsWith("image/"))setSelected(result.asset);setPhase("Ready");setJob(null);await load();await loadJobs()}
- async function upload(file:File){
-  if(!licensed)throw new Error("Confirm public rights first.");
-  if(!publicUploadMimes.some(m=>m===file.type)||file.size>MEDIA_MAX)throw new Error("Unsupported format or file exceeds 20 MB.");
-  setPhase("Preparing private staging");
-  const result=await create({data:{requestId:crypto.randomUUID(),name:file.name,folder:uploadFolder,mime:file.type as MediaMime,bytes:file.size,publicLicensed:true}});
-  setJob(result.id);setPhase("Uploading to private staging");
-  const base=import.meta.env.VITE_SUPABASE_URL,apiKey=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if(!accessToken||!base||!apiKey)throw new Error("Sign in again to resume the upload.");
-  const url=mediaSignedPutUrl(base,result.path,result.token,actor);
-  setProgress(0);
-  await mediaSignedPut({url,file,apiKey,accessToken,onProgress:setProgress,transfer});
-  setProgress(null);
-  await finish(result.id);
- }
- useEffect(()=>{setUsage(null);setLineage(null)},[selected?.id]);
+function ScopedMediaLibrary({
+  onSelect,
+  imagesOnly = false,
+  actor,
+  actorRevision,
+}: LibraryProps & { actor: string; actorRevision: number }) {
+  const scopeRef = useRef<ReturnType<typeof createMediaActorScope> | null>(null);
+  if (!scopeRef.current) scopeRef.current = createMediaActorScope(actor, actorRevision);
+  const scope = scopeRef.current;
+  const list = scope.wrap(useServerFn(listMediaAssetsFn)),
+    create = scope.wrap(useServerFn(createMediaUploadFn)),
+    finalize = scope.wrap(useServerFn(finalizeMediaUploadFn)),
+    status = scope.wrap(useServerFn(mediaUploadStatusFn)),
+    cancel = scope.wrap(useServerFn(cancelMediaUploadFn)),
+    edit = scope.wrap(useServerFn(editMediaAssetFn));
+  const inspectUsage = scope.wrap(useServerFn(getMediaUsageFn)),
+    listJobs = scope.wrap(useServerFn(listMediaJobsFn)),
+    derive = scope.wrap(useServerFn(createMediaDerivativeFn)),
+    importArtwork = scope.wrap(useServerFn(importMediaArtworkFn)),
+    getLineage = scope.wrap(useServerFn(getMediaLineageFn)),
+    backfill = scope.wrap(useServerFn(backfillMediaReferenceSourceFn));
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [jobs, setJobs] = useState<Awaited<ReturnType<typeof listMediaJobsFn>>["items"]>([]),
+    [jobNext, setJobNext] = useState<number | null>(0),
+    [showArchived, setShowArchived] = useState(false);
+  const [width, setWidth] = useState(1200),
+    [height, setHeight] = useState(630),
+    [mode, setMode] = useState<"contain" | "crop">("contain");
+  const [lineage, setLineage] = useState<Awaited<ReturnType<typeof getMediaLineageFn>> | null>(
+    null,
+  );
+  const backfillRequest = useRef<{ source: string; requestId: string } | null>(null);
+  const [usage, setUsage] = useState<Awaited<ReturnType<typeof getMediaUsageFn>> | null>(null);
+  const [rows, setRows] = useState<MediaAsset[]>([]),
+    [search, setSearch] = useState(""),
+    [folder, setFolder] = useState(""),
+    [mime, setMime] = useState<MediaMime | "">(""),
+    [next, setNext] = useState<number | null>(0),
+    [selected, setSelected] = useState<MediaAsset | null>(null);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [licensed, setLicensed] = useState(false),
+    [job, setJob] = useState<string | null>(null),
+    [phase, setPhase] = useState(""),
+    [uploadFolder, setUploadFolder] = useState("");
+  const lock = useRef<symbol | null>(null),
+    transfer = useRef<XMLHttpRequest | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  async function run(fn: () => Promise<void>) {
+    if (lock.current || !scope.isCurrent()) return;
+    const ticket = scope.capture(),
+      operation = Symbol("media-operation");
+    lock.current = operation;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      if (
+        lock.current === operation &&
+        scope.isCurrent(ticket) &&
+        !(e instanceof MediaActorScopeEnded)
+      )
+        setError(e instanceof Error ? e.message : "Media operation failed.");
+    } finally {
+      if (lock.current === operation) {
+        lock.current = null;
+        if (scope.isCurrent(ticket)) {
+          setBusy(false);
+          setProgress(null);
+        }
+      }
+    }
+  }
+  async function load(offset = 0, archived = showArchived) {
+    const result = await list({
+      data: { search, offset, archived, ...(folder ? { folder } : {}), ...(mime ? { mime } : {}) },
+    });
+    setRows((prev) => (offset ? [...prev, ...result.items] : result.items));
+    setNext(result.nextOffset);
+  }
+  async function loadJobs(offset = 0) {
+    const result = await listJobs({ data: { offset } });
+    setJobs((prev) => (offset ? [...prev, ...result.items] : result.items));
+    setJobNext(result.nextOffset);
+  }
+  const initialLoad = useRef(() =>
+    run(async () => {
+      await load();
+      await loadJobs();
+    }),
+  );
+  useLayoutEffect(() => {
+    scope.activate();
+    const abortOwnTransfer = () => {
+      const current = transfer.current;
+      transfer.current = null;
+      current?.abort();
+    };
+    const unsubscribe = authBoot.subscribe(() => {
+      if (scope.isCurrent()) return;
+      scope.dispose();
+      lock.current = null;
+      backfillRequest.current = null;
+      abortOwnTransfer();
+    });
+    return () => {
+      unsubscribe();
+      scope.dispose();
+      lock.current = null;
+      backfillRequest.current = null;
+      abortOwnTransfer();
+    };
+  }, [scope]);
+  useEffect(() => {
+    void initialLoad.current();
+  }, [scope]);
+  async function finish(id: string) {
+    setPhase("Verifying bytes and checksum");
+    const result = await finalize({ data: { id } });
+    if (!imagesOnly || result.asset.mime.startsWith("image/")) setSelected(result.asset);
+    setPhase("Ready");
+    setJob(null);
+    await load();
+    await loadJobs();
+  }
+  async function upload(file: File) {
+    const ticket = scope.capture();
+    if (!licensed) throw new Error("Confirm public rights first.");
+    if (!publicUploadMimes.some((m) => m === file.type) || file.size > MEDIA_MAX)
+      throw new Error("Unsupported format or file exceeds 20 MB.");
+    setPhase("Preparing private staging");
+    const result = await create({
+      data: {
+        requestId: crypto.randomUUID(),
+        name: file.name,
+        folder: uploadFolder,
+        mime: file.type as MediaMime,
+        bytes: file.size,
+        publicLicensed: true,
+      },
+    });
+    setJob(result.id);
+    setPhase("Uploading to private staging");
+    const base = import.meta.env.VITE_SUPABASE_URL,
+      apiKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const accessToken = scope.accessToken(ticket);
+    if (!base || !apiKey) throw new Error("Sign in again to resume the upload.");
+    const url = mediaSignedPutUrl(base, result.path, result.token, actor);
+    setProgress(0);
+    await scope.call(() =>
+      mediaSignedPut({
+        url,
+        file,
+        apiKey,
+        accessToken,
+        onProgress: (p) => {
+          if (scope.isCurrent(ticket)) setProgress(p);
+        },
+        transfer,
+      }),
+    );
+    setProgress(null);
+    await finish(result.id);
+  }
+  useEffect(() => {
+    if (scope.isCurrent()) {
+      setUsage(null);
+      setLineage(null);
+    }
+  }, [scope, selected?.id]);
  const visible=imagesOnly?rows.filter(a=>a.mime.startsWith("image/")):rows;
  return <section className="min-w-0 space-y-4 rounded-xl border border-border p-3">
   <h2 className="text-lg font-semibold">Media library</h2>
@@ -83,7 +257,20 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
    <label className="block text-sm">Name<input className={field} value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})}/></label><label className="block text-sm">Folder<input className={field} value={selected.folder} onChange={e=>setSelected({...selected,folder:e.target.value})}/></label><label className="block text-sm">Alternative text<input className={field} value={selected.alt} onChange={e=>setSelected({...selected,alt:e.target.value})}/></label>
    <div className="grid grid-cols-2 gap-2">{(["focal_x","focal_y"] as const).map(key=><label key={key} className="text-sm">{key==="focal_x"?"Horizontal focal point":"Vertical focal point"}<input className="w-full" type="range" min="0" max="1" step=".01" value={selected[key]} onChange={e=>setSelected({...selected,[key]:Number(e.target.value)})}/></label>)}</div>
    <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const a=await edit({data:{id:selected.id,expected:selected.version,name:selected.name,folder:selected.folder,alt:selected.alt,focalX:selected.focal_x,focalY:selected.focal_y,archived:selected.archived}});setSelected(a);await load()})}>Save details</button>
-   {onSelect&&!selected.archived&&(!imagesOnly||selected.mime.startsWith("image/"))&&<button className={button} type="button" disabled={busy} onClick={()=>onSelect(selected)}>Use selected file</button>}
+            {onSelect &&
+              !selected.archived &&
+              (!imagesOnly || selected.mime.startsWith("image/")) && (
+                <button
+                  className={button}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (scope.isCurrent()) onSelect(selected);
+                  }}
+                >
+                  Use selected file
+                </button>
+              )}
    <button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{await edit({data:{id:selected.id,expected:selected.version,name:selected.name,folder:selected.folder,alt:selected.alt,focalX:selected.focal_x,focalY:selected.focal_y,archived:!selected.archived}});setSelected(null);await load()})}>{selected.archived?"Restore to library":"Archive from library"}</button></div>
    {!selected.archived&&isRasterMime(selected.mime)&&<div className="space-y-2 rounded-lg border p-3">
     <h3 className="font-semibold text-sm">Create optimized copy</h3><p className="text-xs text-muted-foreground">Creates a new WebP from this approved asset, using the focal point. Never changes the original or its references; never upscales.</p>
