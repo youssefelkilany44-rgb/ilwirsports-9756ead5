@@ -10,6 +10,7 @@ import {
   type MerchantOrderFilters,
 } from "@/lib/store/merchant-order-views";
 import { filterOrders } from "@/lib/order-search";
+import { compareOrderReadPosition, isOrderReadTimestamp } from "./order-read-timestamp";
 
 export type MerchantOrderCandidate = {
   id: string;
@@ -26,7 +27,7 @@ export type MerchantOrderCandidate = {
   order_entitlements?: { id: string; kind?: string | null }[] | null;
   total_cents?: number | null;
   free_claims?: { id: string }[] | null;
-  payments?: {id:string;provider:string;status:string;created_at:string}[]|null;
+  payments?: { id: string; provider: string; status: string; created_at: string }[] | null;
 };
 
 export type MerchantOrderSelection = MerchantOrderFilters & {
@@ -37,8 +38,18 @@ export type MerchantOrderSelection = MerchantOrderFilters & {
   limit: number;
 };
 
-export function latestOrderPayment<T extends {id:string;created_at:string}>(rows:readonly T[]|null|undefined):T|null{
-  return [...(rows??[])].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id.localeCompare(a.id))[0]??null;
+export function latestOrderPayment<T extends { id: string; created_at: string }>(
+  rows: readonly T[] | null | undefined,
+): T | null {
+  const payments = [...(rows ?? [])];
+  if (
+    payments.some(
+      (row) => !isOrderReadTimestamp(row.created_at) || typeof row.id !== "string" || !row.id,
+    )
+  ) {
+    throw new Error("Payment chronology could not be verified.");
+  }
+  return payments.sort((a, b) => compareOrderReadPosition(b, a))[0] ?? null;
 }
 export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
   allCandidates: readonly T[],
@@ -54,14 +65,22 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
     filterOrders(
       allCandidates.map((row) => ({
         ...row,
-        order_entitlements: Array.isArray(row.order_entitlements) ? row.order_entitlements : row.order_entitlements ? [row.order_entitlements] : [],
+        order_entitlements: Array.isArray(row.order_entitlements)
+          ? row.order_entitlements
+          : row.order_entitlements
+            ? [row.order_entitlements]
+            : [],
         ...classifyOrderBusinessDomain(row),
         ...classifyOrderFamily(row),
       })),
       selection.search ?? "",
     ),
     { category: selection.category, paymentMode: selection.paymentMode, action: selection.action },
-  ).filter(row=>!selection.paymentStatus||latestOrderPayment(row.payments)?.status===selection.paymentStatus);
+  ).filter(
+    (row) =>
+      !selection.paymentStatus ||
+      latestOrderPayment(row.payments)?.status === selection.paymentStatus,
+  );
   const status_counts: Record<string, number> = { all: byFacet.length };
   for (const row of byFacet) {
     status_counts[row.status] = (status_counts[row.status] ?? 0) + 1;
@@ -69,10 +88,15 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
   const matching = selection.status
     ? byFacet.filter((row) => row.status === selection.status)
     : byFacet;
+  if (
+    matching.some(
+      (row) => !isOrderReadTimestamp(row.created_at) || typeof row.id !== "string" || !row.id,
+    )
+  ) {
+    throw new Error("Order chronology could not be verified.");
+  }
   // Equal timestamps require a unique, repeatable id tiebreaker.
-  const ordered = [...matching].sort(
-    (a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
-  );
+  const ordered = [...matching].sort((a, b) => compareOrderReadPosition(b, a));
   return {
     ids: ordered.slice(selection.offset, selection.offset + selection.limit).map((row) => row.id),
     total: matching.length,

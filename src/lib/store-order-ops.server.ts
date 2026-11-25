@@ -19,6 +19,9 @@ import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from 
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
 import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
+import { readOrderList } from "@/lib/mcp/order-list-read.server";
+import type { OrderListInput } from "@/lib/mcp/order-read-contracts.server";
+import { validTimestamp } from "@/lib/mcp/tools/_audit-page-cursor";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
@@ -78,28 +81,16 @@ function shipTo(o: Record<string, any>) {
 // ============================================================================
 export async function storeListOrders(
   ctx: ToolContext,
-  input: {status?:string;payment_status?:string;since?:string;q?:string;limit?:number;offset?:number;category?:string;payment_mode?:string},
-):Promise<StoreOpResult>{
-  const g=await guardStore(ctx);if(!g.ok)return g;
-  try{
-    const {readMerchantOrdersFiltered}=await import("@/lib/store/merchant-orders-query.server");
-    const {latestOrderPayment}=await import("@/lib/store/merchant-order-page");
-    const page=await readMerchantOrdersFiltered(g.userId,{
-      status:input.status,paymentStatus:input.payment_status,since:input.since,search:input.q??"",
-      limit:input.limit??20,offset:input.offset??0,category:input.category??"store_product",paymentMode:input.payment_mode??"all"
-    });
-    return ok({count:page.rows.length,total:page.total,offset:page.offset,limit:page.limit,
-      status_counts:page.status_counts,scope:"same complete bounded merchant-order query as admin; not a financial settlement report",
-      orders:page.rows.map(r=>{
-        const payment=latestOrderPayment(r.payments);
-        return {id:r.id,created_at:r.created_at,status:r.status,total_cents:r.total_cents,currency:r.currency,
-          item_count:(r.order_items??[]).reduce((n,i)=>n+i.quantity,0),
-          order_family:r.order_family,classification_reason:r.classification_reason,
-          customer:{name:r.shipping_name??null,email:maskEmail(r.guest_email),phone:maskPhone(r.shipping_phone),member:!!r.user_id},
-          ship_to:shipTo(r),fulfilment:{carrier:r.carrier,tracking_number:r.tracking_number,tracking_url:r.tracking_url},
-          payment:payment?{provider:payment.provider,status:payment.status}:null,payment_mode:r.payment_mode};
-      })});
-  }catch{return fail("read_failed","Merchant order query unavailable or exceeds safe scan; narrow filters and retry.");}
+  input: OrderListInput,
+): Promise<StoreOpResult> {
+  // Reauthorize independently of discovery and before the domain's service client.
+  try {
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return fail(guard.code, guard.error);
+    return readOrderList(guard, input);
+  } catch {
+    return fail("read_failed", "Could not verify the order list.");
+  }
 }
 
 // ============================================================================
@@ -537,7 +528,9 @@ export async function storeSalesReport(
   if (error) return fail("read_failed", "Could not read the atomic Store sales snapshot.");
   if (!snapshot || snapshot.version !== 1 ||
       typeof snapshot.complete !== "boolean" || !Array.isArray(snapshot.rows) ||
-      typeof snapshot.statement_at !== "string") {
+    typeof snapshot.statement_at !== "string" ||
+    !validTimestamp(snapshot.statement_at)
+  ) {
     return fail("report_incomplete", "Atomic Store sales snapshot was invalid; no totals returned.");
   }
   if (!snapshot.complete || snapshot.rows.length > 5000) {
@@ -546,6 +539,23 @@ export async function storeSalesReport(
   // The snapshot includes payment captures and refund evidence in the SAME
   // SQL statement as orders/items/entitlements. Never call the legacy
   // isLiveOrder(null)=true compatibility predicate for financial settlement.
+  if (
+    snapshot.rows.some(
+      (row: unknown) =>
+        !row ||
+        typeof row !== "object" ||
+        !("created_at" in row) ||
+        typeof row.created_at !== "string" ||
+        !validTimestamp(row.created_at) ||
+        Date.parse(row.created_at) < Date.parse(from) ||
+        Date.parse(row.created_at) >= Date.parse(to),
+    )
+  ) {
+    return fail(
+      "report_incomplete",
+      "Sales snapshot contains invalid or out-of-range timestamps; no totals returned.",
+    );
+  }
   const reconciliation = reconcileStoreMerchandiseSnapshot(snapshot.rows);
   if (!reconciliation.ok) return fail(reconciliation.code, reconciliation.message);
   const {
@@ -555,7 +565,11 @@ export async function storeSalesReport(
   } = reconciliation;
   if (!rows.length) {
     return ok({
-      from, to, group_by: input.group_by, orders: 0,
+      from,
+      to,
+      statement_at: snapshot.statement_at,
+      group_by: input.group_by,
+      orders: 0,
       excluded_mixed_orders: heldMixedOrders, excluded_entitlement_orders,
       excluded_unclassified_orders, excluded_unpaid_orders, money_basis,
       period_basis: "order_created_at_half_open_cohort_current_ledger_snapshot",
@@ -603,6 +617,11 @@ export async function storeSalesReport(
       }
     }
   }
+  if (groups.size > 5000)
+    return fail(
+      "report_incomplete",
+      "Too many groups; narrow the range. No partial totals returned.",
+    );
   if ([...totals.values()].some((x) =>
         !Number.isSafeInteger(x.orders) || !Number.isSafeInteger(x.revenue_cents) ||
         !Number.isSafeInteger(x.captured_gross_cents) ||

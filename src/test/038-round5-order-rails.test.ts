@@ -3,7 +3,14 @@ import {classifyOrderFamily} from "@/lib/store/order-family";
 import {selectMerchantOrderPage} from "@/lib/store/merchant-order-page";
 import {productRailDiagnostics,productRailBlockers,type ProductRailView} from "@/lib/store/product-rail-policy";
 import {DEFAULT_PAYMENT_DOMAIN_RULES} from "@/lib/hitpay-settings.types";
-const base={id:"order",created_at:"2026-01-01",status:"paid",payment_mode:"live",total_cents:1000,order_items:[{id:"line"}]};
+const base = {
+  id: "order",
+  created_at: "2026-01-01T00:00:00Z",
+  status: "paid",
+  payment_mode: "live",
+  total_cents: 1000,
+  order_items: [{ id: "line" }],
+};
 describe("R5 order source evidence",()=>{
  it("recognises object relationship as well as array",()=>{expect(classifyOrderFamily({order_entitlements:{kind:"flex_entry"}}).order_family).toBe("flex_league");expect(classifyOrderFamily({order_entitlements:[{kind:"league_entry"}]}).order_family).toBe("team_league");});
  it("requires claim binding and zero value",()=>{expect(classifyOrderFamily({...base,total_cents:0,payment_mode:"free",free_claims:[{id:"c"}]}).order_family).toBe("free_claim");expect(classifyOrderFamily({...base,total_cents:0,payment_mode:"free"}).order_family).toBe("review");expect(classifyOrderFamily({...base,free_claims:[{id:"c"}]}).order_family).toBe("review");});
