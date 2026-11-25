@@ -315,7 +315,13 @@ describe("author profile SQL aggregate contract", () => {
       assetId, sha256: sha, mime: "image/png" };
     const created = await mutate(request, { portrait });
     await mutate(publish(request.id, 1, 1), { portrait });
-    await expect(db.query("DELETE FROM public.store_media_assets WHERE id=$1", [assetId])).rejects.toMatchObject({ code: "23503" });
+    // The exact candidate uses ON DELETE RESTRICT; the observed diagnostic is 23001.
+    await expect(db.query("DELETE FROM public.store_media_assets WHERE id=$1", [assetId])).rejects.toMatchObject({
+      code: "23001",
+      constraint: "article_author_profile_revisions_portrait_asset_id_fkey",
+      table: "article_author_profile_revisions",
+    });
+    expect((await db.query("SELECT id FROM public.store_media_assets WHERE id=$1", [assetId])).rows).toEqual([{ id: assetId }]);
     await db.query("UPDATE public.store_media_assets SET archived=true,version=version+1 WHERE id=$1", [assetId]);
     expect(await mutate(request, { portrait })).toEqual(created);
     await expect(mutate(save(request.id, 2, document), { portrait })).rejects.toThrow("author_profile_portrait_unavailable");
