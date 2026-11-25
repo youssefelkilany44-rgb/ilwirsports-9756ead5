@@ -1,4 +1,4 @@
-import {readMediaSlotProjection} from "@/lib/store/product-media-slots";
+import { readMediaSlotProjection } from "@/lib/store/product-media-slots";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
 import { useQuery } from "@tanstack/react-query";
@@ -52,7 +52,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     inventory_policy: p.inventory_policy ?? null,
     delivery_method: p.delivery_method ?? null,
     payment_policy: p.payment_policy ?? null,
-    external_url: typeof p.external_url === "string" && p.external_url.length > 0 ? p.external_url : null,
+    external_url:
+      typeof p.external_url === "string" && p.external_url.length > 0 ? p.external_url : null,
     requires_package: p.requires_package === true,
     free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
     download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
@@ -60,8 +61,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     media_slots: readMediaSlotProjection(p.media_slots),
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
-      id: typeof i.id === 'string' ? i.id : undefined,
-      alt: typeof i.alt === 'string' ? i.alt : null,
+      id: typeof i.id === "string" ? i.id : undefined,
+      alt: typeof i.alt === "string" ? i.alt : null,
       position: i.position ?? 0,
     })),
     thumb_url: typeof p.thumb_url === "string" && p.thumb_url.length > 0 ? p.thumb_url : null,
@@ -94,8 +95,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     metadata: p.metadata && typeof p.metadata === "object" ? p.metadata : null,
     pillars: p.pillars ?? null,
     faq: p.faq ?? null,
-    customer_input_schema: p.customer_input_schema == null
-      ? null : parsePublishedProductInput(p.customer_input_schema),
+    customer_input_schema:
+      p.customer_input_schema == null ? null : parsePublishedProductInput(p.customer_input_schema),
     // Honest badges + the real stock count are computed server-side; carry them
     // through so the card can render them. Dropping these here silently killed
     // the whole low_stock/best_seller/sale/new badge system on the grid.
@@ -277,7 +278,10 @@ export async function fetchLiveStorefrontHome(
  * public catalog grid with released sections and their current public product
  * references, using the same payload normalization for SSR and the browser.
  */
-export function useStorefrontHome(source: StorefrontSource, initialHome?: StorefrontHomePayload | null) {
+export function useStorefrontHome(
+  source: StorefrontSource,
+  initialHome?: StorefrontHomePayload | null,
+) {
   const live = useServerFn(listProducts);
   const liveContent = useServerFn(getLiveStorefrontContent);
   const preview = useServerFn(getPreviewStorefront);

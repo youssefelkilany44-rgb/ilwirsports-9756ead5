@@ -1,4 +1,4 @@
-import {resolveProductMedia} from "@/lib/store/product-media-resolver";
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Public read of the LIVE storefront's admin-authored content:
 // homepage sections + collections. Mirrors the preview shape so the shared
 // <Storefront> renders identically in live and preview. Published content only.

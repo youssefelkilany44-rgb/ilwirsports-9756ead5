@@ -1,4 +1,4 @@
-import {resolveProductMedia} from "@/lib/store/product-media-resolver";
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. New store features land here once and appear in both modes.
 //
@@ -10,7 +10,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package, PencilLine, Library } from "lucide-react";
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  ArrowRight,
+  BookHeart,
+  Crown,
+  Zap,
+  HandHeart,
+  Users,
+  Clock,
+  Plus,
+  Loader2,
+  Package,
+  PencilLine,
+  Library,
+} from "lucide-react";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
@@ -34,7 +50,13 @@ import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
 import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
-import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
+import {
+  categoryOf,
+  getStorefrontFilterOptions,
+  matchesStorefrontFilter,
+  normalizeStorefrontFilterId,
+  STOREFRONT_FILTER_GROUPS,
+} from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -95,12 +117,21 @@ const PILLARS = [
   },
 ] as const;
 
-export function Storefront({ source, mode, initialCategory, initialQuery, initialHome }: StorefrontProps) {
+export function Storefront({
+  source,
+  mode,
+  initialCategory,
+  initialQuery,
+  initialHome,
+}: StorefrontProps) {
   useStorePresence(source === "live" && mode === "real");
   const { t } = useI18n();
   const { user } = useAuth();
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
-  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source, initialHome);
+  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(
+    source,
+    initialHome,
+  );
   const contentError = data?.contentError;
 
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
@@ -136,11 +167,11 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
       ? new URLSearchParams(window.location.search).get("c") || "all"
       : "all";
   const initialUrlQ =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("q") || ""
-      : "";
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("q") || "" : "";
 
-  const [activeCat, setActiveCat] = useState(normalizeStorefrontFilterId(initialCategory || initialUrlC));
+  const [activeCat, setActiveCat] = useState(
+    normalizeStorefrontFilterId(initialCategory || initialUrlC),
+  );
   const [rawQuery, setRawQuery] = useState(initialQuery || initialUrlQ);
   const [debouncedQuery, setDebouncedQuery] = useState(rawQuery);
   const [sortOrder, setSortOrder] = useState<StorefrontSort>("featured");
@@ -198,20 +229,25 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     }
   }, [activeCat, debouncedQuery]);
 
-  const filtering = activeCat !== "all" || debouncedQuery.trim().length > 0 || sortOrder !== "featured";
+  const filtering =
+    activeCat !== "all" || debouncedQuery.trim().length > 0 || sortOrder !== "featured";
   const filtered = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     // Keep Agent 2 discovery/sorting and Agent 3's canonical taxonomy.
-    const sourceList = activeCat === "all" && !q && sortOrder === "featured"
-      ? physical : products;
-    return sortStorefrontDisplayItems(sourceList.filter((p) => {
-      const catOk = matchesStorefrontFilter(p, normalizeStorefrontFilterId(activeCat));
-      const qOk =
-        !q ||
-        p.title.toLowerCase().includes(q) ||
-        String(p.description ?? "").toLowerCase().includes(q);
-      return catOk && qOk;
-    }), sortOrder);
+    const sourceList = activeCat === "all" && !q && sortOrder === "featured" ? physical : products;
+    return sortStorefrontDisplayItems(
+      sourceList.filter((p) => {
+        const catOk = matchesStorefrontFilter(p, normalizeStorefrontFilterId(activeCat));
+        const qOk =
+          !q ||
+          p.title.toLowerCase().includes(q) ||
+          String(p.description ?? "")
+            .toLowerCase()
+            .includes(q);
+        return catOk && qOk;
+      }),
+      sortOrder,
+    );
   }, [products, physical, activeCat, debouncedQuery, sortOrder]);
   const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
   const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
@@ -401,9 +437,11 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-xs text-mist">
-            {isLoading ? "Loading products…" : isError
-              ? "Catalog temporarily unavailable"
-              : `${filtering ? filtered.length : products.length} product${(filtering ? filtered.length : products.length) === 1 ? "" : "s"}${filtering ? " match your selection" : " in the catalog"}`}
+            {isLoading
+              ? "Loading products…"
+              : isError
+                ? "Catalog temporarily unavailable"
+                : `${filtering ? filtered.length : products.length} product${(filtering ? filtered.length : products.length) === 1 ? "" : "s"}${filtering ? " match your selection" : " in the catalog"}`}
           </p>
           <label className="flex min-h-11 items-center gap-2 text-xs font-medium text-mist">
             Sort by
@@ -425,8 +463,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             const entries = storeFilters.filter((filter) => filter.group === group);
             if (!entries.length) return null;
             return (
-              <div key={group} role="group" aria-label={t(groupLabel)}
-                className="flex shrink-0 items-center gap-2">
+              <div
+                key={group}
+                role="group"
+                aria-label={t(groupLabel)}
+                className="flex shrink-0 items-center gap-2"
+              >
                 {group !== "all" && (
                   <span className="shrink-0 text-[10px] font-bold text-mist/80" aria-hidden="true">
                     {t(groupLabel)}
@@ -435,15 +477,22 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
                 {entries.map(({ id, labelKey, count }) => {
                   const active = activeCat === id;
                   return (
-                    <button key={id} type="button" onClick={() => setActiveCat(id)}
-                      aria-pressed={active} aria-label={`${t(labelKey)} (${count})`}
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveCat(id)}
+                      aria-pressed={active}
+                      aria-label={`${t(labelKey)} (${count})`}
                       className={
                         active
                           ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold text-onyx glow-gold-sm snap-start"
                           : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold text-mist backdrop-blur-md transition hover:text-pearl snap-start"
-                      }>
+                      }
+                    >
                       <span className="whitespace-normal text-center">{t(labelKey)}</span>
-                      <span aria-hidden="true" className="ms-1.5 tabular-nums opacity-75">{count}</span>
+                      <span aria-hidden="true" className="ms-1.5 tabular-nums opacity-75">
+                        {count}
+                      </span>
                     </button>
                   );
                 })}
@@ -519,7 +568,14 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
 
       {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader
-        eyebrow={filtering ? t(storeFilters.find((filter) => filter.id === activeCat)?.labelKey ?? "store.category.all") : t("store.dropEyebrow")}
+        eyebrow={
+          filtering
+            ? t(
+                storeFilters.find((filter) => filter.id === activeCat)?.labelKey ??
+                  "store.category.all",
+              )
+            : t("store.dropEyebrow")
+        }
         title={filtering ? t("store.results", { count: filtered.length }) : t("store.dropTitle")}
         hint={filtering ? undefined : t("store.dropHint")}
       />
@@ -573,7 +629,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
+                <StorefrontProductCard
+                  p={p}
+                  source={source}
+                  mode={mode}
+                  searchResult={!!debouncedQuery.trim()}
+                />
               </Reveal>
             ))}
           </div>
@@ -582,7 +643,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
-              <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
+              <StorefrontProductCard
+                p={p}
+                source={source}
+                mode={mode}
+                searchResult={!!debouncedQuery.trim()}
+              />
             </Reveal>
           ))}
         </div>
@@ -638,7 +704,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5 lg:grid-cols-3">
             {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
+                <StorefrontProductCard
+                  p={p}
+                  source={source}
+                  mode={mode}
+                  searchResult={!!debouncedQuery.trim()}
+                />
               </Reveal>
             ))}
           </div>
@@ -735,7 +806,7 @@ function SectionHeader({
 
 /** Storage render failures must not strand a correctly uploaded master. */
 function restoreOriginalArtwork(img: HTMLImageElement, original: string) {
-  if (!original || img.getAttribute("src") === original && !img.srcset) return;
+  if (!original || (img.getAttribute("src") === original && !img.srcset)) return;
   img.removeAttribute("srcset");
   img.src = original;
 }
@@ -1114,7 +1185,16 @@ export function StorefrontProductCard({
   const kindLabel = kindDisplayLabel(cardKind);
   const nonParcelDirect = cardKind === "digital_download" || cardKind === "external_link";
   const needsProductPage = nonParcelDirect || p.customer_input_schema != null;
-  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" && p.price_cents === 0 ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
+  const cardActionLabel =
+    cardKind === "external_link"
+      ? "View offer"
+      : cardKind === "digital_download"
+        ? p.billing_model === "free" && p.price_cents === 0
+          ? "Get it free"
+          : "View details"
+        : p.customer_input_schema != null
+          ? "Customize"
+          : "Add to bag";
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1140,7 +1220,10 @@ export function StorefrontProductCard({
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = p.price_cents > 0 && typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
-    !media.explicitGrid && !(searchResult && media.search !== media.grid) && p.primary_media === "video" && media.video
+    !media.explicitGrid &&
+    !(searchResult && media.search !== media.grid) &&
+    p.primary_media === "video" &&
+    media.video
       ? { src: media.video, poster: media.poster }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
@@ -1176,119 +1259,147 @@ export function StorefrontProductCard({
           })
         }
       >
-        <div data-testid="store-card-artwork" className="relative aspect-[4/5] w-full overflow-hidden bg-onyx">
-        {videoCover ? (
-          <StorefrontVideoCover
-            src={videoCover.src}
-            poster={videoCover.poster}
-            fallbackImg={img || null}
-            alt={p.title}
-          />
-        ) : cardThumb ? (
-          <>
-            <SmartImage
-              src={cardThumb}
+        <div
+          data-testid="store-card-artwork"
+          className="relative aspect-[4/5] w-full overflow-hidden bg-onyx"
+        >
+          {videoCover ? (
+            <StorefrontVideoCover
+              src={videoCover.src}
+              poster={videoCover.poster}
+              fallbackImg={img || null}
               alt={p.title}
-              width={640}
-              height={800}
-              resizeMode="contain"
-              quality={86}
-              sizes="(max-width: 640px) 50vw, 320px"
-              surface="store-grid"
-              className="h-full w-full object-contain"
-              style={{ backgroundColor: "transparent" }}
-              onError={(e) => restoreOriginalArtwork(e.currentTarget, cardThumb)}
             />
-          </>
-        ) : (
-          <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
-        )}
-        {media.hover && media.hover !== cardThumb && <img aria-hidden="true" alt="" src={media.hover} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full bg-onyx object-contain opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none" />}
-        {primary && (
-          <span
-            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
-          >
-            {badgeLabel(primary, p.total_stock)}
-          </span>
-        )}
-        {debug && (
-          <span
-            className="absolute bottom-2 left-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 ring-1 ring-emerald-500/40"
-            title="Badge rule that won (debug)"
-          >
-            won:{primary ?? "none"} • all:{(p.badges ?? []).join(",") || "—"}
-          </span>
-        )}
+          ) : cardThumb ? (
+            <>
+              <SmartImage
+                src={cardThumb}
+                alt={p.title}
+                width={640}
+                height={800}
+                resizeMode="contain"
+                quality={86}
+                sizes="(max-width: 640px) 50vw, 320px"
+                surface="store-grid"
+                className="h-full w-full object-contain"
+                style={{ backgroundColor: "transparent" }}
+                onError={(e) => restoreOriginalArtwork(e.currentTarget, cardThumb)}
+              />
+            </>
+          ) : (
+            <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
+          )}
+          {media.hover && media.hover !== cardThumb && (
+            <img
+              aria-hidden="true"
+              alt=""
+              src={media.hover}
+              loading="lazy"
+              className="pointer-events-none absolute inset-0 h-full w-full bg-onyx object-contain opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
+            />
+          )}
+          {primary && (
+            <span
+              className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
+            >
+              {badgeLabel(primary, p.total_stock)}
+            </span>
+          )}
+          {debug && (
+            <span
+              className="absolute bottom-2 left-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 ring-1 ring-emerald-500/40"
+              title="Badge rule that won (debug)"
+            >
+              won:{primary ?? "none"} • all:{(p.badges ?? []).join(",") || "—"}
+            </span>
+          )}
         </div>
 
         <div className="flex min-h-[142px] flex-1 flex-col gap-2 px-3 pt-3 pb-2">
-        <div className="min-w-0">
-          <p className="line-clamp-4 min-h-[5rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl" title={p.title}>{p.title}</p>
-          {kindLabel && (
+          <div className="min-w-0">
             <p
-              data-testid="store-card-kind"
-              data-kind={cardKind}
-              className="mt-1 break-words text-[11px] font-medium leading-4 text-mist"
+              className="line-clamp-4 min-h-[5rem] break-words font-display text-[13px] leading-5 font-semibold text-pearl"
+              title={p.title}
             >
-              {kindLabel}
+              {p.title}
             </p>
-          )}
-          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined} />
-          {hasSale && (
-            <p className="mt-0.5 text-[10px] text-mist line-through">
-              {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
-            </p>
-          )}
-          {!nonParcelDirect && purchasableVariants.length === 0 && (
-            <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
-              {t("store.quickAdd.soldOut")}
-            </p>
-          )}
-        </div>
+            {kindLabel && (
+              <p
+                data-testid="store-card-kind"
+                data-kind={cardKind}
+                className="mt-1 break-words text-[11px] font-medium leading-4 text-mist"
+              >
+                {kindLabel}
+              </p>
+            )}
+            <MemberPrice
+              priceCents={p.price_cents}
+              currency={p.currency}
+              compact
+              freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined}
+            />
+            {hasSale && (
+              <p className="mt-0.5 text-[10px] text-mist line-through">
+                {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
+              </p>
+            )}
+            {!nonParcelDirect && purchasableVariants.length === 0 && (
+              <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
+                {t("store.quickAdd.soldOut")}
+              </p>
+            )}
+          </div>
         </div>
       </ProductLink>
       <div className="absolute end-2 top-2 z-10">
         <WishlistButton productId={p.id} variant="overlay" />
       </div>
       <div className="flex min-h-[56px] items-center justify-end gap-2 border-t border-border/60 px-3 py-2">
-      {!nonParcelDirect && purchasableVariants.length === 0 ? (
-        <div>
-          <WishlistButton productId={p.id} variant="inline" notify />
-        </div>
-      ) : (
-        <button
-          ref={triggerRef}
-          type="button"
-          disabled={isPending}
-          aria-label={needsProductPage ? cardActionLabel + ": " + p.title : t("store.quickAdd.add")}
-          aria-busy={isPending}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (needsProductPage) {
-              navigate({ to: (source === "preview" ? "/admin/store/preview/product/$slug" : "/product/$slug") as any, params: { slug: p.slug } } as never);
-              return;
+        {!nonParcelDirect && purchasableVariants.length === 0 ? (
+          <div>
+            <WishlistButton productId={p.id} variant="inline" notify />
+          </div>
+        ) : (
+          <button
+            ref={triggerRef}
+            type="button"
+            disabled={isPending}
+            aria-label={
+              needsProductPage ? cardActionLabel + ": " + p.title : t("store.quickAdd.add")
             }
-            const rect = event.currentTarget.getBoundingClientRect();
-            // Quick-add always drops the default (first available) variant
-            // straight into the cart — no chooser on the grid. Shoppers who
-            // want a specific kit/size tap the card through to the product page.
-            if (purchasableVariants.length > 0) {
-              void selectVariant(purchasableVariants[0], rect);
-            }
-          }}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-2 text-xs font-semibold text-onyx transition-colors focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            p.customer_input_schema != null
-              ? <PencilLine className="h-4 w-4" />
-              : <Plus className="h-4 w-4 stroke-[2.5]" />
-          )}
-          <span>{cardActionLabel}</span>
-        </button>
-      )}
+            aria-busy={isPending}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (needsProductPage) {
+                navigate({
+                  to: (source === "preview"
+                    ? "/admin/store/preview/product/$slug"
+                    : "/product/$slug") as any,
+                  params: { slug: p.slug },
+                } as never);
+                return;
+              }
+              const rect = event.currentTarget.getBoundingClientRect();
+              // Quick-add always drops the default (first available) variant
+              // straight into the cart — no chooser on the grid. Shoppers who
+              // want a specific kit/size tap the card through to the product page.
+              if (purchasableVariants.length > 0) {
+                void selectVariant(purchasableVariants[0], rect);
+              }
+            }}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-2 text-xs font-semibold text-onyx transition-colors focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : p.customer_input_schema != null ? (
+              <PencilLine className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+            )}
+            <span>{cardActionLabel}</span>
+          </button>
+        )}
       </div>
     </div>
   );
