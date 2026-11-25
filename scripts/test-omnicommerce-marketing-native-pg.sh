@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 db="omni_marketing_$$"
 createdb "$db"
 tmp="$(mktemp -d)"
-trap 'dropdb --if-exists "$db"; rm -rf "$tmp"' EXIT
+trap 'dropdb --force --if-exists "$db"; rm -rf "$tmp"' EXIT
 q(){ psql -X -v ON_ERROR_STOP=1 -At -d "$db" "$@"; }
 q <<'SQL'
 DO $$ BEGIN
@@ -75,13 +75,13 @@ q -c "GRANT SELECT,UPDATE ON notification_campaigns TO authenticated" >/dev/null
 if q -c "SET ROLE authenticated; UPDATE notification_campaigns SET status='sent' WHERE id='$a'" >"$tmp/direct" 2>&1;then exit 1;fi
 grep -q marketing_campaign_service_authority_required "$tmp/direct"
 # Test production clock gate exactly first; deterministic daytime test modifies only
-# the two time-of-day expressions in a disposable database, not the candidate file.
+# time-of-day expressions in a disposable database, not the candidate file.
 local_hour="$(q -c "SELECT extract(hour FROM clock_timestamp() AT TIME ZONE 'Asia/Kuala_Lumpur')::int")"
 if ((local_hour<8||local_hour>=22));then
  test "$(q -c "SELECT omni_marketing_email_claim_next('$a')->>'state'")" = quiet_hours
 fi
 q -c "SELECT pg_get_functiondef('omni_marketing_email_claim_next(uuid)'::regprocedure)" | sed "s/t=(now_at AT TIME ZONE 'Asia\/Kuala_Lumpur')::time;/t=time '12:00';/" > "$tmp/claim.sql"
-q -c "SELECT pg_get_functiondef('omni_marketing_email_validate_lease(uuid,uuid,uuid,text)'::regprocedure)" | sed "s/t=(clock_timestamp() AT TIME ZONE 'Asia\/Kuala_Lumpur')::time;/t=time '12:00';/" > "$tmp/begin.sql"
+q -c "SELECT pg_get_functiondef('omni_marketing_email_validate_lease(uuid,uuid,uuid,text)'::regprocedure)" | sed -e "s/t=(clock_timestamp() AT TIME ZONE 'Asia\/Kuala_Lumpur')::time;/t=time '12:00';/g" -e "s/(send_clock.started_at AT TIME ZONE 'Asia\/Kuala_Lumpur')::time/time '12:00'/g" > "$tmp/begin.sql"
 grep -q "t=time '12:00'" "$tmp/claim.sql"
 grep -q "t=time '12:00'" "$tmp/begin.sql"
 q -f "$tmp/claim.sql" >/dev/null
@@ -156,4 +156,40 @@ test "$(q -c "SELECT error_code FROM marketing_email_deliveries WHERE campaign_i
 if q -c "SELECT omni_marketing_email_settle('$g','$gt','$w','accepted','late')" >"$tmp/late" 2>&1;then exit 1;fi
 grep -q marketing_lease_lost "$tmp/late"
 test "$(q -c "SELECT count(*) FROM marketing_email_deliveries WHERE status='sent'")" = 1
+# A provider-start check must not survive a blocking consent read past expiry.
+# The worker uses real clock_timestamp() for the lease; only time-of-day policy
+# checks above are overridden inside the disposable fixture.
+expiry_user=00000000-0000-4000-8000-000000000005
+q -c "INSERT INTO auth.users VALUES('$expiry_user','expiry@example.invalid',now()); INSERT INTO marketing_email_consent(user_id,opted_in,opted_in_at) VALUES('$expiry_user',true,now())" >/dev/null
+expiry_campaign="$(mk "'$expiry_user'")"
+expiry_token="$(q -c "SELECT omni_marketing_email_claim_next('$expiry_campaign')->>'lease_token'")"
+test -n "$expiry_token"
+wait_native_count(){
+ local statement="$1" expected="$2" actual=''
+ for ((attempt=0;attempt<120;attempt++));do
+  actual="$(q -c "$statement")"
+  if [[ "$actual" == "$expected" ]];then printf '%s' "$actual";return 0;fi
+  sleep .01
+ done
+ echo "native observation failed: expected=$expected actual=$actual" >&2
+ return 1
+}
+mkfifo "$tmp/expiry-consent"
+PGAPPNAME=omni_marketing_expiry_holder q -q <"$tmp/expiry-consent" >"$tmp/expiry-holder" & expiry_holder=$!
+exec 3>"$tmp/expiry-consent"
+printf "BEGIN;\nSELECT user_id FROM public.marketing_email_consent WHERE user_id='%s' FOR UPDATE;\n" "$expiry_user" >&3
+wait_native_count "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name='omni_marketing_expiry_holder' AND state='idle in transaction' AND query LIKE 'SELECT user_id FROM public.marketing_email_consent%'" 1 >/dev/null
+q -c "UPDATE omni_marketing_email_approvals SET lease_until=clock_timestamp()+interval '1 second' WHERE campaign_id='$expiry_campaign'" >/dev/null
+PGAPPNAME=omni_marketing_expiry_check q -c "SELECT omni_marketing_email_validate_lease('$expiry_campaign','$expiry_token','$expiry_user','expiry@example.invalid')" >"$tmp/expiry-result" & expiry_check=$!
+expiry_blocked="$(wait_native_count "SELECT count(*) FROM pg_stat_activity waiter JOIN pg_stat_activity holder ON holder.pid=ANY(pg_blocking_pids(waiter.pid)) WHERE waiter.datname=current_database() AND waiter.application_name='omni_marketing_expiry_check' AND waiter.wait_event_type='Lock' AND holder.application_name='omni_marketing_expiry_holder'" 1)"
+wait_native_count "SELECT (clock_timestamp()>lease_until)::int FROM omni_marketing_email_approvals WHERE campaign_id='$expiry_campaign'" 1 >/dev/null
+printf 'COMMIT;\n\\q\n' >&3
+exec 3>&-
+wait "$expiry_holder";wait "$expiry_check"
+test "$(cat "$tmp/expiry-result")" = f
+test "$(q -c "SELECT send_started_at IS NULL FROM omni_marketing_email_approvals WHERE campaign_id='$expiry_campaign'")" = t
+test "$(q -c "SELECT omni_marketing_email_claim_next('$expiry_campaign')->>'state'")" = done
+test "$(q -c "SELECT failed||':'||ambiguous FROM omni_marketing_email_approvals WHERE campaign_id='$expiry_campaign'")" = 1:0
+test "$(q -c "SELECT error_code FROM marketing_email_deliveries WHERE campaign_id='$expiry_campaign'")" = reservation_expired_before_send
+echo "PASS observed consent lock crosses lease expiry: blocked=$expiry_blocked validation=false send_started_at=null expiry_reconciled=failed"
 echo 'PASS native consent/dedupe + email candidate: disabled policy, role/ACL, immutable approved copy/channel, actual clock gate, concurrent shared recipient, wrong address, single provider-start fence, receipt replay, opt-out, cancellation. Provider ID fixture only.'

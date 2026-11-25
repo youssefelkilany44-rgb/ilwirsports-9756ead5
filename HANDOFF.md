@@ -8523,3 +8523,13 @@ Release C6ccf312 is verified published on both domains with exact runtime finger
 ## Agent05 Release D integration checkpoint
 
 Customer-note source correction d7738d4 is merged into the integration candidate with both handoff append histories retained. Exact independent corrected-source approval and9/9focused evidence exist. The coordinator bridge still must finish the exact full D guard and normal feature push before root main promotion/deployment. This merge is not a live acceptance receipt.
+
+
+## 2026-11-25 MYT - R10 marketing provider-start lease fence
+
+- Isolated correction on base 3ee8b7dc5 for allocated, unapplied 224300. A native observed consent-row lock wait let the original validation return true after lease expiry; the failed proof is retained.
+- Recheck the real clock after blocking reads and condition the start write on one fresh timestamp, the existing lease/token/recipient and MYT quiet-hour bounds. Return the actual write result. No lease extension or lock removal.
+- Updated the A04 candidate twin with the identical function repair; the allocated migration's 30-second transaction timeout remains their only difference.
+- Permanent native regression: original SQL fails; corrected marketing and full wishlist chain pass on exact PostgreSQL 17.6 with real pgcrypto 1.3. A separate exact-body observer confirms false/NULL after expiry and real advisory/SKIP LOCKED overlap.
+- Evidence: specs/038-omnicommerce/r10-marketing-lease-fence-evidence.md and accompanying native receipt/log. Exact-base review retains unsuppressed R11; root confirms this candidate is not applied.
+- NOT DONE: independent corrected-SQL review, root integration/full guard, source publication, old-worker quiescence, target apply/readback, provider/UI acceptance or activation. No production SQL, provider send, push or deployment in this lane.
