@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildArticleAgentSystemPrompt, type ArticleAgentKind } from "@/lib/article-agent-system-prompt";
+import {
+  buildArticleAgentSystemPrompt,
+  type ArticleAgentKind,
+} from "@/lib/article-agent-system-prompt";
 
 describe("Spec 036 shared editorial brain", () => {
   it.each(["hub", "product", "session", "review"] as ArticleAgentKind[])(
@@ -35,10 +38,11 @@ describe("Spec 036 shared editorial brain", () => {
   });
 
   it.each(["hub", "product", "session", "review"] as ArticleAgentKind[])(
-    "runs Humanizer v3.1.0 editorial rules even in the compact %s writer",
+    "includes the reviewed Humanizer 4.0.0 method in the compact %s writer",
     (kind) => {
       const compact = buildArticleAgentSystemPrompt(kind, { compact: true });
-      expect(compact).toContain("blader/humanizer v3.1.0");
+      expect(compact).toContain("Humanizer 4.0.0");
+      expect(compact).toContain("a32f24407364c74c812b43c15926d638bee1e072");
       expect(compact).toMatch(/re-check for added or lost claims/);
       expect(compact).toMatch(/Never invent lived experience/);
       expect(compact).toMatch(/specific reader/);
@@ -46,7 +50,10 @@ describe("Spec 036 shared editorial brain", () => {
   );
 
   it("keeps the MIT Humanizer v3.1.0 skill in the local source tree", () => {
-    const skill = readFileSync(resolve(__dirname, "../../.claude/skills/humanizer/SKILL.md"), "utf8");
+    const skill = readFileSync(
+      resolve(__dirname, "../../.claude/skills/humanizer/SKILL.md"),
+      "utf8",
+    );
     expect(skill).toMatch(/version: ["']?3\.1\.0/);
     expect(skill).toMatch(/license: MIT/);
     expect(skill).toMatch(/Mark the tells/);

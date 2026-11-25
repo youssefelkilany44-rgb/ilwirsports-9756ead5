@@ -1,0 +1,10 @@
+{
+  "exitCode": 0,
+  "started": "2026-11-25T01:08:54.254241+00:00",
+  "finished": "2026-11-25T01:08:55.321378+00:00",
+  "sqlSHA256": "93ed331aa5a74336924cffa8b898669a0f9959fd2c60f35fa68dbde107b2100a",
+  "scriptSHA256": "78026d5ec26d917db2aa32a5e4856e3b63327c92f22a1f3a94cef32840f0bfb5",
+  "port": 46313,
+  "version": "17.6",
+  "logSHA256": "c219ed7644e4b463420fd0f28964979f26f19d68be3927e650464b4002db1ff8"
+}

@@ -13,6 +13,7 @@ import { template as sessionReviewHostTemplate } from "./session-review-host";
 import { template as sessionReviewPlayerTemplate } from "./session-review-player";
 import { template as sessionReviewHeadsupTemplate } from "./session-review-headsup";
 import { template as articleAgentWeeklyTemplate } from "./article-agent-weekly";
+import { template as articleAgentShortfallTemplate } from "./article-agent-shortfall";
 
 export interface TemplateEntry {
   component: ComponentType<any>;
@@ -46,6 +47,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "session-review-player": sessionReviewPlayerTemplate,
   "session-review-headsup": sessionReviewHeadsupTemplate,
   "article-agent-weekly": articleAgentWeeklyTemplate,
+  "article-agent-shortfall": articleAgentShortfallTemplate,
   // Host session-email templates — render through the shared
   // event-notification shell until each gets a bespoke design.
   "session-confirmation": eventNotificationTemplate,

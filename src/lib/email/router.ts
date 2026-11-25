@@ -59,6 +59,7 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "session-review-player",
   "session-review-headsup",
   "article-agent-weekly",
+  "article-agent-shortfall",
 ]);
 
 export class EmailRoutingError extends Error {
