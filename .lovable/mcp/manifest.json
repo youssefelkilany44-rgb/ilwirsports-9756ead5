@@ -8725,7 +8725,7 @@
       {
         "name": "host_set_join_lock",
         "title": "Host: lock or reopen joins",
-        "description": "Host (or admin) only. locked=true closes joins (squad finalized); locked=false reopens spots. Logged to session history and players are notified. Idempotent: setting the current value changes nothing. dry_run=true previews.",
+        "description": "Host (or admin) only. locked=true closes joins; locked=false reopens spots. dry_run=true previews. Setting the current value changes nothing. Applied success confirms the saved join setting; history, audit and player-message delivery remain unverified. If the outcome is unverified, inspect the current session before repeating the action.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -8754,7 +8754,89 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "join_lock": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "would_set_locked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "dry_run",
+                    "session_id",
+                    "would_set_locked"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "$ref": "#/properties/join_lock/anyOf/0/properties/session_id"
+                    },
+                    "unchanged": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "unchanged",
+                    "locked"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "$ref": "#/properties/join_lock/anyOf/0/properties/session_id"
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "receipt_basis": {
+                      "type": "string",
+                      "const": "affected_session_row"
+                    },
+                    "side_effects": {
+                      "type": "string",
+                      "const": "not_verified"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "locked",
+                    "receipt_basis",
+                    "side_effects"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "join_lock"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "host_message_players",
@@ -15992,7 +16074,170 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "slug": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review_status": {
+              "type": "string",
+              "enum": [
+                "not_open",
+                "open",
+                "closed",
+                "cancelled"
+              ]
+            },
+            "review_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "recap_url": {
+              "$ref": "#/properties/review_url/anyOf/0"
+            },
+            "article_status": {
+              "type": "string",
+              "enum": [
+                "not_yet",
+                "ready_to_create"
+              ]
+            },
+            "article_status_reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reviews_open_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40,
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reviews_open_label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "whatsapp_text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 3500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "whatsapp_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 16000,
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "og_image_url": {
+              "$ref": "#/properties/review_url/anyOf/0"
+            },
+            "article_url": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/review_url/anyOf/0"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "session_article_status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "live_noindex",
+                "live_indexed",
+                "private_draft",
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "session_id",
+            "title",
+            "slug",
+            "review_status",
+            "review_url",
+            "recap_url",
+            "article_status",
+            "article_status_reason",
+            "reviews_open_at",
+            "reviews_open_label",
+            "whatsapp_text",
+            "whatsapp_url",
+            "message",
+            "og_image_url",
+            "article_url",
+            "session_article_status"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "get_session_article",
@@ -16018,7 +16263,95 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "article_status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "live_noindex",
+                "live_indexed",
+                "private_draft",
+                "none"
+              ]
+            },
+            "article_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "index_reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "slug": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "excerpt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "session_id",
+            "article_status",
+            "article_url",
+            "index_reason",
+            "title",
+            "slug",
+            "excerpt"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_regenerate_session_article",
