@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { parseMcpDisconnectInput, type McpDisconnectResult } from "./mcp-disconnect";
 
 export type McpConnectionStatus = {
   connected: boolean;
@@ -123,42 +124,9 @@ export const getMcpConnectionStatus = createServerFn({ method: "GET" })
   });
 
 export const disconnectMcp = createServerFn({ method: "POST" })
+  .inputValidator(parseMcpDisconnectInput)
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ revoked: number }> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const uid = context.userId;
-
-    const adminAny = supabaseAdmin as unknown as {
-      schema: (s: string) => {
-        from: (t: string) => {
-          update: (v: Record<string, unknown>) => {
-            eq: (
-              c: string,
-              v: unknown,
-            ) => {
-              is: (
-                c: string,
-                v: unknown,
-              ) => {
-                select: (c: string) => Promise<{
-                  data: Array<{ id: string }> | null;
-                  error: { message: string } | null;
-                }>;
-              };
-            };
-          };
-        };
-      };
-    };
-
-    const { data, error } = await adminAny
-      .schema("auth")
-      .from("oauth_consents")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("user_id", uid)
-      .is("revoked_at", null)
-      .select("id");
-
-    if (error) throw new Error(error.message);
-    return { revoked: data?.length ?? 0 };
+  .handler(async ({ context, data }): Promise<McpDisconnectResult> => {
+    const { revokeCurrentUserMcpGrants } = await import("./mcp-disconnect.server");
+    return revokeCurrentUserMcpGrants(context, data);
   });

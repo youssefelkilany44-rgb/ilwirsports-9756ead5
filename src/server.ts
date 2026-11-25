@@ -234,6 +234,7 @@ export default {
     const waitUntil = typeof runtimeContext?.waitUntil === "function"
       ? runtimeContext.waitUntil.bind(runtimeContext)
       : undefined;
+    // The server-only context creates a fresh UUID before invoking this handler.
     return runWithRequestContext(waitUntil, () => handleRequest(request, env, ctx));
   },
 };

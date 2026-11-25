@@ -8617,3 +8617,52 @@ Independent D9 review found two evidence hashes still depended on Windows CRLF b
 ### R11 Agent05 hydration integration
 
 Merged independently approved ded8909 onto reviewed 5295. The Reveal function equals the approved incoming body; all source outside Reveal remains byte-identical to root, preserving the newer product-media resolver. Incoming hydration test/evidence blobs match exactly. All 19 protected root paths, including the 783-row requirements, normalized inventory, Ask retry correction, SDK patch/lock and auth guards, remain unchanged. Both HANDOFF histories are retained. The 41-file focused run passed at 5295; fresh combined validation remains pending. Release F is now main via PR197 and imported by Lovable; one deployment9bb3bfaf-5029-4f78-add0-787d3c89cbbb is pending. No post-fix live acceptance is asserted here.
+
+
+## Imported reviewed Agent01 follow-up HANDOFF additions
+
+The following addition-only notes are retained from b40..dd355. Earlier pending-stage language is historical; current release state is recorded in the Agent05 checkpoint below.
+
+
+### Agent01 following slice: join-lock and request correlation
+
+Nine reviewed source/test files plus docs checkpoint canonical affected-row join-lock receipts and request-local redacted correlation. Original nativeQA base2e2fd91c; join-lock216/216, SQL39, corrected correlation9/9, scoped16/16 and generated5/5 pass; batches overlap and original failures are retained. Full new-file/changed-line lint passes, final independent source pins match. No new SQL, auth configuration or dependency change. See docs/omnicommerce/agent01-join-lock-and-request-correlation.md. QA generated files are preserved separately; continuation must regenerate after importing onto current237-tool source and pass an exact new full gate. Agent05 owns release. Session/role/revocation proposals are outside this checkpoint.
+
+### Agent01 complete session reads and role evidence
+
+Existing article/review-link MCP adapters now declare precise outputs and use complete actor-bound evidence while the canonical article helper's UI default stays soft. Actual role guards require explicit successful query envelopes, and host discovery validates one UUID row bound to the actor. Independent final review cleared all exact source pins. Session strict91/91, original article26 and review-link5, RV8/8, and role/scoped/session237/238 passed with one stale manifest parity failure resolved by official regeneration and scoped16/generated5 follow-up. New/full and changed-line ESLint pass. Original failures and unchanged assertions retained; see docs/omnicommerce/agent01-session-and-role-evidence.md. No SQL/auth/dependency change. Generated QA evidence stays preserved separately; regenerate on combined continuation and run exact full guard before push. Canonical app staff-guard remains Agent02/05 dependency; deployed acceptance separate.
+
+### Agent01 provider revocation and truthful connection outcomes
+
+Disconnect now calls the provider's verified-user grant APIs with bounded complete evidence, reports204 acknowledgements/partial/unverified outcomes, and binds UI completion to actor and auth revision. No service-role revoke, fabricated session or forced disconnected status. Independent final exact source review CLEAR; synthetic service68/68, newUI14/14 and existing statusUI18/18 passed; corrected legacy Connect7/status32 passed in60/60 combined follow-up with scoped16/generated5. Full new-file/changed-line lint passes. Report docs/omnicommerce/agent01-provider-revocation-receipts.md. No real grant/token operation, new SQL, auth configuration or dependency change. Hosted refresh/expiry, historical consent-only session cleanup and real24/72-hour acceptance remain unproved. Agent05 owns release; eventual combined exact guard and normal push remain required.
+
+### Agent01 buyer initialized-notification boundary
+
+A strict ID-less notifications/initialized envelope now reaches the existing empty HTTP202 route path. General RPC IDs remain required; ID-less tools/call cannot dispatch. Explicit-ID initialized messages receive same-ID errors. No catalog/business/auth/route change. Actual handler/standard adapter/POST and existing UCP tests68/68 pass; full new-test/changed-line lint and independent final two-file review CLEAR. See docs/omnicommerce/agent01-buyer-initialized-notification.md. Thirteen UCP tools remain outside merchant inventory; no broad conformance or cart-security claim. Full combined guard and Agent05 release acceptance remain required.
+
+### Agent01 combined contract evidence
+
+Actual combined source8ccf59b40 regenerated through the official SDK and repository generators:237 merchant tools,69 declared outputs,168 undeclared;188 tools with direct guard evidence/240 individual entries;zero orphan/problems. Earlier190 metric meant tools with evidence, not total entries. Session checks now live in a reviewed common helper, so direct scanner counts are not auth completeness. Combined11 suites169/169 PASS with44 pinned files and exclusive lease; see agent01-combined-serialized-receipt-01.json and docs/omnicommerce/agent01-following-contract-evidence.md. Current metadata commit requires its own full protected guard and normal push. UCP13/WebMCP2 are separate counts; all broader release/lifecycle/owner dependencies remain. No production change.
+
+### Agent01 request-entry boundary repair
+
+Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retained agent01-candidate-guard-ad5d05ca8.json. Removed redundant node:crypto import/UUID local from src/server.ts and delegated to the unchanged server-only context default. Final file SHA256adf149a62b9184ab00c419fd6b7ff2b3b43c8df1114aa5ac6df6794cd23f1bb4 independently CLEAR; actual entry/correlation18/18 pass. No rule/hook/guard bypass. Fresh exact full guard next;169 combined regression and69 output evidence remain, with no metadata change from this repair.
+
+## Agent01 session article type correction — 2026-11-25T06:50:01.071Z
+- Exact source reviewed CLEAR; scoped lint, 39 session-core SQL assertions and 183/183 in four native suites passed. Receipt agent01-session-type-boundary-serialized-receipt-01.json; report docs/omnicommerce/agent01-session-article-type-boundary.md. Prior compiler failure retained; new exact full guard and feature push pending.
+
+## Agent01 WebMCP product contracts — 2026-11-25T06:50:01.813Z
+- Two browser callbacks now have strict bounded contracts, actual-button selection and truthful requested/unverified outcomes. Exact source reviewed CLEAR; native 76/76 and lint0 recovered in agent01-webmcp-corrected-serialized-receipt-02.json. See docs/omnicommerce/agent01-webmcp-product-contracts.md. ProductDetail unchanged; three generated QA files preserved and excluded. Combined full guard/push/live browser acceptance pending.
+
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+
+## Agent05 R11 reviewed A01 continuation integration
+
+Integrated exact reviewed dd3550882216098b33cae871313d0955d1f7f318 on the F-corrected integration tree. Root keeps all 783 requirements and accepted Ask local-error recovery, D9 input-boundary repair, CRLF-only source-evidence normalization, F reduced-motion Reveal and existing media contracts. The two incoming media import-only changes were omitted; all other incoming runtime paths match the reviewed candidate. Official MCP extractor and corrected inventory/D9 generators ran against this combined tree; exact results and hashes are in R11-A01-dd355-INTEGRATION.json. This source merge is not main promotion or live acceptance. The incoming Cloudflare check139043889431/builddc03a4d2-1fe7-49f8-b585-085e8a9fd398 remains failed and requires diagnosis. Native host/admin SQL41/41 is staged, not applied in production; Agent05 remains sole migration/release owner. Final combined review, focused/full gates and normal integration push follow this commit. F production deployment9bb3bfaf-5029-4f78-add0-787d3c89cbbb has been requested exactly once; live identity/acceptance remains a separate receipt.

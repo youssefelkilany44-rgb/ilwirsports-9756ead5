@@ -20,6 +20,7 @@ interface Query extends PromiseLike<Receipt> {
   maybeSingle(): Promise<Receipt>;
 }
 interface ServerFunctionChain {
+  inputValidator(parser: unknown): ServerFunctionChain;
   middleware(steps: unknown[]): ServerFunctionChain;
   handler<T>(handler: T): T;
 }
@@ -29,6 +30,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const chain: ServerFunctionChain = {
+      inputValidator: () => chain,
       middleware: () => chain,
       handler: <T>(handler: T) => handler,
     };

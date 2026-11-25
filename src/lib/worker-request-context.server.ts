@@ -20,10 +20,13 @@
  * that outlives that budget needs a queue, which is a separate design delta.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 
 type WaitUntil = (promise: Promise<unknown>) => void;
 
-type RequestContext = { waitUntil: WaitUntil };
+type RequestContext = { waitUntil?: WaitUntil; diagnosticId: string };
+type RequestContextOptions = { diagnosticId?: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const requestContext = new AsyncLocalStorage<RequestContext>();
 
@@ -32,9 +35,26 @@ const requestContext = new AsyncLocalStorage<RequestContext>();
  * supplies no receiver, `fn` still runs — every caller must keep working in a
  * context-less runtime.
  */
-export function runWithRequestContext<T>(waitUntil: WaitUntil | null | undefined, fn: () => T): T {
-  if (typeof waitUntil !== "function") return fn();
-  return requestContext.run({ waitUntil }, fn);
+export function runWithRequestContext<T>(
+  waitUntil: WaitUntil | null | undefined,
+  fn: () => T,
+  options: RequestContextOptions = {},
+): T {
+  // options is an internal server-entry seam, never a client header or claim.
+  // A context without continuation support must still own its diagnostic ID.
+  const diagnosticId =
+    typeof options.diagnosticId === "string" && UUID.test(options.diagnosticId)
+      ? options.diagnosticId.toLowerCase()
+      : randomUUID();
+  return requestContext.run(
+    { waitUntil: typeof waitUntil === "function" ? waitUntil : undefined, diagnosticId },
+    fn,
+  );
+}
+
+/** Read-only opaque correlation, unrelated to authentication or operation IDs. */
+export function getRequestDiagnosticId(): string | null {
+  return requestContext.getStore()?.diagnosticId ?? null;
 }
 
 export type ContinuationOutcome = "registered" | "unsupported";
@@ -49,7 +69,7 @@ export type ContinuationOutcome = "registered" | "unsupported";
  */
 export function continueAfterResponse(promise: Promise<unknown>): ContinuationOutcome {
   const context = requestContext.getStore();
-  if (!context) return "unsupported";
+  if (typeof context?.waitUntil !== "function") return "unsupported";
   try {
     context.waitUntil(promise);
     return "registered";

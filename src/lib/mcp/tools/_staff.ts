@@ -62,7 +62,7 @@ export async function requireStaff(
     const sb = supabaseForUser(ctx);
     for (const r of roles) {
       const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: r });
-      if (error || typeof data !== "boolean") return unavailable;
+      if (error !== null || typeof data !== "boolean") return unavailable;
       if (data === true) return { ok: true, userId, role: r };
     }
     return {

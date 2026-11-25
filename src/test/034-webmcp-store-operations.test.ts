@@ -72,8 +72,16 @@ function page() {
   ].join("");
 }
 describe("Browser WebMCP product tools", () => {
-  beforeEach(page);
+  beforeEach(() => {
+    page();
+    // happy-dom has no layout engine; the actual WebMCP reader verifies rendered boxes.
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(() => {
+      const rectangles = [new DOMRect(0, 0, 180, 40)];
+      return Object.assign(rectangles, { item: (index: number) => rectangles[index] ?? null });
+    });
+  });
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = "";
     delete (document as Document & { modelContext?: unknown }).modelContext;
   });

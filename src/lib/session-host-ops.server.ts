@@ -1008,18 +1008,63 @@ export async function hostSetJoinLock(
   const g = await requireSessionHost(ctx, input.session_id);
   if (!g.ok) return g;
   const { sb, userId, session: current, asAdmin } = g;
-  if (!!current.joins_locked === input.locked) {
+  if (
+    typeof input.locked !== "boolean" ||
+    (input.dry_run !== undefined && typeof input.dry_run !== "boolean")
+  ) {
+    return fail("invalid_input", "Choose whether joins should be locked or reopened.");
+  }
+  if (typeof current.joins_locked !== "boolean") {
+    return fail("read_failed", "Could not verify the current join setting.");
+  }
+  if (current.joins_locked === input.locked) {
     return ok({ session_id: input.session_id, unchanged: true, locked: input.locked });
   }
   if (input.dry_run) {
     return ok({ dry_run: true, session_id: input.session_id, would_set_locked: input.locked });
   }
-  const { error } = await sb
-    .from("sessions")
-    .update({ joins_locked: input.locked })
-    .eq("id", input.session_id)
-    .eq("host_id", current.host_id);
-  if (error) return fail("update_failed", "Couldn't update joins. Please try again.");
+  if (typeof current.title !== "string" || !current.title.trim() || current.title.length > 500) {
+    return fail("read_failed", "Could not verify the session details.");
+  }
+  const unverified = () =>
+    fail(
+      "join_lock_unverified",
+      "The join setting may have changed. Check the current session before repeating this action.",
+    );
+  try {
+    // Returning one matching row is the mutation receipt. The prior state and
+    // guarded host predicates prevent a stale request from recording effects
+    // for a session it did not change. Never reconstruct a receipt from input.
+    const { data, error } = await sb
+      .from("sessions")
+      .update({ joins_locked: input.locked })
+      .eq("id", input.session_id)
+      .eq("host_id", current.host_id)
+      .eq("joins_locked", current.joins_locked)
+      .select("id, host_id, joins_locked")
+      .maybeSingle();
+    if (error !== null) return unverified();
+    if (data === null) {
+      return fail(
+        "conflict",
+        "The session changed before this update. No join setting was changed by this request.",
+      );
+    }
+    if (
+      !isHostRecord(data) ||
+      Object.keys(data).length !== 3 ||
+      !isHostRecordId(data.id) ||
+      !isHostRecordId(data.host_id) ||
+      data.id.toLowerCase() !== current.id ||
+      data.host_id.toLowerCase() !== current.host_id ||
+      data.joins_locked !== input.locked
+    ) {
+      return unverified();
+    }
+  } catch {
+    // A lost or malformed acknowledgement can follow a committed write.
+    return unverified();
+  }
 
   const summary = input.locked ? "Joins are now closed. Squad finalized." : "New spots just opened.";
   const heading = input.locked ? "SQUAD LOCKED" : "JOINS REOPENED";
@@ -1041,14 +1086,25 @@ export async function hostSetJoinLock(
       priority: 6,
       dedupKey: `session-lock:${input.session_id}:${input.locked ? "lock" : "open"}`,
     });
-  } catch (e) {
-    console.error("[session-host-ops] lock side effects failed", e);
+  } catch {
+    // The join setting is already verified. These best-effort helpers do not
+    // provide a durable completion receipt; never roll back the public result
+    // or claim that messages, history and delivery completed.
   }
-  await auditHostOp(sb, userId, "host_set_join_lock", input.session_id, {
+  try {
+    await auditHostOp(sb, userId, "host_set_join_lock", input.session_id, {
+      locked: input.locked,
+      as_admin: asAdmin,
+    });
+  } catch {
+    // Preserve the verified mutation if a future audit implementation throws.
+  }
+  return ok({
+    session_id: input.session_id,
     locked: input.locked,
-    as_admin: asAdmin,
+    receipt_basis: "affected_session_row" as const,
+    side_effects: "not_verified" as const,
   });
-  return ok({ session_id: input.session_id, locked: input.locked });
 }
 
 // ============================================================================

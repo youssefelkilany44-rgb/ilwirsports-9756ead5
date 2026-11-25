@@ -3493,10 +3493,10 @@
     {
       "name": "host_set_join_lock",
       "file": "host-set-join-lock.ts",
-      "handler_line": 16,
-      "source_sha256": "d787a97df07216de409fbb1ad61adc2a62a535629f6501473b4d02b8656a0aeb",
+      "handler_line": 23,
+      "source_sha256": "ea1afc871c6f0024b3a420c20d365241dd804e53e7323b520ffecb9f8a21f0d1",
       "input_schema_sha256": "5e1368376dc71ec566aa30e3388f1d312490ae3fc7f50c3df24f99708502e7f5",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "4065b967b84d8d8aedf9955a053815c879073227a74e2d8c13c0be51c115563d",
       "policy": {
         "domain": "customer",
         "access": "host",
@@ -3518,7 +3518,7 @@
       "risk": "operation_specific_review_required",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
@@ -6159,10 +6159,10 @@
     {
       "name": "get_session_review_link",
       "file": "get-session-review-link.ts",
-      "handler_line": 41,
-      "source_sha256": "202d484b53b44390156c9f805ba396c57a9192f750c5a9c5dbdec9b5ef66dbc0",
+      "handler_line": 39,
+      "source_sha256": "f1588b2c96a35fd2ae1d76381e68d9fd9515187b28617b3023129b8e6242b3b9",
       "input_schema_sha256": "405f100a29feb4c1ac84ca1b5f41e8835bf763fa0e5e000eb32a5e6cd96f1873",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "d91005d770b4794be597c4d46e78fe731c32de83f495b13615a6039d98e115e6",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -6178,37 +6178,21 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "guard_evidence": [
-        {
-          "expression": "ctx.isAuthenticated",
-          "arguments": "",
-          "line": 42
-        },
-        {
-          "expression": "ctx.getUserId",
-          "arguments": "",
-          "line": 46
-        },
-        {
-          "expression": "requireStaff",
-          "arguments": "ctx, REVIEW_LINK_STAFF_ROLES",
-          "line": 63
-        }
-      ],
+      "guard_evidence": [],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
     {
       "name": "get_session_article",
       "file": "get-session-article.ts",
-      "handler_line": 30,
-      "source_sha256": "a7c743e3021a807c0b46f8d00a4452d7482df65f3f206d97b14b66f20a0ed7b4",
+      "handler_line": 31,
+      "source_sha256": "8f4e35963d661c60e2764d71c3afe3849af38a3e9a8f04ac8120198f81ca952d",
       "input_schema_sha256": "405f100a29feb4c1ac84ca1b5f41e8835bf763fa0e5e000eb32a5e6cd96f1873",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "55fe0b4401919d1f4963658afed846a66ac701fbabe9e750f61a841e0455bf7f",
       "policy": {
         "domain": "customer",
         "access": "customer",
@@ -6224,27 +6208,11 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "guard_evidence": [
-        {
-          "expression": "ctx.isAuthenticated",
-          "arguments": "",
-          "line": 31
-        },
-        {
-          "expression": "ctx.getUserId",
-          "arguments": "",
-          "line": 35
-        },
-        {
-          "expression": "requireStaff",
-          "arguments": "ctx, ARTICLE_READ_STAFF_ROLES",
-          "line": 51
-        }
-      ],
+      "guard_evidence": [],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
