@@ -124,7 +124,7 @@ The cold sample had not reported a load-event end at its cutoff. Warm loading wa
 - Cold: `31F29AB9EEB6A8F875359A1BB650A74026BEFFF82B9DFE64C7560653A0B8941C`
 - Warm: `B0DCBEC11952545C58E1B688CC79604C688ECB1703202B6C080EAA15F426976C`
 
-No heap tools were exposed and no memory-debugging configuration was probed again. No heap snapshots were taken. No memory-leak or field-CWV claim is made.
+No heap snapshots were attempted or taken by this public baseline. The earlier dedicated memory-plugin/configuration path was unavailable or rejected, and the rejected configuration probe was not repeated; this does not establish that the working Playwright CDP connection lacks heap support. No memory-leak or field-CWV claim is made.
 
 ## Evidence retention and reproduction
 
