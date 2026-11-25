@@ -8543,3 +8543,6 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 
 ## Agent01 session article type correction — 2026-11-25T06:50:01.071Z
 - Exact source reviewed CLEAR; scoped lint, 39 session-core SQL assertions and 183/183 in four native suites passed. Receipt agent01-session-type-boundary-serialized-receipt-01.json; report docs/omnicommerce/agent01-session-article-type-boundary.md. Prior compiler failure retained; new exact full guard and feature push pending.
+
+## Agent01 WebMCP product contracts — 2026-11-25T06:50:01.813Z
+- Two browser callbacks now have strict bounded contracts, actual-button selection and truthful requested/unverified outcomes. Exact source reviewed CLEAR; native 76/76 and lint0 recovered in agent01-webmcp-corrected-serialized-receipt-02.json. See docs/omnicommerce/agent01-webmcp-product-contracts.md. ProductDetail unchanged; three generated QA files preserved and excluded. Combined full guard/push/live browser acceptance pending.
