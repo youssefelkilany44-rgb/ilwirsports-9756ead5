@@ -1,0 +1,113 @@
+{
+  "lease_id": "3a6e5088-2851-4c50-8743-4b6d682657e5",
+  "owner": "Agent04/root",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04",
+  "branch": "feat/omnicommerce-04-growth-automation",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "wrapper_pid": 22144,
+  "state": "FOCUSED_FAILED",
+  "label": "run03",
+  "started": "2026-11-25T06:57:28.845Z",
+  "expires": "2026-11-25T07:07:28.845Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-source-check.cjs",
+        "format"
+      ],
+      "pid": 37480,
+      "started": "2026-11-25T06:57:28.855Z",
+      "finished": "2026-11-25T06:57:29.114Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-format.log"
+    },
+    {
+      "label": "strict-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwir-omnicommerce-agent04\\node_modules\\eslint\\bin\\eslint.js",
+        "src/lib/rpc-response.ts",
+        "src/test/omnicommerce-push-transport-boundaries.test.ts"
+      ],
+      "pid": 31992,
+      "started": "2026-11-25T06:57:29.115Z",
+      "finished": "2026-11-25T06:57:30.912Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-strict-lint.log"
+    },
+    {
+      "label": "baseline-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-source-check.cjs",
+        "lint",
+        "run03"
+      ],
+      "pid": 2108,
+      "started": "2026-11-25T06:57:30.913Z",
+      "finished": "2026-11-25T06:57:37.768Z",
+      "exit": 1,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-baseline-lint.log"
+    }
+  ],
+  "command": "512MB sequential scoped source checks and 18 single-worker targeted Vitest files; no compiler/build/provider",
+  "source_hashes_before": {
+    "src/components/admin/OmniWorkflowPanel.tsx": "e953c1a55a467d43c4525120b352e0a7a92539d77becf82cea891fc984be33e4",
+    "src/lib/campaigns.functions.ts": "bd6dcc2e00679ad8d0416431bdbeb9988fd1df340bf85abe7f992ac061c7a34d",
+    "src/lib/email/campaign-compliance.server.ts": "83bda213abfc1a0a5d2fa210ce078df054f423ea99858cc2224df793feb34ae0",
+    "src/lib/email/marketing-campaign-control.server.ts": "f2c2e184e2bec1f5b049b1016b6820b35a88d0acf801aa129d06758b80f9a524",
+    "src/lib/email/marketing-campaign-worker.server.ts": "fc6838c687518b050358851e5c425d1903b9f987b5f45e40d2d088f1d3b7fec7",
+    "src/lib/fcm-registration.server.ts": "fcf485475f652d08730c43c7d2f848a6fbdec791902e10e8d29152b45e30c46a",
+    "src/lib/free-product-journey.functions.ts": "76cb07a59144c308af0296be34ee5702d7a56b98656a98c253247e22de15bfb9",
+    "src/lib/mcp/tools/admin-get-store-analytics.ts": "05cca455253c114a4da320be1afdc2b40b4b939f3b02d7962721e37c8b84a67f",
+    "src/lib/notify.server.ts": "22a6d4252a5fa2f1513cf9c82fd1992fa3418beab5e16b5de16931e7a3ba3143",
+    "src/lib/push-diagnostics.functions.ts": "f2b51d5899c0dbd2117c41c81b79854ed353eea018ccf23cc374951b5a8c037a",
+    "src/lib/push-metrics.ts": "f845b43b6af692857a915e96d65e8bc62b93aa7dc483991420cbd61bdcbdac2b",
+    "src/lib/wishlist-alert-health.server.ts": "3346103171631a1fc88534e1a83b841a7113d5863645f64e7e78a0161411846d",
+    "src/lib/wishlist-alerts.server.ts": "e03ebee5e41499d2b43fb1e5d9f6bfce3f9c5241af54267c254ad3786da682fd",
+    "src/routes/admin.notifications.campaigns.tsx": "2813f164207e71985b412f91f8bec783abb8bbe70d053bc414eaaaf7d1b94d0b",
+    "src/routes/api/public/hooks/broadcast-dispatch.ts": "5b770b40eb2712477f4de3798d558700e3ec97c6226eea065a3bb73a9ca31907",
+    "src/test/enqueue-push-delivery.test.ts": "e5b7fa1de0dbc72f6a46b88ec4e340139806849bbe89b7a691ebe9051566b68f",
+    "src/test/omnicommerce-analytics-report-surfaces.test.ts": "134e9f10e38aef66f194d5a4e1095241249c49036abf6c7a46e0d93cd2c0faf2",
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx": "7d4f3677bd7bb1846dca44d72a98eb4d92f6dde9f03c2e12efa56c10a353c101",
+    "src/test/omnicommerce-push-inventory.test.ts": "31876af8602381741f9605e66dba496c2649dcdb0f4a5c271b0ba07bce1a561c",
+    "src/lib/rpc-response.ts": "e2ca7c294348e5b1459dc793d0d4796e30038956f8526b46352f8701c6d73a6e",
+    "src/test/omnicommerce-push-transport-boundaries.test.ts": "fc892096e18eb6f6ac27b72cbe490f596f0062d4db4e191ee825a0d33d63bc2b"
+  },
+  "active_step": null,
+  "pid": null,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-baseline-lint.log",
+  "lint": {
+    "path": "D:\\app\\ilwir-omnicommerce-agent04\\specs\\omnicommerce-agent04-growth\\evidence\\r11-type-boundaries\\run03-scoped-lint-comparison.json",
+    "sha256": "e3e6075839823c5f19f1ab9729232db9cedede5ce5e77505ff4e5aa1187b16c4"
+  },
+  "finished": "2026-11-25T06:57:37.770Z",
+  "source_hashes": {
+    "src/components/admin/OmniWorkflowPanel.tsx": "e953c1a55a467d43c4525120b352e0a7a92539d77becf82cea891fc984be33e4",
+    "src/lib/campaigns.functions.ts": "bd6dcc2e00679ad8d0416431bdbeb9988fd1df340bf85abe7f992ac061c7a34d",
+    "src/lib/email/campaign-compliance.server.ts": "83bda213abfc1a0a5d2fa210ce078df054f423ea99858cc2224df793feb34ae0",
+    "src/lib/email/marketing-campaign-control.server.ts": "f2c2e184e2bec1f5b049b1016b6820b35a88d0acf801aa129d06758b80f9a524",
+    "src/lib/email/marketing-campaign-worker.server.ts": "fc6838c687518b050358851e5c425d1903b9f987b5f45e40d2d088f1d3b7fec7",
+    "src/lib/fcm-registration.server.ts": "fcf485475f652d08730c43c7d2f848a6fbdec791902e10e8d29152b45e30c46a",
+    "src/lib/free-product-journey.functions.ts": "76cb07a59144c308af0296be34ee5702d7a56b98656a98c253247e22de15bfb9",
+    "src/lib/mcp/tools/admin-get-store-analytics.ts": "05cca455253c114a4da320be1afdc2b40b4b939f3b02d7962721e37c8b84a67f",
+    "src/lib/notify.server.ts": "22a6d4252a5fa2f1513cf9c82fd1992fa3418beab5e16b5de16931e7a3ba3143",
+    "src/lib/push-diagnostics.functions.ts": "f2b51d5899c0dbd2117c41c81b79854ed353eea018ccf23cc374951b5a8c037a",
+    "src/lib/push-metrics.ts": "f845b43b6af692857a915e96d65e8bc62b93aa7dc483991420cbd61bdcbdac2b",
+    "src/lib/wishlist-alert-health.server.ts": "3346103171631a1fc88534e1a83b841a7113d5863645f64e7e78a0161411846d",
+    "src/lib/wishlist-alerts.server.ts": "e03ebee5e41499d2b43fb1e5d9f6bfce3f9c5241af54267c254ad3786da682fd",
+    "src/routes/admin.notifications.campaigns.tsx": "2813f164207e71985b412f91f8bec783abb8bbe70d053bc414eaaaf7d1b94d0b",
+    "src/routes/api/public/hooks/broadcast-dispatch.ts": "5b770b40eb2712477f4de3798d558700e3ec97c6226eea065a3bb73a9ca31907",
+    "src/test/enqueue-push-delivery.test.ts": "e5b7fa1de0dbc72f6a46b88ec4e340139806849bbe89b7a691ebe9051566b68f",
+    "src/test/omnicommerce-analytics-report-surfaces.test.ts": "134e9f10e38aef66f194d5a4e1095241249c49036abf6c7a46e0d93cd2c0faf2",
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx": "7d4f3677bd7bb1846dca44d72a98eb4d92f6dde9f03c2e12efa56c10a353c101",
+    "src/test/omnicommerce-push-inventory.test.ts": "31876af8602381741f9605e66dba496c2649dcdb0f4a5c271b0ba07bce1a561c",
+    "src/lib/rpc-response.ts": "e2ca7c294348e5b1459dc793d0d4796e30038956f8526b46352f8701c6d73a6e",
+    "src/test/omnicommerce-push-transport-boundaries.test.ts": "fc892096e18eb6f6ac27b72cbe490f596f0062d4db4e191ee825a0d33d63bc2b"
+  },
+  "release_census": [],
+  "exit_code": 1,
+  "released": "2026-11-25T06:57:38.458Z"
+}

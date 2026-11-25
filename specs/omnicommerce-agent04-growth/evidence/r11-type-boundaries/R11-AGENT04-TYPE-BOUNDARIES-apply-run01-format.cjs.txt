@@ -1,0 +1,21 @@
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root='D:/app/ilwir-omnicommerce-agent04',out=path.join(root,'specs/omnicommerce-agent04-growth/evidence/r11-type-boundaries');
+const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+const receipt=JSON.parse(fs.readFileSync(path.join(out,'run01-receipt.json'),'utf8'));
+assert.equal(receipt.exit_code,1);assert.ok(receipt.released);assert.deepEqual(receipt.release_census,[]);
+assert.equal(cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),receipt.sha);
+const raw=fs.readFileSync(receipt.lint.path);assert.equal(hash(raw),receipt.lint.sha256);
+const report=JSON.parse(raw).report, prepared=[];
+for(const item of report.filter(row=>row.added.length)){
+ const file=path.join(root,item.file),before=fs.readFileSync(file,'utf8');
+ assert.equal(hash(before),receipt.source_hashes[item.file],'Source changed after reviewed lint result: '+item.file);
+ const fixes=item.added.map(message=>{assert.equal(message.ruleId,'prettier/prettier');assert.ok(message.fix);return message.fix}).sort((a,b)=>b.range[0]-a.range[0]);
+ let after=before,boundary=before.length;for(const fix of fixes){const [a,b]=fix.range;assert.ok(a>=0&&a<=b&&b<=boundary);after=after.slice(0,a)+fix.text+after.slice(b);boundary=a;}
+ prepared.push({path:item.file,file,before,after,count:fixes.length});
+}
+assert.equal(prepared.length,7);assert.equal(prepared.reduce((n,p)=>n+p.count,0),13);
+const target=path.join(out,'run01-format-fix-receipt.json');assert.ok(!fs.existsSync(target),'Existing mutation receipt must be recovered');
+const changes=prepared.map(p=>({path:p.path,before:hash(p.before),after:hash(p.after),formatter_edits:p.count}));
+for(const p of prepared)fs.writeFileSync(p.file,p.after);
+fs.writeFileSync(target,JSON.stringify({at:new Date().toISOString(),sha:receipt.sha,state:'FORMAT_EDITS_APPLIED_NOT_REVALIDATED',lint_sha256:receipt.lint.sha256,changes},null,2)+'\n',{flag:'wx'});
+console.log(JSON.stringify({receipt:target,changes}));

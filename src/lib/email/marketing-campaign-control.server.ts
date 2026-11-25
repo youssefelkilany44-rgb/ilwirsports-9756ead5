@@ -1,3 +1,4 @@
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {fingerprintConfirmState,issueConfirmToken,redeemConfirmTokens} from "@/lib/mcp/tools/_confirm-token";
 
@@ -28,7 +29,10 @@ export async function cancelMarketingCampaign(actorId:string,id:string,confirmTo
  if(!confirmToken)return {mode:"preview" as const,id,status:r.data.status,title:r.data.title,confirm_token:issueConfirmToken({actorId,tool,target:id,fingerprint})};
  const redeemed=await redeemConfirmTokens(supabaseAdmin as never,{actorId,tool,entries:[{token:confirmToken,target:id,fingerprint}]});
  if(!redeemed.ok)throw new Error("campaign_confirmation_"+redeemed.code);
- const result=await supabaseAdmin.rpc("omni_cancel_marketing_email_campaign" as never,{p_id:id,p_actor:actorId,p_version:r.data.updated_at} as never);
+  const result: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+    "omni_cancel_marketing_email_campaign" as never,
+    { p_id: id, p_actor: actorId, p_version: r.data.updated_at } as never,
+  );
  if(result.error||!result.data)throw new Error("marketing_cancel_unavailable");
  return {mode:"confirmed" as const,receipt:result.data as {state:string;in_flight_outcome_pending?:boolean}};
 }

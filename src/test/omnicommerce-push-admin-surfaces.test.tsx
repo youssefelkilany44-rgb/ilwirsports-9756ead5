@@ -43,7 +43,10 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@/lib/admin-guard", () => ({ requireAdminSession: vi.fn() }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: vi.fn() }));
-vi.mock("@/lib/fcm-registration.server", () => ({ cleanupRejectedFcmRegistration: vi.fn() }));
+vi.mock("@/lib/fcm-registration.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/fcm-registration.server")>()),
+  cleanupRejectedFcmRegistration: vi.fn(),
+}));
 vi.mock("@/lib/campaigns.functions", () => ({
   listMonitoring: vi.fn(),
   listRecentFailures: vi.fn(),

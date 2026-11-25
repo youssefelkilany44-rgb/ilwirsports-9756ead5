@@ -13,7 +13,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   cleanupRejectedFcmRegistration,
-  type FcmRegistration,
+  parseFcmRegistrations,
 } from "@/lib/fcm-registration.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -243,7 +243,7 @@ export const probeFcmTokens = createServerFn({ method: "POST" })
         .in("id", data.ids)
         .eq("user_id", context.userId);
       if (tokenReadError) throw new Error("Registered devices could not be loaded.");
-      const rows = (tokens ?? []) as FcmRegistration[];
+      const rows = parseFcmRegistrations(tokens);
 
       const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
       const attemptRows: Array<Record<string, unknown>> = [];

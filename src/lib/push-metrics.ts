@@ -2,14 +2,27 @@ import { z } from "zod";
 
 const Count = z.number().int().nonnegative();
 const Stamp = z.string().nullable();
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+// These leaves cross the server-function serialization boundary. Preserve valid
+// nested JSON while refusing values that JSON cannot represent faithfully.
+const JsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number().finite(),
+    z.boolean(),
+    z.null(),
+    z.array(JsonValueSchema),
+    z.record(z.string(), JsonValueSchema),
+  ]),
+);
 /** Counts are nullable only for legacy records without signed device evidence. */
 export const PushCampaignMetricSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
   body: z.string(),
   url: Stamp,
-  deep_link_target: z.unknown(),
-  audience: z.unknown(),
+  deep_link_target: JsonValueSchema,
+  audience: JsonValueSchema,
   status: z.string(),
   scheduled_at: Stamp,
   sent_at: Stamp,

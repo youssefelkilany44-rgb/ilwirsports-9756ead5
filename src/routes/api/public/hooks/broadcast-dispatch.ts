@@ -9,6 +9,7 @@
  * Auth: every request must pass the existing cron-secret authority before
  * any campaign read or bounded worker is invoked.
  */
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -44,10 +45,11 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
         // convert an approved email into an admin announcement.
         const emailResults: Array<{ id: string; state: string }> = [];
         if (process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED === "1") {
-          const { data: emailDue, error: emailErr } = await supabaseAdmin.rpc(
-            "omni_marketing_email_due_campaigns" as never,
-            { p_limit: 3 } as never,
-          );
+          const { data: emailDue, error: emailErr }: UnverifiedRpcResponse =
+            await supabaseAdmin.rpc(
+              "omni_marketing_email_due_campaigns" as never,
+              { p_limit: 3 } as never,
+            );
           if (
             emailErr ||
             !Array.isArray(emailDue) ||
@@ -59,7 +61,7 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
             );
           const { dispatchMarketingCampaign } =
             await import("@/lib/email/marketing-campaign-worker.server");
-          for (const id of emailDue as string[]) {
+          for (const id of emailDue) {
             try {
               const r = await dispatchMarketingCampaign(id);
               emailResults.push({ id, state: r.state });

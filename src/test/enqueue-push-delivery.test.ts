@@ -30,7 +30,8 @@ describe("enqueue path delivers a device push", () => {
 
   it("drops invalid tokens and never throws into the caller", () => {
     expect(src).toMatch(/invalidToken/);
-    expect(src).toMatch(/from\("fcm_tokens"\)[\s\S]*\.delete\(\)[\s\S]*\.in\("token", invalid\)/);
+    expect(src).toContain("cleanupRejectedFcmRegistration");
+    expect(src).not.toMatch(/\.delete\(\)[\s\S]*\.in\("token",/);
     expect(src).toContain('logNotifyFailure("enqueue_push"');
   });
 

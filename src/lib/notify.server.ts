@@ -27,6 +27,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   cleanupRejectedFcmRegistration,
+  parseFcmRegistrations,
   type FcmRegistration,
 } from "@/lib/fcm-registration.server";
 import type { FcmSendResult } from "@/lib/fcm.server";
@@ -174,7 +175,7 @@ async function pushEnqueuedToDevices(args: {
       .select("id,user_id,token,platform,registration_version")
       .eq("user_id", args.userId);
     if (error) throw new Error(error.message);
-    const toks = (data ?? []) as FcmRegistration[];
+    const toks = parseFcmRegistrations(data);
     if (toks.length === 0) return;
 
     const batchSize = 20;
@@ -550,7 +551,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       .select("id,user_id,token,platform,registration_version")
       .in("user_id", Array.from(historyByUser.keys()));
     if (error) throw new Error(error.message);
-    tokens = (data ?? []) as FcmRegistration[];
+    tokens = parseFcmRegistrations(data);
     result.tokens = tokens.length;
     result.steps.push({
       step: "load_tokens",
@@ -712,7 +713,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       .from("notification_history")
       .update({ status } as never)
       .eq("id", historyByUser.get(userId)!)
-      .eq("push_metrics_version", 1)
+      .eq<string>("push_metrics_version", 1)
       .then(
         () => undefined,
         () => undefined,

@@ -1,3 +1,4 @@
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { marketingTransport } from "@/lib/email/marketing-transport.server";
@@ -55,7 +56,7 @@ export async function processMarketingCampaignRecipient(id:string,deps:CampaignW
     if(sent.sent&&typeof sent.messageId==="string"&&sent.messageId.length>0&&sent.messageId.length<=240){outcome="accepted";providerId=sent.messageId;}
     else outcome=sent.sent?"ambiguous":"suppressed";
    }
-  }
+    }
  }catch{outcome=started?"ambiguous":"failed";}
  // Receipt failure is an unresolved lease, never a reported delivery or retry.
  await deps.settle(id,r.lease_token,r.user_id,outcome,providerId);
@@ -67,9 +68,35 @@ export async function dispatchMarketingCampaign(id:string){
  if(!process.env.LOVABLE_API_KEY||!process.env.SIGNED_ACTION_SECRET||process.env.SIGNED_ACTION_SECRET.length<32)return {state:"provider_unavailable"};
  return processMarketingCampaignRecipient(id,{
   secret:process.env.SIGNED_ACTION_SECRET,transport:marketingTransport,
-  async claim(campaignId){const r=await supabaseAdmin.rpc("omni_marketing_email_claim_next" as never,{p_id:campaignId} as never);if(r.error||!r.data)throw new Error("marketing_claim_unavailable");return r.data;},
+    async claim(campaignId) {
+      const r: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+        "omni_marketing_email_claim_next" as never,
+        { p_id: campaignId } as never,
+      );
+      if (r.error || !r.data) throw new Error("marketing_claim_unavailable");
+      return r.data;
+    },
   async verifiedEmail(userId){const r=await supabaseAdmin.auth.admin.getUserById(userId);if(r.error)throw new Error("marketing_address_unavailable");return r.data.user?.email_confirmed_at?r.data.user.email??null:null;},
-  async begin(campaignId,token,userId,email){const r=await supabaseAdmin.rpc("omni_marketing_email_validate_lease" as never,{p_id:campaignId,p_token:token,p_user:userId,p_email:email} as never);if(r.error)throw new Error("marketing_start_unavailable");return r.data===true;},
-  async settle(campaignId,token,userId,outcome,providerId){const r=await supabaseAdmin.rpc("omni_marketing_email_settle" as never,{p_id:campaignId,p_token:token,p_user:userId,p_outcome:outcome,p_provider_id:providerId} as never);if(r.error||!r.data)throw new Error("marketing_receipt_unavailable");}
+    async begin(campaignId, token, userId, email) {
+      const r: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+        "omni_marketing_email_validate_lease" as never,
+        { p_id: campaignId, p_token: token, p_user: userId, p_email: email } as never,
+      );
+      if (r.error) throw new Error("marketing_start_unavailable");
+      return r.data === true;
+    },
+    async settle(campaignId, token, userId, outcome, providerId) {
+      const r: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+        "omni_marketing_email_settle" as never,
+        {
+          p_id: campaignId,
+          p_token: token,
+          p_user: userId,
+          p_outcome: outcome,
+          p_provider_id: providerId,
+        } as never,
+      );
+      if (r.error || !r.data) throw new Error("marketing_receipt_unavailable");
+    },
  });
 }

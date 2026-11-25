@@ -255,10 +255,11 @@ export function OmniWorkflowPanel() {
                 <button
                   disabled={busy}
                   onClick={() =>
-                    execute({
-                      op: w.state === "active" ? "pause" : "activate",
-                      body: { id: w.id, version: w.version },
-                    })
+                    execute(
+                      w.state === "active"
+                        ? { op: "pause", body: { id: w.id, version: w.version } }
+                        : { op: "activate", body: { id: w.id, version: w.version } },
+                    )
                   }
                 >
                   {w.state === "active" ? "Pause" : "Activate"}

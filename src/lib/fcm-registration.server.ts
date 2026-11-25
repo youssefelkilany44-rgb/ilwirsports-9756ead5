@@ -1,13 +1,26 @@
+import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { FcmSendResult } from "./fcm.server";
 
-export type FcmRegistration = {
-  id: string;
-  user_id: string;
-  token: string;
-  registration_version: string;
-  platform: string | null;
-};
+const FcmRegistrationSchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  token: z
+    .string()
+    .min(1)
+    .refine((token) => token.trim().length > 0),
+  registration_version: z.string().uuid(),
+  platform: z.string().nullable(),
+});
+export type FcmRegistration = z.infer<typeof FcmRegistrationSchema>;
+
+/** A missing candidate column or malformed row is unavailable evidence, never
+ * an empty inventory. Keep provider tokens out of parser errors and logs. */
+export function parseFcmRegistrations(raw: unknown): FcmRegistration[] {
+  const result = z.array(FcmRegistrationSchema).safeParse(raw);
+  if (!result.success) throw new Error("fcm_registration_data_unavailable");
+  return result.data;
+}
 type RpcClient = {
   rpc: (name: never, args: never) => PromiseLike<{ data: unknown; error: unknown }>;
 };

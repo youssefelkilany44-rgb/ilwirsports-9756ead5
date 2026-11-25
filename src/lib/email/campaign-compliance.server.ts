@@ -6,6 +6,7 @@
  *  - Preview -> actor-bound 15-min single-use `confirm_token` -> send
  *  - Campaign logging to `notification_campaigns`
  */
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit } from "@/lib/admin-audit.server";
@@ -99,7 +100,10 @@ export async function loadConsentedMarketingRecipients(
   }
 
   if (candidateIds.length>500) throw new Error("email_audience_over_500");
-  const result=await supabaseAdmin.rpc("omni_marketing_email_preview" as never,{p_users:candidateIds} as never);
+  const result: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+    "omni_marketing_email_preview" as never,
+    { p_users: candidateIds } as never,
+  );
   if(result.error||!result.data)throw new Error("email_eligibility_unavailable");
   const r=result.data as {consented_recipients:number;frequency_cap_suppressed:number;other_suppressed:number;eligible_user_ids:string[]};
   const counts=[r.consented_recipients,r.frequency_cap_suppressed,r.other_suppressed];
@@ -138,7 +142,22 @@ export async function runCompliantEmailCampaign(args:{
  const redeemed=verifyConfirmToken({actorId:args.actorId,tool:CONFIRM_TOOL,token:args.confirmToken,target:CONFIRM_TARGET,fingerprint});
  if(!redeemed.ok)throw new Error("campaign_confirmation_"+redeemed.code);
  const due=schedule.scheduledAt??now.toISOString();
- const created=await supabaseAdmin.rpc("omni_create_marketing_email_campaign" as never,{p_actor:args.actorId,p_title:args.title,p_body:args.body,p_link:url,p_audience:audience,p_locale:args.locale,p_users:users,p_due:due,p_nonce:redeemed.nonce,p_fingerprint:fingerprint,p_candidates:[...candidateIds].sort()} as never);
+  const created: UnverifiedRpcResponse = await supabaseAdmin.rpc(
+    "omni_create_marketing_email_campaign" as never,
+    {
+      p_actor: args.actorId,
+      p_title: args.title,
+      p_body: args.body,
+      p_link: url,
+      p_audience: audience,
+      p_locale: args.locale,
+      p_users: users,
+      p_due: due,
+      p_nonce: redeemed.nonce,
+      p_fingerprint: fingerprint,
+      p_candidates: [...candidateIds].sort(),
+    } as never,
+  );
  if(created.error||!created.data)throw new Error("email_campaign_queue_unavailable");
  const receiptResult=z.object({
   campaign_id:z.string().uuid(),status:z.literal("queued"),

@@ -467,7 +467,7 @@ function CampaignCenter() {
         } else if (result.code === "audit_failed") {
           toast.error(`The test was not queued because its audit could not be saved. Trace: ${result.trace_id}`);
         } else {
-          toast.error(`The test was not queued (${result.code}). Trace: ${result.trace_id}`);
+          toast.error("The test was not queued. Refresh the campaign list before retrying.");
         }
         return;
       }

@@ -16,7 +16,10 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: vi.fn() }));
-vi.mock("@/lib/fcm-registration.server", () => ({ cleanupRejectedFcmRegistration: vi.fn() }));
+vi.mock("@/lib/fcm-registration.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/fcm-registration.server")>()),
+  cleanupRejectedFcmRegistration: vi.fn(),
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: state.from } }));
 
 import {

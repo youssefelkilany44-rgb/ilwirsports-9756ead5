@@ -1,0 +1,49 @@
+{
+  "strict": [
+    "src/lib/rpc-response.ts",
+    "src/test/omnicommerce-push-transport-boundaries.test.ts"
+  ],
+  "source": [
+    "src/components/admin/OmniWorkflowPanel.tsx",
+    "src/lib/campaigns.functions.ts",
+    "src/lib/email/campaign-compliance.server.ts",
+    "src/lib/email/marketing-campaign-control.server.ts",
+    "src/lib/email/marketing-campaign-worker.server.ts",
+    "src/lib/fcm-registration.server.ts",
+    "src/lib/free-product-journey.functions.ts",
+    "src/lib/mcp/tools/admin-get-store-analytics.ts",
+    "src/lib/notify.server.ts",
+    "src/lib/push-diagnostics.functions.ts",
+    "src/lib/push-metrics.ts",
+    "src/lib/wishlist-alert-health.server.ts",
+    "src/lib/wishlist-alerts.server.ts",
+    "src/routes/admin.notifications.campaigns.tsx",
+    "src/routes/api/public/hooks/broadcast-dispatch.ts",
+    "src/test/enqueue-push-delivery.test.ts",
+    "src/test/omnicommerce-analytics-report-surfaces.test.ts",
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx",
+    "src/test/omnicommerce-push-inventory.test.ts"
+  ],
+  "tests": [
+    "src/test/omnicommerce-push-transport-boundaries.test.ts",
+    "src/test/omnicommerce-push-v2-receipts.test.ts",
+    "src/test/omnicommerce-push-inventory.test.ts",
+    "src/test/omnicommerce-push-diagnostic-evidence.test.ts",
+    "src/test/omnicommerce-email-campaign.test.ts",
+    "src/test/omnicommerce-wishlist-alert-safety.test.ts",
+    "src/test/omnicommerce-free-journey-hook.test.ts",
+    "src/test/038-free-product-journey-worker.test.ts",
+    "src/test/omnicommerce-analytics-report-surfaces.test.ts",
+    "src/test/omnicommerce-workflow-mcp.test.ts",
+    "src/test/omnicommerce-workflow-recovery.test.ts",
+    "src/test/022-c5-campaign-test-send.test.ts",
+    "src/test/enqueue-push-delivery.test.ts",
+    "src/test/notify-admin-email-fallback.test.ts",
+    "src/test/notification-enqueue-rpc-failure.test.ts"
+  ],
+  "ui": [
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx",
+    "src/test/038-campaign-center-approval.test.tsx",
+    "src/test/038-free-product-journey-panel.test.tsx"
+  ]
+}

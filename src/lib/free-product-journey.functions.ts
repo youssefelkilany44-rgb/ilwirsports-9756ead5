@@ -1,3 +1,4 @@
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -25,12 +26,12 @@ async function assertAdmin(context: AdminContext) {
 }
 async function rpc(name: string, args: Record<string, unknown>) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const result = await supabaseAdmin.rpc(name as never, args as never);
+  const result: UnverifiedRpcResponse = await supabaseAdmin.rpc(name as never, args as never);
   if (result.error || result.data === null)
     throw new Error(
       "The journey authority is unavailable. Verify the candidate migration and policy before continuing.",
     );
-  return result.data as unknown;
+  return result.data;
 }
 
 /** Saves exact configuration disabled. Activation remains an explicit operator

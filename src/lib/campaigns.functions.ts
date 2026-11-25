@@ -1,3 +1,4 @@
+import type { UnverifiedRpcResponse } from "@/lib/rpc-response";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -737,7 +738,7 @@ export const getCampaignStats = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const result = await supabaseAdmin.rpc(
+    const result: UnverifiedRpcResponse = await supabaseAdmin.rpc(
       "read_push_campaign_metrics" as never,
       { p_campaign_id: data.id } as never,
     );
@@ -753,7 +754,7 @@ export const listMonitoring = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const result = await supabaseAdmin.rpc(
+    const result: UnverifiedRpcResponse = await supabaseAdmin.rpc(
       "read_push_campaign_monitoring" as never,
       { p_limit: data.limit } as never,
     );

@@ -1,0 +1,20 @@
+{
+  "at": "2026-11-25T06:58:10.163Z",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "state": "FORMAT_EDITS_APPLIED_NOT_REVALIDATED",
+  "lint_sha256": "e3e6075839823c5f19f1ab9729232db9cedede5ce5e77505ff4e5aa1187b16c4",
+  "changes": [
+    {
+      "path": "src/lib/email/marketing-campaign-worker.server.ts",
+      "before": "fc6838c687518b050358851e5c425d1903b9f987b5f45e40d2d088f1d3b7fec7",
+      "after": "5b4577dc5de17fd58e89ebdcb7d87270062878269930875b7a359b6b69c5f3cc",
+      "formatter_edits": 1
+    },
+    {
+      "path": "src/lib/wishlist-alerts.server.ts",
+      "before": "e03ebee5e41499d2b43fb1e5d9f6bfce3f9c5241af54267c254ad3786da682fd",
+      "after": "e22ea8e6b1df305cc155c98c93d305ecae68c35bf879e711a348a5580a68d22f",
+      "formatter_edits": 1
+    }
+  ]
+}

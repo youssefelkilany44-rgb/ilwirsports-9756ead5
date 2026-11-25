@@ -23,6 +23,21 @@ import {
 
 const TOOL_NAME = "admin_get_store_analytics";
 
+// PostgREST relationship shape depends on the database relationship metadata.
+// Only a single identified product can label this variant; ambiguous joins stay unknown.
+function lowStockProductTitle(value: unknown): string {
+  const product = Array.isArray(value) ? (value.length === 1 ? value[0] : null) : value;
+  if (
+    !product ||
+    typeof product !== "object" ||
+    !("title" in product) ||
+    typeof product.title !== "string" ||
+    !product.title.trim()
+  )
+    return "Unknown Product";
+  return product.title;
+}
+
 let mcpAuthEmailCache: { expiresAt: number; emails: Set<string> } | null = null;
 async function getCachedRegisteredEmails(
   sb: ReturnType<typeof supabaseServiceRole>,
@@ -346,7 +361,7 @@ export default defineTool({
         low_stock: (lowStockRes.data ?? []).map((v) => ({
           sku: v.sku,
           stock: v.stock,
-          product_title: v.products?.title ?? "Unknown Product",
+          product_title: lowStockProductTitle(v.products),
         })),
         guest_registered: {
           state: guestRegistrationState,

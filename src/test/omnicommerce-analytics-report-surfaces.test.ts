@@ -113,6 +113,7 @@ type McpReport = {
   unknown_funnel: UiReport["funnel"]["live"];
   error?: string;
   revenue_cents: number | null;
+  low_stock: Array<{ sku: string; stock: number; product_title: string }>;
 };
 const callMcp = (input: unknown) =>
   (tool as unknown as { handler: (value: unknown, ctx: unknown) => Promise<McpReport> }).handler(
@@ -177,6 +178,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("R10 actual UI server and MCP report parity", () => {
+  it.each([
+    [{ title: "Object relation" }, "Object relation"],
+    [[{ title: "Singleton relation" }], "Singleton relation"],
+    [[], "Unknown Product"],
+    [[{ title: "First" }, { title: "Second" }], "Unknown Product"],
+    [null, "Unknown Product"],
+    [{ title: 17 }, "Unknown Product"],
+  ])("keeps low-stock product identity tied to one observed relation", async (products, title) => {
+    fixture.rows.product_variants = [{ sku: "SKU-1", stock: 2, products }];
+    const report = await callMcp({ time_range: "7d", currency: "MYR" });
+    expect(report.low_stock).toEqual([{ sku: "SKU-1", stock: 2, product_title: title }]);
+  });
+
   it("reads complete currency/mode sources and returns the same unavailable mixed scalar", async () => {
     const ui = await getStoreAnalytics({ data: { range: "7d" } });
     const mcp = await callMcp({ time_range: "7d" });

@@ -1,0 +1,17 @@
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root='D:/app/ilwir-omnicommerce-agent04',file='src/lib/wishlist-alerts.server.ts',out=path.join(root,'specs/omnicommerce-agent04-growth/evidence/r11-type-boundaries');
+const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
+(async()=>{
+ const receipt=JSON.parse(fs.readFileSync(path.join(out,'run04-receipt.json'),'utf8'));
+ assert.equal(receipt.exit_code,1);assert.ok(receipt.released);assert.deepEqual(receipt.release_census,[]);
+ assert.equal(cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),receipt.sha);
+ const fp=path.join(root,file),before=fs.readFileSync(fp,'utf8');assert.equal(hash(before),receipt.source_hashes[file]);
+ const target=path.join(out,'wishlist-format-equivalence.json');assert.ok(!fs.existsSync(target));
+ const prettier=require(path.join(root,'node_modules/prettier')),ts=require(path.join(root,'node_modules/typescript'));
+ const after=await prettier.format(before,{...await prettier.resolveConfig(fp),filepath:fp});
+ const shape=node=>{const children=[];ts.forEachChild(node,child=>{children.push(shape(child))});return{kind:node.kind,flags:node.flags,text:node.kind!==ts.SyntaxKind.SourceFile&&typeof node.text==='string'?node.text:undefined,children}};
+ const parse=source=>{const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,false,ts.ScriptKind.TS);assert.equal(tree.parseDiagnostics.length,0);return shape(tree)};
+ const beforeShape=parse(before),afterShape=parse(after);assert.deepEqual(afterShape,beforeShape,'Formatter changed parsed structure');
+ const proof={at:new Date().toISOString(),sha:receipt.sha,file,before:hash(before),after:hash(after),before_lines:before.split('\n').length,after_lines:after.split('\n').length,ast_equal:true,ast_sha256:hash(JSON.stringify(beforeShape)),prettier:prettier.version,typescript:ts.version,state:'FORMATTED_EQUIVALENT_NOT_REVALIDATED'};
+ fs.writeFileSync(fp,after);fs.writeFileSync(target,JSON.stringify(proof,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(proof));
+})().catch(error=>{console.error(String(error));process.exitCode=1});

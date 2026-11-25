@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-25T07:00:54.878Z",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "file": "src/lib/wishlist-alerts.server.ts",
+  "before": "e22ea8e6b1df305cc155c98c93d305ecae68c35bf879e711a348a5580a68d22f",
+  "after": "61a3dd3ef0dee6486136f7e30dbd96ca9cf39f17b849b6a3877b118879af6543",
+  "before_lines": 116,
+  "after_lines": 271,
+  "ast_equal": true,
+  "ast_sha256": "cd14d425e61a6404681199feaff137aa1efbefed70524cea9d4b994642378de5",
+  "prettier": "3.8.3",
+  "typescript": "5.9.3",
+  "state": "FORMATTED_EQUIVALENT_NOT_REVALIDATED"
+}

@@ -1,0 +1,50 @@
+{
+  "at": "2026-11-25T06:51:41.587Z",
+  "sha": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "state": "FORMAT_EDITS_APPLIED_NOT_REVALIDATED",
+  "lint_sha256": "3d1b9f9127f0a439e02e90d0580e915c810f36f06bff4cc12ee5cca2af32327e",
+  "changes": [
+    {
+      "path": "src/lib/email/campaign-compliance.server.ts",
+      "before": "6f2ca8034e6093ac68ebef7369a1de95c6260968af0ea7415615ed1563e8e96d",
+      "after": "83bda213abfc1a0a5d2fa210ce078df054f423ea99858cc2224df793feb34ae0",
+      "formatter_edits": 2
+    },
+    {
+      "path": "src/lib/email/marketing-campaign-control.server.ts",
+      "before": "ae83bc620bc79af6958c7877b8be01c58af2a9044b8e4418a26818828217a5e3",
+      "after": "f2c2e184e2bec1f5b049b1016b6820b35a88d0acf801aa129d06758b80f9a524",
+      "formatter_edits": 1
+    },
+    {
+      "path": "src/lib/email/marketing-campaign-worker.server.ts",
+      "before": "782b438091d87188456039b4a813596c69c00aff8c5ab1c2c7613481726da9ec",
+      "after": "fc6838c687518b050358851e5c425d1903b9f987b5f45e40d2d088f1d3b7fec7",
+      "formatter_edits": 3
+    },
+    {
+      "path": "src/lib/fcm-registration.server.ts",
+      "before": "9363053b45b13605928452c90a070c56acdbbca1f7ba4cf10894420411b22e32",
+      "after": "fcf485475f652d08730c43c7d2f848a6fbdec791902e10e8d29152b45e30c46a",
+      "formatter_edits": 1
+    },
+    {
+      "path": "src/lib/wishlist-alert-health.server.ts",
+      "before": "d222fe693653e1b357534990de41cfd8008a95a1797f07c3e1e977f42a0dc1bf",
+      "after": "3346103171631a1fc88534e1a83b841a7113d5863645f64e7e78a0161411846d",
+      "formatter_edits": 1
+    },
+    {
+      "path": "src/lib/wishlist-alerts.server.ts",
+      "before": "58b0e704acc2a537c7c9f2bfc4d86c5f0efc86665349c77f52e4941baa7aeaa6",
+      "after": "e03ebee5e41499d2b43fb1e5d9f6bfce3f9c5241af54267c254ad3786da682fd",
+      "formatter_edits": 1
+    },
+    {
+      "path": "src/routes/api/public/hooks/broadcast-dispatch.ts",
+      "before": "9604db612b275e2a168cbfb356d121f5fbed8a095217a7f69b98dc45555b996c",
+      "after": "5b770b40eb2712477f4de3798d558700e3ec97c6226eea065a3bb73a9ca31907",
+      "formatter_edits": 4
+    }
+  ]
+}

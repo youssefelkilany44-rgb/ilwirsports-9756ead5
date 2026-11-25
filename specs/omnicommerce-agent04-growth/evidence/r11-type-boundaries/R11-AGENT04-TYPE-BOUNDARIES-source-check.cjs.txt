@@ -1,0 +1,89 @@
+const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process');
+const root = 'D:/app/ilwir-omnicommerce-agent04';
+const bus = 'D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce';
+const base = '7e10bc22b66471c138c3aea22f7c970d2f52b18d';
+const scope = JSON.parse(fs.readFileSync(path.join(bus, 'R11-AGENT04-TYPE-BOUNDARIES-scope.json'), 'utf8'));
+const out = path.join(root, 'specs/omnicommerce-agent04-growth/evidence/r11-type-boundaries');
+function unchangedLineMap(file, original, current) {
+  const diff = cp.execFileSync('git', ['diff', '--no-ext-diff', '--unified=0', base, '--', file], { cwd: root, encoding: 'utf8' });
+  const before = original.split('\n'), after = current.split('\n'), mapping = new Map();
+  let oldLine = 1, newLine = 1;
+  function mapUntil(stop) {
+    while (newLine < stop) {
+      if (after[newLine - 1] !== before[oldLine - 1]) throw Error('Unchanged source does not match baseline: ' + file + ':' + newLine);
+      mapping.set(newLine++, oldLine++);
+    }
+  }
+  for (const match of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const oldCount = match[2] === undefined ? 1 : Number(match[2]);
+    const newCount = match[4] === undefined ? 1 : Number(match[4]);
+    const oldStart = Number(match[1]) + (oldCount === 0 ? 1 : 0);
+    const newStart = Number(match[3]) + (newCount === 0 ? 1 : 0);
+    mapUntil(newStart);
+    if (oldLine !== oldStart) throw Error('Ambiguous unchanged hunk mapping: ' + file);
+    oldLine = oldStart + oldCount; newLine = newStart + newCount;
+  }
+  mapUntil(after.length + 1);
+  if (oldLine !== before.length + 1) throw Error('Incomplete baseline source mapping: ' + file);
+  return mapping;
+}
+function diagnosticLines(message, source) {
+  if (!message.fix || message.fix.range[0] === message.fix.range[1]) return null;
+  const [start, end] = message.fix.range;
+  if (start < 0 || end <= start || end > source.length) return null;
+  const from = source.slice(0, start).split('\n').length;
+  const to = source.slice(0, end - 1).split('\n').length;
+  const locationEnd = message.endLine === undefined ? message.line : message.endLine - (message.endColumn === 1 ? 1 : 0);
+  const first = Math.min(from, message.line ?? from), last = Math.max(to, locationEnd ?? to);
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+}
+async function format(write) {
+  const prettier = require(path.join(root, 'node_modules/prettier'));
+  for (const file of scope.strict) {
+    const fp = path.join(root, file), before = fs.readFileSync(fp, 'utf8');
+    const after = await prettier.format(before, { ...await prettier.resolveConfig(fp), filepath: fp });
+    if (write) fs.writeFileSync(fp, after); else if (before !== after) throw Error('Formatting differs: ' + file);
+  }
+  console.log(JSON.stringify({ mode: write ? 'format' : 'format-check', files: scope.strict }));
+}
+async function compareLint() {
+  const label = process.argv[3];
+  if (!/^run\d\d$/.test(label || "")) throw Error("A unique validation label is required");
+  const { ESLint } = require(path.join(root, 'node_modules/eslint'));
+  const engine = new ESLint({ cwd: root }), report = [];
+  const key = (message, text) => JSON.stringify([message.ruleId, message.severity, message.message, text.split(/\r?\n/)[(message.line ?? 1) - 1]?.trim()]);
+  for (const file of scope.source) {
+    const original = cp.execFileSync('git', ['show', base + ':' + file], { cwd: root, encoding: 'utf8' });
+    const current = fs.readFileSync(path.join(root, file), 'utf8');
+    const before = (await engine.lintText(original, { filePath: path.join(root, file) }))[0];
+    const after = (await engine.lintText(current, { filePath: path.join(root, file) }))[0];
+    const counts = new Map();
+    for (const message of before.messages) { const k = key(message, original); counts.set(k, (counts.get(k) || 0) + 1); }
+    const unchanged = unchangedLineMap(file, original, current), baselinePrettierLines = new Set();
+    for (const message of before.messages) {
+      if (message.ruleId !== 'prettier/prettier') continue;
+      for (const line of diagnosticLines(message, original) ?? []) baselinePrettierLines.add(line);
+    }
+    const added = [], unchanged_baseline_findings = [];
+    for (const message of after.messages) {
+      const k = key(message, current), count = counts.get(k) || 0;
+      const lines = diagnosticLines(message, current);
+      const identityLines = lines ?? Array.from({ length: (message.endLine ?? message.line) - message.line + 1 }, (_, index) => message.line + index);
+      if (count && identityLines.every(line => unchanged.has(line))) { counts.set(k, count - 1); continue; }
+      const proven = message.ruleId === 'prettier/prettier' && lines && lines.every(line => unchanged.has(line) && baselinePrettierLines.has(unchanged.get(line)));
+      if (proven) unchanged_baseline_findings.push({ reason: 'Existing Prettier evidence on byte-identical unchanged source lines', line_map: lines.map(line => ({ current: line, baseline: unchanged.get(line) })), message });
+      else added.push(message);
+    }
+    report.push({ file, baseline_count: before.messages.length, candidate_count: after.messages.length, added, unchanged_baseline_findings, baseline: before.messages, candidate: after.messages });
+  }
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, label + '-scoped-lint-comparison.json'), JSON.stringify({ base, report }, null, 2) + '\n', { flag: 'wx' });
+  console.log(JSON.stringify(report.map(item => ({ file: item.file, baseline_count: item.baseline_count, candidate_count: item.candidate_count, new_findings: item.added }))));
+  if (report.some(item => item.added.length)) throw Error('New lint findings must be corrected before continuing');
+}
+(async () => {
+  if (process.argv[2] === 'format') await format(true);
+  else if (process.argv[2] === 'format-check') await format(false);
+  else if (process.argv[2] === 'lint') await compareLint();
+  else throw Error('Unknown source check');
+})().catch(error => { console.error(String(error)); process.exitCode = 1; });

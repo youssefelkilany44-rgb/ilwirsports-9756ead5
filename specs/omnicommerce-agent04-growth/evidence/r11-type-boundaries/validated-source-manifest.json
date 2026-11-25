@@ -1,0 +1,305 @@
+{
+  "at": "2026-11-25T07:03:27.770Z",
+  "base": "7e10bc22b66471c138c3aea22f7c970d2f52b18d",
+  "branch": "feat/omnicommerce-04-growth-automation",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04",
+  "state": "FOCUSED_PASSED_PIN_REVIEW_PENDING",
+  "tests": [
+    {
+      "name": "backend",
+      "files": 15,
+      "total": 195,
+      "passed": 195,
+      "failed": 0,
+      "pending": 0,
+      "report": "run05-backend-tests.json",
+      "sha256": "42bbdfa78ca0198d74f632fd1eed6e5e699a59a5242956dba31451de80041ff1"
+    },
+    {
+      "name": "ui",
+      "files": 3,
+      "total": 22,
+      "passed": 22,
+      "failed": 0,
+      "pending": 0,
+      "report": "run05-ui-tests.json",
+      "sha256": "69c8dc0c0f25b9f2ce1e6da1ae80af356e7d56338f927b1e4578b0b22ba34f50"
+    }
+  ],
+  "source_hashes": {
+    "src/components/admin/OmniWorkflowPanel.tsx": "e953c1a55a467d43c4525120b352e0a7a92539d77becf82cea891fc984be33e4",
+    "src/lib/campaigns.functions.ts": "bd6dcc2e00679ad8d0416431bdbeb9988fd1df340bf85abe7f992ac061c7a34d",
+    "src/lib/email/campaign-compliance.server.ts": "83bda213abfc1a0a5d2fa210ce078df054f423ea99858cc2224df793feb34ae0",
+    "src/lib/email/marketing-campaign-control.server.ts": "f2c2e184e2bec1f5b049b1016b6820b35a88d0acf801aa129d06758b80f9a524",
+    "src/lib/email/marketing-campaign-worker.server.ts": "5b4577dc5de17fd58e89ebdcb7d87270062878269930875b7a359b6b69c5f3cc",
+    "src/lib/fcm-registration.server.ts": "fcf485475f652d08730c43c7d2f848a6fbdec791902e10e8d29152b45e30c46a",
+    "src/lib/free-product-journey.functions.ts": "76cb07a59144c308af0296be34ee5702d7a56b98656a98c253247e22de15bfb9",
+    "src/lib/mcp/tools/admin-get-store-analytics.ts": "05cca455253c114a4da320be1afdc2b40b4b939f3b02d7962721e37c8b84a67f",
+    "src/lib/notify.server.ts": "22a6d4252a5fa2f1513cf9c82fd1992fa3418beab5e16b5de16931e7a3ba3143",
+    "src/lib/push-diagnostics.functions.ts": "f2b51d5899c0dbd2117c41c81b79854ed353eea018ccf23cc374951b5a8c037a",
+    "src/lib/push-metrics.ts": "f845b43b6af692857a915e96d65e8bc62b93aa7dc483991420cbd61bdcbdac2b",
+    "src/lib/wishlist-alert-health.server.ts": "3346103171631a1fc88534e1a83b841a7113d5863645f64e7e78a0161411846d",
+    "src/lib/wishlist-alerts.server.ts": "61a3dd3ef0dee6486136f7e30dbd96ca9cf39f17b849b6a3877b118879af6543",
+    "src/routes/admin.notifications.campaigns.tsx": "2813f164207e71985b412f91f8bec783abb8bbe70d053bc414eaaaf7d1b94d0b",
+    "src/routes/api/public/hooks/broadcast-dispatch.ts": "5b770b40eb2712477f4de3798d558700e3ec97c6226eea065a3bb73a9ca31907",
+    "src/test/enqueue-push-delivery.test.ts": "e5b7fa1de0dbc72f6a46b88ec4e340139806849bbe89b7a691ebe9051566b68f",
+    "src/test/omnicommerce-analytics-report-surfaces.test.ts": "134e9f10e38aef66f194d5a4e1095241249c49036abf6c7a46e0d93cd2c0faf2",
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx": "7d4f3677bd7bb1846dca44d72a98eb4d92f6dde9f03c2e12efa56c10a353c101",
+    "src/test/omnicommerce-push-inventory.test.ts": "31876af8602381741f9605e66dba496c2649dcdb0f4a5c271b0ba07bce1a561c",
+    "src/lib/rpc-response.ts": "e2ca7c294348e5b1459dc793d0d4796e30038956f8526b46352f8701c6d73a6e",
+    "src/test/omnicommerce-push-transport-boundaries.test.ts": "fc892096e18eb6f6ac27b72cbe490f596f0062d4db4e191ee825a0d33d63bc2b"
+  },
+  "receipt": {
+    "path": "run05-receipt.json",
+    "sha256": "9258e6f2b6fc6ee583d74304bcda266d6b1547addf93c498818334f8730b478c"
+  },
+  "lint": {
+    "path": "run05-scoped-lint-comparison.json.gz",
+    "sha256": "7c92c8dd916cbaec9ea3cb7c12241e06a64c0605373af9363f5b22841f6f3f8d",
+    "original_path": "run05-scoped-lint-comparison.json",
+    "storage": "gzip",
+    "gzip_sha256": "52a2bc988983367ffecc4cb7dbcc062cd9ac7489728c5493d7a86ae09d7867d5"
+  },
+  "logs": [
+    {
+      "run": "run01",
+      "step": "format",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run01-1795589430753-format.log",
+      "portable": "raw-logs/run01-format.log.gz",
+      "raw_sha256": "dca5520ae3f93a165c51b52492654834071937bede01fbd74d9872ce6746162d",
+      "gzip_sha256": "569a6b2bb18ee02cd552234058999d86797b0ac7b09d65eede3e9ec323bb3e17"
+    },
+    {
+      "run": "run01",
+      "step": "strict-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run01-1795589430753-strict-lint.log",
+      "portable": "raw-logs/run01-strict-lint.log.gz",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "run": "run01",
+      "step": "baseline-lint",
+      "exit": 1,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run01-1795589430753-baseline-lint.log",
+      "portable": "raw-logs/run01-baseline-lint.log.gz",
+      "raw_sha256": "9204a6d18dfef49971d13460c04bf3969e67a132e20a124fb612639367fda500",
+      "gzip_sha256": "8b43edc6141481281f2fe0847e44c264bdd9426f87aea3c36347be2ff1706521"
+    },
+    {
+      "run": "run02",
+      "step": "format",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run02-1795589601345-format.log",
+      "portable": "raw-logs/run02-format.log.gz",
+      "raw_sha256": "dca5520ae3f93a165c51b52492654834071937bede01fbd74d9872ce6746162d",
+      "gzip_sha256": "569a6b2bb18ee02cd552234058999d86797b0ac7b09d65eede3e9ec323bb3e17"
+    },
+    {
+      "run": "run02",
+      "step": "strict-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run02-1795589601345-strict-lint.log",
+      "portable": "raw-logs/run02-strict-lint.log.gz",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "run": "run02",
+      "step": "baseline-lint",
+      "exit": 1,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run02-1795589601345-baseline-lint.log",
+      "portable": "raw-logs/run02-baseline-lint.log.gz",
+      "raw_sha256": "5c56d5e964fbcea6f78dbddaf7b4051251e388bcb07aeba8ab6273c34e596528",
+      "gzip_sha256": "2fa2790effcae192bb8131dda291a746791354d3efce595efd1d0be1c081bc19"
+    },
+    {
+      "run": "run03",
+      "step": "format",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-format.log",
+      "portable": "raw-logs/run03-format.log.gz",
+      "raw_sha256": "dca5520ae3f93a165c51b52492654834071937bede01fbd74d9872ce6746162d",
+      "gzip_sha256": "569a6b2bb18ee02cd552234058999d86797b0ac7b09d65eede3e9ec323bb3e17"
+    },
+    {
+      "run": "run03",
+      "step": "strict-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-strict-lint.log",
+      "portable": "raw-logs/run03-strict-lint.log.gz",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "run": "run03",
+      "step": "baseline-lint",
+      "exit": 1,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-1795589848845-baseline-lint.log",
+      "portable": "raw-logs/run03-baseline-lint.log.gz",
+      "raw_sha256": "1d7d8438e711a24945b52291a305614c0df4830494dab72a30229fe0703c4a62",
+      "gzip_sha256": "355ab1b73b7811aad82e05e8d65a24832d8889ec1fc82c3f46074ff30716d10a"
+    },
+    {
+      "run": "run04",
+      "step": "format",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run04-1795589903495-format.log",
+      "portable": "raw-logs/run04-format.log.gz",
+      "raw_sha256": "dca5520ae3f93a165c51b52492654834071937bede01fbd74d9872ce6746162d",
+      "gzip_sha256": "569a6b2bb18ee02cd552234058999d86797b0ac7b09d65eede3e9ec323bb3e17"
+    },
+    {
+      "run": "run04",
+      "step": "strict-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run04-1795589903495-strict-lint.log",
+      "portable": "raw-logs/run04-strict-lint.log.gz",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "run": "run04",
+      "step": "baseline-lint",
+      "exit": 1,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run04-1795589903495-baseline-lint.log",
+      "portable": "raw-logs/run04-baseline-lint.log.gz",
+      "raw_sha256": "053a46ebe12b2a8c30eee32429e5f7366df7c4a71833aeb1d2c385cbf980af0f",
+      "gzip_sha256": "fc516dd941593b1971d8ee4629619a82dff9e84df25e711ae3fbbbcf1b2c0001"
+    },
+    {
+      "run": "run05",
+      "step": "format",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-format.log",
+      "portable": "raw-logs/run05-format.log.gz",
+      "raw_sha256": "dca5520ae3f93a165c51b52492654834071937bede01fbd74d9872ce6746162d",
+      "gzip_sha256": "569a6b2bb18ee02cd552234058999d86797b0ac7b09d65eede3e9ec323bb3e17"
+    },
+    {
+      "run": "run05",
+      "step": "strict-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-strict-lint.log",
+      "portable": "raw-logs/run05-strict-lint.log.gz",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip_sha256": "9e72928e7a01615b4cf090daa617b4ca9d68531748f887f323f695eb4ca3ef63"
+    },
+    {
+      "run": "run05",
+      "step": "baseline-lint",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-baseline-lint.log",
+      "portable": "raw-logs/run05-baseline-lint.log.gz",
+      "raw_sha256": "bd98f43a7e0190d41c147b8ebed0e704dd53a4f01c7230226a1c4ada9eda757a",
+      "gzip_sha256": "2681184964f95153f21e2418d6d565d70606596118ff51dd1bc68d3b400d357d"
+    },
+    {
+      "run": "run05",
+      "step": "format-check",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-format-check.log",
+      "portable": "raw-logs/run05-format-check.log.gz",
+      "raw_sha256": "6e5266f888df96bfdf321570792f262497ed0c5d073b1578b4d655418eb86a03",
+      "gzip_sha256": "a6c32cf84ec97e082ba314d8577f267b2fd4254b8e17dbae31c34eafd20f2934"
+    },
+    {
+      "run": "run05",
+      "step": "backend",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-backend.log",
+      "portable": "raw-logs/run05-backend.log.gz",
+      "raw_sha256": "eb5d1b1e84dfbdf120abdb6bbbde4b91526b290ed9ac4a77f5d66676b9bdb170",
+      "gzip_sha256": "70ba063d6adcf7026a8847e8ff6d4960ca04785c7b7a5917e485fef9f582ac1b"
+    },
+    {
+      "run": "run05",
+      "step": "ui",
+      "exit": 0,
+      "source_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-1795590068353-ui.log",
+      "portable": "raw-logs/run05-ui.log.gz",
+      "raw_sha256": "c36843a1d593c8a10bc4428353b87a45ac40d78b842d9ccc8acec290c58a216a",
+      "gzip_sha256": "ddf478129ac8396f59f9bd187953bd0d900eba555857048e5838108fad471ef3"
+    }
+  ],
+  "helpers": [
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-scope.json",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-scope.json.txt",
+      "sha256": "f437022301d4e254f5527ce82cc34874766c4165a901294f5af63a16dbb61d97"
+    },
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-source-check.cjs",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-source-check.cjs.txt",
+      "sha256": "6d439fc89cb9f2662c81013d09fc6d2a9702a3d9d031a2c2f4280446109b98e4"
+    },
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-check.cjs",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-check.cjs.txt",
+      "sha256": "a9bee3dd3c1c2151943e27d634a90b62d0aeb3c6450c850288bbc6393ed118a6"
+    },
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-apply-run01-format.cjs",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-apply-run01-format.cjs.txt",
+      "sha256": "7cf12aa3980042737f1e94928640da52f7939717b21f88c8bbb0e6642ee4100b"
+    },
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-apply-run03-format.cjs",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-apply-run03-format.cjs.txt",
+      "sha256": "d5a2fc5bd7a39242f7bbca52e2ee45297b38a9ccb170e3deb112348eef29552a"
+    },
+    {
+      "source": "R11-AGENT04-TYPE-BOUNDARIES-format-wishlist.cjs",
+      "portable": "R11-AGENT04-TYPE-BOUNDARIES-format-wishlist.cjs.txt",
+      "sha256": "4091b188dba7867091dd688b3fb39ac791a26d7cb81fb61d2e54320d8bdfd022"
+    }
+  ],
+  "sql_changes": false,
+  "feature_flag_changes": false,
+  "dependencies_changed": false,
+  "production_actions": false,
+  "lint_reports": [
+    {
+      "run": "run01",
+      "original": "run01-scoped-lint-comparison.json",
+      "archive": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run01-scoped-lint-comparison.json",
+      "portable": "run01-scoped-lint-comparison.json.gz",
+      "raw_sha256": "3d1b9f9127f0a439e02e90d0580e915c810f36f06bff4cc12ee5cca2af32327e",
+      "gzip_sha256": "c29ae222e2e80a985bc7daa12d6314043efb3a11d96fa0b80c23508d45cf2960"
+    },
+    {
+      "run": "run02",
+      "original": "run02-scoped-lint-comparison.json",
+      "archive": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run02-scoped-lint-comparison.json",
+      "portable": "run02-scoped-lint-comparison.json.gz",
+      "raw_sha256": "b1c7ddc92f7f52004e52c9bc4e5d55a7c367d53a91a7c060297c3fee85fbd4bf",
+      "gzip_sha256": "a09429406f2338d63bc7348b8dce09e36c4aa52fc4b9254e65b973263fd8e1d7"
+    },
+    {
+      "run": "run03",
+      "original": "run03-scoped-lint-comparison.json",
+      "archive": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run03-scoped-lint-comparison.json",
+      "portable": "run03-scoped-lint-comparison.json.gz",
+      "raw_sha256": "e3e6075839823c5f19f1ab9729232db9cedede5ce5e77505ff4e5aa1187b16c4",
+      "gzip_sha256": "f593e2a3ce2d52fa8f2f3131cd817c763b1f317c23072e2607f4255ae20c2ab3"
+    },
+    {
+      "run": "run04",
+      "original": "run04-scoped-lint-comparison.json",
+      "archive": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run04-scoped-lint-comparison.json",
+      "portable": "run04-scoped-lint-comparison.json.gz",
+      "raw_sha256": "116012d72ed76ac67f2c3963f8b2d39e8d2528736600d239347189c24f7bb077",
+      "gzip_sha256": "6ed6adeff4c607909e32d96abd75e5ebe532947f1178994e5b6398fee88f9866"
+    },
+    {
+      "run": "run05",
+      "original": "run05-scoped-lint-comparison.json",
+      "archive": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R11-AGENT04-TYPE-BOUNDARIES-run05-scoped-lint-comparison.json",
+      "portable": "run05-scoped-lint-comparison.json.gz",
+      "raw_sha256": "7c92c8dd916cbaec9ea3cb7c12241e06a64c0605373af9363f5b22841f6f3f8d",
+      "gzip_sha256": "52a2bc988983367ffecc4cb7dbcc062cd9ac7489728c5493d7a86ae09d7867d5"
+    }
+  ]
+}
