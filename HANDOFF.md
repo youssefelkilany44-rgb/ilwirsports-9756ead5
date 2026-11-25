@@ -8518,3 +8518,10 @@ NOT DONE: final pinned independent review, parent combined compiler/full guard a
 - CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
 - Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
 - Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+
+## R10 article heading entity correction — 2026-11-25T07:24:18.104Z
+
+Isolated branch `feat/omnicommerce-04-article-heading-r10`, base `be8c825e6b77de09eddf30e656d3e192103bb680`. Source changes only `src/lib/article-public-evidence.server.ts` and its actual observer regression suite. React SSR RED02 reproduced 18 failures out of 28; green01 passed all 30 cases and all five scoped steps. Independent final committed-pin review remains required. Raw receipts, prior failed attempts, snapshots, source hashes and standards references: `specs/omnicommerce-agent04-growth/evidence/r10-article-heading/`.
+
+No migration/dependency/flag/provider/schedule change. Parent owns combined guarded integration; Agent05 owns publication and signed-in live acceptance. Ten quality-approved distinct daily publications remain unverified.

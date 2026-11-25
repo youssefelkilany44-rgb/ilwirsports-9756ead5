@@ -1,0 +1,11 @@
+{
+  "source": [
+    "src/lib/article-public-evidence.server.ts"
+  ],
+  "strict": [
+    "src/test/omnicommerce-article-public-evidence.test.ts"
+  ],
+  "tests": [
+    "src/test/omnicommerce-article-public-evidence.test.ts"
+  ]
+}

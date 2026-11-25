@@ -1,0 +1,263 @@
+[1m[43m DEPRECATED [49m[22m [33mThe workspace file is deprecated and will be removed in the next major. Please, use the `test.projects` field in D:/app/ilwir-omnicommerce-agent04-article-heading-r10/vitest.config.ts instead.[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern:
+[90m│[39m  [34msrc\**\*.stories.@(js|jsx|mjs|ts|tsx)[39m
+[90m│[39m
+[33m▲[39m  No story files found for the specified pattern: [34msrc\**\*.mdx[39m
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/app/ilwir-omnicommerce-agent04-article-heading-r10[39m
+
+ [31m❯[39m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts [2m([22m[2m28 tests[22m[2m | [22m[31m18 failed[39m[2m)[22m[32m 59[2mms[22m[39m
+[31m   [31m×[31m public article evidence[2m > [22mrecognizes the actual React SSR heading for First touch > speed: a futsal decision guide[39m[32m 22[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mrecognizes the actual React SSR heading for Recovery < effort: choosing a training load[39m[32m 3[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+   [32m✓[39m public article evidence[2m > [22mrecognizes the actual React SSR heading for The captain's "first touch" & teamwork[32m 1[2mms[22m[39m
+[31m   [31m×[31m public article evidence[2m > [22mrecognizes the actual React SSR heading for Literal &gt; &lt; &amp; &quot; &copy; &#39; &#x27; notation[39m[32m 2[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mrecognizes the actual React SSR heading for A literal <em>title</em> remains text[39m[32m 2[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+   [32m✓[39m public article evidence[2m > [22mrecognizes the actual React SSR heading for A literal &#x110000; reference remains text[32m 1[2mms[22m[39m
+[31m   [31m×[31m public article evidence[2m > [22maccepts equivalent numeric references without decoding the title as HTML[39m[32m 2[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mremoves actual inline markup before decoding literal encoded tags[39m[32m 2[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mkeeps adjacent inline text joined when stripping actual heading markup[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22muses browser numeric-reference text for Unicode 🏐 through 🏐 as &#x1f3d0;[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22muses browser numeric-reference text for Symbol € through € as &#128;[39m[32m 3[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#x110000;[39m[32m 2[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#0;[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#xD800;[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mdoes not accept undecoded direct reference &copy; as literal title text[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mdoes not accept undecoded direct reference &gt as literal title text[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mdoes not accept undecoded direct reference &notit; as literal title text[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mrejects a different rendered heading for plain title Keep &gt; literal[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mrejects a different rendered heading for plain title Keep &amp; literal[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+[31m   [31m×[31m public article evidence[2m > [22mrejects a different rendered heading for plain title Show <em>speed</em>[39m[32m 1[2mms[22m[39m
+[31m     → expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+   [32m✓[39m public article evidence[2m > [22mrejects a different rendered heading for plain title First touch > speed[32m 0[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mrequires actual page heading, canonical, schema, no noindex and child sitemap[32m 1[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mdoes not mistake soft 404, redirect, robots, missing sitemap or malformed XML for publication[32m 1[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mrequires the exact first-publication hero reference when the policy supplies it[32m 1[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mblocks arbitrary paths before making a network request[32m 2[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mstops after one empty historical fallback without creating an evidence receipt[32m 1[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mkeeps a historical fallback receipt outside the daily first-publication authority[32m 1[2mms[22m[39m
+   [32m✓[39m public article evidence[2m > [22mdoes not use the historical fallback when the current authority read failed[32m 0[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 18 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrecognizes the actual React SSR heading for First touch > speed: a futsal decision guide
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrecognizes the actual React SSR heading for Recovery < effort: choosing a training load
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrecognizes the actual React SSR heading for Literal &gt; &lt; &amp; &quot; &copy; &#39; &#x27; notation
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrecognizes the actual React SSR heading for A literal <em>title</em> remains text
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": true,[39m
+[32m-   "verified": true,[39m
+[31m+   "article_heading": false,[39m
+[31m+   "verified": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m49:83[22m[39m
+    [90m 47| [39m  ])("recognizes the actual React SSR heading for %s", async (title) =…
+    [90m 48| [39m    [35mconst[39m page [33m=[39m [34mpageWithHeading[39m([34mrenderedHeading[39m(title))[33m;[39m
+    [90m 49| [39m    expect(await observeArticlePublicEvidence("kit-guide", title, requ…
+    [90m   | [39m                                                                                  [31m^[39m
+    [90m 50| [39m      article_heading[33m:[39m [35mtrue[39m[33m,[39m
+    [90m 51| [39m      verified[33m:[39m [35mtrue[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22maccepts equivalent numeric references without decoding the title as HTML
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": true,[39m
+[32m-   "verified": true,[39m
+[31m+   "article_heading": false,[39m
+[31m+   "verified": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m64:7[22m[39m
+    [90m 62| [39m    [34mexpect[39m(
+    [90m 63| [39m      await observeArticlePublicEvidence("kit-guide", title, request(p…
+    [90m 64| [39m    )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mtrue[39m[33m,[39m verified[33m:[39m [35mtrue[39m })[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m 65| [39m  })[33m;[39m
+    [90m 66| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mremoves actual inline markup before decoding literal encoded tags
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": true,[39m
+[32m-   "verified": true,[39m
+[31m+   "article_heading": false,[39m
+[31m+   "verified": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m80:7[22m[39m
+    [90m 78| [39m    [34mexpect[39m(
+    [90m 79| [39m      await observeArticlePublicEvidence("kit-guide", title, request(p…
+    [90m 80| [39m    )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mtrue[39m[33m,[39m verified[33m:[39m [35mtrue[39m })[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m 81| [39m  })[33m;[39m
+    [90m 82| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mkeeps adjacent inline text joined when stripping actual heading markup
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": true,[39m
+[32m-   "verified": true,[39m
+[31m+   "article_heading": false,[39m
+[31m+   "verified": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m90:7[22m[39m
+    [90m 88| [39m    [34mexpect[39m(
+    [90m 89| [39m      await observeArticlePublicEvidence("kit-guide", title, request(p…
+    [90m 90| [39m    )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mtrue[39m[33m,[39m verified[33m:[39m [35mtrue[39m })[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m 91| [39m  })[33m;[39m
+    [90m 92| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22muses browser numeric-reference text for Unicode 🏐 through 🏐 as &#x1f3d0;
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22muses browser numeric-reference text for Symbol € through € as &#128;
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#x110000;
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#0;
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22muses browser numeric-reference text for Replacement � through � as &#xD800;
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: true, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": true,[39m
+[32m-   "verified": true,[39m
+[31m+   "article_heading": false,[39m
+[31m+   "verified": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m105:9[22m[39m
+    [90m103| [39m      [34mexpect[39m(
+    [90m104| [39m        await observeArticlePublicEvidence("kit-guide", title, request…
+    [90m105| [39m      )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mtrue[39m[33m,[39m verified[33m:[39m [35mtrue[39m })[33m;[39m
+    [90m   | [39m        [31m^[39m
+    [90m106| [39m    }[33m,[39m
+    [90m107| [39m  )[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mdoes not accept undecoded direct reference &copy; as literal title text
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mdoes not accept undecoded direct reference &gt as literal title text
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mdoes not accept undecoded direct reference &notit; as literal title text
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": false,[39m
+[32m-   "verified": false,[39m
+[31m+   "article_heading": true,[39m
+[31m+   "verified": true,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m116:9[22m[39m
+    [90m114| [39m      [34mexpect[39m(
+    [90m115| [39m        await observeArticlePublicEvidence("kit-guide", title, request…
+    [90m116| [39m      )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mfalse[39m[33m,[39m verified[33m:[39m [35mfalse[39m })[33m;[39m
+    [90m   | [39m        [31m^[39m
+    [90m117| [39m    }[33m,[39m
+    [90m118| [39m  )[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrejects a different rendered heading for plain title Keep &gt; literal
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrejects a different rendered heading for plain title Keep &amp; literal
+[41m[1m FAIL [22m[49m [30m[42m unit [49m[39m src/test/omnicommerce-article-public-evidence.test.ts[2m > [22mpublic article evidence[2m > [22mrejects a different rendered heading for plain title Show <em>speed</em>
+[31m[1mAssertionError[22m: expected { …(12) } to match object { article_heading: false, …(1) }
+(10 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "article_heading": false,[39m
+[32m-   "verified": false,[39m
+[31m+   "article_heading": true,[39m
+[31m+   "verified": true,[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/omnicommerce-article-public-evidence.test.ts:[2m132:7[22m[39m
+    [90m130| [39m        [34mrequest[39m([34mpageWithHeading[39m([34mrenderedHeading[39m(observed)))[33m,[39m
+    [90m131| [39m      )[33m,[39m
+    [90m132| [39m    )[33m.[39m[34mtoMatchObject[39m({ article_heading[33m:[39m [35mfalse[39m[33m,[39m verified[33m:[39m [35mfalse[39m })[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m133| [39m  })[33m;[39m
+    [90m134| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/18]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m18 failed[39m[22m[2m | [22m[1m[32m10 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 15:15:29
+[2m   Duration [22m 2.25s[2m (transform 291ms, setup 246ms, collect 515ms, tests 59ms, environment 579ms, prepare 525ms)[22m
+
+JSON report written to D:/app/ilwir-omnicommerce-agent04-article-heading-r10/specs/omnicommerce-agent04-growth/evidence/r10-article-heading/red02-tests.json

@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-25T07:17:34.717Z",
+  "validation_state": "FAILED",
+  "released": "2026-11-25T07:15:32.890Z",
+  "pin": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "sha": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "branch": "feat/omnicommerce-04-article-heading-r10",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-heading-r10",
+  "lease_id": "955fe3c5-9285-476a-ba2c-5701d228a9db",
+  "wrapper_pid": 36060,
+  "raw_exit": 1,
+  "focused_exit": 1,
+  "receipt": "D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-heading\\red02-receipt.json",
+  "receipt_sha256": "079f515c7b37c8b4177962827e5c6220169ff2434a17833a6432056358757b5b",
+  "tests": {
+    "total": 28,
+    "passed": 10,
+    "failed": 18,
+    "pending": 0,
+    "report": "D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-heading\\red02-tests.json"
+  },
+  "release_census": [],
+  "ordering_only": true
+}

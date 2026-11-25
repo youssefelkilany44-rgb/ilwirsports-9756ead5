@@ -1,0 +1,23 @@
+{
+  "at": "2026-11-25T07:18:59.475Z",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-heading-r10",
+  "branch": "feat/omnicommerce-04-article-heading-r10",
+  "base": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "payload_sha256": "235ec620a2812e26a0f9726f1cfa27bec48128c889ade5b7851d04911e212edf",
+  "red_receipt_sha256": "079f515c7b37c8b4177962827e5c6220169ff2434a17833a6432056358757b5b",
+  "files": [
+    {
+      "path": "src/lib/article-public-evidence.server.ts",
+      "expected_sha256": "eecd92802c48ffb9ef4c4e57a8a08bba64aec2db7777f09e88aa71cb44efcfb9",
+      "sha256": "f97de772574efba815e9d963775bd05aa7e7cea478be3d750d0f53b0e5462f9a",
+      "actual_sha256": "f97de772574efba815e9d963775bd05aa7e7cea478be3d750d0f53b0e5462f9a"
+    },
+    {
+      "path": "src/test/omnicommerce-article-public-evidence.test.ts",
+      "expected_sha256": "201905a5ad2b0d46e4076d637e76429ef2dbe08abbfa48b886176fee2ba2426e",
+      "sha256": "d5b48f33d891b965aff00f5e7a47d0b6fe7b4fc1f6cdc33d70927dbf6ca18761",
+      "actual_sha256": "d5b48f33d891b965aff00f5e7a47d0b6fe7b4fc1f6cdc33d70927dbf6ca18761"
+    }
+  ],
+  "status": "M src/lib/article-public-evidence.server.ts\n M src/test/omnicommerce-article-public-evidence.test.ts\n?? specs/omnicommerce-agent04-growth/evidence/r10-article-heading/"
+}

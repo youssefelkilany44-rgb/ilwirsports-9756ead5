@@ -25,15 +25,64 @@ async function boundedText(response: Response) {
     await reader.cancel().catch(() => undefined);
   }
 }
-const normalize = (s: string) =>
-  s
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&(?:quot|#34);/gi, '"')
-    .replace(/&(?:apos|#39|#x27);/gi, "'")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+const normalizeText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+
+// React SSR emits this escape alphabet. Other direct named references remain
+// unverified; a literal entity in a title is escaped with &amp; by the renderer.
+const headingEntities: Record<string, string> = {
+  amp: "&",
+  AMP: "&",
+  lt: "<",
+  LT: "<",
+  gt: ">",
+  GT: ">",
+  quot: '"',
+  QUOT: '"',
+  apos: "'",
+  nbsp: "\u00a0",
+};
+// HTML numeric references map C1 controls through Windows-1252.
+// https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
+const numericC1 = [
+  0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152,
+  0x8d, 0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122,
+  0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178,
+];
+function normalizeHeading(html: string): string | null {
+  let supported = true;
+  // Remove real markup without joining its text segments until after decoding.
+  // This preserves literal encoded tags and prevents a reference from being
+  // manufactured across element boundaries. Each original segment is decoded once.
+  const text = html
+    .split(/<[^>]+>/g)
+    .map((segment) =>
+      segment.replace(
+        /&(#(?:[xX][0-9a-fA-F]*|\d*)|[a-zA-Z][a-zA-Z0-9]*);?/g,
+        (reference: string, name: string) => {
+          if (!reference.endsWith(";")) {
+            supported = false;
+            return reference;
+          }
+          if (Object.prototype.hasOwnProperty.call(headingEntities, name))
+            return headingEntities[name] ?? reference;
+          if (!/^#(?:[xX][0-9a-fA-F]+|\d+)$/.test(name)) {
+            supported = false;
+            return reference;
+          }
+          const code =
+            name.charAt(1).toLowerCase() === "x"
+              ? Number.parseInt(name.slice(2), 16)
+              : Number.parseInt(name.slice(1), 10);
+          if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "\ufffd";
+          return String.fromCodePoint(
+            code >= 0x80 && code <= 0x9f ? (numericC1[code - 0x80] ?? code) : code,
+          );
+        },
+      ),
+    )
+    .join("");
+  return supported ? normalizeText(text) : null;
+}
 export async function observeArticlePublicEvidence(
   slug: string,
   title: string,
@@ -71,7 +120,7 @@ export async function observeArticlePublicEvidence(
           audit = parseHtmlSeoAudit(url, res.status, html);
         result.canonical = audit.canonical;
         result.article_heading = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].some(
-          (m) => normalize(m[1]) === normalize(title),
+          (m) => normalizeHeading(m[1]) === normalizeText(title),
         );
         result.article_schema = audit.json_ld_types.some((t) =>
           ["Article", "BlogPosting", "NewsArticle"].includes(t),

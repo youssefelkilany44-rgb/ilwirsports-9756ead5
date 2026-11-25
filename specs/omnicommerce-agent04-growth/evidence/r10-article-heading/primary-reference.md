@@ -1,0 +1,9 @@
+# Primary character-reference authority
+
+Checked the live [WHATWG HTML numeric character reference end state](https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state) and [character-reference syntax](https://html.spec.whatwg.org/multipage/syntax.html#character-references) through primary-source browsing on 25 November 2026. Source search and direct opening both returned the complete numeric rules and C1 replacement table.
+
+Decimal and hexadecimal references resolve to code points. Zero, surrogate code points and values beyond U+10FFFF resolve to U+FFFD. Listed C1 references use the standard replacement table, from 0x80→U+20AC through 0x9F→U+0178; the unlisted 0x81/0x8D/0x8F/0x90/0x9D controls are unchanged. Valid supplementary scalar values use full code points, not UTF-16 truncation. Named references are case-sensitive.
+
+The bounded observer recognizes the current React renderer's escape alphabet and numeric references. It deliberately leaves other direct named references and missing-semicolon forms unverified. That refusal is our evidence policy, not a claim that browsers reject those forms. Literal entity strings in a title are escaped by React and decoded once; they are not reinterpreted. Actual markup is removed while preserving original text segments; each segment is decoded once before adjacent text is joined. The [named-reference](https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state) and [ambiguous-ampersand](https://html.spec.whatwg.org/multipage/parsing.html#ambiguous-ampersand-state) rules prevent text after an intervening tag from extending a preceding reference. Negative controls cover both named and numeric split references.
+
+These references support implementation decisions. They are not execution, browser-acceptance, provider or publication evidence.

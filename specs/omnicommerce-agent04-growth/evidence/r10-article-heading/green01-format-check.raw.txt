@@ -1,0 +1,1 @@
+{"mode":"format-check","files":["src/test/omnicommerce-article-public-evidence.test.ts"]}

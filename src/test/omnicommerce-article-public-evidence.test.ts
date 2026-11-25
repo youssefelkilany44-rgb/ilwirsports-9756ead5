@@ -1,4 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 vi.mock("@/lib/mcp/tools/seo-route-audit", async (importOriginal) => await importOriginal());
 import {
@@ -13,6 +15,8 @@ const url = "https://ilwirsports.app/blog/kit-guide";
 const html = (extra = "") =>
   `<html><head><title>Kit guide</title><meta name="description" content="Useful guide"><link rel="canonical" href="${url}"><script type="application/ld+json">{"@type":"Article"}</script>${extra}</head><body><h1>Kit guide</h1></body></html>`;
 const sitemap = `<urlset><url><loc>${url}</loc></url></urlset>`;
+const pageWithHeading = (heading: string) => html().replace("<h1>Kit guide</h1>", heading);
+const renderedHeading = (title: string) => renderToStaticMarkup(createElement("h1", null, title));
 const work: ArticlePipelineWork = {
   policy: DEFAULT_ARTICLE_PIPELINE_POLICY,
   stage: "maintenance",
@@ -33,6 +37,114 @@ const request = (page: string, xml = sitemap, status = 200, robots = "") =>
       : new Response(xml, { headers: { "content-type": "application/xml" } });
   }) as unknown as typeof fetch;
 describe("public article evidence", () => {
+  it.each([
+    "First touch > speed: a futsal decision guide",
+    "Recovery < effort: choosing a training load",
+    `The captain's "first touch" & teamwork`,
+    "Literal &gt; &lt; &amp; &quot; &copy; &#39; &#x27; notation",
+    "A literal <em>title</em> remains text",
+    "A literal &#x110000; reference remains text",
+  ])("recognizes the actual React SSR heading for %s", async (title) => {
+    const page = pageWithHeading(renderedHeading(title));
+    expect(await observeArticlePublicEvidence("kit-guide", title, request(page))).toMatchObject({
+      article_heading: true,
+      verified: true,
+    });
+  });
+
+  it("accepts equivalent numeric references without decoding the title as HTML", async () => {
+    const title = `The captain's "touch" & timing > speed`;
+    const heading = renderedHeading(title)
+      .replaceAll("&#x27;", "&#39;")
+      .replaceAll("&quot;", "&#x22;")
+      .replaceAll("&amp;", "&#38;")
+      .replaceAll("&gt;", "&#x3E;");
+    expect(
+      await observeArticlePublicEvidence("kit-guide", title, request(pageWithHeading(heading))),
+    ).toMatchObject({ article_heading: true, verified: true });
+  });
+
+  it("removes actual inline markup before decoding literal encoded tags", async () => {
+    const title = "Keep <em>speed</em> & control";
+    const heading = renderToStaticMarkup(
+      createElement(
+        "h1",
+        null,
+        "Keep ",
+        createElement("span", null, "<em>speed</em>"),
+        " & control",
+      ),
+    );
+    expect(
+      await observeArticlePublicEvidence("kit-guide", title, request(pageWithHeading(heading))),
+    ).toMatchObject({ article_heading: true, verified: true });
+  });
+
+  it("keeps adjacent inline text joined when stripping actual heading markup", async () => {
+    const title = "Footwork > speed";
+    const heading = renderToStaticMarkup(
+      createElement("h1", null, "Foot", createElement("strong", null, "work"), " > speed"),
+    );
+    expect(
+      await observeArticlePublicEvidence("kit-guide", title, request(pageWithHeading(heading))),
+    ).toMatchObject({ article_heading: true, verified: true });
+  });
+
+  it.each([
+    ["Unicode 🏐", "🏐", "&#x1f3d0;"],
+    ["Symbol €", "€", "&#128;"],
+    ["Replacement �", "�", "&#x110000;"],
+    ["Replacement �", "�", "&#0;"],
+    ["Replacement �", "�", "&#xD800;"],
+  ])(
+    "uses browser numeric-reference text for %s through %s as %s",
+    async (title, character, reference) => {
+      const heading = renderedHeading(title).replace(character, reference);
+      expect(
+        await observeArticlePublicEvidence("kit-guide", title, request(pageWithHeading(heading))),
+      ).toMatchObject({ article_heading: true, verified: true });
+    },
+  );
+
+  it.each(["&copy;", "&gt", "&notit;"])(
+    "does not accept undecoded direct reference %s as literal title text",
+    async (reference) => {
+      const title = `Literal ${reference}`;
+      const heading = `<h1>Literal ${reference}</h1>`;
+      expect(
+        await observeArticlePublicEvidence("kit-guide", title, request(pageWithHeading(heading))),
+      ).toMatchObject({ article_heading: false, verified: false });
+    },
+  );
+
+  it.each(["&g<span></span>t;", "&#6<span></span>2;"])(
+    "does not manufacture a character reference across markup in %s",
+    async (observed) => {
+      expect(
+        await observeArticlePublicEvidence(
+          "kit-guide",
+          ">",
+          request(pageWithHeading(`<h1>${observed}</h1>`)),
+        ),
+      ).toMatchObject({ article_heading: false, verified: false });
+    },
+  );
+
+  it.each([
+    ["Keep &gt; literal", "Keep > literal"],
+    ["Keep &amp; literal", "Keep & literal"],
+    ["Show <em>speed</em>", "Show speed"],
+    ["First touch > speed", "First touch < speed"],
+  ])("rejects a different rendered heading for plain title %s", async (title, observed) => {
+    expect(
+      await observeArticlePublicEvidence(
+        "kit-guide",
+        title,
+        request(pageWithHeading(renderedHeading(observed))),
+      ),
+    ).toMatchObject({ article_heading: false, verified: false });
+  });
+
   it("requires actual page heading, canonical, schema, no noindex and child sitemap", async () => {
     expect(
       await observeArticlePublicEvidence("kit-guide", "Kit guide", request(html())),

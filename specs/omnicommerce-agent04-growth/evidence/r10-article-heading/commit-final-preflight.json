@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-25T07:26:19.125Z",
+  "base": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "branch": "feat/omnicommerce-04-article-heading-r10",
+  "diff_check_exit": 0,
+  "staged_diff_check_exit": 0,
+  "review_diff_exit": 0,
+  "review_diff_sha256": "7c4d4dd9caf452145f19dc0b7b4717473c35040d8837faa8a29611c87d3bd228",
+  "source_hashes": {
+    "src/lib/article-public-evidence.server.ts": "371906e4bb07dfcac91f98df5c403fc920e9990e52c8f15d699b2cdaa9903adb",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "869eb442131b07bc5d97eb9e799f815b4053bb4c5830c9b55b34949eb56da5fd"
+  },
+  "independent_review": "Pending final candidate review"
+}

@@ -1,0 +1,15 @@
+{
+  "at": "2026-11-25T07:24:45.966Z",
+  "base": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "branch": "feat/omnicommerce-04-article-heading-r10",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-heading-r10",
+  "diff_check_exit": 0,
+  "review_diff_exit": 0,
+  "review_diff_sha256": "6950dcf7ef607bcbdb6dd5b5725d4af1521b5a6cdc55e4b9b0afd80fe31c7a23",
+  "source_hashes": {
+    "src/lib/article-public-evidence.server.ts": "371906e4bb07dfcac91f98df5c403fc920e9990e52c8f15d699b2cdaa9903adb",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "869eb442131b07bc5d97eb9e799f815b4053bb4c5830c9b55b34949eb56da5fd"
+  },
+  "independent_review": "Pending exact committed candidate review; scanner is not independent approval",
+  "migrations": []
+}

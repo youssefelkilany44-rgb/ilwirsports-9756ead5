@@ -1,0 +1,109 @@
+{
+  "lease_id": "f72d7bd7-b088-48da-b7e5-e4af377607d3",
+  "owner": "Agent04/article_types_resume",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-article-heading-r10",
+  "branch": "feat/omnicommerce-04-article-heading-r10",
+  "sha": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "wrapper_pid": 34012,
+  "state": "FOCUSED_FINISHED",
+  "label": "green01",
+  "started": "2026-11-25T07:23:42.345Z",
+  "expires": "2026-11-25T07:33:42.345Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-source-check.cjs",
+        "format"
+      ],
+      "pid": 34244,
+      "started": "2026-11-25T07:23:42.356Z",
+      "finished": "2026-11-25T07:23:42.624Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-format.log"
+    },
+    {
+      "label": "strict-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\node_modules\\eslint\\bin\\eslint.js",
+        "src/test/omnicommerce-article-public-evidence.test.ts"
+      ],
+      "pid": 300,
+      "started": "2026-11-25T07:23:42.626Z",
+      "finished": "2026-11-25T07:23:44.585Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-strict-lint.log"
+    },
+    {
+      "label": "baseline-lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-source-check.cjs",
+        "lint"
+      ],
+      "pid": 36376,
+      "started": "2026-11-25T07:23:44.587Z",
+      "finished": "2026-11-25T07:23:46.605Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-baseline-lint.log"
+    },
+    {
+      "label": "format-check",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-source-check.cjs",
+        "format-check"
+      ],
+      "pid": 17904,
+      "started": "2026-11-25T07:23:46.606Z",
+      "finished": "2026-11-25T07:23:46.851Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-format-check.log"
+    },
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\node_modules\\vitest\\vitest.mjs",
+        "run",
+        "src/test/omnicommerce-article-public-evidence.test.ts",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-heading\\green01-tests.json"
+      ],
+      "pid": 4700,
+      "started": "2026-11-25T07:23:46.853Z",
+      "finished": "2026-11-25T07:23:51.706Z",
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-focused.log"
+    }
+  ],
+  "command": "512MB sequential scoped source checks and one single-worker actual observer Vitest suite; no compiler/build/provider",
+  "source_hashes_before": {
+    "src/lib/article-public-evidence.server.ts": "f97de772574efba815e9d963775bd05aa7e7cea478be3d750d0f53b0e5462f9a",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "d5b48f33d891b965aff00f5e7a47d0b6fe7b4fc1f6cdc33d70927dbf6ca18761"
+  },
+  "active_step": null,
+  "pid": null,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-AGENT04-ARTICLE-HEADING-green01-1795591422345-focused.log",
+  "tests": {
+    "total": 30,
+    "passed": 30,
+    "failed": 0,
+    "pending": 0,
+    "report": "D:\\app\\ilwir-omnicommerce-agent04-article-heading-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-article-heading\\green01-tests.json"
+  },
+  "finished": "2026-11-25T07:23:51.708Z",
+  "source_hashes": {
+    "src/lib/article-public-evidence.server.ts": "371906e4bb07dfcac91f98df5c403fc920e9990e52c8f15d699b2cdaa9903adb",
+    "src/test/omnicommerce-article-public-evidence.test.ts": "869eb442131b07bc5d97eb9e799f815b4053bb4c5830c9b55b34949eb56da5fd"
+  },
+  "release_census": [],
+  "exit_code": 0,
+  "released": "2026-11-25T07:23:52.431Z"
+}

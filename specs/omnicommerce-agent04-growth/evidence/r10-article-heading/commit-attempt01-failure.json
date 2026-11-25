@@ -1,0 +1,11 @@
+{
+  "recorded_at": "2026-11-25T07:26:18.381Z",
+  "desktop_pid": 37664,
+  "base": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "committed": false,
+  "command": "git diff --cached --check",
+  "exit": 2,
+  "output": "specs/omnicommerce-agent04-growth/evidence/r10-article-heading/red01-strict-lint.raw.txt:9: new blank line at EOF.\n",
+  "original_log_sha256": "2c773aa9f1540a94d06f819a96cb6efa126a192129e3bc6daa3d0a71adf73118",
+  "correction": "Preserve raw bytes in base64 evidence; keep original bus log unchanged. No source edits or relaxed check."
+}

@@ -1,0 +1,195 @@
+{
+  "base": "be8c825e6b77de09eddf30e656d3e192103bb680",
+  "report": [
+    {
+      "file": "src/lib/article-public-evidence.server.ts",
+      "baseline_count": 5,
+      "candidate_count": 5,
+      "added": [],
+      "baseline": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·/\\bnone\\b/i.test(audit.robots·??·\"\")·||` with `⏎··········/\\bnone\\b/i.test(audit.robots·??·\"\")·||⏎·········`",
+          "line": 90,
+          "column": 27,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 90,
+          "endColumn": 67,
+          "fix": {
+            "range": [
+              3300,
+              3340
+            ],
+            "text": "\n          /\\bnone\\b/i.test(audit.robots ?? \"\") ||\n         "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_next_public_probe\"·as·never,·{·p_lease:·work.lease·}·as·never` with `⏎········\"omni_article_pipeline_next_public_probe\"·as·never,⏎········{·p_lease:·work.lease·}·as·never,⏎······`",
+          "line": 132,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 132,
+          "endColumn": 104,
+          "fix": {
+            "range": [
+              4752,
+              4836
+            ],
+            "text": "\n        \"omni_article_pipeline_next_public_probe\" as never,\n        { p_lease: work.lease } as never,\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·id:·string;·slug:·string;·title:·string;·attempt:·number;·lease?:·string;·hero_url?:·string` with `⏎····id:·string;⏎····slug:·string;⏎····title:·string;⏎····attempt:·number;⏎····lease?:·string;⏎····hero_url?:·string;⏎·`",
+          "line": 138,
+          "column": 24,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 138,
+          "endColumn": 116,
+          "fix": {
+            "range": [
+              5228,
+              5320
+            ],
+            "text": "\n    id: string;\n    slug: string;\n    title: string;\n    attempt: number;\n    lease?: string;\n    hero_url?: string;\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `job.slug,·job.title,·globalThis.fetch,·job.hero_url` with `⏎····job.slug,⏎····job.title,⏎····globalThis.fetch,⏎····job.hero_url,⏎··`",
+          "line": 139,
+          "column": 55,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 139,
+          "endColumn": 106,
+          "fix": {
+            "range": [
+              5378,
+              5429
+            ],
+            "text": "\n    job.slug,\n    job.title,\n    globalThis.fetch,\n    job.hero_url,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·?·\"omni_article_pipeline_record_public_probe\"` with `⏎······?·\"omni_article_pipeline_record_public_probe\"⏎·····`",
+          "line": 142,
+          "column": 10,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 142,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              5581,
+              5627
+            ],
+            "text": "\n      ? \"omni_article_pipeline_record_public_probe\"\n     "
+          }
+        }
+      ],
+      "candidate": [
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·/\\bnone\\b/i.test(audit.robots·??·\"\")·||` with `⏎··········/\\bnone\\b/i.test(audit.robots·??·\"\")·||⏎·········`",
+          "line": 139,
+          "column": 27,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 139,
+          "endColumn": 67,
+          "fix": {
+            "range": [
+              5329,
+              5369
+            ],
+            "text": "\n          /\\bnone\\b/i.test(audit.robots ?? \"\") ||\n         "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `\"omni_article_pipeline_next_public_probe\"·as·never,·{·p_lease:·work.lease·}·as·never` with `⏎········\"omni_article_pipeline_next_public_probe\"·as·never,⏎········{·p_lease:·work.lease·}·as·never,⏎······`",
+          "line": 181,
+          "column": 20,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 181,
+          "endColumn": 104,
+          "fix": {
+            "range": [
+              6781,
+              6865
+            ],
+            "text": "\n        \"omni_article_pipeline_next_public_probe\" as never,\n        { p_lease: work.lease } as never,\n      "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·id:·string;·slug:·string;·title:·string;·attempt:·number;·lease?:·string;·hero_url?:·string` with `⏎····id:·string;⏎····slug:·string;⏎····title:·string;⏎····attempt:·number;⏎····lease?:·string;⏎····hero_url?:·string;⏎·`",
+          "line": 187,
+          "column": 24,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 187,
+          "endColumn": 116,
+          "fix": {
+            "range": [
+              7257,
+              7349
+            ],
+            "text": "\n    id: string;\n    slug: string;\n    title: string;\n    attempt: number;\n    lease?: string;\n    hero_url?: string;\n "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `job.slug,·job.title,·globalThis.fetch,·job.hero_url` with `⏎····job.slug,⏎····job.title,⏎····globalThis.fetch,⏎····job.hero_url,⏎··`",
+          "line": 188,
+          "column": 55,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 188,
+          "endColumn": 106,
+          "fix": {
+            "range": [
+              7407,
+              7458
+            ],
+            "text": "\n    job.slug,\n    job.title,\n    globalThis.fetch,\n    job.hero_url,\n  "
+          }
+        },
+        {
+          "ruleId": "prettier/prettier",
+          "severity": 2,
+          "message": "Replace `·?·\"omni_article_pipeline_record_public_probe\"` with `⏎······?·\"omni_article_pipeline_record_public_probe\"⏎·····`",
+          "line": 191,
+          "column": 10,
+          "nodeType": null,
+          "messageId": "replace",
+          "endLine": 191,
+          "endColumn": 56,
+          "fix": {
+            "range": [
+              7610,
+              7656
+            ],
+            "text": "\n      ? \"omni_article_pipeline_record_public_probe\"\n     "
+          }
+        }
+      ]
+    }
+  ]
+}
