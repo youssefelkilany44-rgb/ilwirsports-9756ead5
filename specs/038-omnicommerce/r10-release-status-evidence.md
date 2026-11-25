@@ -23,7 +23,7 @@ The output explicitly leaves metadata freshness, built assets, remote main, Lova
 Canonical name: store_get_release_status.
 Tool: src/lib/mcp/tools/store-get-release-status.ts.
 Module: agent5OperationsModule from src/lib/mcp/domains/agent5-operations.ts.
-At the canonical src/lib/mcp/index.ts composition, import and include that module exactly once in composeOmniDomainModules. Do not also add the tool individually to the legacy list.
+At the canonical src/lib/mcp/index.ts composition, import and include agent5OperationsModule exactly once in composeOmniDomainModules to register its policy metadata. That call currently discards the composed tool array; it does not add runtime tools. Import storeGetReleaseStatusTool from ./tools/store-get-release-status and include it exactly once in the separate tools: wrapTools([...]) array supplied to defineMcp. Prove one runtime registration and one policy entry with generated SDK manifest and signed discovery/schema parity. Do not claim reachability from module composition alone.
 Audience: store_manager, admin, super_admin. Domain merchant, ownerLane agent5, risk read, confirmation none, idempotency read_only, version1.0.0, workflow operations.release-status.
 Inputs: optional exact40-hex expected_commit_sha, optional exact64-hex expected_source_digest.
 Output: result, strictly validated by releaseStatusSchema.

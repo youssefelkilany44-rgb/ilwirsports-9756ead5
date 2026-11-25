@@ -114,7 +114,7 @@ describe("store_get_release_status authorization and typed adapter", () => {
     const first = await invoke();
     expect(first).toMatchObject({
       isError: true,
-      structuredContent: { error: { code: "release_metadata_unavailable" } },
+      structuredContent: { error: { code: "role_check_failed" } },
     });
     expect(JSON.stringify(first)).not.toContain("PRIVATE_RPC");
     rpc.mockResolvedValue({ data: true, error: null });
