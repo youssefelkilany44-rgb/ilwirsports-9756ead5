@@ -513,6 +513,7 @@ const sdk = createTanStackMcpHandler(
     name: "host-lock-contract-test",
     title: "Host join-lock contract test",
     version: "1.0.0",
+    instructions: "Exercise the actual host join-lock contract.",
     metrics: false,
     auth: auth.oauth.issuer({
       issuer: ISSUER,

@@ -26,10 +26,12 @@ export type SessionArticleRow = {
 
 /** Anything with a `from(table)` builder: the caller's own client (RLS applies) or the service client. */
 export type SessionArticleClient = {
-  from(table: string): {
-    select(columns: string): {
-      eq(column: string, value: string): { maybeSingle(): PromiseLike<unknown> };
-    };
+  from(table: "articles"): unknown;
+};
+
+type SessionArticleQuery = {
+  select(columns: string): {
+    eq(column: string, value: string): { maybeSingle(): PromiseLike<unknown> };
   };
 };
 
@@ -172,8 +174,8 @@ export async function loadSessionArticleRowOutcome(
     const strict = options.integrity === "mcp";
     if (strict && (typeof sessionId !== "string" || !UUID.test(sessionId)))
       return { state: "failed" };
-    const receipt = await client
-      .from("articles")
+    const table = client.from("articles") as SessionArticleQuery;
+    const receipt = await table
       .select(strict ? STRICT_ARTICLE_COLUMNS : ARTICLE_COLUMNS)
       .eq("session_id", sessionId)
       .maybeSingle();

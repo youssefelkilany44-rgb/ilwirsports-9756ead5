@@ -8540,3 +8540,6 @@ Actual combined source8ccf59b40 regenerated through the official SDK and reposit
 ### Agent01 request-entry boundary repair
 
 Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retained agent01-candidate-guard-ad5d05ca8.json. Removed redundant node:crypto import/UUID local from src/server.ts and delegated to the unchanged server-only context default. Final file SHA256adf149a62b9184ab00c419fd6b7ff2b3b43c8df1114aa5ac6df6794cd23f1bb4 independently CLEAR; actual entry/correlation18/18 pass. No rule/hook/guard bypass. Fresh exact full guard next;169 combined regression and69 output evidence remain, with no metadata change from this repair.
+
+## Agent01 session article type correction — 2026-11-25T06:50:01.071Z
+- Exact source reviewed CLEAR; scoped lint, 39 session-core SQL assertions and 183/183 in four native suites passed. Receipt agent01-session-type-boundary-serialized-receipt-01.json; report docs/omnicommerce/agent01-session-article-type-boundary.md. Prior compiler failure retained; new exact full guard and feature push pending.
