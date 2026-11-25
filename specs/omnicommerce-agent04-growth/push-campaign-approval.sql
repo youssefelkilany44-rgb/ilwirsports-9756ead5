@@ -200,7 +200,10 @@ BEGIN
  END IF;
  IF NEW.status IN('queued','scheduled','sending') THEN
   IF a.campaign_id IS NULL OR a.campaign_revision IS DISTINCT FROM NEW.approval_revision OR a.approved_payload IS DISTINCT FROM new_payload THEN RAISE EXCEPTION 'push_campaign_approval_required'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=a.actor_id AND role::text IN('admin','super_admin')) THEN RAISE EXCEPTION 'push_approver_revoked'; END IF;
+  -- Revocation stops entering a sendable state and is checked again by the
+  -- canonical provider-start authority. It cannot erase settlement or signed
+  -- receipt evidence for a request that already crossed provider-start.
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=a.actor_id AND role::text IN('admin','super_admin')) THEN RAISE EXCEPTION 'push_approver_revoked'; END IF;
  END IF;
  RETURN NEW;
 END $$;

@@ -25,6 +25,11 @@
  * order update, etc.) is never blocked by FCM downtime.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  cleanupRejectedFcmRegistration,
+  type FcmRegistration,
+} from "@/lib/fcm-registration.server";
+import type { FcmSendResult } from "@/lib/fcm.server";
 import { reservePromoDeliverySlots } from "@/lib/promo-reservations.server";
 import { sendFcmMessage, fcmConfigStatus } from "@/lib/fcm.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
@@ -166,13 +171,12 @@ async function pushEnqueuedToDevices(args: {
 
     const { data, error } = await supabaseAdmin
       .from("fcm_tokens")
-      .select("token")
+      .select("id,user_id,token,platform,registration_version")
       .eq("user_id", args.userId);
     if (error) throw new Error(error.message);
-    const toks = (data ?? []) as Array<{ token: string }>;
+    const toks = (data ?? []) as FcmRegistration[];
     if (toks.length === 0) return;
 
-    const invalid: string[] = [];
     const batchSize = 20;
     for (let i = 0; i < toks.length; i += batchSize) {
       const slice = toks.slice(i, i + batchSize);
@@ -180,6 +184,7 @@ async function pushEnqueuedToDevices(args: {
         slice.map((t) =>
           sendFcmMessage({
             token: t.token,
+            platform: t.platform ?? undefined,
             title: args.title,
             body: args.body ?? "",
             url: args.link ?? null,
@@ -194,19 +199,9 @@ async function pushEnqueuedToDevices(args: {
           }).catch(() => ({ ok: false, status: 0, invalidToken: false }) as const),
         ),
       );
-      results.forEach((r, idx) => {
-        if ((r as { invalidToken?: boolean }).invalidToken) invalid.push(slice[idx].token);
-      });
-    }
-    if (invalid.length > 0) {
-      await supabaseAdmin
-        .from("fcm_tokens")
-        .delete()
-        .in("token", invalid)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
+      for (const [idx, r] of results.entries()) {
+        await cleanupRejectedFcmRegistration(slice[idx], r);
+      }
     }
   } catch (e) {
     await logNotifyFailure("enqueue_push", (e as Error)?.message ?? String(e), {
@@ -415,11 +410,15 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
 
   const dedupeKey = args.dedupeKey?.trim() ?? "";
   const isStoreLaunch =
-    args.event === "store_launch" || source === "store.launch" || dedupeKey.startsWith("store_launch:");
+    args.event === "store_launch" ||
+    source === "store.launch" ||
+    dedupeKey.startsWith("store_launch:");
   let eligibleIds = uniqueIds.filter((id) => {
     const preferences = prefsByUser.get(id);
     if (!allowsCategory(preferences, args.category)) return false;
-    return !isStoreLaunch || (preferences?.notif_promos === true && preferences.notif_drops === true);
+    return (
+      !isStoreLaunch || (preferences?.notif_promos === true && preferences.notif_drops === true)
+    );
   });
   result.skipped = uniqueIds.length - eligibleIds.length;
   if (eligibleIds.length === 0) {
@@ -495,7 +494,8 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       image_url: args.imageUrl ?? null,
       icon_url: args.iconUrl ?? null,
       category: args.category,
-      status: "delivered",
+      status: "queued",
+      delivered_at: null,
       dedupe_key: args.dedupeKey ?? null,
     }));
     // With a dedupeKey we upsert+ignoreDuplicates so the unique index
@@ -543,14 +543,14 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   }
 
   // -------- Step 3: tokens ------------------------------------------------
-  let tokens: Array<{ user_id: string; token: string; platform: string | null }> = [];
+  let tokens: FcmRegistration[] = [];
   try {
     const { data, error } = await supabaseAdmin
       .from("fcm_tokens")
-      .select("user_id,token,platform")
+      .select("id,user_id,token,platform,registration_version")
       .in("user_id", Array.from(historyByUser.keys()));
     if (error) throw new Error(error.message);
-    tokens = (data ?? []) as Array<{ user_id: string; token: string; platform: string | null }>;
+    tokens = (data ?? []) as FcmRegistration[];
     result.tokens = tokens.length;
     result.steps.push({
       step: "load_tokens",
@@ -620,7 +620,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       ok: true,
       detail: args.suppressEmailFallback
         ? `${emailFallbackUserIds.length} user(s) handled by caller email leg`
-        : (args.category === "promos" || args.category === "drops")
+        : args.category === "promos" || args.category === "drops"
           ? `${emailFallbackUserIds.length} user(s) require the compliant marketing dispatcher`
           : `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
     });
@@ -633,8 +633,8 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   }
 
   // -------- Step 4: FCM send (batched, never throws) ---------------------
-  const dropTokens: string[] = [];
-  const failedHistoryIds: string[] = [];
+  let removedRegistrations = 0;
+  const outcomesByUser = new Map<string, FcmSendResult[]>();
   const batchSize = 20;
   for (let i = 0; i < tokens.length; i += batchSize) {
     const slice = tokens.slice(i, i + batchSize);
@@ -642,6 +642,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       slice.map((row) =>
         sendFcmMessage({
           token: row.token,
+          platform: row.platform ?? undefined,
           title: args.title,
           body: args.body,
           url: args.url ?? null,
@@ -651,9 +652,14 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
           category: args.category,
         })
           .then((r) => ({ row, r }))
-          .catch((err) => ({
+          .catch(() => ({
             row,
-            r: { ok: false, status: 0, error: String(err?.message ?? err) } as const,
+            r: {
+              ok: false,
+              status: 0,
+              error: "provider_outcome_unknown",
+              outcome: "unknown",
+            } as const,
           })),
       ),
     );
@@ -663,11 +669,10 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
         result.pushed += 1;
       } else {
         result.failed += 1;
-        if ((r as { invalidToken?: boolean }).invalidToken) dropTokens.push(row.token);
-        const hid = historyByUser.get(row.user_id);
-        if (hid) failedHistoryIds.push(hid);
+        if (await cleanupRejectedFcmRegistration(row, r)) removedRegistrations++;
       }
-      const rr = r as { ok: boolean; status?: number; error?: string; invalidToken?: boolean };
+      outcomesByUser.set(row.user_id, [...(outcomesByUser.get(row.user_id) ?? []), r]);
+      const rr = r as FcmSendResult;
       attemptRows.push({
         user_id: row.user_id,
         token_tail: row.token.slice(-12),
@@ -693,21 +698,21 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     }
   }
 
-  if (failedHistoryIds.length > 0) {
+  // Legacy event sends still have no signed device receipt. Preserve that
+  // distinction and never let one failed device overwrite an accepted sibling.
+  for (const [userId, outcomes] of outcomesByUser) {
+    const status = outcomes.some((r) => r.ok && r.outcome === "accepted")
+      ? "provider_accepted"
+      : outcomes.some((r) => r.outcome === "unknown" || !r.outcome)
+        ? "uncertain"
+        : outcomes.some((r) => r.outcome === "rejected")
+          ? "failed"
+          : "not_attempted";
     await supabaseAdmin
       .from("notification_history")
-      .update({ status: "failed" } as never)
-      .in("id", failedHistoryIds)
-      .then(
-        () => undefined,
-        () => undefined,
-      );
-  }
-  if (dropTokens.length > 0) {
-    await supabaseAdmin
-      .from("fcm_tokens")
-      .delete()
-      .in("token", dropTokens)
+      .update({ status } as never)
+      .eq("id", historyByUser.get(userId)!)
+      .eq("push_metrics_version", 1)
       .then(
         () => undefined,
         () => undefined,
@@ -717,7 +722,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   result.steps.push({
     step: "send_fcm",
     ok: result.failed === 0,
-    detail: `pushed=${result.pushed} failed=${result.failed} dropped=${dropTokens.length}`,
+    detail: `provider_accepted=${result.pushed} failed=${result.failed} removed_registrations=${removedRegistrations}`,
   });
   result.ok = result.history > 0; // history is the source of truth
   return result;

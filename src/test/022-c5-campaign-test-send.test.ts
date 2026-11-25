@@ -14,7 +14,7 @@ const campaign = {
 };
 
 describe("campaign test-send targeting", () => {
-  it("builds a queued test campaign whose only recipient is the signed-in actor", () => {
+  it("builds a draft test campaign whose only recipient is the signed-in actor", () => {
     const payload = buildSelfTargetedTestCampaign(campaign, ACTOR);
 
     expect(payload).toMatchObject({
@@ -23,7 +23,7 @@ describe("campaign test-send targeting", () => {
       url: "/store",
       category: "promos",
       deep_link_target: campaign.deep_link_target,
-      status: "queued",
+      status: "draft",
       scheduled_at: null,
       is_test: true,
       created_by: ACTOR,
@@ -49,7 +49,7 @@ describe("campaign test-send targeting", () => {
   it("guards the send server-side, derives its target from auth, and audits before queueing", () => {
     const source = readFileSync(join(process.cwd(), "src/lib/campaigns.functions.ts"), "utf8");
     const start = source.indexOf("export const sendTestCampaign =");
-    const end = source.indexOf("export const updateCampaign =", start);
+    const end = source.indexOf("export const cancelCampaign =", start);
     const handler = source.slice(start, end);
 
     expect(start).toBeGreaterThanOrEqual(0);
@@ -58,8 +58,12 @@ describe("campaign test-send targeting", () => {
     expect(handler).toContain("buildSelfTargetedTestCampaign(data.campaign, context.userId)");
     expect(handler).toContain("recordAdminAuditWithResult");
     expect(handler.indexOf("if (!audit.ok)")).toBeLessThan(
-      handler.indexOf('.update({ status: "queued", scheduled_at: null }'),
+      handler.indexOf("const approval = await approveExplicitSelfTest"),
     );
+    expect(handler.indexOf('if(approval.state !== "confirmed")')).toBeLessThan(
+      handler.indexOf("await pingCampaignDispatcher(campaignId)"),
+    );
+    expect(handler).not.toContain('.update({ status: "queued"');
   });
 
   it("exposes a self-only test-send control in the campaign composer", () => {
@@ -67,7 +71,7 @@ describe("campaign test-send targeting", () => {
       join(process.cwd(), "src/routes/admin.notifications.campaigns.tsx"),
       "utf8",
     );
-    expect(source).toContain('testSendFn({ data: { campaign: payload } })');
+    expect(source).toContain("testSendFn({ data: { campaign: payload } })");
     expect(source).toContain("Send test to me");
   });
 });

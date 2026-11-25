@@ -1,0 +1,25 @@
+{
+  "source_parent": "7207a78cad529541445f41dfcc38d23747efadcf",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04",
+  "started_at_myt": "2026-11-25T08:47:36+08:00",
+  "process_id": 4360,
+  "exit_code": 0,
+  "suites_passed": 7,
+  "tests_passed": 77,
+  "vitest_duration_seconds": 6.94,
+  "command": "node node_modules/vitest/vitest.mjs run --project unit --maxWorkers 1 --minWorkers 1",
+  "test_files": [
+    "src/test/022-c5-campaign-quiet-hours-dispatch.test.ts",
+    "src/test/omnicommerce-push-diagnostic-evidence.test.ts",
+    "src/test/028-s040-promo-retry-suppression.test.ts",
+    "src/test/022-c5-campaign-test-send.test.ts",
+    "src/test/omnicommerce-push-v2-worker.test.ts",
+    "src/test/omnicommerce-push-v2-receipts.test.ts",
+    "src/test/omnicommerce-push-service-worker.test.ts"
+  ],
+  "scoped_lint_exit_code": 0,
+  "scoped_lint_warnings": 5,
+  "diff_check_exit_code": 0,
+  "provider_calls": 0,
+  "production_writes": false
+}

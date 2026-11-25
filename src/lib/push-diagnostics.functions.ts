@@ -4,16 +4,18 @@
  * Two reads, both admin-only:
  *   - listUserFcmTokens: recent fcm_tokens rows with their most recent
  *     dispatch attempt (used to render "currently valid" — a token is
- *     considered valid while it's still present in fcm_tokens; invalid
- *     tokens are auto-deleted by push-dispatch on FCM UNREGISTERED /
- *     INVALID_ARGUMENT).
+ *     reported as registered while present; only a structured UNREGISTERED
+ *     rejection may remove the exact owner/registration version).
  *   - listPushDispatchAttempts: last N attempts across all users, with
  *     token tail, platform, category, ok/failed, status, and reason.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  cleanupRejectedFcmRegistration,
+  type FcmRegistration,
+} from "@/lib/fcm-registration.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isPromotionalPushCategory } from "@/lib/campaign-delivery-policy";
 
 async function assertAdmin(ctx: unknown) {
   const c = ctx as {
@@ -26,7 +28,7 @@ async function assertAdmin(ctx: unknown) {
     userId: string;
   };
   const { data, error } = await c.supabase.rpc("has_role", { _user_id: c.userId, _role: "admin" });
-  if (error || !data) throw new Error("Forbidden");
+  if (error || data !== true) throw new Error("Forbidden");
 }
 
 export type AdminTokenRow = {
@@ -223,24 +225,22 @@ export const probeFcmTokens = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { sendFcmMessage } = await import("@/lib/fcm.server");
 
-      const { data: tokens } = await supabaseAdmin
+      const { data: tokens, error: tokenReadError } = await supabaseAdmin
         .from("fcm_tokens")
-        .select("id,user_id,token,platform")
-        .in("id", data.ids);
-      const rows = (tokens ?? []) as Array<{
-        id: string;
-        user_id: string;
-        token: string;
-        platform: string | null;
-      }>;
+        .select("id,user_id,token,platform,registration_version")
+        .in("id", data.ids)
+        .eq("user_id", context.userId);
+      if (tokenReadError) throw new Error("Registered devices could not be loaded.");
+      const rows = (tokens ?? []) as FcmRegistration[];
 
       const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
       const attemptRows: Array<Record<string, unknown>> = [];
       for (const r of rows) {
         const res = await sendFcmMessage({
           token: r.token,
+          platform: r.platform ?? undefined,
           title: "ILWIR diagnostics",
-          body: "Admin probe — verifying delivery.",
+          body: "Admin probe — checking provider acceptance.",
           category: "system",
         });
         results.push({ id: r.id, ok: res.ok, error: res.error ?? null });
@@ -256,9 +256,7 @@ export const probeFcmTokens = createServerFn({ method: "POST" })
           error: res.error ? String(res.error).slice(0, 400) : null,
           invalid_token: !!res.invalidToken,
         });
-        if (res.invalidToken) {
-          await supabaseAdmin.from("fcm_tokens").delete().eq("token", r.token);
-        }
+        await cleanupRejectedFcmRegistration(r, res);
       }
       if (attemptRows.length > 0) {
         await supabaseAdmin
@@ -288,164 +286,19 @@ export const retryDispatchAttempts = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) =>
     z.object({ ids: z.array(z.string().uuid()).min(1).max(50) }).parse(raw),
   )
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<{
-      retried: number;
-      ok: number;
-      failed: number;
-      missingToken: number;
-      results: Array<{ id: string; ok: boolean; error?: string | null }>;
-    }> => {
-      await assertAdmin(context);
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { sendFcmMessage } = await import("@/lib/fcm.server");
-
-      const { data: attempts } = await supabaseAdmin
-        .from("push_dispatch_attempts")
-        .select("id,user_id,token_tail,title,category")
-        .in("id", data.ids);
-      const rows = (attempts ?? []) as Array<{
-        id: string;
-        user_id: string;
-        token_tail: string;
-        title: string | null;
-        category: string | null;
-      }>;
-
-      let missing = 0;
-      let retried = 0;
-      const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
-      const attemptLogs: Array<Record<string, unknown>> = [];
-      for (const a of rows) {
-        // Attempt rows do not retain the original campaign/event id, so an
-        // admin retry cannot safely reuse the durable recipient reservation.
-        // Never let diagnostics replay promotional traffic around that cap.
-        if (isPromotionalPushCategory(a.category)) {
-          results.push({
-            id: a.id,
-            ok: false,
-            error: "Promotional retry is blocked here; use the original campaign dispatch so recipient caps can be checked.",
-          });
-          continue;
-        }
-
-        const { data: tks } = await supabaseAdmin
-          .from("fcm_tokens")
-          .select("token,platform")
-          .eq("user_id", a.user_id)
-          .like("token", `%${a.token_tail}`)
-          .limit(1);
-        const tk = (tks ?? [])[0] as { token: string; platform: string | null } | undefined;
-        if (!tk) {
-          missing += 1;
-          results.push({ id: a.id, ok: false, error: "token_not_registered" });
-          continue;
-        }
-        const res = await sendFcmMessage({
-          token: tk.token,
-          title: a.title ?? "ILWIR notification",
-          body: "Retry from admin diagnostics.",
-          category: a.category ?? "system",
-        });
-        retried++;
-        results.push({ id: a.id, ok: res.ok, error: res.error ?? null });
-        attemptLogs.push({
-          user_id: a.user_id,
-          token_tail: a.token_tail,
-          platform: tk.platform,
-          category: a.category ?? "system",
-          title: a.title,
-          source: "admin.retry",
-          ok: res.ok,
-          status_code: res.status ?? null,
-          error: res.error ? String(res.error).slice(0, 400) : null,
-          invalid_token: !!res.invalidToken,
-        });
-        if (res.invalidToken) {
-          await supabaseAdmin.from("fcm_tokens").delete().eq("token", tk.token);
-        }
-      }
-      if (attemptLogs.length > 0) {
-        await supabaseAdmin
-          .from("push_dispatch_attempts")
-          .insert(attemptLogs as never)
-          .then(
-            () => undefined,
-            () => undefined,
-          );
-      }
-      return {
-        retried,
-        ok: results.filter((r) => r.ok).length,
-        failed: results.filter((r) => !r.ok).length,
-        missingToken: missing,
-        results,
-      };
-    },
-  );
-
-/**
- * Admin "Test FCM dispatch": call /api/public/push-dispatch with the
- * canonical Bearer <cron_secret> that pg_cron uses. Returns the HTTP
- * status + parsed body so the UI can surface it verbatim.
- */
-export const testPushDispatch = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(
-    async ({
-      context,
-    }): Promise<{
-      ok: boolean;
-      status: number;
-      body: string;
-      endpoint: string;
-      secretPresent: boolean;
-      error?: string;
-    }> => {
-      await assertAdmin(context);
-      const { getCronSecret } = await import("@/lib/cron-auth.server");
-      const secret = await getCronSecret();
-      const origin =
-        process.env.APP_ORIGIN || process.env.PUBLIC_ORIGIN || "https://ilwirsports.app";
-      const endpoint = `${origin.replace(/\/$/, "")}/api/public/push-dispatch`;
-      if (!secret) {
-        return {
-          ok: false,
-          status: 0,
-          body: "",
-          endpoint,
-          secretPresent: false,
-          error: "cron_secret missing in vault",
-        };
-      }
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${secret}`,
-            "content-type": "application/json",
-          },
-        });
-        const text = await res.text();
-        return {
-          ok: res.ok,
-          status: res.status,
-          body: text,
-          endpoint,
-          secretPresent: true,
-        };
-      } catch (e) {
-        return {
-          ok: false,
-          status: 0,
-          body: "",
-          endpoint,
-          secretPresent: true,
-          error: e instanceof Error ? e.message : String(e),
-        };
-      }
-    },
-  );
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    return {
+      retried: 0,
+      ok: 0,
+      failed: 0,
+      missingToken: 0,
+      blocked: data.ids.length,
+      results: data.ids.map((id) => ({
+        id,
+        ok: false,
+        error:
+          "This legacy attempt cannot prove its original registration or provider outcome. Review and confirm a new campaign; automatic resend is blocked.",
+      })),
+    };
+  });

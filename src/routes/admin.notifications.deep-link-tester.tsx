@@ -60,7 +60,12 @@ function DeepLinkTester() {
     queryFn: () => listTargetsFn({ data: { type } }),
   });
 
-  const { data: events, refetch: refetchEvents } = useQuery({
+  const {
+    data: events,
+    refetch: refetchEvents,
+    isError: eventsError,
+    isPending: eventsLoading,
+  } = useQuery({
     queryKey: ["dl-events"],
     queryFn: () => eventsFn({ data: { limit: 30 } }),
     refetchInterval: 10_000,
@@ -86,7 +91,7 @@ function DeepLinkTester() {
           body: `Tap to open ${resolved}`,
         },
       });
-      if (r.ok) toast.success(`Sent → ${r.resolvedRoute}`);
+      if (r.ok) toast.success(`Provider accepted → ${r.resolvedRoute}. Device receipt pending.`);
       else toast.error(r.error || "Send failed");
       refetchEvents();
     } catch (e) {
@@ -138,7 +143,9 @@ function DeepLinkTester() {
             </select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">ID / slug</p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
+              ID / slug
+            </p>
             {targets && targets.length > 0 ? (
               <select
                 value={id}
@@ -186,7 +193,19 @@ function DeepLinkTester() {
 
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
         <h2 className="font-display text-lg font-bold text-foreground">Recent test events</h2>
-        <div className="mt-3 overflow-hidden rounded-xl border border-emerald-500/10">
+        <p className="mt-1 text-xs text-muted-foreground">
+          Provider acceptance records submission. Signed device receipts record observed receipt,
+          display or interaction; legacy logs are unverified.
+        </p>
+        {eventsError && (
+          <p role="alert" className="mt-3 text-sm text-rose-300">
+            Test evidence could not be loaded.{" "}
+            <button className="underline" onClick={() => void refetchEvents()}>
+              Try again
+            </button>
+          </p>
+        )}
+        <div className="mt-3 overflow-x-auto rounded-xl border border-emerald-500/10">
           <table className="w-full text-left text-xs">
             <thead className="bg-emerald-500/5 text-muted-foreground">
               <tr>
@@ -194,45 +213,53 @@ function DeepLinkTester() {
                 <th className="px-3 py-2">Target</th>
                 <th className="px-3 py-2">Route</th>
                 <th className="px-3 py-2">Event</th>
+                <th className="px-3 py-2">Evidence</th>
                 <th className="px-3 py-2">Installed</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-emerald-500/10 text-foreground/80">
               {(events?.rows ?? []).map((row) => {
-                const r = row as {
-                  id: string;
-                  target_type: string;
-                  target_id: string | null;
-                  resolved_route: string | null;
-                  event: string;
-                  installed: boolean | null;
-                  created_at: string;
-                };
+                const r = row;
                 return (
                   <tr key={r.id}>
-                    <td className="px-3 py-1.5">{new Date(r.created_at).toLocaleString()}</td>
                     <td className="px-3 py-1.5">
-                      {r.target_type}
+                      {new Date(r.created_at).toLocaleString("en-MY", {
+                        timeZone: "Asia/Kuala_Lumpur",
+                      })}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      {r.target_type ?? "—"}
                       {r.target_id ? ` · ${r.target_id}` : ""}
                     </td>
                     <td className="px-3 py-1.5 font-mono">{r.resolved_route ?? "—"}</td>
-                    <td className="px-3 py-1.5">{r.event}</td>
+                    <td className="px-3 py-1.5">
+                      {r.event.replaceAll("_", " ")}
+                      {r.error ? ` · ${r.error}` : ""}
+                    </td>
+                    <td className="px-3 py-1.5">{r.evidence.replaceAll("_", " ")}</td>
                     <td className="px-3 py-1.5">
                       {r.installed === null ? "—" : r.installed ? "yes" : "no"}
                     </td>
                   </tr>
                 );
               })}
-              {(!events || events.rows.length === 0) && (
+              {!eventsError && (!events || events.rows.length === 0) && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-4 text-center text-muted-foreground">
-                    No events yet — send a test push.
+                  <td colSpan={6} className="px-3 py-4 text-center text-muted-foreground">
+                    {eventsLoading
+                      ? "Loading test evidence…"
+                      : "No test events yet. Send a test push to your registered device."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {events && !events.complete && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Showing {events.rows.length} most recent records of {events.total}.
+          </p>
+        )}
       </section>
     </div>
   );

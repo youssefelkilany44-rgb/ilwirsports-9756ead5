@@ -60,32 +60,12 @@ export const subscribeFcmTopic = createServerFn({ method: "POST" })
     z.object({ token: z.string().min(20).max(4096), topic: TopicSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    // Verify the token belongs to this user
-    const { data: row, error: tokErr } = await supabase
-      .from("fcm_tokens")
-      .select("user_id")
-      .eq("token", data.token)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (tokErr) throw new Error(tokErr.message);
-    if (!row) return { ok: false as const, error: "token_not_owned" };
-
-    const { subscribeTokensToTopic } = await import("./fcm.server");
-    const result = await subscribeTokensToTopic(data.topic, [data.token]);
-    if (!result.ok) {
-      return { ok: false as const, error: result.error || "iid_failed" };
-    }
-    // fcm_topic_subscriptions has INSERT/SELECT/DELETE policies but no UPDATE
-    // policy, so ON CONFLICT DO UPDATE is refused on every re-subscribe.
-    // DO NOTHING keeps the existing (identical) row and needs no UPDATE grant.
-    const { error: subErr } = await supabase
-      .from("fcm_topic_subscriptions")
-      .upsert({ user_id: userId, token: data.token, topic: data.topic } as never, {
-        onConflict: "token,topic",
-        ignoreDuplicates: true,
-      });
-    if (subErr) return { ok: false as const, error: "subscription_not_saved" };
+    const result = await context.supabase.rpc(
+      "set_fcm_topic_membership" as never,
+      { p_token: data.token, p_topic: data.topic, p_subscribe: true } as never,
+    );
+    if (result.error || result.data !== true)
+      throw new Error("Topic membership could not be saved for this registered device.");
     return { ok: true as const };
   });
 
@@ -95,18 +75,12 @@ export const unsubscribeFcmTopic = createServerFn({ method: "POST" })
     z.object({ token: z.string().min(20).max(4096), topic: TopicSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { unsubscribeTokensFromTopic } = await import("./fcm.server");
-    const result = await unsubscribeTokensFromTopic(data.topic, [data.token]);
-    if (!result.ok) {
-      return { ok: false as const, error: result.error || "iid_failed" };
-    }
-    await supabase
-      .from("fcm_topic_subscriptions")
-      .delete()
-      .eq("user_id", userId)
-      .eq("token", data.token)
-      .eq("topic", data.topic);
+    const result = await context.supabase.rpc(
+      "set_fcm_topic_membership" as never,
+      { p_token: data.token, p_topic: data.topic, p_subscribe: false } as never,
+    );
+    if (result.error || result.data !== true)
+      throw new Error("Topic membership could not be removed for this registered device.");
     return { ok: true as const };
   });
 

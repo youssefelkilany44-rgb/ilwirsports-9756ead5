@@ -1,6 +1,6 @@
 /**
  * User-facing notification history (deep-link aware).
- * Lists notifications delivered to the current user by the FCM dispatcher.
+ * Lists notifications prepared for the current user, independent of push receipt.
  * Tapping a row stamps `opened_at`, then routes via the stored `url`.
  */
 import { useEffect, useState } from "react";
@@ -103,9 +103,11 @@ function NotificationsPage() {
       const [pushRes, inappRes] = await Promise.all([
         supabase
           .from("notification_history")
-          .select("id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id")
+          .select(
+            "id,title,body,url,category,created_at,delivered_at,opened_at,clicked_at,campaign_id",
+          )
           .eq("user_id", meId)
-          .order("delivered_at", { ascending: false })
+          .order("created_at", { ascending: false })
           .limit(100),
         supabase
           .from("notifications")
@@ -115,7 +117,7 @@ function NotificationsPage() {
           .limit(100),
       ]);
       if (cancel) return;
-      const pushRows: Row[] = ((pushRes.data ?? []) as any[]).map((r) => ({
+      const pushRows: Row[] = (pushRes.data ?? []).map((r) => ({
         id: `push:${r.id}`,
         source: "push",
         type: r.category ?? null,
@@ -123,12 +125,12 @@ function NotificationsPage() {
         body: r.body,
         url: r.url,
         category: r.category,
-        delivered_at: r.delivered_at,
+        delivered_at: r.delivered_at ?? r.created_at,
         opened_at: r.opened_at,
         clicked_at: r.clicked_at,
         campaign_id: r.campaign_id,
       }));
-      const inappRows: Row[] = ((inappRes.data ?? []) as any[]).map((r) => ({
+      const inappRows: Row[] = (inappRes.data ?? []).map((r) => ({
         id: `inapp:${r.id}`,
         source: "inapp",
         type: r.type,
@@ -194,18 +196,7 @@ function NotificationsPage() {
           .from("notification_history")
           .update({ clicked_at: new Date().toISOString() } as never)
           .eq("id", rawId);
-        if (row.campaign_id) {
-          void fetch("/api/public/push-track", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              campaignId: row.campaign_id,
-              notificationId: rawId,
-              type: "clicked",
-            }),
-            keepalive: true,
-          });
-        }
+        // Inbox interaction is independent of a signed push-device receipt.
       } else {
         void supabase
           .from("notifications")

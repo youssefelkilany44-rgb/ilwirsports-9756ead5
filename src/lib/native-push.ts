@@ -16,6 +16,8 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { claimFcmToken } from "@/lib/fcm-claim";
+import { recordPushClientEvent } from "@/lib/push-tracking-client";
+import type { PushNotificationsPlugin } from "@capacitor/push-notifications";
 
 type CapGlobal = { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } };
 
@@ -30,11 +32,10 @@ export function nativePlatform(): "android-apk" | "ios-app" | null {
   return p === "ios" ? "ios-app" : "android-apk";
 }
 
-async function loadPlugin(): Promise<any | null> {
+async function loadPlugin(): Promise<PushNotificationsPlugin | null> {
   try {
-    // Optional dependency: present only in the native build.
-    const mod = await import(/* @vite-ignore */ "@capacitor/push-notifications" as string);
-    return (mod as any).PushNotifications ?? null;
+    const mod = await import("@capacitor/push-notifications");
+    return mod.PushNotifications ?? null;
   } catch {
     return null;
   }
@@ -56,7 +57,9 @@ async function persistNativeToken(token: string, platform: string) {
 }
 
 /** Call from a user gesture (e.g. "Turn on notifications"). */
-export async function enableNativePush(navigate?: (url: string) => void): Promise<"granted" | "denied" | "unavailable"> {
+export async function enableNativePush(
+  navigate?: (url: string) => void,
+): Promise<"granted" | "denied" | "unavailable"> {
   const platform = nativePlatform();
   if (!platform) return "unavailable";
   const Push = await loadPlugin();
@@ -70,7 +73,11 @@ export async function enableNativePush(navigate?: (url: string) => void): Promis
     await Push.addListener("registrationError", (e: unknown) => {
       console.warn("[native-push] registration error", e);
     });
-    await Push.addListener("pushNotificationActionPerformed", (a: any) => {
+    await Push.addListener("pushNotificationReceived", (notification: { data?: unknown }) => {
+      void recordPushClientEvent(notification.data, "received");
+    });
+    await Push.addListener("pushNotificationActionPerformed", (a) => {
+      void recordPushClientEvent(a?.notification?.data, "clicked");
       const url = a?.notification?.data?.url;
       if (typeof url === "string" && url.startsWith("/")) {
         if (navigate) navigate(url);

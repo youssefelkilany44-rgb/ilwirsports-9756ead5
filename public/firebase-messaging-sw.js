@@ -1,10 +1,91 @@
 /* ILWIR Sports — Firebase Cloud Messaging service worker */
 
+self.addEventListener("notificationclick", (event) => {
+  const d = event.notification?.data?.FCM_MSG?.data || event.notification?.data || {};
+  // Our handler is installed before Firebase and owns ILWIR click receipts.
+  if (!d.notificationId && !d.url) return;
+  event.stopImmediatePropagation();
+  event.notification.close();
+  // One-tap signed actions: YES / RELEASE SPOT open their server-minted
+  // URLs (the endpoint verifies, mutates once, then redirects to the
+  // session). Any other tap keeps the pre-existing deep-link behaviour.
+  const targetUrl =
+    (event.action === "yes" && d.yesUrl) ||
+    (event.action === "release" && d.releaseUrl) ||
+    d.url ||
+    "/";
+  const url = targetUrl;
+  const campaignId = d.campaignId;
+  const notificationId = d.notificationId;
+  const trackToken = d.trackToken;
+  event.waitUntil(
+    (async () => {
+      await track({
+        campaignId: campaignId || undefined,
+        notificationId: notificationId || undefined,
+        trackToken: trackToken || undefined,
+        type: "clicked",
+      });
+      try {
+        const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const c of all) {
+          try {
+            if (typeof c.navigate !== "function") continue;
+            const navigated = await c.navigate(url);
+            if (!navigated) continue;
+            await navigated.focus();
+            await track({
+              campaignId: campaignId || undefined,
+              notificationId: notificationId || undefined,
+              trackToken: trackToken || undefined,
+              type: "route_resolved",
+            });
+            return;
+          } catch {}
+        }
+        const opened = await self.clients.openWindow(url);
+        if (!opened) throw new Error("Notification target window was not opened.");
+        await track({
+          campaignId: campaignId || undefined,
+          notificationId: notificationId || undefined,
+          trackToken: trackToken || undefined,
+          type: "route_resolved",
+        });
+      } catch (e) {
+        reportSwError({
+          kind: "notificationclick",
+          message: (e && e.message) || "notificationclick failed",
+          stack: e && e.stack,
+          failedUrl: url,
+        });
+        await track({
+          campaignId: campaignId || undefined,
+          notificationId: notificationId || undefined,
+          trackToken: trackToken || undefined,
+          type: "route_failed",
+        });
+        // Fallback notification so the user knows the tap was received and
+        // can retry manually (the original notification was already closed).
+        try {
+          await self.registration.showNotification("ILWIR Sports", {
+            body: "We couldn't open that notification. Tap to try again.",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: "sw-notif-fallback",
+            data: { url },
+          });
+        } catch {}
+      }
+    })(),
+  );
+});
+
+
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 // Bump on every SW change so error reports are versioned end-to-end.
-const SW_VERSION = "fcm-sw@2026.09.09-4";
+const SW_VERSION = "fcm-sw@2026.11.25-receipts-v2";
 const OFFLINE_CACHE = "ilwir-offline-v1";
 const OFFLINE_URL = "/offline.html";
 
@@ -172,6 +253,7 @@ async function bootstrap() {
 }
 
 async function track(payload) {
+  if (typeof payload.trackToken !== "string" || !payload.trackToken.startsWith("v2.")) return;
   try {
     await fetch("/api/public/push-track", {
       method: "POST",
@@ -214,6 +296,11 @@ bootstrap().then((messaging) => {
     try {
       const n = payload.notification || {};
       const data = payload.data || {};
+      const receipt = { campaignId: data.campaignId, notificationId: data.notificationId, trackToken: data.trackToken };
+      const received = track({ ...receipt, type: "received" });
+      // Firebase already displays notification payloads. Do not display a
+      // duplicate, or assert display from an unobservable SDK side effect.
+      if (payload.notification) { await received; return; }
       const title = n.title || data.title || "ILWIR Sports";
       const body = n.body || data.body || "";
       const url = data.url || n.click_action || "/";
@@ -265,11 +352,12 @@ bootstrap().then((messaging) => {
       } else {
         await self.registration.showNotification(title, baseOptions);
       }
-      track({
+      await received;
+      await track({
         campaignId: data.campaignId || undefined,
         notificationId: data.notificationId || undefined,
         trackToken: data.trackToken || undefined,
-        type: "delivered",
+        type: "displayed",
       });
     } catch (e) {
       reportSwError({
@@ -302,78 +390,4 @@ self.addEventListener("push", (event) => {
       stack: e && e.stack,
     });
   }
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const d = event.notification?.data || {};
-  // One-tap signed actions: YES / RELEASE SPOT open their server-minted
-  // URLs (the endpoint verifies, mutates once, then redirects to the
-  // session). Any other tap keeps the pre-existing deep-link behaviour.
-  const targetUrl =
-    (event.action === "yes" && d.yesUrl) ||
-    (event.action === "release" && d.releaseUrl) ||
-    d.url ||
-    "/";
-  const url = targetUrl;
-  const campaignId = d.campaignId;
-  const notificationId = d.notificationId;
-  const trackToken = d.trackToken;
-  event.waitUntil(
-    (async () => {
-      await track({
-        campaignId: campaignId || undefined,
-        notificationId: notificationId || undefined,
-        trackToken: trackToken || undefined,
-        type: "clicked",
-      });
-      try {
-        const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        for (const c of all) {
-          try {
-            await c.focus();
-            if ("navigate" in c) await c.navigate(url);
-            await track({
-              campaignId: campaignId || undefined,
-              notificationId: notificationId || undefined,
-              trackToken: trackToken || undefined,
-              type: "route_resolved",
-            });
-            return;
-          } catch {}
-        }
-        await self.clients.openWindow(url);
-        await track({
-          campaignId: campaignId || undefined,
-          notificationId: notificationId || undefined,
-          trackToken: trackToken || undefined,
-          type: "route_resolved",
-        });
-      } catch (e) {
-        reportSwError({
-          kind: "notificationclick",
-          message: (e && e.message) || "notificationclick failed",
-          stack: e && e.stack,
-          failedUrl: url,
-        });
-        await track({
-          campaignId: campaignId || undefined,
-          notificationId: notificationId || undefined,
-          trackToken: trackToken || undefined,
-          type: "route_failed",
-        });
-        // Fallback notification so the user knows the tap was received and
-        // can retry manually (the original notification was already closed).
-        try {
-          await self.registration.showNotification("ILWIR Sports", {
-            body: "We couldn't open that notification. Tap to try again.",
-            icon: "/icon-192.png",
-            badge: "/icon-192.png",
-            tag: "sw-notif-fallback",
-            data: { url },
-          });
-        } catch {}
-      }
-    })(),
-  );
 });

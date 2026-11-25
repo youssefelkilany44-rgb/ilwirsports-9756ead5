@@ -90,7 +90,9 @@ export function detectFcmPlatform(): FcmPlatform {
   if (typeof navigator === "undefined") return "web";
   const ua = navigator.userAgent || "";
   if (isCapacitor()) {
-    const p = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+    const p = (
+      window as unknown as { Capacitor?: { getPlatform?: () => string } }
+    ).Capacitor?.getPlatform?.();
     return p === "ios" ? "ios-app" : "android-apk";
   }
   const isIOS =
@@ -526,12 +528,16 @@ export async function getDeviceToken(): Promise<string | null> {
       // or `data.click_action` / `data.link`), surface it as a tap action so
       // both web and native shells navigate to the same in-app route.
       onMessage(messaging, (payload) => {
+        void import("./push-tracking-client").then(({ recordPushClientEvent }) =>
+          recordPushClientEvent(payload.data, "received"),
+        );
         const t = payload.notification?.title || payload.data?.title;
         const b = payload.notification?.body || payload.data?.body;
         if (!t && !b) return;
         const link =
           (payload as { fcmOptions?: { link?: string } })?.fcmOptions?.link ||
           payload.data?.click_action ||
+          payload.data?.url ||
           payload.data?.link ||
           null;
         void import("sonner").then(({ toast }) =>
@@ -541,6 +547,9 @@ export async function getDeviceToken(): Promise<string | null> {
               ? {
                   label: "Open",
                   onClick: () => {
+                    void import("./push-tracking-client").then(({ recordPushClientEvent }) =>
+                      recordPushClientEvent(payload.data, "clicked"),
+                    );
                     if (typeof window !== "undefined") window.location.assign(link);
                   },
                 }

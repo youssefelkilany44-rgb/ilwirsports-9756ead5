@@ -1,4 +1,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  cleanupRejectedFcmRegistration,
+  type FcmRegistration,
+} from "@/lib/fcm-registration.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fcmConfigStatus, sendFcmMessage } from "@/lib/fcm.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
@@ -57,6 +61,8 @@ export async function dispatchSupportDeliveries(): Promise<number> {
         .maybeSingle();
       if (result.error || !result.data) throw new Error("support_lease_or_write_failed");
     }
+    let providerStarted = false;
+    let permanentRejection = false;
     try {
       const { data: prefs, error: prefsError } = await db
         .from("profiles_private")
@@ -116,7 +122,7 @@ export async function dispatchSupportDeliveries(): Promise<number> {
           throw new Error("support_fcm_not_configured");
         const { data: tokens, error: tokenError } = await db
           .from("fcm_tokens")
-          .select("id, token")
+          .select("id,user_id,token,platform,registration_version")
           .eq("user_id", job.user_id);
         if (tokenError) throw new Error("support_tokens_unavailable");
         if (!tokens?.length) {
@@ -124,7 +130,7 @@ export async function dispatchSupportDeliveries(): Promise<number> {
           continue;
         }
         const done = new Set(job.accepted_token_ids);
-        for (const token of tokens) {
+        for (const token of tokens as FcmRegistration[]) {
           if (done.has(token.id)) continue;
           await save({ lease_until: new Date(Date.now() + 5 * 60_000).toISOString() });
           const destination = new URL(notice.link, "https://ilwirsports.app");
@@ -134,8 +140,13 @@ export async function dispatchSupportDeliveries(): Promise<number> {
           ) {
             throw new Error("support_destination_invalid");
           }
+          // Durable boundary before any network operation. An expired push
+          // lease cannot be replayed because provider acceptance may be lost.
+          await save({ last_error: "support_fcm_provider_started" });
+          providerStarted = true;
           const result = await sendFcmMessage({
             token: token.token,
+            platform: token.platform ?? undefined,
             title: notice.title,
             body: notice.body,
             url: destination.href,
@@ -143,19 +154,31 @@ export async function dispatchSupportDeliveries(): Promise<number> {
             category: "messages",
           });
           if (!result.ok) {
-            if (/UNREGISTERED|registration-token-not-registered/i.test(result.error ?? "")) {
-              const deleted = await db
-                .from("fcm_tokens")
-                .delete()
-                .eq("id", token.id)
-                .eq("user_id", job.user_id);
-              if (deleted.error) throw new Error("support_token_cleanup_failed");
+            if (result.outcome === "unknown" || !result.outcome)
+              throw new Error("support_fcm_outcome_uncertain");
+            if (
+              result.outcome === "rejected" &&
+              result.invalidToken === true &&
+              result.status === 404 &&
+              result.error === "fcm_unregistered"
+            ) {
+              await cleanupRejectedFcmRegistration(token, result, db);
+              await save({ last_error: null });
+              providerStarted = false;
               continue;
             }
-            throw new Error("support_fcm_send_failed");
+            permanentRejection = result.outcome === "rejected";
+            await save({ last_error: null });
+            providerStarted = false;
+            throw new Error(
+              permanentRejection ? "support_fcm_rejected" : "support_fcm_not_attempted",
+            );
           }
+          if (result.outcome !== "accepted" || !result.messageId)
+            throw new Error("support_fcm_outcome_uncertain");
           done.add(token.id);
-          await save({ accepted_token_ids: [...done] });
+          await save({ accepted_token_ids: [...done], last_error: null });
+          providerStarted = false;
         }
         if (!done.size) {
           await save({ status: "suppressed", last_error: "no_valid_device" });
@@ -165,13 +188,14 @@ export async function dispatchSupportDeliveries(): Promise<number> {
       await save({ status: "accepted", last_error: null });
       accepted++;
     } catch (failure) {
-      // Stable codes only. A crash after provider acceptance can redeliver FCM;
-      // email has a provider idempotency key. Neither is device-receipt proof.
+      // Stable codes only. Unknown push outcomes remain failed for review;
+      // email retains its provider idempotency key. Neither proves device receipt.
       await save({
-        status: job.attempts >= 5 ? "failed" : "queued",
+        status: providerStarted || permanentRejection || job.attempts >= 5 ? "failed" : "queued",
         next_attempt_at: new Date(Date.now() + 60_000 * 2 ** job.attempts).toISOString(),
-        last_error:
-          failure instanceof Error && /^support_/.test(failure.message)
+        last_error: providerStarted
+          ? "support_fcm_outcome_uncertain"
+          : failure instanceof Error && /^support_/.test(failure.message)
             ? failure.message
             : "support_dispatch_failed",
       });

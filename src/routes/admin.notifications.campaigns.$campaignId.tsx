@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Send,
 } from "lucide-react";
+import { pushReceiptRate } from "@/lib/push-metrics";
 import { listCampaignDeliveries } from "@/lib/campaigns.functions";
 
 export const Route = createFileRoute("/admin/notifications/campaigns/$campaignId")({
@@ -18,7 +19,15 @@ export const Route = createFileRoute("/admin/notifications/campaigns/$campaignId
   component: CampaignTracking,
 });
 
-type StatusFilter = "all" | "delivered" | "failed" | "opened" | "clicked";
+type StatusFilter =
+  | "all"
+  | "received"
+  | "displayed"
+  | "provider_accepted"
+  | "failed"
+  | "uncertain"
+  | "opened"
+  | "clicked";
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "—";
@@ -33,25 +42,47 @@ function CampaignTracking() {
   const { campaignId } = Route.useParams();
   const [status, setStatus] = useState<StatusFilter>("all");
   const fetchFn = useServerFn(listCampaignDeliveries);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const after = cursors.at(-1) ?? null;
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["campaign-deliveries", campaignId, status],
-    queryFn: () => fetchFn({ data: { campaignId, status, limit: 200 } }),
+    queryKey: ["campaign-deliveries", campaignId, status, after],
+    queryFn: () => fetchFn({ data: { campaignId, status, after, limit: 200 } }),
     staleTime: 15_000,
   });
 
   const rows = data?.rows ?? [];
-  const totals = data?.totals ?? { total: 0, delivered: 0, failed: 0, opened: 0, clicked: 0 };
-  const openRate = totals.delivered ? Math.round((totals.opened / totals.delivered) * 100) : 0;
-  const clickRate = totals.opened ? Math.round((totals.clicked / totals.opened) * 100) : 0;
+  const totals = useMemo(
+    () =>
+      data?.totals ?? {
+        total: 0,
+        received: null,
+        displayed: null,
+        provider_accepted: null,
+        failed: null,
+        uncertain: null,
+        opened: null,
+        clicked: null,
+      },
+    [data?.totals],
+  );
+  const rateLabel = (n: number | null, d: number | null) => {
+    const rate = pushReceiptRate(n, d);
+    return rate === null ? "—" : `${Math.round(rate * 100)}%`;
+  };
+  const openRate = rateLabel(totals.opened, totals.received);
+  const clickRate = rateLabel(totals.clicked, totals.received);
 
   const filters: { key: StatusFilter; label: string }[] = useMemo(
     () => [
       { key: "all", label: `All (${totals.total})` },
-      { key: "delivered", label: `Delivered (${totals.delivered})` },
-      { key: "opened", label: `Opened (${totals.opened})` },
-      { key: "clicked", label: `Clicked (${totals.clicked})` },
-      { key: "failed", label: `Failed (${totals.failed})` },
+      { key: "received", label: `Received (${totals.received ?? "—"})` },
+      { key: "displayed", label: `Displayed (${totals.displayed ?? "—"})` },
+      { key: "provider_accepted", label: `Provider accepted (${totals.provider_accepted ?? "—"})` },
+      { key: "uncertain", label: `Uncertain (${totals.uncertain ?? "—"})` },
+      { key: "opened", label: `Opened (${totals.opened ?? "—"})` },
+      { key: "clicked", label: `Clicked (${totals.clicked ?? "—"})` },
+      { key: "failed", label: `Failed (${totals.failed ?? "—"})` },
     ],
     [totals],
   );
@@ -72,7 +103,7 @@ function CampaignTracking() {
           </p>
           <h1 className="font-display text-xl font-bold text-pearl">Delivery progression</h1>
           <p className="text-[11px] text-mist mt-0.5">
-            Live notification_history rows · {campaignId.slice(0, 8)}…
+            Verified push activity · {campaignId.slice(0, 8)}… · inbox reads excluded
           </p>
         </div>
       </div>
@@ -80,25 +111,25 @@ function CampaignTracking() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat
           icon={<Send className="h-3.5 w-3.5" />}
-          label="Total"
+          label="Prepared recipients"
           value={totals.total}
           tone="mist"
         />
         <Stat
           icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-          label="Delivered"
-          value={totals.delivered}
+          label="Received"
+          value={totals.received}
           tone="emerald"
         />
         <Stat
           icon={<MailOpen className="h-3.5 w-3.5" />}
-          label={`Opened · ${openRate}%`}
+          label={`Opened / received · ${openRate}`}
           value={totals.opened}
           tone="gold"
         />
         <Stat
           icon={<MousePointerClick className="h-3.5 w-3.5" />}
-          label={`Clicked · ${clickRate}%`}
+          label={`Clicked / received · ${clickRate}`}
           value={totals.clicked}
           tone="emerald"
         />
@@ -115,7 +146,10 @@ function CampaignTracking() {
           <button
             key={f.key}
             type="button"
-            onClick={() => setStatus(f.key)}
+            onClick={() => {
+              setStatus(f.key);
+              setCursors([]);
+            }}
             className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
               status === f.key
                 ? "border-emerald-glow/60 bg-emerald-glow/15 text-pearl"
@@ -136,14 +170,20 @@ function CampaignTracking() {
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card/40">
+      <p className="text-xs text-mist">
+        {data?.metrics_version === 2
+          ? "Totals count all prepared recipients, independent of the current page or filter."
+          : "Legacy push proof is unknown; old inbox timestamps are excluded."}{" "}
+        Showing {rows.length} of {data?.matched ?? "—"} matching recipients.
+      </p>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card/40">
         <table className="w-full text-left text-[12px]">
           <thead className="bg-card/60 text-[10px] font-bold uppercase tracking-[0.18em] text-mist">
             <tr>
               <th className="px-3 py-2">Recipient</th>
               <th className="px-3 py-2">Title</th>
               <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Delivered</th>
+              <th className="px-3 py-2">Received</th>
               <th className="px-3 py-2">Opened</th>
               <th className="px-3 py-2">Clicked</th>
             </tr>
@@ -182,7 +222,7 @@ function CampaignTracking() {
                   <td className="px-3 py-2">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] ${
-                        r.status === "failed"
+                        ["permanent_failure", "uncertain", "not_attempted"].includes(r.status)
                           ? "bg-rose-500/15 text-rose-300"
                           : r.clicked_at
                             ? "bg-emerald-glow/15 text-emerald-glow"
@@ -194,7 +234,7 @@ function CampaignTracking() {
                       {r.clicked_at ? "clicked" : r.opened_at ? "opened" : r.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-mist">{timeAgo(r.delivered_at)}</td>
+                  <td className="px-3 py-2 text-mist">{timeAgo(r.received_at)}</td>
                   <td className="px-3 py-2 text-mist">{timeAgo(r.opened_at)}</td>
                   <td className="px-3 py-2 text-mist">{timeAgo(r.clicked_at)}</td>
                 </tr>
@@ -202,6 +242,26 @@ function CampaignTracking() {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="flex gap-3">
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border px-4 disabled:opacity-40"
+          disabled={cursors.length === 0 || isFetching}
+          onClick={() => setCursors((current) => current.slice(0, -1))}
+        >
+          Previous page
+        </button>
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border px-4 disabled:opacity-40"
+          disabled={!data?.next_cursor || isFetching}
+          onClick={() => {
+            if (data?.next_cursor) setCursors((current) => [...current, data.next_cursor!]);
+          }}
+        >
+          Next page
+        </button>
       </div>
     </div>
   );
@@ -215,7 +275,7 @@ function Stat({
 }: {
   icon: React.ReactNode;
   label: string;
-  value: number;
+  value: number | null;
   tone: "emerald" | "gold" | "rose" | "mist";
 }) {
   const toneClass =
@@ -234,7 +294,7 @@ function Stat({
         {icon}
         {label}
       </div>
-      <p className="mt-1 font-display text-xl font-bold text-pearl">{value}</p>
+      <p className="mt-1 font-display text-xl font-bold text-pearl">{value ?? "—"}</p>
     </div>
   );
 }

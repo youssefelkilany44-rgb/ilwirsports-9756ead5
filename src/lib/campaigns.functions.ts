@@ -6,6 +6,11 @@ import { recordAdminAudit, recordAdminAuditWithResult } from "./admin-audit.serv
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 import { resolveDeepLink, type DeepLinkTargetType } from "@/lib/deep-link";
+import {
+  PushCampaignStatsSchema,
+  PushMonitoringSchema,
+  PushDeliveryPageSchema,
+} from "./push-metrics";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 
 /**
@@ -26,7 +31,11 @@ export const AudienceSchema = z.discriminatedUnion("type", [
       .max(64)
       .regex(/^[a-zA-Z0-9_-]+$/),
   }),
-  z.object({ type: z.literal("tokens"), user_ids: z.array(z.string().uuid()).min(1).max(5000) }),
+  z.object({
+    type: z.literal("tokens"),
+    user_ids: z.array(z.string().uuid()).min(1).max(5000),
+    registration_ids: z.array(z.string().uuid()).min(1).max(20).optional(),
+  }),
   z.object({
     type: z.literal("countries"),
     countries: z.array(z.string().min(2).max(3)).min(1).max(30),
@@ -41,7 +50,10 @@ export const AudienceSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("tiers"),
-    tiers: z.array(z.enum(["free", "plus", "pro", "elite"])).min(1).max(4),
+    tiers: z
+      .array(z.enum(["free", "plus", "pro", "elite"]))
+      .min(1)
+      .max(4),
   }),
   z.object({ type: z.literal("store_buyers") }),
   z.object({ type: z.literal("club"), club_id: z.string().uuid() }),
@@ -115,7 +127,7 @@ export function buildSelfTargetedTestCampaign(
     audience: { type: "tokens", user_ids: [actorId] } as Json,
     deep_link_target: target as Json,
     scheduled_at: null,
-    status: "queued",
+    status: "draft",
     is_test: true,
     created_by: actorId,
   };
@@ -168,10 +180,15 @@ async function assertAdmin(supabase: unknown, userId: string) {
   // mon-failures, campaigns-drafts). Bind it. Same pattern as
   // src/lib/store/product-authority.server.ts, which already did this correctly.
   const rpc = (
-    supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }
+    supabase as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error?: unknown }>;
+    }
   ).rpc.bind(supabase);
-  const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (!data) throw new Error("Forbidden");
+  const { data, error } = await rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error || data !== true) throw new Error("Forbidden");
 }
 
 async function getActorEmail(userId: string): Promise<string | null> {
@@ -189,7 +206,10 @@ const CAMPAIGN_AUDIENCE_PAGE_SIZE = 1_000;
 const CAMPAIGN_AUDIENCE_MAX_USERS = 50_000;
 
 async function readCampaignAudienceRows<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
     data: T[] | null;
     error: unknown;
     count: number | null;
@@ -213,9 +233,14 @@ async function readCampaignAudienceRows<T>(
     }
 
     const page = data ?? [];
-    const expectedPageSize = Math.max(0, Math.min(CAMPAIGN_AUDIENCE_PAGE_SIZE, expectedCount - from));
+    const expectedPageSize = Math.max(
+      0,
+      Math.min(CAMPAIGN_AUDIENCE_PAGE_SIZE, expectedCount - from),
+    );
     if (page.length !== expectedPageSize) {
-      throw new Error("The campaign audience query returned an incomplete page. Retry the preview.");
+      throw new Error(
+        "The campaign audience query returned an incomplete page. Retry the preview.",
+      );
     }
     rows.push(...page);
     if (rows.length >= expectedCount) return rows;
@@ -251,7 +276,10 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
     case "tokens":
       return audience.user_ids;
     case "admins": {
-      const { data } = await supabaseAdmin.from("user_roles").select("user_id, role").in("role", ADMIN_AUTHORITY_ROLES);
+      const { data } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id, role")
+        .in("role", ADMIN_AUTHORITY_ROLES);
       // A dual-role admin appears twice in user_roles; the audience must list them once.
       return dedupeAdminRecipients((data ?? []) as Array<{ user_id: string; role: string }>);
     }
@@ -310,7 +338,11 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
       if (audience.tiers.includes("free")) {
         const profiles = await readCampaignAudienceRows(
           (from, to) =>
-            supabaseAdmin.from("profiles").select("id", { count: "exact" }).order("id").range(from, to),
+            supabaseAdmin
+              .from("profiles")
+              .select("id", { count: "exact" })
+              .order("id")
+              .range(from, to),
           "Could not resolve the free-tier audience.",
         );
         for (const profile of profiles as Array<{ id: string }>) {
@@ -405,28 +437,20 @@ export const previewAudienceCount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
 
-    if (data.audience.type === "topic") {
-      const { count } = await supabaseAdmin
-        .from("fcm_topic_subscriptions")
-        .select("token", { count: "exact", head: true })
-        .eq("topic", data.audience.topic);
-      return { users: null as number | null, devices: count ?? 0, type: "topic" as const };
-    }
-
-    const ids = await resolveAudienceUserIds(data.audience);
-    if (ids === null) {
-      // null = all tokens
-      const { count: u } = await supabaseAdmin
-        .from("fcm_tokens")
-        .select("user_id", { count: "exact", head: true });
-      return { users: u ?? 0, devices: u ?? 0, type: data.audience.type };
-    }
-    if (ids.length === 0) return { users: 0, devices: 0, type: data.audience.type };
-    const { count } = await supabaseAdmin
-      .from("fcm_tokens")
-      .select("token", { count: "exact", head: true })
-      .in("user_id", ids);
-    return { users: ids.length, devices: count ?? 0, type: data.audience.type };
+    const result = await supabaseAdmin.rpc(
+      "read_push_audience_preview" as never,
+      { p_audience: data.audience } as never,
+    );
+    if (result.error) throw new Error("The complete audience could not be verified.");
+    return z
+      .object({
+        users: z.number().int().nonnegative(),
+        devices: z.number().int().nonnegative(),
+        type: z.string(),
+        complete: z.literal(true),
+        within_device_limit: z.boolean(),
+      })
+      .parse(result.data);
   });
 
 export const dispatchCampaignNow = createServerFn({ method: "POST" })
@@ -434,25 +458,9 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const { error } = await supabaseAdmin
-      .from("push_campaigns")
-      .update({ status: "queued", scheduled_at: null } as never)
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
-
-    await recordAdminAudit({
-      actorId: context.userId,
-      actorEmail: await getActorEmail(context.userId),
-      action: "campaign.dispatch_now",
-      resourceType: "push_campaign",
-      resourceId: data.id,
-    });
-
-    if (!(await pingCampaignDispatcher(data.id))) {
-      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)");
-    }
-
-    return { ok: true as const };
+    // Legacy callers receive a review boundary instead of bypassing approval.
+    const { runPushCampaignApproval } = await import("./push-campaign-approval.server");
+    return runPushCampaignApproval(context.userId, { id: data.id, scheduled_at: null });
   });
 
 export const sendTestCampaign = createServerFn({ method: "POST" })
@@ -507,21 +515,10 @@ export const sendTestCampaign = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: queued, error: queueError } = await supabaseAdmin
-      .from("push_campaigns")
-      .update({ status: "queued", scheduled_at: null } as never)
-      .eq("id", campaignId)
-      .eq("status", "draft")
-      .select("id")
-      .maybeSingle();
-    if (queueError || !queued) {
-      return {
-        ok: false as const,
-        code: "queue_failed" as const,
-        trace_id: traceId,
-        campaign_id: campaignId,
-      };
-    }
+    const { approveExplicitSelfTest } = await import("./push-campaign-approval.server");
+    const approval = await approveExplicitSelfTest({ actorId: context.userId, campaignId });
+    if (approval.state !== "confirmed")
+      throw new Error("The test campaign approval was not confirmed.");
 
     return {
       ok: true as const,
@@ -536,12 +533,12 @@ export const cancelCampaign = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const { error } = await supabaseAdmin
-      .from("push_campaigns")
-      .update({ status: "cancelled", cancelled_at: new Date().toISOString() } as never)
-      .eq("id", data.id)
-      .in("status", ["draft", "queued", "scheduled"]);
-    if (error) throw new Error(error.message);
+    const result = await supabaseAdmin.rpc(
+      "cancel_push_campaign_v2" as never,
+      { p_campaign_id: data.id, p_actor: context.userId } as never,
+    );
+    if (result.error || !z.object({ cancelled: z.literal(true) }).safeParse(result.data).success)
+      throw new Error("Campaign could not be cancelled in its current state.");
     await recordAdminAudit({
       actorId: context.userId,
       actorEmail: await getActorEmail(context.userId),
@@ -565,7 +562,7 @@ export const createCampaign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
     const c = data.campaign;
-    const status = data.sendNow ? "queued" : c.scheduled_at ? "scheduled" : "draft";
+    const status = "draft" as const;
     const { data: inserted, error } = await supabaseAdmin
       .from("push_campaigns")
       .insert({
@@ -587,11 +584,7 @@ export const createCampaign = createServerFn({ method: "POST" })
     await recordAdminAudit({
       actorId: context.userId,
       actorEmail: await getActorEmail(context.userId),
-      action: data.sendNow
-        ? "campaign.create_and_queue"
-        : c.scheduled_at
-          ? "campaign.create_scheduled"
-          : "campaign.create_draft",
+      action: "campaign.create_draft",
       resourceType: "push_campaign",
       resourceId: id,
       metadata: {
@@ -601,7 +594,7 @@ export const createCampaign = createServerFn({ method: "POST" })
         scheduled_at: c.scheduled_at ?? null,
       },
     });
-    return { id, status };
+    return { id, status, approval_required: true as const };
   });
 
 export const updateCampaign = createServerFn({ method: "POST" })
@@ -616,14 +609,14 @@ export const updateCampaign = createServerFn({ method: "POST" })
       .select("status")
       .eq("id", data.id)
       .maybeSingle();
-    const editable = ["draft", "scheduled"];
+    const editable = ["draft"];
     if (!existing || !editable.includes((existing as { status: string }).status)) {
       throw new Error(
-        "Only draft or scheduled campaigns can be edited (current status blocks the change).",
+        "Only draft campaigns can be edited. Cancel an approved campaign and create a new draft.",
       );
     }
     const c = data.campaign;
-    const nextStatus = c.scheduled_at ? "scheduled" : "draft";
+    const nextStatus = "draft" as const;
     const { error } = await supabaseAdmin
       .from("push_campaigns")
       .update({
@@ -671,28 +664,11 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const { data: existing } = await supabaseAdmin
-      .from("push_campaigns")
-      .select("status")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (!existing || !["draft", "scheduled"].includes((existing as { status: string }).status)) {
-      throw new Error("Only draft or scheduled campaigns can be (re)scheduled.");
-    }
-    const { error } = await supabaseAdmin
-      .from("push_campaigns")
-      .update({ scheduled_at: data.scheduled_at, status: "scheduled" } as never)
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
-    await recordAdminAudit({
-      actorId: context.userId,
-      actorEmail: await getActorEmail(context.userId),
-      action: "campaign.schedule",
-      resourceType: "push_campaign",
-      resourceId: data.id,
-      metadata: { scheduled_at: data.scheduled_at },
+    const { runPushCampaignApproval } = await import("./push-campaign-approval.server");
+    return runPushCampaignApproval(context.userId, {
+      id: data.id,
+      scheduled_at: data.scheduled_at,
     });
-    return { ok: true as const };
   });
 
 export const deleteCampaign = createServerFn({ method: "POST" })
@@ -761,35 +737,13 @@ export const getCampaignStats = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const [{ data: campaign }, { data: history }] = await Promise.all([
-      supabaseAdmin
-        .from("push_campaigns")
-        .select(
-          "id,title,body,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,error,category,created_at,cancelled_at",
-        )
-        .eq("id", data.id)
-        .maybeSingle(),
-      supabaseAdmin
-        .from("notification_history")
-        .select("status,opened_at,clicked_at")
-        .eq("campaign_id", data.id)
-        .limit(10000),
-    ]);
-    const rows = (history ?? []) as Array<{
-      status: string;
-      opened_at: string | null;
-      clicked_at: string | null;
-    }>;
-    return {
-      campaign,
-      historyAggregates: {
-        delivered: rows.filter((r) => r.status === "delivered").length,
-        failed: rows.filter((r) => r.status === "failed").length,
-        opened: rows.filter((r) => r.opened_at).length,
-        clicked: rows.filter((r) => r.clicked_at).length,
-        total: rows.length,
-      },
-    };
+    const result = await supabaseAdmin.rpc(
+      "read_push_campaign_metrics" as never,
+      { p_campaign_id: data.id } as never,
+    );
+    if (result.error || !result.data)
+      throw new Error("Campaign receipt evidence could not be loaded.");
+    return PushCampaignStatsSchema.parse(result.data);
   });
 
 export const listMonitoring = createServerFn({ method: "POST" })
@@ -799,39 +753,15 @@ export const listMonitoring = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const { data: campaigns, error: campaignError } = await supabaseAdmin
-      .from("push_campaigns")
-      .select(
-        // body/url/deep_link_target must travel with the row: the campaign
-        // editor re-saves what it loads, and omitting them silently wiped
-        // the message body and rewrote the deep link on every edit.
-        "id,title,body,url,deep_link_target,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,category,created_at,cancelled_at,is_test",
-      )
-      .order("created_at", { ascending: false })
-      .limit(data.limit);
-
-    // 24h trend
-    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-    const { data: trend, error: trendError } = await supabaseAdmin
-      .from("notification_history")
-      .select("delivered_at")
-      .gte("delivered_at", since)
-      .limit(20000);
-
-    if (campaignError) throw new Error("Campaign list could not be loaded.");
-    if (trendError) throw new Error("Campaign delivery trend could not be loaded.");
-
-    const buckets = new Array(24).fill(0) as number[];
-    const now = Date.now();
-    for (const r of (trend ?? []) as Array<{ delivered_at: string }>) {
-      const ageHrs = Math.floor((now - new Date(r.delivered_at).getTime()) / 3600_000);
-      const idx = 23 - ageHrs;
-      if (idx >= 0 && idx < 24) buckets[idx]++;
-    }
-    return { campaigns: campaigns ?? [], trend24h: buckets };
+    const result = await supabaseAdmin.rpc(
+      "read_push_campaign_monitoring" as never,
+      { p_limit: data.limit } as never,
+    );
+    if (result.error) throw new Error("Campaign receipt monitoring could not be loaded.");
+    return PushMonitoringSchema.parse(result.data);
   });
 
-/** List recent failed deliveries for the failure inspector. */
+/** Bounded attempt inspection is labeled as recent; it is never an aggregate. */
 export const listRecentFailures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
@@ -844,23 +774,31 @@ export const listRecentFailures = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    let q = supabaseAdmin
-      .from("notification_history")
-      .select("id,user_id,campaign_id,title,category,status,delivered_at")
-      .eq("status", "failed")
-      .order("delivered_at", { ascending: false })
-      .limit(data.limit);
-    if (data.campaignId) q = q.eq("campaign_id", data.campaignId);
-    const { data: rows, error: failuresError } = await q;
-    if (failuresError) throw new Error("Recent delivery failures could not be loaded.");
-    return { rows: rows ?? [] };
+    const result = await supabaseAdmin.rpc(
+      "read_push_recent_failures" as never,
+      { p_campaign_id: data.campaignId ?? null, p_limit: data.limit } as never,
+    );
+    if (result.error) throw new Error("Recent device attempt outcomes could not be loaded.");
+    return z
+      .object({
+        rows: z
+          .array(
+            z.object({
+              id: z.string().uuid(),
+              campaign_id: z.string().uuid(),
+              title: z.string().nullable(),
+              category: z.string().nullable(),
+              status: z.string(),
+              error_code: z.string().nullable(),
+              created_at: z.string(),
+            }),
+          )
+          .max(100),
+      })
+      .parse(result.data);
   });
 
-/**
- * Per-campaign delivery rows for the admin tracking drill-down.
- * Returns notification_history rows joined with the recipient's display name
- * so admins can audit delivered → opened → clicked progression per user.
- */
+/** Stable recipient pages and full verified aggregates have separate contracts. */
 export const listCampaignDeliveries = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
@@ -868,58 +806,34 @@ export const listCampaignDeliveries = createServerFn({ method: "POST" })
       .object({
         campaignId: z.string().uuid(),
         limit: z.number().int().min(1).max(500).default(200),
-        status: z.enum(["all", "delivered", "failed", "opened", "clicked"]).default("all"),
+        after: z.string().uuid().nullable().optional(),
+        status: z
+          .enum([
+            "all",
+            "received",
+            "displayed",
+            "provider_accepted",
+            "failed",
+            "uncertain",
+            "opened",
+            "clicked",
+            "legacy_ambiguous",
+          ])
+          .default("all"),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-
-    let q = supabaseAdmin
-      .from("notification_history")
-      .select("id,user_id,title,body,url,category,status,delivered_at,opened_at,clicked_at")
-      .eq("campaign_id", data.campaignId)
-      .order("delivered_at", { ascending: false })
-      .limit(data.limit);
-
-    if (data.status === "delivered") q = q.eq("status", "delivered");
-    else if (data.status === "failed") q = q.eq("status", "failed");
-    else if (data.status === "opened") q = q.not("opened_at", "is", null);
-    else if (data.status === "clicked") q = q.not("clicked_at", "is", null);
-
-    const { data: rows, error } = await q;
-    if (error) throw error;
-
-    const userIds = Array.from(new Set((rows ?? []).map((r) => r.user_id))).slice(0, 500);
-    let nameMap: Record<string, string> = {};
-    if (userIds.length > 0) {
-      const { data: profs } = await supabaseAdmin
-        .from("profiles")
-        .select("id,display_name,username")
-        .in("id", userIds);
-      nameMap = Object.fromEntries(
-        (profs ?? []).map(
-          (p: { id: string; display_name: string | null; username: string | null }) => [
-            p.id,
-            p.display_name || p.username || p.id.slice(0, 8),
-          ],
-        ),
-      );
-    }
-
-    const enriched = (rows ?? []).map((r) => ({
-      ...r,
-      recipient_name: nameMap[r.user_id] ?? r.user_id.slice(0, 8),
-    }));
-
-    // Funnel for the progression header.
-    const totals = {
-      total: enriched.length,
-      delivered: enriched.filter((r) => r.status === "delivered").length,
-      failed: enriched.filter((r) => r.status === "failed").length,
-      opened: enriched.filter((r) => r.opened_at).length,
-      clicked: enriched.filter((r) => r.clicked_at).length,
-    };
-
-    return { rows: enriched, totals };
+    const result = await supabaseAdmin.rpc(
+      "read_push_campaign_deliveries" as never,
+      {
+        p_campaign_id: data.campaignId,
+        p_limit: data.limit,
+        p_after: data.after ?? null,
+        p_status: data.status,
+      } as never,
+    );
+    if (result.error) throw new Error("Campaign recipient receipts could not be loaded.");
+    return PushDeliveryPageSchema.parse(result.data);
   });

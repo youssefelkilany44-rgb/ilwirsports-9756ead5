@@ -1,5 +1,5 @@
 import { signPushTrackToken } from "./push-track-token.server";
-import { classifyFcmResponse,type FcmOutcome } from "./fcm-provider-receipt";
+import { classifyFcmResponse, type FcmOutcome } from "./fcm-provider-receipt";
 /**
  * Firebase Admin helpers (server only).
  * Mints an OAuth2 access token from the service-account JSON via a signed
@@ -15,10 +15,10 @@ type ServiceAccount = {
   token_uri?: string;
 };
 
-type CachedToken = { token: string; expiresAt: number; identity:string };
+type CachedToken = { token: string; expiresAt: number; identity: string };
 let cachedAccessToken: CachedToken | null = null;
-const pendingAccessTokens=new Map<string,Promise<string|null>>();
-const GOOGLE_TOKEN_URI="https://oauth2.googleapis.com/token";
+const pendingAccessTokens = new Map<string, Promise<string | null>>();
+const GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token";
 
 /**
  * Validates FIREBASE_SERVICE_ACCOUNT_JSON before any token exchange.
@@ -35,7 +35,8 @@ export type ServiceAccountErrorCode =
   | "missing_client_email"
   | "missing_private_key"
   | "invalid_private_key_pem"
-  | "missing_project_id" | "invalid_token_uri";
+  | "missing_project_id"
+  | "invalid_token_uri";
 
 export function validateServiceAccount(): ServiceAccountValidation {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -59,29 +60,42 @@ export function validateServiceAccount(): ServiceAccountValidation {
         "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON. Paste the entire service-account file contents (including the outer braces) without escaping or truncation.",
     };
   }
-  if (!parsed || typeof parsed!=="object" || typeof parsed.client_email!=="string" || !parsed.client_email) {
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    typeof parsed.client_email !== "string" ||
+    !parsed.client_email
+  ) {
     return {
       ok: false,
       code: "missing_client_email",
       message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'client_email' field.",
     };
   }
-  if (typeof parsed.private_key!=="string" || !parsed.private_key) {
+  if (typeof parsed.private_key !== "string" || !parsed.private_key) {
     return {
       ok: false,
       code: "missing_private_key",
       message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'private_key' field.",
     };
   }
-  if (typeof parsed.project_id!=="string" || !parsed.project_id) {
+  if (typeof parsed.project_id !== "string" || !parsed.project_id) {
     return {
       ok: false,
       code: "missing_project_id",
       message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'project_id' field.",
     };
   }
-  if(parsed.token_uri!==undefined&&parsed.token_uri!==GOOGLE_TOKEN_URI&&parsed.token_uri!=="https://accounts.google.com/o/oauth2/token"){
-    return {ok:false,code:"invalid_token_uri",message:"Firebase OAuth token endpoint must be an approved Google HTTPS endpoint."};
+  if (
+    parsed.token_uri !== undefined &&
+    parsed.token_uri !== GOOGLE_TOKEN_URI &&
+    parsed.token_uri !== "https://accounts.google.com/o/oauth2/token"
+  ) {
+    return {
+      ok: false,
+      code: "invalid_token_uri",
+      message: "Firebase OAuth token endpoint must be an approved Google HTTPS endpoint.",
+    };
   }
   // Normalize literal "\n" escape sequences that often appear when the JSON
   // is pasted into a secrets UI that double-escapes newlines.
@@ -100,7 +114,12 @@ export function validateServiceAccount(): ServiceAccountValidation {
         "It must start with '-----BEGIN PRIVATE KEY-----' and end with '-----END PRIVATE KEY-----'.",
     };
   }
-  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(parsed.project_id)) return {ok:false,code:"missing_project_id",message:"Firebase project ID must use the Google Cloud project ID format."};
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(parsed.project_id))
+    return {
+      ok: false,
+      code: "missing_project_id",
+      message: "Firebase project ID must use the Google Cloud project ID format.",
+    };
   return { ok: true, sa: parsed };
 }
 
@@ -129,19 +148,34 @@ function base64url(input: Buffer | string): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function mintAccessToken(sa:ServiceAccount|null=getServiceAccount()):Promise<string|null>{
-  if(!sa)return null;
-  const {createHash}=await import("node:crypto");
-  const identity=createHash("sha256").update(JSON.stringify([sa.client_email,sa.project_id,sa.private_key,sa.token_uri??GOOGLE_TOKEN_URI])).digest("hex");
-  if(cachedAccessToken?.identity===identity&&cachedAccessToken.expiresAt-60000>Date.now())return cachedAccessToken.token;
-  const existing=pendingAccessTokens.get(identity);
-  if(existing)return existing;
-  const promise=exchangeAccessToken(sa,identity);
-  pendingAccessTokens.set(identity,promise);
-  try{return await promise;}
-  finally{if(pendingAccessTokens.get(identity)===promise)pendingAccessTokens.delete(identity);}
+async function mintAccessToken(
+  sa: ServiceAccount | null = getServiceAccount(),
+): Promise<string | null> {
+  if (!sa) return null;
+  const { createHash } = await import("node:crypto");
+  const identity = createHash("sha256")
+    .update(
+      JSON.stringify([
+        sa.client_email,
+        sa.project_id,
+        sa.private_key,
+        sa.token_uri ?? GOOGLE_TOKEN_URI,
+      ]),
+    )
+    .digest("hex");
+  if (cachedAccessToken?.identity === identity && cachedAccessToken.expiresAt - 60000 > Date.now())
+    return cachedAccessToken.token;
+  const existing = pendingAccessTokens.get(identity);
+  if (existing) return existing;
+  const promise = exchangeAccessToken(sa, identity);
+  pendingAccessTokens.set(identity, promise);
+  try {
+    return await promise;
+  } finally {
+    if (pendingAccessTokens.get(identity) === promise) pendingAccessTokens.delete(identity);
+  }
 }
-async function exchangeAccessToken(sa:ServiceAccount,identity:string):Promise<string|null>{
+async function exchangeAccessToken(sa: ServiceAccount, identity: string): Promise<string | null> {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const payload = base64url(
@@ -172,7 +206,7 @@ async function exchangeAccessToken(sa:ServiceAccount,identity:string):Promise<st
   const res = await fetch(sa.token_uri || GOOGLE_TOKEN_URI, {
     signal: AbortSignal.timeout(15000),
     method: "POST",
-    redirect:"error",
+    redirect: "error",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -184,7 +218,16 @@ async function exchangeAccessToken(sa:ServiceAccount,identity:string):Promise<st
     return null;
   }
   const data = (await res.json()) as { access_token: string; expires_in: number };
-  if(!data||typeof data.access_token!=="string"||!data.access_token.trim()||/[\r\n]/.test(data.access_token)||!Number.isFinite(data.expires_in)||data.expires_in<=0||data.expires_in>86400)return null;
+  if (
+    !data ||
+    typeof data.access_token !== "string" ||
+    !data.access_token.trim() ||
+    /[\r\n]/.test(data.access_token) ||
+    !Number.isFinite(data.expires_in) ||
+    data.expires_in <= 0 ||
+    data.expires_in > 86400
+  )
+    return null;
   cachedAccessToken = {
     identity,
     token: data.access_token,
@@ -205,6 +248,9 @@ export type FcmSendInput = {
   campaignId?: string | null;
   /** Per-user notification_history row id, surfaced back to /push-track. */
   notificationId?: string | null;
+  /** V2 token minted only after a durable, bound delivery claim. */
+  trackingCapability?: string;
+  platform?: string;
   category?: string | null;
   /** Time-to-live in seconds (defaults to 86400 = 24h). Ensures delivery when device wakes up. */
   ttlSeconds?: number;
@@ -237,7 +283,7 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
   if (input.campaignId) data.campaignId = input.campaignId;
   if (input.notificationId) {
     data.notificationId = input.notificationId;
-    const tt = signPushTrackToken(input.notificationId);
+    const tt = input.trackingCapability ?? signPushTrackToken(input.notificationId);
     if (tt) data.trackToken = tt;
   }
   if (input.iconUrl) data.icon = input.iconUrl;
@@ -251,6 +297,17 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
   if (input.yesUrl) data.yesUrl = input.yesUrl;
   if (input.releaseUrl) data.releaseUrl = input.releaseUrl;
 
+  // Data-only web pushes are displayed once by our service worker. Native
+  // alert payloads remain available to the OS when JavaScript is not running.
+  const manualWebDisplay = ["web", "desktop", "android-pwa", "ios-pwa"].includes(
+    input.platform ?? "",
+  );
+  if (manualWebDisplay) {
+    data.title = input.title;
+    data.body = input.body;
+    if (input.imageUrl) data.image = input.imageUrl;
+  }
+
   const target: Record<string, string> = input.topic
     ? { topic: input.topic }
     : { token: input.token! };
@@ -259,22 +316,30 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
 
   const message: Record<string, unknown> = {
     ...target,
-    notification: {
-      title: input.title,
-      body: input.body,
-      ...(input.imageUrl ? { image: input.imageUrl } : {}),
-    },
+    ...(!manualWebDisplay
+      ? {
+          notification: {
+            title: input.title,
+            body: input.body,
+            ...(input.imageUrl ? { image: input.imageUrl } : {}),
+          },
+        }
+      : {}),
     data,
     webpush: {
       headers: {
         Urgency: "high",
         TTL: String(ttl),
       },
-      fcm_options: input.url ? { link: input.url } : undefined,
-      notification: {
-        icon: input.iconUrl || "/icon-192.png",
-        badge: "/icon-192.png",
-      },
+      fcm_options: !manualWebDisplay && input.url ? { link: input.url } : undefined,
+      ...(!manualWebDisplay
+        ? {
+            notification: {
+              icon: input.iconUrl || "/icon-192.png",
+              badge: "/icon-192.png",
+            },
+          }
+        : {}),
     },
     // Spec 017 FR-017-40: native apps (Capacitor) show these on the LOCK
     // SCREEN with the app closed. Android: high priority + the app's
@@ -307,35 +372,63 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
 }
 
 export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult> {
-  const validation=validateServiceAccount();
-  if(!validation.ok){
-    console.error("[fcm.server]",validation.code,validation.message);
-    return {ok:false,status:0,error:validation.message,outcome:"not_attempted"};
+  const validation = validateServiceAccount();
+  if (!validation.ok) {
+    console.error("[fcm.server]", validation.code, validation.message);
+    return { ok: false, status: 0, error: validation.message, outcome: "not_attempted" };
   }
-  const tokenValid=typeof input.token==="string"&&input.token.length<=4096&&/^\S+$/.test(input.token);
-  const topicValid=typeof input.topic==="string"&&input.topic.length<=900&&/^[a-zA-Z0-9_.~%-]+$/.test(input.topic);
-  if(!((tokenValid&&input.topic==null)||(topicValid&&input.token==null)))
-    return {ok:false,status:0,error:"invalid_fcm_target",outcome:"not_attempted"};
-  const sa=validation.sa;
-  let accessToken:string|null;
-  try{accessToken=await mintAccessToken(sa);}
-  catch{return {ok:false,status:0,error:"oauth_failed",outcome:"not_attempted"};}
-  if(!accessToken)return {ok:false,status:0,error:"oauth_failed",outcome:"not_attempted"};
-  const {message}=buildFcmPayload(input);
-  let res:Response;
-  try{
-    res=await fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(sa.project_id)+"/messages:send",{
-      signal:AbortSignal.timeout(15000),redirect:"error",method:"POST",
-      headers:{Authorization:"Bearer "+accessToken,"content-type":"application/json"},
-      body:JSON.stringify({message}),
-    });
-  }catch{
-    return {ok:false,status:0,error:"provider_outcome_unknown",outcome:"unknown"};
+  const tokenValid =
+    typeof input.token === "string" && input.token.length <= 4096 && /^\S+$/.test(input.token);
+  const topicValid =
+    typeof input.topic === "string" &&
+    input.topic.length <= 900 &&
+    /^[a-zA-Z0-9_.~%-]+$/.test(input.topic);
+  if (!((tokenValid && input.topic == null) || (topicValid && input.token == null)))
+    return { ok: false, status: 0, error: "invalid_fcm_target", outcome: "not_attempted" };
+  // Provider topic subscriptions can outlive account ownership. All topic
+  // campaigns must expand their owned registration snapshot before transport.
+  if (input.topic)
+    return {
+      ok: false,
+      status: 0,
+      error: "topic_requires_owned_snapshot",
+      outcome: "not_attempted",
+    };
+  const sa = validation.sa;
+  let accessToken: string | null;
+  try {
+    accessToken = await mintAccessToken(sa);
+  } catch {
+    return { ok: false, status: 0, error: "oauth_failed", outcome: "not_attempted" };
   }
-  if(res.status===401&&cachedAccessToken?.token===accessToken)cachedAccessToken=null;
-  let data:unknown=null;
-  try{data=await res.json();}catch{/* A 2xx without a usable receipt is unknown. */}
-  return classifyFcmResponse(res.status,data,sa.project_id,input.token?"token":"topic");
+  if (!accessToken)
+    return { ok: false, status: 0, error: "oauth_failed", outcome: "not_attempted" };
+  const { message } = buildFcmPayload(input);
+  let res: Response;
+  try {
+    res = await fetch(
+      "https://fcm.googleapis.com/v1/projects/" +
+        encodeURIComponent(sa.project_id) +
+        "/messages:send",
+      {
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+        method: "POST",
+        headers: { Authorization: "Bearer " + accessToken, "content-type": "application/json" },
+        body: JSON.stringify({ message }),
+      },
+    );
+  } catch {
+    return { ok: false, status: 0, error: "provider_outcome_unknown", outcome: "unknown" };
+  }
+  if (res.status === 401 && cachedAccessToken?.token === accessToken) cachedAccessToken = null;
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* A 2xx without a usable receipt is unknown. */
+  }
+  return classifyFcmResponse(res.status, data, sa.project_id, input.token ? "token" : "topic");
 }
 /**
  * Subscribe / unsubscribe a device token to/from a topic via Firebase

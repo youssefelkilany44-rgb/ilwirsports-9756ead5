@@ -23,7 +23,7 @@ function sha256(msg: Uint8Array): Uint8Array {
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
   const bitLen = msg.length * 8;
-  const padded = new Uint8Array((((msg.length + 9 + 63) >> 6) << 6));
+  const padded = new Uint8Array(((msg.length + 9 + 63) >> 6) << 6);
   padded.set(msg);
   padded[msg.length] = 0x80;
   const dv = new DataView(padded.buffer);
@@ -113,4 +113,81 @@ export function verifyPushTrackToken(notificationId: string, token?: string | nu
   let diff = 0;
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ token.charCodeAt(i);
   return diff === 0;
+}
+
+/** Expiring capability for an immutable delivery attempt. */
+export type PushTrackClaims = {
+  v: 2;
+  deliveryId: string;
+  notificationId: string;
+  campaignId: string;
+  recipientId: string;
+  registrationId: string;
+  registrationVersion: string;
+  exp: number;
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CLAIM_KEYS = [
+  "deliveryId",
+  "notificationId",
+  "campaignId",
+  "recipientId",
+  "registrationId",
+  "registrationVersion",
+] as const;
+function validClaims(value: unknown, now: number): value is PushTrackClaims {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    row.v === 2 &&
+    CLAIM_KEYS.every((k) => typeof row[k] === "string" && UUID.test(row[k] as string)) &&
+    Number.isSafeInteger(row.exp) &&
+    (row.exp as number) > now &&
+    (row.exp as number) <= now + 8 * 86400
+  );
+}
+function signedV2(payload: string): string | null {
+  const secret = process.env.PUSH_TRACK_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) return null;
+  const enc = new TextEncoder();
+  return base64url(hmacSha256(enc.encode(`push-track:v2:${secret}`), enc.encode(payload)));
+}
+export function signPushTrackCapability(
+  claims: PushTrackClaims,
+  now = Math.floor(Date.now() / 1000),
+): string | null {
+  if (!validClaims(claims, now)) return null;
+  const payload = base64url(new TextEncoder().encode(JSON.stringify(claims)));
+  const signature = signedV2(payload);
+  return signature ? `v2.${payload}.${signature}` : null;
+}
+export function verifyPushTrackCapability(
+  token: unknown,
+  now = Math.floor(Date.now() / 1000),
+): PushTrackClaims | null {
+  if (typeof token !== "string" || token.length > 2048) return null;
+  const parts = token.split(".");
+  if (
+    parts.length !== 3 ||
+    parts[0] !== "v2" ||
+    !/^[A-Za-z0-9_-]+$/.test(parts[1]) ||
+    !/^[A-Za-z0-9_-]{43}$/.test(parts[2])
+  )
+    return null;
+  const expected = signedV2(parts[1]);
+  if (!expected || expected.length !== parts[2].length) return null;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i++)
+    mismatch |= expected.charCodeAt(i) ^ parts[2].charCodeAt(i);
+  if (mismatch) return null;
+  try {
+    const encoded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(encoded + "=".repeat((4 - (encoded.length % 4)) % 4)), (c) =>
+      c.charCodeAt(0),
+    );
+    const claims: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return validClaims(claims, now) ? claims : null;
+  } catch {
+    return null;
+  }
 }
