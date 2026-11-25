@@ -38,7 +38,7 @@ export const pushApprovalSnapshot = z.object({
 });
 export const pushApprovalReceipt = z.object({
   campaign_id: z.string().uuid(),
-  campaign_status: z.enum(["draft", "queued", "scheduled", "sending", "sent", "completed", "done", "cancelled", "failed"]),
+  campaign_status: z.enum(["queued", "scheduled", "sending", "sent", "completed", "done", "cancelled", "failed"]),
   approved_recipients: z.number().int().min(1).max(5000),
   scheduled_at: z.string().datetime({ offset: true }).nullable(),
   approval_fingerprint: z.string().regex(/^[a-f0-9]{64}$/),

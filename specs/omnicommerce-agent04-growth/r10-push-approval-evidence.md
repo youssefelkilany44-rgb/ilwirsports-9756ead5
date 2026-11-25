@@ -58,3 +58,7 @@ scripts/test-omnicommerce-push-approval-native-pg.sh creates only a disposable d
 ## Remaining
 
 No production sends, flags, migrations or provider calls. No native fixture PASS claimed yet. Full compile/protected guard, canonical-selector integration, production migration allocation, deployment and provider/device acceptance remain Agent05 gates. This does not implement the still-pending durable free-product follow-up worker described in r10-engagement-actions-evidence.md.
+
+## Replay clarification follow-up
+
+Existing-receipt reconciliation now refuses a changed requested schedule and rejects an impossible draft-status approval receipt. Two focused regressions were added; their exact post-commit rerun is pending the shared validation slot, while the preceding 20 approval tests passed. No SQL bytes or activation were changed by this follow-up.

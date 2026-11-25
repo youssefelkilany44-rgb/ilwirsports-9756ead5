@@ -82,6 +82,19 @@ describe("signed push campaign approval", () => {
     expect(await runPushCampaignApproval(actor,{id,confirm_token:result.confirm_token})).toMatchObject({state:"confirmed",replayed:true});
     expect(commits()).toHaveLength(1);
   });
+  it("rejects a changed requested schedule even when the nonce already committed", async () => {
+    const result=await preview();
+    await runPushCampaignApproval(actor,{id,confirm_token:result.confirm_token});
+    await expect(runPushCampaignApproval(actor,{id,scheduled_at:"2026-11-25T02:00:00Z",confirm_token:result.confirm_token})).rejects.toThrow("confirm_token_stale");
+    expect(commits()).toHaveLength(1);
+  });
+  it("refuses an impossible draft-status approval receipt", async () => {
+    const result=await preview();
+    await runPushCampaignApproval(actor,{id,confirm_token:result.confirm_token});
+    state.recorded.campaign_status="draft";
+    await expect(runPushCampaignApproval(actor,{id,confirm_token:result.confirm_token})).rejects.toThrow("push_approval_receipt_unavailable");
+    expect(commits()).toHaveLength(1);
+  });
   it("expired token without a committed receipt cannot create approval", async () => {
     const result=await preview();vi.advanceTimersByTime(16*60*1000);
     await expect(runPushCampaignApproval(actor,{id,confirm_token:result.confirm_token})).rejects.toThrow("confirm_token_expired");

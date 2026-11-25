@@ -39,7 +39,11 @@ export async function runPushCampaignApproval(actorId: string, raw: PushApproval
     const envelope = verifyConfirmTokenEnvelope({ actorId, tool: TOOL, target, token: input.confirm_token });
     if (!envelope.ok) throw new Error(envelope.code);
     const recorded = await call("omni_get_push_campaign_approval", { p_actor: actorId, p_campaign_id: input.id, p_nonce: envelope.nonce });
-    if (recorded !== null) return receipt(recorded, input.id, envelope.fingerprint);
+    if (recorded !== null) {
+      const saved = receipt(recorded, input.id, envelope.fingerprint);
+      if (!sameApprovalSchedule(saved.scheduled_at, input.scheduled_at ?? null)) throw new Error("confirm_token_stale");
+      return saved;
+    }
     if (envelope.expired) throw new Error("confirm_token_expired");
   }
 
