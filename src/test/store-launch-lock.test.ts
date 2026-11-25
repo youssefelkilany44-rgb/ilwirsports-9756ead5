@@ -32,7 +32,14 @@ describe("ILWIR catalog visibility lock", () => {
     // The old hardcoded slug launch-lock must be gone.
     expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');
     expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');
-    expect(source).toContain("related: []");
+    // Recommendations are now permitted, through the same public eligibility boundary.
+    const related = read("src/lib/store/related-products.server.ts");
+    expect(source).toContain("readRelatedProducts(publicClient, product)");
+    expect(related).toContain("PUBLIC_PRODUCTS_VIEW");
+    expect(related).toContain("readPublicProductRows");
+    expect(related).toContain("hydratePublicProductChildren");
+    expect(related).toMatch(/\.neq\("id",\s*source.id\)/);
+    expect(related).toContain("chosen.size === 4");
   });
 
   it("does not let frozen homepage content or reward products leak into launch", () => {

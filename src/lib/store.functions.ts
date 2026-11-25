@@ -123,9 +123,11 @@ export const getProduct = createServerFn({ method: "GET" })
       reviews = [];
     }
 
-    // Related is intentionally empty at launch (one-product catalog; enforced by
-    // the return below). The old related query was dead code — result was always
-    // discarded — so it is removed to eliminate a needless failure point.
+    // Optional recommendations share public catalogue eligibility and the same
+    // media-slot hydration as other public cards. A failure never blocks this PDP.
+    const related = await import("@/lib/store/related-products.server")
+      .then(({ readRelatedProducts }) => readRelatedProducts(publicClient, product))
+      .catch(() => []);
 
     // Compute honest badges from real data. Falls back to a plain stock sum if
     // the badge pipeline is unavailable, so the product still renders.
@@ -159,7 +161,7 @@ export const getProduct = createServerFn({ method: "GET" })
     return {
       product: { ...(product as any), total_stock, badges },
       reviews: reviews ?? [],
-      related: [],
+      related,
     };
   });
 

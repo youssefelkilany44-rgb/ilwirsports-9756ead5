@@ -11,8 +11,16 @@ const mocks = vi.hoisted(() => ({
   user: null as { id: string } | null,
   confirmed: true,
   loading: false,
-  search: { variant: "11111111-1111-4111-8111-111111111111", qty: 2, slug: "alpha-jersey", draft: "22222222-2222-4222-8222-222222222222" },
-  navigate: vi.fn(), quote: vi.fn(), create: vi.fn(),
+  search: {
+    variant: "11111111-1111-4111-8111-111111111111" as string | undefined,
+    qty: 2,
+    slug: "alpha-jersey",
+    draft: "22222222-2222-4222-8222-222222222222",
+  },
+  navigate: vi.fn(),
+  quote: vi.fn(),
+  create: vi.fn(),
+  artwork: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user, authConfirmed: mocks.confirmed, loading: mocks.loading }) }));
 vi.mock("@tanstack/react-router", () => ({
@@ -22,6 +30,10 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/ucp/guest-cart.functions", () => ({ readUcpGuestCart: vi.fn() }));
 vi.mock("@/lib/orders.functions", () => ({ STORE_CURRENCY: "MYR" }));
 vi.mock("@/lib/store.functions", () => ({ getProduct: vi.fn(async () => ({ product: { title: "Alpha Jersey" } })) }));
+vi.mock("@/lib/store/guest-cart-artwork.functions", () => ({ getGuestCartArtwork: mocks.artwork }));
+vi.mock("@/lib/store-offers.functions", () => ({
+  getStoreOffersPublic: vi.fn(async () => ({ gwp: null })),
+}));
 vi.mock("@/lib/guest-checkout.functions", () => ({ createGuestOrder: mocks.create, startHitpayGuestCheckout: vi.fn(), validateGuestRewardCode: vi.fn() }));
 vi.mock("@/hooks/useCommerceQuote", () => ({ useCommerceQuote: (...args: unknown[]) => mocks.quote(...args) }));
 vi.mock("@/components/navigation/BackButton", () => ({ BackButton: () => null }));
@@ -39,11 +51,14 @@ function page(client: QueryClient) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.removeItem("ilwir_guest_cart");
+  mocks.search.variant = "11111111-1111-4111-8111-111111111111";
   mocks.user = null;
   mocks.confirmed = true;
   mocks.loading = false;
   mocks.search.slug = "alpha-jersey";
   vi.clearAllMocks();
+  mocks.artwork.mockResolvedValue([]);
   mocks.quote.mockReturnValue({ data: null, isFetching: false, isError: false });
   reconcilePersonalizationActor(null, undefined);
   saveGuestPersonalizationDraft({ variant_id: mocks.search.variant, slug: "alpha-jersey", quantity: 2,
@@ -121,5 +136,81 @@ describe("guest checkout private draft recovery", () => {
     render(page(new QueryClient()));
     expect(screen.queryByRole("region", { name: "Your kit" })).toBeNull();
     expect(screen.getByRole("button", { name: "Continue to secure payment" })).toBeDisabled();
+  });
+});
+
+describe("guest checkout public artwork", () => {
+  const firstVariant = "11111111-1111-4111-8111-111111111111";
+  const secondVariant = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const artwork = {
+    variantId: firstVariant,
+    productId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    slug: "alpha-jersey",
+    title: "Verified shirt",
+    variantLabel: "M · Emerald",
+    image: "/store/cart.jpg",
+    fallbackImage: null,
+  };
+
+  it("renders verified single-item art and sends only identity while preserving quote input", async () => {
+    mocks.artwork.mockResolvedValue([artwork]);
+    const client = new QueryClient();
+    const view = render(page(client));
+    await screen.findByText("M · Emerald");
+    const selected = screen.getByRole("region", { name: "Selected item" });
+    expect(selected).toHaveTextContent("Verified shirt");
+    expect(selected).toHaveTextContent("Quantity 2");
+    expect(selected.querySelector("img")?.getAttribute("src")).toBe("/store/cart.jpg");
+    expect(mocks.artwork).toHaveBeenCalledWith({ data: { variantIds: [firstVariant] } });
+    expect(mocks.quote.mock.calls.at(-1)?.[0].items).toEqual([
+      expect.objectContaining({
+        variant_id: firstVariant,
+        quantity: 2,
+        customization: expect.objectContaining({
+          values: expect.objectContaining({ player_number: "07" }),
+        }),
+      }),
+    ]);
+    view.unmount();
+    client.clear();
+  });
+
+  it("binds multi-cart artwork to each actual variant and keeps quantity controls authoritative", async () => {
+    mocks.search.variant = undefined;
+    mocks.search.slug = "";
+    window.localStorage.setItem(
+      "ilwir_guest_cart",
+      JSON.stringify([
+        { variant_id: firstVariant, quantity: 2, title: "Untrusted title" },
+        { variant_id: secondVariant, quantity: 1, title: "Untrusted second title" },
+      ]),
+    );
+    mocks.artwork.mockResolvedValue([
+      artwork,
+      {
+        ...artwork,
+        variantId: secondVariant,
+        title: "Verified shorts",
+        variantLabel: "L",
+        image: "/store/shorts.jpg",
+      },
+    ]);
+    const client = new QueryClient();
+    const view = render(page(client));
+    await screen.findByText("Verified shorts");
+    expect(screen.queryByText(/Untrusted/)).toBeNull();
+    expect(screen.queryByText(firstVariant.slice(0, 8))).toBeNull();
+    expect(mocks.artwork).toHaveBeenCalledWith({
+      data: { variantIds: [firstVariant, secondVariant] },
+    });
+    expect(view.container.querySelectorAll("img")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Increase Verified shirt quantity" }));
+    expect(mocks.quote.mock.calls.at(-1)?.[0].items).toEqual([
+      { variant_id: firstVariant, quantity: 3 },
+      { variant_id: secondVariant, quantity: 1 },
+    ]);
+    expect(mocks.create).not.toHaveBeenCalled();
+    view.unmount();
+    client.clear();
   });
 });

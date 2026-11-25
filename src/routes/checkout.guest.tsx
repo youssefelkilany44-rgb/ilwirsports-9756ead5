@@ -16,6 +16,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { Lock, Package, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
+import { getGuestCartArtwork } from "@/lib/store/guest-cart-artwork.functions";
+import { guestCartArtworkIds } from "@/lib/store/guest-cart-artwork";
+import { GuestCartArtwork } from "@/components/store/GuestCartArtwork";
 import { readUcpGuestCart } from "@/lib/ucp/guest-cart.functions";
 import {
   createGuestOrder,
@@ -285,6 +288,28 @@ function GuestCheckoutPage() {
     staleTime: 60_000,
   });
 
+  // Decorative, public-only lookup by actual variant identity. Never send the
+  // guest/cart token, customisation, quantity or money to the artwork endpoint.
+  const artworkIds = useMemo(() => guestCartArtworkIds(cart), [cart]);
+  const fetchArtwork = useServerFn(getGuestCartArtwork);
+  const artworkQ = useQuery({
+    queryKey: ["guest-cart-public-artwork", artworkIds],
+    enabled: artworkIds.length > 0,
+    queryFn: () => fetchArtwork({ data: { variantIds: artworkIds } }),
+    staleTime: 0,
+    gcTime: 60_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const artworkByVariant = useMemo(
+    () =>
+      new Map(
+        (artworkQ.isError ? [] : (artworkQ.data ?? [])).map((item) => [item.variantId, item]),
+      ),
+    [artworkQ.data, artworkQ.isError],
+  );
+
   const items = useMemo(
     () =>
       cart.map((l) => ({
@@ -455,11 +480,16 @@ function GuestCheckoutPage() {
     );
   }
 
-  const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
   const isMulti = cart.length > 1;
   const guestKit = cart.length === 1 ? cart[0].customization : null;
   const guestVariant = (productQ.data as any)?.product?.product_variants
     ?.find((item: any) => item.id === cart[0]?.variant_id);
+  const singleArtwork = artworkByVariant.get(cart[0]?.variant_id.toLowerCase());
+  // The optional URL slug cannot label a different selected variant.
+  const productTitle =
+    singleArtwork?.title ??
+    (guestVariant ? (productQ.data as any)?.product?.title : null) ??
+    "ILWIR item";
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
@@ -476,6 +506,22 @@ function GuestCheckoutPage() {
         Your ILWIR player account is set up for you the moment you order — no password to
         remember. Wear the code. Just represent.
       </p>
+
+      {!isMulti && (
+        <section
+          aria-label="Selected item"
+          className="mt-5 flex items-center gap-3 border-y border-white/10 py-4"
+        >
+          <GuestCartArtwork artwork={singleArtwork} />
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-sm font-semibold text-pearl">{productTitle}</p>
+            {singleArtwork?.variantLabel && (
+              <p className="mt-1 text-xs text-pearl/70">{singleArtwork.variantLabel}</p>
+            )}
+            <p className="mt-1 text-xs text-pearl/70">Quantity {cart[0].quantity}</p>
+          </div>
+        </section>
+      )}
 
       {missingKit && (
         <div role="alert" className="mt-5 border-l-2 border-amber-300 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
@@ -514,45 +560,53 @@ function GuestCheckoutPage() {
 
       {isMulti && (
         <ul className="mt-4 divide-y divide-white/5 rounded-2xl border border-white/10 bg-black/30">
-          {cart.map((l, index) => (
-            <li
-              key={`${l.variant_id}:${index}`}
-              className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90"
-            >
-              <div className="min-w-0 flex-1 truncate">
-                {l.title ?? "Item"}
-                {l.variant_label ? ` · ${l.variant_label}` : ""}
-                <span className="ml-2 text-[11px] text-pearl">{l.variant_id.slice(0, 8)}</span>
-                {l.customization && (
-                  <span className="block text-[11px] text-amber-200">
-                    {kitSummary(l.customization.values)}
-                    {l.quantity > 1 && isPersonalizedKit(l.customization.values) ? " · same print on each" : ""}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => updateQty(index, -1)}
-                  disabled={!!orderAttempt}
-                  aria-label={`Decrease ${l.title ?? "item"} quantity`}
-                  className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
-                >
-                  −
-                </button>
-                <span className="w-8 text-center font-mono">{l.quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => updateQty(index, +1)}
-                  disabled={!!orderAttempt}
-                  aria-label={`Increase ${l.title ?? "item"} quantity`}
-                  className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
-                >
-                  +
-                </button>
-              </div>
-            </li>
-          ))}
+          {cart.map((l, index) => {
+            const artwork = artworkByVariant.get(l.variant_id.toLowerCase());
+            const title = artwork?.title ?? "ILWIR item";
+            return (
+              <li
+                key={`${l.variant_id}:${index}`}
+                className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-pearl/90"
+              >
+                <GuestCartArtwork artwork={artwork} />
+                <div className="min-w-0 flex-1 break-words">
+                  <span className="font-semibold">{title}</span>
+                  {artwork?.variantLabel && (
+                    <span className="mt-1 block text-xs text-pearl/70">{artwork.variantLabel}</span>
+                  )}
+                  {l.customization && (
+                    <span className="block text-[11px] text-amber-200">
+                      {kitSummary(l.customization.values)}
+                      {l.quantity > 1 && isPersonalizedKit(l.customization.values)
+                        ? " · same print on each"
+                        : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateQty(index, -1)}
+                    disabled={!!orderAttempt}
+                    aria-label={`Decrease ${title} quantity`}
+                    className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                  >
+                    −
+                  </button>
+                  <span className="w-8 text-center font-mono">{l.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => updateQty(index, +1)}
+                    disabled={!!orderAttempt}
+                    aria-label={`Increase ${title} quantity`}
+                    className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                  >
+                    +
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
