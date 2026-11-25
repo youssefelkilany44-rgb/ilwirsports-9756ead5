@@ -45,28 +45,34 @@ export async function requireStaff(
     };
   }
 
-  const sb = supabaseForUser(ctx);
-  const userId = ctx.getUserId() as string;
-
-  for (const r of roles) {
-    const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: r });
-    if (error) {
-      return {
-        ok: false,
-        code: "role_check_failed",
-        error: `Could not verify staff role '${r}'.`,
-      };
-    }
-    if (data === true) {
-      return { ok: true, userId, role: r };
-    }
+  const userId = ctx.getUserId();
+  if (typeof userId !== "string" || !userId.trim() || !ctx.getToken()) {
+    return {
+      ok: false,
+      code: "unauthenticated",
+      error: "Not authenticated: verified user and token required.",
+    };
   }
-
-  return {
+  const unavailable = {
     ok: false,
-    code: "forbidden",
-    error: "Staff access required — this tool is restricted to authorized staff roles.",
-  };
+    code: "role_check_failed",
+    error: "Could not verify staff role.",
+  } as const;
+  try {
+    const sb = supabaseForUser(ctx);
+    for (const r of roles) {
+      const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: r });
+      if (error || typeof data !== "boolean") return unavailable;
+      if (data === true) return { ok: true, userId, role: r };
+    }
+    return {
+      ok: false,
+      code: "forbidden",
+      error: "Staff access required: restricted to authorized staff roles.",
+    };
+  } catch {
+    return unavailable;
+  }
 }
 
 export function guardStaffError(g: StaffGuard) {
