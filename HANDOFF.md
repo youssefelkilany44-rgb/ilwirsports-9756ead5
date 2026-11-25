@@ -8556,3 +8556,11 @@ The actual full protected guard on c90120d10 FAILED TypeScript at00:53:46Z; all 
 Merged exact promoted main 8a8fa85455ddde34de979613b6e9658dd9765f4d (Release E including D). Resolved the overlapping homepage work in favor of its reviewed authored hero, public reference hydration, canonical UUID, failure/retry and serialized DTO behavior. The store route combines the shared fetchLiveStorefrontHome read with Agent03's independently bounded released-navigation load and retains the publicCatalog/navigation loader contract and header/footer consumers. Existing authored source, account fences, private order notes, root author/vitals packages and both parent handoff histories are preserved.
 
 Merge-specific focused checks, exact final source review, root full protected guard and normal feature push remain pending. Upstream main promotion is source evidence only; this lane has not claimed a new deployment or authenticated production acceptance.
+
+## Agent03 R11 localized bottom navigation accessibility — 25 November 2026 MYT
+
+The primary link accessible name now follows the translated visible label and includes either the localized unavailable status or the full cart/unread count. All seven destinations, existing click behavior, hydration, PDP suppression and touch targets remain. More-dialog cleanup captures its trigger when opened so focus restoration does not read a later ref.
+
+Actual validation: R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json, nav job, 16/16 tests, zero pending/failures/unhandled errors, two files linted with zero warnings; lease released at 15:17:48 MYT. Earlier run01 established RED 14 failures/2 passes and GREEN 16/16 before lint blocked on formatting; run02 stopped on the inherited cleanup-ref warning, run03 refused a foreign lease without changes. Failed receipts are preserved. The final source and test hashes are in the successful receipt.
+
+Independent source review of the correction was completed before execution; final pinned-commit review is recorded separately on the shared bus. This does not establish screen-reader/browser acceptance, whole-app R10-UI completion, full TypeScript, protected guard, remote push or deployment. Those remain separate gates.
