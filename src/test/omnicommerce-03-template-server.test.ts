@@ -8,6 +8,7 @@ import {
 import { newNode, type VisualDocument } from "@/lib/store/visual-page";
 import {
   readReleasedEntityTemplate,
+  readReleasedProductTemplate,
   previewEntityTemplate,
   validateTemplatePins,
 } from "@/lib/store/visual-template.server";
@@ -294,3 +295,30 @@ describe("published template authority", () => {
 function pinTarget() {
   return { kind: "product" as const, slug: "real-product" };
 }
+
+describe("product route template kind resolution", () => {
+  it("uses the current public physical identity and immutable pin", async () => {
+    expect(await readReleasedProductTemplate("real-product")).toMatchObject({
+      entity: { kind: "product", slug: "real-product" },
+      templateRevision: 2,
+      revision: 5,
+    });
+  });
+  it("uses the digital assignment instead of a physical layout for a public download", async () => {
+    state.products[0].product_kind = "digital_download";
+    state.registry = assignEntityTemplate(defaultTemplateAssignments(), {
+      ...pin,
+      kind: "digital_product",
+    });
+    expect(await readReleasedProductTemplate("real-product")).toMatchObject({
+      entity: { kind: "digital_product", slug: "real-product" },
+      templateRevision: 2,
+    });
+  });
+  it("returns native fallback without reading private layout data for a nonpublic product", async () => {
+    state.products = [];
+    expect(await readReleasedProductTemplate("real-product")).toBeNull();
+    expect(state.rpc).not.toHaveBeenCalled();
+    expect(state.templateReads).toHaveLength(0);
+  });
+});

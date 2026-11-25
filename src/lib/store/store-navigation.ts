@@ -1,3 +1,4 @@
+import { isVisualConfigurationSlug } from "./visual-template-input";
 import {
   childrenOf,
   defaultDocument,
@@ -20,11 +21,7 @@ export function navigationTarget(href: string) {
   if (!pageHref.safeParse(href).success) return null;
   if (safeStatic.has(href)) return { kind: "static" as const, slug: href };
   const m = href.match(/^\/(product|collections|pages|blog)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
-  if (
-    !m ||
-    /^qa(-|$)/.test(m[2]) ||
-    (m[1] === "pages" && [STORE_NAVIGATION_SLUG, "ilwir-template-assignments"].includes(m[2]))
-  )
+  if (!m || /^qa(-|$)/.test(m[2]) || (m[1] === "pages" && isVisualConfigurationSlug(m[2])))
     return null;
   return { kind: m[1] as "product" | "collections" | "pages" | "blog", slug: m[2] };
 }

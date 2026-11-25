@@ -1,9 +1,12 @@
+import { EntityTemplateLayout } from "@/components/store/EntityTemplateLayout";
+import { loadEntityTemplate } from "@/lib/store/visual-template.loader";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
 import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/terms")({
+  loader: () => loadEntityTemplate({ kind: "public_page", slug: "terms" }),
   head: () => ({
     meta: [
       { title: "Terms of Service — ILWIR SPORTS" },
@@ -16,7 +19,7 @@ export const Route = createFileRoute("/terms")({
     ],
     links: [{ rel: "canonical", href: shareUrl.terms() }],
   }),
-  component: TermsPage,
+  component: TermsTemplatePage,
 });
 
 function TermsPage() {
@@ -171,5 +174,14 @@ function TermsPage() {
       }
       sections={sections}
     />
+  );
+}
+
+function TermsTemplatePage() {
+  const template = Route.useLoaderData();
+  return (
+    <EntityTemplateLayout entity={{ kind: "public_page", slug: "terms" }} template={template}>
+      <TermsPage />
+    </EntityTemplateLayout>
   );
 }

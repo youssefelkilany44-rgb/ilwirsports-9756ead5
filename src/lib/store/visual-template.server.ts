@@ -235,3 +235,21 @@ export async function validateTemplatePins(
     }
   }
 }
+
+export async function readReleasedProductTemplate(slug: string) {
+  try {
+    const rows = await readPublicProductRows<{ slug: string; product_kind: string }>((cols) =>
+      getPublicStoreClient().from(PUBLIC_PRODUCTS_VIEW).select(cols).eq("slug", slug).limit(1),
+    );
+    const row = rows.find((item) => item.slug === slug);
+    if (!row) return null;
+    const entity: TemplateEntity = {
+      kind: row.product_kind === "digital_download" ? "digital_product" : "product",
+      slug,
+    };
+    const result = await readReleasedEntityTemplate(entity);
+    return result ? { ...result, entity } : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,3 +1,5 @@
+import { EntityTemplateLayout } from "@/components/store/EntityTemplateLayout";
+import { loadProductTemplate } from "@/lib/store/visual-template.loader";
 import { loadStoreNavigation } from "@/lib/store/store-navigation.loader";
 import { StoreNavigation } from "@/components/store/StoreNavigation";
 import { entitySocialMeta, entitySocialImage } from "@/lib/store/entity-social-meta";
@@ -118,6 +120,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
   },
   loader: async ({ params, context }) => {
     const navigationRead = loadStoreNavigation();
+    const templateRead = loadProductTemplate(params.slug);
     // The component renders ProductUnavailable for null, but a throw in the
     // backend (missing env key, DB outage) would bypass it to the root
     // error screen on a revenue surface. Degrade to null instead.
@@ -150,10 +153,10 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         SEO_DEGRADED,
         "product.$slug seo",
       );
-      return { seo, navigation: await navigationRead };
+      return { seo, navigation: await navigationRead, template: seo ? await templateRead : null };
     } catch (err) {
       console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
-      return { seo: SEO_DEGRADED, navigation: await navigationRead };
+      return { seo: SEO_DEGRADED, navigation: await navigationRead, template: await templateRead };
     }
   },
   head: ({ params, loaderData: loaded }) => {
@@ -261,7 +264,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
 });
 
 function ProductRoute() {
-  const { seo: loaderData, navigation } = Route.useLoaderData();
+  const { seo: loaderData, navigation, template } = Route.useLoaderData();
   const { slug } = Route.useParams();
   return (
     <FeatureGate feature="store">
@@ -276,7 +279,20 @@ function ProductRoute() {
           fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}
         >
           <StoreNavigation initialNavigation={navigation} placement="header" />
-          <ProductDetail slug={slug} source="live" mode="real" />
+          <EntityTemplateLayout
+            entity={
+              template?.entity ?? {
+                kind:
+                  !isSeoDegraded(loaderData) && loaderData?.product_kind === "digital_download"
+                    ? "digital_product"
+                    : "product",
+                slug,
+              }
+            }
+            template={template}
+          >
+            <ProductDetail slug={slug} source="live" mode="real" />
+          </EntityTemplateLayout>
           <StoreNavigation initialNavigation={navigation} placement="footer" />
         </QueryErrorBoundary>
       )}

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pageListSchema } from "./visual-page-input";
-import { visualDocumentSchema } from "./visual-page";
+import { pageSlug, visualDocumentSchema } from "./visual-page";
 import { templateEntitySchema } from "./visual-template-input";
 export const readReleasedEntityTemplateFn = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => templateEntitySchema.parse(data))
@@ -50,4 +50,11 @@ export const previewEntityTemplateFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) =>
     (await import("./visual-template.server")).previewEntityTemplate(context.userId, data),
+  );
+
+/** Public kind resolution avoids guessing digital vs physical from a stale client record. */
+export const readReleasedProductTemplateFn = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) => z.object({ slug: pageSlug }).strict().parse(data))
+  .handler(async ({ data }) =>
+    (await import("./visual-template.server")).readReleasedProductTemplate(data.slug),
   );

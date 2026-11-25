@@ -1,3 +1,7 @@
+vi.mock("@/lib/store/visual-template.loader", () => ({
+  loadEntityTemplate: async () => null,
+  loadProductTemplate: async () => null,
+}));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@/lib/store/store-navigation.functions", () => ({
   getStoreNavigationSnapshotFn: async () => ({

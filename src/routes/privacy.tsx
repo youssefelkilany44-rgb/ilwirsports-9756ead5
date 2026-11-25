@@ -1,9 +1,12 @@
+import { EntityTemplateLayout } from "@/components/store/EntityTemplateLayout";
+import { loadEntityTemplate } from "@/lib/store/visual-template.loader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_PRIVACY_VERSION } from "@/lib/legal-versions";
 import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/privacy")({
+  loader: () => loadEntityTemplate({ kind: "public_page", slug: "privacy" }),
   head: () => ({
     meta: [
       { title: "Privacy Policy — ILWIR SPORTS" },
@@ -16,7 +19,7 @@ export const Route = createFileRoute("/privacy")({
     ],
     links: [{ rel: "canonical", href: shareUrl.privacy() }],
   }),
-  component: PrivacyPage,
+  component: PrivacyTemplatePage,
 });
 
 function PrivacyPage() {
@@ -100,32 +103,32 @@ function PrivacyPage() {
       body: (
         <>
           <p>
-            We use essential cookies for authentication and limited analytics to understand usage. You
-            can control non-essential tracking from your device settings.
+            We use essential cookies for authentication and limited analytics to understand usage.
+            You can control non-essential tracking from your device settings.
           </p>
           <p>
-            On Malaysian public pages, the configured Adcash inline display banner may load
-            without an interruption when you have not turned off optional advertising. Adcash
-            can receive IP or device information and may use third-party cookies. This does not
-            automatically permit Meta tracking, personalised advertising, pop-ups or new providers.
-            Use <Link to="/cookies" hash="advertising-choices" className="underline underline-offset-4">
+            On Malaysian public pages, the configured Adcash inline display banner may load without
+            an interruption when you have not turned off optional advertising. Adcash can receive IP
+            or device information and may use third-party cookies. This does not automatically
+            permit Meta tracking, personalised advertising, pop-ups or new providers. Use{" "}
+            <Link to="/cookies" hash="advertising-choices" className="underline underline-offset-4">
               Advertising choices
-            </Link> to disable further optional ad requests on your device. For visitors outside
-            Malaysia or when the region cannot be verified, optional advertising remains off
-            until an explicit choice is made.
+            </Link>{" "}
+            to disable further optional ad requests on your device. For visitors outside Malaysia or
+            when the region cannot be verified, optional advertising remains off until an explicit
+            choice is made.
           </p>
           <p>
-            Di Malaysia, iklan paparan Adcash yang dikonfigurasikan mungkin dimuat tanpa
-            tetingkap gangguan jika anda belum mematikan iklan pilihan. Adcash mungkin
-            menerima maklumat peranti atau alamat IP dan menggunakan kuki pihak ketiga.
-            Anda boleh mematikan permintaan iklan seterusnya melalui pilihan pengiklanan
-            di halaman Kuki. Pilihan ini tidak mengaktifkan penjejakan atau iklan
-            diperibadikan secara automatik.
+            Di Malaysia, iklan paparan Adcash yang dikonfigurasikan mungkin dimuat tanpa tetingkap
+            gangguan jika anda belum mematikan iklan pilihan. Adcash mungkin menerima maklumat
+            peranti atau alamat IP dan menggunakan kuki pihak ketiga. Anda boleh mematikan
+            permintaan iklan seterusnya melalui pilihan pengiklanan di halaman Kuki. Pilihan ini
+            tidak mengaktifkan penjejakan atau iklan diperibadikan secara automatik.
           </p>
           {/* OWNER REVIEW: Google's standard advertising-cookie disclosure (AdSense requirement). Confirm the wording against the current AdSense policy and your consent setup before launch. */}
           <p>
-            Google and its partners use cookies to show ads based on your previous visits to this site
-            and other sites. You can opt out of personalized advertising in{" "}
+            Google and its partners use cookies to show ads based on your previous visits to this
+            site and other sites. You can opt out of personalized advertising in{" "}
             <a
               href="https://adssettings.google.com"
               target="_blank"
@@ -202,5 +205,14 @@ function PrivacyPage() {
       }
       sections={sections}
     />
+  );
+}
+
+function PrivacyTemplatePage() {
+  const template = Route.useLoaderData();
+  return (
+    <EntityTemplateLayout entity={{ kind: "public_page", slug: "privacy" }} template={template}>
+      <PrivacyPage />
+    </EntityTemplateLayout>
   );
 }

@@ -1,9 +1,12 @@
+import { EntityTemplateLayout } from "@/components/store/EntityTemplateLayout";
+import { loadEntityTemplate } from "@/lib/store/visual-template.loader";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_GUIDELINES_VERSION } from "@/lib/legal-versions";
 import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/guidelines")({
+  loader: () => loadEntityTemplate({ kind: "public_page", slug: "guidelines" }),
   head: () => ({
     meta: [
       { title: "Community Guidelines — ILWIR SPORTS" },
@@ -16,7 +19,7 @@ export const Route = createFileRoute("/guidelines")({
     ],
     links: [{ rel: "canonical", href: shareUrl.guidelines() }],
   }),
-  component: GuidelinesPage,
+  component: GuidelinesTemplatePage,
 });
 
 function GuidelinesPage() {
@@ -135,5 +138,14 @@ function GuidelinesPage() {
       }
       sections={sections}
     />
+  );
+}
+
+function GuidelinesTemplatePage() {
+  const template = Route.useLoaderData();
+  return (
+    <EntityTemplateLayout entity={{ kind: "public_page", slug: "guidelines" }} template={template}>
+      <GuidelinesPage />
+    </EntityTemplateLayout>
   );
 }

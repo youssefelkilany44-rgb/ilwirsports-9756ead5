@@ -1,3 +1,7 @@
+vi.mock("@/lib/store/visual-template.loader", () => ({
+  loadEntityTemplate: async () => null,
+  loadProductTemplate: async () => null,
+}));
 vi.mock("@/lib/store/store-navigation.loader", () => ({
   loadStoreNavigation: async () => ({
     revision: null,
@@ -73,7 +77,7 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
   it("in the browser a slow SEO read degrades within ~1 s, not 6 s", async () => {
     seo.impl = () => new Promise((r) => setTimeout(() => r({ title: "late" }), 3000));
     const t0 = Date.now();
-    const out = await run();
+    const out = (await run()) as { seo: unknown };
     expect(isSeoDegraded(out.seo)).toBe(true);
     expect(Date.now() - t0).toBeLessThan(1500);
   });
@@ -103,7 +107,7 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
   // null -> "unavailable" + noindex.
   it("a real not-found (no row) still returns null and noindex", async () => {
     seo.impl = async () => null;
-    const out = await run();
+    const out = (await run()) as { seo: unknown };
     expect(out.seo).toBeNull();
     const h = head({ params: { slug: "nope" }, loaderData: { seo: null } });
     expect(JSON.stringify(h.meta)).toMatch(/noindex/);

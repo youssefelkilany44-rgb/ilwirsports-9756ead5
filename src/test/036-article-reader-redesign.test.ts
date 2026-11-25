@@ -46,7 +46,9 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(withoutRepeatedArticleTitle("## Intro\n\nText", "Intro")).toBe("## Intro\n\nText");
   });
   it("groups numbered instructions and preserves readable paragraphs and quotes", () => {
-    const html = renderMd("One line\nnext soft-wrapped line.\n\n1. Check size\n2. Select kit\n\n> Verified product details only.");
+    const html = renderMd(
+      "One line\nnext soft-wrapped line.\n\n1. Check size\n2. Select kit\n\n> Verified product details only.",
+    );
     expect(html).toContain("<p>One line next soft-wrapped line.</p>");
     expect(html).toContain("<ol><li>Check size</li><li>Select kit</li></ol>");
     expect(html).toContain("<blockquote><p>Verified product details only.</p></blockquote>");
@@ -56,22 +58,28 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img src=x onerror=&quot;");
     expect(html).toContain('href="#"');
-    expect(renderMd("<!-- session-facts:start -->hidden<!-- session-facts:end -->")).not.toContain("session-facts");
+    expect(renderMd("<!-- session-facts:start -->hidden<!-- session-facts:end -->")).not.toContain(
+      "session-facts",
+    );
   });
   it("requires a currently public buyable product before showing purchase CTA", () => {
     expect(getPublicArticleProductLink(sourceProduct)).toEqual({
-      slug: "ilwir-obsidian-energy", title: "ILWIR Obsidian Energy",
+      slug: "ilwir-obsidian-energy",
+      title: "ILWIR Obsidian Energy",
       image_url: sourceProduct.thumb_url,
       preorder: false,
     });
     expect(getPublicArticleProductLink({ ...sourceProduct, preorder: true })?.preorder).toBe(true);
-    expect(getPublicArticleProductLink({
-      ...sourceProduct, thumb_url: null,
-      product_images: [
-        { position: 2, url: "https://ilwirsports.app/kit-2.png" },
-        { position: 0, url: "https://ilwirsports.app/kit-1.png" },
-      ],
-    })?.image_url).toBe("https://ilwirsports.app/kit-1.png");
+    expect(
+      getPublicArticleProductLink({
+        ...sourceProduct,
+        thumb_url: null,
+        product_images: [
+          { position: 2, url: "https://ilwirsports.app/kit-2.png" },
+          { position: 0, url: "https://ilwirsports.app/kit-1.png" },
+        ],
+      })?.image_url,
+    ).toBe("https://ilwirsports.app/kit-1.png");
     expect(getPublicArticleProductLink({ ...sourceProduct, status: "draft" })).toBeNull();
     expect(getPublicArticleProductLink({ ...sourceProduct, catalog_visible: false })).toBeNull();
     expect(getPublicArticleProductLink({ ...sourceProduct, is_active: false })).toBeNull();
@@ -83,6 +91,7 @@ describe("Spec036 / new shared editorial reader", () => {
     const review = file("src/components/reviews/SessionReviewPublicReader.tsx");
     const cta = file("src/components/articles/ArticleProductBridge.tsx");
     const loader = file("src/lib/admin-articles.functions.ts");
+    const artwork = file("src/lib/store/article-artwork-source.server.ts");
     const css = file("src/styles.css");
     expect(blog).toContain("ilwir-reading-content");
     expect(review).toContain("ilwir-reading-content");
@@ -91,15 +100,23 @@ describe("Spec036 / new shared editorial reader", () => {
     expect(cta).toContain('"Explore options & buy"');
     expect(cta).toContain('"Explore options & pre-order"');
     expect(cta).toContain("trackArticleProductClick");
-    expect(loader).toContain('client.from("store_public_products")');
-    expect(loader).toContain('client.from("store_public_product_images")');
-    expect(loader).toContain("getPublicArticleProductLink({...product,product_images:images??[]})");
+    expect(loader).toContain("readLinkedArticleArtwork(productId)");
+    expect(artwork).toContain('client.from("store_public_products")');
+    expect(artwork).toContain('client.from("store_public_product_images")');
+    expect(artwork).toContain(
+      "getPublicArticleProductLink({...product,product_images:images??[]})",
+    );
     expect(blog).toContain("typeof f?.q");
     // Avoid SSR in UTC and browser in Malaysia printing different calendar dates.
     expect(blog).toContain('timeZone: "Asia/Kuala_Lumpur"');
-    expect(new Date("2026-11-09T22:12:31+00:00").toLocaleDateString("en-MY", {
-      day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur",
-    })).toBe("10 Nov 2026");
+    expect(
+      new Date("2026-11-09T22:12:31+00:00").toLocaleDateString("en-MY", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kuala_Lumpur",
+      }),
+    ).toBe("10 Nov 2026");
     expect(css).toContain(".ilwir-reading-content > h2");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });

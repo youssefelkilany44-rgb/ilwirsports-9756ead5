@@ -1,6 +1,8 @@
+import { EntityTemplateLayout } from "@/components/store/EntityTemplateLayout";
+import { loadEntityTemplate } from "@/lib/store/visual-template.loader";
 import { loadStoreNavigation } from "@/lib/store/store-navigation.loader";
 import { StoreNavigation } from "@/components/store/StoreNavigation";
-import { STORE_NAVIGATION_SLUG } from "@/lib/store/store-navigation";
+import { isVisualConfigurationSlug } from "@/lib/store/visual-template-input";
 import { getVisualCollectionsFn } from "@/lib/store/collection-release.functions";
 import { visualSourceRequest } from "@/lib/store/visual-sources";
 import { entitySocialMeta, entitySocialImage } from "@/lib/store/entity-social-meta";
@@ -15,9 +17,10 @@ import { pageSlug } from "@/lib/store/visual-page";
 import { brandedUrl, APP_BRAND } from "@/lib/routes";
 export const Route = createFileRoute("/pages/$slug")({
   loader: async ({ params }) => {
-    if (params.slug === STORE_NAVIGATION_SLUG || !pageSlug.safeParse(params.slug).success)
+    if (isVisualConfigurationSlug(params.slug) || !pageSlug.safeParse(params.slug).success)
       throw notFound();
     const navigationRead = loadStoreNavigation();
+    const templateRead = loadEntityTemplate({ kind: "landing", slug: params.slug });
     const page = await readLiveVisualPageFn({ data: { slug: params.slug } });
     if (!page) throw notFound();
     const product = visualSourceRequest(page.document, "product"),
@@ -35,7 +38,7 @@ export const Route = createFileRoute("/pages/$slug")({
         : Promise.resolve([]),
       navigationRead,
     ]);
-    return { page, products, articles, collections, navigation };
+    return { page, products, articles, collections, navigation, template: await templateRead };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [{ name: "robots", content: "noindex,nofollow" }] };
@@ -59,7 +62,7 @@ export const Route = createFileRoute("/pages/$slug")({
     };
   },
   component: function PublicVisualPage() {
-    const { page, products, articles, collections, navigation } = Route.useLoaderData();
+    const { page, products, articles, collections, navigation, template } = Route.useLoaderData();
     return (
       <section className="mx-auto max-w-7xl px-2 py-4 sm:px-6">
         <StoreNavigation initialNavigation={navigation} placement="header" />
@@ -68,12 +71,14 @@ export const Route = createFileRoute("/pages/$slug")({
             ILWIR SPORTS · Store
           </a>
         </nav>
-        <VisualPageRenderer
-          document={page.document}
-          products={products}
-          articles={articles}
-          collections={collections}
-        />
+        <EntityTemplateLayout entity={{ kind: "landing", slug: page.slug }} template={template}>
+          <VisualPageRenderer
+            document={page.document}
+            products={products}
+            articles={articles}
+            collections={collections}
+          />
+        </EntityTemplateLayout>
         <StoreNavigation initialNavigation={navigation} placement="footer" />
       </section>
     );

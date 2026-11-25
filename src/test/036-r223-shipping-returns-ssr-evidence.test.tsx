@@ -1,3 +1,7 @@
+vi.mock("@/lib/store/visual-template.loader", () => ({
+  loadEntityTemplate: async () => null,
+  loadProductTemplate: async () => null,
+}));
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -6,25 +10,29 @@ import { readFileSync } from "node:fs";
 const scenario = vi.hoisted(() => ({
   locale: "en",
   fetched: { delivery_window_text: null, returns_policy_text: null } as {
-    delivery_window_text: Record<string,string>|null;
-    returns_policy_text: Record<string,string>|null;
+    delivery_window_text: Record<string, string> | null;
+    returns_policy_text: Record<string, string> | null;
   },
   loaderData: { delivery_window_text: null, returns_policy_text: null } as {
-    delivery_window_text: Record<string,string>|null;
-    returns_policy_text: Record<string,string>|null;
+    delivery_window_text: Record<string, string> | null;
+    returns_policy_text: Record<string, string> | null;
   },
   shouldThrow: false,
   loaderCalls: 0,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (config:Record<string, unknown>) => ({
-    ...config, useLoaderData: () => scenario.loaderData,
+  createFileRoute: () => (config: Record<string, unknown>) => ({
+    ...config,
+    useLoaderData: () => scenario.loaderData,
   }),
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (value:unknown) => value }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (value: unknown) => value }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({initialData}:{initialData:unknown}) => ({data:initialData,isLoading:false}),
+  useQuery: ({ initialData }: { initialData: unknown }) => ({
+    data: initialData,
+    isLoading: false,
+  }),
 }));
 vi.mock("@/lib/store-trust.functions", () => ({
   getStoreTrustSettings: async () => {
@@ -39,21 +47,25 @@ vi.mock("@/lib/routes", () => ({
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
     locale: scenario.locale,
-    t: (key:string) => ({
-      "store.shippingReturns.eyebrow": "Store · Shipping & Returns",
-      "store.shippingReturns.title": "Shipping & Returns",
-      "store.shippingReturns.deliveryHeading": "Delivery",
-      "store.shippingReturns.returnsHeading": "Returns",
-      "store.shippingReturns.contactNote": "Need assistance? Contact us about your order.",
-      "store.trust.deliveryFallback": "Delivery depends on the address. Check details before payment.",
-      "store.trust.returnsFallback": "Received a wrong or damaged item? Contact ILWIR support.",
-    } as Record<string,string>)[key] ?? key,
+    t: (key: string) =>
+      (
+        ({
+          "store.shippingReturns.eyebrow": "Store · Shipping & Returns",
+          "store.shippingReturns.title": "Shipping & Returns",
+          "store.shippingReturns.deliveryHeading": "Delivery",
+          "store.shippingReturns.returnsHeading": "Returns",
+          "store.shippingReturns.contactNote": "Need assistance? Contact us about your order.",
+          "store.trust.deliveryFallback":
+            "Delivery depends on the address. Check details before payment.",
+          "store.trust.returnsFallback": "Received a wrong or damaged item? Contact ILWIR support.",
+        }) as Record<string, string>
+      )[key] ?? key,
   }),
 }));
 import { Route, ShippingReturnsPage } from "@/routes/shipping-returns";
 
-const loader = (Route as unknown as {loader:()=>Promise<typeof scenario.fetched>}).loader;
-const html = () => renderToStaticMarkup(<ShippingReturnsPage/>);
+const loader = (Route as unknown as { loader: () => Promise<typeof scenario.fetched> }).loader;
+const html = () => renderToStaticMarkup(<ShippingReturnsPage />);
 
 describe("Spec036 R223 SSR shipping and returns trust policy", () => {
   it("renders the saved admin policy in SSR without a browser data request", async () => {
@@ -61,8 +73,8 @@ describe("Spec036 R223 SSR shipping and returns trust policy", () => {
     scenario.loaderCalls = 0;
     scenario.locale = "en";
     scenario.fetched = {
-      delivery_window_text: {en:"An administrator-defined shipping policy."},
-      returns_policy_text:{en:"An administrator-defined returns policy."},
+      delivery_window_text: { en: "An administrator-defined shipping policy." },
+      returns_policy_text: { en: "An administrator-defined returns policy." },
     };
     scenario.loaderData = await loader();
     expect(scenario.loaderCalls).toBe(1);
@@ -77,8 +89,8 @@ describe("Spec036 R223 SSR shipping and returns trust policy", () => {
   it("honors selected locale, using supported fallback to English for missing locales", async () => {
     scenario.locale = "ms";
     scenario.fetched = {
-      delivery_window_text:{en:"Delivery in English.",ms:"Penghantaran dalam Bahasa Melayu."},
-      returns_policy_text:{en:"Return details in English."},
+      delivery_window_text: { en: "Delivery in English.", ms: "Penghantaran dalam Bahasa Melayu." },
+      returns_policy_text: { en: "Return details in English." },
     };
     scenario.loaderData = await loader();
     expect(html()).toContain("Penghantaran dalam Bahasa Melayu.");
@@ -87,7 +99,7 @@ describe("Spec036 R223 SSR shipping and returns trust policy", () => {
   });
   it("renders useful existing fallback copy when DB has no customized policy", async () => {
     scenario.shouldThrow = false;
-    scenario.fetched = {delivery_window_text:null,returns_policy_text:null};
+    scenario.fetched = { delivery_window_text: null, returns_policy_text: null };
     scenario.loaderData = await loader();
     const output = html();
     expect(output).toContain("Check details before payment.");
@@ -97,16 +109,23 @@ describe("Spec036 R223 SSR shipping and returns trust policy", () => {
   it("renders the same trusted fallback even if upstream settings throws", async () => {
     scenario.shouldThrow = true;
     scenario.loaderData = await loader();
-    expect(scenario.loaderData).toEqual({delivery_window_text:null,returns_policy_text:null});
+    expect(scenario.loaderData).toEqual({
+      delivery_window_text: null,
+      returns_policy_text: null,
+      template: null,
+    });
     expect(html()).toContain("Delivery depends on the address.");
     expect(html()).not.toContain("public settings source unavailable");
     scenario.shouldThrow = false;
   });
   it("retains canonical SEO and a single SSR data source, without new invented return terms", () => {
-    const source = readFileSync("src/routes/shipping-returns.tsx","utf8");
-    const head = (Route as unknown as {head:()=>{links:Array<{rel:string;href:string}>}}).head();
+    const source = readFileSync("src/routes/shipping-returns.tsx", "utf8");
+    const head = (
+      Route as unknown as { head: () => { links: Array<{ rel: string; href: string }> } }
+    ).head();
     expect(head.links).toContainEqual({
-      rel:"canonical",href:"https://ilwirsports.app/shipping-returns",
+      rel: "canonical",
+      href: "https://ilwirsports.app/shipping-returns",
     });
     expect(source).toContain("loader: async () => {");
     expect(source).toContain("initialData: initialPolicy");
