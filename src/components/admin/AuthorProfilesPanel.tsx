@@ -343,7 +343,7 @@ function ScopedAuthorProfilesPanel({ actorId, actorRevision }: { actorId: string
           <div className="space-y-2">
             <p className="text-sm font-medium">{kind === "person" ? "Approved portrait" : "Approved organization image"}</p>
             {selectedPortrait ? <img src={selectedPortrait} width={96} height={96} alt={kind === "person" ? "Selected author portrait" : "Selected organization image"}
-              className="h-24 w-24 rounded-lg border border-border object-cover" /> :
+              className={"h-24 w-24 border border-border object-cover " + (kind === "person" ? "rounded-full" : "rounded-lg")} /> :
               <p className="text-sm text-muted-foreground">No photograph selected. No substitute identity will be invented.</p>}
             {!protectedIdentity && <div className="flex flex-wrap gap-2">
               <button type="button" className={button} onClick={() => { setLibrary((open) => !open); setProposal(null); }}>Choose public image</button>
@@ -354,7 +354,12 @@ function ScopedAuthorProfilesPanel({ actorId, actorRevision }: { actorId: string
           <button type="button" className={button} onClick={saveDraft}>Save unpublished draft</button>
         </fieldset>
         {library && !locked && !protectedIdentity && <MediaLibrary imagesOnly onSelect={(asset) => {
-          if (!current() || pendingRef.current) return;
+          if (!current() || runtime.current.operation || pendingRef.current) return;
+          if (!["image/jpeg", "image/png", "image/webp"].includes(asset.mime)) {
+            setError("Choose a JPEG, PNG or WebP image for this profile. The draft has not changed.");
+            return;
+          }
+          setError("");
           change("portraitAssetId", asset.id); setSelectedPortrait(asset.publicUrl); setLibrary(false);
         }} />}
         {editor && <div className="space-y-3 rounded-xl border border-border p-4">
@@ -388,7 +393,7 @@ function ScopedAuthorProfilesPanel({ actorId, actorRevision }: { actorId: string
     {proposal && <section className="space-y-3 rounded-xl border border-primary/50 p-4" aria-label="Profile approval preview">
       <h3 className="font-semibold">{proposal.request.action === "publish" ? "Review publication" : "Review archive"}: {proposal.profile.slug}</h3>
       <p className="text-sm">{proposal.approvalMeaning}</p>
-      {proposal.revision && <AuthorProfilePreviewContent document={proposal.revision.document} portrait={proposal.revision.portrait} />}
+      {proposal.revision && <AuthorProfilePreviewContent kind={proposal.profile.kind} document={proposal.revision.document} portrait={proposal.revision.portrait} />}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={busy || Boolean(pending && pending.request.requestId !== proposal.request.requestId)} onClick={() => void run((guard) =>
           send({ request: proposal.request, token: proposal.token }, guard))}>
@@ -399,10 +404,10 @@ function ScopedAuthorProfilesPanel({ actorId, actorRevision }: { actorId: string
     </section>}
   </section>;
 }
-function AuthorProfilePreviewContent({ document, portrait }: { document: AuthorProfileDraft; portrait: AuthorPortrait }) {
+function AuthorProfilePreviewContent({ kind, document, portrait }: { kind: AuthorProfileKind; document: AuthorProfileDraft; portrait: AuthorPortrait }) {
   const facts = [...document.expertise, ...document.sports, ...document.education, ...document.languages, ...document.projects];
   return <div className="space-y-2 rounded-lg bg-muted/30 p-3">
-    {portrait.url && <img src={portrait.url} width={80} height={80} alt={"Approved image for " + document.name} className="h-20 w-20 rounded-lg object-cover" />}
+    {portrait.url && <img src={portrait.url} width={80} height={80} alt={"Approved image for " + document.name} className={"h-20 w-20 object-cover " + (kind === "person" ? "rounded-full" : "rounded-lg")} />}
     <h4 className="text-lg font-semibold">{document.name}</h4>
     {document.role && <p className="text-sm">{document.role}</p>}
     <p className="whitespace-pre-wrap break-words text-sm">{document.bio}</p>

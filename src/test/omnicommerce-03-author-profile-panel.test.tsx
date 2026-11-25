@@ -1,8 +1,8 @@
-import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthorProfilesPanel } from "@/components/admin/AuthorProfilesPanel";
 import type { AuthorProfileMutation } from "@/lib/article-author-profile";
+import type { MediaAsset } from "@/lib/store/media-library";
 
 const mocks = vi.hoisted(() => ({
   state: {
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     session: { user: { id: "90000000-0000-4000-8000-000000000001" } },
   },
   listeners: new Set<() => void>(),
+  chooseImage: null as ((asset: MediaAsset) => void) | null,
   list: vi.fn(), read: vi.fn(), save: vi.fn(), preview: vi.fn(), confirm: vi.fn(), recover: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ ...mocks.state, loading: false }) }));
@@ -26,7 +27,12 @@ vi.mock("@/lib/article-author-profile.functions", () => ({
   previewAuthorProfileMutationFn: mocks.preview, confirmAuthorProfileMutationFn: mocks.confirm,
   getAuthorProfileOperationFn: mocks.recover,
 }));
-vi.mock("@/components/admin/MediaLibrary", () => ({ MediaLibrary: () => null }));
+vi.mock("@/components/admin/MediaLibrary", () => ({
+  MediaLibrary: ({ onSelect }: { onSelect: (asset: MediaAsset) => void }) => {
+    mocks.chooseImage = onSelect;
+    return <p>Profile media selection fixture</p>;
+  },
+}));
 
 const id = "10000000-0000-4000-8000-000000000001";
 const at = "2026-11-25T00:00:00.000Z";
@@ -62,7 +68,7 @@ async function openProfile() {
   await screen.findByLabelText("Biography");
 }
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.listeners.clear();
+  vi.clearAllMocks(); mocks.listeners.clear(); mocks.chooseImage = null;
   mocks.state = {
     authConfirmed: true, actorRevision: 1,
     user: { id: "90000000-0000-4000-8000-000000000001" },
@@ -108,6 +114,48 @@ describe("author profile panel", () => {
       document: { bio: "Updated supplied biography.", aliases: ["QA Contributor", "Historical QA Byline"] },
     });
     expect(mocks.preview).not.toHaveBeenCalled(); expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+  it("rejects a GIF selection locally without changing the draft or starting a save", async () => {
+    render(<AuthorProfilesPanel />); await openProfile();
+    fireEvent.click(screen.getByRole("button", { name: "Choose public image" }));
+    const select = mocks.chooseImage;
+    expect(select).not.toBeNull();
+    act(() => select!({
+      id: "10000000-0000-4000-8000-000000000099", mime: "image/gif",
+      sha256: "a".repeat(64), path: "library/" + "a".repeat(64) + ".gif", bytes: 128,
+      name: "Fixture animation", folder: "fixtures", alt: "Fixture image",
+      focal_x: 0.5, focal_y: 0.5, version: 1, archived: false,
+      publicUrl: "https://storage.example.test/storage/v1/object/public/store-assets/library/" + "a".repeat(64) + ".gif",
+    }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a JPEG, PNG or WebP image");
+    expect(screen.getByRole("button", { name: "Remove draft image" })).toBeDisabled();
+    expect(screen.getByLabelText("Biography")).toHaveValue(document.bio);
+    expect(screen.queryByAltText("Selected author portrait")).toBeNull();
+    expect(screen.queryByLabelText("Pending profile operation")).toBeNull();
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+  it("keeps a supported public raster selection available for an explicit draft save", async () => {
+    render(<AuthorProfilesPanel />); await openProfile();
+    fireEvent.click(screen.getByRole("button", { name: "Choose public image" }));
+    const select = mocks.chooseImage;
+    expect(select).not.toBeNull();
+    act(() => select!({
+      id: "10000000-0000-4000-8000-000000000099", mime: "image/png",
+      sha256: "b".repeat(64), path: "library/" + "b".repeat(64) + ".png", bytes: 128,
+      name: "Fixture portrait", folder: "fixtures", alt: "Fixture portrait",
+      focal_x: 0.5, focal_y: 0.5, version: 1, archived: false,
+      publicUrl: "https://storage.example.test/storage/v1/object/public/store-assets/library/" + "b".repeat(64) + ".png",
+    }));
+    expect(screen.getByRole("button", { name: "Remove draft image" })).toBeEnabled();
+    expect(screen.getByAltText("Selected author portrait")).toBeTruthy();
+    expect(mocks.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save unpublished draft" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    expect(mocks.save.mock.calls[0]![0].data).toMatchObject({
+      action: "save", document: { portraitAssetId: "10000000-0000-4000-8000-000000000099" },
+    });
   });
   it("locks the draft after an uncertain response and retries the same frozen request", async () => {
     mocks.save.mockRejectedValueOnce(new Error("Response lost"));
@@ -178,7 +226,7 @@ describe("author profile panel", () => {
     const old = deferred<{ items: { profile: typeof profile; name: string }[]; nextCursor: null }>();
     const fresh = deferred<{ items: { profile: typeof profile; name: string }[]; nextCursor: null }>();
     mocks.list.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
-    render(<StrictMode><AuthorProfilesPanel /></StrictMode>);
+    render(<AuthorProfilesPanel />, { reactStrictMode: true });
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
     await act(async () => old.resolve({ items: [{ profile, name: "Stale predecessor" }], nextCursor: null }));
     expect(screen.queryByText("Stale predecessor")).toBeNull();
