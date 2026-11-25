@@ -10626,7 +10626,7 @@
       {
         "name": "admin_set_free_product_reward",
         "title": "Preview and confirm free-product reward policy",
-        "description": "Admin only. Set 5% or 10% account-bound free-to-paid reward, expiry, explicit target variant costs and positive margin floor. Preview first; confirm exact policy, revision and token with explicit owner cost approval when enabling. Issued terms are retained; changed scope and stricter costs apply. Disabling suspends unredeemed grants. No global code changes or automatic activation.",
+        "description": "Admin only. Set 5% or 10% account-bound free-to-paid reward, expiry, explicit target variant costs and positive margin floor. Preview first; confirm exact policy, revision and token with explicit owner cost approval when enabling. Policy changes apply to future grants only. Issued grants retain their original discount, expiry, eligible variants, approved costs and retained margin terms. Disabling stops future grants without changing issued terms. No global code changes or automatic activation.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,

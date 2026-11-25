@@ -4614,8 +4614,8 @@
     {
       "name": "admin_set_free_product_reward",
       "file": "admin-set-free-product-reward.ts",
-      "handler_line": 8,
-      "source_sha256": "5d2708a36724edb177eb30d2d148f10feecf0b8ed69838c702d4de5fcca89e32",
+      "handler_line": 21,
+      "source_sha256": "e31f3322f98b2ad27f5835edf170da359b66b4a5a948cf8f3f35bf90ee9fe42e",
       "input_schema_sha256": "216ce7c4cdceabff69a3d38a6f81fb1b54a0423177756d4b387c6278cf9f3788",
       "output_schema_sha256": "b3075e4d6b1916324dba2b549fb7c0435cf197af32a9f5dd58aabf9fe94a2878",
       "policy": {
@@ -4637,8 +4637,8 @@
       "guard_evidence": [
         {
           "expression": "requireStaff",
-          "arguments": "ctx, [\"admin\",\"super_admin\"]",
-          "line": 8
+          "arguments": "ctx, [\"admin\", \"super_admin\"]",
+          "line": 22
         }
       ],
       "risk": "operation_specific_review_required",
