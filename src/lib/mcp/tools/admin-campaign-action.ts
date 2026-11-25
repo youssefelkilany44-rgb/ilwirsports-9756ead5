@@ -6,7 +6,6 @@ import {
   cancelCampaign,
   createCampaign,
   listMonitoring,
-  scheduleCampaign,
   updateCampaign,
 } from "@/lib/campaigns.functions";
 import {
@@ -15,6 +14,7 @@ import {
   listBroadcasts,
   type BroadcastAudience,
 } from "@/lib/broadcasts.functions";
+import { runPushCampaignApproval } from "@/lib/push-campaign-approval.server";
 import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
 import { checkNoPii } from "@/lib/notification-matrix";
 import {
@@ -51,7 +51,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Admin: campaign and announcement actions (preview & confirm)",
   description:
-    "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule, send_user_message) and broadcasts.functions.ts (create_announcement, update_announcement). send_user_message is push-only to one verified profile, uses the messages category and regular opt-out/quiet-hours dispatch, and requires preview -> confirm_token. update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
+    "Admin-only campaign and announcement management using existing campaign and broadcast authorities (list, create, update, cancel, schedule, send_user_message) and broadcasts.functions.ts (create_announcement, update_announcement). create and send_user_message save drafts only; requested delivery returns a second exact-recipient push approval preview. schedule previews/confirms the saved campaign using revision-bound frozen account approval; scheduled_at:null means next allowed worker tick. send_user_message is push-only to one verified profile, uses the messages category and regular opt-out/quiet-hours dispatch. update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
   inputSchema: {
     action: z
       .enum([
@@ -75,7 +75,7 @@ export default defineTool({
       .string()
       .uuid()
       .optional()
-      .describe("Target push_campaigns UUID for update, cancel, or schedule."),
+      .describe("Target push_campaigns UUID for update, cancel, or signed push approval using schedule."),
     announcement_id: z
       .string()
       .uuid()
@@ -93,7 +93,7 @@ export default defineTool({
     audience: AudienceSchema.optional(),
     broadcast_audience: BroadcastAudienceInput.optional(),
     priority: z.number().int().min(1).max(10).optional(),
-    scheduled_at: z.string().optional(),
+    scheduled_at: z.string().datetime({ offset: true }).nullable().optional(),
     is_test: z.boolean().optional(),
     send_now: z.boolean().optional(),
     confirm_mass_send: z.boolean().optional(),
@@ -123,6 +123,33 @@ export default defineTool({
     }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
+
+    if (input.action === "schedule") {
+      if (!input.campaign_id || input.scheduled_at === undefined) {
+        return errorResult("schedule requires campaign_id and scheduled_at; use null for the next allowed worker tick.", "invalid_input");
+      }
+      if ([input.title,input.body,input.url,input.category,input.audience,input.is_test].some(value => value !== undefined)) {
+        return errorResult("Push approval uses saved draft content. Edit the draft first, then request its exact preview.", "invalid_input");
+      }
+      try {
+        const result = await runPushCampaignApproval(guard.userId, { id: input.campaign_id, scheduled_at: input.scheduled_at, confirm_token: input.confirm_token });
+        let auditFailed = false;
+        if (result.state === "confirmed" && !result.replayed) {
+          try {
+            await logAdminMutation(supabaseServiceRole(), guard.userId, "campaign.push_approved", {
+              tool: TOOL_NAME, table: "push_campaigns", traceId: input.trace_id ?? randomUUID(), rowCount: 1,
+              patch: { campaign_id: result.campaign_id, scheduled_at: result.scheduled_at, approved_recipients: result.approved_recipients },
+              extra: { reason: input.reason },
+            });
+          } catch { auditFailed = true; }
+        }
+        return jsonResult({ ok: true, action: "schedule", mode: result.state, audit_failed: auditFailed, ...result,
+          ...(result.state === "preview" ? { requires_confirmation: true, next_action: "Call schedule again with the same campaign_id, scheduled_at, reason and this confirm_token. This approves the exact saved campaign and frozen eligible account set." } : {}),
+        });
+      } catch (error: unknown) {
+        return errorResult(error instanceof Error ? error.message : "Push approval unavailable. The saved draft was not confirmed.", "push_approval_unavailable");
+      }
+    }
 
     if (input.action === "list") {
       try {
@@ -156,17 +183,11 @@ export default defineTool({
           "invalid_input",
         );
       }
+      if (input.title.length > 80 || input.body.length > 240) return errorResult("Push title/body exceed the supported limits.", "invalid_input");
     } else if (input.action === "update" || input.action === "cancel") {
       if (!input.campaign_id) {
         return errorResult(
           `${input.action} requires campaign_id.`,
-          "invalid_input",
-        );
-      }
-    } else if (input.action === "schedule") {
-      if (!input.campaign_id || !input.scheduled_at) {
-        return errorResult(
-          "schedule requires campaign_id and scheduled_at.",
           "invalid_input",
         );
       }
@@ -313,40 +334,41 @@ export default defineTool({
         input.action === "update_announcement";
 
       if (input.action === "create") {
-        result = await createCampaign({
+        const draft = await createCampaign({
           data: {
-            title: input.title!,
-            body: input.body!,
-            url: input.url ?? null,
-            category: input.category ?? "general",
-            audience: input.audience ?? { type: "all" },
-            scheduled_at: input.scheduled_at ?? null,
-            is_test: input.is_test ?? false,
+            campaign: {
+              title: input.title!, body: input.body!, url: input.url ?? "/notifications",
+              category: input.category ?? "general", audience: input.audience ?? { type: "all" },
+              deep_link_target: { type: "notifications", id: null }, scheduled_at: null, is_test: input.is_test ?? false,
+            }, sendNow: false,
           },
         });
+        result = { campaign_id: draft.id, status: "draft", draft_saved: true, approval_required: false };
+        if (input.send_now === true || input.scheduled_at != null) {
+          try {
+            const approval = await runPushCampaignApproval(guard.userId, { id: draft.id, scheduled_at: input.send_now ? null : input.scheduled_at });
+            result = { campaign_id: draft.id, status: "draft", draft_saved: true, approval_required: true, push_approval: approval,
+              next_action: "Review push_approval, then call schedule with campaign_id, scheduled_at (null for next tick), reason and its confirm_token. No push was queued by draft creation." };
+          } catch {
+            result = { campaign_id: draft.id, status: "draft", draft_saved: true, approval_required: true, approval_state: "unavailable",
+              next_action: "The draft is saved. Request schedule preview once the push approval service is available; no push is queued." };
+          }
+        }
       } else if (input.action === "update") {
+        const saved = await sb.from("push_campaigns").select("title,body,url,category,audience,deep_link_target,is_test,status").eq("id", input.campaign_id!).maybeSingle();
+        if (saved.error || !saved.data || saved.data.status !== "draft") throw new Error("Only a readable draft can be edited. Approved campaign content is immutable.");
         result = await updateCampaign({
-          data: {
-            id: input.campaign_id!,
-            title: input.title,
-            body: input.body,
-            url: input.url,
-            category: input.category,
-            audience: input.audience,
-            scheduled_at: input.scheduled_at,
-            is_test: input.is_test,
-          },
+          data: { id: input.campaign_id!, campaign: {
+            title: input.title ?? saved.data.title, body: input.body ?? saved.data.body,
+            url: input.url ?? saved.data.url, category: input.category ?? saved.data.category ?? "general",
+            audience: input.audience ?? saved.data.audience as z.infer<typeof AudienceSchema>,
+            deep_link_target: saved.data.deep_link_target as { type: "notifications"; id: string | null },
+            scheduled_at: null, is_test: input.is_test ?? saved.data.is_test,
+          } },
         });
       } else if (input.action === "cancel") {
         result = await cancelCampaign({
           data: { id: input.campaign_id! },
-        });
-      } else if (input.action === "schedule") {
-        result = await scheduleCampaign({
-          data: {
-            id: input.campaign_id!,
-            scheduled_at: input.scheduled_at!,
-          },
         });
       } else if (input.action === "create_announcement") {
         const audience: BroadcastAudience = input.broadcast_audience ?? {
@@ -407,16 +429,19 @@ export default defineTool({
               scheduled_at: null,
               is_test: false,
             },
-            sendNow: true,
+            sendNow: false,
           },
         })) as { id?: string; status?: string };
-        if (!created.id) throw new Error("Message campaign could not be queued.");
-        result = {
-          campaign_id: created.id,
-          target_user_id: targetUserId,
-          status: created.status ?? "queued",
-          channel: "push",
-        };
+        if (!created.id) throw new Error("Message draft receipt is unavailable.");
+        result = { campaign_id: created.id, target_user_id: targetUserId, status: "draft", channel: "push", approval_required: true };
+        try {
+          const approval = await runPushCampaignApproval(guard.userId, { id: created.id, scheduled_at: null });
+          result = { campaign_id: created.id, target_user_id: targetUserId, status: "draft", channel: "push", approval_required: true, push_approval: approval,
+            next_action: "Review push_approval, then call schedule with this campaign_id, scheduled_at:null, reason and its confirm_token. No message is queued yet." };
+        } catch {
+          result = { campaign_id: created.id, target_user_id: targetUserId, status: "draft", channel: "push", approval_required: true, approval_state: "unavailable",
+            next_action: "The message draft is saved. Request schedule preview once the push approval service is available; no message is queued." };
+        }
       }
 
       // The change has succeeded from here on; an audit failure must not be reported as failure.

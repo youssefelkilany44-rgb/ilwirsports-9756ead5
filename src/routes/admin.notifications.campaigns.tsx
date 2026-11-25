@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { MarketingEmailCampaignPanel } from "@/components/admin/MarketingEmailCampaignPanel";
+import { PushCampaignApprovalReview } from "@/components/admin/PushCampaignApprovalReview";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { getFcmStatus } from "@/lib/fcm.functions";
 import {
   previewAudienceCount,
-  dispatchCampaignNow,
   createCampaign,
   updateCampaign,
   deleteCampaign,
@@ -280,20 +280,21 @@ function initialRaw() {
 /** Convert a <input type="datetime-local"> value to an ISO string with offset. */
 function localInputToIso(v: string): string | null {
   if (!v) return null;
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  const d = new Date(v + ":00+08:00");
+  if (isNaN(d.getTime()) || isoToLocalInput(d.toISOString()) !== v) return null;
   return d.toISOString();
 }
 
 /** Convert an ISO string back to the local form value <datetime-local> expects. */
 function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = new Date(new Date(iso).getTime() + 8 * 60 * 60 * 1000);
   if (isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`;
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(
+    d.getUTCHours(),
+  )}:${pad(d.getUTCMinutes())}`;
 }
 
 type EditingCampaign = {
@@ -309,7 +310,6 @@ type EditingCampaign = {
 function CampaignCenter() {
   const search = Route.useSearch();
   const previewFn = useServerFn(previewAudienceCount);
-  const dispatchFn = useServerFn(dispatchCampaignNow);
   const createFn = useServerFn(createCampaign);
   const testSendFn = useServerFn(sendTestCampaign);
   const updateFn = useServerFn(updateCampaign);
@@ -333,6 +333,7 @@ function CampaignCenter() {
   const [deepLinkId, setDeepLinkId] = useState("");
   const [preview, setPreview] = useState<{ users: number | null; devices: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [approvalReview, setApprovalReview] = useState<{ id: string; scheduledAt: string | null } | null>(null);
 
   useEffect(() => {
     if (!search.productSlug && !search.recipientId) return;
@@ -341,7 +342,8 @@ function CampaignCenter() {
     setBody("");
     setCategory("promos");
     setScheduledAt("");
-    setAudienceType(search.recipientId ? "tokens" : "store_buyers");
+    if (search.recipientId) setAudienceType("tokens");
+    else setAudienceType("store_buyers");
     setRaw({ ...initialRaw(), tokens: search.recipientId ?? "" });
     setDeepLinkType("store");
     setDeepLinkId(search.productSlug ?? "");
@@ -416,57 +418,27 @@ function CampaignCenter() {
     const audience: AudienceInput | null = search.recipientId ? { type: "tokens", user_ids: [search.recipientId] } : buildAudience(audienceType, raw);
     if (!audience) return toast.error("Audience inputs are incomplete");
     const scheduledIso = mode === "schedule" ? localInputToIso(scheduledAt) : null;
-    if (mode === "schedule") {
-      if (!scheduledIso) return toast.error("Pick a valid schedule date");
-      if (new Date(scheduledIso).getTime() < Date.now() + 30_000)
-        return toast.error("Schedule must be at least 30 seconds in the future");
-    }
-
+    if (mode === "schedule" && (!scheduledIso || new Date(scheduledIso).getTime() < Date.now() + 30_000)) return toast.error("Choose a Malaysia-time schedule at least 30 seconds ahead.");
     setBusy(true);
     try {
+      // Save only a draft. The approval RPC is the sole queued/scheduled transition.
       const payload = {
-        title: title.trim(),
-        body: body.trim(),
-        url: resolvedUrl,
-        category,
-        audience,
-        deep_link_target: { type: deepLinkType, id: deepLinkId || null },
-        scheduled_at: scheduledIso,
+        title: title.trim(), body: body.trim(), url: resolvedUrl, category, audience,
+        deep_link_target: { type: deepLinkType, id: deepLinkId || null }, scheduled_at: null,
       };
-      if (editingId) {
-        await updateFn({ data: { id: editingId, campaign: payload } });
-        if (mode === "now") await dispatchFn({ data: { id: editingId } });
-        toast.success(
-          mode === "now"
-            ? "Updated & queued for delivery"
-            : mode === "schedule"
-              ? "Updated & rescheduled"
-              : "Draft updated",
-        );
-      } else {
-        const res = await createFn({ data: { campaign: payload, sendNow: mode === "now" } });
-        toast.success(
-          mode === "now"
-            ? "Campaign queued for delivery"
-            : mode === "schedule"
-              ? "Campaign scheduled"
-              : "Draft saved",
-        );
-        if (mode === "now") {
-          try {
-            await dispatchFn({ data: { id: res.id } });
-          } catch (e) {
-            toast.warning("Queued but dispatcher ping failed: " + (e as Error).message);
-          }
-        }
+      let id = editingId;
+      if (id) await updateFn({ data: { id, campaign: payload } });
+      else {
+        const saved = await createFn({ data: { campaign: payload, sendNow: false } });
+        id = saved.id;
+        setEditingId(id);
       }
-      drafts.refetch();
-      resetForm();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      await drafts.refetch();
+      toast.success("Draft saved. No push campaign has been approved yet.");
+      if (mode !== "draft") setApprovalReview({ id, scheduledAt: scheduledIso });
+    } catch {
+      toast.error("Draft save could not be verified. Refresh the campaign list before retrying.");
+    } finally { setBusy(false); }
   }
 
   async function sendTestToMe() {
@@ -555,6 +527,7 @@ function CampaignCenter() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6 pb-24">
+      {approvalReview && <PushCampaignApprovalReview key={approvalReview.id + ":" + approvalReview.scheduledAt} campaignId={approvalReview.id} scheduledAt={approvalReview.scheduledAt} onClose={() => setApprovalReview(null)} onConfirmed={() => { void drafts.refetch(); resetForm(); }} />}
       <AdminTabGuide
         title="Campaign Center"
         storageKey="campaigns"
@@ -651,7 +624,7 @@ function CampaignCenter() {
           </div>
           <div>
             <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-              Schedule (optional)
+              Schedule (Malaysia time, optional)
             </p>
             <Input
               type="datetime-local"
@@ -833,34 +806,19 @@ function CampaignCenter() {
           Send test to me
         </button>
         <button
-          onClick={() => {
-            // Mass sends go to real devices with one click and no undo.
-            // Require an explicit confirm naming the reach (preview first).
-            const reach =
-              preview != null
-                ? `${preview.users === null ? "ALL" : preview.users.toLocaleString()} users · ${preview.devices.toLocaleString()} devices`
-                : "UNKNOWN reach (run Preview reach first)";
-            if (
-              !window.confirm(
-                `Queue this push campaign NOW to ${reach}? There is no undo once dispatch starts.`,
-              )
-            ) {
-              return;
-            }
-            save("now");
-          }}
+          onClick={() => void save("now")}
           disabled={busy}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          {editingId ? "Update & queue" : "Queue now"}
+          Review push approval
         </button>
         <button
           onClick={() => save("schedule")}
           disabled={busy || !scheduledAt}
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-emerald-500/10 disabled:opacity-60"
         >
-          <Calendar className="h-4 w-4" /> {editingId ? "Update & reschedule" : "Schedule"}
+          <Calendar className="h-4 w-4" /> Review scheduled push
         </button>
         <button
           onClick={() => save("draft")}
@@ -914,6 +872,8 @@ function CampaignCenter() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
+                    disabled={row.status !== "draft"}
+                    title={row.status === "draft" ? "Edit draft" : "Approved campaigns retain their reviewed content"}
                     onClick={() =>
                       loadForEdit({
                         id: row.id,
@@ -937,6 +897,8 @@ function CampaignCenter() {
                     <Pencil className="h-3 w-3" /> Edit
                   </button>
                   <button
+                    disabled={row.status !== "draft"}
+                    title={row.status === "draft" ? "Delete draft" : "Approved campaign receipts are retained"}
                     onClick={() => onDelete(row.id)}
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2.5 py-1 text-xs text-rose-200 hover:bg-rose-500/10"
                   >

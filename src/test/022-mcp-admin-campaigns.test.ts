@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   updateCampaign: vi.fn(),
   cancelCampaign: vi.fn(),
   scheduleCampaign: vi.fn(),
+  pushApproval: vi.fn(),
   listBroadcasts: vi.fn(),
   createBroadcast: vi.fn(),
   cancelBroadcast: vi.fn(),
@@ -42,6 +43,8 @@ vi.mock("@/lib/campaigns.functions", () => ({
   cancelCampaign: state.cancelCampaign,
   scheduleCampaign: state.scheduleCampaign,
 }));
+
+vi.mock("@/lib/push-campaign-approval.server", () => ({ runPushCampaignApproval: state.pushApproval }));
 
 vi.mock("@/lib/broadcasts.functions", () => ({
   listBroadcasts: state.listBroadcasts,
@@ -108,6 +111,7 @@ describe("T062 MCP admin_campaign_action", () => {
         select: () => ({
           eq: (_column: string, id: string) => ({
             maybeSingle: async () => {
+              if (table === "push_campaigns") return { data: { id, title: "Saved title", body: "Saved body", url: "/notifications", category: "messages", audience: { type: "all" }, deep_link_target: { type: "notifications", id: null }, is_test: false, status: "draft" }, error: null };
               state.profileLookups.push(id);
               return {
                 data: state.targetUserExists ? { id } : null,
@@ -150,6 +154,9 @@ describe("T062 MCP admin_campaign_action", () => {
       }),
     }));
 
+    state.pushApproval.mockReset().mockImplementation(async (_actor: string, args: any) => args.confirm_token
+      ? { state: "confirmed", campaign_id: args.id, campaign_status: args.scheduled_at ? "scheduled" : "queued", scheduled_at: args.scheduled_at, approved_recipients: 1, replayed: false }
+      : { state: "preview", confirm_token: "exact-push-preview", preview: { campaign_id: args.id, eligible_recipients: 1, activation: "enabled" } });
     state.listMonitoring.mockReset().mockResolvedValue({
       campaigns: [{ id: "11111111-1111-4111-8111-111111111111", title: "Ramadan Cup" }],
       stats: {},
@@ -299,7 +306,7 @@ describe("T062 MCP admin_campaign_action", () => {
     const result = confirmed.structuredContent as any;
     expect(confirmed.isError).toBeFalsy();
     expect(result.mode).toBe("confirmed");
-    expect(result.result).toMatchObject({ status: "queued", channel: "push" });
+    expect(result.result).toMatchObject({ status: "draft", channel: "push", approval_required: true, push_approval: { state: "preview", confirm_token: "exact-push-preview" } });
     expect(state.profileLookups).toEqual([targetUserId, targetUserId]);
     expect(state.createCampaign).toHaveBeenCalledWith({
       data: {
@@ -313,7 +320,7 @@ describe("T062 MCP admin_campaign_action", () => {
           scheduled_at: null,
           is_test: false,
         },
-        sendNow: true,
+        sendNow: false,
       },
     });
     expect(state.auditRows.at(-1)?.row).toMatchObject({
@@ -379,9 +386,8 @@ describe("T062 MCP admin_campaign_action", () => {
       ctx(),
     );
     expect((schedConfirm.structuredContent as any).ok).toBe(true);
-    expect(state.scheduleCampaign).toHaveBeenCalledWith({
-      data: { id: campaignId, scheduled_at: "2026-11-01T10:00:00.000Z" },
-    });
+    expect(state.scheduleCampaign).not.toHaveBeenCalled();
+    expect(state.pushApproval).toHaveBeenLastCalledWith("admin-user-1", { id: campaignId, scheduled_at: "2026-11-01T10:00:00.000Z", confirm_token: "exact-push-preview" });
 
     const annPreview = await invokeCampaignTool(
       {
@@ -489,6 +495,51 @@ describe("T062 MCP admin_campaign_action", () => {
     state.contextMatches = false;
     const res = await invokeCampaignTool({ action: "list", reason: "Review campaign monitoring for the week" }, ctx());
     expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+  });
+
+  it("keeps create-and-send as a saved draft until canonical push approval", async () => {
+    const args = { action: "create", title: "Training update", body: "See current products.", send_now: true, reason: "Announce the reviewed training update" };
+    const preview = await invokeCampaignTool(args);
+    const result = await invokeCampaignTool({ ...args, confirm_token: preview.structuredContent.confirm_token });
+    expect(result.structuredContent.result).toMatchObject({ status: "draft", draft_saved: true, approval_required: true, push_approval: { state: "preview" } });
+    expect(state.createCampaign.mock.calls[0][0].data.sendNow).toBe(false);
+    expect(state.createCampaign.mock.calls[0][0].data.campaign.scheduled_at).toBeNull();
+    expect(state.scheduleCampaign).not.toHaveBeenCalled();
+  });
+
+  it("reports the committed draft when push approval is unavailable", async () => {
+    const args = { action: "create", title: "Training update", body: "See current products.", send_now: true, reason: "Announce the reviewed training update" };
+    const preview = await invokeCampaignTool(args);
+    state.pushApproval.mockRejectedValueOnce(new Error("not deployed"));
+    const result = await invokeCampaignTool({ ...args, confirm_token: preview.structuredContent.confirm_token });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.result).toMatchObject({ status: "draft", draft_saved: true, approval_state: "unavailable" });
+    expect(state.createCampaign).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes next-tick approval through the bound service without spending a generic nonce", async () => {
+    const input = { action: "schedule", campaign_id: "11111111-1111-4111-8111-111111111111", scheduled_at: null, reason: "Approve the exact saved campaign" };
+    const preview = await invokeCampaignTool(input);
+    expect(preview.structuredContent.mode).toBe("preview");
+    const confirmed = await invokeCampaignTool({ ...input, confirm_token: preview.structuredContent.confirm_token });
+    expect(confirmed.structuredContent.mode).toBe("confirmed");
+    expect(state.usedNonces.size).toBe(0);
+    expect(state.scheduleCampaign).not.toHaveBeenCalled();
+    expect(state.pushApproval).toHaveBeenLastCalledWith("admin-user-1", { id: input.campaign_id, scheduled_at: null, confirm_token: "exact-push-preview" });
+  });
+
+  it("refuses hidden content edits during schedule approval", async () => {
+    const result = await invokeCampaignTool({ action: "schedule", campaign_id: "11111111-1111-4111-8111-111111111111", scheduled_at: null, title: "Changed after preview", reason: "Approve the exact saved campaign" });
+    expect(result.structuredContent.error.code).toBe("invalid_input");
+    expect(state.pushApproval).not.toHaveBeenCalled();
+  });
+
+  it("retains persisted draft fields in the actual nested update contract", async () => {
+    const input = { action: "update", campaign_id: "11111111-1111-4111-8111-111111111111", title: "New title", reason: "Clarify the saved campaign title" };
+    const preview = await invokeCampaignTool(input);
+    const result = await invokeCampaignTool({ ...input, confirm_token: preview.structuredContent.confirm_token });
+    expect(result.isError).toBeFalsy();
+    expect(state.updateCampaign).toHaveBeenCalledWith({ data: { id: input.campaign_id, campaign: { title: "New title", body: "Saved body", url: "/notifications", category: "messages", audience: { type: "all" }, deep_link_target: { type: "notifications", id: null }, scheduled_at: null, is_test: false } } });
   });
 
   it("throws when the service signing secret is missing", async () => {
