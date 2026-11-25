@@ -187,7 +187,10 @@ function paymentTimestamp(value: unknown): bigint | null {
   return BigInt(milliseconds) * 1_000n + BigInt((match[7] ?? "").padEnd(6, "0").slice(3));
 }
 
-function completeProfileRows(result: Parameters<typeof completeRows>[0], userIds: string[]) {
+function completeProfileRows(
+  result: Parameters<typeof completeRows>[0],
+  userIds: string[],
+): Array<Record<string, unknown>> {
   const wanted = new Set(userIds.map((id) => id.toLowerCase()));
   const seen = new Set<string>();
   const rows = completeRows(result, MAX_SESSION_CAPACITY).map((row) => {
@@ -212,7 +215,7 @@ function completeParticipantRows(
   result: Parameters<typeof completeRows>[0],
   sessionId: string,
   userIds: string[],
-) {
+): Array<Record<string, unknown>> {
   const wanted = new Set(userIds.map((id) => id.toLowerCase()));
   const seen = new Set<string>();
   const rows = completeRows(result, MAX_SESSION_CAPACITY).map((row) => {
@@ -237,7 +240,7 @@ function completePaymentRows(
   result: Parameters<typeof completeRows>[0],
   sessionId: string,
   userIds: string[],
-) {
+): Array<Record<string, unknown>> {
   const wanted = new Set(userIds.map((id) => id.toLowerCase()));
   const seen = new Set<string>();
   const instants = new Set<string>();
