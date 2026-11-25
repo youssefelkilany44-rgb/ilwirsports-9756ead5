@@ -40,7 +40,7 @@ function roleClient(ctx: ToolContext): ReturnType<typeof admin.supabaseForUser> 
   }
   const hostQuery = {
     select(columns: string) {
-      expect(columns).toBe("id");
+      expect(columns).toBe("id, host_id");
       return this;
     },
     eq(column: string, value: unknown) {
