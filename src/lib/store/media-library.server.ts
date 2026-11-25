@@ -1,3 +1,5 @@
+import {GLB_STATIC_PROFILE} from "./media-glb";
+import {makeGlbReceipt,readGlbReceipt,type GlbReceipt} from "./media-model-receipt";
 import {canonicalJson} from "./mutation-protocol.server";
 import {readCappedResponseBody} from "@/lib/capped-response-body.server";
 import {verifyGif,MAX_GIF_BYTES} from "./media-gif";
@@ -13,6 +15,15 @@ const asset=(row:Omit<MediaAsset,"publicUrl">):MediaAsset=>({...row,publicUrl:pu
 async function staff(actor:string){await assertStaff(actor,STORE_WRITE_ROLES)}
 async function privateStaging(){const {data,error}=await supabaseAdmin.storage.getBucket("store-media-staging");if(error||!data||data.public!==false)throw new Error("Private staging is unavailable or misconfigured.");}
 function ensurePublishable(mime:string){if(mime==="application/pdf")throw new Error("Public PDF uploads are held until document scanning is available. Paid originals belong in private product storage.");}
+export async function getMediaUploadCapabilities(actor:string){
+ await staff(actor);
+ const {data,error}=await db.rpc("store_media_model_capability_v1");
+ const modelsAvailable=!error&&data?.enabled===true&&data?.profile===GLB_STATIC_PROFILE&&data?.policyVersion===1;
+ return {modelsAvailable,modelProfile:modelsAvailable?GLB_STATIC_PROFILE:null,documentsAvailable:false as const};
+}
+async function requireModelCapability(actor:string){
+ if(!(await getMediaUploadCapabilities(actor)).modelsAvailable)throw new Error("Static GLB uploads are not available yet. Existing image and video uploads remain available.");
+}
 async function digest(bytes:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")}
 async function verifyPublicBytes(a:{path:string;mime:string;bytes:number;sha256:string}){
  const url=published.getPublicUrl(a.path).data.publicUrl;
@@ -33,7 +44,7 @@ const uploadOrigin:MediaOrigin={origin_kind:"upload",origin_source_id:null,origi
 const originColumns="origin_kind,origin_source_id,origin_source_sha,origin_url,origin_transform,expected_sha256,output_width,output_height";
 const getOrigin=(row:MediaOrigin):MediaOrigin=>({origin_kind:row.origin_kind,origin_source_id:row.origin_source_id,origin_source_sha:row.origin_source_sha,origin_url:row.origin_url,origin_transform:row.origin_transform,expected_sha256:row.expected_sha256,output_width:row.output_width,output_height:row.output_height});
 async function ensureJob(actor:string,input:unknown,origin:MediaOrigin=uploadOrigin){
- await staff(actor);const d=mediaCreateSchema.parse(input);ensurePublishable(d.mime);if(d.mime==="image/gif"&&d.bytes>MAX_GIF_BYTES)throw new Error("GIF must be at most 4 MB.");if(isRasterMime(d.mime)&&d.bytes>8*1024*1024)throw new Error("Raster must be at most 8 MB.");await privateStaging();const id=d.requestId;
+ await staff(actor);const d=mediaCreateSchema.parse(input);ensurePublishable(d.mime);if(d.mime==="model/gltf-binary"){if(origin.origin_kind!=="upload"||d.bytes<28)throw new Error("Use a complete static GLB file upload.");await requireModelCapability(actor);}if(d.mime==="image/gif"&&d.bytes>MAX_GIF_BYTES)throw new Error("GIF must be at most 4 MB.");if(isRasterMime(d.mime)&&d.bytes>8*1024*1024)throw new Error("Raster must be at most 8 MB.");await privateStaging();const id=d.requestId;
  const {error}=await db.from("store_media_uploads").insert({id,actor,name:d.name,folder:d.folder,mime:d.mime,bytes:d.bytes,...origin});
  if(error&&error.code!=="23505")check(error);
  const job=await getJob(actor,id);
@@ -59,6 +70,11 @@ export async function readVerifiedMediaAsset(actor:string,id:string,selectable=t
  const {data:info,error:infoError}=await published.info(a.path);
  if(infoError||!info||info.size!==a.bytes)throw new Error("Asset storage verification failed.");
  const raw=await verifyPublicBytes(a);
+ if(a.mime==="model/gltf-binary"){
+  const receipt=readGlbReceipt(a);
+  const summary=await (await import("./media-glb.server")).verifyStaticGlb(raw);
+  if(canonicalJson(receipt.summary)!==canonicalJson(summary))throw new Error("Model inspection does not match the verified asset bytes.");
+ }
  if(a.mime==="video/mp4"||a.mime==="video/webm")await (await import("./media-video.server")).verifyVideoContainer(raw,a.mime);
  return a;
 }
@@ -68,7 +84,7 @@ export async function mediaUploadStatus(actor:string,id:string){
 export async function finalizeMediaUpload(actor:string,id:string){
  await staff(actor);const j=await getJob(actor,id);
  if(j.state==="ready"&&j.asset_id)return {asset:await readVerifiedMediaAsset(actor,j.asset_id,false),replayed:true};
- ensurePublishable(j.mime);await privateStaging();
+ ensurePublishable(j.mime);if(j.mime==="model/gltf-binary")await requireModelCapability(actor);await privateStaging();
  const {data:bucket,error:bucketError}=await supabaseAdmin.storage.getBucket("store-assets");
  if(bucketError||!bucket||bucket.public!==true)throw new Error("Public artwork bucket unavailable.");
  if(j.state==="cancelled"||j.attempts>=3||Date.parse(j.expires_at)<=Date.now())throw new Error("Upload cancelled, expired or retry limit reached.");
@@ -84,6 +100,11 @@ export async function finalizeMediaUpload(actor:string,id:string){
   if(readError||!blob||blob.size!==j.bytes)throw new Error("Private staging read-back failed.");
   const bytes=await blob.arrayBuffer();const mime=detectMediaMime(new Uint8Array(bytes));
   if(mime!==j.mime)throw new Error("Uploaded bytes do not match the declared supported format.");
+  let modelReceipt:GlbReceipt|null=null;
+  if(mime==="model/gltf-binary"){
+   const summary=await (await import("./media-glb.server")).verifyStaticGlb(new Uint8Array(bytes));
+   modelReceipt=makeGlbReceipt(await digest(bytes),bytes.byteLength,summary);
+  }
   if(mime==="image/gif")verifyGif(new Uint8Array(bytes));
    if(mime==="video/mp4"||mime==="video/webm")await (await import("./media-video.server")).verifyVideoContainer(new Uint8Array(bytes),mime);
   if(isRasterMime(mime))await (await import("./media-raster.server")).verifyRaster(new Uint8Array(bytes));
@@ -100,8 +121,13 @@ export async function finalizeMediaUpload(actor:string,id:string){
   const {data:storedInfo,error:storedInfoError}=await published.info(path);
   if(storedInfoError||!storedInfo||storedInfo.size!==j.bytes)throw new Error("Public asset size verification failed.");
   await verifyPublicBytes({path,mime,bytes:j.bytes,sha256:sha});
-  const {data,error}=await db.rpc("finish_store_media_upload",{p_actor:actor,p_job:id,p_lease:lease,p_sha:sha,p_path:path});check(error);
+  const parameters={p_actor:actor,p_job:id,p_lease:lease,p_sha:sha,p_path:path};
+  const {data,error}=modelReceipt
+   ?await db.rpc("finish_store_media_upload_v2",{...parameters,p_inspection:modelReceipt})
+   :await db.rpc("finish_store_media_upload",parameters);
+  check(error);
   if(!data)throw new Error("Media receipt missing.");
+  if(modelReceipt&&canonicalJson(readGlbReceipt(data))!==canonicalJson(modelReceipt))throw new Error("Model receipt read-back differs from the verified upload.");
   await staging.remove([stagedPath]).catch(()=>undefined);
   return {asset:asset(data),replayed:false};
  }catch(e){

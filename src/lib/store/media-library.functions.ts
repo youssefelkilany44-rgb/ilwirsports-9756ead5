@@ -19,3 +19,5 @@ export const importMediaArtworkFn=createServerFn({method:"POST"}).middleware([re
 export const getMediaLineageFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaJobSchema.parse(d)).handler(async({context,data})=>(await import("./media-library.server")).getMediaLineage(context.userId,data.id));
 
 export const backfillMediaReferenceSourceFn=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>mediaReferenceBackfillSchema.parse(d)).handler(async({context,data})=>(await import("./media-usage.server")).backfillMediaReferenceSource(context.userId,data));
+
+export const getMediaUploadCapabilitiesFn=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>(await import("./media-library.server")).getMediaUploadCapabilities(context.userId));
