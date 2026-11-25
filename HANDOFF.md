@@ -8560,3 +8560,6 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 
 ## Agent01 article share contracts — 2026-11-25T07:36:44.465Z
 - Existing caller-RLS article share adapter now has strict due/published receipt and bounded projected output validation. Independent final source review CLEAR;102/102 in3native suites and scopedlint passed. Report docs/omnicommerce/agent01-article-share-contracts.md; native agent01-share-article-corrected-02.json. Actual original99/102 andlint failure retained. No social publishing/SQL/deployment. Combined guard/push pending.
+
+## Agent01 merchant product detail contracts — 2026-11-25T08:01:10.035Z
+Existing store-staff detail adapter now has strict counted bounded parent/child reads and concrete projected output, retaining canonical readiness and real staff authorization. Original02213failures independently proved on unchangedcode; four fixture lines plus negative availabilitycontrol repair that baseline53/53. Counted-detail and actualSDK fixtures then passed175/175 in3native suites, scopedlint0; exactformattedsource independentlyCLEAR. Report docs/omnicommerce/agent01-merchant-product-detail-contracts.md; receipt agent01-merchant-detail-corrected-02.json. NoSQL/businesspricing/feed/permissionpolicy change. Fullguard andfeaturepush remain pending.

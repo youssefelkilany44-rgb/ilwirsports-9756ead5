@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import {
+  productDetailErrorSchema,
+  productDetailSchema,
+} from "@/lib/mcp/product-detail-contracts.server";
+import {
+  createDetailBoundary,
+  DETAIL_PRIVATE,
+} from "@/test/support/merchant-product-detail-boundary";
 import createDraft from "@/lib/mcp/tools/store-create-product-draft";
 import updateLive from "@/lib/mcp/tools/store-update-live-product";
 
@@ -28,6 +37,7 @@ import { resolveCommerceQuote } from "@/lib/commerce-quote.server";
 
 const h = vi.hoisted(() => ({
   product: {} as Record<string, any>,
+  detailBoundary: null as ReturnType<typeof createDetailBoundary> | null,
   articles: [] as Array<Record<string, any>>,
   articlePlans: [] as Array<Record<string, any>>,
   publicQueries: [] as Array<Record<string, unknown>>,
@@ -81,7 +91,18 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
     jsonResult: (value: unknown) => ({ structuredContent: value }),
     supabaseForUser: () => ({}),
     supabaseServiceRole: () => ({
-      from: (table: string) => query(table),
+      from: (table: string) => {
+        if (!h.detailBoundary) return query(table);
+        if (
+          table === "products" ||
+          table === "product_variants" ||
+          table === "product_images" ||
+          table === "product_digital_assets"
+        ) {
+          return h.detailBoundary.client.from(table);
+        }
+        throw new Error("Unexpected table in the isolated detail fixture");
+      },
       storage: {
         from: () => ({
           list: async () => ({ data: [{ name: "lesson.pdf", metadata: { size: 1024, mimetype: "application/pdf" } }], error: null }),
@@ -346,14 +367,78 @@ function product(kind: string, overrides: Record<string, unknown> = {}) {
       { id: "image-1", url: IMAGE, alt: "ILWIR match jersey", position: 0 },
       { id: "image-2", url: "https://cdn.ilwirsports.app/jersey-back.webp", alt: "Jersey back", position: 1 },
     ],
-    product_variants: [{ id: VARIANT, size: "M", color: "black", stock: 4, price_cents: null }],
+    product_variants: [
+      { id: VARIANT, size: "M", color: "black", stock: 4, available: 4, price_cents: null },
+    ],
     product_digital_assets: kind === "digital_download" ? [{ storage_path: "digital/lesson.pdf", is_current: true }] : [],
     ...overrides,
   };
 }
 
+// Supply explicit raw database rows only for the detail invocation. The legacy
+// shared rows and query fake remain unchanged for all other tool assertions.
+function countedDetailFixture() {
+  const fixture = createDetailBoundary();
+  fixture.tables.products = [
+    {
+      compare_at_price_cents: null,
+      requires_package: false,
+      archived_at: null,
+      created_at: "2026-10-01T00:00:00.000Z",
+      faq: null,
+      ...h.product,
+    },
+  ];
+  const rows = z.array(z.record(z.unknown()));
+  fixture.tables.product_variants = rows.parse(h.product.product_variants).map((row, index) => ({
+    product_id: PRODUCT,
+    package_id: null,
+    sku: null,
+    sort: index,
+    gtin: null,
+    mpn: null,
+    ...row,
+  }));
+  fixture.tables.product_images = rows.parse(h.product.product_images).map((row, index) => ({
+    ...row,
+    product_id: PRODUCT,
+    id: "00000000-0000-4000-8000-" + String(index + 20).padStart(12, "0"),
+  }));
+  fixture.tables.product_digital_assets = rows
+    .parse(h.product.product_digital_assets)
+    .map((row, index) => ({
+      ...row,
+      product_id: PRODUCT,
+      id: "00000000-0000-4000-8000-" + String(index + 30).padStart(12, "0"),
+    }));
+  return fixture;
+}
+
+async function readCountedDetail(fixture = countedDetailFixture()) {
+  const previous = h.detailBoundary;
+  h.detailBoundary = fixture;
+  try {
+    return await adminGetProductDetail.handler({ product_id: PRODUCT }, ctx);
+  } finally {
+    h.detailBoundary = previous;
+  }
+}
+
+const detailOutput = z.object({ detail: productDetailSchema }).strict();
+function expectDetailFailure(value: unknown, code: string) {
+  const reply = z
+    .object({
+      isError: z.literal(true),
+      structuredContent: z.object({ error: productDetailErrorSchema }).strict(),
+    })
+    .parse(value);
+  expect(reply.structuredContent.error.code).toBe(code);
+  expect(JSON.stringify(value)).not.toContain(DETAIL_PRIVATE);
+}
+
 beforeEach(() => {
   h.product = product("physical");
+  h.detailBoundary = null;
   h.articles = [];
   h.articlePlans = [];
   h.publicQueries = [];
@@ -409,7 +494,14 @@ beforeEach(() => {
   });
   h.previewVariants.mockReset().mockResolvedValue({ diff: {}, diffHash: "valid-variants-preview-hash-0001" });
   h.confirmVariants.mockReset().mockImplementation(async (input: Record<string, any>) => {
-    h.product = { ...h.product, product_variants: input.variants };
+    // This matrix models unreserved variants. The public view supplies the derived available column.
+    h.product = {
+      ...h.product,
+      product_variants: input.variants.map((variant: Record<string, unknown>) => ({
+        ...variant,
+        available: variant.stock,
+      })),
+    };
     h.auditRows.push({ source: "authority", action: "store.product_variants_replace" });
     return { changed: 1, audit_id: "variants-audit-1" };
   });
@@ -479,6 +571,26 @@ describe("022 T160 store handler propagation matrix", () => {
     },
   );
 
+  it("keeps merchant stock verification when public availability is absent or zero", async () => {
+    h.product = product("physical");
+    delete h.product.product_variants[0].available;
+    const unverified = await loadFeedItems();
+    expect(unverified.error).toBe(false);
+    expect(unverified.items).toHaveLength(0);
+    expect(unverified.skipped).toContainEqual(
+      expect.objectContaining({
+        reason: "sellable availability unverified",
+      }),
+    );
+
+    h.product.product_variants[0].available = 0;
+    const fullyReserved = await loadFeedItems();
+    expect(fullyReserved.error).toBe(false);
+    expect(fullyReserved.items).toHaveLength(1);
+    expect(fullyReserved.items[0].availability).toBe("out_of_stock");
+    expect(h.product.product_variants[0].stock).toBe(4);
+  });
+
   it.each(["physical", "power_up", "digital_download", "external_link"])(
     "projects a %s price edit to grid/search, PDP/SEO, merchant feeds, sitemap, and admin views",
     async (kind) => {
@@ -544,9 +656,19 @@ describe("022 T160 store handler propagation matrix", () => {
     expect(await sitemap.text()).toContain("/product/ilwir-match-jersey");
 
     const adminList = await adminListProducts.handler({ status: "live", limit: 10 } as never, ctx);
-    const adminDetail = await adminGetProductDetail.handler({ product_id: PRODUCT } as never, ctx);
+      const detailFixture = countedDetailFixture();
+      const adminDetail = await readCountedDetail(detailFixture);
     expect((adminList as any).structuredContent.products[0]).toMatchObject({ id: PRODUCT, price_cents: 14900 });
-    expect((adminDetail as any).structuredContent.product).toMatchObject({ id: PRODUCT, price_cents: 14900 });
+      expect(adminDetail).not.toMatchObject({ isError: true });
+      const detail = detailOutput.parse(adminDetail.structuredContent).detail;
+      expect(detail.product).toMatchObject({ id: PRODUCT, price_cents: 14900 });
+      expect(detail.evidence).toMatchObject({
+        variants_count: 1,
+        images_count: 2,
+        parent_rechecked: true,
+      });
+      expect(detailFixture.reads.every((read) => read.exact)).toBe(true);
+      expect(detailFixture.writes).toEqual([]);
     },
   );
 
@@ -790,7 +912,7 @@ describe("022 T160 store handler propagation matrix", () => {
         status: "published",
         published_at: "2026-10-01T00:00:00.000Z",
         updated_at: "2026-10-01T00:00:00.000Z",
-        metadata: { auto: true },
+          metadata: { auto: true, article_agent: "product" },
       }];
       const preview = await setProductActive.handler(
         { product_id: PRODUCT, mode: "unpublish", confirm: false } as never,
@@ -849,7 +971,7 @@ describe("022 T160 store handler propagation matrix", () => {
         status: "published",
         published_at: "2026-10-01T00:00:00.000Z",
         updated_at: "2026-10-01T00:00:00.000Z",
-        metadata: { auto: true },
+          metadata: { auto: true, article_agent: "product" },
       }];
       const preview = await setProductActive.handler(
         { product_id: PRODUCT, mode: "archive", confirm: false } as never,
@@ -1091,5 +1213,85 @@ describe("022 T160 store handler propagation matrix", () => {
     expect((result as any).isError).toBeUndefined();
     expect(h.auditRows.filter((row) => row.action === "store.product_asset_attach")).toHaveLength(1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("022 counted product detail fixture controls", () => {
+  it("preserves FREE digital readiness and keeps the counted fixture isolated", async () => {
+    h.product = product("digital_download", {
+      billing_model: "free",
+      price_cents: 0,
+      currency: null,
+    });
+    const before = JSON.stringify(h.product);
+    const fixture = countedDetailFixture();
+    const result = await readCountedDetail(fixture);
+    expect(result).not.toMatchObject({ isError: true });
+    const detail = detailOutput.parse(result.structuredContent).detail;
+    expect(detail.readiness).toMatchObject({
+      has_price: true,
+      has_digital_asset: true,
+      in_stock: true,
+    });
+    expect(detail.evidence).toMatchObject({ current_asset: "present", current_asset_count: 1 });
+    expect(fixture.reads.filter((read) => read.table === "products")).toHaveLength(2);
+    expect(fixture.reads.every((read) => read.exact && !read.columns.includes("*"))).toBe(true);
+    expect(fixture.writes).toEqual([]);
+    expect(JSON.stringify(h.product)).toBe(before);
+    expect(h.detailBoundary).toBeNull();
+    expect(h.auditRows).toEqual([]);
+  });
+
+  it.each([
+    ["missing error", { data: [], count: 0 }],
+    ["false error", { data: [], error: false, count: 0 }],
+    ["missing count", { data: [], error: null }],
+    ["inherited receipt", Object.create({ data: [], error: null, count: 0 })],
+  ] as const)("refuses a %s parent receipt before reading children", async (_name, response) => {
+    const fixture = countedDetailFixture();
+    fixture.controls.products = { response };
+    expectDetailFailure(await readCountedDetail(fixture), "read_incomplete");
+    expect(fixture.reads.map((read) => read.table)).toEqual(["products"]);
+    expect(fixture.writes).toEqual([]);
+  });
+
+  it.each(["product_variants", "product_images"] as const)(
+    "refuses a truncated %s cohort without a zero-value success",
+    async (table) => {
+      const fixture = countedDetailFixture();
+      // The fake computes the full matching count before applying this cap.
+      fixture.controls[table] = { cap: 0 };
+      expectDetailFailure(await readCountedDetail(fixture), "read_incomplete");
+      expect(fixture.reads.some((read) => read.table === table && read.exact)).toBe(true);
+      expect(fixture.writes).toEqual([]);
+    },
+  );
+
+  it("refuses failed or malformed current-asset evidence instead of reporting no asset", async () => {
+    h.product = product("digital_download");
+    const fixture = countedDetailFixture();
+    fixture.controls.product_digital_assets = {
+      response: { data: null, error: { message: DETAIL_PRIVATE }, count: null },
+    };
+    expectDetailFailure(await readCountedDetail(fixture), "asset_check_failed");
+    fixture.controls.product_digital_assets = { response: { data: [], error: false, count: 0 } };
+    expectDetailFailure(await readCountedDetail(fixture), "read_incomplete");
+    expect(fixture.writes).toEqual([]);
+  });
+
+  it("refuses a changed parent even when the returned ID and count are unchanged", async () => {
+    const fixture = countedDetailFixture();
+    fixture.controls.products = {
+      respond: (read, selected, count) => ({
+        data: selected.map((row) =>
+          read.attempt === 2 ? { ...row, title: "Changed after child reads" } : row,
+        ),
+        error: null,
+        count,
+      }),
+    };
+    expectDetailFailure(await readCountedDetail(fixture), "read_incomplete");
+    expect(fixture.reads.filter((read) => read.table === "products")).toHaveLength(2);
+    expect(fixture.writes).toEqual([]);
   });
 });
