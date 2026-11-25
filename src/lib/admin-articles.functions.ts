@@ -11,7 +11,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
-import { displayArticleAuthor, linkedArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
+import { displayArticleAuthor, newArticleAuthor, editorialDisclosure } from "@/lib/article-author-identity";
 import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
 import {
   articleKind,
@@ -640,16 +640,12 @@ export async function buildReadinessReport(p: ReadinessInput) {
     });
   }
 
-  // Article → Author edge (verified Person or Organization + ProfilePage).
+  // Article → Author edge comes from the currently approved immutable profile.
   const authorName = (p.author_name ?? "").trim();
-  // The public display fallback must not turn a missing byline into a verified author.
-  const authorProfile = authorName ? linkedArticleAuthor(authorName) : null;
-  const authorProfileOk = Boolean(authorProfile?.href);
-  const authorDetail = authorProfile?.href
-    ? `Linked to ${authorProfile.href} (${authorProfile.name === "ILWIR Editorial" ? "Organization" : "Person"} + ProfilePage)`
-    : authorName
-      ? `Author "${authorName}" has no verified profile page`
-      : "No author set";
+  const { approvedAuthorReadiness } = await import("./article-author-readiness.server");
+  const authorProfile = await approvedAuthorReadiness(p.author_name);
+  const authorProfileOk = authorProfile.ok;
+  const authorDetail = authorProfile.detail;
   checks.push({
     key: "author_profile",
     label: "Author profile page (Article → Author)",
