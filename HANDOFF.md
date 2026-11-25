@@ -8407,3 +8407,11 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 - Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
 - NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
 - Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.
+
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
