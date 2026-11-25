@@ -40,7 +40,8 @@ const rows=deriveMasterRequirements(master).map(requirement=>{
   deployment_receipt:null,live_acceptance_evidence:null,blocker:null,stages:{implementation:present?"IN_PROGRESS":"NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"}};
 });
 const round5=JSON.parse(readFileSync(resolve(dir,"round5-requirements.json"),"utf8"));
-for(const item of round5){
+const round10=JSON.parse(readFileSync(resolve(dir,"round10-owner-requirements.json"),"utf8"));
+for(const item of [...round5,...round10]){
   rows.push({...item,shopify_reference:null,tool_name:null,existing_implementation:null,handler_path:null,backend_service:null,frontend_interface:null,mcp_tool:null,status:"NOT_STARTED",database_dependency:null,test_path:null,review_evidence:null,commit_sha:null,integration_evidence:null,migration_evidence:null,deployment_receipt:null,live_acceptance_evidence:null,blocker:null,stages:{implementation:"NOT_STARTED",tests:"NOT_STARTED",independent_review:"NOT_STARTED",integration:"NOT_STARTED",migration:"NOT_STARTED",deployment:"NOT_STARTED",live_acceptance:"NOT_STARTED"}});
 }
 const r5Evidence=JSON.parse(readFileSync(resolve(dir,"round5-source-candidates.v1.json"),"utf8").replace(/^\uFEFF/,""));
@@ -54,8 +55,9 @@ for(const [id,e] of Object.entries(r5Evidence)){
  r.status="IN_PROGRESS";
  r.stages.implementation="IN_PROGRESS";
 }
-assert.equal(rows.length,778);
-assert.equal(new Set(rows.map(r=>r.requirement_id)).size,778);
+const expectedCount=760+round5.length+round10.length;
+assert.equal(rows.length,expectedCount);
+assert.equal(new Set(rows.map(r=>r.requirement_id)).size,expectedCount);
 for(const r of rows)for(const k of ["backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"])if(!(k in r))r[k]=k==="next_executable_task"?"Inspect authoritative existing implementation, establish evidence and complete assigned scope.":null;
 const target=resolve(dir,"requirements.json");
 if(existsSync(target)){
@@ -65,9 +67,9 @@ if(existsSync(target)){
   for (const r of rows) {
     const old=prev.get(r.requirement_id);
     if(!old)continue;
-    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages","backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task"]) if(old[k]!=null && !(r5Evidence[r.requirement_id]?.[k]))r[k]=old[k];
+    for(const k of ["database_dependency","test_path","commit_sha","deployment_receipt","live_acceptance_evidence","blocker","stages","backend_service","frontend_interface","mcp_tool","review_evidence","integration_evidence","migration_evidence","next_executable_task","execution_plan"]) if(old[k]!=null && !(r5Evidence[r.requirement_id]?.[k]))r[k]=old[k];
     if(r.existing_implementation && r.stages.implementation==="NOT_STARTED")r.stages.implementation="IN_PROGRESS";
-    if(["CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
+    if(["IN_PROGRESS","CODED","TESTED","REVIEWED","MERGED","DEPLOYED","LIVE_VERIFIED","BLOCKED"].includes(old.status))r.status=old.status;
   }
 }
 writeFileSync(target, JSON.stringify(rows,null,2)+"\n");

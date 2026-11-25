@@ -1,0 +1,176 @@
+=== fence-red-marketing.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+
+=== fence-red-marketing-diagnostic.log ===
+[last 15 lines; complete diagnostic preserved separately]
++ (( attempt<120 ))
+++ q -c 'SELECT (clock_timestamp()>lease_until)::int FROM omni_marketing_email_approvals WHERE campaign_id='\''bf17557b-9580-46be-93e9-1c29f4261ecf'\'''
+++ psql -X -v ON_ERROR_STOP=1 -At -d omni_marketing_421 -c 'SELECT (clock_timestamp()>lease_until)::int FROM omni_marketing_email_approvals WHERE campaign_id='\''bf17557b-9580-46be-93e9-1c29f4261ecf'\'''
++ actual=1
++ [[ 1 == \1 ]]
++ printf %s 1
++ return 0
++ printf 'COMMIT;\n\\q\n'
++ exec
++ wait 641
++ wait 648
+++ cat /tmp/tmp.IIa88PB9k3/expiry-result
++ test t = f
++ dropdb --force --if-exists omni_marketing_421
++ rm -rf /tmp/tmp.IIa88PB9k3
+
+=== fence-red-wishlist.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+CREATE EXTENSION
+CREATE TYPE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:14: NOTICE:  constraint "wishlists_owner_chk" of relation "wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:46: NOTICE:  trigger "trg_wishlists_set_token" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:57: NOTICE:  policy "Anon can insert guest wishlist" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:177: NOTICE:  trigger "trg_wishlist_variant_alerts" for relation "public.product_variants" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:198: NOTICE:  trigger "trg_wishlist_product_price_alerts" for relation "public.products" does not exist, skipping
+CREATE FUNCTION
+CREATE TRIGGER
+PASS native wishlist delivery: actual original queue, derived-stock producer, legacy quarantine, ACL, clock gate, default-deny preferences, two-session claim, stale offer, shared promo cap, provider fixture receipt/replay, bounded retry, ambiguity reconciliation, sanitized health.
+
+=== fence-green-marketing.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+PASS observed consent lock crosses lease expiry: blocked=1 validation=false send_started_at=null expiry_reconciled=failed
+PASS native consent/dedupe + email candidate: disabled policy, role/ACL, immutable approved copy/channel, actual clock gate, concurrent shared recipient, wrong address, single provider-start fence, receipt replay, opt-out, cancellation. Provider ID fixture only.
+
+=== fence-green-wishlist.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+CREATE EXTENSION
+CREATE TYPE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:14: NOTICE:  constraint "wishlists_owner_chk" of relation "wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:46: NOTICE:  trigger "trg_wishlists_set_token" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:57: NOTICE:  policy "Anon can insert guest wishlist" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:177: NOTICE:  trigger "trg_wishlist_variant_alerts" for relation "public.product_variants" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:198: NOTICE:  trigger "trg_wishlist_product_price_alerts" for relation "public.products" does not exist, skipping
+CREATE FUNCTION
+CREATE TRIGGER
+PASS native wishlist delivery: actual original queue, derived-stock producer, legacy quarantine, ACL, clock gate, default-deny preferences, two-session claim, stale offer, shared promo cap, provider fixture receipt/replay, bounded retry, ambiguity reconciliation, sanitized health.
+
+=== fence-observed-green-marketing.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+PASS observed marketing advisory contention: gate_ready=1 blocked_workers=2 ready=1 skipped=1 reservation_count=1 queued_delivery_count=1
+OBSERVED expiry validation=f started_after_expiry=
+PASS exact restored validation body rejects consent-wait expiry; send_started_at remains NULL
+
+=== fence-observed-green-wishlist.log ===
+DO
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+psql:supabase/migrations/20261026130300_marketing_email_consent.sql:14: NOTICE:  policy "marketing_email_consent_select_own" for relation "public.marketing_email_consent" does not exist, skipping
+CREATE EXTENSION
+CREATE TYPE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+CREATE VIEW
+CREATE VIEW
+CREATE VIEW
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:14: NOTICE:  constraint "wishlists_owner_chk" of relation "wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:46: NOTICE:  trigger "trg_wishlists_set_token" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:57: NOTICE:  policy "Anon can insert guest wishlist" for relation "public.wishlists" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:177: NOTICE:  trigger "trg_wishlist_variant_alerts" for relation "public.product_variants" does not exist, skipping
+psql:supabase/migrations/20260705233844_cd3c00f3-8e24-46df-a516-d6ade71f55a9.sql:198: NOTICE:  trigger "trg_wishlist_product_price_alerts" for relation "public.products" does not exist, skipping
+PASS observed wishlist SKIP LOCKED overlap: first_ready=1 nowait_sqlstate=55P03 second_state=idle leased_count=1

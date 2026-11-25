@@ -449,6 +449,7 @@ function ConnectionStatusBadge() {
       return { actorId, actorRevision, data: await fetchStatus({}) };
     },
     retry: 1,
+    throwOnError: false,
     enabled: mounted && !loading && !!actorId,
     staleTime: 30_000,
     refetchOnWindowFocus: true,

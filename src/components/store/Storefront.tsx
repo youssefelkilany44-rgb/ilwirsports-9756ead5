@@ -1,3 +1,4 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. New store features land here once and appear in both modes.
 //
@@ -32,7 +33,6 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
-import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
 import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
@@ -699,14 +699,20 @@ function Reveal({
   delay?: number;
   reduced: boolean;
 }) {
-  if (reduced) return <>{children}</>;
+  // Keep the host node and initial styles identical on the server and the
+  // first client render. The browser can know reduced motion before hydration.
+  // Zero-duration animation reveals that content immediately without a stagger
+  // or waiting for a viewport observer, while preserving every child node.
   return (
     <motion.div
       data-ilwir-store-reveal=""
       initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      animate={reduced ? { opacity: 1, y: 0 } : undefined}
+      whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={
+        reduced ? { duration: 0, delay: 0 } : { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }
+      }
     >
       {children}
     </motion.div>

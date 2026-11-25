@@ -1,0 +1,25 @@
+{
+  "at": "2026-11-25T01:46:34.831Z",
+  "before": "43b83b6d9e94477abc603eab60a40b51e476773d",
+  "source_candidate": "9a835df41c6d24a0654d657395deacf3130af028",
+  "head": "a83b2e325990e74e9ae682b2cce5029ac12b2747",
+  "source_delta": [
+    "specs/038-omnicommerce/r10-release-e-serialization-evidence.md",
+    "src/lib/store-public.functions.ts",
+    "src/test/038-r10-homepage-public-products.test.ts"
+  ],
+  "corrected_aliases_and_handler_match": true,
+  "preexisting_root_media_seo_delta_preserved": true,
+  "normalized_residual_diff_sha256": "25003388f6dfcb3956fb82079f1adf813be5905eb89003722dbcdb7591f5d017",
+  "test_and_evidence_blobs_exact": true,
+  "whole_source_blob_identity": "not applicable: root intentionally retains prior media/SEO implementation",
+  "independent_review_sha256": "e220cfad2cc46a989cd5e5198db9e451ec67265cfc6a5d015be56a52fe9993a3",
+  "focused_test": "src/test/038-r10-homepage-public-products.test.ts",
+  "exit_code": 0,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-integrated-E-serialization-focused.log",
+  "log_sha256": "c0d39a951c462fe306c87aff24fa2f716f68143d2d75034fa4637a02f930c205",
+  "full_integrated_guard": "NOT_RUN",
+  "release_guard": "separate exact E worktree, owned by release_d_fix; independent result required",
+  "source_worktree_unchanged": true,
+  "remote_write": false
+}

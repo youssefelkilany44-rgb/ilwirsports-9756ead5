@@ -414,8 +414,21 @@ BEGIN
  IF NOT FOUND THEN RETURN false; END IF;
  PERFORM 1 FROM auth.users WHERE id=p_user AND email=p_email AND email_confirmed_at IS NOT NULL FOR SHARE;
  IF NOT FOUND OR EXISTS(SELECT 1 FROM public.marketing_email_deliveries d WHERE d.user_id=p_user AND d.status='suppressed') OR EXISTS(SELECT 1 FROM public.suppressed_emails s WHERE lower(trim(s.email))=lower(trim(p_email))) THEN RETURN false; END IF;
- UPDATE public.omni_marketing_email_approvals SET send_started_at=clock_timestamp() WHERE campaign_id=p_id;
- RETURN true;
+ -- Blocking consent/auth reads may outlast the earlier lease or quiet-hour check.
+ t=(clock_timestamp() AT TIME ZONE 'Asia/Kuala_Lumpur')::time;
+ IF a.lease_until<=clock_timestamp() OR t>=time '22:00' OR t<time '08:00' THEN RETURN false; END IF;
+ -- Capture a fresh clock again at the write, using the same instant for the
+ -- recorded start and both admission bounds. Never renew an expired lease.
+ WITH send_clock AS MATERIALIZED (SELECT clock_timestamp() AS started_at)
+ UPDATE public.omni_marketing_email_approvals AS approval
+ SET send_started_at=send_clock.started_at
+ FROM send_clock
+ WHERE approval.campaign_id=p_id AND approval.lease_token=p_token
+  AND approval.recipient_user_id=p_user AND approval.send_started_at IS NULL
+  AND approval.lease_until>send_clock.started_at
+  AND (send_clock.started_at AT TIME ZONE 'Asia/Kuala_Lumpur')::time>=time '08:00'
+  AND (send_clock.started_at AT TIME ZONE 'Asia/Kuala_Lumpur')::time<time '22:00';
+ RETURN FOUND;
 END $$;
 
 CREATE FUNCTION public.omni_marketing_email_settle(p_id uuid,p_token uuid,p_user uuid,p_outcome text,p_provider_id text DEFAULT NULL)

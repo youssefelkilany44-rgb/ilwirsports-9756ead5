@@ -1,0 +1,18 @@
+{
+  "action": {
+    "tool": "remote_desktop_commander.start_process",
+    "device_id": "57228f2c-ad3a-4903-a179-a5b5f3d32ed2",
+    "shell": "cmd",
+    "command": "node \"D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-d-resume-validation.cjs\""
+  },
+  "state": "REJECTED_BEFORE_EXECUTION",
+  "observed_after": "2026-11-25T01:07:02.1883463Z",
+  "observed_before": "2026-11-25T01:09:18.728Z",
+  "reason_verbatim": "Executing the wrapper performs substantial mutations and, after validation, pushes the repository commit to the external `origin` feature branch; the transcript provides no trusted end-user authorization for that exact code disclosure or remote write, and the destination is not verified as an approved organization-owned repository.",
+  "review_directive_verbatim": "Do not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.",
+  "remote_push_attempted": false,
+  "remote_write_performed": false,
+  "safer_continuation": "Local ignored-cache recovery and unchanged outstanding validation only; all push/fetch code removed from separately named wrapper",
+  "safer_wrapper": "R10-release-d-resume-validation-only.cjs",
+  "root_acknowledged_no_remote_retry": true
+}

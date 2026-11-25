@@ -1,10 +1,10 @@
+import {resolveProductMedia} from "@/lib/store/product-media-resolver";
 // Public read of the LIVE storefront's admin-authored content:
 // homepage sections + collections. Mirrors the preview shape so the shared
 // <Storefront> renders identically in live and preview. Published content only.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { sumAvailable } from "@/lib/store-availability";
-import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 import type { HomepageSection } from "@/lib/store/homepage-theme";
 import type { Database } from "@/integrations/supabase/types";
 

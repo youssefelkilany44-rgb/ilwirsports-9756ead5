@@ -2568,7 +2568,7 @@
       {
         "name": "admin_get_product_detail",
         "title": "Admin: get product detail",
-        "description": "Staff/Admin. Public fields, variants, images, SEO/FAQ, and feed/JSON-LD readiness for one product.",
+        "description": "Store staff only. Read explicit product fields, SEO/FAQ, complete variants and images, and the existing diagnostic readiness signals for one product. Up to 1,000 variants and 1,000 images within a 256 KiB detail bound; incomplete evidence is unavailable. Digital readiness checks the current asset row, not file delivery. Independent reads are not a transaction snapshot or publication/checkout approval.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2579,6 +2579,8 @@
           "properties": {
             "product_id": {
               "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
               "format": "uuid"
             }
           },
@@ -2588,7 +2590,592 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "type": "object",
+              "properties": {
+                "product": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 36,
+                      "maxLength": 36,
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 180
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "price_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "compare_at_price_cents": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "scheduled",
+                        "published",
+                        "archived"
+                      ]
+                    },
+                    "product_kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "physical",
+                            "power_up",
+                            "digital_download",
+                            "external_link"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "billing_model": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "free",
+                            "one_time",
+                            "subscription"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "inventory_policy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "finite",
+                            "preorder",
+                            "unlimited",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fulfillment_type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "physical",
+                            "digital",
+                            "service",
+                            "entitlement",
+                            "bundle",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "delivery_method": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "shipping",
+                            "download",
+                            "account_unlock",
+                            "event_access",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "payment_policy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "external_provider",
+                            "apple_iap",
+                            "google_play",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requires_package": {
+                      "type": "boolean"
+                    },
+                    "external_url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2048
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "preorder": {
+                      "type": "boolean"
+                    },
+                    "is_active": {
+                      "type": "boolean"
+                    },
+                    "catalog_visible": {
+                      "type": "boolean"
+                    },
+                    "archived_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40,
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "$ref": "#/properties/detail/properties/product/properties/archived_at/anyOf/0"
+                    },
+                    "updated_at": {
+                      "$ref": "#/properties/detail/properties/product/properties/archived_at/anyOf/0"
+                    },
+                    "faq": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "q": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "a": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1200
+                              }
+                            },
+                            "required": [
+                              "q",
+                              "a"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 12
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "seo_title": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seo_description": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "seo_title",
+                        "seo_description"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "product_variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "product_id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "package_id": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/detail/properties/product/properties/id"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sku": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 256
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "size": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          },
+                          "color": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          },
+                          "price_cents": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "stock": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          },
+                          "sort": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          },
+                          "gtin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mpn": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product_id",
+                          "package_id",
+                          "sku",
+                          "size",
+                          "color",
+                          "price_cents",
+                          "stock",
+                          "sort",
+                          "gtin",
+                          "mpn"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 1000
+                    },
+                    "product_images": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "product_id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "alt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "position": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product_id",
+                          "url",
+                          "alt",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 1000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "slug",
+                    "description",
+                    "price_cents",
+                    "compare_at_price_cents",
+                    "currency",
+                    "status",
+                    "product_kind",
+                    "billing_model",
+                    "inventory_policy",
+                    "fulfillment_type",
+                    "delivery_method",
+                    "payment_policy",
+                    "requires_package",
+                    "external_url",
+                    "preorder",
+                    "is_active",
+                    "catalog_visible",
+                    "archived_at",
+                    "created_at",
+                    "updated_at",
+                    "faq",
+                    "metadata",
+                    "product_variants",
+                    "product_images"
+                  ],
+                  "additionalProperties": false
+                },
+                "readiness": {
+                  "type": "object",
+                  "properties": {
+                    "has_title": {
+                      "type": "boolean"
+                    },
+                    "has_slug": {
+                      "type": "boolean"
+                    },
+                    "has_image": {
+                      "type": "boolean"
+                    },
+                    "has_price": {
+                      "type": "boolean"
+                    },
+                    "stock_total": {
+                      "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                    },
+                    "in_stock": {
+                      "type": "boolean"
+                    },
+                    "has_digital_asset": {
+                      "type": "boolean"
+                    },
+                    "availability_note": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "No current private PDF/file attached; download unavailable",
+                            "Out of stock"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seo_title": {
+                      "type": "boolean"
+                    },
+                    "seo_description": {
+                      "type": "boolean"
+                    },
+                    "faq_authored": {
+                      "type": "boolean"
+                    },
+                    "jsonld_eligible": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "has_title",
+                    "has_slug",
+                    "has_image",
+                    "has_price",
+                    "stock_total",
+                    "in_stock",
+                    "has_digital_asset",
+                    "availability_note",
+                    "seo_title",
+                    "seo_description",
+                    "faq_authored",
+                    "jsonld_eligible"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "consistency": {
+                      "type": "string",
+                      "const": "sequential_reads",
+                      "description": "Independent parent and child queries; not a transaction snapshot."
+                    },
+                    "parent_rechecked": {
+                      "type": "boolean",
+                      "const": true,
+                      "description": "The validated parent projection matched before and after the child queries."
+                    },
+                    "variants_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "images_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "current_asset": {
+                      "type": "string",
+                      "enum": [
+                        "present",
+                        "absent",
+                        "not_checked"
+                      ]
+                    },
+                    "current_asset_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "consistency",
+                    "parent_rechecked",
+                    "variants_count",
+                    "images_count",
+                    "current_asset",
+                    "current_asset_count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "product",
+                "readiness",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "detail"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_diagnose_product",
@@ -10386,7 +10973,7 @@
       {
         "name": "host_session_options",
         "title": "Host: what can I choose when creating a session?",
-        "description": "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility, and for football and futsal the lineup choices (on/off, 2-4 teams, formations per format). Use it to present options to the host — never choose for them.",
+        "description": "Signed-in onboarding. Returns the existing session wizard choices, caller-visible sports and their canonical pickup formats, and Football/Futsal lineup choices. A sport filter matches its name exactly ignoring case; empty means all visible sports. Complete counted reads are bounded to 1,000 sports and a 256 KiB options document; incomplete evidence is unavailable. Present these options to the host and never choose for them. These choices do not approve a host plan or create a session.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -10403,7 +10990,446 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "session_options": {
+              "type": "object",
+              "properties": {
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "minItems": 5,
+                  "maxItems": 5
+                },
+                "sports": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "formats": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            },
+                            "maxItems": 32
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "formats"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 1000
+                },
+                "price": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "free",
+                          "fixed",
+                          "split"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "host_plays": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "boolean"
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "who_can_join": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "mixed",
+                          "men",
+                          "women"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "level": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "any",
+                          "beginner",
+                          "intermediate",
+                          "advanced",
+                          "pro"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 5,
+                  "maxItems": 5
+                },
+                "venue_type": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "indoor",
+                          "outdoor"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "match_style": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "casual",
+                          "king_stay",
+                          "league",
+                          "mini_playoff"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "visibility": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "unlisted",
+                          "club",
+                          "private"
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "recurrence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "FREQ=DAILY",
+                              "FREQ=WEEKLY",
+                              "FREQ=WEEKLY;INTERVAL=2",
+                              "FREQ=MONTHLY"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "label": {
+                        "$ref": "#/properties/session_options/properties/steps/items"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 5,
+                  "maxItems": 5
+                },
+                "recurrence_note": {
+                  "type": "string",
+                  "const": "Repeating sessions are created as separate occurrences, subject to host-plan limits. A session is not recurring until series creation is confirmed."
+                },
+                "lineup": {
+                  "type": "object",
+                  "properties": {
+                    "applies_to": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "Football",
+                          "Futsal"
+                        ]
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "on_off": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/properties/session_options/properties/host_plays/items"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "team_counts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 4
+                          },
+                          "label": {
+                            "$ref": "#/properties/session_options/properties/steps/items"
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "default_team_count": {
+                      "type": "number",
+                      "const": 2
+                    },
+                    "by_format": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sport": {
+                            "type": "string",
+                            "enum": [
+                              "Football",
+                              "Futsal"
+                            ]
+                          },
+                          "format": {
+                            "$ref": "#/properties/session_options/properties/sports/items/properties/formats/anyOf/0/items"
+                          },
+                          "default_formation": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/session_options/properties/sports/items/properties/formats/anyOf/0/items"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "formations": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/properties/session_options/properties/sports/items/properties/formats/anyOf/0/items"
+                            },
+                            "maxItems": 32
+                          }
+                        },
+                        "required": [
+                          "sport",
+                          "format",
+                          "default_formation",
+                          "formations"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 32
+                    }
+                  },
+                  "required": [
+                    "applies_to",
+                    "on_off",
+                    "team_counts",
+                    "default_team_count",
+                    "by_format"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "const": "caller_visible_sports"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "sports_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "returned_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "sport_filter": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "complete",
+                    "sports_count",
+                    "returned_count",
+                    "sport_filter"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "steps",
+                "sports",
+                "price",
+                "host_plays",
+                "who_can_join",
+                "level",
+                "venue_type",
+                "match_style",
+                "visibility",
+                "recurrence",
+                "recurrence_note",
+                "lineup",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "session_options"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "host_seat_myself",
@@ -15986,7 +17012,7 @@
       {
         "name": "share_article",
         "title": "Share a published ILWIR article",
-        "description": "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link.",
+        "description": "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link. This tool prepares links and does not publish a post.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -16008,7 +17034,102 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "article_url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/"
+            },
+            "og_image": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/"
+            },
+            "og_card": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                }
+              },
+              "required": [
+                "title",
+                "description",
+                "image",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "links": {
+              "type": "object",
+              "properties": {
+                "whatsapp": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "x": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "instagram": {
+                  "type": "string",
+                  "const": "https://www.instagram.com/"
+                }
+              },
+              "required": [
+                "whatsapp",
+                "x",
+                "instagram"
+              ],
+              "additionalProperties": false
+            },
+            "instagram_share_note": {
+              "type": "string",
+              "const": "Copy the article URL and share it from Instagram; this tool does not publish or prefill an Instagram post."
+            }
+          },
+          "required": [
+            "article_url",
+            "og_image",
+            "og_card",
+            "links",
+            "instagram_share_note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_article_comments_moderate",

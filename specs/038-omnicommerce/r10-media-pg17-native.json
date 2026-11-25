@@ -1,0 +1,170 @@
+{
+  "source_commit": "7695226ad6216a2fab830b03964000f6ff54e3a8",
+  "started": 1795565420.0543413,
+  "finished": 1795565421.4228005,
+  "exit_code": 0,
+  "transport": "TCP localhost only",
+  "port": 48713,
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "pg_version": "postgres (PostgreSQL) 17.6",
+  "pg_source_sha256": "e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+  "files": [
+    {
+      "path": "supabase/migrations/20261124223000_omnicommerce_visual_pages.sql",
+      "sha256": "79be36c111b7832a0982e0e9ecedda0615307daf8565c16a48102497ad61ab33",
+      "bytes": 9820
+    },
+    {
+      "path": "supabase/migrations/20261124223100_omnicommerce_media_library.sql",
+      "sha256": "a9f049e35fe41e9dc5cb6fc3f3867bbb6d955394373ea6fc11ee1f941d359cdc",
+      "bytes": 4501
+    },
+    {
+      "path": "supabase/migrations/20261124223750_omnicommerce_media_lineage.sql",
+      "sha256": "472069a9d405acf3ace92519869e4fe17f579d283358b8ca5ad636a18cf124f4",
+      "bytes": 7690
+    },
+    {
+      "path": "supabase/migrations/20261124224600_omnicommerce_media_reference_index.sql",
+      "sha256": "66b82338e4fd731ebd8622f2c2f51a1123476f314ee0183a6e1f2dc4660b8471",
+      "bytes": 18678
+    },
+    {
+      "path": "scripts/test-omnicommerce-media-reference-native-pg.sh",
+      "sha256": "df3bd35aa15791953aa6ea8c9461873b21de21bc031ac07e8e5bb4b23effaa68",
+      "bytes": 13723
+    }
+  ],
+  "log_sha256": "3154851b9245acb838341a048295df71b066d06a9824930392dbc8fb5488acb2",
+  "log": "/workspace/scratch/b8abe423a7b7/r10_media_native/native17-contention-result.log",
+  "assertion_groups": [
+    "PASS concurrent source update and backfill preserve committed reference truth",
+    "PASS bounded keyset progress and exact request replay",
+    "PASS rollback and direct service-role write denial",
+    "PASS actual visual-page authority revision and request capture with private ACL",
+    "PASS unrelated JSON cast never invoked by capture/update/backfill/delete",
+    "PASS compressed oversized JSONB gap, nested/key paths and numeric-safe extraction",
+    "PASS oversized text bound and replacement recovery",
+    "PASS source truncation event resets index coverage; no physical deletion authority"
+  ],
+  "started_utc": "2026-11-25T00:10:20.054Z",
+  "finished_utc": "2026-11-25T00:10:21.422Z",
+  "persisted_log": "specs/038-omnicommerce/r10-media-pg17-native.log",
+  "build": {
+    "started": 1795564607.9729786,
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "source_sha256": "e0630a3600aea27511715563259ec2111cd5f4353a4b040e0be827f94cd7a8b0",
+    "steps": [
+      {
+        "name": "configure",
+        "args": [
+          "/workspace/scratch/b8abe423a7b7/r10_media_pg17/postgresql-17.6/configure",
+          "--prefix=/workspace/scratch/b8abe423a7b7/r10_media_pg17/install",
+          "--without-readline",
+          "--without-zlib",
+          "--without-icu"
+        ],
+        "exit": 0,
+        "seconds": 10.231435060501099,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_media_pg17/configure.log"
+      },
+      {
+        "name": "make",
+        "args": [
+          "make",
+          "-j1"
+        ],
+        "exit": 0,
+        "seconds": 220.22128057479858,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_media_pg17/make.log"
+      },
+      {
+        "name": "install",
+        "args": [
+          "make",
+          "-j1",
+          "install"
+        ],
+        "exit": 0,
+        "seconds": 1.7266883850097656,
+        "log": "/workspace/scratch/b8abe423a7b7/r10_media_pg17/install.log"
+      }
+    ],
+    "version": "postgres (PostgreSQL) 17.6",
+    "finished": 1795564840.156912
+  },
+  "build_tools": {
+    "index": "https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz",
+    "packages": [
+      {
+        "Package": "bison",
+        "Version": "2:3.8.2+dfsg-1+b2",
+        "Filename": "pool/main/b/bison/bison_3.8.2+dfsg-1+b2_amd64.deb",
+        "SHA256": "ce6eb1f7aad18850e32d223a68f54bcbe756d74f138c8ec5460ad9d220f4d335",
+        "Depends": "m4, libc6 (>= 2.38)"
+      },
+      {
+        "Package": "flex",
+        "Version": "2.6.4-8.2+b4",
+        "Filename": "pool/main/f/flex/flex_2.6.4-8.2+b4_amd64.deb",
+        "SHA256": "75f963765232c356d0a2fb70e780dfa9de2425aca036ec60eefb7fc98a2c905b",
+        "Depends": "libc6 (>= 2.38), m4"
+      },
+      {
+        "Package": "libsigsegv2",
+        "Version": "2.14-1+b2",
+        "Filename": "pool/main/libs/libsigsegv/libsigsegv2_2.14-1+b2_amd64.deb",
+        "SHA256": "bac603b965f303ea88dc39cd723b3d88cd86e3be9c948783f0d5e0d00e971302",
+        "Depends": "libc6 (>= 2.4)"
+      },
+      {
+        "Package": "m4",
+        "Version": "1.4.19-8",
+        "Filename": "pool/main/m/m4/m4_1.4.19-8_amd64.deb",
+        "SHA256": "221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334",
+        "Depends": "libc6 (>= 2.38)"
+      }
+    ]
+  },
+  "documentation": [
+    "https://www.postgresql.org/docs/17/install-make.html",
+    "https://www.postgresql.org/docs/17/install-requirements.html",
+    "https://ftp.postgresql.org/pub/source/v17.6/"
+  ],
+  "production_writes": false,
+  "production_acceptance": "NOT_RUN",
+  "independent_review": "PENDING_COORDINATOR",
+  "concurrent_case": {
+    "competing_worker_connections": 2,
+    "observations": "Short-lived read-only observer connections inspect pg_stat_activity and pg_blocking_pids.",
+    "source_commit_release": "FIFO command input holds the source transaction open until the backfill is observed blocked by its PID.",
+    "worker_exit_codes": [
+      0,
+      0
+    ],
+    "assertion_values": {
+      "source_ready": 1,
+      "blocked_backfill": 1,
+      "backfill_processed": 1,
+      "old_sha_reference_count": 0,
+      "new_sha_reference_count": 1
+    },
+    "evidence": "Observed contention: source_ready=1 blocked_backfill=1 processed=1 old_refs=0 new_refs=1"
+  },
+  "contention_observations": [
+    "Observed contention: source_ready=1 blocked_backfill=1 processed=1 old_refs=0 new_refs=1"
+  ],
+  "previous_rehearsal": {
+    "source_commit": "f01a4cb7d1a3af54521c74e311cbf895e92d7ad8",
+    "exit_code": 0,
+    "log_sha256": "f8c36a81c2695cdf7991c07e4181fee95876f1f241df5e1af607042af324ad4c",
+    "explicit_lock_wait_observed": false
+  },
+  "fixture_scope": {
+    "server_version": "Matches target PostgreSQL 17.6",
+    "architecture": "x86_64 fixture; target aarch64",
+    "source_types": "Relevant existing allowlisted column types reproduced; actual four migration files applied",
+    "storage": "Minimal storage catalog fixture; no live provider object operations",
+    "sandbox_exec": "Target default table grants to sandbox_exec are not modeled. Coordinator must verify role attributes, RLS behavior and effective target ACLs."
+  }
+}

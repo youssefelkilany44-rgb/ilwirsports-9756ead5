@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-25T01:51:08.007Z",
+  "source_sha": "8a8fa85455ddde34de979613b6e9658dd9765f4d",
+  "source_branch": "release/omnicommerce-e-storefront",
+  "method": "Exact Git archive of runtime source and all version-stamp inputs; project-owned computeRuntimeSourceDigest",
+  "source_integrity": {
+    "status": "complete",
+    "scheme": "ilwir-runtime-source-v1",
+    "algorithm": "sha256",
+    "digest": "fc72d6c0b6f2ad77d3735b0aeca1136bb5483eefafde5c6771da92695be4d409",
+    "files": 2372
+  },
+  "archive_tree": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-release-e-8a8fa85-archive-prBH85\\tree",
+  "local_production_build": false,
+  "remote_write": false,
+  "deployment": false,
+  "scope": "Expected source fingerprint only; not proof of import, edge deployment, served source, or browser acceptance."
+}

@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-25T00:48:33.248Z",
+  "base": "416265441455a5dee853431751e380675f5a3a27",
+  "rows": 783,
+  "scoped_entries": 28,
+  "whole_row_live_promotions": 0,
+  "regeneration_full_equality": true,
+  "inventory": "{\"named\":484,\"narrative\":299,\"candidates\":122,\"unique\":783,\"manifest\":236}",
+  "guard": "Spec038 evidence guard OK {\"rows\":783,\"named\":484,\"narrative\":276,\"round5\":18,\"round10\":5,\"source_candidates\":122,\"live_verified\":0}",
+  "tests": "✔ current ledger preserves 778 obligations and five owner additions (374.748ms)\n✔ missing row fails (13.3533ms)\n✔ duplicate row fails (11.8785ms)\n✔ unassigned requirement fails (11.9509ms)\n✔ false live acceptance fails (12.9117ms)\n✔ false deployment fails (12.8225ms)\n✔ false review fails (12.8566ms)\n✔ round 5 ID replacement fails (12.2339ms)\n✔ master ID substitution with unchanged total fails (12.2539ms)\n✔ master wording or owner alteration fails (25.44ms)\n✔ master capability renamed without count change fails (11.7984ms)\n✔ Round 10 owner obligation cannot disappear (15.0711ms)\n✔ owner publication policy and provenance cannot be weakened (33.8523ms)\n✔ execution owner, real path, dependencies and evidence gates are required (50.1794ms)\n✔ generic placeholder next task is rejected (13.1764ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 708.9663\n",
+  "media_catalog_sha256": "04f77a85b85c8fe54083a0329ae738b1d9f307265a064182994e3e716aecf885",
+  "changed_files": "M HANDOFF.md\n M scripts/omni-requirement-inventory.mjs\n M specs/038-omnicommerce/requirements.json\n M specs/038-omnicommerce/tasks.md\n?? specs/038-omnicommerce/r10-media-production-catalog.json\n?? specs/038-omnicommerce/r10-media-production-receipt.json\n?? specs/038-omnicommerce/r10-release-c-production-receipt.json"
+}

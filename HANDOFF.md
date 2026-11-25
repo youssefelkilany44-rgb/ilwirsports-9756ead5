@@ -8493,6 +8493,14 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 
 2026-11-25 follow-up: integrated current main 6dca8bcbe without discarding the PR191 history; explicit localized Free label only for zero-price free-billing products on grid and feature, numeric paid and order totals unchanged. 42/42 focused tests across seven suites passed (mock resizeMode warning; not live evidence). Production version endpoint still build unknown; release gates pending.
 
+## 2026-11-25 MYT — Agent05 R10 settlement correction
+
+- Recovered prior full guard exit0 at f6e3ae340 and independent review with four P2s. R9 shared handoff pending statements are superseded by actual logs.
+- Wishlist settlement now validates exact receipt fields and checks provider_accepted against the attempted outcome in both normal and malformed-start paths; inbox delivery must remain unknown/null. No automatic resend on uncertainty.
+- Nine regressions reproduced before repair (13 pass/9 fail); after repair wishlist+campaign suites 30/30 passed. Scoped ESLint exit0. Provider sends remain disabled and no production data was changed.
+- Isolated Agent05 frontend/media workers handle the other three review findings. Exact file ownership recorded in R10-OWNERSHIP.json and R10-MEDIA-OWNERSHIP.json in shared bus.
+- NOT DONE: independent re-review, integrated guard, dependent migration, deployment and live provider acceptance. Production remains separately evidenced.
+
 ## Agent01 order/report recovery — 2026-11-25 MYT
 Continuation feat/omnicommerce-01-round5 merged current integration f6e3ae3408 at0af789de0, preserving original WIP stash and hashed backup plus both HANDOFF append histories. Strict signed order pagination now consumes canonical merchant semantics, exact parent/direct-child evidence and bounded dataset recheck; typed list/report outputs retain capture/refund/currency authority. Atomic host fixture and stale-promotion negative repaired. Focused152/152 in8files and separate session SQL39assertions; actual SDK/registry41/41 in5files overlaps. Related auth/connection/schema tests passed. Official SDK236registered/61outputs/175remaining/189directguardobservations/zeroorphans, exact names and OAuth unchanged. Independent review no concrete P0/P1/P2 blocker. All new-file/small-tool lint and changed-line lint pass; older untouched full-file debt remains. Full candidate guard and pushed SHA must be read from LANE-01 receipt; no release acceptance implied. No new migration or production actions. Agent05 alone integrates, migrates and publishes. Details docs/omnicommerce/agent01-round5-order-report-contracts.md. T010/T014/T023/T030 and all unaccepted master obligations remain open; next host authority, native resources/prompts, remaining contracts and durable connection lifecycle evidence.
 
@@ -8503,6 +8511,61 @@ Continuation feat/omnicommerce-01-round5 merged current integration f6e3ae3408 a
 - Focused role/catalog/preview suites: 41/41 passed, Windows Vitest unit/happy-dom, max/min workers 1. Scoped ESLint found one pre-existing no-explicit-any in unchanged jsonResult; new guard/test logic clean after formatting.
 - NOT DONE: exact independent review, full protected guard, main promotion, Lovable import/build/deploy and live authenticated acceptance. This entry records source evidence only.
 - Owner authorizes normal guarded release; Agent05 alone coordinates promotion. Shared receipts: D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R10-release-c-*.
+
+## 2026-11-25 MYT - Release C promotion reconciliation
+
+Earlier pending-stage statements above are historical source checkpoints. Exact6ccf312f4c266c9e5cbc93baac7f7fc70a70da5f independent source review and normal main pre-push guard passed; remote main matched at00:08:26Z. Lovable imported the exactSHA; deployment e1d93472-24fa-4cec-b8a7-4ad802609330 was requested once and live readback remains pending. No SQL applied. Owner-scope/783execution-plan commit67cd3e9 preserves original evidence stages; no full-scope acceptance claim.
+
+## Agent05 R10 release/SQL receipt reconciliation
+
+Release C6ccf312 is verified published on both domains with exact runtime fingerprint,29/29 guest smoke, one authenticated admin store_remote_health call and4/4 HTTP401 denial probes. Four exact media phases are applied and target-catalog matched;14 sources have zero backfill scanned. Root appended scoped evidence to28 original requirement IDs without any whole-row LIVE_VERIFIED promotion. Original783 obligations/owners/provenance and earlier evidence are retained. The inventory now preserves IN_PROGRESS status; regeneration must preserve this checkpoint. Canonical ops registration, D/E release, authenticated media acceptance and actual elapsed soak remain separate open gates. See the new production receipts and updated T036/T038/T039/T044.
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
+
+
+## Agent05 Release D integration checkpoint
+
+Customer-note source correction d7738d4 is merged into the integration candidate with both handoff append histories retained. Exact independent corrected-source approval and9/9focused evidence exist. The coordinator bridge still must finish the exact full D guard and normal feature push before root main promotion/deployment. This merge is not a live acceptance receipt.
+
+
+## 2026-11-25 MYT - R10 marketing provider-start lease fence
+
+- Isolated correction on base 3ee8b7dc5 for allocated, unapplied 224300. A native observed consent-row lock wait let the original validation return true after lease expiry; the failed proof is retained.
+- Recheck the real clock after blocking reads and condition the start write on one fresh timestamp, the existing lease/token/recipient and MYT quiet-hour bounds. Return the actual write result. No lease extension or lock removal.
+- Updated the A04 candidate twin with the identical function repair; the allocated migration's 30-second transaction timeout remains their only difference.
+- Permanent native regression: original SQL fails; corrected marketing and full wishlist chain pass on exact PostgreSQL 17.6 with real pgcrypto 1.3. A separate exact-body observer confirms false/NULL after expiry and real advisory/SKIP LOCKED overlap.
+- Evidence: specs/038-omnicommerce/r10-marketing-lease-fence-evidence.md and accompanying native receipt/log. Exact-base review retains unsuppressed R11; root confirms this candidate is not applied.
+- NOT DONE: independent corrected-SQL review, root integration/full guard, source publication, old-worker quiescence, target apply/readback, provider/UI acceptance or activation. No production SQL, provider send, push or deployment in this lane.
+
+
+## Agent05 R10 local validation and publication hold checkpoint
+
+Release D d7738d4 is fully validated locally: unchanged full guard, session/commerce checks,38/38focused and33/33offline pass. Earlier D pending-guard statements are historical. Automatic approval review rejected the feature-push wrapper before execution for insufficient trusted authorization/destination verification; no alternate push, PR, main write or deployment was attempted. Exact reason and concrete blocked action are preserved in r10-publication-auto-review-hold.json.
+
+Release E bba278e closed the authored UUID case finding, but actual full guard FAILED TS2345 in the public ServerFn serialization boundary. Its source review and90/90focused result do not make it locally ready; the original author owns the minimal type correction. Root combined D/E99/99 focused at58f46d1 is separate from that failure.
+
+Marketing lease-fence source1c7b45e passed independent review and exact nativePG17.6 regression/observed-lock checks; normal local merge470ed145 preserves its seven blobs. Marketing24300 and wishlist24700 remain unapplied and disabled; R11 is retained unsuppressed. Source-first publication and proven old-worker quiescence precede any later approved SQL. The unchanged actual target notify helper matches native body/definition hashes; no helper or secret getter was invoked.
+
+All783 original/R5/R10 requirements, owners, status and stage values are preserved. Scoped evidence was appended without whole-capability acceptance. Existing Release C and four-phase media production receipts remain the only new proven production outcomes in this continuation. NOT DONE: E corrected full guard, broad integration guard, external publication approval, signed-in journeys, provider acceptance, media backfill and actual elapsed/day/soak requirements.
+
+
+## Agent05 final local release checkpoint — 2026-11-25T01:57:37.515Z
+
+Release D d7738d4 and Release E8a8fa85455ddde34de979613b6e9658dd9765f4d are READY_LOCAL_ONLY_PUBLICATION_BLOCKED. Each exact release passed its unchanged full guard/full TypeScript, session and commerce checks, focused suites and offline33; Dfocused38, Efocused91. E has the complete independent full/UUID/serialization/test-union review chain. Preserve both earlier E failures as red evidence; the final8a pass supersedes their current-blocker status without deleting them. Expected E source fingerprint fc72d6c0b6f2ad77d3735b0aeca1136bb5483eefafde5c6771da92695be4d409/2372files is not deployment proof.
+
+Root local integration retains its reviewed media/SEO work and has exact E type/test corrections. It is a broader unreleased candidate; no full combined-guard claim. All783 requirement identities/owners/status/stage vectors remain unchanged; six scoped E evidence appends and precise T038/T044 next gates were recorded. Release C remained on both domains at01:42:47Z with expected source fingerprint and deploymentID. Four media schema phases remain applied and verified; reference backfill0/14. Marketing/wishlist migration and activation holds remain.
+
+Automatic approval review blocked the earlier D feature-push wrapper for missing trusted external-write/destination authorization. No workaround or publication retry occurred. Concrete D/E publication request and exact receipts are in specs/038-omnicommerce/r10-release-publication-request.json. NOT DONE: user publication approval, main/Lovable release and live D/E journeys, broader integration, provider/performance/media/backup/day/soak acceptance. Continue normally only after the actual trusted user reply; this document is not approval.
+
+
+## Agent05 R11 exact released E ancestry reconciliation
+
+Normal main promotion of reviewed D/E head8a8fa85 passed the actual full pre-push hook and remote SHA readback. Existing Lovable imported exact8a; one publication810e8147-e4e8-455f-8836-f98283332029 is pending live identity verification. Root merges that real main ancestry while retaining all broader unreleased changes. Two add/add theme conflicts were only formatting plus an equivalent lint-safe control-character predicate; resolved with exact reviewed E blobs after normalized complete-file equality and65536-code-unit predicate check. All other staged source remained unchanged, including root-specific media/SEO behavior. Broad combined guard and live acceptance remain separate. Evidence: R11-E-main-integration-resolution.json in coordination bus.
 
 ## Agent01 payment, roster and connection checkpoint — 25 November 2026
 
@@ -8516,6 +8579,50 @@ Official SDK extraction and D9/inventory regeneration on this checkpoint report 
 Imported reviewed Agent05 release-status source/correction and registered the actual tool plus owner module exactly once. Signed runtime access and metadata/guard suites passed79/79. The old legacy-only inventory gate correctly failed for the new explicit policy; reviewed AST extension now matches runtime composed-domain precedence without executing source, with48/48controls,237registered/66outputs/190guardobservations/0problems and D9zeroorphans. Existing39explicit-policy evidence rows now reflect runtime;171outputsremainundeclared. Source review clear at pinned inventory script6cb08c1b9246d15a2e170faf34216d858365ccd35bb8062f71d3ef72a1b10cb8/test1e69a07dcf0bce6e80bbad845b1f491503180cc52eec8a3e258e816889f4ff28.
 
 Agent05 type-only lineup fix2e9eb2315b6b0062abab45ad6e483c18b2c06379 imported as4fada991f1cce081cd8d862443e8e495a7cd92f5 after independent complete-file review; three unknown-record-array return annotations preserve every runtime statement. Lineup/generated/registry batch140/140passed. Earlier35c failed fullTS is retained; final exact candidate fullguard/push/integration remain separate gates. Detailed report: docs/omnicommerce/agent01-operations-registration-and-inventory.md. No new SQL in this slice, and no migration/main/publish authority transferred. Following join-lock/correlation QA is excluded.
+
+
+### Agent05 connection-status local recovery correction — 25 November 2026 MYT
+
+Isolated continuation from pushed Agent01 b40c63eb06ecd5aca7862ecc8025a40fe63cc031. The Ask status query now explicitly keeps errors in its existing unavailable/retry view via throwOnError:false. Actual createAppQueryClient and production QueryErrorBoundary reproduce eight failures on unchanged source; the same21 cases pass after the one-line correction, including unrelated-boundary control, successful retry, actor/revision isolation and late completion. Complete route/test scoped ESLint0 and diffcheck0. Validation lease56a177df released06:47:58Z; no full TypeScript/build/push/database/provider/deployment action. Exact evidence and acceptance limits: docs/omnicommerce/agent05-connection-local-retry.md. Independent corrected-delta review and Agent05 integrated release gates are separate; no broad requirement or live acceptance is claimed.
+
+
+## Agent05 R11 reviewed Agent01 integration candidate
+
+Prepared normal merge of exact pushed b40c63 plus isolated corrected47ab8b358; complete uncovered-source independent review is R11-A01-b40-independent-integration-review.md and its sole new P2 is closed by R11-A01-connection-47ab8b358-independent-review.md. Connection failure now remains local under actual app QueryClient defaults: red13/21 then green21/21, explicit unrelated-error boundary control retained. NativeSDK0.20.0 exact pin, tracked patch and lock metadata are integrated together. D20 registration is canonical once. New host/admin SQL20261125090000 is source-reviewed but remains unapplied pending native/concurrency/target/recovery proof. Both prior handoff branches are preserved. Original783 requirements and root storefront/media/marketing/ledger/guard protections remain unchanged. This is integration source only: fresh combined tests, full guard, independent merge review, remote integration push and any later production release remain separate.
+
+
+## R11 Agent05 reviewed MCP merge and D9 correction — 2026-11-25T07:09:22.697Z
+
+- Integration merge b767b7069a26814aa0b00f8cc4d2b1bc1644a995 retains all 783 requirements and both lane histories. Independent combined source review: R11-A01-b767-combined-integration-independent-review.md, SHA256 2ebd3f06ac1ea16b4bf9b2179282f10e7ae9dd2f4c8cac63df072373ef4547b5. Exact incoming Ask connection correction 47ab8b358aeb6dea63ca53c716993361cbbf7a85 keeps status failures in the local retry panel under the real app query defaults.
+- Fixed D9 schema inspection so a nonliteral input reference/factory cannot borrow output or annotation fields. Actual CLI negative controls: unchanged parser 2/4 passed, 2 failed; corrected parser 4/4 passed. Literal required/optional input and absent-input controls remain. Scoped lint is now clean after formatting; the first lint failure and generator receipt remain preserved.
+- Ran the SDK manifest extractor, source inventory generator and D9 generator. Manifest remains 237 tools / 66 declared output schemas. Inventory changes are five current-source hashes; D9 replaces false required-field claims with the explicit code-defined-schema fallback. Generated checks pass. No runtime tool/role policy or requirement status is changed by this documentation correction.
+- Exact five-file SDK cache repair matches the reviewed patch/frozen proof. All other package files, package.json, bun.lock and happy-dom 15.11.7 are preserved. No reinstall or local production build. Final combined focused/full guard and final D9 independent review still pending at this checkpoint.
+- Host/admin release SQL f1a98853419df7c8eac98430bb4a029cd87ff6ab20573baf22c9cfe1134f2280 passed 41/41 bounded native PostgreSQL 17.6 cases including five real concurrency cases. Production SQL remains unapplied; additional production triggers/full-policy effects and live journeys are not claimed.
+- D/E release 8a8fa85455ddde34de979613b6e9658dd9765f4d is main via PR195 and was imported into the existing Lovable project. Deployment 810e8147-e4e8-455f-8836-f98283332029 is now observed serving exact fingerprint fc72d6c0b6f2ad77d3735b0aeca1136bb5483eefafde5c6771da92695be4d409 (2372 files) on both domains. build remains unknown. Buyer-owned notes/loading/error retry passed five live checks. Four storefront widths fit and load the hero but emit React418; hydration investigation is active, so release acceptance remains partial. No active authored store version exists; authored-reference scenarios remain unverified live.
+- All broader commerce/UI/performance/privacy/Article10/FCM obligations remain open where their actual implementation and live evidence are missing. No paid AI, live-money activation, campaign, competing deployment or schedule activation occurred.
+
+
+### R11 MCP source-evidence checkout portability — 2026-11-25T07:15:52.039Z
+
+Independent D9 review found two evidence hashes still depended on Windows CRLF bytes. The inventory generator now canonicalizes only CRLF line endings before hashing source; actual handler and escaped string changes remain detectable. The new unchanged-source LF/CRLF negative control failed before the correction (2/3 passed) and all 51 inventory tests passed after it. The entire actual 237-tool / 66-output inventory was independently derived in LF and CRLF modes and compared equal to the regenerated artifact. Only the two media tool source hashes changed; policy/schema/role/runtime code is unchanged. New-test scoped ESLint and generator syntax checks passed. Final candidate independent review and combined guarded validation remain pending; earlier Windows-only evidence and failed controls are retained.
+
+## 2026-11-25 MYT - Agent05 R11 reduced-motion storefront hydration
+
+- Isolated from deployed Release E 8a8fa85455ddde34de979613b6e9658dd9765f4d; production change is local Reveal only. Fresh guest no-preference passed; reduce reproduced React418 with absent initial feature cache.
+- Stable motion.div and initial styles preserve SSR/child nodes. Reduced visibility uses zero duration/delay without observer; normal viewport behavior unchanged.
+- Actual Storefront + real Framer renderToString/hydrateRoot RED3/5 with2 passing controls; corrected5/5 and preserved19/19 passed. Formatting-only follow-up has equal semantic TypeScript AST; source outside Reveal byte-identical to E. Final post-format5 and scoped lint await the validation slot at this commit. First wrapper failed formatting lint only; no whole-file lint pass claimed.
+- Read specs/038-omnicommerce/r11-store-hydration-evidence.md and unique R11-store-hydration-* bus receipts. Independent pinned review, final gates and deployed reduced-motion acceptance remain root-owned and pending. No fullTS/productionSQL/build/push/deploy by helper.
+
+
+### R11 Agent05 hydration integration
+
+Merged independently approved ded8909 onto reviewed 5295. The Reveal function equals the approved incoming body; all source outside Reveal remains byte-identical to root, preserving the newer product-media resolver. Incoming hydration test/evidence blobs match exactly. All 19 protected root paths, including the 783-row requirements, normalized inventory, Ask retry correction, SDK patch/lock and auth guards, remain unchanged. Both HANDOFF histories are retained. The 41-file focused run passed at 5295; fresh combined validation remains pending. Release F is now main via PR197 and imported by Lovable; one deployment9bb3bfaf-5029-4f78-add0-787d3c89cbbb is pending. No post-fix live acceptance is asserted here.
+
+
+## Imported reviewed Agent01 follow-up HANDOFF additions
+
+The following addition-only notes are retained from b40..dd355. Earlier pending-stage language is historical; current release state is recorded in the Agent05 checkpoint below.
+
 
 ### Agent01 following slice: join-lock and request correlation
 
@@ -8555,6 +8662,16 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 - Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
 - Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
 
+
+## Agent05 R11 reviewed A01 continuation integration
+
+Integrated exact reviewed dd3550882216098b33cae871313d0955d1f7f318 on the F-corrected integration tree. Root keeps all 783 requirements and accepted Ask local-error recovery, D9 input-boundary repair, CRLF-only source-evidence normalization, F reduced-motion Reveal and existing media contracts. The two incoming media import-only changes were omitted; all other incoming runtime paths match the reviewed candidate. Official MCP extractor and corrected inventory/D9 generators ran against this combined tree; exact results and hashes are in R11-A01-dd355-INTEGRATION.json. This source merge is not main promotion or live acceptance. The incoming Cloudflare check139043889431/builddc03a4d2-1fe7-49f8-b585-085e8a9fd398 remains failed and requires diagnosis. Native host/admin SQL41/41 is staged, not applied in production; Agent05 remains sole migration/release owner. Final combined review, focused/full gates and normal integration push follow this commit. F production deployment9bb3bfaf-5029-4f78-add0-787d3c89cbbb has been requested exactly once; live identity/acceptance remains a separate receipt.
+
+
+### Agent05 R11 operations transport fixture correction
+
+The pinned 53bb integration run passed the first three groups (114+318+74 tests) and then stopped with six failures in the operations registry fixture; the other140 tests in that group passed. The actual stricter principal lookup now selects id and host_id to bind host evidence. The test-only database transport still asserted the older id-only projection and threw before authenticated discovery. Corrected its one expected projection to id, host_id; all eight original signed discovery/call/role-recheck/resource-denial cases and every other assertion remain. No runtime permission or guard code changed. Original failed receipt/logs remain R11-integration-r2-53bb1f083.*. Affected and previously unexecuted groups will run at the new pinned candidate, with independent fixture-delta review and final full guard still required. Prior passing groups may be reused only after exact unchanged source-pin comparison.
+
 ## Agent01 resource binding challenge contracts — 2026-11-25T07:27:26.927Z
 - Actual scoped SDK recipient/client-binding denial now401 with trusted protected-resource metadata challenge; real SDK scope/role403 preserved. Reviewed source and formatter bindings CLEAR; 152/152 in six native suites and scoped lint passed. Report docs/omnicommerce/agent01-resource-challenge-contracts.md; receipt agent01-resource-challenge-corrected-04.json. Prior failed receipts retained. No new SQL/dependency/deployment; combined full guard/push pending.
 
@@ -8563,3 +8680,9 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 
 ## Agent01 merchant product detail contracts — 2026-11-25T08:01:10.035Z
 Existing store-staff detail adapter now has strict counted bounded parent/child reads and concrete projected output, retaining canonical readiness and real staff authorization. Original02213failures independently proved on unchangedcode; four fixture lines plus negative availabilitycontrol repair that baseline53/53. Counted-detail and actualSDK fixtures then passed175/175 in3native suites, scopedlint0; exactformattedsource independentlyCLEAR. Report docs/omnicommerce/agent01-merchant-product-detail-contracts.md; receipt agent01-merchant-detail-corrected-02.json. NoSQL/businesspricing/feed/permissionpolicy change. Fullguard andfeaturepush remain pending.
+
+
+## Agent01 Round 14 recovered host session options
+
+- Exact host QA 451621eb5057dc949ab7e54fb412de9f33b07842 cherry-picked as 8d1ad521e8172cd86f1d858f12a9c220a89a8469. Seven committed source files match the 236/236 five-suite receipt and scoped lint. Original legacy 017 assertion failure reproduced 9/10 on unchanged code; reviewed correction preserves seat RPC and adds canonical presence/guidance checks. No new SQL, host approval or production action.
+- Merge integrates remote 257706b6 and main ancestor ded8909. Existing ledger at this remote revision and all own reviewed source blobs retained. Agent05 owns the separate local 795-row ledger and D20 audit registration; do not overwrite or claim their integration from this feature commit. Combined regression and official inventory receipts remain separate from remote checks and live acceptance.
