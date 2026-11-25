@@ -152,17 +152,7 @@ const product = (extra: Record<string, unknown> = {}) => ({
   product_kind: "physical",
   ...extra,
 });
-type HomeResult = {
-  sections: unknown[];
-  collections: unknown[];
-  content_error?: { code: string; stage: string };
-  section_products?: Array<{
-    id: string;
-    product_variants?: Array<{ available: number; stock: number }>;
-    product_images?: Array<{ url: string }>;
-  }>;
-};
-const read = () => (getLiveStorefrontContent as unknown as () => Promise<HomeResult>)();
+const read = () => getLiveStorefrontContent();
 beforeEach(() => {
   state.snapshot = {
     sections: [section()],
@@ -195,6 +185,44 @@ describe("R10: published homepage product references use current public catalog"
     const parent = state.calls.find((call) => call.table === "store_public_products");
     expect(parent).toMatchObject({ key: "id", values: [productId], limit: 1 });
     expect(parent?.columns).not.toContain("*");
+    expect(JSON.stringify(result)).not.toContain("private-snapshot-product");
+  });
+
+  it("preserves public JSON, capability and hydrated child fields across the serializable response", async () => {
+    const details = {
+      description: "Public product description",
+      compare_at_price_cents: 8900,
+      metadata: { care: ["cold wash"], edition: { number: 1, limited: true } },
+      faq: [{ q: "Where is the size guide?", a: "Use the product page." }],
+      pillars: ["Workrate", "Respect"],
+      customer_input_schema: { version: 1, fields: [] },
+      spin_frames: ["/store/jersey-front.png", "/store/jersey-back.png"],
+      billing_model: "one_time",
+      fulfillment_type: "physical",
+      inventory_policy: "finite",
+      delivery_method: "shipping",
+      payment_policy: "paid",
+      external_url: null,
+      requires_package: false,
+      free_claim_limit: null,
+      download_limit: null,
+      video_url: "/store/jersey.mp4",
+      video_poster_url: "/store/jersey-poster.png",
+      video_width: 1080,
+      video_height: 1350,
+    };
+    state.publicRows = [product(details)];
+    const result = await read();
+    const reference = result.section_products?.[0];
+    expect(reference).toMatchObject(details);
+    expect(reference?.product_images?.[0]?.url).toBe("/store/older-public-jersey.png");
+    expect(reference?.product_variants?.[0]).toMatchObject({
+      stock: 8,
+      available: 3,
+      price_cents: 7900,
+      product_packages: null,
+    });
+    expect(JSON.parse(JSON.stringify(reference))).toEqual(reference);
     expect(JSON.stringify(result)).not.toContain("private-snapshot-product");
   });
 
