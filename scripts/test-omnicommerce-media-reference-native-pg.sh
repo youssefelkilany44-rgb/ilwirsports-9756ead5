@@ -78,17 +78,40 @@ SQL
 q -c "INSERT INTO store_media_assets(id,sha256,path,mime,bytes,name,folder,actor) VALUES('$asset','$sa','library/$sa.png','image/png',12,'source','','$a'); INSERT INTO products(id,thumb_url) VALUES('$p1id','library/$sa.png'),('$p2id','library/$sa.png')" >/dev/null
 q -f supabase/migrations/20261124224600_omnicommerce_media_reference_index.sql >/dev/null
 test "$(q -c "SELECT inspect_store_media_reference_index('$a','$asset')->>'matchedCount'")" = 0
-# An existing row update holds its row lock while the backfill competes; the
-# resulting index must reflect the committed source, not a stale snapshot.
-q -c "BEGIN; UPDATE products SET thumb_url='library/$sb.png' WHERE id='$p1id'; SELECT pg_sleep(1); COMMIT" >"$tmp/one" &
+# Two competing worker connections plus short-lived read-only observations.
+# Hold the source transaction open until PostgreSQL confirms that its lock is
+# blocking the backfill; scheduling delays alone do not prove contention.
+mkfifo "$tmp/source-input"
+PGAPPNAME=omni_media_source q <"$tmp/source-input" >"$tmp/one" &
 pid1=$!
-sleep .2
-q -c "SELECT backfill_store_media_references('$a','products','$r1',1)->>'processed'" >"$tmp/two" &
+exec 3>"$tmp/source-input"
+printf "BEGIN;\nUPDATE products SET thumb_url='library/%s.png' WHERE id='%s';\n" "$sb" "$p1id" >&3
+source_ready=0
+for ((attempt=0;attempt<50;attempt++)); do
+ source_ready="$(q -c "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name='omni_media_source' AND state='idle in transaction' AND query LIKE 'UPDATE products SET thumb_url=%'")"
+ [[ "$source_ready" == 1 ]] && break
+ sleep .02
+done
+test "$source_ready" = 1
+PGAPPNAME=omni_media_backfill q -c "SELECT backfill_store_media_references('$a','products','$r1',1)->>'processed'" >"$tmp/two" &
 pid2=$!
+blocked_backfill=0
+for ((attempt=0;attempt<50;attempt++)); do
+ blocked_backfill="$(q -c "SELECT count(*) FROM pg_stat_activity waiter JOIN pg_stat_activity holder ON holder.pid=ANY(pg_blocking_pids(waiter.pid)) WHERE waiter.datname=current_database() AND waiter.application_name='omni_media_backfill' AND waiter.wait_event_type='Lock' AND holder.application_name='omni_media_source'")"
+ [[ "$blocked_backfill" == 1 ]] && break
+ sleep .02
+done
+test "$blocked_backfill" = 1
+printf 'COMMIT;\n\\q\n' >&3
+exec 3>&-
 wait "$pid1";wait "$pid2"
-test "$(cat "$tmp/two")" = 1
-test "$(q -c "SELECT count(*) FROM store_media_references WHERE source='products' AND record_id='$p1id' AND sha256='$sa'")" = 0
-test "$(q -c "SELECT count(*) FROM store_media_references WHERE source='products' AND record_id='$p1id' AND sha256='$sb'")" = 1
+processed="$(cat "$tmp/two")"
+old_refs="$(q -c "SELECT count(*) FROM store_media_references WHERE source='products' AND record_id='$p1id' AND sha256='$sa'")"
+new_refs="$(q -c "SELECT count(*) FROM store_media_references WHERE source='products' AND record_id='$p1id' AND sha256='$sb'")"
+test "$processed" = 1
+test "$old_refs" = 0
+test "$new_refs" = 1
+echo "Observed contention: source_ready=$source_ready blocked_backfill=$blocked_backfill processed=$processed old_refs=$old_refs new_refs=$new_refs"
 echo 'PASS concurrent source update and backfill preserve committed reference truth'
 test "$(q -c "SELECT backfill_store_media_references('$a','products','$r1',1)->>'processed'")" = 1
 test "$(q -c "SELECT scanned FROM store_media_reference_sources WHERE source='products'")" = 1
