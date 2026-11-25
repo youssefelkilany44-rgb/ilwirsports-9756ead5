@@ -45,20 +45,24 @@ describe("Spec036 R224: same public source for store SSR and browser",()=>{
    }]);
    expect(home.sections).toEqual([{
      id:"section-1",kind:"hero",headline:"Real launch",sub:null,
-     image_url:null,cta_label:null,cta_href:"/product/real",sort:null,
+     image_url:null,cta_label:null,cta_href:"/product/real",featured_product_id:null,sort:null,
    }]);
  });
  it("does not invent products from provider failures or malformed data",()=>{
    for(const input of [null,undefined,{},false,"error"]){
      const home=normalizeLiveStorefrontHome(input,null);
-     expect(home).toEqual({products:[],collections:[],sections:[]});
+     expect(home).toEqual({products:[],collections:[],sections:[],
+       contentError:{code:"homepage_unavailable",stage:"transport"}});
    }
  });
  it("renders only released public-view catalog, without preview/draft leakage",()=>{
    expect(publicFn).toContain("PUBLIC_PRODUCTS_VIEW");
    expect(publicFn).toContain("hydratePublicProductChildren(publicClient, rows)");
-   expect(route).toContain('listProducts({ data: { sort: "new", limit: 40 } })');
-   expect(route).toContain("normalizeLiveStorefrontHome(rows, content)");
+   expect(route).toContain("fetchLiveStorefrontHome().catch(() => null)");
+   expect(hook).toContain('live({ data: { sort: "new", limit: 40 } })');
+   expect(hook).toContain("return fetchLiveStorefrontHome(live, liveContent)");
+   expect(route).not.toContain("catch(() => ({ sections: [], collections: [] }))");
+   expect(hook).not.toContain("catch(() => ({ sections: [], collections: [] }))");
    expect(route).toContain("SSR_LOADER_DEADLINE_MS");
    expect(route).toContain("withDeadline(read, SSR_LOADER_DEADLINE_MS, null");
    expect(hook).toContain('initialData: source === "live" ? (initialHome ?? undefined) : undefined');

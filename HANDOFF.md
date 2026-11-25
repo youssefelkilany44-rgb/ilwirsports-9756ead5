@@ -8546,3 +8546,11 @@ Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retain
 
 ## Agent01 WebMCP product contracts — 2026-11-25T06:50:01.813Z
 - Two browser callbacks now have strict bounded contracts, actual-button selection and truthful requested/unverified outcomes. Exact source reviewed CLEAR; native 76/76 and lint0 recovered in agent01-webmcp-corrected-serialized-receipt-02.json. See docs/omnicommerce/agent01-webmcp-product-contracts.md. ProductDetail unchanged; three generated QA files preserved and excluded. Combined full guard/push/live browser acceptance pending.
+
+
+## 2026-11-25 MYT - Release D private note query correction
+
+- Independent findings R10-D-01/P1 and R10-D-02/P2 reproduced on71b1534: three failing UI cases with the actual application QueryClient defaults, two passing controls.
+- CustomerOrderNotes now explicitly disables prior-query placeholders and render throwing for this local error/retry panel. Existing actor/order keys, auth gate, server ownership/RLS and safe projection remain unchanged.
+- Focused result9/9 in2files, single worker (new UI happy-dom; existing server Node); scoped component/new-test ESLint and whitespace check passed. See specs/038-omnicommerce/r10-release-d-query-evidence.md and R10-release-d-query-* bus logs.
+- Source/test evidence only. Corrected-delta independent review, full TypeScript/main guard, push/deploy and signed-in live acceptance remain root-owned. No production SQL, build, push or deployment performed by this helper.
