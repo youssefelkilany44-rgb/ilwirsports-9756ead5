@@ -57,6 +57,16 @@ const SLOW_AUTH_MS = 20_000;
 
 type ResendLog = { last: number; times: number[] };
 
+// Optional UI metadata must not break the login route when storage is denied.
+function readOptionalAuthStorage(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Coarse, non-identifying bucket for a post-login destination.
  *
@@ -168,9 +178,8 @@ function LoginPage() {
   const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
   const [lastCaptchaReason, setLastCaptchaReason] = useState<string | null>(null);
   const [failedAttempts, setFailedAttempts] = useState<number>(() => {
-    if (typeof window === "undefined") return 0;
-    const n = Number(localStorage.getItem("ilwir:auth:failed") ?? "0");
-    return Number.isFinite(n) ? n : 0;
+    const n = Number(readOptionalAuthStorage("ilwir:auth:failed") ?? "0");
+    return Number.isFinite(n) && n >= 0 ? n : 0;
   });
   const [showDiag, setShowDiag] = useState(false);
   const [oauthError, setOauthError] = useState<{
@@ -185,10 +194,9 @@ function LoginPage() {
     const err = params.get("oauth_error");
     if (!err) return;
     const desc = params.get("oauth_error_description") || "";
+    const storedProvider = readOptionalAuthStorage("ilwir:last_oauth_provider");
     const lastProvider =
-      (typeof localStorage !== "undefined" &&
-        (localStorage.getItem("ilwir:last_oauth_provider") as any)) ||
-      "oauth";
+      storedProvider === "google" || storedProvider === "apple" ? storedProvider : "oauth";
     // An expired or already-used email link arrives as `access_denied`, which
     // used to be reported as a user cancellation. Say what actually happened.
     const expired =

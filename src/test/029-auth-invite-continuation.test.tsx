@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
     useSearch: () => harness.search,
   }),
   useNavigate: () => harness.navigate,
+  redirect: (options: unknown) => options,
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
@@ -103,6 +104,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: v
 
 import { Route as LoginRoute } from "@/routes/login";
 import { Route as CallbackRoute } from "@/routes/auth.callback";
+import { Route as SignupRoute } from "@/routes/signup";
 
 const LoginPage = LoginRoute.options.component as React.ComponentType;
 const CallbackPage = CallbackRoute.options.component as React.ComponentType;
@@ -239,5 +241,128 @@ describe("expired-link copy on the login screen", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("cancelled");
+  });
+});
+
+// Override the actual window property, not happy-dom's unrelated Storage prototype.
+function overrideAuthStorage(read: (key: string) => string | null): () => void {
+  const previous = Object.getOwnPropertyDescriptor(window, "localStorage");
+  const storage = window.localStorage;
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: read,
+      setItem: storage.setItem.bind(storage),
+      removeItem: storage.removeItem.bind(storage),
+    },
+  });
+  return () => {
+    if (previous) Object.defineProperty(window, "localStorage", previous);
+    else Reflect.deleteProperty(window, "localStorage");
+  };
+}
+
+// Production auth hotfix: optional metadata cannot make the login UI unusable.
+describe("login with unavailable optional browser storage", () => {
+  it("renders sign-in when storage reads throw", () => {
+    const restore = overrideAuthStorage(() => {
+      throw new DOMException("Storage denied", "SecurityError");
+    });
+    try {
+      expect(() => window.localStorage.getItem("ilwir:auth:failed")).toThrow();
+      render(<LoginPage />);
+      expect(screen.getByText("Continue with Google")).toBeTruthy();
+      expect(screen.getByText("Continue with Apple")).toBeTruthy();
+    } finally {
+      restore();
+    }
+  });
+
+  it("shows cancelled OAuth recovery even when provider storage throws", async () => {
+    setLocation("/login?oauth_error=access_denied");
+    const restore = overrideAuthStorage(() => {
+      throw new DOMException("Storage denied", "SecurityError");
+    });
+    try {
+      render(<LoginPage />);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("cancelled");
+      expect(alert.textContent).toMatch(/oauth sign-in/i);
+    } finally {
+      restore();
+    }
+  });
+
+  it("does not trust an arbitrary stored provider label", async () => {
+    setLocation("/login?oauth_error=access_denied");
+    const restore = overrideAuthStorage((key) =>
+      key === "ilwir:last_oauth_provider" ? "unrecognized-provider" : null,
+    );
+    try {
+      render(<LoginPage />);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toMatch(/oauth sign-in/i);
+      expect(alert.textContent).not.toContain("unrecognized-provider");
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("signup alias preserves only a validated internal destination", () => {
+  const validate = SignupRoute.options.validateSearch as (input: Record<string, unknown>) => {
+    redirect?: string;
+  };
+  const beforeLoad = SignupRoute.options.beforeLoad as unknown as (ctx: {
+    search: { redirect?: string };
+  }) => never;
+  function alias(input: Record<string, unknown>) {
+    try {
+      beforeLoad({ search: validate(input) });
+    } catch (result) {
+      return result;
+    }
+    throw new Error("Expected signup alias redirect");
+  }
+  it.each(["/join/qa-session", "/session/qa-session/review?source=share"])(
+    "preserves %s",
+    (redirect) => {
+      expect(alias({ redirect, tab: "signin" })).toEqual({
+        to: "/login",
+        search: { tab: "signup", redirect },
+        replace: true,
+      });
+    },
+  );
+  it.each(["//evil.example", "https://evil.example", "/\\evil.example", 123])(
+    "rejects %s",
+    (redirect) => {
+      expect(alias({ redirect })).toEqual({
+        to: "/login",
+        search: { tab: "signup" },
+        replace: true,
+      });
+    },
+  );
+});
+
+describe("Apple retry remains scoped to the safe return destination", () => {
+  it("keeps the review target after a failed start and retries only on user click", async () => {
+    harness.search = { redirect: "/session/qa-session/review" };
+    harness.signInWithOAuth.mockRejectedValueOnce(new Error("network"));
+    render(<LoginPage />);
+    fireEvent.click(screen.getByText("Continue with Apple"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Check your connection");
+    expect(harness.signInWithOAuth).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Continue with Apple"));
+    await vi.waitFor(() => expect(harness.signInWithOAuth).toHaveBeenCalledTimes(2));
+    const [provider, options] = harness.signInWithOAuth.mock.calls[1];
+    expect(provider).toBe("apple");
+    const url = new URL(options.redirect_uri);
+    expect(url.origin).toBe(window.location.origin);
+    expect(url.pathname).toBe("/auth/callback");
+    expect(url.searchParams.get("next")).toBe("/session/qa-session/review");
+    expect(harness.navigate).not.toHaveBeenCalled();
   });
 });
