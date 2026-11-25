@@ -6757,10 +6757,10 @@
     {
       "name": "store_list_section_types",
       "file": "store-list-section-types.ts",
-      "handler_line": 9,
-      "source_sha256": "2ed3c76b077608535f6348cc99f475b8f79f10f5cbaa651692e6f0835f95b2d2",
+      "handler_line": 16,
+      "source_sha256": "f5440e079f1c68843f04c7597314add8460c8473f9416b79e9607dc7e53d6952",
       "input_schema_sha256": "e70a91efa7d51df66e3870ea687b68ea0f49b50832bdb901db7c1cbaa881a7cf",
-      "output_schema_sha256": null,
+      "output_schema_sha256": "d770c7133b0ae4d78656a6bddf91cc383f43b0265df8e69c1d8cd9db05020d3d",
       "policy": {
         "domain": "merchant",
         "access": "staff",
@@ -6780,13 +6780,13 @@
         {
           "expression": "requireAdmin",
           "arguments": "ctx",
-          "line": 9
+          "line": 17
         }
       ],
       "risk": "read",
       "confirmation_contract": "handler_specific_review_required",
       "idempotency_contract": "handler_specific_review_required",
-      "schema_status": "output_schema_missing",
+      "schema_status": "declared_output",
       "permission_review": "explicit_audience_mapped_handler_review_incomplete",
       "live_acceptance": "not_verified"
     },
