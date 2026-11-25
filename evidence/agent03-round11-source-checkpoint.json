@@ -1,0 +1,51 @@
+{
+  "recordedUtc": "2026-11-25T07:50:04.920Z",
+  "status": "SOURCE_REVIEWED_FINAL_RUNTIME_GUARD_PENDING",
+  "branch": "feat/omnicommerce-03-theme-media",
+  "sourceAssembly": "c9ebee59ff472c97dbbea544016fd0f28bc1f663",
+  "sourcePins": {
+    "navigation": "a4893e6af408ed3b196bd176750fc00a875ee79d",
+    "modelMedia": "8353ea7d32d75524d84b388e177f95b281118aec",
+    "glbOrientation": "5bf0ee8695b4af1977510b4741962bbfb168ffcd",
+    "staticPdf": "82e9cbdb829056cce51ff347185707adca57b6d6",
+    "productMediaActor": "b43b2f8e3603fcaf06888af2f8e4849e59717332",
+    "promotedMain": "ded8909c99f84b96095ee7042b05aef4594d4fa1"
+  },
+  "sourceHash": {
+    "src/components/layout/BottomNav.tsx": "e20a1ceacc420c727d213c04cf8eee13a9ff0b9e03f3f992f39df659c21c8077",
+    "src/components/admin/MediaLibrary.tsx": "94d5718e097d14d772220e5f4f21da2f7ef2539a094f3d497faab941ecc88704",
+    "src/components/admin/ProductMediaSlots.tsx": "58176ab740a0dd93c1d1971d29150ea798f1a6baf05daaf72f51cd5b4689602e",
+    "src/components/store/Storefront.tsx": "379d979de1815c7be03c2bf3e51dc54874e32246d08f7f30082ecbc858ffbe4c",
+    "src/components/store/useStorefrontData.ts": "d52e8fe3363887fbb1cc8b7c876bf52846c8e8d05fba3e2afd7d4d33e147ba76",
+    "src/lib/store-public.functions.ts": "729aa6918007ded14ac4cdb0626e533059600868fb6e55dfb48fc7ae63e86bff",
+    "src/routes/_tabs.store.tsx": "3cf933bc0acdccffa828b0503a80d33720992a16a1ef74cfcd96b88ead5695e3",
+    "src/integrations/supabase/previewAuthStorage.ts": "d04278245ac2cb796d796254e4ab3d4dbfd442949fd5f93fa19cd5d462163ec4",
+    "scripts/pre-push-main-guard.cjs": "6ac146f6198409745e384d8294e000cd9f7911f2f2c5738ce9ac50abcc329c10",
+    "scripts/review-diff.cjs": "b99f296f2d445a592fe7958293daf3fc08b8ee46b0f4de652563012c11bbdbaa",
+    "package.json": "5e3f1ba8ec8c2fbc6eaa0fe30b978d3ce0ea053446268d4dd4378ca8c8f977ff",
+    "package-lock.json": "ea56006423f566fa75a069907d3ce560c92f714f0479405ca7b9bd71e9b1cc59",
+    "bun.lock": "3f676b5d93bc0412d6584a41afb5f2dba75172dddc522c301577c37bba459577"
+  },
+  "validationReceiptSha256": {
+    "R11-AGENT03-NAV-MEDIA-RUN01-VALIDATION.json": "04ec5d57015b7a8c07d61276d2ea8ded7c2f5ea3194d7b21158a563f7da4342e",
+    "R10-AGENT03-PDF-VALIDATION-20261125-run01.json": "15f31049f4527ac4bea8edbae3abaf4ac29dfa53e7a12b75e17b441a43704919",
+    "R11-AGENT03-PRODUCT-MEDIA-SLOTS-ACTOR-RUN01-VALIDATION.json": "5564bb6403dab9dda0d0b252ff7a369598a36b3b73019794a9254a2ab14174c3",
+    "R11-AGENT03-MERGED-STOREFRONT-RUN01-VALIDATION.json": "058a796a9a219d52ee8e99d5a99a8a27d3e807593292ec1e111530dd2fab1647"
+  },
+  "unappliedSqlSha256": {
+    "specs/omnicommerce-agent03-authors/author-profiles.sql": "0c0f725698495e42f0c37a3ce21ed19a7fdcda6a149ca364c757c9dafc3c1aa7",
+    "specs/omnicommerce-agent03-media/media-model-validation.sql": "29855b99b01b83485fe33c72d0dcdd49dea4912d7e391b07adf65c64ed7e9607"
+  },
+  "canonicalRequirements": 783,
+  "agent03Requirements": 147,
+  "fullGuard": "PENDING: exact resulting commit must pass the unchanged repository guard",
+  "deployment": "Agent05 only; no new Agent03 feature deployment proven",
+  "inheritedLint": {
+    "state": "FAILED",
+    "errors": 23,
+    "warnings": 1,
+    "introducedByThisMerge": 0,
+    "origin": "Independently inspected in premerge474defa and main8a8fa85; no rule disabled",
+    "testsRunInFailedBatch": 0
+  }
+}
