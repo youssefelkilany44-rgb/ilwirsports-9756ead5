@@ -283,7 +283,7 @@ describe("Unattributed authentication reports", () => {
       unattributedReports:2, reportingIncomplete:true, methods:["email","google","apple"].map(method=>({method,status:"unknown",enabled:true,recentIdentities:1,lastSignIn:"2026-10-29T01:00:00Z"})),
     }}});
     render(wrap(<StaffPulsePanel />));
-    expect(await screen.findByText("At least 2 authentication issue reports (provider unverified).")).toBeTruthy();
+    expect(await screen.findByText("2 authentication issue reports in the sampled events (provider unverified).")).toBeTruthy();
     expect(screen.getByText("Partial or unavailable client telemetry; absence of reports is not a health check.")).toBeTruthy();
     expect(screen.getByTestId("auth-method-google")).toHaveTextContent("Not verified");
     expect(screen.queryByText("Disabled in backend")).toBeNull();

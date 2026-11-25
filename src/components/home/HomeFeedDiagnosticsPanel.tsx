@@ -552,7 +552,7 @@ function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMetho
         })}
       </div>
       {!value && <p role="status" className="mt-2 text-xs text-amber-400">Provider health read unavailable.</p>}
-      {value && value.unattributedReports > 0 && <p role="status" className="mt-2 text-xs text-amber-400">{value.reportingIncomplete ? "At least " : ""}{value.unattributedReports} authentication issue reports (provider unverified).</p>}
+      {value && value.unattributedReports > 0 && <p role="status" className="mt-2 text-xs text-amber-400">{value.unattributedReports} authentication issue reports{value.reportingIncomplete ? " in the sampled events" : ""} (provider unverified).</p>}
       {value?.reportingIncomplete && <p className="mt-1 text-[10px] text-amber-400">Partial or unavailable client telemetry; absence of reports is not a health check.</p>}
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
         Recent identity activity is not continuous provider uptime. Legacy client reports are never assigned to a specific provider.
