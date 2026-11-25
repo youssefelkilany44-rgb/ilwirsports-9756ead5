@@ -1,0 +1,108 @@
+ DEPRECATED  The workspace file is deprecated and will be removed in the next major. Please, use the `test.projects` field in D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10/vitest.config.ts instead.
+│
+▲  No story files found for the specified pattern: src\**\*.mdx
+│
+▲  No story files found for the specified pattern:
+│  src\**\*.stories.@(js|jsx|mjs|ts|tsx)
+
+ RUN  v3.2.7 D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10
+
+ ❯  unit  src/test/omnicommerce-workflow-recovery.test.ts (50 tests | 1 failed | 49 skipped) 13ms
+   × actual workflow MCP lost-response recovery > recovers an original lost create response with the same spent token 12ms
+     → expected undefined to match object { mode: 'reconciled', …(3) }
+   ↓ actual workflow MCP lost-response recovery > recovers an original lost edit response with the same spent token
+   ↓ actual workflow MCP lost-response recovery > recovers a thrown transport loss without treating it as a rollback
+   ↓ actual workflow MCP lost-response recovery > returns the saved historical result after a later workflow edit
+   ↓ actual workflow MCP lost-response recovery > preview stays nonmutating even when the request already has a receipt
+   ↓ actual workflow MCP lost-response recovery > fresh confirmation reads first, then consumes one nonce and saves once
+   ↓ actual workflow MCP lost-response recovery > a duplicate recovers without redeeming its nonce again
+   ↓ actual workflow MCP lost-response recovery > bounds a concurrent loser to reads until the winning command commits
+   ↓ actual workflow MCP lost-response recovery > recovers a winner that commits between lookup and nonce conflict
+   ↓ actual workflow MCP lost-response recovery > spent token with no visible receipt is unknown and never reissues
+   ↓ actual workflow MCP lost-response recovery > expired token can read only its exact saved result
+   ↓ actual workflow MCP lost-response recovery > expired unrecorded token never creates a new command
+   ↓ actual workflow MCP lost-response recovery > rechecks expiry at redemption after a slow read
+   ↓ actual workflow MCP lost-response recovery > rejects changed actor before disclosing a receipt
+   ↓ actual workflow MCP lost-response recovery > rejects changed request before disclosing a receipt
+   ↓ actual workflow MCP lost-response recovery > rejects changed payload before disclosing a receipt
+   ↓ actual workflow MCP lost-response recovery > rejects changed signature before disclosing a receipt
+   ↓ actual workflow MCP lost-response recovery > denies a revoked admin before verification or any backend read
+   ↓ actual workflow MCP lost-response recovery > requires the signing service for recovery too
+   ↓ actual workflow MCP lost-response recovery > validates a saved create receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved edit receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved activate receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved pause receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved test receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved retry receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved cancel receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved acknowledge receipt without another write
+   ↓ actual workflow MCP lost-response recovery > validates a saved budget receipt without another write
+   ↓ actual workflow MCP lost-response recovery > rejects a create receipt with mismatched name even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a create receipt with mismatched actions even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a edit receipt with mismatched version even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a activate receipt with mismatched id even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a pause receipt with mismatched state even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a test receipt with mismatched product_id even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a test receipt with mismatched workflow_version even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a retry receipt with mismatched retry_of even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a cancel receipt with mismatched id even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a acknowledge receipt with mismatched acknowledged_at even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a budget receipt with mismatched daily_attempt_limit even for a fresh valid token
+   ↓ actual workflow MCP lost-response recovery > rejects a mismatched recorded request_id envelope
+   ↓ actual workflow MCP lost-response recovery > rejects a mismatched recorded operation envelope
+   ↓ actual workflow MCP lost-response recovery > refuses malformed receipt null before spending a nonce
+   ↓ actual workflow MCP lost-response recovery > refuses malformed receipt true before spending a nonce
+   ↓ actual workflow MCP lost-response recovery > refuses malformed receipt %j before spending a nonce
+   ↓ actual workflow MCP lost-response recovery > refuses malformed receipt {"state":"not_found","injected":true} before spending a nonce
+   ↓ actual workflow MCP lost-response recovery > refuses malformed receipt {"state":"recorded","request_id":"22222222-2222-4222-8222-222222222222","operation":"create","receipt":{"id":"job","state":"draft"}} before spending a nonce
+   ↓ actual workflow MCP lost-response recovery > receipt read error remains unavailable, not absence
+   ↓ actual workflow MCP lost-response recovery > receipt read throw remains unavailable, not absence
+   ↓ actual workflow MCP lost-response recovery > strips unrelated private fields from a validated saved result
+   ↓ actual workflow MCP lost-response recovery > does not turn malformed successful mutation output into a success claim
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   unit  src/test/omnicommerce-workflow-recovery.test.ts > actual workflow MCP lost-response recovery > recovers an original lost create response with the same spent token
+AssertionError: expected undefined to match object { mode: 'reconciled', …(3) }
+
+- Expected:
+{
+  "mode": "reconciled",
+  "operation": "create",
+  "receipt": {
+    "actions": [
+      "catalog_snapshot",
+    ],
+    "active_since": null,
+    "condition_kind": "always",
+    "dispatch_checked_at": null,
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "Fixture workflow",
+    "state": "draft",
+    "trigger_kind": "daily",
+    "updated_at": "2026-11-25T01:00:00.123456+00:00",
+    "version": 1,
+  },
+  "request_id": "22222222-2222-4222-8222-222222222222",
+}
+
++ Received:
+undefined
+
+ ❯ src/test/omnicommerce-workflow-recovery.test.ts:165:30
+    163|     hidden = false;
+    164|     const recovered = await run(cmd, token);
+    165|     expect(saved(recovered)).toMatchObject({ mode: "reconciled", reque…
+       |                              ^
+    166|     expect(stub.insert).toHaveBeenCalledTimes(insertCount);
+    167|     expect(mutationCalls()).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 49 skipped (50)
+   Start at  10:04:38
+   Duration  1.51s (transform 130ms, setup 228ms, collect 163ms, tests 13ms, environment 490ms, prepare 386ms)
+
+JSON report written to D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10/specs/omnicommerce-agent04-growth/evidence/r10-workflow-recovery/red-tests.json

@@ -85,6 +85,7 @@ export const workflowCommand = z.discriminatedUnion("op", [
   }),
 ]);
 export type WorkflowCommand = z.infer<typeof workflowCommand>;
+export type WorkflowMutationCommand = Exclude<WorkflowCommand, { op: "list" }>;
 export type WorkflowConfig = z.infer<typeof config>;
 export type WorkflowRow = {
   id: string;
@@ -141,4 +142,200 @@ export function validateConfig(c: WorkflowConfig): boolean {
   )
     return false;
   return true;
+}
+
+// The existing receipt RPC returns the original saved result, not the command
+// body or the workflow's current row. Validate its full shape and every input
+// field represented by that result before claiming the signed command ran.
+const receiptTime = z.string().datetime({ offset: true });
+const receiptId = z.string().uuid();
+const savedWorkflow = z.object({
+  id: receiptId,
+  name: z.string().min(1).max(100),
+  trigger_kind: z.enum(triggers),
+  condition_kind: z.enum(conditions),
+  actions: z.array(z.enum(actions)).min(1).max(4),
+  state: z.enum(["draft", "active", "paused"]),
+  version: z.number().int().positive(),
+  active_since: receiptTime.nullable(),
+  dispatch_checked_at: receiptTime.nullable(),
+  updated_at: receiptTime,
+});
+const savedRun = z.object({
+  id: receiptId,
+  workflow_id: receiptId,
+  workflow_version: z.number().int().positive(),
+  event_key: z.string().min(1).max(500),
+  source_event_key: z.string().max(500).nullable(),
+  product_id: receiptId.nullable(),
+  retry_of: receiptId.nullable(),
+  condition_kind: z.enum(conditions),
+  actions: z.array(z.enum(actions)).min(1).max(4),
+  test_mode: z.boolean(),
+  state: z.enum(["queued", "retry_wait", "completed", "skipped", "cancelled", "dead_letter"]),
+  attempts: z.number().int().min(0).max(3),
+  next_attempt_at: receiptTime,
+  steps: z.array(z.unknown()).max(4),
+  last_error: z.string().max(100).nullable(),
+  failed_action: z.enum(actions).nullable(),
+  attempt_history: z.array(z.unknown()).max(3),
+  created_at: receiptTime,
+  finished_at: receiptTime.nullable(),
+  acknowledged_at: receiptTime.nullable(),
+});
+const savedBudget = z.object({
+  singleton: z.literal(true),
+  daily_attempt_limit: z.number().int().min(1).max(500),
+  max_per_tick: z.number().int().min(1).max(20),
+  version: z.number().int().positive(),
+  updated_at: receiptTime,
+});
+export type WorkflowSavedReceipt =
+  | z.infer<typeof savedWorkflow>
+  | z.infer<typeof savedRun>
+  | z.infer<typeof savedBudget>;
+export type WorkflowReceiptCheck =
+  | { ok: true; receipt: WorkflowSavedReceipt }
+  | { ok: false; code: "workflow_receipt_unavailable" | "idempotency_conflict" };
+
+const sameId = (left: string | null, right: string | null) =>
+  left?.toLowerCase() === right?.toLowerCase();
+
+export function validateWorkflowCommandReceipt(
+  command: WorkflowMutationCommand,
+  value: unknown,
+): WorkflowReceiptCheck {
+  const invalid = { ok: false, code: "workflow_receipt_unavailable" } as const;
+  const conflict = { ok: false, code: "idempotency_conflict" } as const;
+  if (command.op === "budget") {
+    const result = savedBudget.safeParse(value);
+    if (!result.success) return invalid;
+    const r = result.data;
+    return r.version === command.body.version + 1 &&
+      r.daily_attempt_limit === command.body.daily_attempt_limit &&
+      r.max_per_tick === command.body.max_per_tick
+      ? { ok: true, receipt: r }
+      : conflict;
+  }
+  if (["create", "edit", "activate", "pause"].includes(command.op)) {
+    const result = savedWorkflow.safeParse(value);
+    if (!result.success) return invalid;
+    const r = result.data;
+    if (
+      !validateConfig({
+        name: r.name,
+        trigger: r.trigger_kind,
+        condition: r.condition_kind,
+        actions: r.actions,
+      })
+    )
+      return invalid;
+    if (command.op === "create" || command.op === "edit") {
+      if (
+        r.name !== command.body.name ||
+        r.trigger_kind !== command.body.trigger ||
+        r.condition_kind !== command.body.condition ||
+        JSON.stringify(r.actions) !== JSON.stringify(command.body.actions)
+      )
+        return conflict;
+      if (command.op === "create") {
+        return r.version === 1 && r.state === "draft" && r.active_since === null
+          ? { ok: true, receipt: r }
+          : conflict;
+      }
+      return sameId(r.id, command.body.id) &&
+        r.version === command.body.version + 1 &&
+        r.state !== "active"
+        ? { ok: true, receipt: r }
+        : conflict;
+    }
+    if (command.op === "activate" || command.op === "pause") {
+      return sameId(r.id, command.body.id) &&
+        r.version === command.body.version + 1 &&
+        r.state === (command.op === "activate" ? "active" : "paused") &&
+        (command.op !== "activate" || r.active_since !== null)
+        ? { ok: true, receipt: r }
+        : conflict;
+    }
+    return invalid;
+  }
+  const result = savedRun.safeParse(value);
+  if (!result.success) return invalid;
+  const r = result.data;
+  if (command.op === "cancel")
+    return sameId(r.id, command.body.id) && r.state === "cancelled" && r.finished_at !== null
+      ? { ok: true, receipt: r }
+      : conflict;
+  if (command.op === "acknowledge")
+    return sameId(r.id, command.body.id) && r.state === "dead_letter" && r.acknowledged_at !== null
+      ? { ok: true, receipt: r }
+      : conflict;
+  if (
+    r.state !== "queued" ||
+    r.attempts !== 0 ||
+    r.steps.length !== 0 ||
+    r.attempt_history.length !== 0 ||
+    r.last_error !== null ||
+    r.failed_action !== null ||
+    r.finished_at !== null ||
+    r.acknowledged_at !== null
+  )
+    return conflict;
+  if (command.op === "retry")
+    return sameId(r.retry_of, command.body.id) &&
+      r.event_key.toLowerCase() === `retry:${command.body.id.toLowerCase()}`
+      ? { ok: true, receipt: r }
+      : conflict;
+  if (command.op === "test")
+    return sameId(r.workflow_id, command.body.id) &&
+      r.workflow_version === command.body.version &&
+      sameId(r.product_id, command.body.product_id ?? null) &&
+      r.test_mode &&
+      r.retry_of === null &&
+      r.source_event_key === null &&
+      r.event_key.startsWith("test:") &&
+      receiptId.safeParse(r.event_key.slice(5)).success
+      ? { ok: true, receipt: r }
+      : conflict;
+  return invalid;
+}
+
+const storedCommandReceipt = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("not_found") }).strict(),
+  z
+    .object({
+      state: z.literal("recorded"),
+      request_id: receiptId,
+      operation: z.enum([
+        "create",
+        "edit",
+        "activate",
+        "pause",
+        "test",
+        "retry",
+        "cancel",
+        "acknowledge",
+        "budget",
+      ]),
+      receipt: z.unknown(),
+    })
+    .strict(),
+]);
+export function inspectStoredWorkflowCommandReceipt(
+  command: WorkflowMutationCommand,
+  value: unknown,
+):
+  | { state: "not_found" }
+  | { state: "recorded"; receipt: WorkflowSavedReceipt }
+  | { state: "invalid"; code: "workflow_receipt_unavailable" | "idempotency_conflict" } {
+  const result = storedCommandReceipt.safeParse(value);
+  if (!result.success) return { state: "invalid", code: "workflow_receipt_unavailable" };
+  const r = result.data;
+  if (r.state === "not_found") return r;
+  if (!sameId(r.request_id, command.request_id) || r.operation !== command.op)
+    return { state: "invalid", code: "idempotency_conflict" };
+  const checked = validateWorkflowCommandReceipt(command, r.receipt);
+  return checked.ok
+    ? { state: "recorded", receipt: checked.receipt }
+    : { state: "invalid", code: checked.code };
 }

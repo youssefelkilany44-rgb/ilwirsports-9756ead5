@@ -1,0 +1,91 @@
+{
+  "lease_id": "7abfa7b1-c5bc-48da-8e2b-b6df44a38f55",
+  "owner": "Agent04/campaign_journeys",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10",
+  "sha": "6f300ca2b9a4d7f3d84dd489c452c120c9454a13",
+  "wrapper_pid": 49540,
+  "state": "FOCUSED_FINISHED",
+  "mode": "malformed",
+  "started": "2026-11-25T02:08:12.722Z",
+  "expires": "2026-11-25T02:18:12.722Z",
+  "steps": [
+    {
+      "label": "format",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--write",
+        "src/test/omnicommerce-workflow-recovery.test.ts"
+      ],
+      "pid": 44372,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-format.log",
+      "finished": "2026-11-25T02:08:12.992Z"
+    },
+    {
+      "label": "lint",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/eslint/bin/eslint.js",
+        "src/test/omnicommerce-workflow-recovery.test.ts"
+      ],
+      "pid": 42528,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-lint.log",
+      "finished": "2026-11-25T02:08:14.705Z"
+    },
+    {
+      "label": "format-check",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--check",
+        "src/test/omnicommerce-workflow-recovery.test.ts"
+      ],
+      "pid": 54924,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-format-check.log",
+      "finished": "2026-11-25T02:08:14.989Z"
+    },
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "src/test/omnicommerce-workflow-recovery.test.ts",
+        "--testNamePattern",
+        "refuses malformed",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-workflow-recovery-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-workflow-recovery\\malformed-tests.json"
+      ],
+      "pid": 51220,
+      "exit": 0,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-focused.log",
+      "finished": "2026-11-25T02:08:19.154Z"
+    }
+  ],
+  "command": "512MB sequential scoped source checks and one-worker Vitest; no full TypeScript/build",
+  "source_hashes_before": {
+    "src/lib/omni-workflow-policy.ts": "abfd88fd678bf4fd08d86446ba91b0df3442be246d1613806aef2f9b0cf980ca",
+    "src/lib/mcp/tools/store-manage-workflow.ts": "d2974c6992778e7b8a9562bacb38bfd765ca170a881f739f6e1d7317cdae1149",
+    "src/test/omnicommerce-workflow-mcp.test.ts": "56035ee58b00a5683fa518c79592871712e06ff3672a390a55e364c2f09ff25f",
+    "src/test/omnicommerce-workflow-recovery.test.ts": "32a7206119088c301a37903c82818fbd2dbaa24e1ecb082ddb75e4630470f313"
+  },
+  "pid": 51220,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-focused.log",
+  "active_step": "focused",
+  "exit_code": 0,
+  "finished": "2026-11-25T02:08:19.154Z",
+  "source_hashes": {
+    "src/lib/omni-workflow-policy.ts": "abfd88fd678bf4fd08d86446ba91b0df3442be246d1613806aef2f9b0cf980ca",
+    "src/lib/mcp/tools/store-manage-workflow.ts": "d2974c6992778e7b8a9562bacb38bfd765ca170a881f739f6e1d7317cdae1149",
+    "src/test/omnicommerce-workflow-mcp.test.ts": "56035ee58b00a5683fa518c79592871712e06ff3672a390a55e364c2f09ff25f",
+    "src/test/omnicommerce-workflow-recovery.test.ts": "32a7206119088c301a37903c82818fbd2dbaa24e1ecb082ddb75e4630470f313"
+  },
+  "released": "2026-11-25T02:08:19.165Z"
+}

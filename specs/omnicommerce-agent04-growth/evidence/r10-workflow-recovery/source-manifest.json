@@ -1,0 +1,88 @@
+{
+  "base_commit": "6f300ca2b9a4d7f3d84dd489c452c120c9454a13",
+  "worktree": "D:\\app\\ilwir-omnicommerce-agent04-workflow-recovery-r10",
+  "node_version": "v24.18.0",
+  "owned_source_sha256": {
+    "src/lib/omni-workflow-policy.ts": "abfd88fd678bf4fd08d86446ba91b0df3442be246d1613806aef2f9b0cf980ca",
+    "src/lib/mcp/tools/store-manage-workflow.ts": "d2974c6992778e7b8a9562bacb38bfd765ca170a881f739f6e1d7317cdae1149",
+    "src/test/omnicommerce-workflow-mcp.test.ts": "56035ee58b00a5683fa518c79592871712e06ff3672a390a55e364c2f09ff25f",
+    "src/test/omnicommerce-workflow-recovery.test.ts": "32a7206119088c301a37903c82818fbd2dbaa24e1ecb082ddb75e4630470f313"
+  },
+  "read_only_dependencies_sha256": {
+    "src/lib/mcp/tools/_confirm-token.ts": "a882d6331acf255579db634425cd5835cc64216ff3952193369a823b6fcd7f3b",
+    "supabase/migrations/20261124183050_omnicommerce_workflows.sql": "0099a5ebe4485faae6ed4d38acdc37f4728ae3ac44e636c64fb392cfaf29d63a"
+  },
+  "stages": {
+    "red": {
+      "lease_id": "77a36e4d-c409-4ebf-86e4-e0697b441f3e",
+      "wrapper_pid": 28612,
+      "test_pid": 42056,
+      "started": "2026-11-25T02:04:35.855Z",
+      "finished": "2026-11-25T02:04:40.294Z",
+      "released": "2026-11-25T02:04:40.302Z",
+      "exit_code": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 49
+    },
+    "green": {
+      "lease_id": "8af18d8d-030c-46e1-bf93-70e9b5431896",
+      "wrapper_pid": 7768,
+      "test_pid": 43996,
+      "started": "2026-11-25T02:06:08.010Z",
+      "finished": "2026-11-25T02:06:15.823Z",
+      "released": "2026-11-25T02:06:15.834Z",
+      "exit_code": 0,
+      "passed": 55,
+      "failed": 0,
+      "skipped": 0
+    },
+    "malformed": {
+      "lease_id": "7abfa7b1-c5bc-48da-8e2b-b6df44a38f55",
+      "wrapper_pid": 49540,
+      "test_pid": 51220,
+      "started": "2026-11-25T02:08:12.722Z",
+      "finished": "2026-11-25T02:08:19.154Z",
+      "released": "2026-11-25T02:08:19.165Z",
+      "exit_code": 0,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 46
+    }
+  },
+  "scope": "Actual registered handler, real signing/redemption helper, typed receipt validators; role/backend IO are isolated stateful test doubles, no native/database/provider acceptance claim",
+  "evidence_sha256": {
+    "green-focused.log.gz": "19defc4cd02bfd3fd74a93fa28c43d5db709172330627ac955a8fb07d1162df7",
+    "green-focused.txt": "88358b08808de8e83308c733ce60a1c998384dcdb8d00091b125cb36cc1eb48c",
+    "green-receipt.json": "09f4c1fb3e26a603c4cdf2ac61d72ad622c17e68e02259a3997535420d9fa4ee",
+    "green-tests.json": "9c876522e8683ce7fe751177e3c41f34b2e5b975ff351f938eacb467599c299e",
+    "malformed-focused.log.gz": "b435aefced9afe7801691cae3e1fcdceab1835f52d5a1c6f263a16fed9fc01c2",
+    "malformed-focused.txt": "a0ebd375301a285924884ff98569d7a8d1be831ff101df2eb5c4451c04ea8ac0",
+    "malformed-receipt.json": "8477b233c9c42ec58f2e614934e725fd777c647cb9f3c10b1f49ebc1274a38a3",
+    "malformed-tests.json": "db674a77db4df9c5bcde48c4b769d63abe85646b6514e287c00650e20841f155",
+    "red-focused.log.gz": "f7afaf4ca7849f3383aa88d8ef6d23f22e3e08d2b30b22cd506681c0e2c4ad56",
+    "red-focused.txt": "9571f66ae8e6d4d92bf26cfcfb5f46f6ed0a65cf73f999e84ba831b80c18dd86",
+    "red-receipt.json": "728fee2a983d7cfb57764bebcafd28904ab5aa9f5fbb336c7c745f6f05ec59fb",
+    "red-tests.json": "0379e143314cd83e03b5b705288f358d1b6324901b6be21cf826894b1dcabceb"
+  },
+  "focused_log_projection": {
+    "red": {
+      "original_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-red-1795572275854-focused.log",
+      "raw_sha256": "a14d8141e5f2557f446384f777b76cc0231f42326303759a69eac31725ecca0d",
+      "compressed_artifact": "red-focused.log.gz",
+      "text_normalization": "ANSI terminal escapes and line-end spaces/tabs removed; test text and results preserved"
+    },
+    "green": {
+      "original_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-green-1795572368009-focused.log",
+      "raw_sha256": "ff5efa1f17e38bdb54254fc504a4cf42afe6b51b492ca8d4761ce14ad73bf63f",
+      "compressed_artifact": "green-focused.log.gz",
+      "text_normalization": "ANSI terminal escapes and line-end spaces/tabs removed; test text and results preserved"
+    },
+    "malformed": {
+      "original_log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-malformed-1795572492721-focused.log",
+      "raw_sha256": "a6f42bd625f4889190ae55e964db3a9321f438eb8428825a6a8972acb5ddb557",
+      "compressed_artifact": "malformed-focused.log.gz",
+      "text_normalization": "ANSI terminal escapes and line-end spaces/tabs removed; test text and results preserved"
+    }
+  }
+}

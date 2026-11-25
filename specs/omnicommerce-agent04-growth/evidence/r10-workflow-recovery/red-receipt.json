@@ -1,0 +1,53 @@
+{
+  "lease_id": "77a36e4d-c409-4ebf-86e4-e0697b441f3e",
+  "owner": "Agent04/campaign_journeys",
+  "worktree": "D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10",
+  "sha": "6f300ca2b9a4d7f3d84dd489c452c120c9454a13",
+  "wrapper_pid": 28612,
+  "state": "FOCUSED_FAILED",
+  "mode": "red",
+  "started": "2026-11-25T02:04:35.855Z",
+  "expires": "2026-11-25T02:14:35.856Z",
+  "steps": [
+    {
+      "label": "focused",
+      "command": [
+        "D:\\node\\node.exe",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "src/test/omnicommerce-workflow-recovery.test.ts",
+        "--testNamePattern",
+        "recovers an original lost create response",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--no-file-parallelism",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=D:\\app\\ilwir-omnicommerce-agent04-workflow-recovery-r10\\specs\\omnicommerce-agent04-growth\\evidence\\r10-workflow-recovery\\red-tests.json"
+      ],
+      "pid": 42056,
+      "exit": 1,
+      "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-red-1795572275854-focused.log",
+      "finished": "2026-11-25T02:04:40.293Z"
+    }
+  ],
+  "command": "512MB sequential scoped source checks and one-worker Vitest; no full TypeScript/build",
+  "source_hashes_before": {
+    "src/lib/omni-workflow-policy.ts": "734bfbddad967d18d966bbfdde1d6e59e974f6d8582d1f632a3b139218e72291",
+    "src/lib/mcp/tools/store-manage-workflow.ts": "fc768014d8c1146ab39aae0d6919bb3da60eaf18f151832d4e2900ef0158e4e2",
+    "src/test/omnicommerce-workflow-mcp.test.ts": "1d9c601bd0c22c6962f592b22dbafced997a9870ae4a8ab208f2eba0f8deb0d8",
+    "src/test/omnicommerce-workflow-recovery.test.ts": "93edc6b5916165dda4615b52ce35cad432698fcbcfaff90d77c9d05884433e09"
+  },
+  "pid": 42056,
+  "log": "D:\\app\\ilwirsports2\\_codex_work\\.agentic\\ilwir\\omnicommerce\\R10-workflow-recovery-red-1795572275854-focused.log",
+  "active_step": "focused",
+  "exit_code": 1,
+  "finished": "2026-11-25T02:04:40.294Z",
+  "source_hashes": {
+    "src/lib/omni-workflow-policy.ts": "734bfbddad967d18d966bbfdde1d6e59e974f6d8582d1f632a3b139218e72291",
+    "src/lib/mcp/tools/store-manage-workflow.ts": "fc768014d8c1146ab39aae0d6919bb3da60eaf18f151832d4e2900ef0158e4e2",
+    "src/test/omnicommerce-workflow-mcp.test.ts": "1d9c601bd0c22c6962f592b22dbafced997a9870ae4a8ab208f2eba0f8deb0d8",
+    "src/test/omnicommerce-workflow-recovery.test.ts": "93edc6b5916165dda4615b52ce35cad432698fcbcfaff90d77c9d05884433e09"
+  },
+  "released": "2026-11-25T02:04:40.302Z"
+}

@@ -1,0 +1,18 @@
+ DEPRECATED  The workspace file is deprecated and will be removed in the next major. Please, use the `test.projects` field in D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10/vitest.config.ts instead.
+│
+▲  No story files found for the specified pattern: src\**\*.mdx
+│
+▲  No story files found for the specified pattern:
+│  src\**\*.stories.@(js|jsx|mjs|ts|tsx)
+
+ RUN  v3.2.7 D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10
+
+ ✓  unit  src/test/omnicommerce-workflow-recovery.test.ts (51 tests) 31ms
+ ✓  unit  src/test/omnicommerce-workflow-mcp.test.ts (4 tests) 8ms
+
+ Test Files  2 passed (2)
+      Tests  55 passed (55)
+   Start at  10:06:13
+   Duration  2.46s (transform 172ms, setup 332ms, collect 280ms, tests 39ms, environment 937ms, prepare 494ms)
+
+JSON report written to D:/app/ilwir-omnicommerce-agent04-workflow-recovery-r10/specs/omnicommerce-agent04-growth/evidence/r10-workflow-recovery/green-tests.json
