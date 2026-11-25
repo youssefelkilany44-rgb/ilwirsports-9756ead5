@@ -238,6 +238,48 @@ describe("static loader resource ownership with simulated WebGL", () => {
     expect(url).not.toHaveBeenCalled();
   });
 
+  // Decoder-boundary coverage only: these bitmaps simulate encoded and
+  // EXIF-transposed dimensions; no browser image-decoder or orientation proof.
+  it.each([
+    [4, 3],
+    [3, 4],
+  ])(
+    "accepts a verified non-square texture decoded as %i by %i without changing its pixel charge",
+    async (width, height) => {
+      const fixture = triangleFixture({ uvs: true });
+      addImage(fixture, headerOnlyPng(4, 3));
+      const verified = source(fixture);
+      expect(verified.inspection.headerTexturePixels).toBe(12);
+      state.read.mockResolvedValue(verified);
+      const bitmap = { width, height, close: vi.fn() } as ImageBitmap;
+      vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+      const node = host();
+      const handle = await mountStaticGlb(node, asset, options());
+      expect(state.renderers).toHaveLength(1);
+      expect(node.querySelector("canvas")).not.toBeNull();
+      expect(verified.inspection.headerTexturePixels).toBe(12);
+      handle.dispose();
+      expect(bitmap.close).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [4, 4],
+    [2, 6],
+  ])(
+    "refuses a %i by %i decoder result that is neither the encoded shape nor its transpose",
+    async (width, height) => {
+      const fixture = triangleFixture({ uvs: true });
+      addImage(fixture, headerOnlyPng(4, 3));
+      state.read.mockResolvedValue(source(fixture));
+      const bitmap = { width, height, close: vi.fn() } as ImageBitmap;
+      vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+      await expect(mountStaticGlb(host(), asset, options())).rejects.toThrow(/dimensions changed/);
+      expect(bitmap.close).toHaveBeenCalledTimes(1);
+      expect(state.renderers).toHaveLength(0);
+    },
+  );
+
   it("decodes multiple referenced images sequentially and closes each on cleanup", async () => {
     const fixture = triangleFixture({ uvs: true });
     addImage(fixture, headerOnlyPng());
