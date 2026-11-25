@@ -169,7 +169,7 @@ export function normalizeSection(input: unknown): StorefrontSection {
     cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
     featured_product_id:
       typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id)
-        ? p.featured_product_id
+        ? p.featured_product_id.toLowerCase()
         : null,
     sort: typeof s.sort === "number" ? s.sort : null,
     ...(endsAt ? { ends_at: endsAt } : {}),

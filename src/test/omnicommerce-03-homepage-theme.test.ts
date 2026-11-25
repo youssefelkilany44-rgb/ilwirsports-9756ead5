@@ -107,3 +107,21 @@ it("Release E handles unknown section fields without rendering objects as author
   expect(section).toMatchObject({ id, kind: "hero_banner", headline: null, sort: null });
   expect(section).not.toHaveProperty("alignment");
 });
+
+describe("R10-E-01: canonical released featured UUIDs", () => {
+  it.each(["ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF", "AbCdEfAb-cDeF-4aBc-8DeF-AbCdEfAbCdEf"])(
+    "projects accepted authored UUID %s without mutating its snapshot",
+    (authoredId) => {
+      const payload = {
+        theme_version: 1,
+        headline: "Authored lettered hero",
+        featured_product_id: authoredId,
+      };
+      const authored = make({ payload });
+      expect(HomepageSectionSchema.safeParse(authored).success).toBe(true);
+      const [released] = projectReleasedHomepageSections({ sections: [authored] });
+      expect(released.payload.featured_product_id).toBe("abcdefab-cdef-4abc-8def-abcdefabcdef");
+      expect(payload.featured_product_id).toBe(authoredId);
+    },
+  );
+});
