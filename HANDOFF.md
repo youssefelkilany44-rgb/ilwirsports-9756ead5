@@ -8605,3 +8605,15 @@ Prepared normal merge of exact pushed b40c63 plus isolated corrected47ab8b358; c
 ### R11 MCP source-evidence checkout portability — 2026-11-25T07:15:52.039Z
 
 Independent D9 review found two evidence hashes still depended on Windows CRLF bytes. The inventory generator now canonicalizes only CRLF line endings before hashing source; actual handler and escaped string changes remain detectable. The new unchanged-source LF/CRLF negative control failed before the correction (2/3 passed) and all 51 inventory tests passed after it. The entire actual 237-tool / 66-output inventory was independently derived in LF and CRLF modes and compared equal to the regenerated artifact. Only the two media tool source hashes changed; policy/schema/role/runtime code is unchanged. New-test scoped ESLint and generator syntax checks passed. Final candidate independent review and combined guarded validation remain pending; earlier Windows-only evidence and failed controls are retained.
+
+## 2026-11-25 MYT - Agent05 R11 reduced-motion storefront hydration
+
+- Isolated from deployed Release E 8a8fa85455ddde34de979613b6e9658dd9765f4d; production change is local Reveal only. Fresh guest no-preference passed; reduce reproduced React418 with absent initial feature cache.
+- Stable motion.div and initial styles preserve SSR/child nodes. Reduced visibility uses zero duration/delay without observer; normal viewport behavior unchanged.
+- Actual Storefront + real Framer renderToString/hydrateRoot RED3/5 with2 passing controls; corrected5/5 and preserved19/19 passed. Formatting-only follow-up has equal semantic TypeScript AST; source outside Reveal byte-identical to E. Final post-format5 and scoped lint await the validation slot at this commit. First wrapper failed formatting lint only; no whole-file lint pass claimed.
+- Read specs/038-omnicommerce/r11-store-hydration-evidence.md and unique R11-store-hydration-* bus receipts. Independent pinned review, final gates and deployed reduced-motion acceptance remain root-owned and pending. No fullTS/productionSQL/build/push/deploy by helper.
+
+
+### R11 Agent05 hydration integration
+
+Merged independently approved ded8909 onto reviewed 5295. The Reveal function equals the approved incoming body; all source outside Reveal remains byte-identical to root, preserving the newer product-media resolver. Incoming hydration test/evidence blobs match exactly. All 19 protected root paths, including the 783-row requirements, normalized inventory, Ask retry correction, SDK patch/lock and auth guards, remain unchanged. Both HANDOFF histories are retained. The 41-file focused run passed at 5295; fresh combined validation remains pending. Release F is now main via PR197 and imported by Lovable; one deployment9bb3bfaf-5029-4f78-add0-787d3c89cbbb is pending. No post-fix live acceptance is asserted here.
