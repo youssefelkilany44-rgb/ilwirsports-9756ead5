@@ -9,7 +9,6 @@ import {
   cancelCampaign,
   logMonitoringExport,
 } from "@/lib/campaigns.functions";
-import { sendTestNotificationToSelf } from "@/lib/admin-notif-test.functions";
 import {
   listNotificationEvents,
   listEventNotifications,
@@ -180,29 +179,12 @@ function MonitoringPage() {
   const failsFn = useServerFn(listRecentFailures);
   const cancelFn = useServerFn(cancelCampaign);
   const logExportFn = useServerFn(logMonitoringExport);
-  const sendTestFn = useServerFn(sendTestNotificationToSelf);
   const fcmStatusFn = useServerFn(getFcmStatus);
   const { data: fcmStatus } = useQuery({
     queryKey: ["fcm-config-status"],
     queryFn: () => fcmStatusFn(),
     refetchInterval: 60_000,
   });
-  const [testResult, setTestResult] = useState<{
-    ok: boolean;
-    error: string | null;
-    config: Record<string, boolean> | null;
-    result: {
-      attempted: number;
-      history: number;
-      tokens: number;
-      pushed: number;
-      skipped: number;
-      failed: number;
-      steps: { step: string; ok: boolean; detail?: string }[];
-    } | null;
-  } | null>(null);
-  const [sendingTest, setSendingTest] = useState(false);
-
   const monQ = useQuery({
     queryKey: ["mon-list"],
     queryFn: () => monFn({ data: { limit: 200 } }),
@@ -382,27 +364,12 @@ function MonitoringPage() {
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
-          <button
-            type="button"
-            disabled={sendingTest}
-            onClick={async () => {
-              setSendingTest(true);
-              setTestResult(null);
-              try {
-                const r = await sendTestFn({ data: {} });
-                setTestResult(r as never);
-                if (r.ok) toast.success("Test dispatched — check your devices");
-                else toast.error(`Test failed: ${r.error ?? "see steps below"}`);
-              } catch (e) {
-                toast.error((e as Error).message);
-              } finally {
-                setSendingTest(false);
-              }
-            }}
-            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20 disabled:opacity-50"
+          <Link
+            to="/admin/notifications/deep-link-tester"
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20"
           >
-            {sendingTest ? "Sending…" : "Send me a test through the full pipeline"}
-          </button>
+            Test my registered device
+          </Link>
           <Link
             to={"/admin/notifications/campaigns" as never}
             className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-muted-foreground hover:bg-emerald-500/10"
@@ -413,43 +380,6 @@ function MonitoringPage() {
       </header>
 
       <FcmServiceAccountPanel status={fcmStatus} />
-
-      {testResult && (
-        <section className="rounded-2xl border border-emerald-500/15 bg-card p-4 text-xs text-foreground/80">
-          <div className="mb-2 font-semibold text-foreground">
-            Pipeline test —{" "}
-            <span className={testResult.ok ? "text-emerald-300" : "text-rose-300"}>
-              {testResult.ok ? "OK" : "FAILED"}
-            </span>
-          </div>
-          {testResult.config && (
-            <div className="mb-3 grid grid-cols-2 gap-1 sm:grid-cols-4">
-              {Object.entries(testResult.config).map(([k, v]) => (
-                <div key={k} className="flex items-center gap-1.5">
-                  <span className={v ? "text-emerald-300" : "text-rose-300"}>{v ? "●" : "○"}</span>
-                  <span className="text-muted-foreground">{k}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {testResult.result && (
-            <>
-              <div className="mb-2 text-muted-foreground">
-                attempted {testResult.result.attempted} · history {testResult.result.history} ·
-                tokens {testResult.result.tokens} · pushed {testResult.result.pushed} · skipped{" "}
-                {testResult.result.skipped} · failed {testResult.result.failed}
-              </div>
-              <ol className="space-y-1 font-mono">
-                {testResult.result.steps.map((s, i) => (
-                  <li key={i} className={s.ok ? "text-muted-foreground/80" : "text-rose-300"}>
-                    {s.ok ? "✓" : "✗"} {s.step} {s.detail ? `— ${s.detail}` : ""}
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </section>
-      )}
 
       {/* Filters */}
       <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-card p-4">

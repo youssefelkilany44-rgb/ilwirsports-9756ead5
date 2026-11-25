@@ -124,6 +124,9 @@ BEGIN
  PERFORM set_config('TimeZone','Asia/Kuala_Lumpur',false);
  r:=test_confirm(c,repeat('e',22),p,schedule);
  PERFORM test_assert(r->>'campaign_status'='scheduled','schedule approval across TimeZone');
+ PERFORM test_error(format('UPDATE push_campaigns SET status=''queued'' WHERE id=%L',c),'push_campaign_terminal_or_invalid_transition');
+ UPDATE push_campaigns SET status='sending' WHERE id=c;
+ PERFORM test_assert((SELECT status='sending' FROM push_campaigns WHERE id=c),'scheduled campaign enters canonical sending without queued promotion');
  PERFORM set_config('TimeZone','America/New_York',false);
  PERFORM test_assert((SELECT count(*)=1 FROM omni_push_campaign_approved_users(c)),'worker compares canonical UTC');
  FOR t IN SELECT unnest(ARRAY['sent','failed']) LOOP

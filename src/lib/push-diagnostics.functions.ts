@@ -3,8 +3,8 @@
  *
  * Two reads, both admin-only:
  *   - listUserFcmTokens: recent fcm_tokens rows with their most recent
- *     dispatch attempt (used to render "currently valid" — a token is
- *     reported as registered while present; only a structured UNREGISTERED
+ *     historical account/suffix dispatch attempt. A token is
+ *     registered while present; only a structured UNREGISTERED
  *     rejection may remove the exact owner/registration version).
  *   - listPushDispatchAttempts: last N attempts across all users, with
  *     token tail, platform, category, ok/failed, status, and reason.
@@ -69,11 +69,13 @@ export const listUserFcmTokens = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: tokens } = await supabaseAdmin
+    const { data: tokens, error: tokensError } = await supabaseAdmin
       .from("fcm_tokens")
       .select("id,user_id,token,platform,user_agent,last_seen_at,created_at")
       .order("last_seen_at", { ascending: false })
       .limit(200);
+    if (tokensError || !Array.isArray(tokens))
+      throw new Error("Registered devices could not be loaded.");
 
     const rows = (tokens ?? []) as Array<{
       id: string;
@@ -89,15 +91,19 @@ export const listUserFcmTokens = createServerFn({ method: "GET" })
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const tails = rows.map((r) => r.token.slice(-12));
 
-    const [{ data: profiles }, { data: attempts }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id,username,display_name").in("id", userIds),
-      supabaseAdmin
-        .from("push_dispatch_attempts")
-        .select("token_tail,ok,error,created_at")
-        .in("token_tail", tails)
-        .order("created_at", { ascending: false })
-        .limit(600),
-    ]);
+    const [{ data: profiles, error: profilesError }, { data: attempts, error: attemptsError }] =
+      await Promise.all([
+        supabaseAdmin.from("profiles").select("id,username,display_name").in("id", userIds),
+        supabaseAdmin
+          .from("push_dispatch_attempts")
+          .select("user_id,token_tail,ok,error,created_at")
+          .in("user_id", userIds)
+          .in("token_tail", tails)
+          .order("created_at", { ascending: false })
+          .limit(600),
+      ]);
+    if (profilesError || attemptsError || !Array.isArray(profiles) || !Array.isArray(attempts))
+      throw new Error("Registration context could not be loaded.");
 
     const pmap = new Map(
       (
@@ -113,17 +119,19 @@ export const listUserFcmTokens = createServerFn({ method: "GET" })
       { ok: boolean; error: string | null; created_at: string }
     >();
     for (const a of (attempts ?? []) as Array<{
+      user_id: string;
       token_tail: string;
       ok: boolean;
       error: string | null;
       created_at: string;
     }>) {
-      if (!latestByTail.has(a.token_tail)) latestByTail.set(a.token_tail, a);
+      const key = `${a.user_id}:${a.token_tail}`;
+      if (!latestByTail.has(key)) latestByTail.set(key, a);
     }
 
     return rows.map((r) => {
       const p = pmap.get(r.user_id);
-      const last = latestByTail.get(r.token.slice(-12)) ?? null;
+      const last = latestByTail.get(`${r.user_id}:${r.token.slice(-12)}`) ?? null;
       return {
         id: r.id,
         user_id: r.user_id,
@@ -134,8 +142,8 @@ export const listUserFcmTokens = createServerFn({ method: "GET" })
         user_agent: r.user_agent,
         last_seen_at: r.last_seen_at,
         created_at: r.created_at,
-        // Token is still in fcm_tokens → treated as valid (invalid tokens
-        // are auto-deleted by push-dispatch when FCM returns UNREGISTERED).
+        // Retained compatibility field means registration presence only.
+        // Legacy suffix logs cannot prove this registration is reachable.
         valid: true,
         last_attempt_at: last?.created_at ?? null,
         last_attempt_ok: last?.ok ?? null,
@@ -166,15 +174,19 @@ export const listPushDispatchAttempts = createServerFn({ method: "GET" })
       .limit(data.limit);
     if (data.onlyFailed) q = q.eq("ok", false);
 
-    const { data: attempts } = await q;
+    const { data: attempts, error: attemptsError } = await q;
+    if (attemptsError || !Array.isArray(attempts))
+      throw new Error("Historical provider attempts could not be loaded.");
     const rows = (attempts ?? []) as Array<Omit<AdminAttemptRow, "handle">>;
     if (rows.length === 0) return [];
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-    const { data: profiles } = await supabaseAdmin
+    const { data: profiles, error: profilesError } = await supabaseAdmin
       .from("profiles")
       .select("id,username")
       .in("id", userIds);
+    if (profilesError || !Array.isArray(profiles))
+      throw new Error("Historical attempt profiles could not be loaded.");
     const pmap = new Map(
       ((profiles ?? []) as Array<{ id: string; username: string | null }>).map((p) => [
         p.id,

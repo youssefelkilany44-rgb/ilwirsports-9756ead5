@@ -1,0 +1,1 @@
+PASS isolated push approval candidate: default-off, strict role/ACL, single-use atomic confirmation, concurrent replay, frozen audience, consent/revision drift, media/schedule immutability, terminal resurrection denial, cross-TimeZone approval, explicit self-test. No provider sends; canonical selector fixture only.

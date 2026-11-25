@@ -1,0 +1,52 @@
+{
+  "base": "c5430434c9af4acf9e5431e3f6d2199b4847b3fb",
+  "reviewed_original_candidate": "da4ea60773357240cdb5744c0bb997053a45b21d",
+  "independent_review": "fixes_required; corrections awaiting pinned re-review",
+  "focused": {
+    "pid": 49572,
+    "started_myt": "2026-11-25 09:06:00",
+    "exit_code": 1,
+    "suites": 10,
+    "passed": 92,
+    "failed": 1,
+    "duration_seconds": 11.93,
+    "failure": "new test fixture suffix was 13 characters; production contract uses last12",
+    "command": "node node_modules/vitest/vitest.mjs run --project unit --maxWorkers 1 --minWorkers 1 src/test/omnicommerce-push-admin-surfaces.test.tsx src/test/omnicommerce-push-inventory.test.ts src/test/omnicommerce-push-scheduled-hook.test.ts src/test/omnicommerce-push-diagnostic-evidence.test.ts src/test/omnicommerce-push-v2-worker.test.ts src/test/omnicommerce-push-v2-receipts.test.ts src/test/omnicommerce-push-service-worker.test.ts src/test/022-c5-campaign-test-send.test.ts src/test/022-c5-campaign-quiet-hours-dispatch.test.ts src/test/028-s040-promo-retry-suppression.test.ts"
+  },
+  "affected_rerun": {
+    "pid": 28304,
+    "started_myt": "2026-11-25 09:07:03",
+    "exit_code": 0,
+    "passed": 6,
+    "failed": 0,
+    "suites": 1,
+    "duration_seconds": 1.08,
+    "command": "node node_modules/vitest/vitest.mjs run --project unit --maxWorkers 1 --minWorkers 1 src/test/omnicommerce-push-inventory.test.ts"
+  },
+  "lint": {
+    "exit_code": 0,
+    "scope": [
+      "src/routes/admin.push-diagnostics.tsx",
+      "src/routes/admin.notifications.monitoring.tsx",
+      "src/lib/push-diagnostics.functions.ts",
+      "src/routes/api.public.hooks.dispatch-scheduled-campaigns.ts",
+      "src/test/omnicommerce-push-admin-surfaces.test.tsx",
+      "src/test/omnicommerce-push-inventory.test.ts",
+      "src/test/omnicommerce-push-scheduled-hook.test.ts"
+    ]
+  },
+  "native_receipt": "approval-scheduled-receipt.json",
+  "production_writes": false,
+  "source_files": {
+    "src/routes/admin.push-diagnostics.tsx": "56916e16fdba57036b6a52659ff3494f548543e1f75e80b104c61942206535b3",
+    "src/routes/admin.notifications.monitoring.tsx": "0ae6cffce435d727a95e663eeb0aca08474fe49bd08e73d28d47e8f00a776f49",
+    "src/lib/push-diagnostics.functions.ts": "fd21173cd17323558c16c311166af3e8f2135b9f91e03075f298d7fa930475e2",
+    "src/routes/api.public.hooks.dispatch-scheduled-campaigns.ts": "be1f1ce81f1007dc067aa90f28d1ac587cd3f5e690b2094583ba7d5fa42be633",
+    "scripts/test-omnicommerce-push-approval-native-pg.sh": "d86d869dadeda385adcfb8c3f4de834d95ae438e2b488dffb177465f79dce084",
+    "src/test/omnicommerce-push-admin-surfaces.test.tsx": "a6346203719c2ad7faf4f373011e40ce789e64b6cdc646d7f5c1b2a889c05918",
+    "src/test/omnicommerce-push-inventory.test.ts": "4a70b1d6e8829dd0f3da0caa6fc3c10fa7aadbbe0d5fe52847f53766eee0b3c3",
+    "src/test/omnicommerce-push-scheduled-hook.test.ts": "ae86c8bc997f211ca534a4b6adf94d3b4dc15decdf799864042b465ce7d9c682",
+    "specs/omnicommerce-agent04-growth/evidence/r10-fcm/approval-scheduled-receipt.json": "23b3f24b279305f6ad99184d1556dbd7dd7af4747ee1d8a0cb770b601b2233e0",
+    "specs/omnicommerce-agent04-growth/evidence/r10-fcm/approval-scheduled-native.txt": "49fa65c1a53c87b5bcdff309a1b05e1fee327dc065993c4fcb795b7a656a529e"
+  }
+}

@@ -1,13 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth, getCronSecret } from "@/lib/cron-auth.server";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /**
- * pg_cron-callable hook. Promotes any campaign whose scheduled_at <= now()
- * from 'scheduled' to 'queued', then pings the dispatcher.
- *
- * The dispatcher in /api/public/push-dispatch does the heavy lifting; this
- * route just keeps the cron job tiny + idempotent.
+ * Authenticated pg_cron entry point. The canonical dispatcher selects due
+ * scheduled campaigns and starts them under their immutable approval.
+ * Do not rewrite scheduled rows to queued: that invalidates the approved
+ * state transition and would block unrelated transactional outbox work.
  */
 export const Route = createFileRoute("/api/public/hooks/dispatch-scheduled-campaigns")({
   server: { handlers: { POST: guarded, GET: guarded } },
@@ -23,51 +21,34 @@ async function handler({ request }: { request: Request }) {
   const { fcmConfigStatus } = await import("@/lib/fcm.server");
   const status = fcmConfigStatus();
 
-  const nowIso = new Date().toISOString();
-  const { data: promoted, error } = await supabaseAdmin
-    .from("push_campaigns")
-    .update({ status: "queued" } as never)
-    .eq("status", "scheduled")
-    .lte("scheduled_at", nowIso)
-    .select("id");
-
-  if (error) {
-    return Response.json({ ok: false, error: error.message }, { status: 500 });
-  }
-
-  // Ping the dispatcher on this same origin so we don't have to know the
-  // public hostname ahead of time.
-  //
-  // Spec 016 FR-016-01: ping on EVERY run. The dispatcher also drains the
-  // transactional outboxes (support push + store-paid buyer receipt and
-  // merchant email), which are independent of push campaigns and of FCM.
-  // The old `promoted > 0 && serviceAccount` guard meant those outboxes
-  // were never drained (24 jobs stuck since 2026-10-02, attempts=0), so
-  // paid store orders never sent a receipt. The dispatcher itself returns
-  // early for the FCM-campaign lane when FCM is not configured.
+  // Ping on every authorized run, including when there are no campaigns or
+  // FCM credentials. The dispatcher also drains support and store-paid outboxes.
   let dispatchPing: number | null = null;
-  {
-    try {
-      const origin = new URL(request.url).origin;
-      const cronSecret = await getCronSecret();
-      if (!cronSecret) {
-        console.warn("[scheduled-dispatch] cron secret missing; skipping ping");
-      } else {
-        const r = await fetch(`${origin}/api/public/push-dispatch`, {
-          method: "POST",
-          headers: { authorization: `Bearer ${cronSecret}` },
-        });
-        dispatchPing = r.status;
-      }
-    } catch (e) {
-      console.warn("[scheduled-dispatch] failed to ping dispatcher", e);
+  try {
+    const origin = new URL(request.url).origin;
+    const cronSecret = await getCronSecret();
+    if (!cronSecret) {
+      console.warn("[scheduled-dispatch] cron secret missing; skipping ping");
+    } else {
+      const response = await fetch(`${origin}/api/public/push-dispatch`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${cronSecret}` },
+      });
+      dispatchPing = response.status;
     }
+  } catch (error) {
+    console.warn("[scheduled-dispatch] failed to ping dispatcher", error);
   }
 
-  return Response.json({
-    ok: true,
-    promoted: promoted?.length ?? 0,
-    dispatchPing,
-    fcmConfigured: !!status.serviceAccount,
-  });
+  const ok = dispatchPing !== null && dispatchPing >= 200 && dispatchPing < 300;
+  return Response.json(
+    {
+      ok,
+      // Compatibility field: scheduling is now wholly owned by the dispatcher.
+      promoted: 0,
+      dispatchPing,
+      fcmConfigured: !!status.serviceAccount,
+    },
+    { status: ok ? 200 : 503 },
+  );
 }

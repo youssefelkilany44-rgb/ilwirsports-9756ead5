@@ -1,45 +1,26 @@
 /**
- * Admin · Push Diagnostics
- *
- * Two side-by-side panels for debugging FCM delivery:
- *   1. Registered devices — every fcm_tokens row (last 200), the user, the
- *      platform / user agent / last_seen_at, and the outcome of the most
- *      recent push_dispatch_attempts row for that token. Presence in
- *      fcm_tokens = valid (invalid tokens are auto-purged by push-dispatch).
- *   2. Dispatch attempt log — last N push_dispatch_attempts rows with
- *      delivered / failed / invalid-token status and the FCM error string.
- *
- * Both queries run in admin-guarded server functions with RLS enforced.
+ * Admin registration inventory and historical provider log.
+ * Legacy success flags do not prove device receipt or current registration validity.
+ * Canonical self-tests and signed receipts are linked explicitly below.
  */
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  CheckCircle2,
-  AlertTriangle,
-  Trash2,
-  Radar,
-  RotateCcw,
-  Download,
-} from "lucide-react";
+import { RefreshCw, Search, AlertTriangle, Trash2, Radar, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { requireAdminSession } from "@/lib/admin-guard";
 import {
   listUserFcmTokens,
   listPushDispatchAttempts,
   bulkDeleteFcmTokens,
   probeFcmTokens,
-  retryDispatchAttempts,
-  testPushDispatch,
   type AdminAttemptRow,
 } from "@/lib/push-diagnostics.functions";
 
@@ -73,39 +54,12 @@ function PushDiagnosticsScreen() {
   const listAttempts = useServerFn(listPushDispatchAttempts);
   const bulkDelete = useServerFn(bulkDeleteFcmTokens);
   const probe = useServerFn(probeFcmTokens);
-  const retry = useServerFn(retryDispatchAttempts);
-  const testDispatch = useServerFn(testPushDispatch);
 
   const [tokenSearch, setTokenSearch] = useState("");
   const [onlyFailed, setOnlyFailed] = useState(false);
   const [attemptLimit, setAttemptLimit] = useState(100);
   const [selectedTokens, setSelectedTokens] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<null | "delete" | "probe">(null);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
-  const [dispatchBusy, setDispatchBusy] = useState(false);
-  const [dispatchResult, setDispatchResult] = useState<null | {
-    ok: boolean;
-    status: number;
-    body: string;
-    endpoint: string;
-    secretPresent: boolean;
-    error?: string;
-  }>(null);
-
-  async function handleTestDispatch() {
-    setDispatchBusy(true);
-    try {
-      const r = await testDispatch({});
-      setDispatchResult(r);
-      if (r.ok) toast.success(`Dispatch OK · HTTP ${r.status}`);
-      else toast.error(`Dispatch failed · HTTP ${r.status}${r.error ? ` · ${r.error}` : ""}`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Test dispatch failed");
-    } finally {
-      setDispatchBusy(false);
-    }
-  }
-
   const tokensQ = useQuery({
     queryKey: ["admin", "fcm-tokens"],
     queryFn: () => listTokens({}),
@@ -133,8 +87,8 @@ function PushDiagnosticsScreen() {
   }, [tokensQ.data, tokenSearch]);
 
   const attempts = attemptsQ.data ?? [];
-  const deliveredCount = attempts.filter((a) => a.ok).length;
-  const failedCount = attempts.length - deliveredCount;
+  const legacySuccessCount = attempts.filter((a) => a.ok).length;
+  const legacyFailureCount = attempts.length - legacySuccessCount;
 
   const selectedIds = useMemo(
     () => filteredTokens.filter((r) => selectedTokens.has(r.id)).map((r) => r.id),
@@ -196,27 +150,13 @@ function PushDiagnosticsScreen() {
     }
   }
 
-  async function handleRetryAttempt(id: string) {
-    setRetryingId(id);
-    try {
-      const r = await retry({ data: { ids: [id] } });
-      if (r.missingToken > 0) toast.warning("Token no longer registered.");
-      else if (r.ok > 0) toast.success("Retry delivered.");
-      else toast.error(r.results[0]?.error ?? "Retry failed");
-      await attemptsQ.refetch();
-    } catch (e) {
-      toast.error((e as Error)?.message ?? "Retry failed");
-    } finally {
-      setRetryingId(null);
-    }
-  }
-
   function handleExportCsv() {
     if (attempts.length === 0) {
       toast.info("Nothing to export.");
       return;
     }
     const header = [
+      "evidence",
       "created_at",
       "user_id",
       "handle",
@@ -230,14 +170,12 @@ function PushDiagnosticsScreen() {
       "invalid_token",
       "error",
     ];
-    const esc = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const esc = csvSpreadsheetCell;
     const lines = [header.join(",")];
     for (const a of attempts as AdminAttemptRow[]) {
       lines.push(
         [
+          "legacy_unverified",
           a.created_at,
           a.user_id,
           a.handle ?? "",
@@ -269,45 +207,27 @@ function PushDiagnosticsScreen() {
       <header>
         <h1 className="font-display text-2xl font-bold text-pearl">Push Diagnostics</h1>
         <p className="mt-1 text-sm text-mist">
-          FCM registration + dispatch attempt log. Use this when a user reports missing pushes:
-          confirm a token exists, then check the last attempt for delivery status and FCM error.
+          Registration inventory and historical provider logs. Registration and legacy success flags
+          do not prove receipt on a device.
         </p>
       </header>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle>Test FCM dispatch</CardTitle>
-            <CardDescription>
-              Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the
-              canonical cron Bearer token. Verifies the endpoint responds; delivery outcome shows in
-              the attempts log below.
-            </CardDescription>
-          </div>
-          <Button size="sm" onClick={handleTestDispatch} disabled={dispatchBusy}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${dispatchBusy ? "animate-spin" : ""}`} />
-            {dispatchBusy ? "Dispatching…" : "Run test dispatch"}
-          </Button>
+        <CardHeader>
+          <CardTitle>Test your own device</CardTitle>
+          <CardDescription>
+            Select a device registered to your administrator account in the self-test page. Provider
+            acceptance, device receipt and display are recorded separately.
+          </CardDescription>
         </CardHeader>
-        {dispatchResult && (
-          <CardContent>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <Badge variant={dispatchResult.ok ? "default" : "destructive"}>
-                HTTP {dispatchResult.status || "—"}
-              </Badge>
-              <Badge variant="outline">
-                cron_secret: {dispatchResult.secretPresent ? "present" : "missing"}
-              </Badge>
-              <code className="truncate text-mist">{dispatchResult.endpoint}</code>
-            </div>
-            {dispatchResult.error && (
-              <p className="mt-2 text-xs text-rose-300">{dispatchResult.error}</p>
-            )}
-            <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-border bg-card p-2 text-[11px] text-foreground/80">
-              {dispatchResult.body || "(empty response body)"}
-            </pre>
-          </CardContent>
-        )}
+        <CardContent className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link to="/admin/notifications/deep-link-tester">Open own-device tester</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/admin/notifications/monitoring">View campaign receipts</Link>
+          </Button>
+        </CardContent>
       </Card>
 
       <Card>
@@ -315,8 +235,9 @@ function PushDiagnosticsScreen() {
           <div>
             <CardTitle>Registered devices</CardTitle>
             <CardDescription>
-              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span>{" "}
-              while it's still in the table — push-dispatch deletes invalid tokens automatically.
+              Latest 200 registration records. Presence means registered, not reachable. Historical
+              attempts below match the account and token suffix; they cannot verify the current
+              registration or prove device delivery.
             </CardDescription>
           </div>
           <Button
@@ -332,6 +253,11 @@ function PushDiagnosticsScreen() {
           </Button>
         </CardHeader>
         <CardContent className="space-y-3">
+          {tokensQ.isError && (
+            <p role="alert" className="text-sm text-rose-300">
+              Registered devices could not be loaded. Refresh to try again.
+            </p>
+          )}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist" />
             <Input
@@ -386,8 +312,8 @@ function PushDiagnosticsScreen() {
                   <th className="px-3 py-2 text-left">Platform</th>
                   <th className="px-3 py-2 text-left">Token</th>
                   <th className="px-3 py-2 text-left">Last seen</th>
-                  <th className="px-3 py-2 text-left">Valid</th>
-                  <th className="px-3 py-2 text-left">Last attempt</th>
+                  <th className="px-3 py-2 text-left">Registration</th>
+                  <th className="px-3 py-2 text-left">Legacy attempt</th>
                 </tr>
               </thead>
               <tbody>
@@ -398,7 +324,7 @@ function PushDiagnosticsScreen() {
                     </td>
                   </tr>
                 )}
-                {!tokensQ.isLoading && filteredTokens.length === 0 && (
+                {!tokensQ.isLoading && !tokensQ.isError && filteredTokens.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-3 py-6 text-center text-mist">
                       No devices.
@@ -430,11 +356,7 @@ function PushDiagnosticsScreen() {
                       {formatTime(r.last_seen_at)}
                     </td>
                     <td className="px-3 py-2">
-                      {r.valid ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
-                      ) : (
-                        <ShieldAlert className="h-4 w-4 text-rose-300" />
-                      )}
+                      <Badge variant="outline">Registered</Badge>
                     </td>
                     <td className="px-3 py-2 text-[11px]">
                       {r.last_attempt_at ? (
@@ -442,7 +364,7 @@ function PushDiagnosticsScreen() {
                           <span
                             className={r.last_attempt_ok ? "text-emerald-glow" : "text-rose-300"}
                           >
-                            {r.last_attempt_ok ? "delivered" : "failed"}
+                            {r.last_attempt_ok ? "legacy success" : "legacy non-success"}
                           </span>
                           <span className="text-mist"> · {formatTime(r.last_attempt_at)}</span>
                           {r.last_attempt_error && (
@@ -469,12 +391,13 @@ function PushDiagnosticsScreen() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
           <div>
-            <CardTitle>Dispatch attempts</CardTitle>
+            <CardTitle>Legacy provider log</CardTitle>
             <CardDescription>
-              Per-token FCM send results.{" "}
-              <span className="text-emerald-glow">{deliveredCount} delivered</span>
+              Historical reported outcomes, without signed device evidence.{" "}
+              <span className="text-emerald-glow">{legacySuccessCount} reported success</span>
               {" · "}
-              <span className="text-rose-300">{failedCount} failed</span> in the current view.
+              <span className="text-rose-300">{legacyFailureCount} other outcomes</span> in this
+              limited view. Use campaign receipts above for current evidence.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -514,6 +437,11 @@ function PushDiagnosticsScreen() {
           </div>
         </CardHeader>
         <CardContent>
+          {attemptsQ.isError && (
+            <p role="alert" className="mb-3 text-sm text-rose-300">
+              Historical attempts could not be loaded. Refresh to try again.
+            </p>
+          )}
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-white/5 text-[11px] uppercase tracking-wider text-mist">
@@ -536,7 +464,7 @@ function PushDiagnosticsScreen() {
                     </td>
                   </tr>
                 )}
-                {!attemptsQ.isLoading && attempts.length === 0 && (
+                {!attemptsQ.isLoading && !attemptsQ.isError && attempts.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-3 py-6 text-center text-mist">
                       No attempts recorded yet.
@@ -559,15 +487,15 @@ function PushDiagnosticsScreen() {
                     <td className="px-3 py-2">
                       {a.ok ? (
                         <Badge className="bg-emerald-glow/20 text-emerald-glow border-emerald-glow/40">
-                          delivered
+                          legacy success
                         </Badge>
                       ) : a.invalid_token ? (
                         <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">
-                          invalid token
+                          legacy token rejection
                         </Badge>
                       ) : (
                         <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">
-                          failed
+                          legacy non-success
                         </Badge>
                       )}
                     </td>
@@ -576,24 +504,10 @@ function PushDiagnosticsScreen() {
                       title={a.error ?? ""}
                     >
                       {a.error ?? (a.ok ? "—" : "unknown")}
-                      {a.status_code ? (
-                        <span className="text-mist"> · {a.status_code}</span>
-                      ) : null}
+                      {a.status_code ? <span className="text-mist"> · {a.status_code}</span> : null}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      {!a.ok && !a.invalid_token && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleRetryAttempt(a.id)}
-                          disabled={retryingId === a.id}
-                        >
-                          <RotateCcw
-                            className={`mr-1 h-3 w-3 ${retryingId === a.id ? "animate-spin" : ""}`}
-                          />
-                          Retry
-                        </Button>
-                      )}
+                      <span className="text-[11px] text-mist">Legacy resend blocked</span>
                     </td>
                   </tr>
                 ))}
