@@ -12,7 +12,7 @@ export type LoadedEntityTemplate =
   | null;
 
 /** Optional presentation must not turn a healthy native page into a slow/error page. */
-async function bounded(read: () => Promise<LoadedEntityTemplate>): Promise<LoadedEntityTemplate> {
+async function bounded<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await withDeadline(
       read(),
@@ -32,6 +32,6 @@ export function loadEntityTemplate(entity: TemplateEntity): Promise<LoadedEntity
   });
 }
 /** Resolve the current public product kind server-side, parallel to route SEO. */
-export function loadProductTemplate(slug: string): Promise<LoadedEntityTemplate> {
+export function loadProductTemplate(slug: string) {
   return bounded(() => readReleasedProductTemplateFn({ data: { slug } }));
 }

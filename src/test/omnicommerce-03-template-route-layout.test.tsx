@@ -1,3 +1,10 @@
+vi.mock("@tanstack/react-router", () => ({
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { searchStr: string } }) => unknown;
+  }) => select({ location: { searchStr: "" } }),
+}));
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";

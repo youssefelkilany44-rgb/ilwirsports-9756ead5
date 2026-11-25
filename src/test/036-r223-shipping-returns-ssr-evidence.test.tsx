@@ -81,7 +81,8 @@ describe("Spec036 R223 SSR shipping and returns trust policy", () => {
     const output = html();
     expect(output).toContain("An administrator-defined shipping policy.");
     expect(output).toContain("An administrator-defined returns policy.");
-    expect(output).toContain("<main");
+    expect(output).not.toContain("<main");
+    expect(output).toContain('aria-labelledby="shipping-returns-title"');
     expect(output).toContain("sr-delivery");
     expect(output).toContain("sr-returns");
     expect(output).not.toContain("Loading...");

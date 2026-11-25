@@ -55,7 +55,10 @@ describe("bounded optional template route reads", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
   it("resolves product kind through one dedicated server call rather than guessing two layouts", async () => {
-    const result = { entity: { kind: "digital_product", slug: "current-guide" }, revision: 8 };
+    const result = {
+      entity: { kind: "digital_product", slug: "current-guide" },
+      template: { revision: 8 },
+    };
     reads.product.mockResolvedValue(result);
     expect(await loadProductTemplate("current-guide")).toEqual(result);
     expect(reads.product).toHaveBeenCalledExactlyOnceWith({ data: { slug: "current-guide" } });

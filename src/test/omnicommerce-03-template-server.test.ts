@@ -300,8 +300,7 @@ describe("product route template kind resolution", () => {
   it("uses the current public physical identity and immutable pin", async () => {
     expect(await readReleasedProductTemplate("real-product")).toMatchObject({
       entity: { kind: "product", slug: "real-product" },
-      templateRevision: 2,
-      revision: 5,
+      template: { templateRevision: 2, revision: 5 },
     });
   });
   it("uses the digital assignment instead of a physical layout for a public download", async () => {
@@ -312,7 +311,7 @@ describe("product route template kind resolution", () => {
     });
     expect(await readReleasedProductTemplate("real-product")).toMatchObject({
       entity: { kind: "digital_product", slug: "real-product" },
-      templateRevision: 2,
+      template: { templateRevision: 2 },
     });
   });
   it("returns native fallback without reading private layout data for a nonpublic product", async () => {
@@ -320,5 +319,14 @@ describe("product route template kind resolution", () => {
     expect(await readReleasedProductTemplate("real-product")).toBeNull();
     expect(state.rpc).not.toHaveBeenCalled();
     expect(state.templateReads).toHaveLength(0);
+  });
+});
+
+it("retains public digital identity for private preview when no public layout is assigned", async () => {
+  state.products[0].product_kind = "digital_download";
+  state.registry = defaultTemplateAssignments();
+  expect(await readReleasedProductTemplate("real-product")).toEqual({
+    entity: { kind: "digital_product", slug: "real-product" },
+    template: null,
   });
 });

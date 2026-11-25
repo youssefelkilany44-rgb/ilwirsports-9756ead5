@@ -153,10 +153,22 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         SEO_DEGRADED,
         "product.$slug seo",
       );
-      return { seo, navigation: await navigationRead, template: seo ? await templateRead : null };
+      const selection = await templateRead;
+      return {
+        seo,
+        navigation: await navigationRead,
+        template: seo ? (selection?.template ?? null) : null,
+        templateEntity: selection?.entity ?? null,
+      };
     } catch (err) {
       console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
-      return { seo: SEO_DEGRADED, navigation: await navigationRead, template: await templateRead };
+      const selection = await templateRead;
+      return {
+        seo: SEO_DEGRADED,
+        navigation: await navigationRead,
+        template: selection?.template ?? null,
+        templateEntity: selection?.entity ?? null,
+      };
     }
   },
   head: ({ params, loaderData: loaded }) => {
@@ -264,7 +276,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
 });
 
 function ProductRoute() {
-  const { seo: loaderData, navigation, template } = Route.useLoaderData();
+  const { seo: loaderData, navigation, template, templateEntity } = Route.useLoaderData();
   const { slug } = Route.useParams();
   return (
     <FeatureGate feature="store">
@@ -281,7 +293,7 @@ function ProductRoute() {
           <StoreNavigation initialNavigation={navigation} placement="header" />
           <EntityTemplateLayout
             entity={
-              template?.entity ?? {
+              templateEntity ?? {
                 kind:
                   !isSeoDegraded(loaderData) && loaderData?.product_kind === "digital_download"
                     ? "digital_product"

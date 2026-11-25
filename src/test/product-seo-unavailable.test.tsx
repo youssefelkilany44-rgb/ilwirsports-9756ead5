@@ -19,6 +19,11 @@ import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 let mockLoaderData: unknown = null;
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { searchStr: string } }) => unknown;
+  }) => select({ location: { searchStr: "" } }),
   createFileRoute: () => (opts: Record<string, unknown>) => {
     const routeObj = {
       ...opts,

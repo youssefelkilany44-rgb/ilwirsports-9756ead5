@@ -248,7 +248,7 @@ export async function readReleasedProductTemplate(slug: string) {
       slug,
     };
     const result = await readReleasedEntityTemplate(entity);
-    return result ? { ...result, entity } : null;
+    return { entity, template: result ? { ...result, entity } : null };
   } catch {
     return null;
   }

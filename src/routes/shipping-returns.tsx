@@ -62,11 +62,14 @@ export function ShippingReturnsPage() {
     pickLocaleText(data?.returns_policy_text, locale) ?? t("store.trust.returnsFallback");
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10">
+    <section aria-labelledby="shipping-returns-title" className="mx-auto max-w-2xl px-4 py-10">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">
         {t("store.shippingReturns.eyebrow")}
       </p>
-      <h1 className="mt-2 font-display text-3xl font-bold text-foreground">
+      <h1
+        id="shipping-returns-title"
+        className="mt-2 font-display text-3xl font-bold text-foreground"
+      >
         {t("store.shippingReturns.title")}
       </h1>
 
@@ -93,7 +96,7 @@ export function ShippingReturnsPage() {
 
         <p className="text-xs text-foreground/50">{t("store.shippingReturns.contactNote")}</p>
       </div>
-    </main>
+    </section>
   );
 }
 
