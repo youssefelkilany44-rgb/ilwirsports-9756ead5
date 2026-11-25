@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { authBoot } from "@/lib/auth-boot";
+import { createFreeClaimScopedFetch } from "@/lib/store/free-claim-scoped-fetch";
 import { prepareFreeClaimAttempt, type FreeClaimAttempt } from "@/lib/store/free-claim-attempt";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import type { useNavigate } from "@tanstack/react-router";
@@ -17,6 +18,9 @@ import type { StorefrontMode, StorefrontSource } from "./types";
 import { addToCartErrorMessage } from "./shopper-error-message";
 
 export { addToCartErrorMessage };
+
+// The browser invalidates pending claim work before DOM removal; SSR has no layout work.
+const useClaimLifetimeEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type NavigateFn = ReturnType<typeof useNavigate>;
 
@@ -124,7 +128,7 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
   const claimAttemptRef = useRef<FreeClaimAttempt | null>(null);
   const claimRunRef = useRef<symbol | null>(null);
   const claimMountedRef = useRef(false);
-  useEffect(() => {
+  useClaimLifetimeEffect(() => {
     claimMountedRef.current = true;
     return () => {
       claimMountedRef.current = false;
@@ -337,7 +341,12 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
       try {
         // The same uncertain attempt reuses its immutable original payload/key.
         // A returned receipt confirms success; no replayed/issued flag is inferred.
-        const res = await claimFreeProduct({ data: prepared.attempt.request });
+        const res = await claimFreeProduct({
+          data: prepared.attempt.request,
+          fetch: createFreeClaimScopedFetch(actorId, () => {
+            if (!currentRun()) throw new Error("free_claim_scope_changed");
+          }),
+        });
         if (!currentRun()) return null;
         const orderId = (res as { order_id?: string } | null)?.order_id;
         if (!orderId) throw new Error(FREE_CLAIM_GENERIC_ERROR);

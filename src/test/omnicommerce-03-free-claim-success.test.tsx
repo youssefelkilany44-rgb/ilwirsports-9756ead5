@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   user: { id: "account-a" } as { id: string } | null,
   confirmed: true,
   epoch: 0,
+  token: "fixture-session-a",
+  network: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -23,6 +25,7 @@ vi.mock("@/lib/auth-boot", () => ({
       authConfirmed: h.confirmed,
       user: h.user,
       actorRevision: h.epoch,
+      session: h.user ? { user: h.user, access_token: h.token } : null,
     }),
   },
 }));
@@ -91,6 +94,9 @@ beforeEach(() => {
   h.user = { id: "account-a" };
   h.confirmed = true;
   h.epoch = 0;
+  h.token = "fixture-session-a";
+  h.network.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", h.network);
   h.reward.mockReset().mockResolvedValue(reward);
   h.products.mockReset().mockResolvedValue([]);
   h.copy.mockReset().mockResolvedValue(undefined);
@@ -102,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
+  vi.unstubAllGlobals();
   if (oldClipboard) Object.defineProperty(navigator, "clipboard", oldClipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
 });
@@ -147,7 +154,8 @@ describe("free claim account reward", () => {
     expect(view.container.textContent).toContain("MYT");
     expect(h.copy).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Your account reward" })).toBeInTheDocument();
-    expect(h.reward).toHaveBeenCalledWith();
+    expect(h.reward).toHaveBeenCalledTimes(1);
+    expect(h.reward.mock.calls[0][0]?.data).toBeUndefined();
     expect(view.container.textContent).not.toMatch(
       /new reward|this claim (earned|granted)|reward from this order/i,
     );
@@ -286,5 +294,59 @@ describe("free claim account reward", () => {
       screen.getByText("Reward eligibility and savings are checked in your bag."),
     ).toBeInTheDocument();
     expect(h.products).toHaveBeenCalledWith({ data: { limit: 12 } });
+  });
+});
+
+type RewardEmissionOptions = { fetch?: typeof globalThis.fetch; signal?: AbortSignal };
+function delayRewardEmission() {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  h.reward.mockImplementationOnce(async (options?: RewardEmissionOptions) => {
+    await gate;
+    await (options?.fetch ?? globalThis.fetch)(
+      "https://app.example.test/_serverFn/account-reward",
+      {
+        headers: { Authorization: "Bearer " + h.token },
+        signal: options?.signal,
+      },
+    );
+    return reward;
+  });
+  return release;
+}
+describe("account reward actual request emission", () => {
+  it("blocks an earlier account epoch before delayed reward middleware sends", async () => {
+    const release = delayRewardEmission();
+    render(page().element);
+    await waitFor(() => expect(h.reward).toHaveBeenCalledTimes(1));
+    h.epoch += 2;
+    await act(async () => release());
+    expect(h.network).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Your account reward code")).toBeNull();
+  });
+
+  it("uses the query cancellation signal to stop a read whose receipt view unmounted", async () => {
+    const release = delayRewardEmission();
+    const view = render(page().element);
+    await waitFor(() => expect(h.reward).toHaveBeenCalledTimes(1));
+    view.unmount();
+    await act(async () => release());
+    expect(h.network).not.toHaveBeenCalled();
+  });
+
+  it("allows a refreshed same-account reward read without changing the server-owned result", async () => {
+    const release = delayRewardEmission();
+    render(page().element);
+    await waitFor(() => expect(h.reward).toHaveBeenCalledTimes(1));
+    h.token = "fixture-refreshed-session";
+    await act(async () => release());
+    expect(await screen.findByText("5% account reward")).toBeInTheDocument();
+    expect(h.network).toHaveBeenCalledTimes(1);
+    expect(new Headers(h.network.mock.calls[0][1].headers).get("authorization")).toBe(
+      "Bearer fixture-refreshed-session",
+    );
+    expect(screen.getByLabelText("Your account reward code")).toHaveValue(code);
   });
 });

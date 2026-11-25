@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
+import { createFreeClaimScopedFetch } from "@/lib/store/free-claim-scoped-fetch";
 import { listProducts } from "@/lib/store.functions";
 import { getMyClaimRewardStatus } from "@/lib/store/free-reward-customer.functions";
 import { accountRewardMessages, type AccountReward } from "@/lib/store/free-claim-success";
@@ -127,13 +128,18 @@ function AccountRewardRead({
   };
   const reward = useQuery({
     queryKey: ["my-free-claim-reward", actorKey, actorRevision, orderId],
-    queryFn: async () => {
-      if (!isCurrentActor()) return null;
+    queryFn: async ({ signal }) => {
+      if (signal.aborted || !isCurrentActor()) return null;
       try {
-        const result = await fetchReward();
-        return isCurrentActor() ? result : null;
+        const result = await fetchReward({
+          signal,
+          fetch: createFreeClaimScopedFetch(actorKey, () => {
+            if (signal.aborted || !isCurrentActor()) throw new Error("free_reward_scope_changed");
+          }),
+        });
+        return !signal.aborted && isCurrentActor() ? result : null;
       } catch (error) {
-        if (!isCurrentActor()) return null;
+        if (signal.aborted || !isCurrentActor()) return null;
         throw error;
       }
     },

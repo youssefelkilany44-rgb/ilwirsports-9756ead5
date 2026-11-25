@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
   actorId: "account-a" as string | null,
   epoch: 0,
+  token: "fixture-session-a",
+  network: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/auth-boot", () => ({
@@ -19,6 +21,7 @@ vi.mock("@/lib/auth-boot", () => ({
       authConfirmed: true,
       user: h.actorId ? { id: h.actorId } : null,
       actorRevision: h.epoch,
+      session: h.actorId ? { user: { id: h.actorId }, access_token: h.token } : null,
     }),
   },
 }));
@@ -75,12 +78,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.actorId = "account-a";
   h.epoch = 0;
+  h.token = "fixture-session-a";
+  h.network.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", h.network);
   h.claim.mockReset().mockResolvedValue(receipt);
   h.navigate.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
+  vi.unstubAllGlobals();
 });
 describe("stable client free-claim recovery", () => {
   it("retries an uncertain transport with the same immutable key and confirms only the returned receipt", async () => {
@@ -377,6 +384,204 @@ describe("stable client free-claim recovery", () => {
     expect(h.claim.mock.calls[1][0].data.idempotency_key).not.toBe(first);
   });
 });
+type ClaimEmissionOptions = { data: unknown; fetch?: typeof globalThis.fetch };
+function delayClaimEmission(
+  headers: () => HeadersInit,
+  result: { order_id: string; guest_token: string | null } = receipt,
+) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  h.claim.mockImplementationOnce(async (options: ClaimEmissionOptions) => {
+    await gate;
+    await (options.fetch ?? globalThis.fetch)("https://app.example.test/_serverFn/claim-free", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(options.data),
+    });
+    return result;
+  });
+  return release;
+}
+function currentClaimHeaders(): HeadersInit {
+  return h.actorId ? { Authorization: "Bearer " + h.token } : {};
+}
+
+describe("free claim actual request emission", () => {
+  it.each([
+    ["A-to-B", false],
+    ["A-to-B-to-A", true],
+  ])(
+    "does not emit a delayed claim after %s while authentication middleware awaits",
+    async (_label, backToA) => {
+      const release = delayClaimEmission(currentClaimHeaders);
+      const view = hook();
+      let pending!: ReturnType<typeof view.result.current.claimFree>;
+      act(() => {
+        pending = view.result.current.claimFree(input);
+      });
+      await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+      h.actorId = "account-b";
+      h.epoch++;
+      if (backToA) {
+        h.actorId = "account-a";
+        h.epoch++;
+      }
+      await act(async () => {
+        release();
+        expect(await pending).toBeNull();
+      });
+      expect(h.network).not.toHaveBeenCalled();
+      expect(h.navigate).not.toHaveBeenCalled();
+      expect(h.error).not.toHaveBeenCalled();
+      expect(h.add).not.toHaveBeenCalled();
+    },
+  );
+
+  it("emits a delayed signed-in claim with the refreshed same-account token", async () => {
+    const release = delayClaimEmission(currentClaimHeaders);
+    const view = hook();
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree(input);
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    const frozen = h.claim.mock.calls[0][0].data;
+    h.token = "fixture-refreshed-session";
+    await act(async () => {
+      release();
+      expect(await pending).toEqual({ status: "claimed", orderId: receipt.order_id });
+    });
+    expect(h.network).toHaveBeenCalledTimes(1);
+    expect(new Headers(h.network.mock.calls[0][1].headers).get("authorization")).toBe(
+      "Bearer fixture-refreshed-session",
+    );
+    expect(JSON.parse(h.network.mock.calls[0][1].body)).toEqual(frozen);
+    expect(h.navigate).toHaveBeenCalledTimes(1);
+    expect(h.add).not.toHaveBeenCalled();
+  });
+
+  it("refuses a stale signed-in header and preserves the exact attempt for a current-token retry", async () => {
+    const oldToken = h.token;
+    const release = delayClaimEmission(() => ({ Authorization: "Bearer " + oldToken }));
+    const view = hook();
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree(input);
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    const frozen = h.claim.mock.calls[0][0].data;
+    h.token = "fixture-refreshed-session";
+    await act(async () => {
+      release();
+      expect(await pending).toMatchObject({
+        status: "failed",
+        message: expect.stringContaining("not confirmed"),
+      });
+    });
+    expect(h.network).not.toHaveBeenCalled();
+    const releaseRetry = delayClaimEmission(currentClaimHeaders);
+    act(() => {
+      pending = view.result.current.claimFree(input);
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      releaseRetry();
+      await pending;
+    });
+    expect(h.claim.mock.calls[1][0].data).toEqual(frozen);
+    expect(h.network).toHaveBeenCalledTimes(1);
+    expect(h.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a confirmed guest request without Authorization and opens its verified guest receipt", async () => {
+    const view = hook();
+    h.actorId = null;
+    h.epoch++;
+    view.rerender({ user: null });
+    const release = delayClaimEmission(currentClaimHeaders, {
+      ...receipt,
+      guest_token: "fixture-guest-receipt",
+    });
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree({ ...input, email: "guest@example.com" });
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      release();
+      expect(await pending).toEqual({ status: "claimed", orderId: receipt.order_id });
+    });
+    expect(h.network).toHaveBeenCalledTimes(1);
+    expect(new Headers(h.network.mock.calls[0][1].headers).has("authorization")).toBe(false);
+    expect(JSON.parse(h.network.mock.calls[0][1].body)).toEqual(h.claim.mock.calls[0][0].data);
+    expect(h.navigate).toHaveBeenCalledWith({
+      to: "/checkout/success",
+      search: { order_id: receipt.order_id, token: "fixture-guest-receipt" },
+    });
+    expect(h.add).not.toHaveBeenCalled();
+  });
+
+  it("does not emit a frozen guest request after a later sign-in", async () => {
+    const view = hook();
+    h.actorId = null;
+    h.epoch++;
+    view.rerender({ user: null });
+    const release = delayClaimEmission(currentClaimHeaders);
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree({ ...input, email: "guest@example.com" });
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    h.actorId = "account-b";
+    h.epoch++;
+    await act(async () => {
+      release();
+      expect(await pending).toBeNull();
+    });
+    expect(h.network).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
+    expect(h.error).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unexpected authenticated header while the captured holder remains a guest", async () => {
+    const view = hook();
+    h.actorId = null;
+    h.epoch++;
+    view.rerender({ user: null });
+    const release = delayClaimEmission(() => ({ Authorization: "Bearer fixture-other-account" }));
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree({ ...input, email: "guest@example.com" });
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      release();
+      expect(await pending).toMatchObject({ status: "failed" });
+    });
+    expect(h.network).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not emit a delayed claim after its product view unmounts", async () => {
+    const release = delayClaimEmission(currentClaimHeaders);
+    const view = hook();
+    let pending!: ReturnType<typeof view.result.current.claimFree>;
+    act(() => {
+      pending = view.result.current.claimFree(input);
+    });
+    await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
+    view.unmount();
+    await act(async () => {
+      release();
+      expect(await pending).toBeNull();
+    });
+    expect(h.network).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+});
+
 describe("free claim attempt payload", () => {
   it("normalizes identity data, freezes a detached payload and never persists private details", () => {
     const shipping = { city: " KL ", name: " Guest " };
