@@ -85,8 +85,10 @@
     {
       "source": "R10-marketing-lease-fence-1c7b45e-independent-review.md",
       "path": "specs/038-omnicommerce/r10-marketing-lease-fence-independent-review.md",
-      "sha256": "a4dc91560106aa9576f9e0777d326dbc4b2abc78224bee78e863718bf369257d",
-      "bytes": 12747
+      "sha256": "48a597240680505fe4ce603f7455f48cd3130dc49ac8cec982e0db7fc77854c7",
+      "bytes": 12744,
+      "source_sha256": "a4dc91560106aa9576f9e0777d326dbc4b2abc78224bee78e863718bf369257d",
+      "copy_normalization": "Three Markdown hard-break trailing-space lines changed to separate paragraphs to satisfy the repository whitespace check; original reviewer receipt and recorded original hash retained."
     },
     {
       "source": "R10-wishlist-target-notify-definition.json",
@@ -108,5 +110,6 @@
     }
   ],
   "remote_write": false,
-  "publication": "BLOCKED_BY_AUTO_REVIEW"
+  "publication": "BLOCKED_BY_AUTO_REVIEW",
+  "formatting_correction_at": "2026-11-25T01:35:01.955Z"
 }

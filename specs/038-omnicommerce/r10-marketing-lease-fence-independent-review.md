@@ -1,8 +1,11 @@
 # R10 marketing provider-start lease fence — independent source review
 
-Date: 2026-11-25 UTC  
-Reviewer: /root/r10_independent_review  
-Verdict: **APPROVED for the exact corrected source delta.**  
+Date: 2026-11-25 UTC
+
+Reviewer: /root/r10_independent_review
+
+Verdict: **APPROVED for the exact corrected source delta.**
+
 New P0/P1/P2 findings: **none**.
 
 ## Exact identity
