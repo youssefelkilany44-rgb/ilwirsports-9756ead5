@@ -8536,3 +8536,7 @@ A strict ID-less notifications/initialized envelope now reaches the existing emp
 ### Agent01 combined contract evidence
 
 Actual combined source8ccf59b40 regenerated through the official SDK and repository generators:237 merchant tools,69 declared outputs,168 undeclared;188 tools with direct guard evidence/240 individual entries;zero orphan/problems. Earlier190 metric meant tools with evidence, not total entries. Session checks now live in a reviewed common helper, so direct scanner counts are not auth completeness. Combined11 suites169/169 PASS with44 pinned files and exclusive lease; see agent01-combined-serialized-receipt-01.json and docs/omnicommerce/agent01-following-contract-evidence.md. Current metadata commit requires its own full protected guard and normal push. UCP13/WebMCP2 are separate counts; all broader release/lifecycle/owner dependencies remain. No production change.
+
+### Agent01 request-entry boundary repair
+
+Exact ad5 diff review failed R2-node-builtin-in-client before TypeScript; retained agent01-candidate-guard-ad5d05ca8.json. Removed redundant node:crypto import/UUID local from src/server.ts and delegated to the unchanged server-only context default. Final file SHA256adf149a62b9184ab00c419fd6b7ff2b3b43c8df1114aa5ac6df6794cd23f1bb4 independently CLEAR; actual entry/correlation18/18 pass. No rule/hook/guard bypass. Fresh exact full guard next;169 combined regression and69 output evidence remain, with no metadata change from this repair.

@@ -45,3 +45,9 @@ This metadata checkpoint itself still needs the required exact review/full prote
 Draft PR194 remains the delivery channel. Agent05 owns integrated review, production SQL, off-machine build and release acceptance. The Cloudflare Workers check on b40 failed immediately with no diagnostic text; that external failure remains a release blocker until diagnosed and corrected.
 
 Canonical payment-owner repairs, media-slot completeness/source/SQL, broader app staff-guard correction, full output coverage, buyer/browser remaining contracts and real OAuth lifecycle/elapsed soak acceptance remain open. The canonical 783-row ledger must retain every obligation and resolve historical task-number append collisions without deleting rows.
+
+## Server module-boundary correction
+
+The first exact guard attempt on ad5d05ca8978fd85cb0184fe4aeda3cebde71918 stopped in review-diff with R2-node-builtin-in-client at src/server.ts. No full compiler ran in that attempt. Its failure receipt and log are retained.
+
+The correction removes the redundant node:crypto import and explicit diagnostic ID from the entry file. It calls the existing two-argument runWithRequestContext, whose unchanged server-only implementation synchronously generates a fresh UUID before entering the handler. Identity origin, isolation, waitUntil binding and request timing remain unchanged. Independent exact source review cleared the single-file delta, and the actual worker-context/correlation suites passed 18/18. No rule, hook, assertion or guard was bypassed. The corrected clean commit requires a fresh full guard.
