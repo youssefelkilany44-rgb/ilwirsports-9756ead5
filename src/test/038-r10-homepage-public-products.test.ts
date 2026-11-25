@@ -89,9 +89,18 @@ vi.mock("@/lib/store-public-client.server", () => ({
             }).then(resolve);
           let rows =
             table === "store_public_products"
-              ? state.publicRows.filter(
-                  (row) => !call.key || call.values?.includes(String(row[call.key])),
-                )
+              ? state.publicRows.filter((row) => {
+                  const key = call.key;
+                  // UUID column lookups are case-insensitive; slugs stay exact.
+                  return (
+                    !key ||
+                    call.values?.some((value) =>
+                      key === "id"
+                        ? value.toLowerCase() === row.id.toLowerCase()
+                        : value === String(row[key]),
+                    )
+                  );
+                })
               : table === "store_public_product_images"
                 ? state.publicRows
                     .filter((row) => call.values?.includes(row.id))
@@ -320,5 +329,63 @@ describe("R10: published homepage product references use current public catalog"
     expect(await read()).toMatchObject({
       content_error: { code: "homepage_unavailable", stage: "version" },
     });
+  });
+});
+
+describe("R10-E-01: canonical public reference queries", () => {
+  const id = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+  it("deduplicates uppercase and mixed-case references before querying the public UUID column", async () => {
+    state.publicRows = [product({ id, slug: "lettered-public-jersey" })];
+    state.snapshot = {
+      sections: [
+        section({
+          payload: {
+            theme_version: 1,
+            headline: "First hero",
+            featured_product_id: id.toUpperCase(),
+          },
+        }),
+        section({
+          id: "03000000-0000-4000-8000-000000000204",
+          payload: {
+            theme_version: 1,
+            headline: "Second hero",
+            featured_product_id: "AbCdEfAb-cDeF-4aBc-8DeF-AbCdEfAbCdEf",
+            cta_url: "/product/lettered-public-jersey",
+          },
+        }),
+      ],
+    };
+    const result = await read();
+    expect(state.calls.filter((call) => call.table === "store_public_products")).toEqual([
+      expect.objectContaining({ key: "id", values: [id], limit: 1 }),
+      expect.objectContaining({ key: "slug", values: ["lettered-public-jersey"], limit: 1 }),
+    ]);
+    expect(result.section_products?.map((product) => product.id)).toEqual([id]);
+    expect(result.section_products?.[0]?.product_images).toHaveLength(1);
+    expect(result.sections).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ featured_product_id: id }) }),
+      expect.objectContaining({ payload: expect.objectContaining({ featured_product_id: id }) }),
+    ]);
+  });
+
+  it("still refuses a missing/private uppercase reference instead of reading snapshot products", async () => {
+    state.publicRows = [];
+    state.snapshot = {
+      sections: [
+        section({
+          payload: {
+            theme_version: 1,
+            headline: "Private hero",
+            featured_product_id: id.toUpperCase(),
+          },
+        }),
+      ],
+      products: [product({ id, title: "Private snapshot fallback" })],
+    };
+    const result = await read();
+    expect(result.section_products).toEqual([]);
+    expect(result.content_error).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("Private snapshot fallback");
   });
 });

@@ -211,7 +211,15 @@ export function projectReleasedHomepageSections(snapshot: unknown): HomepageSect
     if (section.kind === "rich_text" && !String(section.payload.body ?? "").trim()) continue;
     if (section.kind === "countdown" && !section.payload.ends_at) continue;
     seen.add(section.id);
-    result.push(section);
+    const featuredProductId = section.payload.featured_product_id;
+    result.push(
+      typeof featuredProductId === "string"
+        ? {
+            ...section,
+            payload: { ...section.payload, featured_product_id: featuredProductId.toLowerCase() },
+          }
+        : section,
+    );
   }
   return result.sort((a, b) => a.sort - b.sort || a.id!.localeCompare(b.id!)).slice(0, 24);
 }

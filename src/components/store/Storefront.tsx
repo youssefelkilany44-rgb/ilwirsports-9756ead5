@@ -305,8 +305,12 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
     () => [...(data?.sectionProducts ?? []), ...products],
     [data?.sectionProducts, products],
   );
-  const releasedHeroProduct = (s: StorefrontSection) =>
-    sectionProducts.find((p) => p.id === s.featured_product_id && !isPowerUp(p));
+  const releasedHeroProduct = (s: StorefrontSection) => {
+    const featuredId = s.featured_product_id?.toLowerCase();
+    return featuredId
+      ? sectionProducts.find((p) => p.id.toLowerCase() === featuredId && !isPowerUp(p))
+      : undefined;
+  };
   const canRenderReleasedHero = (section: StorefrontSection) =>
     (!contentError ||
       (!section.featured_product_id && !section.cta_href?.startsWith("/product/"))) &&

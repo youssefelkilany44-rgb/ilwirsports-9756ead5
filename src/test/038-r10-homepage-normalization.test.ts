@@ -107,3 +107,30 @@ describe("R10-HERO-01: shared live home failure contract", () => {
     ).rejects.toBe(failure);
   });
 });
+
+describe("R10-E-01: shared SSR/browser UUID identity", () => {
+  it.each(["ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF", "AbCdEfAb-cDeF-4aBc-8DeF-AbCdEfAbCdEf"])(
+    "matches current public references after normalizing %s",
+    async (authoredId) => {
+      const id = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+      const rows = [{ id: "grid", title: "Unrelated grid item" }];
+      const content = {
+        sections: [
+          { id: "hero", kind: "hero_banner", payload: { featured_product_id: authoredId } },
+        ],
+        collections: [],
+        section_products: [{ id, slug: "lettered-public-jersey", title: "Outside-grid product" }],
+      };
+      const direct = normalizeLiveStorefrontHome(rows, content);
+      const sharedRead = await fetchLiveStorefrontHome(
+        vi.fn().mockResolvedValue(rows),
+        vi.fn().mockResolvedValue(content),
+      );
+      for (const home of [direct, sharedRead]) {
+        expect(home.sections[0].featured_product_id).toBe(id);
+        expect(home.sectionProducts?.[0].id).toBe(home.sections[0].featured_product_id);
+        expect(home.products.map((product) => product.id)).toEqual(["grid"]);
+      }
+    },
+  );
+});

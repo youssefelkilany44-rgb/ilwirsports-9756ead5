@@ -278,3 +278,53 @@ describe("R10-HERO-01: unavailable homepage content is recoverable", () => {
     expect(track).toHaveBeenCalledWith("storefront_loaded", expect.objectContaining({ count: 1 }));
   });
 });
+
+describe("R10-E-01: lettered featured UUID rendering", () => {
+  const id = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+  it.each(["ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF", "AbCdEfAb-cDeF-4aBc-8DeF-AbCdEfAbCdEf"])(
+    "keeps authored settings for outside-grid public UUID %s",
+    (authoredId) => {
+      const featured = {
+        ...product,
+        id,
+        slug: "lettered-public-jersey",
+        title: "Outside-grid public jersey",
+      };
+      state.home = {
+        products: [product],
+        sectionProducts: [featured],
+        collections: [],
+        sections: [{ ...section, featured_product_id: authoredId }],
+      };
+      mount();
+      const heading = screen.getByRole("heading", { name: section.headline });
+      const hero = heading.closest("section")!;
+      expect(within(hero).getByText(section.sub)).toBeTruthy();
+      expect(within(hero).getByRole("img", { name: section.headline }).getAttribute("src")).toBe(
+        section.image_url,
+      );
+      expect(hero.querySelector("source")?.getAttribute("srcset")).toBe(section.mobile_image_url);
+      expect(heading.parentElement?.classList.contains("text-right")).toBe(true);
+      expect(within(hero).getByRole("link", { name: section.cta_label }).getAttribute("href")).toBe(
+        section.cta_href,
+      );
+      expect(within(hero).getByTestId("hero-price").textContent).toBe(String(featured.price_cents));
+      expect(screen.getByTitle(product.title)).toBeTruthy();
+      expect(screen.queryByTitle(featured.title)).toBeNull();
+      expect(screen.queryByRole("heading", { name: product.title })).toBeNull();
+    },
+  );
+
+  it("does not revive an authored hero for a missing uppercase public UUID", () => {
+    state.home = {
+      products: [],
+      sectionProducts: [],
+      collections: [],
+      sections: [{ ...section, featured_product_id: id.toUpperCase() }],
+    };
+    mount();
+    expect(screen.queryByRole("heading", { name: section.headline })).toBeNull();
+    expect(screen.queryByRole("img", { name: section.headline })).toBeNull();
+    expect(screen.queryByRole("link", { name: section.cta_label })).toBeNull();
+  });
+});
