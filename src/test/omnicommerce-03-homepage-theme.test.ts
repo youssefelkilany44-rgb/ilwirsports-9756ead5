@@ -167,3 +167,15 @@ it("Release E retains rejection of every raw and encoded control character in pu
   }
   expect(safeThemeMedia("/store/public-artwork.webp")).toBe("/store/public-artwork.webp");
 });
+
+it("Release E handles unknown section fields without rendering objects as authored text", () => {
+  expect(normalizeSection(null)).toMatchObject({ id: "", kind: null, headline: null });
+  const section = normalizeSection({
+    id,
+    kind: "hero_banner",
+    sort: "ascending",
+    payload: { headline: { unexpected: true }, alignment: "absolute" },
+  });
+  expect(section).toMatchObject({ id, kind: "hero_banner", headline: null, sort: null });
+  expect(section).not.toHaveProperty("alignment");
+});

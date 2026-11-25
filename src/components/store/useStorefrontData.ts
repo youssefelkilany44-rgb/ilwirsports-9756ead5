@@ -148,26 +148,35 @@ export type StorefrontCollection = {
   sort?: number | null;
 };
 
-export function normalizeSection(s: any): StorefrontSection {
-  const p = s?.payload && typeof s.payload === "object" ? s.payload : {};
-  const text = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : null;
+export function normalizeSection(input: unknown): StorefrontSection {
+  const s = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const p =
+    s.payload && typeof s.payload === "object" ? (s.payload as Record<string, unknown>) : {};
+  const kind = s.kind ?? p.kind;
+  const alignment = p.alignment;
+  const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : null);
   const endsAt = text(p.ends_at ?? s.ends_at, 64);
   const mobileImage = safeThemeMedia(p.mobile_image_url);
   const body = text(p.body, 2400);
   return {
-    id: s.id,
-    kind: s.kind ?? p.kind ?? null,
+    id: typeof s.id === "string" ? s.id : "",
+    kind: typeof kind === "string" ? kind : null,
     headline: text(p.headline ?? p.title ?? s.headline ?? s.title, 120),
     sub: text(p.subtitle ?? p.sub ?? s.sub, 500),
     image_url: safeThemeMedia(p.image_url || p.hero_url || s.image_url),
     cta_label: text(p.cta_label ?? s.cta_label, 60),
     cta_href: safeThemeLink(p.cta_url || p.cta_href || s.cta_href),
-    featured_product_id: typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id) ? p.featured_product_id : null,
-    sort: s.sort ?? null,
+    featured_product_id:
+      typeof p.featured_product_id === "string" && /^[0-9a-f-]{36}$/i.test(p.featured_product_id)
+        ? p.featured_product_id
+        : null,
+    sort: typeof s.sort === "number" ? s.sort : null,
     ...(endsAt ? { ends_at: endsAt } : {}),
     ...(mobileImage ? { mobile_image_url: mobileImage } : {}),
     ...(body ? { body } : {}),
-    ...(["left", "center", "right"].includes(p.alignment) ? { alignment: p.alignment } : {}),
+    ...(alignment === "left" || alignment === "center" || alignment === "right"
+      ? { alignment }
+      : {}),
   };
 }
 
