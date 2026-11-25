@@ -323,7 +323,8 @@ export function collectInventory({indexSource,readTool,readDomain,files,manifest
       problems.push("domain read-only annotation mismatch: "+name);
     if(!policy)problems.push("missing explicit audience policy: "+name);
     rows.push({name,file,handler_line:handler?ast.getLineAndCharacterOfPosition(handler.getStart()).line+1:null,
-      source_sha256:hash(source),input_schema_sha256:item?.inputSchema?hash(item.inputSchema):null,
+      // Git checkout line endings are transport formatting, not source changes.
+      source_sha256:hash(source.replace(/\r\n/g,"\n")),input_schema_sha256:item?.inputSchema?hash(item.inputSchema):null,
       output_schema_sha256:item?.outputSchema?hash(item.outputSchema):null,
       policy:policy??null,annotations:item?.annotations??{},guard_evidence:calls,
       risk:item?.annotations?.readOnlyHint===true?"read":"operation_specific_review_required",
