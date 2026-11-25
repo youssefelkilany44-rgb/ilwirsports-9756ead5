@@ -96,6 +96,43 @@ export function pickEditorialTopic(rows: readonly { slug: string; title: string 
 export function guideWordCount(body: string): number {
   return body.trim().split(/\s+/).filter(Boolean).length;
 }
+/** R235 — deterministic, formatting-only repair for AI-owned SEO fields.
+ * The strict paid-response schema and substantive editorial/CMS gates still run.
+ * Never infer missing fields, replace article prose, or modify manual drafts.
+ * Character limits use the same JS string.length semantics as the gate. */
+export type EditorialSeoField = "excerpt" | "seo_title" | "meta_description";
+function fitSeoField(value: string, max: number): string {
+  const oneLine = value.replace(/\s+/g, " ").trim();
+  if (oneLine.length <= max) return oneLine;
+  const window = oneLine.slice(0, max + 1);
+  const wordEnd = window.lastIndexOf(" ");
+  const cut = wordEnd >= Math.floor(max * 0.55)
+    ? oneLine.slice(0, wordEnd)
+    : oneLine.slice(0, max);
+  return cut.replace(/[\s,;:–-]+$/g, "").replace(/[\uD800-\uDBFF]$/g, "").trim();
+}
+export function normalizeEditorialSeoMetadata(
+  topicData: Pick<EditorialTopic, "title">,
+  draft: GeneratedGuide,
+): { guide: GeneratedGuide; normalizedFields: EditorialSeoField[] } {
+  const excerpt = fitSeoField(draft.excerpt, 280);
+  // If the provider overproduces a title, the curator's exact topic title
+  // is a more faithful snippet than an arbitrary generated fragment.
+  const seo_title = draft.seo_title.trim().length > 65
+    && topicData.title.trim().length <= 65
+      ? topicData.title.trim()
+      : fitSeoField(draft.seo_title, 65);
+  const meta_description = fitSeoField(draft.meta_description, 165);
+  const normalizedFields: EditorialSeoField[] = [];
+  if (excerpt !== draft.excerpt) normalizedFields.push("excerpt");
+  if (seo_title !== draft.seo_title) normalizedFields.push("seo_title");
+  if (meta_description !== draft.meta_description) normalizedFields.push("meta_description");
+  return {
+    guide: { ...draft, excerpt, seo_title, meta_description },
+    normalizedFields,
+  };
+}
+
 /** A preflight quality check, not a replacement for CMS SEO readiness. */
 export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGuide): string[] {
   const problems: string[] = [];
