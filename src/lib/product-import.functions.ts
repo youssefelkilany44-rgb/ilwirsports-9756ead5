@@ -15,6 +15,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { fetchBoundedImport, validateImportSourceUrls } from "@/lib/import-fetch-safety";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // SSRF guard lives under src/server/ so its `node:*` imports are stripped
@@ -62,7 +63,6 @@ async function assertStoreStaff(userId: string) {
 }
 
 const FETCH_TIMEOUT_MS = 8000;
-const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
 type MarketplaceProvider =
   | "aliexpress"
@@ -127,45 +127,7 @@ function isInputItselfPrivate(urlStr: string): boolean {
 }
 
 export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  const supplied = new Headers(init?.headers);
-  // Firecrawl and approved service adapters may carry bearer credentials.
-  // Never follow an authenticated redirect to a different origin: even a
-  // public address may be attacker-controlled and receive the API key.
-  const hasCredentials = ["authorization", "cookie", "proxy-authorization", "x-api-key"].some(
-    (key) => supplied.has(key),
-  );
-  try {
-    let current = url;
-    for (let hop = 0; hop <= 4; hop += 1) {
-      await assertSafeUrl(current);
-      const response = await fetch(current, {
-        ...init,
-        signal: ctrl.signal,
-        headers: {
-          "User-Agent": UA,
-          Accept: "text/html,application/xhtml+xml",
-          ...Object.fromEntries(supplied.entries()),
-        },
-        redirect: "manual",
-      });
-      if (response.status < 300 || response.status >= 400) return response;
-      const location = response.headers.get("location");
-      if (!location) return response;
-      if (hop === 4) throw new Error("Too many redirects");
-      const next = new URL(location, current);
-      if (hasCredentials && next.origin !== new URL(current).origin) {
-        throw new Error(
-          "Authenticated cross-origin redirect blocked; credentials were not forwarded.",
-        );
-      }
-      current = next.toString();
-    }
-    throw new Error("Too many redirects");
-  } finally {
-    clearTimeout(t);
-  }
+  return fetchBoundedImport(url, init, ms, assertSafeUrl);
 }
 
 // ---- Source-aware extraction -------------------------------------------
@@ -249,6 +211,16 @@ export async function extractProductImportPreview(
       detail: "That link is private, local, or uses an unsupported scheme.",
     });
     return failedPreview(url, attempts, "That link is private or local, so it can't be imported.");
+  }
+
+  // Validate the user-supplied origin before the URL can be sent to a public
+  // reader, a configured extraction actor, or any other provider.
+  try {
+    await validateImportSourceUrls(url, target, assertSafeUrl);
+  } catch (error) {
+    attempts.push({ stage: "detect", status: "failed", detail: isSsrfBlockedError(error)
+      ? "Source address failed the safety check." : "Source address could not be verified." });
+    return failedPreview(url, attempts, "The source address could not be safely verified. No extraction was attempted.");
   }
 
   const { adaptersForUrl } = await import("@/lib/product-source-adapters.server");
