@@ -183,6 +183,10 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
     const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:302,headers:{location:"/products/other.js"}})).mockResolvedValueOnce(new Response(JSON.stringify(ajaxPayload)));vi.stubGlobal("fetch",transport);
     const result=await extractProductImportPreview(shopifySource);expect(result.title).toBeNull();expect(result.recovery).toEqual(["upload_images","enter_manually"]);expect(transport).toHaveBeenCalledTimes(2);
   });
+  it("treats redirected 404 to another product as a terminal identity failure", async()=>{
+    const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:302,headers:{location:"/products/other.js"}})).mockResolvedValueOnce(new Response(null,{status:404}));vi.stubGlobal("fetch",transport);
+    const result=await extractProductImportPreview(shopifySource);expect(result.title).toBeNull();expect(result.recovery).toEqual(["upload_images","enter_manually"]);expect(transport).toHaveBeenCalledTimes(2);
+  });
   it("recovers ordinary Ajax endpoint failure using the established HTML adapter", async()=>{
     const html="<html><head><title>Fallback kit</title><meta property=\"og:title\" content=\"Fallback kit\"><meta property=\"og:description\" content=\"A real fallback exercise kit description\"></head></html>";
     const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:404})).mockResolvedValueOnce(new Response(html));vi.stubGlobal("fetch",transport);
