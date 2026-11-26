@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractProductImportPreview, fetchWithTimeout } from "@/lib/product-import.functions";
+import { fetchBoundedImport } from "@/lib/import-fetch-safety";
 
 // Avoid unrelated application runtime initialization. Real importer helpers and orchestration run.
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
@@ -68,6 +69,25 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
     expect(preview.attempts.some(a => a.status === "failed")).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("routes a Shopify product through the real shared preview orchestrator without retail or stock invention", async () => {
+    const source = "https://fixture.myshopify.com/en-my/products/kit";
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({
+      id: 42, handle: "kit", title: "Fixture kit",
+      description: "Source facts for an exercise kit.", available: true,
+      options: [{ name: "Size", position: 1 }],
+      variants: [{ id: 43, option1: "M", sku: "KIT-M", price: 4200 }],
+      images: [],
+    }), { headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await extractProductImportPreview(source);
+    expect(result).toMatchObject({ title: "Fixture kit", degraded: true, price_cents: null, currency: null,
+      canonical: { extractor: "shopify_ajax", source_product_id: "42",
+        variants: [{ source_variant_id: "43", size: "M", sku: "KIT-M", price_cents: null, stock: null }] } });
+    expect(result.attempts).toContainEqual(expect.objectContaining({ stage: "shopify_ajax", status: "success" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://fixture.myshopify.com/en-my/products/kit.js");
+  });
+
   it("preserves legitimate response status, headers and decoded payload", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"title":"Kit"}', {status: 200, headers: {"content-type":"application/json"}})));
     const res = await fetchWithTimeout("https://store.example/products/kit", undefined, 500);
@@ -106,6 +126,37 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
       .rejects.toMatchObject({ name: "AbortError" });
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("limits concurrent downloads and releases capacity on failure and completion", async () => {
+    const controls = new Map<string,{resolve:(response:Response)=>void; reject:(error:Error)=>void}>();
+    const fetchMock = vi.fn((url: string) => new Promise<Response>((resolve,reject) => {
+      controls.set(url,{resolve,reject});
+    })) as unknown as typeof fetch;
+    const url = (id:string) => "https://store.example/products/" + id;
+    const check = async () => {};
+    const load = (id:string) => fetchBoundedImport(url(id),undefined,5000,check,fetchMock);
+    const a = load("a");
+    const b = load("b");
+    const rejectedB = expect(b).rejects.toThrow(/fixture transport failure/);
+    await vi.waitFor(() => expect(controls.size).toBe(2));
+    await expect(load("c")).rejects.toThrow(/capacity is busy/);
+    controls.get(url("a"))!.resolve(new Response("a"));
+    controls.get(url("b"))!.reject(new Error("fixture transport failure"));
+    expect(await (await a).text()).toBe("a");
+    await rejectedB;
+    const c = load("c");
+    await vi.waitFor(() => expect(controls.size).toBe(3));
+    controls.get(url("c"))!.resolve(new Response("c"));
+    expect(await (await c).text()).toBe("c");
+  });
+  it("cancels a late response from a transport that ignored the abort signal", async () => {
+    let finish!: (response: Response) => void;
+    const cancel = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+    const result = fetchWithTimeout("https://store.example/products/late", undefined, 25);
+    await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    finish(new Response(new ReadableStream<Uint8Array>({ cancel })));
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
   });
   it("does not forward a standalone connection key to another origin", async () => {
     const fetchMock = vi.fn(async () => new Response(null, {status:302,headers:{location:"https://other.example/redirect"}}));

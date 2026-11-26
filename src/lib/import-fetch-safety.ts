@@ -7,6 +7,9 @@
  * transport-only; it does not authorize drafts, publish, or attest source facts.
  */
 export const MAX_IMPORT_RESPONSE_BYTES = 8 * 1024 * 1024;
+// Per-runtime active download limit, not a cross-isolate or retained-heap cap.
+export const MAX_ACTIVE_IMPORT_DOWNLOADS = 2;
+let activeDownloads = 0;
 const CREDENTIAL_HEADERS = ["authorization", "cookie", "proxy-authorization", "x-api-key", "x-connection-api-key"];
 const USER_AGENT = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
@@ -102,6 +105,10 @@ export async function fetchBoundedImport(
   assertSafeUrl: (url: string) => Promise<void>,
   fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<Response> {
+  if (activeDownloads >= MAX_ACTIVE_IMPORT_DOWNLOADS) {
+    throw new Error("Too many requests: supplier download capacity is busy.");
+  }
+  activeDownloads++;
   const controller = new AbortController();
   const parentSignal = init?.signal;
   const onParentAbort = () => controller.abort(parentSignal?.reason);
@@ -116,7 +123,7 @@ export async function fetchBoundedImport(
       if (controller.signal.aborted) throw abortReason(controller.signal);
       await beforeDeadline(assertSafeUrl(current), controller.signal);
       if (controller.signal.aborted) throw abortReason(controller.signal);
-      const response = await beforeDeadline(fetchFn(current, {
+      const pendingResponse = fetchFn(current, {
         ...init,
         signal: controller.signal,
         headers: {
@@ -125,7 +132,12 @@ export async function fetchBoundedImport(
           ...Object.fromEntries(supplied.entries()),
         },
         redirect: "manual",
-      }), controller.signal);
+      });
+      // If a transport ignores abort and resolves late, do not retain its body.
+      void pendingResponse.then(response => {
+        if (controller.signal.aborted) cancelBody(response.body);
+      }, () => undefined);
+      const response = await beforeDeadline(pendingResponse, controller.signal);
       const location = response.headers.get("location");
       if (response.status < 300 || response.status >= 400 || !location) {
         return await bufferResponse(response, controller.signal);
@@ -141,6 +153,7 @@ export async function fetchBoundedImport(
     }
     throw new Error("Too many redirects");
   } finally {
+    activeDownloads--;
     clearTimeout(timer);
     parentSignal?.removeEventListener("abort", onParentAbort);
   }

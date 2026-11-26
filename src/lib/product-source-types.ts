@@ -22,7 +22,7 @@ export type ImportSourceProvider =
   | "generic";
 
 /** Which extraction strategy produced (or attempted) the payload. */
-export type ExtractorKind = "direct_html" | "public_reader" | "apify_actor" | "apify_dataset" | "firecrawl_product";
+export type ExtractorKind = "direct_html" | "public_reader" | "apify_actor" | "apify_dataset" | "firecrawl_product" | "shopify_ajax";
 
 export type CanonicalVariant = {
   source_variant_id: string | null;
@@ -72,6 +72,7 @@ export type ImportStage =
   | "apify_actor"
   | "apify_dataset"
   | "firecrawl_product"
+  | "shopify_ajax"
   | "variants"
   | "media";
 

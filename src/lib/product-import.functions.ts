@@ -161,7 +161,7 @@ function previewFromCanonical(
 ): ProductImportPreview {
   const title = canonical.title ? cleanImportedProductTitle(canonical.title).slice(0, 160) : null;
   return {
-    degraded: canonical.confidence < 0.6,
+    degraded: canonical.confidence < 0.6 || canonical.extractor === "shopify_ajax",
     message: null,
     title,
     description: canonical.description,
@@ -241,7 +241,9 @@ export async function extractProductImportPreview(
     if (!adapter.canHandle(target)) {
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
@@ -256,7 +258,9 @@ export async function extractProductImportPreview(
       canonical.confidence = scoreConfidence(canonical);
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
@@ -277,7 +281,9 @@ export async function extractProductImportPreview(
       const preview = previewFromCanonical(canonical, attempts, url);
       if (preview.degraded) {
         preview.message =
-          "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
+          canonical.extractor === "shopify_ajax"
+            ? "Shopify Ajax product facts recovered. Presentment currency and prices, stock quantities, media rights and any omitted variants require review."
+            : "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
         preview.recovery = [
           "retry_browser_import",
           "retry_firecrawl_import",
@@ -290,7 +296,9 @@ export async function extractProductImportPreview(
       const isPrivate = e instanceof SsrfBlockedError;
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
