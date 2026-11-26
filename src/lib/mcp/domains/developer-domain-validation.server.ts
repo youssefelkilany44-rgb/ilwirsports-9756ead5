@@ -1,3 +1,4 @@
+import { workflowCommand, validateConfig } from "@/lib/omni-workflow-policy";
 import { z } from "zod";
 import { docVersion } from "./developer-reference.server";
 import { checkSchemaPayload } from "./developer-guidance.server";
@@ -33,4 +34,13 @@ export function validateThemeCodeblock(language:string,kind:"visual_node"|"homep
   if(language!=="json")return finish("theme_codeblock",invalid("unsupported_executable_code"),
     "ILWIR supports typed JSON settings, not arbitrary HTML, CSS, JavaScript, Liquid or executable code. No code was executed.");
   return kind==="visual_document"?validateTheme(raw,false):validateComponent(kind,raw);
+}
+
+export function validateWorkflow(raw:string){
+  const schema=workflowCommand.superRefine((v,ctx)=>{
+    if(v.op==="list"){ctx.addIssue({code:"custom",path:["op"],message:"Use the read-only workflow list tool."});return;}
+    if((v.op==="create"||v.op==="edit")&&!validateConfig(v.body))ctx.addIssue({code:"custom",path:["body"],message:"Unsupported trigger/condition/action combination."});
+  });
+  return finish("workflow_command",checkSchemaPayload(raw,schema,["op","request_id","body"]),
+    "Uses the actual workflow command and compatibility policy. A valid command does not prove a workflow exists, is active, or has run.");
 }

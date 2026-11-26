@@ -7215,6 +7215,2000 @@
         }
       },
       {
+        "name": "store_list_workflow_runs",
+        "title": "Store: inspect workflows and actual run receipts",
+        "description": "Admin-only read of persistent workflow configurations, cursor-paginated and filterable history, step receipts, budgets and unacknowledged dead letters. Supply request_id to inspect your exact previously recorded command receipt after a timeout. Does not execute or activate workflows.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "filter": {
+              "type": "object",
+              "properties": {
+                "workflow_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "retry_wait",
+                    "completed",
+                    "skipped",
+                    "cancelled",
+                    "dead_letter"
+                  ]
+                },
+                "before_created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "before_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "workflow_inventory": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "workflows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "trigger_kind": {
+                            "type": "string",
+                            "enum": [
+                              "daily",
+                              "weekly",
+                              "product.published",
+                              "product.updated",
+                              "product.unpublished",
+                              "price.changed",
+                              "inventory.changed",
+                              "inventory.replenished",
+                              "order.created",
+                              "order.paid",
+                              "order.refunded",
+                              "payment.updated",
+                              "refund.settled",
+                              "entitlement.granted",
+                              "entitlement.revoked"
+                            ]
+                          },
+                          "condition_kind": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "product_public"
+                            ]
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "catalog_snapshot",
+                                "article_snapshot",
+                                "article_research",
+                                "inventory_snapshot",
+                                "price_parity_snapshot",
+                                "order_ledger_snapshot",
+                                "article_job_snapshot"
+                              ]
+                            },
+                            "minItems": 1,
+                            "maxItems": 4
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "active",
+                              "paused"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "trigger_kind",
+                          "condition_kind",
+                          "actions",
+                          "state",
+                          "version",
+                          "updated_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "workflow_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "retry_wait",
+                              "completed",
+                              "skipped",
+                              "cancelled",
+                              "dead_letter"
+                            ]
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3
+                          },
+                          "test_mode": {
+                            "type": "boolean"
+                          },
+                          "last_error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "failed_action": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "catalog_snapshot",
+                                  "article_snapshot",
+                                  "article_research",
+                                  "inventory_snapshot",
+                                  "price_parity_snapshot",
+                                  "order_ledger_snapshot",
+                                  "article_job_snapshot"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "attempt_history": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attempt": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3
+                                },
+                                "failed_action": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "catalog_snapshot",
+                                        "article_snapshot",
+                                        "article_research",
+                                        "inventory_snapshot",
+                                        "price_parity_snapshot",
+                                        "order_ledger_snapshot",
+                                        "article_job_snapshot"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "const": "rolled_back"
+                                }
+                              },
+                              "required": [
+                                "attempt",
+                                "failed_action",
+                                "at",
+                                "outcome"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 3
+                          },
+                          "next_attempt_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string",
+                                  "enum": [
+                                    "catalog_snapshot",
+                                    "article_snapshot",
+                                    "article_research",
+                                    "inventory_snapshot",
+                                    "price_parity_snapshot",
+                                    "order_ledger_snapshot",
+                                    "article_job_snapshot"
+                                  ]
+                                },
+                                "result": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "observed_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "result",
+                                "observed_at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 4
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "retry_of": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "acknowledged_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "workflow_version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "product_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_key": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "source_event_key": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "condition_kind": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "product_public"
+                            ]
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "catalog_snapshot",
+                                "article_snapshot",
+                                "article_research",
+                                "inventory_snapshot",
+                                "price_parity_snapshot",
+                                "order_ledger_snapshot",
+                                "article_job_snapshot"
+                              ]
+                            },
+                            "minItems": 1,
+                            "maxItems": 4
+                          },
+                          "finished_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "workflow_id",
+                          "state",
+                          "attempts",
+                          "test_mode",
+                          "last_error",
+                          "failed_action",
+                          "attempt_history",
+                          "next_attempt_at",
+                          "steps",
+                          "created_at",
+                          "retry_of",
+                          "acknowledged_at",
+                          "workflow_version",
+                          "product_id",
+                          "event_key",
+                          "source_event_key",
+                          "condition_kind",
+                          "actions",
+                          "finished_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "dead_letters": {
+                      "$ref": "#/properties/workflow_inventory/anyOf/0/properties/runs/items/properties/steps/items/properties/result/additionalProperties/anyOf/1"
+                    },
+                    "runs_complete": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before_created_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "before_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "before_created_at",
+                            "before_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unacknowledged_failures": {
+                      "$ref": "#/properties/workflow_inventory/anyOf/0/properties/runs/items/properties/steps/items/properties/result/additionalProperties/anyOf/1"
+                    },
+                    "budget": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "daily_attempt_limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 500
+                        },
+                        "max_per_tick": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "daily_attempt_limit",
+                        "max_per_tick"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "attempts_today": {
+                      "$ref": "#/properties/workflow_inventory/anyOf/0/properties/runs/items/properties/steps/items/properties/result/additionalProperties/anyOf/1"
+                    },
+                    "runtime_enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "workflows",
+                    "runs",
+                    "dead_letters",
+                    "runs_complete",
+                    "next_cursor",
+                    "unacknowledged_failures",
+                    "budget",
+                    "attempts_today"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "not_found"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "recorded"
+                        },
+                        "request_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "create",
+                            "edit",
+                            "activate",
+                            "pause",
+                            "test",
+                            "cancel",
+                            "retry",
+                            "acknowledge",
+                            "budget"
+                          ]
+                        },
+                        "receipt": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/workflow_inventory/anyOf/0/properties/workflows/items"
+                            },
+                            {
+                              "$ref": "#/properties/workflow_inventory/anyOf/0/properties/runs/items"
+                            },
+                            {
+                              "$ref": "#/properties/workflow_inventory/anyOf/0/properties/budget"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "request_id",
+                        "operation",
+                        "receipt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "workflow_inventory"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_manage_workflow",
+        "title": "Store: manage persistent workflows (preview and confirm)",
+        "description": "Admin-only. Creates or edits a draft, activates or pauses an exact workflow version, queues an isolated dry-run test, cancels a queued run, retries a dead-lettered local run once, acknowledges an internal failure or changes the bounded execution budget. First preview the exact command; then repeat with its signed one-use token after owner approval. Only allow-listed workflow actions are supported; no customer messages or financial changes. A queued test is not an executed test. Read store_list_workflow_runs after any timeout.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "workflow_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "run_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "retry_wait",
+                            "completed",
+                            "skipped",
+                            "cancelled",
+                            "dead_letter"
+                          ]
+                        },
+                        "before_created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "before_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "create"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "trigger": {
+                          "type": "string",
+                          "enum": [
+                            "daily",
+                            "weekly",
+                            "product.published",
+                            "product.updated",
+                            "product.unpublished",
+                            "price.changed",
+                            "inventory.changed",
+                            "inventory.replenished",
+                            "order.created",
+                            "order.paid",
+                            "order.refunded",
+                            "payment.updated",
+                            "refund.settled",
+                            "entitlement.granted",
+                            "entitlement.revoked"
+                          ]
+                        },
+                        "condition": {
+                          "type": "string",
+                          "enum": [
+                            "always",
+                            "product_public"
+                          ]
+                        },
+                        "actions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "catalog_snapshot",
+                              "article_snapshot",
+                              "article_research",
+                              "inventory_snapshot",
+                              "price_parity_snapshot",
+                              "order_ledger_snapshot",
+                              "article_job_snapshot"
+                            ]
+                          },
+                          "minItems": 1,
+                          "maxItems": 4
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "trigger",
+                        "condition",
+                        "actions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "edit"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/name"
+                        },
+                        "trigger": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/trigger"
+                        },
+                        "condition": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/condition"
+                        },
+                        "actions": {
+                          "$ref": "#/properties/command/anyOf/1/properties/body/properties/actions"
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "trigger",
+                        "condition",
+                        "actions",
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "activate"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/id"
+                        },
+                        "version": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/version"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "pause"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "$ref": "#/properties/command/anyOf/3/properties/body"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "retry"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "acknowledge"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "budget"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "daily_attempt_limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 500
+                        },
+                        "max_per_tick": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "daily_attempt_limit",
+                        "max_per_tick"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "test"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/id"
+                        },
+                        "version": {
+                          "$ref": "#/properties/command/anyOf/2/properties/body/properties/version"
+                        },
+                        "product_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "cancel"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "request_id",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "workflow_command": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "command": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "list"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "workflow_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "run_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "queued",
+                                    "retry_wait",
+                                    "completed",
+                                    "skipped",
+                                    "cancelled",
+                                    "dead_letter"
+                                  ]
+                                },
+                                "before_created_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "before_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "limit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 50
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "create"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "trigger": {
+                                  "type": "string",
+                                  "enum": [
+                                    "daily",
+                                    "weekly",
+                                    "product.published",
+                                    "product.updated",
+                                    "product.unpublished",
+                                    "price.changed",
+                                    "inventory.changed",
+                                    "inventory.replenished",
+                                    "order.created",
+                                    "order.paid",
+                                    "order.refunded",
+                                    "payment.updated",
+                                    "refund.settled",
+                                    "entitlement.granted",
+                                    "entitlement.revoked"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "always",
+                                    "product_public"
+                                  ]
+                                },
+                                "actions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "catalog_snapshot",
+                                      "article_snapshot",
+                                      "article_research",
+                                      "inventory_snapshot",
+                                      "price_parity_snapshot",
+                                      "order_ledger_snapshot",
+                                      "article_job_snapshot"
+                                    ]
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 4
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "trigger",
+                                "condition",
+                                "actions"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "edit"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/1/properties/body/properties/name"
+                                },
+                                "trigger": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/1/properties/body/properties/trigger"
+                                },
+                                "condition": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/1/properties/body/properties/condition"
+                                },
+                                "actions": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/1/properties/body/properties/actions"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "trigger",
+                                "condition",
+                                "actions",
+                                "id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "activate"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/2/properties/body/properties/id"
+                                },
+                                "version": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/2/properties/body/properties/version"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "pause"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/3/properties/body"
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "retry"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "acknowledge"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "budget"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "daily_attempt_limit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 500
+                                },
+                                "max_per_tick": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 20
+                                }
+                              },
+                              "required": [
+                                "version",
+                                "daily_attempt_limit",
+                                "max_per_tick"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "test"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/2/properties/body/properties/id"
+                                },
+                                "version": {
+                                  "$ref": "#/properties/workflow_command/anyOf/0/properties/command/anyOf/2/properties/body/properties/version"
+                                },
+                                "product_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "op": {
+                              "type": "string",
+                              "const": "cancel"
+                            },
+                            "request_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "body": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "op",
+                            "request_id",
+                            "body"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "expires_in_seconds": {
+                      "type": "number",
+                      "const": 900
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "command",
+                    "confirm_token",
+                    "expires_in_seconds",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "receipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "trigger_kind": {
+                              "type": "string",
+                              "enum": [
+                                "daily",
+                                "weekly",
+                                "product.published",
+                                "product.updated",
+                                "product.unpublished",
+                                "price.changed",
+                                "inventory.changed",
+                                "inventory.replenished",
+                                "order.created",
+                                "order.paid",
+                                "order.refunded",
+                                "payment.updated",
+                                "refund.settled",
+                                "entitlement.granted",
+                                "entitlement.revoked"
+                              ]
+                            },
+                            "condition_kind": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "product_public"
+                              ]
+                            },
+                            "actions": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "catalog_snapshot",
+                                  "article_snapshot",
+                                  "article_research",
+                                  "inventory_snapshot",
+                                  "price_parity_snapshot",
+                                  "order_ledger_snapshot",
+                                  "article_job_snapshot"
+                                ]
+                              },
+                              "minItems": 1,
+                              "maxItems": 4
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "active",
+                                "paused"
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "trigger_kind",
+                            "condition_kind",
+                            "actions",
+                            "state",
+                            "version",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "workflow_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "retry_wait",
+                                "completed",
+                                "skipped",
+                                "cancelled",
+                                "dead_letter"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            },
+                            "test_mode": {
+                              "type": "boolean"
+                            },
+                            "last_error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "failed_action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "catalog_snapshot",
+                                    "article_snapshot",
+                                    "article_research",
+                                    "inventory_snapshot",
+                                    "price_parity_snapshot",
+                                    "order_ledger_snapshot",
+                                    "article_job_snapshot"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "attempt_history": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "attempt": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 3
+                                  },
+                                  "failed_action": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "catalog_snapshot",
+                                          "article_snapshot",
+                                          "article_research",
+                                          "inventory_snapshot",
+                                          "price_parity_snapshot",
+                                          "order_ledger_snapshot",
+                                          "article_job_snapshot"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "outcome": {
+                                    "type": "string",
+                                    "const": "rolled_back"
+                                  }
+                                },
+                                "required": [
+                                  "attempt",
+                                  "failed_action",
+                                  "at",
+                                  "outcome"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 3
+                            },
+                            "next_attempt_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "catalog_snapshot",
+                                      "article_snapshot",
+                                      "article_research",
+                                      "inventory_snapshot",
+                                      "price_parity_snapshot",
+                                      "order_ledger_snapshot",
+                                      "article_job_snapshot"
+                                    ]
+                                  },
+                                  "result": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "observed_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "action",
+                                  "result",
+                                  "observed_at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 4
+                            },
+                            "created_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "retry_of": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "acknowledged_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "workflow_version": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "product_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "event_key": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "source_event_key": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "condition_kind": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "product_public"
+                              ]
+                            },
+                            "actions": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "catalog_snapshot",
+                                  "article_snapshot",
+                                  "article_research",
+                                  "inventory_snapshot",
+                                  "price_parity_snapshot",
+                                  "order_ledger_snapshot",
+                                  "article_job_snapshot"
+                                ]
+                              },
+                              "minItems": 1,
+                              "maxItems": 4
+                            },
+                            "finished_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "workflow_id",
+                            "state",
+                            "attempts",
+                            "test_mode",
+                            "last_error",
+                            "failed_action",
+                            "attempt_history",
+                            "next_attempt_at",
+                            "steps",
+                            "created_at",
+                            "retry_of",
+                            "acknowledged_at",
+                            "workflow_version",
+                            "product_id",
+                            "event_key",
+                            "source_event_key",
+                            "condition_kind",
+                            "actions",
+                            "finished_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "daily_attempt_limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            "max_per_tick": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "daily_attempt_limit",
+                            "max_per_tick"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "receipt",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "workflow_command"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_workflow",
+        "title": "Validate a canonical workflow command without running it",
+        "description": "Admin read-only. Validate the real workflow command and trigger/action/condition compatibility policy used by store_manage_workflow. Does not activate, queue, execute, send, or change any workflow.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "validate_theme",
         "title": "Validate a typed visual-page document",
         "description": "Admin read-only. Validate the actual visual document schema including node topology, depth, unique IDs, safe media and links, accessibility fields and optional canonical publication readiness. Does not execute a theme or publish a page.",

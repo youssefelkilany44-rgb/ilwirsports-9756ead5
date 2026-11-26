@@ -21,7 +21,8 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     const productWriter = readFileSync(resolve(__dirname, "../lib/product-article.functions.ts"), "utf8");
     expect(src).toContain("needsSourceRewrite");
     expect(src).toContain("m.manual_lock !== true");
-    expect(src).toContain("m.auto !== false");
+    expect(src).toContain("m.auto === true");
+    expect(src).toContain('m.article_agent === "product"');
     expect(src).toContain("repairExistingProductArticle(target.id, existingDraftId");
     expect(productWriter).toContain('"article_agent_revisions"');
     expect(productWriter).toContain('revision_reason: "autonomous_source_rewrite"');

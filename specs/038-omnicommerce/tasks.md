@@ -125,3 +125,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 
 ### R55 marketing/wishlist source recovery (acceptance remains open)
 - [ ] T074: Complete native rehearsal and recovery for pending 20261124224300/20261124224700, independently review exact queue/consent/receipt/claim/settlement and channel fences, prove approved sandbox provider and actor acceptance without production send. Reconcile all remaining historical capability authorities and broader open requirements. See r55-release-continuation.md.
+
+- [ ] T075: Native rollback/recovery and event/workflow runtime acceptance for the four pending R55 event/workflow migrations, independently review real producer/consumer and exact final SDK handlers, and verify authenticated owner and hosted execution with activation gates. See R55 ledger. No production migration or execution acceptance yet.

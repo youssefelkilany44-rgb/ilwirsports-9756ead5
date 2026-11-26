@@ -33,7 +33,7 @@ import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
+type Result = { workflows?: unknown; productEvents?: unknown; checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -177,6 +177,11 @@ export async function runAutopilotTick(
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
   const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null, weekly: null, memory: { stored: 0, unavailable: 0 } };
+  // Local durable workflow processing is separately activated, never run during dry-run.
+  const { runGrowthWorkflowTick } = await import("@/lib/omni-workflow-runtime.server");
+  const workflow = await runGrowthWorkflowTick(db, env, policy.dryRun);
+  out.productEvents = workflow.events;
+  out.workflows = workflow.workflows;
   // Run the weekly summary even if the article source queue is empty. It
   // only targets confirmed admins, never players, and uses weekly DB receipts
   // plus a stable email-provider idempotency key to prevent duplicate mail.

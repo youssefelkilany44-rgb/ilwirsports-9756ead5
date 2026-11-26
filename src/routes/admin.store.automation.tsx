@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bot, RefreshCw } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { OmniWorkflowPanel } from "@/components/admin/OmniWorkflowPanel";
 import { getAutomationJobs } from "@/lib/store-admin.functions";
 import type { AutomationJob, AutomationJobState } from "@/lib/automation-jobs";
 
@@ -139,6 +140,7 @@ function AutomationPage() {
           </p>
         </StoreAdminSurfaceState>
       </div>
+      <OmniWorkflowPanel />
     </div>
   );
 }

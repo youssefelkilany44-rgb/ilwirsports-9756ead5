@@ -44,6 +44,9 @@ import storeGetPageTool from "./tools/store-get-page";
 import storeGetVisualPageReceiptTool from "./tools/store-get-visual-page-receipt";
 import storeVisualPageMutateTool from "./tools/store-visual-page-mutate";
 import storeListSectionTypesTool from "./tools/store-list-section-types";
+import storeListWorkflowRunsTool from "./tools/store-list-workflow-runs";
+import storeManageWorkflowTool from "./tools/store-manage-workflow";
+import validateWorkflowTool from "./tools/validate-workflow";
 import validateThemeTool from "./tools/validate-theme";
 import validateComponentSchemaTool from "./tools/validate-component-schema";
 import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
@@ -329,6 +332,9 @@ export default defineMcp({
     storeGetVisualPageReceiptTool,
     storeVisualPageMutateTool,
     storeListSectionTypesTool,
+    storeListWorkflowRunsTool,
+    storeManageWorkflowTool,
+    validateWorkflowTool,
     validateThemeTool,
     validateComponentSchemaTool,
     validateThemeCodeblocksTool,
