@@ -1,0 +1,125 @@
+# Spec 038 - R53 continuation (source checkpoint; RELEASE HOLD)
+
+Starts from the verified 42220878d800e9a53cf0f155bce73a74d91d9687 checkpoint. This supplement extends r53-release-scope.md, preserves the canonical task numbering, and does not mark unfinished work accepted. Implementation pin: 9b2299c0d3b832e7e762d63394eae5fd77e03065. Main remains 6b9d4e53d747dba744f0d5a94372b4ee487c28ea.
+
+## Source and contract changes
+
+- 8fd51a62bb296474a0e6397b9824fa79a9d73430: inventory levels, low-stock paging and order operational timeline; exact bounded counts and authorization.
+- 42a4abc515bf53794b3774be3f2a1668e5f57202: Store Brain captured merchandise, confirmed refunds and net by currency using the existing V1 atomic authority; not bank payout, profit or unverified retention.
+- bb6a8c08b76117849086faf882711a7bd625b9ac: membership receipt-backed currency grouping; V2 authority absent in production so read fails closed; no invented MRR/net.
+- b27ac8ea5e5b2f045ad0058352a193924d797807: scoped audit log and executing build/source evidence, redacted existing error tool; no duplicate recent-error alias.
+- 9b2299c0d3b832e7e762d63394eae5fd77e03065: integration list/status/validation against existing feed and payment runtime authorities; mapped channel price/availability comparisons and local Google input previews; explicit zero separate-tax policy on authoritative guest quote, suppressing preview-only alert side effects. No provider mutation or legal tax determination.
+
+SDK locked 0.20.0. Actual SDK manifest 186 registrations, 186 unique, 20 output schemas. Manifest SHA256 5af05091bc04977545df01a5b20f6cb162dc2e9770e13c449e7ad644d06dfee5. No manually inflated manifest.
+
+## PR and history disposition
+
+All eight current remote pins verified unchanged; already ancestors of this candidate. No duplicate merge:
+- #201 14e622e78094281d9862f9c82c50440f541d2edc (ancestor)
+- #202 0ea5159768cd17e016228e1435f4cc048b49f7c5 (ancestor)
+- #203 962f785c2613e861e4d48522b0aa881dd73465de (ancestor)
+- #204 77b6add76a1d395a6a6522b9a8127965da0a027b (ancestor)
+- #205 5dedba2050d06122a0ac1751035938adbe90775e (ancestor)
+- #206 ce6150dc2125318d79e6135f573efb8a7d0c99b1 (ancestor)
+- #207 344f78b79b3ff27fab091260591fef70bb262538 (ancestor)
+- #208 8316ede99986f8440e2ca2c950a5bb72c26b9628 (ancestor)
+
+Incremental source census uses saved R51 and R42 ledgers, not a new whole-repository intake. Scope since 2026-11-22 MYT: 488 local/tracking refs, 424 remote heads/PR refs; 202 recent ref observations. 338 registered worktrees: 317 same-head saved dirty state not rehashed, 11 unavailable paths, 9 clean, 1 dirty review required (candidate cache). Three recent stashes preserved; saved path rows 56/30/7. The saved dirty ledger contains 41468 rows, not 41468 independent changes. Prior b27 census found 17 unavailable objects and 84 ref observations needing review. Exact version triage reclassified at implementation pin:
+
+- Saved 4947 historical rows: {"UNPROVEN_DIFFERENT_VERSION":4031,"EXACT_CANDIDATE":117,"MAIN_VERSION_CHANGED_IN_CANDIDATE":113,"EXACT_MAIN_AND_CANDIDATE":686}.
+- Recent 30055 path rows: {"UNPROVEN_DIFFERENT_VERSION":28155,"EXACT_CANDIDATE":1869,"EXACT_MAIN_AND_CANDIDATE":30,"MAIN_VERSION_CHANGED_IN_CANDIDATE":1}.
+- SQL ledger 1896 path observations, not distinct deployable migrations. No historical SQL replay or unreviewed mutation.
+
+Unproven rows are not assumed unique, included, or equivalent. The local evidence directory is D:/app/ilwirsports2/_codex_work/.agentic/ilwir/omnicommerce/R53-continuation-census, including receipt-at-9b2299c0.json, historical-at-9b2299c0.jsonl, recent-ref-paths-at-9b2299c0.jsonl, refs-current.jsonl, saved stash/dirty/worktree receipts, sql-paths-current.jsonl and tool-name-dispositions-current.jsonl. Retain those alongside issue #186. No worktree/stash deletion or reset.
+
+## Merchant capability disposition
+
+Largest historical manifest 243 tools; union of names absent from baseline 175 was 74 across available archives, not a target count. Restore real authorized capabilities, not placeholders or duplicates. Current name disposition: {"CAPABILITY_REVIEW_OPEN":61,"REGISTERED_RECOVERED":11,"EXISTING_LIST_CAPABILITY_PARTIAL":1,"SUPERSEDED_BY_EXISTING_NAME":1}.
+
+Recovered registrations:
+- store_get_audit_log
+- store_get_brain_finance
+- store_get_integration_status
+- store_get_inventory_levels
+- store_get_order_timeline
+- store_get_release_status
+- store_list_integrations
+- store_list_low_stock
+- store_preview_tax
+- store_reconcile_channel_prices
+- store_validate_integration
+
+Existing names retained: store_get_recent_errors is superseded by admin_get_recent_store_errors with improved bounded redaction. store_get_feature_flags overlaps admin_feature_flags action=list; paging/behavioral parity still open. Existing publication/marketing/other overlaps are not presumed equivalent without evidence.
+
+Remaining named capabilities are OPEN; not declared out of scope or silently superseded. Each needs exact capability/authority/contract comparison, source recovery or documented existing replacement and tests. In particular inventory mutations, free rewards, media/page/workflow writes require their actual DB authorities, not stub handlers:
+- admin_get_free_product_reward
+- admin_resolve_free_product_reward_scope
+- admin_set_free_product_reward
+- diagnose_tool_error
+- fetch_full_docs
+- get_api_version
+- get_deprecations
+- get_mcp_health
+- get_my_permissions
+- get_tool_examples
+- get_tool_help
+- introspect_store_schema
+- learn_ilwir_api
+- list_store_capabilities
+- list_tools_by_domain
+- omni_discover_capabilities
+- omni_get_error_playbook
+- omni_get_workflow_guide
+- publish_product_with_confirmation
+- search_docs_chunks
+- store_add_order_note
+- store_adjust_inventory
+- store_get_article_skills
+- store_get_brain_insights
+- store_get_free_claim_summary
+- store_get_inventory_history
+- store_get_media_lineage
+- store_get_media_usage
+- store_get_page
+- store_get_product_media_slot_receipt
+- store_get_product_media_slots
+- store_get_visual_page_receipt
+- store_get_webhook_deliveries
+- store_get_wishlist_alert_health
+- store_list_email_campaigns
+- store_list_locations
+- store_list_pages
+- store_list_section_types
+- store_list_workflow_runs
+- store_manage_email_campaign
+- store_manage_stock_locations
+- store_manage_workflow
+- store_media_create_derivative
+- store_media_import_artwork
+- store_media_library_edit
+- store_media_library_get
+- store_media_library_jobs
+- store_media_library_list
+- store_media_reference_backfill
+- store_media_upload_create
+- store_media_upload_job
+- store_preview_social_share
+- store_product_media_slot
+- store_set_inventory
+- store_visual_page_mutate
+- validate_component_schema
+- validate_store_schema
+- validate_theme
+- validate_theme_codeblocks
+- validate_tool_payload
+- validate_workflow
+
+## Explicit deferral and release gates
+
+Retain the previously agreed competition-only Flex League, Team League and Tournament deferral from r53-release-scope.md and issue #186. Shared Store/membership payment rail, replay, actor binding and verified finance remain in scope. No competition-only implementation added.
+
+Staff Health lease 5c51d859-314d-4f8f-b6ea-9320056e9c18 remains RUNNING under Owner-delegated-staff-health-release. Owner authorization to archive/release/transfer has not been received. Available physical memory alone does not convey authority. No qualified alternative runner demonstrated. Full build, tsc, lint, independent/protected review and native PostgreSQL/HitPay sandbox remain open. GitHub Actions/status receipts empty, not pass.
+
+Pending history entries 20261124223400, 20261124223500, 20261124223700 remain absent; 20261124224000 has empty statement history, 20261124224600 has a statement. Member charge V2 table and RPC absent; Store sales V1 present. No SQL has been applied in this continuation. Git sync imports code; migration automation behavior for this project not proven. Direct connector SQL availability is not proof of atomic DDL/history or rollback behavior. Require isolated exact forward rehearsal and approved release order before merge/apply.
+
+Existing Lovable project 30f83fcd-12f5-4c50-9ee3-df47d5332543 only. No main merge, live mutation, deployment/publish, or Dot handoff until exact merged SHA, migration receipts and new served-revision evidence exist.
