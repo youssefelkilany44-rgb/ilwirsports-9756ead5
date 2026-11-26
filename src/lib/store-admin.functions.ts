@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 import {
   calculateStoreAnalyticsRevenue,
+  getStoreAnalyticsMoneyScopeError,
   getStoreAnalyticsRefundUnknownMessage,
   readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
@@ -944,7 +945,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         (from, to) => {
           let query = supabaseAdmin
             .from("orders")
-            .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
+            .select("id, status, total_cents, currency, created_at, payment_mode, guest_email, user_id", {
               count: "exact",
             })
             .or("payment_mode.is.null,payment_mode.neq.sandbox");
@@ -972,10 +973,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     throwIfStoreReadFailed(liveVersionsRes, "Store versions read failed");
 
     const allLiveOrders = (allLiveOrdersRes.data ?? []) as StoreAnalyticsOrder[];
-    const currentOrders = allLiveOrders.filter(
+    let currentOrders = allLiveOrders.filter(
       (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
     );
-    const prevOrders =
+    let prevOrders =
       prevSince && prevUntil
         ? allLiveOrders.filter(
             (order) =>
@@ -995,14 +996,14 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const readRefundPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await supabaseAdmin
         .from("refund_requests")
-        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
+        .select("id, order_id, status, amount_cents, provider_ref, idempotency_key", { count: "exact" })
         .in("order_id", batch)
         .order("id", { ascending: true })
         .range(from, to);
     const readPaymentPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await supabaseAdmin
         .from("payments")
-        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
+        .select("id, order_id, status, amount_cents, currency, created_at", { count: "exact" })
         .in("order_id", batch)
         .in("status", ["succeeded", "refunded"])
         .order("created_at", { ascending: false })
@@ -1015,6 +1016,14 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     throwIfStoreReadFailed(refundLedgerRes, "Store refund ledger read failed");
     throwIfStoreReadFailed(capturedPaymentsRes, "Store captured-payments read failed");
 
+    const moneyScopeError = getStoreAnalyticsMoneyScopeError(
+      [...currentOrders, ...prevOrders], refundLedgerRes.data ?? [], capturedPaymentsRes.data ?? [],
+    );
+    if (moneyScopeError) throw new Error(moneyScopeError);
+    const knownMode = (order: StoreAnalyticsOrder) => order.payment_mode === "live" || order.payment_mode === "free";
+    const excludedUnknownModeOrders = currentOrders.filter(order => !knownMode(order)).length;
+    currentOrders = currentOrders.filter(knownMode);
+    prevOrders = prevOrders.filter(knownMode);
     const revenue = calculateStoreAnalyticsRevenue(
       currentOrders,
       prevOrders,
@@ -1046,6 +1055,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       : 0;
 
     const live = {
+      currency: "MYR",
+      excluded_unknown_mode_orders: excludedUnknownModeOrders,
       orders: currentOrders.length,
       paid: currentRevenueOrders.length,
       revenue_cents: currentGmv,

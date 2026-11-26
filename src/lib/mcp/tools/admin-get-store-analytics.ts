@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import {
   calculateStoreAnalyticsRevenue,
+  getStoreAnalyticsMoneyScopeError,
   getStoreAnalyticsRefundUnknownMessage,
   readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
@@ -91,7 +92,7 @@ export default defineTool({
       (from, to) => {
         let query = sb
           .from("orders")
-          .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
+          .select("id, status, total_cents, currency, created_at, payment_mode, guest_email, user_id", {
             count: "exact",
           })
           .or("payment_mode.is.null,payment_mode.neq.sandbox");
@@ -115,10 +116,10 @@ export default defineTool({
     }
 
     const allOrders = allOrdersRead.data ?? [];
-    const currentOrders = allOrders.filter(
+    let currentOrders = allOrders.filter(
       (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
     );
-    const prevOrders =
+    let prevOrders =
       prevSince && prevUntil
         ? allOrders.filter(
             (order) =>
@@ -138,14 +139,14 @@ export default defineTool({
     const readRefundPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await sb
         .from("refund_requests")
-        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
+        .select("id, order_id, status, amount_cents, provider_ref, idempotency_key", { count: "exact" })
         .in("order_id", batch)
         .order("id", { ascending: true })
         .range(from, to);
     const readPaymentPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await sb
         .from("payments")
-        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
+        .select("id, order_id, status, amount_cents, currency, created_at", { count: "exact" })
         .in("order_id", batch)
         .in("status", ["succeeded", "refunded"])
         .order("created_at", { ascending: false })
@@ -168,6 +169,14 @@ export default defineTool({
       );
     }
 
+    const moneyScopeError = getStoreAnalyticsMoneyScopeError(
+      [...currentOrders, ...prevOrders], refundLedgerRes.data ?? [], capturedPaymentsRes.data ?? [],
+    );
+    if (moneyScopeError) return errorResult(moneyScopeError, "analytics_unverified_money_scope");
+    const knownMode = (order: StoreAnalyticsOrder) => order.payment_mode === "live" || order.payment_mode === "free";
+    const excludedUnknownModeOrders = currentOrders.filter(order => !knownMode(order)).length;
+    currentOrders = currentOrders.filter(knownMode);
+    prevOrders = prevOrders.filter(knownMode);
     const revenue = calculateStoreAnalyticsRevenue(
       currentOrders,
       prevOrders,
@@ -382,6 +391,8 @@ export default defineTool({
       {
         range: val.time_range,
         time_range: val.time_range,
+        currency: "MYR",
+        excluded_unknown_mode_orders: excludedUnknownModeOrders,
         revenue_cents: currentGmv,
         paid_orders: currentRevenueOrders.length,
         aov_cents: currentAov,

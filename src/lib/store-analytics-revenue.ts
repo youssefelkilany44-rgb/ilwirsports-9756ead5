@@ -4,6 +4,7 @@ export type StoreAnalyticsOrder = {
   total_cents: number | null;
   created_at: string;
   payment_mode?: string | null;
+  currency?: string | null;
   guest_email?: string | null;
   user_id?: string | null;
 };
@@ -14,9 +15,11 @@ export type StoreAnalyticsRefund = {
   amount_cents: number | null;
   status: string;
   provider_ref: string | null;
+  idempotency_key?: string | null;
 };
 
 export type StoreAnalyticsPayment = {
+  currency?: string | null;
   id: string;
   order_id: string;
   status: string;
@@ -90,13 +93,51 @@ const ORDER_ID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
 const MAX_CONCURRENT_BATCHES = 5;
 
-/** Shared production-mode predicate used by both Admin Analytics and MCP reports.
- * Legacy null mode is retained for the existing analytics compatibility policy;
- * the payment-capture reconciliation is a separate acceptance gate.
- */
+/** Only the immutable, exact transaction stamp establishes live mode. */
 export function isLiveOrder(order: StoreAnalyticsOrder): boolean {
-  const mode = String(order.payment_mode ?? "").toLowerCase();
-  return mode !== "free" && mode !== "sandbox";
+  return order.payment_mode === "live";
+}
+
+/** Scalar legacy Admin/MCP analytics display RM, not currency conversions.
+ * Do not silently sum unknown, foreign-currency or unclassified captured money.
+ * The existing atomic merchant report retains its separate per-currency contract.
+ */
+export function getStoreAnalyticsMoneyScopeError(
+  orders: StoreAnalyticsOrder[], refunds: StoreAnalyticsRefund[], payments: StoreAnalyticsPayment[],
+): string | null {
+  const byId = new Map(orders.filter(o => o.id).map(o => [o.id!, o]));
+  const financialIds = new Set<string>();
+  for (const p of payments) {
+    if (CAPTURED_PAYMENT_STATUSES.has(p.status)) financialIds.add(p.order_id);
+  }
+  for (const r of refunds) {
+    if (r.status !== "failed") financialIds.add(r.order_id);
+  }
+  for (const o of orders) {
+    if (o.payment_mode === "sandbox" || o.payment_mode === "free") continue;
+    const financial = QUALIFIED_STATUSES.has(o.status) || o.status === "refunded" ||
+      o.status === "refund_requested" || financialIds.has(o.id ?? "");
+    if (!financial) continue;
+    if (!isLiveOrder(o)) return "Financial analytics unavailable: order payment mode is unverified.";
+    if (o.currency !== "MYR") return "Financial analytics unavailable: the RM report requires an explicit MYR currency; use a currency-specific reconciliation.";
+  }
+  for (const p of payments) {
+    const o = byId.get(p.order_id);
+    if (o && isLiveOrder(o) && CAPTURED_PAYMENT_STATUSES.has(p.status) && p.currency !== o.currency) {
+      return "Financial analytics unavailable: captured payment currency does not match order currency.";
+    }
+  }
+  const ids = new Set<string>(), keys = new Set<string>();
+  for (const r of refunds) {
+    const o = byId.get(r.order_id);
+    if (!o || !isLiveOrder(o) || r.status !== CONFIRMED_REFUND_STATUS) continue;
+    const id = r.id, key = r.idempotency_key;
+    if (!id || !id.trim() || ids.has(id) || !key || !key.trim() || keys.has(key)) {
+      return "Financial analytics unavailable: confirmed refund receipt identity is missing or duplicated.";
+    }
+    ids.add(id); keys.add(key);
+  }
+  return null;
 }
 
 function isRevenueOrder(order: StoreAnalyticsOrder): boolean {
@@ -475,15 +516,21 @@ export function calculateStoreAnalyticsRevenue(
   const processingRefundOrderIds = new Set<string>();
   let invalidConfirmedRefundRows = 0;
   let unverifiedRefundRows = 0;
+  const seenRefundIds = new Set<string>();
+  const seenRefundKeys = new Set<string>();
 
   for (const refund of refundRows) {
     if (!ordersById.has(refund.order_id)) continue;
     const status = refund.status.trim().toLowerCase();
     if (status === CONFIRMED_REFUND_STATUS) {
-      if (!isValidCents(refund.amount_cents) || !refund.provider_ref?.trim()) {
+      if (!isValidCents(refund.amount_cents) || !refund.provider_ref?.trim() ||
+          (refund.id != null && seenRefundIds.has(refund.id)) ||
+          (refund.idempotency_key != null && seenRefundKeys.has(refund.idempotency_key))) {
         invalidConfirmedRefundRows++;
         continue;
       }
+      if (refund.id != null) seenRefundIds.add(refund.id);
+      if (refund.idempotency_key != null) seenRefundKeys.add(refund.idempotency_key);
       hasConfirmedRefundByOrder.add(refund.order_id);
       refundCentsByOrder.set(
         refund.order_id,
@@ -634,5 +681,5 @@ export function getStoreAnalyticsRefundUnknownMessage(
     return null;
   }
 
-  return `Refund analytics are unknown: ${result.ordersWithoutReconciledRefund} order(s) have a refunded payment/order state without a matching captured amount and confirmed refund total, ${result.refundOrdersWithoutCapture} order(s) have confirmed refund rows without a captured payment, ${result.multipleCapturedPayments} order(s) have multiple succeeded/refunded payment rows, ${result.paidCaptureAmountMismatches} active paid order(s) have a missing, invalid, or mismatched captured amount versus order total, ${result.refundsExceedGrossBasis} active order(s) have confirmed refunds above the GMV basis, ${result.invalidConfirmedRefundRows} confirmed refund row(s) lack a provider reference or valid amount, and ${result.unverifiedRefundRows} refund row(s) have an unverified or unsupported status. Reconcile these records before reporting GMV; order status and order totals are not used to infer refunded amounts.`;
+  return `Refund analytics are unknown: ${result.ordersWithoutReconciledRefund} order(s) have a refunded payment/order state without a matching captured amount and confirmed refund total, ${result.refundOrdersWithoutCapture} order(s) have confirmed refund rows without a captured payment, ${result.multipleCapturedPayments} order(s) have multiple succeeded/refunded payment rows, ${result.paidCaptureAmountMismatches} active paid order(s) have a missing, invalid, or mismatched captured amount versus order total, ${result.refundsExceedGrossBasis} active order(s) have confirmed refunds above the GMV basis, ${result.invalidConfirmedRefundRows} confirmed refund row(s) lack a unique receipt, provider reference or valid amount, and ${result.unverifiedRefundRows} refund row(s) have an unverified or unsupported status. Reconcile these records before reporting GMV; order status and order totals are not used to infer refunded amounts.`;
 }

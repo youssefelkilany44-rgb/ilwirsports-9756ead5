@@ -137,8 +137,7 @@ export function reconcileStoreMerchandiseSnapshot(raw: unknown): ReconciledMoney
     }
     if (seenOrders.has(row.id)) return fail("report_incomplete", "Duplicate order in financial snapshot.");
     seenOrders.add(row.id);
-    const mode = typeof row.payment_mode === "string"
-      ? row.payment_mode.trim().toLowerCase() : "";
+    const mode = row.payment_mode;
     if (mode === "sandbox" || mode === "free") continue;
     if (!Number.isSafeInteger(row.entitlement_count) || row.entitlement_count < 0) {
       return fail("report_classification_unavailable", "Entitlement classification could not be verified.");

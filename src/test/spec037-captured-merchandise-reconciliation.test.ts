@@ -68,11 +68,14 @@ describe("Spec037 Agent1 captured/discount/shipping/refund authority", () => {
   });
   it("never treats legacy NULL/unknown or sandbox/free as live captured money", () => {
     const r = recon(
-      live({ id:"sandbox", payment_mode:"SANDBOX" }),
-      live({ id:"free", payment_mode:"FREE" }),
+      live({ id:"sandbox", payment_mode:"sandbox" }),
+      live({ id:"free", payment_mode:"free" }),
       live({ id:"legacy", payment_mode:null, payment_rows:[], payment_count:0 }),
       live({ id:"future", payment_mode:"unclassified", payment_rows:[], payment_count:0 }),
     );
+    for (const payment_mode of ["SANDBOX", "FREE", "LIVE", " live "]) {
+      bad(recon(live({ payment_mode })), "report_capture_unverified");
+    }
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.rows).toHaveLength(0);

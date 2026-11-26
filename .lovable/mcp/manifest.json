@@ -662,7 +662,7 @@
       {
         "name": "ilwir_generate_product_page_draft",
         "title": "ILWIR: generate product page draft",
-        "description": "Admin-only. Draft hero/benefits/story/FAQ/SEO from real product data. Draft only — never saved.",
+        "description": "Admin-only. Draft product-kind-aware hero, benefits, story, pillars, purchase journey, FAQ, SEO and media instructions from real product data. Use the 1600x2000 4:5 image master and authored facts only. Draft only — never saved.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -768,7 +768,7 @@
       {
         "name": "ilwir_generate_product_media_plan",
         "title": "ILWIR: generate product media plan",
-        "description": "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Draft only; it never edits images or publishes products.",
+        "description": "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Uses 1600x2000 4:5, whole product contained, truthful posters, readable text, no upscaling. Draft only; it never edits images or publishes products.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1105,7 +1105,7 @@
       {
         "name": "store_create_product_draft",
         "title": "Create a product draft (inactive)",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. Select the correct product kind and fulfillment capabilities. After creation, use store_update_product_draft for factual benefits, pillars and FAQ; use save_product_draft.page_sections then publish_product_page for ordered content. Media: 1600x2000 (4:5), WebP/AVIF, whole product visible, no clipped text, specific alt text. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1268,7 +1268,7 @@
       {
         "name": "store_update_product_draft",
         "title": "Update a product draft (visibility untouched)",
-        "description": "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. Never invent values the admin did not provide.",
+        "description": "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. For PDP content use description (short paragraphs and verified facts), metadata.benefits (SKU-specific strings), pillars (iman, leadership, workrate, ikhlas, respect), use save_product_draft.page_sections then publish_product_page for ordered custom sections, and faq. Read existing metadata and preserve unrelated keys. Do not copy apparel claims to downloads, external items or XP. Use 1600x2000 4:5 master, WebP/AVIF, short edge >=1200 px, <=1.5 MB, specific alt text. Never invent values the admin did not provide.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1550,6 +1550,18 @@
                     {
                       "type": "string",
                       "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "thumb_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048
                     },
                     {
                       "type": "null"
@@ -2977,7 +2989,7 @@
       {
         "name": "draft_edit_store_section",
         "title": "Draft: edit store homepage section",
-        "description": "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run.",
+        "description": "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run. To feature a published product use kind=hero_banner and payload.featured_product_id with the real active product UUID; preserve other payload fields. The public storefront resolves the current product image, title, price and link. Apply through the existing audited publication workflow.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -5944,7 +5956,7 @@
       {
         "name": "store_manage_product_media",
         "title": "Store: add, remove, reorder or label product photos",
-        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
+        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position), recommended sizes and storefront fitting rules; use make_primary or reorder to select the card/featured artwork. Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -7481,6 +7493,377 @@
         }
       },
       {
+        "name": "store_get_payment_settings",
+        "title": "Read effective payment configuration",
+        "description": "Admin only. Effective environment, credential presence/source, enabled global/domain rails and recent signed webhook diagnostics. No keys, salts, bank details or raw webhook data. Credentials present is not provider acceptance.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "sandbox",
+                    "live"
+                  ]
+                },
+                "mode_source": {
+                  "type": "string",
+                  "enum": [
+                    "settings",
+                    "env"
+                  ]
+                },
+                "sandbox": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "vault",
+                            "env"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "live": {
+                  "$ref": "#/properties/result/properties/sandbox"
+                },
+                "enabled": {
+                  "type": "object",
+                  "properties": {
+                    "hitpay": {
+                      "type": "boolean"
+                    },
+                    "whatsapp": {
+                      "type": "boolean"
+                    },
+                    "duitnow": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ],
+                  "additionalProperties": false
+                },
+                "ready": {
+                  "$ref": "#/properties/result/properties/enabled"
+                },
+                "domain_rules": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/properties/result/properties/enabled"
+                  }
+                },
+                "effective_domain_rails": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/properties/result/properties/enabled"
+                  }
+                },
+                "webhook": {
+                  "type": "object",
+                  "properties": {
+                    "diagnostics_available": {
+                      "type": "boolean"
+                    },
+                    "configured_url_matches": {
+                      "type": "boolean"
+                    },
+                    "recent_valid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "recent_invalid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "live_order_deliveries": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "scope": {
+                      "type": "string",
+                      "const": "recent_100_local_deliveries_not_provider_proof"
+                    }
+                  },
+                  "required": [
+                    "diagnostics_available",
+                    "configured_url_matches",
+                    "recent_valid",
+                    "recent_invalid",
+                    "live_order_deliveries",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                },
+                "live_probe": {
+                  "type": "string",
+                  "enum": [
+                    "not_run",
+                    "passed",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "revision",
+                "mode",
+                "mode_source",
+                "sandbox",
+                "live",
+                "enabled",
+                "ready",
+                "domain_rules",
+                "effective_domain_rails",
+                "webhook",
+                "live_probe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_payment_settings_history",
+        "title": "Read sanitized payment settings history",
+        "description": "Admin only. Recent configuration audit receipts, revision transitions and allowlisted change fields. No raw metadata or credentials. Bounded history.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "change": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "mode"
+                                  },
+                                  "target": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sandbox",
+                                      "live"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "target"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "rail"
+                                  },
+                                  "rail": {
+                                    "type": "string",
+                                    "enum": [
+                                      "hitpay",
+                                      "whatsapp",
+                                      "duitnow"
+                                    ]
+                                  },
+                                  "enabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "rail",
+                                  "enabled"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "domain"
+                                  },
+                                  "domain": {
+                                    "type": "string",
+                                    "enum": [
+                                      "store",
+                                      "memberships",
+                                      "boosts",
+                                      "flex_league",
+                                      "team_league"
+                                    ]
+                                  },
+                                  "rail": {
+                                    "type": "string",
+                                    "enum": [
+                                      "hitpay",
+                                      "whatsapp",
+                                      "duitnow"
+                                    ]
+                                  },
+                                  "enabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "domain",
+                                  "rail",
+                                  "enabled"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "restore_change": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/result/properties/items/items/properties/change/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "before_revision": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{32}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after_revision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/result/properties/items/items/properties/before_revision/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "at",
+                      "action",
+                      "change",
+                      "restore_change",
+                      "before_revision",
+                      "after_revision"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "items",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_manage_payment_configuration",
         "title": "Preview and confirm payment configuration",
         "description": "Admin only. Preview mode/global rail/domain rail changes. Return exact revision, readiness blockers, and actor-bound confirmation token. Explicit owner authorization is required before confirmation. Live requires exact GO LIVE REAL MONEY phrase plus Vault, live probe and recent live-order webhook evidence. No secret input, no charge, no raw credential output. Confirm with identical change, revision and token.",
@@ -8160,7 +8543,7 @@
       {
         "name": "store_list_orders",
         "title": "Store: list orders",
-        "description": "Staff only (admin/super_admin/store_manager). Lists recent store orders, newest first: id, date, status, total, item count, fulfilment/tracking and payment provider + status. Filter by order status, payment status, a since date, or q (order-id prefix or guest email). Emails/phones are masked and addresses are reduced to city + postcode. Real rows only.",
+        "description": "Staff only (admin/super_admin/store_manager). Shared Admin legacy domain and exact persisted free-claim/review classification; additional read-only MCP family facets include membership, Flex League and Team League. paid_product means positive product order value, not capture. Default store_product retains legacy product domain including reconciliation rows. Filter recorded live/sandbox/free/unknown modes; noncanonical mode is unknown. Stable bounded full read with signed continuation, unchanged filters, rechecked dataset and current authorization. Incomplete reads are errors, never zero. Contact masked; quantity_count and line_count separate; latest recorded payment is not verified capture.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -8185,6 +8568,40 @@
                 "abandoned"
               ]
             },
+            "category": {
+              "type": "string",
+              "enum": [
+                "all",
+                "store_product",
+                "competition",
+                "mixed",
+                "unclassified",
+                "free_claim",
+                "review",
+                "paid_product",
+                "flex_league",
+                "team_league",
+                "membership"
+              ],
+              "default": "store_product"
+            },
+            "payment_mode": {
+              "type": "string",
+              "enum": [
+                "all",
+                "live",
+                "sandbox",
+                "free",
+                "unknown"
+              ],
+              "default": "all"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 0
+            },
             "payment_status": {
               "type": "string",
               "enum": [
@@ -8196,8 +8613,7 @@
               ]
             },
             "since": {
-              "type": "string",
-              "format": "date-time"
+              "type": "string"
             },
             "q": {
               "type": "string",
@@ -8209,12 +8625,319 @@
               "minimum": 1,
               "maximum": 50,
               "default": 20
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 1024
             }
           },
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "orders": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "offset": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "status_counts": {
+                  "type": "object",
+                  "properties": {
+                    "all": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "pending": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "pending_review": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "paid": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "packed": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "shipped": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "delivered": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "cancelled": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "refunded": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "refund_requested": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "failed": {
+                      "$ref": "#/properties/orders/properties/count"
+                    },
+                    "abandoned": {
+                      "$ref": "#/properties/orders/properties/count"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "search_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "orders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "pending_review",
+                          "paid",
+                          "packed",
+                          "shipped",
+                          "delivered",
+                          "cancelled",
+                          "refunded",
+                          "refund_requested",
+                          "failed",
+                          "abandoned"
+                        ]
+                      },
+                      "total_cents": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "item_count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Legacy summed quantity; equals quantity_count."
+                      },
+                      "line_count": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "quantity_count": {
+                        "$ref": "#/properties/orders/properties/count"
+                      },
+                      "order_family": {
+                        "type": "string",
+                        "enum": [
+                          "product_order",
+                          "free_claim",
+                          "flex_league",
+                          "team_league",
+                          "competition",
+                          "membership",
+                          "mixed",
+                          "review"
+                        ]
+                      },
+                      "classification_reason": {
+                        "type": "string"
+                      },
+                      "customer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "email": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "phone": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "member": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "email",
+                          "phone",
+                          "member"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "ship_to": {
+                        "type": "object",
+                        "properties": {
+                          "city": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "postcode": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "country": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          }
+                        },
+                        "required": [
+                          "city",
+                          "postcode",
+                          "country"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fulfilment": {
+                        "type": "object",
+                        "properties": {
+                          "carrier": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "tracking_number": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          },
+                          "tracking_url": {
+                            "$ref": "#/properties/orders/properties/search_note"
+                          }
+                        },
+                        "required": [
+                          "carrier",
+                          "tracking_number",
+                          "tracking_url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "payment": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider": {
+                                "type": "string",
+                                "enum": [
+                                  "stripe",
+                                  "hitpay",
+                                  "manual",
+                                  "duitnow",
+                                  "whatsapp"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "succeeded",
+                                  "failed",
+                                  "refunded",
+                                  "pending_review"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "provider",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "payment_mode": {
+                        "$ref": "#/properties/orders/properties/search_note"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "status",
+                      "total_cents",
+                      "currency",
+                      "item_count",
+                      "line_count",
+                      "quantity_count",
+                      "order_family",
+                      "classification_reason",
+                      "customer",
+                      "ship_to",
+                      "fulfilment",
+                      "payment",
+                      "payment_mode"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "scanned_orders": {
+                  "$ref": "#/properties/orders/properties/count"
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "$ref": "#/properties/orders/properties/search_note"
+                },
+                "payment_basis": {
+                  "type": "string",
+                  "const": "latest_recorded_payment_not_verified_capture"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "count",
+                "total",
+                "offset",
+                "limit",
+                "status_counts",
+                "scope",
+                "search_note",
+                "orders",
+                "scanned_orders",
+                "has_more",
+                "next_before",
+                "payment_basis",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "orders"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "store_get_order",
@@ -11781,377 +12504,6 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
-      },
-      {
-        "name": "store_get_payment_settings",
-        "title": "Read effective payment configuration",
-        "description": "Admin only. Effective environment, credential presence/source, enabled global/domain rails and recent signed webhook diagnostics. No keys, salts, bank details or raw webhook data. Credentials present is not provider acceptance.",
-        "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "$schema": "http://json-schema.org/draft-07/schema#",
-          "type": "object",
-          "properties": {}
-        },
-        "outputSchema": {
-          "type": "object",
-          "properties": {
-            "result": {
-              "type": "object",
-              "properties": {
-                "revision": {
-                  "type": "string",
-                  "pattern": "^[a-f0-9]{32}$"
-                },
-                "mode": {
-                  "type": "string",
-                  "enum": [
-                    "sandbox",
-                    "live"
-                  ]
-                },
-                "mode_source": {
-                  "type": "string",
-                  "enum": [
-                    "settings",
-                    "env"
-                  ]
-                },
-                "sandbox": {
-                  "type": "object",
-                  "properties": {
-                    "configured": {
-                      "type": "boolean"
-                    },
-                    "source": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "vault",
-                            "env"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "configured",
-                    "source"
-                  ],
-                  "additionalProperties": false
-                },
-                "live": {
-                  "$ref": "#/properties/result/properties/sandbox"
-                },
-                "enabled": {
-                  "type": "object",
-                  "properties": {
-                    "hitpay": {
-                      "type": "boolean"
-                    },
-                    "whatsapp": {
-                      "type": "boolean"
-                    },
-                    "duitnow": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "hitpay",
-                    "whatsapp",
-                    "duitnow"
-                  ],
-                  "additionalProperties": false
-                },
-                "ready": {
-                  "$ref": "#/properties/result/properties/enabled"
-                },
-                "domain_rules": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/properties/result/properties/enabled"
-                  }
-                },
-                "effective_domain_rails": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/properties/result/properties/enabled"
-                  }
-                },
-                "webhook": {
-                  "type": "object",
-                  "properties": {
-                    "diagnostics_available": {
-                      "type": "boolean"
-                    },
-                    "configured_url_matches": {
-                      "type": "boolean"
-                    },
-                    "recent_valid": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "recent_invalid": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "live_order_deliveries": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "scope": {
-                      "type": "string",
-                      "const": "recent_100_local_deliveries_not_provider_proof"
-                    }
-                  },
-                  "required": [
-                    "diagnostics_available",
-                    "configured_url_matches",
-                    "recent_valid",
-                    "recent_invalid",
-                    "live_order_deliveries",
-                    "scope"
-                  ],
-                  "additionalProperties": false
-                },
-                "live_probe": {
-                  "type": "string",
-                  "enum": [
-                    "not_run",
-                    "passed",
-                    "failed"
-                  ]
-                }
-              },
-              "required": [
-                "revision",
-                "mode",
-                "mode_source",
-                "sandbox",
-                "live",
-                "enabled",
-                "ready",
-                "domain_rules",
-                "effective_domain_rails",
-                "webhook",
-                "live_probe"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "result"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        }
-      },
-      {
-        "name": "store_get_payment_settings_history",
-        "title": "Read sanitized payment settings history",
-        "description": "Admin only. Recent configuration audit receipts, revision transitions and allowlisted change fields. No raw metadata or credentials. Bounded history.",
-        "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "limit": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 30
-            }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "outputSchema": {
-          "type": "object",
-          "properties": {
-            "result": {
-              "type": "object",
-              "properties": {
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "at": {
-                        "type": "string"
-                      },
-                      "action": {
-                        "type": "string"
-                      },
-                      "change": {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "mode"
-                                  },
-                                  "target": {
-                                    "type": "string",
-                                    "enum": [
-                                      "sandbox",
-                                      "live"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "target"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "rail"
-                                  },
-                                  "rail": {
-                                    "type": "string",
-                                    "enum": [
-                                      "hitpay",
-                                      "whatsapp",
-                                      "duitnow"
-                                    ]
-                                  },
-                                  "enabled": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "rail",
-                                  "enabled"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "domain"
-                                  },
-                                  "domain": {
-                                    "type": "string",
-                                    "enum": [
-                                      "store",
-                                      "memberships",
-                                      "boosts",
-                                      "flex_league",
-                                      "team_league"
-                                    ]
-                                  },
-                                  "rail": {
-                                    "type": "string",
-                                    "enum": [
-                                      "hitpay",
-                                      "whatsapp",
-                                      "duitnow"
-                                    ]
-                                  },
-                                  "enabled": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "domain",
-                                  "rail",
-                                  "enabled"
-                                ],
-                                "additionalProperties": false
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "restore_change": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/properties/result/properties/items/items/properties/change/anyOf/0"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "before_revision": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{32}$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "after_revision": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/properties/result/properties/items/items/properties/before_revision/anyOf/0"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "at",
-                      "action",
-                      "change",
-                      "restore_change",
-                      "before_revision",
-                      "after_revision"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "truncated": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "items",
-                "truncated"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "result"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        }
       }
     ]
   }

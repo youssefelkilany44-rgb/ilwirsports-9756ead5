@@ -9,6 +9,9 @@ import type { OrderFamily } from "@/lib/store/order-family";
  */
 export const MERCHANT_ORDER_CATEGORIES = ["all", "store_product", "competition", "mixed", "unclassified", "free_claim", "review"] as const;
 export type MerchantOrderCategory = (typeof MERCHANT_ORDER_CATEGORIES)[number];
+// Additional read-only MCP facets. Keep the legacy Admin saved-view/API enum intact.
+export const MCP_MERCHANT_ORDER_CATEGORIES = [...MERCHANT_ORDER_CATEGORIES, "paid_product", "flex_league", "team_league", "membership"] as const;
+export type MerchantOrderReadCategory = (typeof MCP_MERCHANT_ORDER_CATEGORIES)[number];
 export function isMerchantOrderFamilyCategory(category: MerchantOrderCategory): category is "free_claim" | "review" {
   return category === "free_claim" || category === "review";
 }
@@ -19,6 +22,7 @@ export interface MerchantOrderRow {
   business_domain?: string | null;
   order_family?: OrderFamily | null;
   payment_mode?: string | null;
+  total_cents?: number | null;
   status?: string | null;
   commerce_quote?: unknown;
   order_items?: { id?: string; variant_id?: string | null; product_kind?: string | null }[] | null;
@@ -57,17 +61,18 @@ export const EMPTY_MERCHANT_ORDER_FILTERS: MerchantOrderFilters = {
 
 export function applyMerchantOrderFilters<T extends MerchantOrderRow>(
   rows: readonly T[],
-  filters: MerchantOrderFilters,
+  filters: Omit<MerchantOrderFilters, "category"> & { category: MerchantOrderReadCategory },
 ): T[] {
   return rows.filter((row) => {
     const domain = row.business_domain ?? "unclassified";
-    const mode =
-      String(row.payment_mode ?? "")
-        .trim()
-        .toLowerCase() || "unknown";
+    // Only exact recorded canonical modes are known; never infer live money.
+    const mode = row.payment_mode === "live" || row.payment_mode === "sandbox" || row.payment_mode === "free" ? row.payment_mode : "unknown";
     const status = String(row.status ?? "");
     if (filters.category !== "all") {
-      if (isMerchantOrderFamilyCategory(filters.category)) {
+      if (filters.category === "paid_product") {
+        // Positive product order value, NOT verified capture.
+        if (row.order_family !== "product_order" || !Number.isSafeInteger(row.total_cents) || (row.total_cents ?? 0) <= 0) return false;
+      } else if (filters.category === "membership" || filters.category === "flex_league" || filters.category === "team_league" || isMerchantOrderFamilyCategory(filters.category)) {
         if (row.order_family !== filters.category) return false;
       } else if (domain !== filters.category) return false;
     }

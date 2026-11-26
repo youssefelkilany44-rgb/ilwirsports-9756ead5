@@ -19,6 +19,7 @@ import { MERCHANT_ORDER_CATEGORIES, isMerchantOrderFamilyCategory } from "@/lib/
 import { attachVerifiedOrderItemKinds, type VariantClient } from "@/lib/store/merchant-order-line-kinds.server";
 import {
   selectPersistedMerchantOrderPage,
+  normalizeMerchantOrderEntitlements,
   type MerchantOrderCandidate,
 } from "@/lib/store/merchant-order-page";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
@@ -106,7 +107,11 @@ async function statusCounts(): Promise<Record<string, number>> {
 }
 
 async function attachStaffDetail(rows: MerchantHydratedRow[]) {
-  for (const order of rows) Object.assign(order, classifyOrderBusinessDomain(order));
+  for (const order of rows) {
+    const entitlements = normalizeMerchantOrderEntitlements(order.order_entitlements);
+    if (entitlements !== undefined) order.order_entitlements = entitlements;
+    Object.assign(order, classifyOrderBusinessDomain(order));
+  }
   // Both filtered and unfiltered A16 order reads must verify real product kinds
   // before the UI offers physical parcel actions. No title/status inference.
   await attachVerifiedOrderItemKinds(rows, supabaseAdmin as unknown as VariantClient);
@@ -195,8 +200,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     const scan = await fetchAllRows<MerchantOrderCandidate>(
       () => {
         let query = supabaseAdmin.from("orders").select(PROJECTION);
-        if (data.paymentMode === "unknown") query = query.is("payment_mode", null);
-        else if (data.paymentMode !== "all") query = query.eq("payment_mode", data.paymentMode);
+        if (data.paymentMode !== "unknown" && data.paymentMode !== "all") query = query.eq("payment_mode", data.paymentMode);
         if (data.fromDate) query = query.gte("created_at", startMYT(data.fromDate));
         if (data.throughDate) query = query.lt("created_at", afterMYT(data.throughDate));
         return query.order("created_at", { ascending: false }).order("id", { ascending: false });

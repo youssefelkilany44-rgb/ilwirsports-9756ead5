@@ -8,9 +8,11 @@ import { classifyOrderFamily, classifyPersistedOrderFamily } from "@/lib/store/o
 import {
   applyMerchantOrderFilters,
   type MerchantOrderFilters,
+  type MerchantOrderReadCategory,
 } from "@/lib/store/merchant-order-views";
 import { filterOrders } from "@/lib/order-search";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
+import { compareOrderReadPosition, isOrderReadTimestamp } from "./order-read-timestamp";
 
 export type MerchantOrderCandidate = {
   id: string;
@@ -25,21 +27,46 @@ export type MerchantOrderCandidate = {
   shipping_city?: string | null;
   order_items?: { id: string; order_id?: string; variant_id?: string | null; quantity?: number; unit_price_cents?: number }[] | null;
   commerce_quote?: unknown;
-  order_entitlements?: { id: string; kind?: string | null }[] | null;
+  payments?: { id: string; provider: string; status: string; created_at: string }[] | null;
+  order_entitlements?: { id: string; kind?: string | null }[] | { id: string; kind?: string | null } | null;
 };
 
-export type MerchantOrderSelection = MerchantOrderFilters & {
+export type MerchantOrderSelection = Omit<MerchantOrderFilters, "category"> & {
+  category: MerchantOrderReadCategory;
+  paymentStatus?: string;
   status?: string;
   search?: string;
   offset: number;
   limit: number;
 };
 
+export function latestOrderPayment<T extends { id: string; created_at: string }>(
+  rows: readonly T[] | null | undefined,
+): T | null {
+  const payments = [...(rows ?? [])];
+  if (
+    payments.some(
+      (row) => !isOrderReadTimestamp(row.created_at) || typeof row.id !== "string" || !row.id,
+    )
+  ) {
+    throw new Error("Payment chronology could not be verified.");
+  }
+  return payments.sort((a, b) => compareOrderReadPosition(b, a))[0] ?? null;
+}
+
+// PostgREST represents a to-one FK as an object or null. Missing/malformed evidence is not absence.
+export function normalizeMerchantOrderEntitlements<T extends { id: string }>(value: T[] | T | null | undefined): T[] | undefined {
+  if (Array.isArray(value)) return value;
+  if (value === null) return [];
+  if (value && typeof value === "object" && typeof value.id === "string" && value.id.trim()) return [value];
+  return undefined;
+}
+
 function selectPage<T extends MerchantOrderCandidate>(
   allCandidates: readonly T[],
   selection: MerchantOrderSelection,
   complete: boolean,
-  classifyFamily: (row: T) => ReturnType<typeof classifyOrderFamily>,
+  classifyFamily: (row: MerchantOrderCandidate) => ReturnType<typeof classifyOrderFamily>,
 ): { ids: string[]; total: number; status_counts: Record<string, number> } {
   // A truncated scan cannot produce a database-wide total or genuine page.
   if (!complete)
@@ -48,15 +75,14 @@ function selectPage<T extends MerchantOrderCandidate>(
     );
   const byFacet = applyMerchantOrderFilters(
     filterOrders(
-      allCandidates.map((row) => ({
-        ...row,
-        ...classifyOrderBusinessDomain(row),
-        ...classifyFamily(row),
-      })),
+      allCandidates.map((row) => {
+        const normalized = { ...row, order_entitlements: normalizeMerchantOrderEntitlements(row.order_entitlements) };
+        return { ...normalized, ...classifyOrderBusinessDomain(normalized), ...classifyFamily(normalized) };
+      }),
       selection.search ?? "",
     ),
     { category: selection.category, paymentMode: selection.paymentMode, action: selection.action },
-  );
+  ).filter(row => !selection.paymentStatus || latestOrderPayment(row.payments)?.status === selection.paymentStatus);
   // Keep the same status-tab contract as the unfiltered exact-count path, including zeros.
   const status_counts: Record<string, number> = Object.fromEntries([
     ["all", byFacet.length],
@@ -69,9 +95,7 @@ function selectPage<T extends MerchantOrderCandidate>(
     ? byFacet.filter((row) => row.status === selection.status)
     : byFacet;
   // Equal timestamps require a unique, repeatable id tiebreaker.
-  const ordered = [...matching].sort(
-    (a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
-  );
+  const ordered = [...matching].sort((a, b) => compareOrderReadPosition(b, a));
   return {
     ids: ordered.slice(selection.offset, selection.offset + selection.limit).map((row) => row.id),
     total: matching.length,
