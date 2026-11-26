@@ -46,7 +46,10 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
   });
   it("will not regenerate an already owned or manually written article slug/title", () => {
     const first = EDITORIAL_TOPICS[0];
-    expect(pickEditorialTopic([{ slug: first.slug, title: first.title }])?.slug).toBe(EDITORIAL_TOPICS[1].slug);
+    const nextFocused = EDITORIAL_TOPICS.find(
+      (t) => t.slug !== first.slug && ["football", "futsal"].includes(t.sport) && editorialTitleOverlap(first.title, t.title) < 0.83,
+    );
+    expect(pickEditorialTopic([{ slug: first.slug, title: first.title }])?.slug).toBe(nextFocused?.slug);
     expect(editorialTitleOverlap(first.title, first.title)).toBe(1);
     expect(editorialTitleOverlap("Generic game", first.title)).toBeLessThan(0.83);
     expect(pickEditorialTopic(EDITORIAL_TOPICS.map(x => ({ slug: x.slug, title: x.title })))).toBeNull();

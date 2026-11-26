@@ -20,7 +20,7 @@ import { readEditorialPublicSessionEvidence } from "@/lib/article-editorial-snap
 import { editorialSnapshotMarkdown } from "@/lib/article-editorial-snapshot";
 import { editorialAuthorityPrompt, reviewedEditorialAuthorities } from "@/lib/article-editorial-authority";
 import {
-  editorialGuideGate, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
+  editorialGuideGate, normalizeEditorialSeoMetadata, pickEditorialTopic, type EditorialTopic, type GeneratedGuide,
 } from "@/lib/article-editorial-autopilot-policy";
 
 type Db = typeof supabaseAdmin;
@@ -66,6 +66,7 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Other links, if used, must be to the exact verified ILWIR URLs above or an EXACT fresh FIFA/UEFA citation in the separately reviewed registry. Do not invent citations, redirect links, unsupported rule facts or unverified local sport/city pages.",
       "Include no names of individual players, no private events and no fabricated testimonials, credentials or quotations.",
       "Respond STRICT JSON with fields: excerpt (max 280 chars), seo_title (max 65), meta_description (max 165), body_md (Markdown), faq (array of 4–6 {q,a} objects).",
+      "Target 180-230 characters for excerpt, 45-60 for seo_title and 135-155 for meta_description. End metadata at a whole word; verify lengths. Never invent details to fill a limit.",
       "Return exactly ONE valid JSON object: escape every interior quotation mark, backslash and newline INSIDE all JSON string values (including body_md). Do not put literal line breaks inside JSON strings, use trailing commas, code fences or commentary around the JSON object.",
       "Produce the full Markdown article only inside the JSON body_md string; never shorten headings, the real worked example, practical checklist or FAQs just to satisfy a format.",
       "Do not return a slug, publication status, author, source list or database instructions.",
@@ -173,6 +174,9 @@ export async function runEditorialPublishingTick(
       await finish("failed", (code + ";" + diagnosis).slice(0, 400));
       return result;
     }
+    // Formatting-only repair follows strict provider parsing and precedes all editorial/CMS gates.
+    const normalizedSeo = normalizeEditorialSeoMetadata(candidate, generated);
+    generated = normalizedSeo.guide;
     const problems = editorialGuideGate(candidate, generated);
     // An accepted source pack is informational; neither a fabricated source nor
     // a claim that some other human author has reviewed the text.
@@ -182,6 +186,7 @@ export async function runEditorialPublishingTick(
     const citedAuthorities = auditedAuthorities.filter(a => generated.body_md.includes("](" + a.url + ")"));
     const proof = {
       auto: true, article_agent: "hub", generated_with_ai: true,
+      seo_metadata_normalized_fields: normalizedSeo.normalizedFields,
       manual_lock: false, intent_key: candidate.slug,
       sources: [...candidate.links, ...citedAuthorities.map(a => a.url)],
       approved_reference_ids: auditedAuthorities.map(a => a.id),
