@@ -9527,6 +9527,610 @@
         }
       },
       {
+        "name": "store_get_inventory_levels",
+        "title": "Read physical variant inventory levels",
+        "description": "Staff only. Real current on-hand, held and available inventory for physical variants; optional product scope and stable UUID cursor. Invalid stock is reported as reconciliation required, not silently clamped. Global inventory only, not location allocations. Follow next_cursor until complete.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "cursor": {
+              "$ref": "#/properties/product_id"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "on_hand": {
+                        "type": "integer"
+                      },
+                      "reserved": {
+                        "type": "integer"
+                      },
+                      "available": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finite": {
+                        "type": "boolean"
+                      },
+                      "catalog_live": {
+                        "type": "boolean"
+                      },
+                      "reconciliation_required": {
+                        "type": "boolean"
+                      },
+                      "preorder": {
+                        "type": "boolean"
+                      },
+                      "policy_supported": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "product_id",
+                      "title",
+                      "sku",
+                      "size",
+                      "color",
+                      "on_hand",
+                      "reserved",
+                      "available",
+                      "finite",
+                      "catalog_live",
+                      "reconciliation_required",
+                      "preorder",
+                      "policy_supported"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "scanned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "global_variant_inventory"
+                },
+                "threshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "items",
+                "next_cursor",
+                "complete",
+                "scanned",
+                "scope",
+                "threshold"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_list_low_stock",
+        "title": "List low available stock for physical variants",
+        "description": "Staff only. Lists live finite-inventory SKUs with available units below the threshold (default 10), including invalid counts requiring reconciliation. Excludes digital, drafts and preorder/unlimited inventory. Cursor advances over scanned variants; an empty page with next_cursor is not the end. Read only; does not send stock alerts.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "cursor": {
+              "$ref": "#/properties/product_id"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "threshold": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 10
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "on_hand": {
+                        "type": "integer"
+                      },
+                      "reserved": {
+                        "type": "integer"
+                      },
+                      "available": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finite": {
+                        "type": "boolean"
+                      },
+                      "catalog_live": {
+                        "type": "boolean"
+                      },
+                      "reconciliation_required": {
+                        "type": "boolean"
+                      },
+                      "preorder": {
+                        "type": "boolean"
+                      },
+                      "policy_supported": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "product_id",
+                      "title",
+                      "sku",
+                      "size",
+                      "color",
+                      "on_hand",
+                      "reserved",
+                      "available",
+                      "finite",
+                      "catalog_live",
+                      "reconciliation_required",
+                      "preorder",
+                      "policy_supported"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "scanned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "global_variant_inventory"
+                },
+                "threshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "items",
+                "next_cursor",
+                "complete",
+                "scanned",
+                "scope",
+                "threshold"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_order_timeline",
+        "title": "Read order operational timeline and independent states",
+        "description": "Staff only. Recorded order environment, payment attempts, refund request and settlement state, order status transitions, entitlement/note/delivery job creation. No raw customer contact, receipt paths or bank data. Bounded current records, not a complete event stream; tracking is not proof of delivery.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "order_state": {
+                  "type": "string"
+                },
+                "payment_mode": {
+                  "type": "string",
+                  "enum": [
+                    "sandbox",
+                    "live",
+                    "free",
+                    "unknown"
+                  ]
+                },
+                "payment_states": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "provider": {
+                        "type": "string"
+                      },
+                      "amount_cents": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "manual_evidence_present": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "state",
+                      "provider",
+                      "amount_cents",
+                      "currency",
+                      "manual_evidence_present"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "refund_states": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "amount_cents": {
+                        "type": "integer"
+                      },
+                      "settled_at": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "restock_requested": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "state",
+                      "amount_cents",
+                      "settled_at",
+                      "restock_requested"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "fulfillment": {
+                  "type": "object",
+                  "properties": {
+                    "recorded_order_state": {
+                      "type": "string"
+                    },
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tracking_present": {
+                      "type": "boolean"
+                    },
+                    "provider_delivery_verified": {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "recorded_order_state",
+                    "carrier",
+                    "tracking_present",
+                    "provider_delivery_verified"
+                  ],
+                  "additionalProperties": false
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "order",
+                          "payment",
+                          "refund",
+                          "fulfillment",
+                          "entitlement",
+                          "note",
+                          "delivery_job"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "at": {
+                        "$ref": "#/properties/result/properties/refund_states/items/properties/settled_at/anyOf/0"
+                      },
+                      "state": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "amount_cents": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "currency": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 32
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "id",
+                      "at",
+                      "state",
+                      "amount_cents",
+                      "currency"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "current_records_and_recorded_order_transitions_not_full_event_history"
+                }
+              },
+              "required": [
+                "order_id",
+                "order_state",
+                "payment_mode",
+                "payment_states",
+                "refund_states",
+                "fulfillment",
+                "events",
+                "truncated",
+                "scope"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_order",
         "title": "Store: order detail with fail-closed merchandise/entitlement actions",
         "description": "Staff only. Full bounded detail of one order (masked contact data) with domain classification before advertising parcel stages. Competition entitlements and mixed baskets may NOT be packed/shipped/delivered as ordinary merchandise; unknown classification also suppresses parcel recommendations. The existing guarded store_update_order_status authority independently validates every write. Never treat sandbox paid orders as verified live captured revenue.",
