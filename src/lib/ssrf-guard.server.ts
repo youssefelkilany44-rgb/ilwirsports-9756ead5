@@ -21,14 +21,19 @@
 // Local IP-family detection. Avoids importing `node:net`, which the client
 // build resolves to __vite-browser-external and fails on.
 const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+function canonicalIPv6(value: string): string | null {
+  if (!value.includes(":") || value.includes("%")) return null;
+  try {
+    const host = new URL("http://[" + value + "]/").hostname;
+    return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1).toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
 function isIP(value: string): 0 | 4 | 6 {
   if (IPV4_RE.test(value)) return 4;
-  // Loose IPv6 check: hex groups / "::" compression, optional zone id.
-  const v6 = value.replace(/%.*$/, "");
-  if (/^[0-9a-fA-F:]+$/.test(v6) && v6.includes(":")) return 6;
-  return 0;
+  return canonicalIPv6(value) === null ? 0 : 6;
 }
-
 
 export class SsrfBlockedError extends Error {
   constructor(msg: string) {
@@ -69,17 +74,16 @@ function isBlockedIPv4(ip: string): boolean {
 }
 
 function isBlockedIPv6(ip: string): boolean {
-  const lower = ip.toLowerCase();
-  if (lower === "::" || lower === "::1") return true;
-  // IPv4-mapped: ::ffff:a.b.c.d → reuse v4 check
-  const v4mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (v4mapped) return isBlockedIPv4(v4mapped[1]);
-  // fc00::/7 (unique local), fe80::/10 (link-local), fec0::/10 (site-local, deprecated)
-  if (/^f[cd][0-9a-f]{2}:/.test(lower)) return true;
-  if (/^fe[89ab][0-9a-f]:/.test(lower)) return true;
-  // GCP metadata via IPv6: fd00:ec2::254
-  if (lower.startsWith("fd00:ec2")) return true;
-  return false;
+  const canonical = canonicalIPv6(ip);
+  if (canonical === null) return true;
+  // Permit ordinary globally routed IPv6 unicast only. Mapped IPv4,
+  // loopback, ULA, site-local, multicast and translation prefixes fail closed.
+  const [first, second = "0"] = canonical.split(":");
+  const high = Number.parseInt(first, 16);
+  if (!Number.isInteger(high) || high < 0x2000 || high > 0x3fff) return true;
+  // Refuse transition mechanisms and documentation/special-use networks.
+  const next = second ? Number.parseInt(second, 16) : 0;
+  return high === 0x2002 || (high === 0x2001 && (next <= 0x1ff || next === 0xdb8)) || (high === 0x3fff && next <= 0x0fff);
 }
 
 function isBlockedIp(ip: string): boolean {
@@ -104,6 +108,7 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   if (!ALLOWED_PROTOCOLS.has(u.protocol)) {
     throw new SsrfBlockedError(`Blocked URL scheme: ${u.protocol}`);
   }
+  if (u.username || u.password) throw new SsrfBlockedError("Credentials in source URLs are not allowed");
   const host = u.hostname.replace(/^\[|\]$/g, "");
   if (!host) throw new SsrfBlockedError("Missing hostname");
 
@@ -117,7 +122,7 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   }
 
   // Disallow obviously local names
-  const lower = host.toLowerCase();
+  const lower = host.toLowerCase().replace(/\.+$/, "");
   if (
     lower === "localhost" ||
     lower.endsWith(".localhost") ||
@@ -176,7 +181,9 @@ export async function resolveHostViaDoh(
           if (body.Status !== 0 && body.Status !== 3) throw new Error(`doh_status_${body.Status}`);
           const want = type === "A" ? 1 : 28;
           for (const a of body.Answer ?? []) {
-            if (a.type === want && isIP(a.data) === family) out.push({ address: a.data, family });
+            if (a.type !== want) continue;
+            if (typeof a.data !== "string" || isIP(a.data) !== family) throw new Error("Malformed DNS address answer");
+            out.push({ address: a.data, family });
           }
         } finally {
           clearTimeout(timer);

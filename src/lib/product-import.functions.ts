@@ -15,6 +15,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { fetchBoundedImport, validateImportSourceUrls, ImportSafetyError, type ImportFetchPolicy } from "@/lib/import-fetch-safety";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // SSRF guard lives under src/server/ so its `node:*` imports are stripped
@@ -62,7 +63,6 @@ async function assertStoreStaff(userId: string) {
 }
 
 const FETCH_TIMEOUT_MS = 8000;
-const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
 type MarketplaceProvider =
   | "aliexpress"
@@ -126,46 +126,8 @@ function isInputItselfPrivate(urlStr: string): boolean {
   }
 }
 
-export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  const supplied = new Headers(init?.headers);
-  // Firecrawl and approved service adapters may carry bearer credentials.
-  // Never follow an authenticated redirect to a different origin: even a
-  // public address may be attacker-controlled and receive the API key.
-  const hasCredentials = ["authorization", "cookie", "proxy-authorization", "x-api-key"].some(
-    (key) => supplied.has(key),
-  );
-  try {
-    let current = url;
-    for (let hop = 0; hop <= 4; hop += 1) {
-      await assertSafeUrl(current);
-      const response = await fetch(current, {
-        ...init,
-        signal: ctrl.signal,
-        headers: {
-          "User-Agent": UA,
-          Accept: "text/html,application/xhtml+xml",
-          ...Object.fromEntries(supplied.entries()),
-        },
-        redirect: "manual",
-      });
-      if (response.status < 300 || response.status >= 400) return response;
-      const location = response.headers.get("location");
-      if (!location) return response;
-      if (hop === 4) throw new Error("Too many redirects");
-      const next = new URL(location, current);
-      if (hasCredentials && next.origin !== new URL(current).origin) {
-        throw new Error(
-          "Authenticated cross-origin redirect blocked; credentials were not forwarded.",
-        );
-      }
-      current = next.toString();
-    }
-    throw new Error("Too many redirects");
-  } finally {
-    clearTimeout(t);
-  }
+export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS, policy?: ImportFetchPolicy) {
+  return fetchBoundedImport(url, init, ms, assertSafeUrl, globalThis.fetch, policy);
 }
 
 // ---- Source-aware extraction -------------------------------------------
@@ -199,7 +161,7 @@ function previewFromCanonical(
 ): ProductImportPreview {
   const title = canonical.title ? cleanImportedProductTitle(canonical.title).slice(0, 160) : null;
   return {
-    degraded: canonical.confidence < 0.6,
+    degraded: canonical.confidence < 0.6 || canonical.extractor === "shopify_ajax",
     message: null,
     title,
     description: canonical.description,
@@ -251,6 +213,16 @@ export async function extractProductImportPreview(
     return failedPreview(url, attempts, "That link is private or local, so it can't be imported.");
   }
 
+  // Validate the user-supplied origin before the URL can be sent to a public
+  // reader, a configured extraction actor, or any other provider.
+  try {
+    await validateImportSourceUrls(url, target, assertSafeUrl);
+  } catch (error) {
+    attempts.push({ stage: "detect", status: "failed", detail: isSsrfBlockedError(error)
+      ? "Source address failed the safety check." : "Source address could not be verified." });
+    return { ...failedPreview(url, attempts, "The source address could not be safely verified. No extraction was attempted."), recovery: ["upload_images", "enter_manually"] };
+  }
+
   const { adaptersForUrl } = await import("@/lib/product-source-adapters.server");
   let ordered = adaptersForUrl(target);
   // Firecrawl incurs external provider usage. Only add it for a deliberate
@@ -269,7 +241,9 @@ export async function extractProductImportPreview(
     if (!adapter.canHandle(target)) {
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
@@ -284,7 +258,9 @@ export async function extractProductImportPreview(
       canonical.confidence = scoreConfidence(canonical);
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
@@ -305,7 +281,9 @@ export async function extractProductImportPreview(
       const preview = previewFromCanonical(canonical, attempts, url);
       if (preview.degraded) {
         preview.message =
-          "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
+          canonical.extractor === "shopify_ajax"
+            ? "Shopify Ajax product facts recovered. Presentment currency and prices, stock quantities, media rights and any omitted variants require review."
+            : "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
         preview.recovery = [
           "retry_browser_import",
           "retry_firecrawl_import",
@@ -315,10 +293,12 @@ export async function extractProductImportPreview(
       }
       return preview;
     } catch (e: any) {
-      const isPrivate = e instanceof SsrfBlockedError;
+      const isPrivate = e instanceof SsrfBlockedError || e instanceof ImportSafetyError;
       attempts.push({
         stage:
-          adapter.extractor === "firecrawl_product"
+          adapter.extractor === "shopify_ajax"
+            ? "shopify_ajax"
+            : adapter.extractor === "firecrawl_product"
             ? "firecrawl_product"
             : adapter.extractor === "apify_actor"
               ? "apify_actor"
@@ -329,11 +309,14 @@ export async function extractProductImportPreview(
         // Spec 017 D-016: say what the guard actually refused (DNS failure,
         // private address, bad scheme) instead of always "private address".
         detail: isPrivate
-          ? `Blocked for safety: ${String(e?.message ?? "unsafe address").slice(0, 200)}`
+          ? "Blocked for safety: source address or redirect could not be verified."
           : e?.name === "AbortError"
             ? "The source timed out."
             : String(e?.message ?? "Extraction failed.").slice(0, 240),
       });
+      if (isPrivate) {
+        return { ...failedPreview(url, attempts, "Source safety verification failed. No further extraction was attempted."), recovery: ["upload_images", "enter_manually"] };
+      }
     }
   }
 
