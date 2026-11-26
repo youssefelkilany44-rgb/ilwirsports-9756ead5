@@ -34,7 +34,7 @@ Unproven rows are not assumed unique, included, or equivalent. The local evidenc
 
 ## Merchant capability disposition
 
-Largest historical manifest 243 tools; union of names absent from baseline 175 was 74 across available archives, not a target count. Restore real authorized capabilities, not placeholders or duplicates. Current name disposition: {"CAPABILITY_REVIEW_OPEN":41,"SUPERSEDED_BY_EXISTING_NAME":5,"REGISTERED_RECOVERED":28}.
+Largest historical manifest 243 tools; union of names absent from baseline 175 was 74 across available archives, not a target count. Restore real authorized capabilities, not placeholders or duplicates. Current name disposition: {"CAPABILITY_REVIEW_OPEN":28,"SUPERSEDED_BY_EXISTING_NAME":5,"REGISTERED_RECOVERED":41}.
 
 Recovered registrations:
 - store_get_audit_log
@@ -72,6 +72,22 @@ Historical thin wrappers inspected at 7e94c695: diagnose_tool_error delegates to
 
 Existing names retained: store_get_recent_errors is superseded by admin_get_recent_store_errors with improved bounded redaction. store_get_feature_flags is covered by admin_feature_flags action=list with explicit paging, exact-count guard and complete legacy default or explicit error; no legacy alias registration. Existing publication/marketing/other overlaps are not presumed equivalent without evidence.
 
+
+Recovered visual/media registrations at 998249e5 and 7b2031f69 (source only):
+- store_list_pages
+- store_get_page
+- store_get_visual_page_receipt
+- store_visual_page_mutate
+- store_list_section_types
+- validate_theme
+- validate_component_schema
+- validate_theme_codeblocks
+- store_media_library_list
+- store_media_library_jobs
+- store_get_media_lineage
+- store_get_media_usage
+- store_media_reference_backfill
+
 Remaining named capabilities are OPEN; not declared out of scope or silently superseded. Each needs exact capability/authority/contract comparison, source recovery or documented existing replacement and tests. In particular inventory mutations, free rewards, media/page/workflow writes require their actual DB authorities, not stub handlers:
 - admin_get_free_product_reward
 - admin_resolve_free_product_reward_scope
@@ -82,17 +98,11 @@ Remaining named capabilities are OPEN; not declared out of scope or silently sup
 - store_get_article_skills
 - store_get_free_claim_summary
 - store_get_inventory_history
-- store_get_media_lineage
-- store_get_media_usage
-- store_get_page
 - store_get_product_media_slot_receipt
 - store_get_product_media_slots
-- store_get_visual_page_receipt
 - store_get_wishlist_alert_health
 - store_list_email_campaigns
 - store_list_locations
-- store_list_pages
-- store_list_section_types
 - store_list_workflow_runs
 - store_manage_email_campaign
 - store_manage_stock_locations
@@ -101,18 +111,11 @@ Remaining named capabilities are OPEN; not declared out of scope or silently sup
 - store_media_import_artwork
 - store_media_library_edit
 - store_media_library_get
-- store_media_library_jobs
-- store_media_library_list
-- store_media_reference_backfill
 - store_media_upload_create
 - store_media_upload_job
 - store_preview_social_share
 - store_product_media_slot
 - store_set_inventory
-- store_visual_page_mutate
-- validate_component_schema
-- validate_theme
-- validate_theme_codeblocks
 - validate_workflow
 
 ## Explicit deferral and release gates
@@ -134,3 +137,13 @@ Existing Lovable project 30f83fcd-12f5-4c50-9ee3-df47d5332543 only. No main merg
 - Actual SDK manifest 203 registrations, 203 unique, 37 typed outputs; SHA256 f5bf1a710bf300610439ec27b72ac15917013c4d2269cae6af9d98034275fd1d. No manifest padding.
 - 41 historical capability names remain open; no historical-source or DB-authority completion claim. No repeated census.
 - Approval request: https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/issues/186#issuecomment-7199965693. Owner/authorized Agent05-root lease transfer or separate qualified runner, isolated staging DB and HitPay sandbox merchant/signed webhook evidence are still required. R34 M01-M28 and R45 exact preimages/ACL/history/recovery remain unexecuted. No live SQL, merge, publish or Dot handoff.
+
+
+## Continuation from 726139a6 (same draft PR #209)
+
+- 998249e5bd4b64d6e23cda4321b4a474dd9787c3: eight actual visual page/theme tools; public page and collection source routes. Initial focused run 43/43, eight suites.
+- 7b2031f692d605948c8661fdc5e9eb729cb11c51: five actual media receipt/list/lineage/usage/reference backfill tools, no upload/video/deletion claim. Also addresses developer independent-review P1/P2 (verified canonical OAuth resource or owner-attested exclusive client before each registered handler, no deferred buyer handoff), visual review feedback (explicit expired-token receipt recovery, verified private caller boundaries, saved/restored document read-back, strict slugs/links). Focused binding tests 39/39; combined media/visual/binding 48/48 in eight suites including PGlite SQL fixture tests. Prior independent reviews completed SOURCE NO-GO, corrected in source; final independent acceptance remains open until re-review.
+- Historical migration bodies restored byte-for-byte from 7e94c695, independently matched to production history: 20261124223000 bf2e11e8bed6226ffd53cfff9a6984c8; 20261124223100 9bf88c29436d70e785d2080454aab921; 20261124223750 003a9986f330083715f2326f260c0ec7; 20261124224600 e84960a577191a883ec2e0371a4f65db (MD5). Already applied, DO NOT REPLAY. Embedded test database evidence is not native PostgreSQL/HitPay rehearsal.
+- Source manifest: 216 unique registrations, 50 typed output contracts; SHA256 aed3b9b1bd892ca2bd10725d68ff2505207df4e50a9b3453d5403add94aeb2d1. 28 historical capability names still open; 13 recovered from the previous 41, no repeat census.
+- Owner decisions on PR #209: https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/209#issuecomment-7200492224 (formal Staff Health release/transfer or qualified alternate runner, isolated PostgreSQL and HitPay sandbox); https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/209#issuecomment-7200704821 (verify signed resource/audience or independently attest existing approved OAuth clients exclusive to the canonical resource and provision ILWIR_MCP_EXCLUSIVE_CLIENT_IDS through approved configuration; never paste tokens or guess IDs). Empty allowlist denies broad unbound tokens. Exact signed-in positive and foreign-resource negative release checks required.
+- Competition deferral unchanged. No live SQL, main merge, publish or Dot handoff.
