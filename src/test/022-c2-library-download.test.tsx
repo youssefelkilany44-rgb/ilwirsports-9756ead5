@@ -52,6 +52,7 @@ import { LocaleStoreProvider } from "@/lib/i18n";
 import { isSignedDownloadUrl, startSignedDownload } from "@/lib/store/library-download";
 
 const SIGNED = "https://proj.supabase.co/storage/v1/object/sign/digital/dua-card.pdf?token=abc";
+const TICKET = "https://library.fixture.test/api/store/ticket/11111111-2222-4333-8444-555555555555";
 const ITEM = {
   entitlementId: "11111111-2222-4333-8444-555555555555",
   product: { title: "[QA] Free Dua Card (PDF)" },
@@ -66,10 +67,11 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("location", new URL("https://library.fixture.test/library"));
   getLibraryDownloadUrlMock.mockReset();
   mockQuery = { data: { items: [ITEM] }, isLoading: false, isError: false, refetch: () => undefined };
 });
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
 describe("C2-03: the signed link is opened as a download, never in a frame or a new window", () => {
   it("the page renders its list with no iframe", () => {
@@ -79,7 +81,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   });
 
   it("a tap hands the signed link to the browser through a same-tab link, with no window.open", async () => {
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: SIGNED, expiresIn: 600 });
+    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: TICKET, expiresIn: 60 });
     const clicked: Array<{ href: string; target: string }> = [];
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
@@ -90,7 +92,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
     renderPage();
     fireEvent.click(screen.getByTestId("library-download"));
     await waitFor(() => expect(clicked).toHaveLength(1));
-    expect(clicked[0]).toEqual({ href: SIGNED, target: "_self" });
+    expect(clicked[0]).toEqual({ href: TICKET, target: "_self" });
     expect(openSpy).not.toHaveBeenCalled();
     clickSpy.mockRestore();
     openSpy.mockRestore();
@@ -107,13 +109,19 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
     clickSpy.mockRestore();
   });
 
+  it.each(["https://ilwirsports.app/api/store/ticket/11111111-2222-4333-8444-555555555555", SIGNED, TICKET + "?token=untrusted"])("rejects an unbound ticket %s", async (url) => {
+    getLibraryDownloadUrlMock.mockResolvedValue({ok:true,url,expiresIn:60});
+    const clickSpy=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>undefined);
+    renderPage();fireEvent.click(screen.getByTestId("library-download"));
+    expect(await screen.findByRole("alert")).toBeTruthy();expect(clickSpy).not.toHaveBeenCalled();clickSpy.mockRestore();
+  });
   it("a refused tap shows a human-readable message and a retry that asks the server again", async () => {
     getLibraryDownloadUrlMock.mockResolvedValue({ ok: false, reason: "revoked" });
     renderPage();
     fireEvent.click(screen.getByTestId("library-download"));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/try again/i);
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: SIGNED, expiresIn: 600 });
+    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: TICKET, expiresIn: 60 });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() => expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(2));

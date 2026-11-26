@@ -68,9 +68,11 @@ const SERVER_ORDER = {
   payment_status: "paid",
   currency: "MYR",
   total_cents: 15900, // RM 159.00 — the server's number
+  commerce_quote: { lines: [{ product_id: "product-server-1", variant_id: "variant-server-1", product_kind: "physical", delivery_method: "shipping" }] },
   order_items: [
     {
       id: "item-server-1",
+      variant_id: "variant-server-1",
       product_title: "Signal Jersey",
       unit_price_cents: 15900,
       quantity: 1,
@@ -85,7 +87,7 @@ vi.mock("@/lib/payment-debug.functions", () => ({
 // Phase C added the guest-download list (library.functions → auth middleware);
 // this suite only exercises the GA4 money path, so stub that module.
 vi.mock("@/lib/store/library.functions", () => ({
-  listGuestOrderDownloads: () => Promise.resolve({ items: [] }),
+  listGuestOrderDownloads: () => Promise.resolve({ status: "empty", items: [] }),
 }));
 vi.mock("@/lib/guest-checkout.functions", () => ({
   getOrderByToken: () => Promise.resolve({}),
@@ -171,6 +173,7 @@ describe("T-014-072 — money is the SERVER's number, not the client's", () => {
     expect(payload.value).toBe(159);
     expect(payload.currency).toBe("MYR");
     expect(payload.items[0].price).toBe(159);
+    expect(payload.items[0].item_id).toBe("product-server-1:variant-server-1");
     expect(payload.items[0].quantity).toBe(1);
     expect(payload.transaction_id).toBe("order-server-1");
   });
@@ -182,7 +185,7 @@ describe("T-014-072 — money is the SERVER's number, not the client's", () => {
     serverOrder = {
       ...SERVER_ORDER,
       total_cents: 4250,
-      order_items: [{ id: "i2", product_title: "Match Kit", unit_price_cents: 4250, quantity: 1 }],
+      order_items: [{ id: "i2", variant_id: "variant-server-1", product_title: "Match Kit", unit_price_cents: 4250, quantity: 1 }],
     };
 
     render(React.createElement(SuccessPage));
@@ -194,6 +197,10 @@ describe("T-014-072 — money is the SERVER's number, not the client's", () => {
     expect(payload.items[0].item_name).toBe("Match Kit");
   });
 
+  it("does not emit an attributed purchase when authoritative catalog mapping is missing", async () => {
+    serverOrder={...SERVER_ORDER,commerce_quote:null};render(React.createElement(SuccessPage));
+    await new Promise(r=>setTimeout(r,50));expect(purchaseCalls()).toHaveLength(0);
+  });
   it("no purchase is emitted for an unpaid order", async () => {
     serverOrder = { ...SERVER_ORDER, status: "pending", payment_status: "pending" };
     render(React.createElement(SuccessPage));

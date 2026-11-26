@@ -47,7 +47,7 @@ beforeEach(() => {
     fulfilment_lines: [download], order_items: [] };
   mocks.navigate.mockReset();
   mocks.receipt.mockReset().mockImplementation(async () => mocks.order);
-  mocks.downloads.mockReset().mockResolvedValue({ items: [{ entitlementId: "entitlement", title: "Fixture PDF", downloadsLeft: 2 }] });
+  mocks.downloads.mockReset().mockResolvedValue({ status:"available", items: [{ entitlementId: "11111111-2222-4333-8444-555555555556", title: "Fixture PDF", downloadsLeft: 2 }] });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
 afterEach(() => { cleanup(); client.clear(); });
@@ -57,16 +57,16 @@ async function mountLoaded() {
 }
 async function mount() {
   await mountLoaded();
-  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed"));
+  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toMatch(/Payment confirmed|No payment required/));
 }
 
 describe("mounted guest receipt account-linked delivery", () => {
   it("linked paid download says sign in for the library, routes there via login, and never lists guest files", async () => {
-    mocks.order.accountLinked = true; mocks.order.payment_mode = "live";
+    mocks.order.accountLinked = true; mocks.order.payment_mode = "live"; mocks.order.total_cents=1900;
     await mount();
     const text = screen.getByTestId("subtitle").textContent ?? "";
     expect(text).toMatch(/sign in.*library/i);
-    expect(text).not.toMatch(/files are listed on this receipt/i);
+    expect(text).not.toMatch(/download availability on this receipt/i);
     expect(mocks.downloads).not.toHaveBeenCalled();
     expect(screen.queryByTestId("guest-downloads")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /sign in.*library/i }));
@@ -75,17 +75,30 @@ describe("mounted guest receipt account-linked delivery", () => {
 
   it("unlinked free download lists inline files without claiming an account or routing to a library", async () => {
     await mount();
-    expect(screen.getByTestId("subtitle").textContent).toMatch(/files are listed on this receipt/i);
+    expect(screen.getByTestId("subtitle").textContent).toMatch(/download availability on this receipt/i);
+    expect(screen.getByTestId("subtitle").textContent).toContain("No payment required");
     expect(await screen.findByTestId("guest-downloads")).toBeTruthy();
     expect(mocks.downloads).toHaveBeenCalledWith({ data: {
       order_id: mocks.order.id, token: "11111111-2222-4333-8444-555555555555",
     } });
     expect(screen.getByRole("link", { name: "Download" }).getAttribute("href"))
-      .toBe("/api/store/download/entitlement?token=11111111-2222-4333-8444-555555555555");
+      .toBe("/api/store/download/11111111-2222-4333-8444-555555555556?token=11111111-2222-4333-8444-555555555555");
     expect(screen.queryByRole("button", { name: /sign in.*library/i })).toBeNull();
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
+  it("shows a retryable verification failure and recovers without claiming an empty allowance", async () => {
+    mocks.downloads.mockResolvedValueOnce({status:"unavailable",items:[],reason:"read_failed"});
+    await mount();expect(await screen.findByText(/could not verify your downloads/i)).toBeTruthy();
+    expect(screen.getByTestId("subtitle").textContent).not.toMatch(/download is ready/i);
+    expect(screen.queryByTestId("guest-downloads")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Try again"}));expect(await screen.findByTestId("guest-downloads")).toBeTruthy();
+  });
+  it.each(["linked","expired","empty"])("presents an authoritative %s state without any download link", async (status) => {
+    mocks.downloads.mockResolvedValue({status,items:[]});await mount();
+    const pattern=status==="linked"?/this order is linked/i:status==="expired"?/guest download link has expired/i:/no active downloads are listed/i;
+    expect(await screen.findByText(pattern)).toBeTruthy();expect(screen.queryByRole("link",{name:"Download"})).toBeNull();
+  });
   it("physical guest does not promise files or execute guest download reads", async () => {
     mocks.order.fulfilment_lines = [physical];
     await mount();
@@ -107,7 +120,7 @@ describe("mounted guest receipt account-linked delivery", () => {
   it.each(["paid", "packed", "shipped", "delivered"])(
     "keeps digital access available when a guest order is %s",
     async (status) => {
-      mocks.order.status = status;
+      mocks.order.status = status; mocks.order.total_cents=1900; mocks.order.payment_mode="live";
       await mount();
 
       expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed");

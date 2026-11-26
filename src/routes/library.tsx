@@ -20,6 +20,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { startSignedDownload } from "@/lib/store/library-download";
+import { verifiedLibraryTicket } from "@/lib/store/digital-journey-evidence";
 
 export const Route = createFileRoute("/library")({
   head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
@@ -53,7 +54,8 @@ export function LibraryPage() {
     try {
       const res = await downloadFn({ data: { entitlementId } });
       if (res.ok) {
-        if (!startSignedDownload(res.url)) {
+        const ticket = verifiedLibraryTicket(res, globalThis.location?.origin ?? "");
+        if (!ticket || !startSignedDownload(ticket)) {
           setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
         }
         // The one-use ticket consumes the allowance atomically on issue, not

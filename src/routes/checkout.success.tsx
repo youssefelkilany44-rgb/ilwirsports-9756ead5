@@ -10,6 +10,7 @@ import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
 import { listGuestOrderDownloads } from "@/lib/store/library.functions";
+import { requireGuestDownloadItems } from "@/lib/store/digital-journey-evidence";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
@@ -118,11 +119,13 @@ export function paidFulfilmentClause(
   lines: readonly QuoteLineLike[] | null | undefined,
   downloadsAt: "library" | "receipt",
 ): string {
-  if (mayMentionShipping(lines)) return "Your order is on its way.";
+  if (mayMentionShipping(lines)) return orderHasDownloadLine(lines)
+    ? "Your order is on its way. Check your current downloads " + (downloadsAt === "library" ? "in your library." : "on this receipt.")
+    : "Your order is on its way.";
   if (orderHasDownloadLine(lines)) {
     return downloadsAt === "library"
-      ? "Your download is ready in your library."
-      : "Your download is ready — the files are listed on this receipt.";
+      ? "Check your current download availability in your library."
+      : "Check your current download availability on this receipt.";
   }
   if (orderHasBoostLine(lines)) return "It's applied to your ILWIR account.";
   // event_access / none, or a line whose atom the resolver refused: confirm the
@@ -600,13 +603,29 @@ function SuccessPage() {
  */
 function GuestDownloads({ orderId, token }: { orderId: string; token: string }) {
   const listFn = useServerFn(listGuestOrderDownloads);
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["guest-downloads", orderId, token],
-    queryFn: () => listFn({ data: { order_id: orderId, token } }),
-    staleTime: 30_000,
+    queryFn: async () => {
+      const result = await listFn({ data: { order_id: orderId, token } });
+      if (!result || !["available", "empty", "linked", "expired", "unavailable"].includes(result.status)) throw new Error("guest_downloads_unavailable");
+      const items = requireGuestDownloadItems(result);
+      if ((result.status === "available") !== (items.length > 0)) throw new Error("guest_downloads_unavailable");
+      return { status: result.status, items };
+    },
+    staleTime: 0,
+    retry: false,
   });
-  const items = data?.items ?? [];
-  if (items.length === 0) return null;
+  if (isLoading || isFetching) return <p role="status" className="text-xs text-mist">Checking your downloads...</p>;
+  if (isError || !data || data.status === "unavailable") return (
+    <div role="alert" className="rounded-2xl border border-border p-4 text-sm text-pearl">
+      <p>We could not verify your downloads. No allowance has been assumed.</p>
+      <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-2 min-h-11 rounded-xl border border-border px-3">Try again</button>
+    </div>
+  );
+  if (data.status === "linked") return <p role="status" className="text-sm text-mist">This order is linked to an account. Sign in to access its downloads in your library.</p>;
+  if (data.status === "expired") return <p role="status" className="text-sm text-mist">This guest download link has expired. Contact support for help.</p>;
+  if (data.status === "empty") return <p role="status" className="text-sm text-mist">No active downloads are listed yet.</p>;
+  const items = data.items;
   return (
     <div
       data-testid="guest-downloads"

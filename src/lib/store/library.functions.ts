@@ -13,6 +13,8 @@
  * under RLS.)
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { isReceiptIdentifier } from "@/lib/store/digital-journey-evidence";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -141,6 +143,12 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
     // R201 atomic SQL transaction: owner check + download-limit consume +
     // private ticket insert + audit. No signed URL is created or leaked, and
     // a failed ticket insertion cannot accidentally consume a download.
+    // Validate the destination BEFORE consuming an allowance or creating a ticket.
+    const { libraryTicketOrigin } = await import("@/lib/store/library-ticket-origin.server");
+    let requestUrl: string | undefined;
+    try { requestUrl = getRequest()?.url; } catch { /* missing request context */ }
+    const origin = libraryTicketOrigin(process.env.PUBLIC_APP_ORIGIN, requestUrl);
+    if (!origin) return { ok: false, reason: "delivery_unavailable" };
     const ticketId = crypto.randomUUID();
     const { data: claimed, error } = await supabaseAdmin.rpc(
       "issue_store_download_ticket" as any,
@@ -155,11 +163,10 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
       }
       return { ok: false, reason: "not_found" };
     }
-    return {
-      ok: true,
-      url: "https://ilwirsports.app/api/store/ticket/" + ticketId,
-      expiresIn: 60,
-    };
+    if (typeof result.expires_in !== "number" || !Number.isSafeInteger(result.expires_in) || result.expires_in < 1 || result.expires_in > 60) {
+      return { ok: false, reason: "delivery_unavailable" };
+    }
+    return { ok: true, url: origin + "/api/store/ticket/" + ticketId, expiresIn: result.expires_in };
   });
 
 /**
@@ -178,6 +185,10 @@ export type GuestDownloadItem = {
   downloadsLeft: number;
 };
 
+export type GuestDownloadResult =
+  | { status: "available"; items: GuestDownloadItem[] }
+  | { status: "empty" | "linked" | "expired" | "unavailable"; items: []; reason?: "rate_limited" | "not_verified" | "read_failed" };
+
 export const listGuestOrderDownloads = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     const o = (d ?? {}) as { order_id?: unknown; token?: unknown };
@@ -186,45 +197,56 @@ export const listGuestOrderDownloads = createServerFn({ method: "POST" })
     if (!UUID_RE.test(orderId) || !UUID_RE.test(token)) throw new Error("not_found");
     return { orderId, token };
   })
-  .handler(async ({ data }): Promise<{ items: GuestDownloadItem[] }> => {
-    const { checkRateLimit } = await import("@/lib/rate-limit.server");
-    const rl = checkRateLimit(`guest-downloads:${data.orderId}`, { limit: 20, windowMs: 60_000 });
-    if (!rl.ok) return { items: [] };
-    const db = supabaseAdmin as any;
-    const { data: order } = await db
-      .from("orders")
-      .select("id, user_id, guest_token, guest_expires_at")
-      .eq("id", data.orderId)
-      .eq("guest_token", data.token)
-      .maybeSingle();
-    if (!order) return { items: [] };
-    const exp = order.guest_expires_at ? Date.parse(order.guest_expires_at) : null;
-    if (exp !== null && Number.isFinite(exp) && exp < Date.now()) return { items: [] };
-
-    const { data: ents } = await db
-      .from("product_entitlements")
-      .select("id, product_id, downloads_used, status, user_id")
-      .eq("order_id", data.orderId)
-      .eq("status", "active");
-    // A row already linked to an account downloads from "My library" instead
-    // (the API route only honours the guest token for unowned rows).
-    const rows = ((ents ?? []) as any[]).filter((r) => !r.user_id);
-    if (rows.length === 0) return { items: [] };
-    const ids = Array.from(new Set(rows.map((r) => r.product_id)));
-    const { data: products } = await db
-      .from("products")
-      .select("id, title, download_limit")
-      .in("id", ids);
-    const byId = new Map<string, any>(((products ?? []) as any[]).map((p) => [p.id, p]));
-    return {
-      items: rows.map((r) => {
-        const p = byId.get(r.product_id);
-        const limit = Number(p?.download_limit ?? 0);
-        return {
-          entitlementId: r.id,
-          title: p?.title ?? null,
-          downloadsLeft: Math.max(0, limit - Number(r.downloads_used ?? 0)),
-        };
-      }),
-    };
+  .handler(async ({ data }): Promise<GuestDownloadResult> => {
+    const unavailable = (reason: "rate_limited" | "not_verified" | "read_failed"): GuestDownloadResult => ({ status: "unavailable", items: [], reason });
+    try {
+      const { checkRateLimit } = await import("@/lib/rate-limit.server");
+      const rl = checkRateLimit("guest-downloads:" + data.orderId, { limit: 20, windowMs: 60_000 });
+      if (!rl.ok) return unavailable("rate_limited");
+      const db = supabaseAdmin as any;
+      const { data: order, error: orderError } = await db.from("orders")
+        .select("id, user_id, guest_token, guest_expires_at")
+        .eq("id", data.orderId).eq("guest_token", data.token).maybeSingle();
+      if (orderError) return unavailable("read_failed");
+      if (!order || order.id !== data.orderId || order.guest_token !== data.token) return unavailable("not_verified");
+      if (order.guest_expires_at !== null) {
+        const expires = typeof order.guest_expires_at === "string" ? Date.parse(order.guest_expires_at) : NaN;
+        if (!Number.isFinite(expires)) return unavailable("read_failed");
+        if (expires <= Date.now()) return { status: "expired", items: [] };
+      }
+      if (typeof order.user_id === "string" && order.user_id) return { status: "linked", items: [] };
+      if (order.user_id !== null) return unavailable("read_failed");
+      const { data: ents, error: entError } = await db.from("product_entitlements")
+        .select("id, product_id, downloads_used, status, user_id")
+        .eq("order_id", data.orderId).eq("status", "active");
+      if (entError || !Array.isArray(ents)) return unavailable("read_failed");
+      if (ents.some(row => !row || row.status !== "active" || (row.user_id !== null && (typeof row.user_id !== "string" || !row.user_id)))) return unavailable("read_failed");
+      // Do not leak partial guest entitlements during an account-link transition.
+      if (ents.some(row => row.user_id !== null)) return { status: "linked", items: [] };
+      if (!ents.length) return { status: "empty", items: [] };
+      const seen = new Set<string>();
+      for (const row of ents) {
+        if (!isReceiptIdentifier(row.id) || seen.has(row.id.toLowerCase()) || typeof row.product_id !== "string" || !row.product_id ||
+            typeof row.downloads_used !== "number" || !Number.isSafeInteger(row.downloads_used) || row.downloads_used < 0) return unavailable("read_failed");
+        seen.add(row.id.toLowerCase());
+      }
+      const ids = [...new Set(ents.map(row => row.product_id as string))];
+      const { data: products, error: productError } = await db.from("products").select("id, title, download_limit").in("id", ids);
+      if (productError || !Array.isArray(products)) return unavailable("read_failed");
+      const byId = new Map<string, {title: string | null; download_limit: number}>();
+      for (const product of products) {
+        if (!product || !ids.includes(product.id) || byId.has(product.id) ||
+            (product.title !== null && typeof product.title !== "string") || typeof product.download_limit !== "number" ||
+            !Number.isSafeInteger(product.download_limit) || product.download_limit < 0) return unavailable("read_failed");
+        byId.set(product.id,product);
+      }
+      const items: GuestDownloadItem[] = [];
+      for (const row of ents) {
+        const product = byId.get(row.product_id);
+        if (!product) return unavailable("read_failed");
+        items.push({ entitlementId: row.id, title: product.title, downloadsLeft: Math.max(0, product.download_limit - row.downloads_used) });
+      }
+      // The endpoint still reauthorizes ownership, expiry and current asset on every download.
+      return { status: "available", items };
+    } catch { return unavailable("read_failed"); }
   });
