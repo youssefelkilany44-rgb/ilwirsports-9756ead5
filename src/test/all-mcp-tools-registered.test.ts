@@ -6,11 +6,11 @@
  * Registering an _-prefixed helper would introduce a bug / security hole.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const TOOLS_DIR = "src/lib/mcp/tools";
 const INDEX_PATH = "src/lib/mcp/index.ts";
+const manifestNames: string[] = JSON.parse(readFileSync(".lovable/mcp/manifest.json","utf8")).mcp.tools.map((tool: {name:string})=>tool.name);
 
 const allEntries = readdirSync(TOOLS_DIR);
 const helperFiles = allEntries.filter((f) => f.startsWith("_") && f.endsWith(".ts"));
@@ -36,9 +36,8 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 10 internal helpers with _ prefix. `_confirm-token.ts` replaced the deleted
-    // `_store-publish-confirm.ts` in 9f1867e11 ("one confirm token"), so the count is 10, not 11.
-    expect(helperFiles.length).toBe(10);
+    // Known required helpers and the exhaustive isolation check below protect the boundary.
+    expect(helperFiles.length).toBeGreaterThanOrEqual(10);
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_admin-pulse.ts");
     expect(helperFiles).toContain("_confirm-token.ts");
@@ -47,11 +46,14 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147/T183 adds 6 review/article tools: 138.
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (150)", () => {
+  it("all tool files, registry identifiers and manifest entries agree without duplicates", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(150);
-    expect(netToolCount).toBe(150);
-    expect(registeredIdentifiers.length).toBe(150);
+    expect(toolFiles.length).toBeGreaterThanOrEqual(150);
+    expect(netToolCount).toBe(toolFiles.length);
+    expect(registeredIdentifiers.length).toBe(toolFiles.length);
+    expect(new Set(registeredIdentifiers).size).toBe(toolFiles.length);
+    expect(manifestNames.length).toBe(toolFiles.length);
+    expect(new Set(manifestNames).size).toBe(toolFiles.length);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

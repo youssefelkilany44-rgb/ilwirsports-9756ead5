@@ -58,8 +58,13 @@ describe("D9 MCP tool error contract", () => {
     vi.unstubAllGlobals();
   });
 
-  it("control: the registry is the real 150-tool list and mcp-js matches bun.lock", () => {
-    expect(tools.length).toBe(150);
+  it("control: the runtime registry exactly matches the manifest and mcp-js matches bun.lock", () => {
+    const manifest = JSON.parse(readFileSync(".lovable/mcp/manifest.json","utf8")) as {mcp:{tools:{name:string}[]}};
+    const names=tools.map(tool=>tool.name).sort();
+    const manifestNames=manifest.mcp.tools.map(tool=>tool.name).sort();
+    expect(names.length).toBeGreaterThanOrEqual(150);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(manifestNames);
     const pkg = JSON.parse(readFileSync("node_modules/@lovable.dev/mcp-js/package.json", "utf8")) as {
       version: string;
     };
