@@ -271,7 +271,9 @@ function GuestCheckoutPage() {
        result.commerce_quote?.quote_hash!==request.expected_quote_hash||
        result.total_cents!==result.commerce_quote.grand_total_cents||result.currency!==result.commerce_quote.currency||
        (result.payment_mode!=="sandbox"&&result.payment_mode!=="live"))throw new GuestOrderCreationUncertain();
-    return {...result,payment_mode:result.payment_mode};
+    const payment_mode: "sandbox" | "live" = result.payment_mode === "sandbox" ? "sandbox" : "live";
+    const verified: Omit<typeof result, "payment_mode"> & { payment_mode: "sandbox" | "live" } = {...result, payment_mode};
+    return verified;
   };
   const submit = useMutation({
     // The order is created before payment startup. Automatic mutation retries
