@@ -28877,7 +28877,7 @@
       {
         "name": "share_article",
         "title": "Share a published ILWIR article",
-        "description": "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link.",
+        "description": "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link. This tool prepares links and does not publish a post.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -28899,7 +28899,102 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "article_url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/"
+            },
+            "og_image": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/"
+            },
+            "og_card": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                }
+              },
+              "required": [
+                "title",
+                "description",
+                "image",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "links": {
+              "type": "object",
+              "properties": {
+                "whatsapp": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "x": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384,
+                  "format": "uri",
+                  "pattern": "^https:\\/\\/"
+                },
+                "instagram": {
+                  "type": "string",
+                  "const": "https://www.instagram.com/"
+                }
+              },
+              "required": [
+                "whatsapp",
+                "x",
+                "instagram"
+              ],
+              "additionalProperties": false
+            },
+            "instagram_share_note": {
+              "type": "string",
+              "const": "Copy the article URL and share it from Instagram; this tool does not publish or prefill an Instagram post."
+            }
+          },
+          "required": [
+            "article_url",
+            "og_image",
+            "og_card",
+            "links",
+            "instagram_share_note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_article_comments_moderate",
