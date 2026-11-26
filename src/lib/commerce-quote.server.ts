@@ -1,3 +1,5 @@
+import {readFreeRewardQuote} from "@/lib/store/free-reward-quote.server";
+import {readWelcomeEligibility} from "@/lib/store/welcome-eligibility.server";
 import { resolveStoreTaxPolicy } from "@/lib/store/tax-policy";
 import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
@@ -141,15 +143,7 @@ export async function resolveCommerceQuote(
     const membership = await resolveActiveMembershipTier(client, userId);
     if (!membership.ok) throw membershipUnavailable(membership.reason);
     tier = membership.tier;
-    const { count, error } = await client.from("orders").select("id", { count: "exact", head: true })
-      .eq("user_id", userId).in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"]);
-    requireRead(error, "welcome_eligibility");
-    if (count === null || count === undefined) throw new Error("QUOTE_ELIGIBILITY_UNAVAILABLE");
-    welcomeEligible = count === 0;
-    const { data: claim, error: claimError } = await client.from("commerce_welcome_claims")
-      .select("order_id").eq("user_id", userId).maybeSingle();
-    requireRead(claimError, "welcome_claim");
-    welcomeEligible = welcomeEligible && !claim;
+    welcomeEligible = await readWelcomeEligibility(client,userId);
   }
   const byVariant = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const linesByIdentity = new Map<string, CommerceLineInput>();
@@ -322,7 +316,7 @@ export async function resolveCommerceQuote(
       }
     }
   }
-  if (skippedOffers.length && !options.suppressOfferAlerts) await alertSkippedOffers(skippedOffers);
+  if (skippedOffers.length && !options?.suppressOfferAlerts) await alertSkippedOffers(skippedOffers);
   const region = resolveShippingRegion(request.shipping_country ?? "MY");
   let shipping: CommerceQuoteInput["shipping"] = null;
   if (lines.some((line) => commerceLineRequiresShipping(line))) {
@@ -331,9 +325,19 @@ export async function resolveCommerceQuote(
     requireRead(error, "shipping");
     shipping = rate;
   }
+  // The account-scoped RPC is authoritative for eligibility, revision and cents.
+  const grant = userId ? await readFreeRewardQuote(client,userId,lines) : null;
+  if (grant && grant.status !== "none") welcomeEligible = false;
+  const accountCode = request.reward_code?.trim().toUpperCase().startsWith("IFR-") ?? false;
+  if (accountCode && (!grant || grant.status !== "available" || grant.amount_cents === 0 ||
+      grant.code !== request.reward_code?.trim().toUpperCase())) {
+    throw new Error("QUOTE_FREE_REWARD_INELIGIBLE");
+  }
+  const freeReward = grant?.status === "available" && grant.effective_policy_revision && grant.amount_cents > 0
+    ? {grant_id:grant.grant_id,policy_revision:grant.policy_revision,effective_policy_revision:grant.effective_policy_revision,code:grant.code,percent:grant.percent,amount_cents:grant.amount_cents} : undefined;
   let promo: CommerceQuoteInput["promo"];
   let promotion: HashedCommerceQuote["promotion"];
-  if (request.reward_code) {
+  if (request.reward_code && !accountCode) {
     const { resolveRewardCode, resolveDiscountCode } = await import("@/lib/orders.functions");
     const result = userId
       ? await resolveRewardCode(client, userId, request.reward_code, subtotal, lines[0].currency)
@@ -347,7 +351,7 @@ export async function resolveCommerceQuote(
   let calculated: ReturnType<typeof calculateCommerceQuote>;
   try {
     calculated = calculateCommerceQuote({
-      lines, membership: { tier, welcome_eligible: welcomeEligible }, shipping,
+      lines, membership: { tier, welcome_eligible: welcomeEligible }, shipping, free_reward:freeReward,
       product_rules: usableTiers.map((rule: any) => ({ id: rule.id, product_ids: [rule.product_id], min_quantity: rule.min_qty, percent: rule.discount_pct })),
       bundle_rules: usableBundles.map((bundle: any) => ({ id: bundle.id, product_ids: bundle.product_ids, percent: bundle.discount_pct })),
       // The current Store does not collect a separate tax line; never infer a tax
@@ -361,6 +365,7 @@ export async function resolveCommerceQuote(
     if (message.includes("QUOTE_MIXED_CURRENCIES")) throw new Error("QUOTE_MIXED_CURRENCY");
     throw error;
   }
+  if (accountCode && !calculated.free_reward) throw new Error("QUOTE_FREE_REWARD_INELIGIBLE");
   if (promotion && calculated.applied_rule_ids.includes(promotion.code)) calculated.promotion = promotion;
   // A MYR 0 cart completes through the free-claim rail, never the payment rail
   // (FR-D01). Surface the mapped code so the UI sends the shopper there.

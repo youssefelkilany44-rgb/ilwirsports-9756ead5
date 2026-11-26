@@ -1,3 +1,4 @@
+import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight } from "lucide-react";
@@ -555,6 +556,7 @@ function SuccessPage() {
             onOpen={() => nav({ to: "/library" })}
           />
         )}
+        {isFreeOrder && order_id && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+order_id} claimOrderId={order_id}/>}
         {orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
           // ids are never treated as entitlement ids.

@@ -137,3 +137,5 @@ add(["store_get_brain_insights","store_get_wishlist_alert_health"],{domain:"ai_o
 
 add(["store_get_audit_log"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin(ctx)",resource_scope:"bounded redacted persisted audit metadata"});
 add(["store_get_release_status"],{domain:"merchant",access:"staff",audience:STORE,authority:"requireStaff(ctx, STORE_ROLES)",resource_scope:"executing handler build metadata only"});
+
+add(["admin_get_free_product_reward","admin_resolve_free_product_reward_scope","admin_set_free_product_reward"],{domain:"merchant",access:"admin",audience:ADMIN,authority:"requireStaff(ctx, admin/super_admin); exact signed operation and database role/receipt fence",resource_scope:"private cost and frozen paid-product/collection scope; no assumed costs; no customer account read"});

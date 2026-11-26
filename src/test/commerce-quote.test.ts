@@ -169,3 +169,23 @@ describe("authoritative commerce quote", () => {
     expect(calculateCommerceQuote(input).product_discounts[0].source).toBe("volume");
   });
 });
+
+describe("free product account reward selection",()=>{
+ const binding={grant_id:"00000000-0000-4000-8000-000000000001",policy_revision:"00000000-0000-4000-8000-000000000002",effective_policy_revision:"00000000-0000-4000-8000-000000000003",code:"IFR-00000000000040008000000000000001",percent:5 as const,amount_cents:1185};
+ it("retains the issued 5% and only binds the reward when it wins",()=>{
+  const input=basket();input.product_rules=[];input.free_reward=binding;input.membership={tier:"free",welcome_eligible:true};
+  const free=calculateCommerceQuote(input);
+  expect(free.order_discounts).toEqual([{source:"welcome",rule_id:"welcome:free-claim:"+binding.grant_id,amount_cents:1185}]);
+  const {amount_cents:_,...expected}=binding;expect(free.free_reward).toEqual(expected);
+  input.membership={tier:"pro",welcome_eligible:false};
+  const tied=calculateCommerceQuote(input);expect(tied.order_discounts[0].source).toBe("member");expect(tied.free_reward).toBeUndefined();
+  input.membership={tier:"elite",welcome_eligible:false};
+  const larger=calculateCommerceQuote(input);expect(larger.order_discounts[0]).toMatchObject({source:"member",amount_cents:2370});expect(larger.free_reward).toBeUndefined();
+ });
+ it("never stacks the account reward with a product or promo campaign",()=>{
+  const input=basket();input.membership={tier:"free",welcome_eligible:true};input.free_reward=binding;
+  expect(calculateCommerceQuote(input).free_reward).toBeUndefined();
+  input.product_rules=[];input.promo={id:"promo",kind:"percent",value:7};
+  const promo=calculateCommerceQuote(input);expect(promo.order_discounts[0].source).toBe("promo");expect(promo.free_reward).toBeUndefined();
+ });
+});

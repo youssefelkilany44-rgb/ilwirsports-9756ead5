@@ -1,3 +1,4 @@
+import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -124,6 +125,7 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
     <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px)+3rem)]">
       {header}
       <main className="px-4 py-6 sm:px-6">
+        {actor && <FreeRewardReceiptCard key={actor}/>}
         <section
           className="mb-5 rounded-2xl border border-border bg-card/70 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
           aria-label="Digital library overview"

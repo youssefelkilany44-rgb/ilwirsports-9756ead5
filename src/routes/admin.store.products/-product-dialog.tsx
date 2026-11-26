@@ -1,3 +1,4 @@
+import { FreeRewardControls } from "./-free-reward-controls";
 import {ProductRailControls} from "./-product-rail-controls";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -698,6 +699,7 @@ export function ProductDialog({
             )}
           </label>
 
+          {editing?.id && editing.billing_model === "free" && <div className="sm:col-span-2"><FreeRewardControls key={editing.id} productId={editing.id}/></div>}
           {editing?.id ? <div className="sm:col-span-2"><ProductRailControls productId={editing.id}/></div> :
             <p className="text-xs text-muted-foreground sm:col-span-2">Save a new paid product as an inactive draft first. Then configure and confirm payment methods before publishing.</p>}
 

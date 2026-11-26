@@ -129,3 +129,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 - [ ] T075: Native rollback/recovery and event/workflow runtime acceptance for the four pending R55 event/workflow migrations, independently review real producer/consumer and exact final SDK handlers, and verify authenticated owner and hosted execution with activation gates. See R55 ledger. No production migration or execution acceptance yet.
 
 - [ ] T076: Independently review exact Article Brain source, lease/claim/model policy, CAS and source/public receipts; run native seven-migration rehearsal and hosted authenticated acceptance with explicitly approved provider settings. See R55 ledger. Do not treat focused PGlite or registrations as final acceptance.
+
+- [ ] T077: Independently review final reward/claim/quote/event/receipt implementation and native migration sequence, prove shared Store and membership ledger invariants plus sandbox lifecycle and real OAuth own-account receipt. No reward activation or production writes.

@@ -307,7 +307,15 @@ export const validateRewardCode = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    if(data.code.trim().toUpperCase().startsWith("IFR-"))return {valid:false as const,reason:"locked" as const,code:data.code.trim().toUpperCase(),message:"Account reward unavailable. Review your reward and refresh checkout."};
+    const code = data.code.trim().toUpperCase();
+    if (code.startsWith("IFR-")) {
+      // Only the verified account's own grant may be accepted. This validation
+      // does not promise a discount: checkout re-quotes every line and margin.
+      const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+      const grant=await (await import("@/lib/store/free-reward-quote.server")).readFreeRewardQuote(supabaseAdmin as any,userId);
+      if(grant.status!=="available"||grant.code!==code)return {valid:false as const,reason:"locked" as const,message:"This account reward is not available.",code};
+      return {valid:true as const,code,percent:grant.percent,amountCents:0,freeShipping:false,label:"Account reward (subject to checkout eligibility)",level:0};
+    }
     const subtotal = await cartSubtotalCents(supabase, userId);
     const res = await resolveRewardCode(supabase, userId, data.code, subtotal);
     if (res.ok) {

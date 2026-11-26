@@ -57,9 +57,11 @@ export type ProductDiscountRule = {
   percent: number;
 };
 
+export type FreeRewardQuoteBinding = { grant_id: string; policy_revision: string; effective_policy_revision: string; code: string; percent: 5|10 };
 export type CommerceQuoteInput = {
   lines: CommerceLineInput[];
   membership: { tier: MembershipTier; welcome_eligible: boolean };
+  free_reward?: FreeRewardQuoteBinding & { amount_cents: number };
   product_rules: ProductDiscountRule[];
   bundle_rules?: Array<{ id: string; product_ids: string[]; percent: number }>;
   promo?:
@@ -116,6 +118,7 @@ export type CommerceQuote = {
   membership_snapshot: CommerceQuoteInput["membership"];
   quote_version: typeof COMMERCE_QUOTE_VERSION | typeof PERSONALIZED_COMMERCE_QUOTE_VERSION;
   promotion?: { code: string; discount_code_id: string | null };
+  free_reward?: FreeRewardQuoteBinding;
 };
 
 export type HashedCommerceQuote = CommerceQuote & { quote_hash: string };
@@ -236,8 +239,18 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
   // Stable ties favour an existing member perk, then welcome, then a promo.
   const benefits: QuoteDiscount[] = [
     { rule_id: `member:${tier}`, source: "member", amount_cents: percentOf(eligibleSubtotal, memberPercent) },
-    { rule_id: "welcome:first-purchase", source: "welcome", amount_cents: input.membership.welcome_eligible ? percentOf(eligibleSubtotal, 10) : 0 },
+    { rule_id: "welcome:first-purchase", source: "welcome", amount_cents: input.membership.welcome_eligible && !input.free_reward ? percentOf(eligibleSubtotal, 10) : 0 },
   ];
+  // The account reward is an alternative welcome benefit, never a stack.
+  const reward = input.free_reward;
+  if (reward) {
+    const amount = cents(reward.amount_cents, "free_reward");
+    if (amount > eligibleSubtotal && productDiscounts.length === 0) throw new Error("QUOTE_INVALID_FREE_REWARD");
+    if (amount > 0 && productDiscounts.length === 0 && !input.promo &&
+        tier !== "elite" && !personalized && lines.every(line => !line.gift_offer_id)) {
+      benefits.push({rule_id: `welcome:free-claim:${reward.grant_id}`, source:"welcome", amount_cents:amount});
+    }
+  }
   if (input.promo) {
     if (!input.promo.id) throw new Error("QUOTE_INVALID_PROMO");
     const amount = input.promo.kind === "percent" ? percentOf(eligibleSubtotal, input.promo.value)
@@ -279,6 +292,8 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
     grand_total_cents: cents(eligibleSubtotal - winner.amount_cents + shipping - shippingDiscountCents + tax, "total"),
     currency,
     applied_rule_ids: [...new Set([...productDiscounts, ...orderDiscounts, ...shippingDiscounts].map((discount) => discount.rule_id))].sort(),
+    ...(reward && winner.rule_id === `welcome:free-claim:${reward.grant_id}` && winner.amount_cents > 0
+      ? {free_reward:{grant_id:reward.grant_id,policy_revision:reward.policy_revision,effective_policy_revision:reward.effective_policy_revision,code:reward.code,percent:reward.percent}} : {}),
     membership_snapshot: { ...input.membership },
     quote_version: personalized ? PERSONALIZED_COMMERCE_QUOTE_VERSION : COMMERCE_QUOTE_VERSION,
   };

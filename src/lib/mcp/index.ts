@@ -1,3 +1,6 @@
+import freeRewardReadTool from "./tools/admin-get-free-product-reward";
+import freeRewardScopeTool from "./tools/admin-resolve-free-product-reward-scope";
+import freeRewardWriteTool from "./tools/admin-set-free-product-reward";
 import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
 import storeWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
 import storeListEmailCampaignsTool from "./tools/store-list-email-campaigns";
@@ -310,6 +313,9 @@ export default defineMcp({
     storeListLocationsTool,
     storeManageStockLocationsTool,
     storeGetFreeClaimSummaryTool,
+    freeRewardReadTool,
+    freeRewardScopeTool,
+    freeRewardWriteTool,
     storeMediaReferenceBackfillTool,
     storeGetMediaUsageTool,
     storeGetMediaLineageTool,
