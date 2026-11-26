@@ -1225,8 +1225,8 @@
       },
       {
         "name": "admin_get_recent_store_errors",
-        "title": "Admin: recent store errors",
-        "description": "Admin-only. Recent store-related client errors (sanitized: no stack traces, no PII).",
+        "title": "Admin: recent redacted store errors",
+        "description": "Admin only. Bounded client error observations from store/product/checkout/feed routes. Never raw messages, dynamic identifiers, query strings, stack traces or contact information. Empty results describe the selected source, not all errors.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1244,7 +1244,89 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "first_seen": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "last_seen": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "occurrences": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "first_seen",
+                  "last_seen",
+                  "occurrences",
+                  "source",
+                  "route",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "checked_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "scope": {
+              "type": "string",
+              "const": "store_client_errors_only"
+            }
+          },
+          "required": [
+            "errors",
+            "has_more",
+            "checked_at",
+            "scope"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "ilwir_generate_product_page_draft",
@@ -9739,6 +9821,501 @@
           },
           "required": [
             "brain_finance"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_audit_log",
+        "title": "Read redacted store operational audit metadata",
+        "description": "Admin or super admin only. Read selected persisted operational audit receipts from the existing store audit log, using a required explicit date window of at most 31 days and bounded keyset pages. Optional action/entity filters are allowlisted. Returns receipt ID, timestamp, action and entity only, never raw snapshots, actor or target identities. Not a complete audit ledger or proof of current state.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/properties/from"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "deploy",
+                "rollback",
+                "insert",
+                "update",
+                "delete",
+                "scheduled_publish",
+                "scheduled_publish_failed",
+                "order_pricing_refused",
+                "order_status_change",
+                "draft_restored",
+                "product_published",
+                "store.product_publish",
+                "store.product_content_publish"
+              ]
+            },
+            "entity": {
+              "type": "string",
+              "enum": [
+                "order",
+                "product",
+                "products",
+                "product_variants",
+                "product_images",
+                "store_collections",
+                "store_homepage_sections",
+                "store_versions",
+                "store_deployment",
+                "discount_codes",
+                "product_xp_rules",
+                "cron"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "store_audit_log"
+                },
+                "scope": {
+                  "type": "string",
+                  "const": "selected_store_operations_metadata"
+                },
+                "complete_audit_log": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "$ref": "#/properties/result/properties/from"
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "deploy",
+                        "rollback",
+                        "insert",
+                        "update",
+                        "delete",
+                        "scheduled_publish",
+                        "scheduled_publish_failed",
+                        "order_pricing_refused",
+                        "order_status_change",
+                        "draft_restored",
+                        "product_published",
+                        "store.product_publish",
+                        "store.product_content_publish"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "entity": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "order",
+                        "product",
+                        "products",
+                        "product_variants",
+                        "product_images",
+                        "store_collections",
+                        "store_homepage_sections",
+                        "store_versions",
+                        "store_deployment",
+                        "discount_codes",
+                        "product_xp_rules",
+                        "cron"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "effective_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "created_at": {
+                        "$ref": "#/properties/result/properties/from"
+                      },
+                      "action": {
+                        "$ref": "#/properties/result/properties/action/anyOf/0"
+                      },
+                      "entity": {
+                        "$ref": "#/properties/result/properties/entity/anyOf/0"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "action",
+                      "entity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "next_before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "scope",
+                "complete_audit_log",
+                "from",
+                "to",
+                "action",
+                "entity",
+                "effective_limit",
+                "events",
+                "count",
+                "has_more",
+                "next_before",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_release_status",
+        "title": "Read the executing store release metadata",
+        "description": "Staff-only read-only source diagnostic. Reads the current handler's bundled build metadata and compares optional exact commit/source-digest pins. A match is only a comparison with reported metadata. GitHub main, Lovable import, completed deployment, migrations, backups and browser acceptance remain separate unverified evidence. Does not fetch a cached public version file or change any release.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "expected_commit_sha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "expected_source_digest": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "string",
+                  "const": "1.0.0"
+                },
+                "request_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "checked_at_utc": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence_scope": {
+                  "type": "string",
+                  "const": "build_metadata_from_executing_handler"
+                },
+                "commit": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "reported",
+                        "unavailable"
+                      ]
+                    },
+                    "sha": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 40,
+                          "maxLength": 40,
+                          "pattern": "^[a-f0-9]{40}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "git",
+                        "env",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "sha",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "source_snapshot": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "reported"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64,
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "files": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "unavailable"
+                        },
+                        "scheme": {
+                          "type": "string",
+                          "const": "ilwir-runtime-source-v1"
+                        },
+                        "algorithm": {
+                          "type": "string",
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "null"
+                        },
+                        "files": {
+                          "type": "null"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_emitted",
+                            "incomplete_or_invalid"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheme",
+                        "algorithm",
+                        "digest",
+                        "files",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "comparison": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "const": "caller_supplied_pins_against_reported_metadata"
+                    },
+                    "commit_sha": {
+                      "type": "string",
+                      "enum": [
+                        "not_requested",
+                        "match",
+                        "mismatch",
+                        "unavailable"
+                      ]
+                    },
+                    "source_digest": {
+                      "$ref": "#/properties/result/properties/comparison/properties/commit_sha"
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "commit_sha",
+                    "source_digest"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence_limits": {
+                  "type": "object",
+                  "properties": {
+                    "metadata_freshness": {
+                      "type": "string",
+                      "const": "not_independently_verified"
+                    },
+                    "built_asset_contents": {
+                      "type": "string",
+                      "const": "not_verified"
+                    },
+                    "remote_main": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "lovable_import": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "deployment": {
+                      "type": "string",
+                      "const": "not_observed"
+                    },
+                    "database_migrations": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "backup_recovery": {
+                      "type": "string",
+                      "const": "not_checked"
+                    },
+                    "browser_acceptance": {
+                      "type": "string",
+                      "const": "not_checked"
+                    }
+                  },
+                  "required": [
+                    "metadata_freshness",
+                    "built_asset_contents",
+                    "remote_main",
+                    "lovable_import",
+                    "deployment",
+                    "database_migrations",
+                    "backup_recovery",
+                    "browser_acceptance"
+                  ],
+                  "additionalProperties": false
+                },
+                "next_checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "schema_version",
+                "request_id",
+                "checked_at_utc",
+                "evidence_scope",
+                "commit",
+                "source_snapshot",
+                "comparison",
+                "evidence_limits",
+                "next_checks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

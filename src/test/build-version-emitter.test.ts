@@ -51,6 +51,9 @@ describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
     const { versionJson, repoInfoTs } = emit({ GITHUB_REF_NAME: "feat/some-branch" });
     expect(JSON.parse(versionJson).branch).toBe("feat/some-branch");
     expect(repoInfoTs).toContain('BUILD_BRANCH: string = "feat/some-branch"');
+    const emitted=repoInfoTs.match(/^export const BUILD_SOURCE_INTEGRITY = (.+) as const;$/m);
+    expect(emitted).not.toBeNull();
+    expect(JSON.parse(emitted![1])).toEqual(JSON.parse(versionJson).source_integrity);
   });
 
   // The exact shape that reached production.
@@ -89,6 +92,7 @@ describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
       "BUILD_SHA_SOURCE",
       "BUILD_TIMESTAMP",
       "BUILD_BRANCH",
+      "BUILD_SOURCE_INTEGRITY",
     ]);
     for (const line of exports) expect(line.trimEnd().endsWith(";")).toBe(true);
   });

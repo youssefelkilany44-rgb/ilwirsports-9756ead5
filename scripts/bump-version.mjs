@@ -146,6 +146,7 @@ const ts = [
   "export const BUILD_SHA_SOURCE: string = " + JSON.stringify(buildSource) + ";",
   "export const BUILD_TIMESTAMP: number = " + timestamp + ";",
   "export const BUILD_BRANCH: string = " + JSON.stringify(branch) + ";",
+  "export const BUILD_SOURCE_INTEGRITY = " + JSON.stringify(version.source_integrity) + " as const;",
   "",
 ].join("\n");
 writeFileSync(join(outRoot, "src/generated/repo-info.ts"), ts);
