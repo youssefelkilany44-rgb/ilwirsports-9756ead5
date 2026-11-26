@@ -6,6 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isUnexpired } from "./request-boundary";
 
 export const readUcpGuestCart = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({
@@ -21,10 +22,11 @@ export const readUcpGuestCart = createServerFn({ method: "POST" })
       .select("lines,status,expires_at,shipping_country").eq("id",data.cart_id)
       .eq("token_hash",hash).maybeSingle();
     if(error)throw new Error("Agent cart unavailable. Try again later.");
-    if(!cart||cart.status!=="active"||Date.parse(cart.expires_at)<=Date.now())
+    if(!cart||cart.status!=="active"||!isUnexpired(cart.expires_at))
       throw new Error("This agent cart is unavailable or has expired.");
     const lines=z.array(z.object({
       variant_id:z.string().uuid(),quantity:z.number().int().min(1).max(20),
-    })).min(1).max(20).parse(cart.lines);
-    return {items:lines,shipping_country:cart.shipping_country as string};
+    }).strict()).min(1).max(20).refine(xs=>new Set(xs.map(x=>x.variant_id)).size===xs.length,"duplicate variant").parse(cart.lines);
+    const shipping_country=z.string().min(2).max(80).parse(cart.shipping_country);
+    return {items:lines,shipping_country};
   });
