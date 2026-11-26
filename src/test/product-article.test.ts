@@ -48,7 +48,8 @@ describe("buildProductArticleMessages", () => {
     const { user } = buildProductArticleMessages(PRODUCT);
     expect(user).toContain("MYR 79.00");
     expect(user).toContain("XS, S, M, L, XL, 2XL");
-    expect(user).toContain("Size Guide");
+    expect(user).toContain("Size & Fit");
+    expect(user).toContain("never invent size measurements");
   });
 
   it("threads the ILWIR values", () => {
@@ -59,7 +60,8 @@ describe("buildProductArticleMessages", () => {
   it("degrades gracefully when price/sizes are missing", () => {
     const { user } = buildProductArticleMessages({ title: "T", slug: "t" });
     expect(user).toContain("see store for price");
-    expect(user).toContain("XS, S, M, L, XL, 2XL, 3XL, 4XL, 5XL, 6XL");
+    expect(user).toContain("No verified sizing published");
+    expect(user).not.toContain("XS, S, M, L, XL");
   });
 });
 

@@ -20,6 +20,7 @@ export type AutoArticle = {
 };
 
 export type AutoProduct = {
+  updated_at?: string | null;
   id: string;
   title: string;
   slug: string;

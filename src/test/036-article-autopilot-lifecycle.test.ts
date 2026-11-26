@@ -29,7 +29,7 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     expect(productWriter).toContain('.eq("status", "draft").eq("updated_at", existing.updated_at)');
     expect(productWriter).toContain('agent_revision_count: attempt + 1');
     expect(productWriter).toContain('const unsupported = unsupportedProductClaims(');
-    expect(productWriter).toContain('if (metadata.manual_lock === true || metadata.auto === false)');
+    expect(productWriter).toContain('if (metadata.manual_lock === true || metadata.auto !== true || metadata.article_agent !== "product")');
   });
   it("repairs unsupported sizing-chart promises only in unlocked agent-owned drafts with private version history", () => {
     expect(src).toContain("correctUnverifiedSizingPromises(article.body_md");
@@ -51,7 +51,8 @@ describe("Spec036 Article Autopilot archived product lifecycle", () => {
     expect(src).toContain('status: "draft",');
     expect(src).toContain('published_at: null,');
     expect(src).toContain('indexable: false,');
-    expect(src).toContain('autopilot_status: "withdrawn_source_unavailable"');
+    expect(src).toContain('autopilot_status: staleBound?"blocked":"withdrawn_source_unavailable"');
+    expect(src).toContain('autopilot_blockers:"article_bound_source_changed"');
     expect(src).toContain('.eq("id", article.id).eq("status", "published").eq("product_id", article.product_id)');
   });
   it("clears outdated blockers from successful published metadata without changing the original", () => {

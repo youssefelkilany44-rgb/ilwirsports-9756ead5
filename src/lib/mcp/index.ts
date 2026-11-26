@@ -1,3 +1,4 @@
+import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
 import storeWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
 import storeListEmailCampaignsTool from "./tools/store-list-email-campaigns";
 import storeManageEmailCampaignTool from "./tools/store-manage-email-campaign";
@@ -332,6 +333,7 @@ export default defineMcp({
     storeGetVisualPageReceiptTool,
     storeVisualPageMutateTool,
     storeListSectionTypesTool,
+    storeGetArticleSkillsTool,
     storeListWorkflowRunsTool,
     storeManageWorkflowTool,
     validateWorkflowTool,
