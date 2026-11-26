@@ -9827,6 +9827,1216 @@
         }
       },
       {
+        "name": "store_list_integrations",
+        "title": "List authorized integration diagnostics",
+        "description": "Read current canonical catalog-feed and authorized payment-rail configuration diagnostics. Limited supported registry, not a complete external app inventory; no provider acceptance implied.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integrations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_feed",
+                      "meta_feed",
+                      "tiktok_feed",
+                      "hitpay",
+                      "whatsapp",
+                      "duitnow"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "catalog_feed",
+                      "payment_rail"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "configured",
+                      "disabled",
+                      "not_ready",
+                      "empty",
+                      "unavailable"
+                    ]
+                  },
+                  "checked_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "authority": {
+                    "type": "string",
+                    "enum": [
+                      "public_catalog_feed",
+                      "payment_runtime"
+                    ]
+                  },
+                  "endpoint": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "included": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "skipped": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/integrations/items/properties/included/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "counts_complete": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sandbox",
+                          "live"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "credential_source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "vault",
+                          "env"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "ready": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "effective_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "validation": {
+                    "type": "string",
+                    "enum": [
+                      "source_read",
+                      "local_validation",
+                      "local_serialization",
+                      "configuration_read",
+                      "unavailable"
+                    ]
+                  },
+                  "serialized_bytes": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/integrations/items/properties/included/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "validation_issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "duplicate_item_id",
+                        "invalid_item"
+                      ]
+                    }
+                  },
+                  "provider_verified": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "state",
+                  "checked_at",
+                  "authority",
+                  "endpoint",
+                  "included",
+                  "skipped",
+                  "counts_complete",
+                  "mode",
+                  "credential_source",
+                  "enabled",
+                  "ready",
+                  "effective_domains",
+                  "validation",
+                  "serialized_bytes",
+                  "validation_issues",
+                  "provider_verified",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "coverage": {
+              "type": "string",
+              "const": "supported_diagnostics_only"
+            }
+          },
+          "required": [
+            "integrations",
+            "coverage"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_integration_status",
+        "title": "Read current integration status",
+        "description": "Read one supported feed or authorized payment rail from its canonical source. Payment diagnostics require admin. No secrets or external provider acceptance claims.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "google_feed",
+                "meta_feed",
+                "tiktok_feed",
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integration": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "google_feed",
+                    "meta_feed",
+                    "tiktok_feed",
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "catalog_feed",
+                    "payment_rail"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "configured",
+                    "disabled",
+                    "not_ready",
+                    "empty",
+                    "unavailable"
+                  ]
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "authority": {
+                  "type": "string",
+                  "enum": [
+                    "public_catalog_feed",
+                    "payment_runtime"
+                  ]
+                },
+                "endpoint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "included": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skipped": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "mode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "live"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "credential_source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "vault",
+                        "env"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "ready": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "effective_domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "validation": {
+                  "type": "string",
+                  "enum": [
+                    "source_read",
+                    "local_validation",
+                    "local_serialization",
+                    "configuration_read",
+                    "unavailable"
+                  ]
+                },
+                "serialized_bytes": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "validation_issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "duplicate_item_id",
+                      "invalid_item"
+                    ]
+                  }
+                },
+                "provider_verified": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "checked_at",
+                "authority",
+                "endpoint",
+                "included",
+                "skipped",
+                "counts_complete",
+                "mode",
+                "credential_source",
+                "enabled",
+                "ready",
+                "effective_domains",
+                "validation",
+                "serialized_bytes",
+                "validation_issues",
+                "provider_verified",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "integration"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_validate_integration",
+        "title": "Validate integration configuration or feed serialization",
+        "description": "Run the real canonical feed serializer or inspect authorized payment configuration. No mutation, real payment, outbound message, provider connection or acceptance test. An unavailable or empty result is not a passed provider validation.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "google_feed",
+                "meta_feed",
+                "tiktok_feed",
+                "hitpay",
+                "whatsapp",
+                "duitnow"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "integration": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "google_feed",
+                    "meta_feed",
+                    "tiktok_feed",
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "catalog_feed",
+                    "payment_rail"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "configured",
+                    "disabled",
+                    "not_ready",
+                    "empty",
+                    "unavailable"
+                  ]
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "authority": {
+                  "type": "string",
+                  "enum": [
+                    "public_catalog_feed",
+                    "payment_runtime"
+                  ]
+                },
+                "endpoint": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "included": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skipped": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "mode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "live"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "credential_source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "vault",
+                        "env"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "ready": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "effective_domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "validation": {
+                  "type": "string",
+                  "enum": [
+                    "source_read",
+                    "local_validation",
+                    "local_serialization",
+                    "configuration_read",
+                    "unavailable"
+                  ]
+                },
+                "serialized_bytes": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/integration/properties/included/anyOf/0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "validation_issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "duplicate_item_id",
+                      "invalid_item"
+                    ]
+                  }
+                },
+                "provider_verified": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "checked_at",
+                "authority",
+                "endpoint",
+                "included",
+                "skipped",
+                "counts_complete",
+                "mode",
+                "credential_source",
+                "enabled",
+                "ready",
+                "effective_domains",
+                "validation",
+                "serialized_bytes",
+                "validation_issues",
+                "provider_verified",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "integration"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_reconcile_channel_prices",
+        "title": "Store channel price and availability reconciliation",
+        "description": "Admin-only read-only local feed reconciliation with explicitly mapped caller-supplied provider snapshots, or Google Merchant API ProductInput preview. No network provider access or publication. Missing mappings and currencies stay separate.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string",
+              "enum": [
+                "shopee",
+                "tiktok",
+                "lazada",
+                "google_merchant"
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "compare_snapshot",
+                "preview_google_inputs"
+              ]
+            },
+            "snapshot": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "offer_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "local_offer_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "price": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "availability": {
+                    "type": "string",
+                    "enum": [
+                      "in_stock",
+                      "out_of_stock",
+                      "preorder"
+                    ]
+                  }
+                },
+                "required": [
+                  "offer_id",
+                  "local_offer_id",
+                  "price",
+                  "availability"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 200
+            },
+            "feed_label": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_-]{1,20}$"
+            },
+            "content_language": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$"
+            }
+          },
+          "required": [
+            "channel",
+            "mode"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "channel_reconciliation": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "caller_supplied_snapshot_not_provider_verified"
+                },
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "shopee",
+                    "tiktok",
+                    "lazada",
+                    "google_merchant"
+                  ]
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "compared": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "local_offers": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unmapped_local_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "offer_id": {
+                        "type": "string"
+                      },
+                      "local_offer_id": {
+                        "type": "string"
+                      },
+                      "price_state": {
+                        "type": "string",
+                        "enum": [
+                          "unavailable",
+                          "currency_mismatch",
+                          "price_mismatch",
+                          "match"
+                        ]
+                      },
+                      "availability_state": {
+                        "type": "string",
+                        "enum": [
+                          "unavailable",
+                          "match",
+                          "mismatch"
+                        ]
+                      },
+                      "local_price": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "observed_price": {
+                        "type": "string"
+                      },
+                      "local_availability": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "in_stock",
+                              "out_of_stock",
+                              "preorder"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "observed_availability": {
+                        "$ref": "#/properties/channel_reconciliation/properties/rows/items/properties/local_availability/anyOf/0"
+                      }
+                    },
+                    "required": [
+                      "offer_id",
+                      "local_offer_id",
+                      "price_state",
+                      "availability_state",
+                      "local_price",
+                      "observed_price",
+                      "local_availability",
+                      "observed_availability"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 200
+                }
+              },
+              "required": [
+                "source",
+                "channel",
+                "counts_complete",
+                "compared",
+                "local_offers",
+                "unmapped_local_count",
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            "merchant_product_inputs": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "local_preview_not_submitted"
+                },
+                "channel": {
+                  "type": "string",
+                  "const": "google_merchant"
+                },
+                "counts_complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "previewed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalid_previews": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "local_offer_id": {
+                        "type": "string"
+                      },
+                      "product_input": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "offerId": {
+                                "type": "string"
+                              },
+                              "contentLanguage": {
+                                "type": "string"
+                              },
+                              "feedLabel": {
+                                "type": "string"
+                              },
+                              "productAttributes": {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "link": {
+                                    "type": "string",
+                                    "format": "uri"
+                                  },
+                                  "imageLink": {
+                                    "type": "string",
+                                    "format": "uri"
+                                  },
+                                  "additionalImageLinks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    }
+                                  },
+                                  "availability": {
+                                    "type": "string",
+                                    "enum": [
+                                      "IN_STOCK",
+                                      "OUT_OF_STOCK",
+                                      "PREORDER"
+                                    ]
+                                  },
+                                  "price": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amountMicros": {
+                                        "type": "string",
+                                        "pattern": "^\\d+$"
+                                      },
+                                      "currencyCode": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "amountMicros",
+                                      "currencyCode"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "condition": {
+                                    "type": "string",
+                                    "const": "NEW"
+                                  },
+                                  "brand": {
+                                    "type": "string"
+                                  },
+                                  "itemGroupId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "description",
+                                  "link",
+                                  "imageLink",
+                                  "additionalImageLinks",
+                                  "availability",
+                                  "price",
+                                  "condition",
+                                  "brand",
+                                  "itemGroupId"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "offerId",
+                              "contentLanguage",
+                              "feedLabel",
+                              "productAttributes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "local_offer_id",
+                      "product_input"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 200
+                }
+              },
+              "required": [
+                "source",
+                "channel",
+                "counts_complete",
+                "total",
+                "previewed",
+                "invalid_previews",
+                "truncated",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_preview_tax",
+        "title": "Preview current tax policy on an authoritative guest quote",
+        "description": "Staff only. Resolves a real current guest quote for provided variants and shipping country, validates the current explicit tax policy, and returns policy version, currency, tax and quote total. No order or payment. The current policy adds no separate tax charge; it is not a declaration of legal tax liability. Unapproved rates are not accepted.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "variant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "customization": {
+                    "type": "object",
+                    "properties": {
+                      "config_revision": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "values": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 80
+                        }
+                      }
+                    },
+                    "required": [
+                      "config_revision",
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "variant_id",
+                  "quantity"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "shipping_country": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            },
+            "reward_code": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "selected_gift_variant_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "policy": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "policy_id": {
+                      "type": "string",
+                      "const": "legacy_no_separate_tax_v1"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "const": "no_separate_charge"
+                    },
+                    "tax_cents": {
+                      "type": "number",
+                      "const": 0
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "policy_id",
+                    "mode",
+                    "tax_cents"
+                  ],
+                  "additionalProperties": false
+                },
+                "quote_version": {
+                  "type": "string",
+                  "enum": [
+                    "2026-09-06.1",
+                    "2026-09-27.2"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "tax_cents": {
+                  "type": "number",
+                  "const": 0
+                },
+                "grand_total_cents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "quote_hash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "customer_context": {
+                  "type": "string",
+                  "const": "guest"
+                }
+              },
+              "required": [
+                "policy",
+                "quote_version",
+                "currency",
+                "tax_cents",
+                "grand_total_cents",
+                "quote_hash",
+                "customer_context"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_audit_log",
         "title": "Read redacted store operational audit metadata",
         "description": "Admin or super admin only. Read selected persisted operational audit receipts from the existing store audit log, using a required explicit date window of at most 31 days and bounded keyset pages. Optional action/entity filters are allowlisted. Returns receipt ID, timestamp, action and entity only, never raw snapshots, actor or target identities. Not a complete audit ledger or proof of current state.",

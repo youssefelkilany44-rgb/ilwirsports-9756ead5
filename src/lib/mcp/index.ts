@@ -1,6 +1,11 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import echoTool from "./tools/echo";
+import storeListIntegrationsTool from "./tools/store-list-integrations";
+import storeGetIntegrationStatusTool from "./tools/store-get-integration-status";
+import storeValidateIntegrationTool from "./tools/store-validate-integration";
+import storeReconcileChannelPricesTool from "./tools/store-reconcile-channel-prices";
+import storePreviewTaxTool from "./tools/store-preview-tax";
 import storeRemoteHealthTool from "./tools/store-remote-health";
 import storeRemoteProductReceiptsTool from "./tools/store-remote-product-receipts";
 import storeRemoteImportFailuresTool from "./tools/store-remote-import-failures";
@@ -374,6 +379,11 @@ export default defineMcp({
     hostMarkRefundTool,
     storeListOrdersTool,
     storeGetBrainFinanceTool,
+    storeListIntegrationsTool,
+    storeGetIntegrationStatusTool,
+    storeValidateIntegrationTool,
+    storeReconcileChannelPricesTool,
+    storePreviewTaxTool,
     storeGetAuditLogTool,
     storeGetReleaseStatusTool,
     storeGetInventoryLevelsTool,
