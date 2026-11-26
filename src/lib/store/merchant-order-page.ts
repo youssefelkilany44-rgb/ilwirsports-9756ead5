@@ -9,6 +9,7 @@ import {
   type MerchantOrderFilters,
 } from "@/lib/store/merchant-order-views";
 import { filterOrders } from "@/lib/order-search";
+import { ORDER_STATUSES } from "@/lib/order-transitions";
 
 export type MerchantOrderCandidate = {
   id: string;
@@ -51,7 +52,11 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
     ),
     { category: selection.category, paymentMode: selection.paymentMode, action: selection.action },
   );
-  const status_counts: Record<string, number> = { all: byFacet.length };
+  // Keep the same status-tab contract as the unfiltered exact-count path, including zeros.
+  const status_counts: Record<string, number> = Object.fromEntries([
+    ["all", byFacet.length],
+    ...ORDER_STATUSES.map((status) => [status, 0]),
+  ]);
   for (const row of byFacet) {
     status_counts[row.status] = (status_counts[row.status] ?? 0) + 1;
   }
