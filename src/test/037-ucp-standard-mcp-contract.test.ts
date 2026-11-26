@@ -40,10 +40,16 @@ describe("Spec037 shopper-facing UCP argument mapping",()=>{
    const out=projectUcpToolResponse("create_checkout",{checkout:{
      id:cartId,status:"requires_escalation",quote:{currency:"MYR",grand_total_cents:2000},
      continue_url:"https://ilwirsports.app/checkout/guest?ucp_cart=...",note:"Buyer handoff",
-   }}) as any;
+   }},{checkout:{cart_id:cartId,cart_token:cartId}}) as any;
    expect(out.status).toBe("requires_escalation");
    expect(out.totals).toEqual([{type:"total",amount:2000}]);
    expect(JSON.stringify(out)).not.toContain("card_number");
+ });
+ it("requires a valid bounded compound handle and separates ID from token",()=>{
+   const handle=cartId+"."+rid;
+   expect(normalizeUcpToolArgs("get_cart",{meta:agentMeta,id:handle})).toEqual({cart_id:cartId,cart_token:rid});
+   expect(normalizeUcpToolArgs("create_checkout",{meta:agentMeta,checkout:{cart_id:handle}})).toEqual({checkout:{cart_id:cartId,cart_token:rid}});
+   expect(()=>normalizeUcpToolArgs("get_cart",{meta:agentMeta,id:handle+".extra"})).toThrow();
  });
  it("never gives the public tools list an admin mutation or card completion tool",()=>{
    const names=UCP_PUBLIC_TOOLS.map(t=>t.name);

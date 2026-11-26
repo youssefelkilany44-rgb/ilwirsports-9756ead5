@@ -1,5 +1,5 @@
 /** Shopper-only MCP; no merchant imports. All quotes use the canonical ILWIR engine. */
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isUnexpired, shopperCheckoutOrigin } from "./request-boundary";
 
@@ -18,7 +18,8 @@ type Cart = { id:string; token_hash:string;revision:number;lines:Array<z.infer<t
 export class ShopperError extends Error {constructor(public code:string,message:string){super(message)}}
 const fail=(code:string,message:string):never => {throw new ShopperError(code,message)};
 const hash=(value:string)=>createHash("sha256").update(value).digest("hex");
-/** Stable response token on retries. The legacy cart id is also a bearer; treat it as private. */
+/** Stable bearer on retries. New row IDs are independent of this secret. Legacy
+ * token-as-ID rows remain readable only with their original token until expiry. */
 function deriveToken(requestId:string) {
   const secret=process.env.UCP_CART_TOKEN_SECRET;
   if(!secret || secret.length<32)throw new ShopperError("cart_configuration_unavailable","The hosted shopping cart is not configured.");
@@ -34,13 +35,22 @@ async function priced(items:Cart["lines"],country:string){
     return await resolveCommerceQuote(await admin(),{items,shipping_country:country,reward_code:null},null);
   }catch {return fail("quote_unavailable","Current quote, product or stock unavailable. Recheck the cart.")}
 }
+function verifiedCart(value:unknown):Cart {
+  if(!value||typeof value!=="object")return fail("cart_store_unavailable","Stored cart evidence unavailable.");
+  const c=value as Cart;
+  if(!isUnexpired(c.expires_at))return fail("cart_expired","Cart expired or expiry could not be verified.");
+  if(!z.string().uuid().safeParse(c.id).success || typeof c.token_hash!=="string" || !/^[a-f0-9]{64}$/.test(c.token_hash) ||
+     !Number.isSafeInteger(c.revision)||c.revision<1||c.revision>10000|| !["active","cancelled"].includes(c.status)||
+     !lines.safeParse(c.lines).success||typeof c.shipping_country!=="string"||c.shipping_country.length<2||c.shipping_country.length>80)
+    return fail("cart_store_unavailable","Stored cart evidence unavailable.");
+  return c;
+}
 async function readCart(identity:z.infer<typeof tokenPair>):Promise<Cart>{
   const {data,error}=await (await admin()).from("ucp_agent_carts").select(CART_COLUMNS)
     .eq("id",identity.cart_id).eq("token_hash",hash(identity.cart_token)).maybeSingle();
   if(error)fail("cart_store_unavailable","Cart service unavailable; inspect state before retrying.");
-  if(!data)fail("cart_not_found","Cart/token not found.");
-  if(!isUnexpired(data.expires_at))fail("cart_expired","Cart expired or expiry could not be verified.");
-  return data as Cart;
+  if(!data||data.id!==identity.cart_id||data.token_hash!==hash(identity.cart_token))fail("cart_not_found","Cart/token not found.");
+  return verifiedCart(data);
 }
 async function currentCartQuote(cart:Cart){
   if(!isUnexpired(cart.expires_at))fail("cart_expired","Cart expired or expiry could not be verified.");
@@ -137,12 +147,14 @@ export async function callShopperTool(name:string,raw:unknown,viewerId:string|nu
       if(previous.data.request_hash!==request_hash ||
          previous.data.token_hash!==hash(cart_token))
          fail("idempotency_conflict","This request id was already used for a different cart.");
-      const quote=await currentCartQuote(previous.data as Cart);
-      return wrap({cart:cartView(previous.data,quote),cart_token,changed:false});
+      const existing=verifiedCart(previous.data);
+      const quote=await currentCartQuote(existing);
+      return wrap({cart:cartView(existing,quote),cart_token,changed:false});
     }
     const quote=await priced(parsed.line_items,parsed.shipping_country);
+    const cartId=randomUUID();
     const {data,error}=await sb.from("ucp_agent_carts")
-      .insert({id:cart_token,client_request_id:parsed.client_request_id,request_hash,token_hash:hash(cart_token),
+      .insert({id:cartId,client_request_id:parsed.client_request_id,request_hash,token_hash:hash(cart_token),
         lines:parsed.line_items,shipping_country:parsed.shipping_country})
       .select(CART_COLUMNS).single();
     if(error && error.code==="23505"){
@@ -152,11 +164,15 @@ export async function callShopperTool(name:string,raw:unknown,viewerId:string|nu
       if(again.error || !again.data || again.data.request_hash!==request_hash ||
          again.data.token_hash!==hash(cart_token))
         fail("idempotency_conflict","Another cart claimed this request id.");
-      return wrap({cart:cartView(again.data,await currentCartQuote(again.data as Cart)),cart_token,changed:false});
+      const existing=verifiedCart(again.data);
+      return wrap({cart:cartView(existing,await currentCartQuote(existing)),cart_token,changed:false});
     }
     if(error||!data)fail("cart_create_failed","Could not persist cart; do not assume success.");
-    if(!isUnexpired(data.expires_at))fail("cart_expired","Persisted cart expiry could not be verified.");
-    return wrap({cart:cartView(data,quote),cart_token,changed:true});
+    const saved=verifiedCart(data);
+    if(saved.id!==cartId||saved.token_hash!==hash(cart_token)||saved.status!=="active"||saved.revision!==1||
+       JSON.stringify(lines.parse(saved.lines))!==JSON.stringify(parsed.line_items)||saved.shipping_country!==parsed.shipping_country)
+      fail("cart_create_failed","Cart creation receipt could not be verified.");
+    return wrap({cart:cartView(saved,quote),cart_token,changed:true});
   }
   if(name==="get_cart"){
     const c=await readCart(tokenPair.parse(a));
@@ -175,7 +191,11 @@ export async function callShopperTool(name:string,raw:unknown,viewerId:string|nu
       .eq("status","active").gt("expires_at",new Date().toISOString()).select(CART_COLUMNS).maybeSingle();
     if(error)fail("cart_update_failed","Cart write failed; inspect state before retrying.");
     if(!data)fail("cart_conflict","Concurrent modification. Get current cart.");
-    return wrap({cart:cartView(data,quote)});
+    const saved=verifiedCart(data);
+    if(saved.id!==c.id||saved.token_hash!==hash(input.cart_token)||saved.revision!==c.revision+1||saved.status!=="active"||
+       JSON.stringify(lines.parse(saved.lines))!==JSON.stringify(input.line_items)||saved.shipping_country!==input.shipping_country)
+      fail("cart_update_failed","Cart update receipt could not be verified.");
+    return wrap({cart:cartView(saved,quote)});
   }
   if(name==="cancel_cart"){
     const id=tokenPair.parse(a),c=await readCart(id);
@@ -185,7 +205,7 @@ export async function callShopperTool(name:string,raw:unknown,viewerId:string|nu
       .eq("id",c.id).eq("token_hash",hash(id.cart_token)).eq("revision",c.revision)
       .eq("status","active").gt("expires_at",new Date().toISOString()).select("id").maybeSingle();
     if(error)fail("cart_cancel_failed","Cart cancellation unavailable.");
-    if(!data)fail("cart_conflict","Cart changed; check current state.");
+    if(!data||data.id!==c.id)fail("cart_conflict","Cart changed; check current state.");
     return wrap({id:c.id,status:"cancelled",changed:true});
   }
   if(name==="create_checkout"||name==="get_checkout"){
@@ -285,7 +305,7 @@ export async function handleShopperRpc(raw:unknown,viewerId:string|null=null,req
     const normalized=isStandard?normalizeUcpToolArgs(name,args):args;
     const rawResult=await callShopperTool(name,normalized,viewerId,requestUrl);
     if(!rawResult)throw new ShopperError("shopper_unavailable","The shopper operation produced no result.");
-    const data=isStandard?projectUcpToolResponse(name,rawResult):rawResult;
+    const data=isStandard?projectUcpToolResponse(name,rawResult,normalized):rawResult;
     return {jsonrpc:"2.0",id,result:{structuredContent:data,content:[{type:"text",text:JSON.stringify(data)}]}};
   }catch(e){
     const code=e instanceof ShopperError?e.code:e instanceof z.ZodError?"invalid_input":"shopper_unavailable";

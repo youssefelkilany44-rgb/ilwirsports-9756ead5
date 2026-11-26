@@ -160,6 +160,8 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     expect(result.cart_token).toMatch(/^[0-9a-f-]{36}$/);
     expect(s.writes).toHaveLength(1);
     expect(s.cart.token_hash).not.toBe(result.cart_token);
+    expect(s.cart.id).not.toBe(result.cart_token);
+    expect(JSON.stringify(s.writes)).not.toContain(result.cart_token);
     expect(s.cart.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(s.cart)).not.toContain("card");
   });
@@ -168,6 +170,31 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     const two:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
     expect(two.result.structuredContent.cart_token).toBe(one.result.structuredContent.cart_token);
     expect(two.result.structuredContent.changed).toBe(false);
+    expect(s.writes).toHaveLength(1);
+  });
+  it("round-trips an opaque standard handle without treating the storage ID as a bearer",async()=>{
+    const meta={"ucp-agent":{profile:"https://agent.example/profile"},"idempotency-key":REQUEST_ID};
+    const created:any=await call("create_cart",{meta,cart:{line_items:[{item:{id:VARIANT_ID},quantity:1}]}});
+    const handle=created.result.structuredContent.id;
+    expect(handle.split(".")).toHaveLength(2);expect(handle.split(".")[0]).toBe(s.cart.id);
+    expect(handle.split(".")[1]).not.toBe(s.cart.id);
+    const denied:any=await call("get_cart",{meta,id:s.cart.id});
+    expect(denied.result.structuredContent.messages[0].code).toBe("cart_not_found");
+    const read:any=await call("get_cart",{meta,id:handle});expect(read.result.structuredContent.id).toBe(handle);
+    const changed:any=await call("update_cart",{meta:{...meta,"ilwir-version":1},id:handle,cart:{line_items:[{item:{id:VARIANT_ID},quantity:2}]}});
+    expect(changed.result.structuredContent.id).toBe(handle);expect(changed.result.structuredContent.version).toBe(2);
+    const checkout:any=await call("create_checkout",{meta,checkout:{cart_id:handle}});
+    expect(checkout.result.structuredContent.id).toBe(handle);
+    expect(new URL(checkout.result.structuredContent.continue_url).searchParams.get("ucp_token")).toBe(handle.split(".")[1]);
+    const cancelled:any=await call("cancel_cart",{meta,id:handle});expect(cancelled.result.structuredContent.id).toBe(handle);
+  });
+  it("retains existing legacy handles until their expiry without rewriting them",async()=>{
+    const created:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const token=created.result.structuredContent.cart_token;s.cart.id=token;
+    const meta={"ucp-agent":{profile:"https://agent.example/profile"}};
+    const read:any=await call("get_cart",{meta,id:token});expect(read.result.structuredContent.id).toBe(token);
+    const replay:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    expect(replay.result.structuredContent.cart.id).toBe(token);expect(replay.result.structuredContent.changed).toBe(false);
     expect(s.writes).toHaveLength(1);
   });
   it("refuses use of the same idempotency key for a changed basket",async()=>{
