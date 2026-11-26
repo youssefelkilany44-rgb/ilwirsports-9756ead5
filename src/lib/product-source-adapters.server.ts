@@ -40,10 +40,11 @@ import {
 } from "@/lib/product-import-html";
 import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 import { canonicalFromShopifyAjax, shopifyAjaxEndpoint } from "@/lib/shopify-ajax-import";
+import { effectiveImportResponseUrl, ImportSafetyError, type ImportFetchPolicy } from "@/lib/import-fetch-safety";
 
 export type AdapterContext = {
   /** SSRF-guarded fetch with redirect handling, supplied by the caller. */
-  fetchSafe: (url: string, init?: RequestInit, timeoutMs?: number) => Promise<Response>;
+  fetchSafe: (url: string, init?: RequestInit, timeoutMs?: number, policy?: ImportFetchPolicy) => Promise<Response>;
   now?: Date;
 };
 
@@ -501,10 +502,17 @@ export const shopifyAjaxAdapter: ProductSourceAdapter = {
   async extract(url, ctx) {
     const endpoint = shopifyAjaxEndpoint(url);
     if (!endpoint) throw new Error("Not a supported public Shopify product URL.");
-    const response = await ctx.fetchSafe(endpoint.toString(), { headers: { Accept: "application/json" } });
+    const response = await ctx.fetchSafe(endpoint.toString(), { headers: { Accept: "application/json" } }, undefined, { sameOriginRedirects: true });
     if (!response.ok) throw new Error("Shopify Ajax returned HTTP " + response.status + ".");
+    const effective = effectiveImportResponseUrl(response);
+    if (!effective) throw new ImportSafetyError("Shopify response lacks guarded final-hop provenance.");
+    const actual = shopifyAjaxEndpoint(effective);
+    if (!actual || actual.origin !== endpoint.origin || actual.pathname.split("/").pop() !== endpoint.pathname.split("/").pop()) {
+      throw new ImportSafetyError("Shopify response changed the requested product identity.");
+    }
     const raw: unknown = await response.json();
-    return canonicalFromShopifyAjax(raw, url, ctx.now);
+    const product = canonicalFromShopifyAjax(raw, url, ctx.now, actual);
+    return product;
   },
 };
 
@@ -519,6 +527,6 @@ export function adaptersForUrl(url: string): ProductSourceAdapter[] {
       a.canHandle(url),
     );
   }
-  if (shopifyAjaxAdapter.canHandle(url)) return [shopifyAjaxAdapter];
+  if (shopifyAjaxAdapter.canHandle(url)) return [shopifyAjaxAdapter, directHtmlAdapter, publicReaderAdapter];
   return [directHtmlAdapter, publicReaderAdapter];
 }

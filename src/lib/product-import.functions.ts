@@ -15,7 +15,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { fetchBoundedImport, validateImportSourceUrls } from "@/lib/import-fetch-safety";
+import { fetchBoundedImport, validateImportSourceUrls, ImportSafetyError, type ImportFetchPolicy } from "@/lib/import-fetch-safety";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // SSRF guard lives under src/server/ so its `node:*` imports are stripped
@@ -126,8 +126,8 @@ function isInputItselfPrivate(urlStr: string): boolean {
   }
 }
 
-export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
-  return fetchBoundedImport(url, init, ms, assertSafeUrl);
+export async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS, policy?: ImportFetchPolicy) {
+  return fetchBoundedImport(url, init, ms, assertSafeUrl, globalThis.fetch, policy);
 }
 
 // ---- Source-aware extraction -------------------------------------------
@@ -220,7 +220,7 @@ export async function extractProductImportPreview(
   } catch (error) {
     attempts.push({ stage: "detect", status: "failed", detail: isSsrfBlockedError(error)
       ? "Source address failed the safety check." : "Source address could not be verified." });
-    return failedPreview(url, attempts, "The source address could not be safely verified. No extraction was attempted.");
+    return { ...failedPreview(url, attempts, "The source address could not be safely verified. No extraction was attempted."), recovery: ["upload_images", "enter_manually"] };
   }
 
   const { adaptersForUrl } = await import("@/lib/product-source-adapters.server");
@@ -293,7 +293,7 @@ export async function extractProductImportPreview(
       }
       return preview;
     } catch (e: any) {
-      const isPrivate = e instanceof SsrfBlockedError;
+      const isPrivate = e instanceof SsrfBlockedError || e instanceof ImportSafetyError;
       attempts.push({
         stage:
           adapter.extractor === "shopify_ajax"
@@ -309,11 +309,14 @@ export async function extractProductImportPreview(
         // Spec 017 D-016: say what the guard actually refused (DNS failure,
         // private address, bad scheme) instead of always "private address".
         detail: isPrivate
-          ? `Blocked for safety: ${String(e?.message ?? "unsafe address").slice(0, 200)}`
+          ? "Blocked for safety: source address or redirect could not be verified."
           : e?.name === "AbortError"
             ? "The source timed out."
             : String(e?.message ?? "Extraction failed.").slice(0, 240),
       });
+      if (isPrivate) {
+        return { ...failedPreview(url, attempts, "Source safety verification failed. No further extraction was attempted."), recovery: ["upload_images", "enter_manually"] };
+      }
     }
   }
 

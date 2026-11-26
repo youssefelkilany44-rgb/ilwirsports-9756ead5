@@ -10,6 +10,16 @@ export const MAX_IMPORT_RESPONSE_BYTES = 8 * 1024 * 1024;
 // Per-runtime active download limit, not a cross-isolate or retained-heap cap.
 export const MAX_ACTIVE_IMPORT_DOWNLOADS = 2;
 let activeDownloads = 0;
+
+export type ImportFetchPolicy = { sameOriginRedirects?: boolean };
+export class ImportSafetyError extends Error {
+  constructor(message: string) { super(message); this.name = "ImportSafetyError"; }
+}
+const effectiveUrls = new WeakMap<Response, string>();
+/** Only the guarded transport can attach final-hop provenance. */
+export function effectiveImportResponseUrl(response: Response): string | undefined {
+  return effectiveUrls.get(response);
+}
 const CREDENTIAL_HEADERS = ["authorization", "cookie", "proxy-authorization", "x-api-key", "x-connection-api-key"];
 const USER_AGENT = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
@@ -33,20 +43,20 @@ function beforeDeadline<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function cancelBody(body: ReadableStream<Uint8Array> | null): void {
+function cancelBody(body: ReadableStream<Uint8Array> | null): Promise<unknown> {
   // A redirect/error may already have closed the stream. Cancellation is
   // best effort; its result must not replace the original failure.
-  if (body) void body.cancel().then(() => true, () => false);
+  return body ? body.cancel().catch(() => undefined) : Promise.resolve();
 }
 
-async function bufferResponse(response: Response, signal: AbortSignal): Promise<Response> {
+async function bufferResponse(response: Response, signal: AbortSignal, holdCleanup: (work: Promise<unknown>) => void): Promise<Response> {
   if (signal.aborted) {
-    cancelBody(response.body);
+    holdCleanup(cancelBody(response.body));
     throw abortReason(signal);
   }
   const announced = response.headers.get("content-length");
   if (announced && /^\d+$/.test(announced) && Number(announced) > MAX_IMPORT_RESPONSE_BYTES) {
-    cancelBody(response.body);
+    holdCleanup(cancelBody(response.body));
     throw new Error("Import response exceeds maximum size.");
   }
   if (!response.body) return response;
@@ -93,7 +103,7 @@ async function bufferResponse(response: Response, signal: AbortSignal): Promise<
     finished = true;
     return bounded;
   } finally {
-    if (!finished) void reader.cancel().then(() => true, () => false);
+    if (!finished) holdCleanup(reader.cancel());
     reader.releaseLock();
   }
 }
@@ -104,11 +114,19 @@ export async function fetchBoundedImport(
   timeoutMs: number,
   assertSafeUrl: (url: string) => Promise<void>,
   fetchFn: typeof fetch = globalThis.fetch,
+  policy: ImportFetchPolicy = {},
 ): Promise<Response> {
   if (activeDownloads >= MAX_ACTIVE_IMPORT_DOWNLOADS) {
     throw new Error("Too many requests: supplier download capacity is busy.");
   }
   activeDownloads++;
+  let cleanupCount = 0;
+  let returned = false;
+  const holdCleanup = (work: Promise<unknown>) => {
+    cleanupCount++;
+    const settled = () => { if (--cleanupCount === 0 && returned) activeDownloads--; };
+    void work.then(settled, settled);
+  };
   const controller = new AbortController();
   const parentSignal = init?.signal;
   const onParentAbort = () => controller.abort(parentSignal?.reason);
@@ -121,7 +139,9 @@ export async function fetchBoundedImport(
     let current = url;
     for (let hop = 0; hop <= 4; hop += 1) {
       if (controller.signal.aborted) throw abortReason(controller.signal);
-      await beforeDeadline(assertSafeUrl(current), controller.signal);
+      const validation = assertSafeUrl(current);
+      try { await beforeDeadline(validation, controller.signal); }
+      catch (error) { if (controller.signal.aborted) holdCleanup(validation); throw error; }
       if (controller.signal.aborted) throw abortReason(controller.signal);
       const pendingResponse = fetchFn(current, {
         ...init,
@@ -133,27 +153,44 @@ export async function fetchBoundedImport(
         },
         redirect: "manual",
       });
-      // If a transport ignores abort and resolves late, do not retain its body.
-      void pendingResponse.then(response => {
-        if (controller.signal.aborted) cancelBody(response.body);
-      }, () => undefined);
-      const response = await beforeDeadline(pendingResponse, controller.signal);
+      let response: Response;
+      try { response = await beforeDeadline(pendingResponse, controller.signal); }
+      catch (error) {
+        // An abort-ignoring transport still owns its slot until it settles and
+        // the late body is cancelled. Never trade a deadline for unbounded work.
+        if (controller.signal.aborted) holdCleanup(pendingResponse.then(r => cancelBody(r.body)));
+        throw error;
+      }
+      if (response.redirected || (response.url && response.url !== new URL(current).href)) {
+        holdCleanup(cancelBody(response.body));
+        throw new ImportSafetyError("Transport did not honor manual redirect handling.");
+      }
       const location = response.headers.get("location");
       if (response.status < 300 || response.status >= 400 || !location) {
-        return await bufferResponse(response, controller.signal);
+        const bounded = await bufferResponse(response, controller.signal, holdCleanup);
+        effectiveUrls.set(bounded, new URL(current).href);
+        return bounded;
       }
       // Finish releasing the previous hop before opening another connection.
-      if (response.body) await beforeDeadline(response.body.cancel(), controller.signal);
-      if (hop === 4) throw new Error("Too many redirects");
-      const next = new URL(location, current);
-      if (hasCredentials && next.origin !== new URL(current).origin) {
-        throw new Error("Authenticated cross-origin redirect blocked; credentials were not forwarded.");
+      if (response.body) {
+        const cancellation = response.body.cancel();
+        try { await beforeDeadline(cancellation, controller.signal); }
+        catch (error) { if (controller.signal.aborted) holdCleanup(cancellation); throw error; }
+      }
+      if (hop === 4) throw new ImportSafetyError("Too many supplier redirects");
+      let next: URL;
+      try { next = new URL(location, current); }
+      catch { throw new ImportSafetyError("Invalid supplier redirect URL."); }
+      if (next.origin !== new URL(current).origin) {
+        if (hasCredentials) throw new ImportSafetyError("Authenticated cross-origin redirect blocked; credentials were not forwarded.");
+        if (policy.sameOriginRedirects) throw new ImportSafetyError("Supplier cross-origin redirect blocked; source identity changed.");
       }
       current = next.toString();
     }
-    throw new Error("Too many redirects");
+    throw new ImportSafetyError("Too many supplier redirects");
   } finally {
-    activeDownloads--;
+    returned = true;
+    if (cleanupCount === 0) activeDownloads--;
     clearTimeout(timer);
     parentSignal?.removeEventListener("abort", onParentAbort);
   }

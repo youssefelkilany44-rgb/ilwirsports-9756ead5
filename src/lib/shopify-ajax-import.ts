@@ -47,8 +47,12 @@ function image(value: unknown, endpoint: URL): string | null {
     return u.protocol === "https:" && !u.username && !u.password && !u.port ? u.toString() : null;
   } catch { return null; }
 }
-export function canonicalFromShopifyAjax(raw: unknown, source: string, now = new Date()): CanonicalProduct {
-  const endpoint = shopifyAjaxEndpoint(source);
+export function canonicalFromShopifyAjax(raw: unknown, source: string, now = new Date(), verifiedEndpoint?: URL): CanonicalProduct {
+  const requested = shopifyAjaxEndpoint(source);
+  const endpoint = verifiedEndpoint ?? requested;
+  if (verifiedEndpoint && (!requested || verifiedEndpoint.origin !== requested.origin || verifiedEndpoint.pathname.split("/").pop() !== requested.pathname.split("/").pop())) {
+    throw new Error("Shopify response did not prove the requested product origin.");
+  }
   const p = asJsonObject(raw);
   const handle = endpoint?.pathname.match(productPath)?.[2];
   const productId = id(p?.id);

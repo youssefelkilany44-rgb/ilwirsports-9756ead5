@@ -118,7 +118,8 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it("fails closed when a redirect body cannot be released within the deadline", async () => {
-    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    let release!:()=>void;
+    const cancel = vi.fn(() => new Promise<void>(resolve => { release=resolve; }));
     const fetchMock = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({ cancel }),
       { status: 302, headers: { location: "/new" } }));
     vi.stubGlobal("fetch", fetchMock);
@@ -126,6 +127,8 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
       .rejects.toMatchObject({ name: "AbortError" });
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    release();
+    await new Promise(resolve=>setTimeout(resolve,0));
   });
   it("limits concurrent downloads and releases capacity on failure and completion", async () => {
     const controls = new Map<string,{resolve:(response:Response)=>void; reject:(error:Error)=>void}>();
@@ -157,11 +160,39 @@ describe("Spec038 domain 15 bounded marketplace/Shopify product imports", () => 
     await expect(result).rejects.toMatchObject({ name: "AbortError" });
     finish(new Response(new ReadableStream<Uint8Array>({ cancel })));
     await vi.waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    await new Promise(resolve=>setTimeout(resolve,0));
   });
   it("does not forward a standalone connection key to another origin", async () => {
     const fetchMock = vi.fn(async () => new Response(null, {status:302,headers:{location:"https://other.example/redirect"}}));
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchWithTimeout("https://gateway.example/actor",{headers:{"X-Connection-Api-Key":"fixture-only"}}, 300)).rejects.toThrow(/Authenticated cross-origin redirect blocked/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  const shopifySource = "https://fixture.myshopify.com/en-my/products/kit";
+  const ajaxPayload = {id:42,handle:"kit",title:"Fixture kit",variants:[],options:[],images:[]};
+  it("rejects cross-origin Shopify redirects before following or trying recovery adapters", async()=>{
+    const transport=vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://other.example/products/kit.js"}}));vi.stubGlobal("fetch",transport);
+    const result=await extractProductImportPreview(shopifySource);
+    expect(result.title).toBeNull();expect(result.recovery).toEqual(["upload_images","enter_manually"]);expect(transport).toHaveBeenCalledTimes(1);
+  });
+  it("retains final same-origin Ajax provenance after locale redirect", async()=>{
+    const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:302,headers:{location:"/products/kit.js"}})).mockResolvedValueOnce(new Response(JSON.stringify(ajaxPayload)));vi.stubGlobal("fetch",transport);
+    const result=await extractProductImportPreview(shopifySource);expect(result.canonical.raw_source_reference).toBe("https://fixture.myshopify.com/products/kit.js");expect(transport).toHaveBeenCalledTimes(2);
+  });
+  it("rejects same-origin redirection to a different product even if payload handle matches", async()=>{
+    const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:302,headers:{location:"/products/other.js"}})).mockResolvedValueOnce(new Response(JSON.stringify(ajaxPayload)));vi.stubGlobal("fetch",transport);
+    const result=await extractProductImportPreview(shopifySource);expect(result.title).toBeNull();expect(result.recovery).toEqual(["upload_images","enter_manually"]);expect(transport).toHaveBeenCalledTimes(2);
+  });
+  it("recovers ordinary Ajax endpoint failure using the established HTML adapter", async()=>{
+    const html="<html><head><title>Fallback kit</title><meta property=\"og:title\" content=\"Fallback kit\"><meta property=\"og:description\" content=\"A real fallback exercise kit description\"></head></html>";
+    const transport=vi.fn().mockResolvedValueOnce(new Response(null,{status:404})).mockResolvedValueOnce(new Response(html));vi.stubGlobal("fetch",transport);
+    const result=await extractProductImportPreview(shopifySource);expect(result.title).toContain("Fallback kit");expect(result.canonical.extractor).toBe("direct_html");expect(transport).toHaveBeenCalledTimes(2);
+  });
+  it("keeps slots occupied by abort-ignoring downloads until their late bodies are cancelled", async()=>{
+    const controls:((r:Response)=>void)[]=[];const transport=vi.fn(()=>new Promise<Response>(resolve=>controls.push(resolve))) as unknown as typeof fetch;
+    const load=()=>fetchBoundedImport("https://fixture.example/a",undefined,25,async()=>{},transport);
+    const a=load();const b=load();await Promise.all([expect(a).rejects.toMatchObject({name:"AbortError"}),expect(b).rejects.toMatchObject({name:"AbortError"})]);
+    await expect(load()).rejects.toThrow(/capacity is busy/);expect(controls).toHaveLength(2);controls.forEach(done=>done(new Response("late")));await new Promise(resolve=>setTimeout(resolve,0));
+    const c=fetchBoundedImport("https://fixture.example/a",undefined,100,async()=>{},async()=>new Response("ok"));expect(await(await c).text()).toBe("ok");
   });
 });

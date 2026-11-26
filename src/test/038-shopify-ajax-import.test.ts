@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { canonicalFromShopifyAjax, shopifyAjaxEndpoint } from "@/lib/shopify-ajax-import";
 import { adaptersForUrl } from "@/lib/product-source-adapters.server";
+import { fetchBoundedImport } from "@/lib/import-fetch-safety";
 
 const source = "https://fixture.myshopify.com/en-my/products/training-kit?variant=101";
 const fixture = {
@@ -42,9 +43,10 @@ describe("Spec038 Shopify Ajax draft facts", () => {
   it("runs the adapter through the supplied guarded fetch", async () => {
     const adapter=adaptersForUrl(source)[0];
     expect(adapter.extractor).toBe("shopify_ajax");
-    const fetchSafe=vi.fn(async()=>new Response(JSON.stringify(fixture),{headers:{"content-type":"application/json"}}));
+    const fetchSafe=vi.fn((url:string,init?:RequestInit,ms=1000,policy?:{sameOriginRedirects?:boolean})=>fetchBoundedImport(url,init,ms,async()=>{},async()=>new Response(JSON.stringify(fixture),{headers:{"content-type":"application/json"}}),policy));
     const c=await adapter.extract(source,{fetchSafe});
-    expect(fetchSafe).toHaveBeenCalledWith("https://fixture.myshopify.com/en-my/products/training-kit.js",{headers:{Accept:"application/json"}});
+    expect(fetchSafe).toHaveBeenCalledWith("https://fixture.myshopify.com/en-my/products/training-kit.js",{headers:{Accept:"application/json"}},undefined,{sameOriginRedirects:true});
+    expect(adaptersForUrl(source).map(a=>a.extractor)).toEqual(["shopify_ajax","direct_html","public_reader"]);
     expect(c.source_product_id).toBe("100");
     expect(adaptersForUrl("https://brand.example/products/boot")[0].extractor).toBe("direct_html");
   });
