@@ -12,7 +12,7 @@ const db=supabaseAdmin as unknown as SupabaseClient;
 const TOOL="store_visual_page_mutate";
 const columns="id,slug,kind,version,draft_revision,published_revision,scheduled_revision,publish_at,archived,updated_at";
 const fp=(r:PageMutation)=>fingerprintConfirmState(canonicalJson(r));
-const unavailable=()=>{throw new Error("visual_storage_unavailable");};
+function unavailable(): never { throw new Error("visual_storage_unavailable"); }
 function checkError(error:unknown){
  if(error===null)return;
  const e=error as {message?:unknown;code?:unknown}|null;

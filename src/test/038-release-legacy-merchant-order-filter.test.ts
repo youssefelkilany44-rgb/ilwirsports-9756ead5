@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
-import { selectMerchantOrderPage, selectPersistedMerchantOrderPage, type MerchantOrderCandidate } from "@/lib/store/merchant-order-page";
+import { selectMerchantOrderPage, selectPersistedMerchantOrderPage, normalizeMerchantOrderEntitlements, type MerchantOrderCandidate } from "@/lib/store/merchant-order-page";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
 import { filterOrders } from "@/lib/order-search";
 import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
@@ -99,7 +99,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const ts = "2026-11-24T16:00:00.000Z"; // Malaysia Nov 25 midnight.
-const product = (id: string, kind = "physical", overrides: Record<string, unknown> = {}) => ({
+const product = (id: string, kind = "physical", overrides: Partial<Omit<MerchantOrderCandidate, "order_items" | "order_entitlements" | "free_claims">> & { order_items?: NonNullable<MerchantOrderCandidate["order_items"]>; order_entitlements?: Array<{id:string;kind?:string|null}>; free_claims?: NonNullable<MerchantOrderCandidate["free_claims"]> } = {}) => ({
   id, created_at: ts, status: "paid", payment_mode: "live", total_cents: 1000, currency: "MYR",
   user_id: null, shipping_name: "Fixture customer", guest_email: null, shipping_phone: null, shipping_city: null,
   order_items: [{ id: id + "-line", order_id:id, variant_id: kind, quantity:1, unit_price_cents:overrides.total_cents ?? 1000 }],
@@ -136,7 +136,7 @@ describe("Narrow release merchant order entry points", () => {
       product("matrix-" + index, index % 2 ? "physical" : "digital_download", {
         status, payment_mode: ["live", "sandbox", "free", null][index % 4],
         shipping_name: index % 2 ? "Needle customer" : "Other customer",
-      }))] as MerchantOrderCandidate[];
+      }))];
     const legacyCategories = ["all", "store_product", "competition", "mixed", "unclassified"] as const;
     const modes = ["all", "live", "sandbox", "free", "unknown"] as const;
     const actions = ["all", "payment_review", "refund_review", "parcel_review"] as const;
@@ -154,7 +154,7 @@ describe("Narrow release merchant order entry points", () => {
               if (action === "payment_review" && row.status !== "pending_review") return false;
               if (action === "refund_review" && row.status !== "refund_requested") return false;
               if (action === "parcel_review" && !(row.business_domain === "store_product" &&
-                merchantOrderPresentationKind(row) === "physical" && ["paid","packed","shipped"].includes(row.status))) return false;
+                merchantOrderPresentationKind({...row,order_entitlements:normalizeMerchantOrderEntitlements(row.order_entitlements)}) === "physical" && ["paid","packed","shipped"].includes(row.status))) return false;
               return true;
             });
           const selected = matching.filter(row => !status || row.status === status)

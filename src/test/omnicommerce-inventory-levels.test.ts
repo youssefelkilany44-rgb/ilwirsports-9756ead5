@@ -67,15 +67,15 @@ describe("OmniCommerce physical inventory availability",()=>{
  it("executes actual MCP success, role-denial and bounded-error handlers",async()=>{
   const ctx={isAuthenticated:()=>true,getUserId:()=>actor} as any;
   G.rows=[row(5,9,8)];
-  const result=await getLevels.handler({limit:10},ctx);
+  const result=await getLevels.handler({product_id:undefined,cursor:undefined,limit:10},ctx);
   expect(result).toMatchObject({structuredContent:{result:{items:[{variant_id:id(5),available:1}],complete:true}}});
-  const low=await lowStock.handler({limit:10,threshold:2},ctx);
+  const low=await lowStock.handler({product_id:undefined,cursor:undefined,limit:10,threshold:2},ctx);
   expect(low).toMatchObject({structuredContent:{result:{threshold:2,items:[{available:1}]}}});
   G.from.mockClear();
-  expect(await lowStock.handler({limit:10,threshold:2},{isAuthenticated:()=>false} as any)).toMatchObject({isError:true});
+  expect(await lowStock.handler({product_id:undefined,cursor:undefined,limit:10,threshold:2},{isAuthenticated:()=>false} as any)).toMatchObject({isError:true});
   expect(G.from).not.toHaveBeenCalled();
   G.error={message:"private raw db error"};
-  const denied=await getLevels.handler({limit:10},ctx);
+  const denied=await getLevels.handler({product_id:undefined,cursor:undefined,limit:10},ctx);
   expect(denied).toMatchObject({isError:true,structuredContent:{error:{code:"backend_unavailable"}}});
   expect(JSON.stringify(denied)).not.toContain("private raw db error");
  });

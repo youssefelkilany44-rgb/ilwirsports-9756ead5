@@ -86,6 +86,6 @@ describe("R53 recovered visual page authority",()=>{
   const calls:[[any,any],[any,any],[any,any],[any,any],[any,any]]=[[listTool,{offset:0,search:""}],[detailTool,{id:pageId}],[receiptTool,{id:requestId}],[mutateTool,{request:req}],[authoringTool,{}]];
   for(const [tool,input] of calls){h.admin.mockResolvedValueOnce({ok:false,code:"forbidden"});expect((await tool.handler(input,ctx)).isError).toBe(true);}
   expect(h.from).not.toHaveBeenCalled();expect(h.rpc).not.toHaveBeenCalled();
-  const r=await authoringTool.handler({},ctx);expect(z.object(authoringTool.outputSchema).strict().safeParse(r.structuredContent).success).toBe(true);
+  const r=await authoringTool.handler({},ctx);if(!authoringTool.outputSchema)throw Error("Missing authoring output contract");expect(z.object(authoringTool.outputSchema).strict().safeParse(r.structuredContent).success).toBe(true);
  });
 });

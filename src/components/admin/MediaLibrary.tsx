@@ -2,18 +2,19 @@ import {mediaSignedPut,mediaSignedPutUrl} from "@/lib/store/media-upload-client"
 import {useAuth} from "@/lib/auth";
 import {isRasterMime} from "@/lib/store/media-raster";
 import {useEffect,useRef,useState} from "react";
+import {captureVideoFrame} from "@/lib/store/capture-video-frame";
 import {useServerFn} from "@tanstack/react-start";
 import {verifyMediaAssetFn,createMediaUploadFn,finalizeMediaUploadFn,mediaUploadStatusFn,cancelMediaUploadFn,listMediaAssetsFn,editMediaAssetFn,getMediaUsageFn,listMediaJobsFn,createMediaDerivativeFn,importMediaArtworkFn,getMediaLineageFn,backfillMediaReferenceSourceFn} from "@/lib/store/media-library.functions";
 import {publicUploadMimes,MEDIA_MAX,type MediaAsset,type MediaMime} from "@/lib/store/media-library";
 const button="min-h-11 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50";
 const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
-type LibraryProps={onSelect?:(asset:MediaAsset)=>void;imagesOnly?:boolean};
+type LibraryProps={onSelect?:(asset:MediaAsset)=>void;imagesOnly?:boolean;videoUrl?:string|null};
 export function MediaLibrary(props:LibraryProps){
  const {user,session,loading}=useAuth();
  if(loading||!user||!session||session.user.id!==user.id)return <p role="status" className="text-sm text-muted-foreground">Sign in to manage media.</p>;
  return <ScopedMediaLibrary key={user.id} {...props} actor={user.id} accessToken={session.access_token}/>;
 }
-function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:LibraryProps&{actor:string;accessToken:string}){
+function ScopedMediaLibrary({onSelect,imagesOnly=false,videoUrl,actor,accessToken}:LibraryProps&{actor:string;accessToken:string}){
  const verify=useServerFn(verifyMediaAssetFn),list=useServerFn(listMediaAssetsFn),create=useServerFn(createMediaUploadFn),finalize=useServerFn(finalizeMediaUploadFn),status=useServerFn(mediaUploadStatusFn),cancel=useServerFn(cancelMediaUploadFn),edit=useServerFn(editMediaAssetFn);
  const inspectUsage=useServerFn(getMediaUsageFn),listJobs=useServerFn(listMediaJobsFn),derive=useServerFn(createMediaDerivativeFn),importArtwork=useServerFn(importMediaArtworkFn),getLineage=useServerFn(getMediaLineageFn),backfill=useServerFn(backfillMediaReferenceSourceFn);
  const [sourceUrl,setSourceUrl]=useState("");
@@ -26,6 +27,7 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[licensed,setLicensed]=useState(false),[job,setJob]=useState<string|null>(null),[phase,setPhase]=useState(""),[uploadFolder,setUploadFolder]=useState("");
  const lock=useRef(false),transfer=useRef<XMLHttpRequest|null>(null);
  const [progress,setProgress]=useState<number|null>(null);
+ const [frameSeconds,setFrameSeconds]=useState("5"),[localFrameVideo,setLocalFrameVideo]=useState<File|null>(null);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn()}catch(e){setError("Media operation unavailable. Check the original job or refresh the verified asset before retrying.")}finally{lock.current=false;setBusy(false);setProgress(null)}}
  async function load(offset=0,archived=showArchived){
   const result=await list({data:{search,offset,archived,...(folder?{folder}:{}),...(mime?{mime}:{})}});
@@ -61,6 +63,13 @@ function ScopedMediaLibrary({onSelect,imagesOnly=false,actor,accessToken}:Librar
    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={licensed} onChange={e=>setLicensed(e.target.checked)}/> I own or have permission to publish this file, and it contains no private or paid originals.</label>
    <label className="text-sm">Upload folder<input className={field} value={uploadFolder} onChange={e=>setUploadFolder(e.target.value)}/></label>
    <label className="block text-sm">Choose file (images up to 8 MB / 4 MP; GIF up to 4 MB; video up to 20 MB, 180 seconds, 1080p-equivalent)<input type="file" className="block w-full" accept={publicUploadMimes.filter(m=>!imagesOnly||m.startsWith("image/")).join(",")} disabled={busy||!licensed} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(()=>upload(file))}}/></label>
+   {videoUrl!==undefined&&imagesOnly&&<div className="space-y-2 rounded-lg border p-3">
+    <p className="text-sm font-semibold">Capture a video frame as artwork</p>
+    <label className="block text-sm">Optional local MP4/WebM<input type="file" accept="video/mp4,video/webm" disabled={busy} onChange={e=>setLocalFrameVideo(e.target.files?.[0]??null)}/></label>
+    <label className="block text-sm">Frame timestamp (seconds)<input className={field} type="number" min="0" step="0.1" value={frameSeconds} onChange={e=>setFrameSeconds(e.target.value)}/></label>
+    <button type="button" className={button} disabled={busy||!licensed||(!localFrameVideo&&!videoUrl)||!frameSeconds.trim()} onClick={()=>void run(async()=>{const source=localFrameVideo??videoUrl;if(!source)throw Error("Choose a video.");await upload(await captureVideoFrame(source,Number(frameSeconds)))})}>Capture and verify frame</button>
+    <p className="text-xs text-muted-foreground">A remote source must permit cross-origin decoding. Captured images use the same private staging and byte verification as other uploads.</p>
+   </div>}
    <label className="block text-sm">Import existing ILWIR artwork URL<input className={field} type="url" value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} placeholder="https://ilwirsports.app/store/..." /></label>
    <p className="text-xs text-muted-foreground">Direct public JPEG, PNG or WebP only, from ILWIR store or configured public artwork storage. No signed or arbitrary external URLs.</p>
    <button className={button} type="button" disabled={busy||!licensed||!sourceUrl.trim()} onClick={()=>void run(async()=>{setPhase("Importing and verifying artwork");const result=await importArtwork({data:{url:sourceUrl,folder:uploadFolder||"imports",publicLicensed:true}});setSelected(result.asset);setPhase("Verified import");setSourceUrl("");await load();await loadJobs()})}>Import artwork</button>

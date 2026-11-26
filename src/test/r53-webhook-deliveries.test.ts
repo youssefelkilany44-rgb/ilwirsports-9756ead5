@@ -18,6 +18,7 @@ const invoke=(input:any={provider:"hitpay",limit:1})=>tool.handler(input,ctx) as
 describe("merchant HitPay observation ledger",()=>{
  it("uses a scoped exact-count page and preserves microsecond cursor",async()=>{
   const r=await invoke();
+  if(!tool.outputSchema)throw Error("Missing webhook output contract");
   expect(z.object(tool.outputSchema).strict().safeParse(r.structuredContent).success).toBe(true);
   expect(r.structuredContent).toMatchObject({has_more:true,provider:"hitpay",deliveries:[{id:a.id,origin:"unverified",event_type:"completed"}]});
   expect(decodeAuditPageCursor(r.structuredContent.next_before)).toEqual({at:a.created_at,id:a.id});

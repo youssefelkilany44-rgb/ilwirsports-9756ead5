@@ -7,7 +7,7 @@ import {canonicalMediaAsset,mediaCatalogJobRow,mediaAssetListResult,mediaJobList
 import {z} from "zod";
 const db=supabaseAdmin as unknown as SupabaseClient;
 const columns="id,sha256,path,mime,bytes,name,folder,alt,focal_x,focal_y,version,archived";
-const failure=()=>{throw Error("media_catalog_unavailable")};
+function failure(): never { throw Error("media_catalog_unavailable"); }
 async function admin(actor:string){if(!z.string().uuid().safeParse(actor).success)failure();await assertAdmin(actor);}
 function boundedRows(raw:unknown,total:unknown,offset:number,limit:number){
  if(!Array.isArray(raw)||typeof total!=="number"||!Number.isSafeInteger(total)||total<0||raw.length!==Math.min(limit,Math.max(0,total-offset)))failure();

@@ -99,7 +99,7 @@ function adaptBrokenDialogTreeWalker(): () => void {
         while ((node = next())) {
           if (rejected?.contains(node)) continue;
           rejected = null;
-          const decision = filter.acceptNode(node);
+          const decision = typeof filter === "function" ? filter(node) : filter.acceptNode(node);
           if (decision === NodeFilter.FILTER_ACCEPT) return node;
           if (decision === NodeFilter.FILTER_REJECT) rejected = node;
         }

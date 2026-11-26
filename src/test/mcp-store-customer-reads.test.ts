@@ -49,7 +49,7 @@ describe("MCP customer store read contracts", () => {
       mockStoreClient({ reward_points_ledger: result([], { message: "ledger unavailable" }) }),
     );
 
-    const response: any = await getMyStoreRewardsTool.handler({}, ctx);
+    const response: any = await getMyStoreRewardsTool.handler({ claim_order_id: undefined }, ctx);
 
     expect(response.isError).toBe(true);
     expect(response.structuredContent?.error?.code).toBe("store_read_failed");
