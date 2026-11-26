@@ -1,3 +1,5 @@
+import { InventoryAdjustmentControl } from "./-inventory-adjustment";
+import { merchantPhysicalInventory } from "@/lib/store/merchant-product-index";
 import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -124,7 +126,7 @@ export function ProductDetails({ product }: { product: any }) {
           product_id: product.id,
           // D-01: blank SKU -> null (server normalises too).
           sku: normalizeSku(v.sku),
-          stock: Number(v.stock) || 0,
+          stock: v.id ? undefined : Number(v.stock) || 0,
           price_cents:
             v.price_cents === "" || v.price_cents == null ? null : Number(v.price_cents),
           gtin: v.gtin || null,
@@ -469,16 +471,11 @@ export function ProductDetails({ product }: { product: any }) {
                 title="Manufacturer part number; never copy the internal SKU"
                 className={`${inputCls} max-w-[130px]`}
               />
-              <input
-                type="number"
-                defaultValue={v.stock}
-                onBlur={(e) =>
-                  Number(e.target.value) !== v.stock &&
-                  saveVariant.mutate({ ...v, stock: Number(e.target.value) })
-                }
-                placeholder="stock"
-                className={`${inputCls} max-w-[80px]`}
-              />
+              {merchantPhysicalInventory(product) && (product.inventory_policy == null || ["finite", "preorder"].includes(product.inventory_policy)) ? (
+                <InventoryAdjustmentControl variantId={v.id} stock={v.stock} onChanged={() => { void refresh(); }} />
+              ) : (
+                <span className="text-muted-foreground">On hand: {v.stock ?? "unavailable"}</span>
+              )}
               {(v.reserved ?? 0) > 0 && (
                 <span
                   className="self-center whitespace-nowrap text-[10px] text-amber-200/80"

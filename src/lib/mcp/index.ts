@@ -1,3 +1,8 @@
+import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
+import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
+import storeListLocationsTool from "./tools/store-list-locations";
+import storeManageStockLocationsTool from "./tools/store-manage-stock-locations";
+import storeGetFreeClaimSummaryTool from "./tools/store-get-free-claim-summary";
 import storeMediaReferenceBackfillTool from "./tools/store-media-reference-backfill";
 import storeGetMediaUsageTool from "./tools/store-get-media-usage";
 import storeGetMediaLineageTool from "./tools/store-get-media-lineage";
@@ -283,6 +288,11 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeAdjustInventoryTool,
+    storeGetInventoryHistoryTool,
+    storeListLocationsTool,
+    storeManageStockLocationsTool,
+    storeGetFreeClaimSummaryTool,
     storeMediaReferenceBackfillTool,
     storeGetMediaUsageTool,
     storeGetMediaLineageTool,

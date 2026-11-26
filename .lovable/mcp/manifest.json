@@ -21,6 +21,1136 @@
     },
     "tools": [
       {
+        "name": "store_adjust_inventory",
+        "title": "Preview or confirm an audited physical inventory adjustment",
+        "description": "Staff only. Preview a counted target on-hand quantity (not available quantity) and reason; confirm with the exact signed token and snapshot after owner authorization. Held stock cannot be consumed. Identical retries return the original receipt; no mutation on preview. Uses the existing variant stock and reservations, not a separate inventory balance.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "preview",
+                "confirm"
+              ]
+            },
+            "variant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "new_stock": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "count_correction",
+                "received",
+                "damaged",
+                "lost",
+                "other"
+              ]
+            },
+            "snapshot": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "reserved": {
+                  "$ref": "#/properties/snapshot/properties/stock"
+                },
+                "available": {
+                  "$ref": "#/properties/snapshot/properties/stock"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^\\d{1,10}(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "variant_id",
+                "product_id",
+                "stock",
+                "reserved",
+                "available",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "confirmation_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "mode",
+            "variant_id",
+            "new_stock",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "snapshot": {
+                      "type": "object",
+                      "properties": {
+                        "variant_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "product_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "stock": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "reserved": {
+                          "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                        },
+                        "available": {
+                          "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                        },
+                        "version": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "variant_id",
+                        "product_id",
+                        "stock",
+                        "reserved",
+                        "available",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "new_stock": {
+                      "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "count_correction",
+                        "received",
+                        "damaged",
+                        "lost",
+                        "other"
+                      ]
+                    },
+                    "confirmation_token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "snapshot",
+                    "new_stock",
+                    "reason",
+                    "confirmation_token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "audit_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "changed": {
+                          "type": "boolean"
+                        },
+                        "already_applied": {
+                          "type": "boolean"
+                        },
+                        "variant_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "before": {
+                          "type": "object",
+                          "properties": {
+                            "product_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^\\d{1,10}(?![\\s\\S])"
+                            },
+                            "stock": {
+                              "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                            },
+                            "reserved": {
+                              "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                            }
+                          },
+                          "required": [
+                            "product_id",
+                            "version",
+                            "stock",
+                            "reserved"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "after": {
+                          "type": "object",
+                          "properties": {
+                            "product_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "stock": {
+                              "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                            },
+                            "reserved": {
+                              "$ref": "#/properties/result/anyOf/0/properties/snapshot/properties/stock"
+                            },
+                            "reason": {
+                              "$ref": "#/properties/result/anyOf/0/properties/reason"
+                            }
+                          },
+                          "required": [
+                            "product_id",
+                            "stock",
+                            "reserved",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "audit_id",
+                        "changed",
+                        "already_applied",
+                        "variant_id",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "receipt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_inventory_history",
+        "title": "Read audited manual stock adjustments",
+        "description": "Staff only. Read a variant's manual inventory adjustment receipts with before/after and reason. Stable UUID cursor order. Covers manual corrections recorded by the audited adjustment operation; does not claim complete historical sale, reservation or transfer movements.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "variant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "cursor": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "variant_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "before": {
+                        "type": "object",
+                        "properties": {
+                          "product_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "version": {
+                            "type": "string",
+                            "pattern": "^\\d{1,10}(?![\\s\\S])"
+                          },
+                          "stock": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "reserved": {
+                            "$ref": "#/properties/result/properties/items/items/properties/before/properties/stock"
+                          }
+                        },
+                        "required": [
+                          "product_id",
+                          "version",
+                          "stock",
+                          "reserved"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "after": {
+                        "type": "object",
+                        "properties": {
+                          "product_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "stock": {
+                            "$ref": "#/properties/result/properties/items/items/properties/before/properties/stock"
+                          },
+                          "reserved": {
+                            "$ref": "#/properties/result/properties/items/items/properties/before/properties/stock"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "count_correction",
+                              "received",
+                              "damaged",
+                              "lost",
+                              "other"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "product_id",
+                          "stock",
+                          "reserved",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "created_at",
+                      "before",
+                      "after"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "coverage": {
+                  "type": "string",
+                  "const": "manual_adjustments_only"
+                }
+              },
+              "required": [
+                "items",
+                "next_cursor",
+                "complete",
+                "coverage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_list_locations",
+        "title": "List the stock-location directory",
+        "description": "Store staff only (admin, super_admin, store_manager). Read existing location identities, names and active status. Defaults to active locations; include_inactive also returns inactive locations. UUID keyset pages contain current metadata, not a frozen multi-page snapshot or chronological order. A verified empty page means the selected directory page is empty; read failure is unavailable. Coverage is location_directory_only: there are no allocated stock quantities, incoming purchase orders or implied warehouses. This read does not prove whether an earlier uncertain operation committed.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "include_inactive": {
+              "type": "boolean",
+              "default": false
+            },
+            "cursor": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "number",
+                  "const": 1
+                },
+                "coverage": {
+                  "type": "string",
+                  "const": "location_directory_only"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+                      },
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}(?![\\s\\S])"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "is_active": {
+                        "type": "boolean"
+                      },
+                      "version": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])"
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updated_at": {
+                        "$ref": "#/properties/result/properties/items/items/properties/created_at"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "name",
+                      "is_active",
+                      "version",
+                      "created_at",
+                      "updated_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100
+                },
+                "next_cursor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/result/properties/items/items/properties/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "complete": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema_version",
+                "coverage",
+                "items",
+                "next_cursor",
+                "complete"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_manage_stock_locations",
+        "title": "Preview or confirm stock-location metadata",
+        "description": "Store staff only (admin, super_admin, store_manager). Preview creating an actual location, editing its name, deactivating it or reactivating it. Confirm only after owner approval, echoing the complete returned request and signed confirmation_token. Codes are immutable lowercase ASCII and remain reserved when inactive. No delete, stock allocation, quantity change, receiving or procurement is provided. Preview only reads. Confirm binds the verified actor, this fixed tool, target and exact snapshot/request; a generic confirm flag is insufficient. The immutable operation receipt describes the original change, including on replay, and is not proof of current metadata. After an unknown result, retry the identical request while its 15-minute token is valid. Expired-token receipt recovery is not supported; a fresh preview is a new decision, not reconciliation of the old outcome.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "preview",
+                "confirm"
+              ]
+            },
+            "request": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "create"
+                        },
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}(?![\\s\\S])"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "edit"
+                        },
+                        "location_id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+                        },
+                        "name": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/name"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "deactivate"
+                        },
+                        "location_id": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "reactivate"
+                        },
+                        "location_id": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "create"
+                        },
+                        "code": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/code"
+                        },
+                        "name": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/name"
+                        },
+                        "expected": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "code",
+                        "name",
+                        "expected"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "edit"
+                        },
+                        "location_id": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                        },
+                        "name": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/name"
+                        },
+                        "expected": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                            },
+                            "code": {
+                              "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/code"
+                            },
+                            "name": {
+                              "$ref": "#/properties/request/anyOf/0/anyOf/0/properties/name"
+                            },
+                            "is_active": {
+                              "type": "boolean"
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])"
+                            },
+                            "created_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "updated_at": {
+                              "$ref": "#/properties/request/anyOf/1/anyOf/1/properties/expected/properties/created_at"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "is_active",
+                            "version",
+                            "created_at",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id",
+                        "name",
+                        "expected"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "deactivate"
+                        },
+                        "location_id": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                        },
+                        "expected": {
+                          "$ref": "#/properties/request/anyOf/1/anyOf/1/properties/expected"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id",
+                        "expected"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "const": "reactivate"
+                        },
+                        "location_id": {
+                          "$ref": "#/properties/request/anyOf/0/anyOf/1/properties/location_id"
+                        },
+                        "expected": {
+                          "$ref": "#/properties/request/anyOf/1/anyOf/1/properties/expected"
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "location_id",
+                        "expected"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "confirmation_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "mode",
+            "request"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "request": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "const": "create"
+                            },
+                            "code": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9_-]{0,31}(?![\\s\\S])"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "expected": {
+                              "type": "null"
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "code",
+                            "name",
+                            "expected"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "const": "edit"
+                            },
+                            "location_id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+                            },
+                            "name": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/0/properties/name"
+                            },
+                            "expected": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                                },
+                                "code": {
+                                  "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/0/properties/code"
+                                },
+                                "name": {
+                                  "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/0/properties/name"
+                                },
+                                "is_active": {
+                                  "type": "boolean"
+                                },
+                                "version": {
+                                  "type": "string",
+                                  "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])"
+                                },
+                                "created_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "updated_at": {
+                                  "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected/properties/created_at"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "code",
+                                "name",
+                                "is_active",
+                                "version",
+                                "created_at",
+                                "updated_at"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "location_id",
+                            "name",
+                            "expected"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "const": "deactivate"
+                            },
+                            "location_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                            },
+                            "expected": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected"
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "location_id",
+                            "expected"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "operation": {
+                              "type": "string",
+                              "const": "reactivate"
+                            },
+                            "location_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                            },
+                            "expected": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected"
+                            }
+                          },
+                          "required": [
+                            "operation",
+                            "location_id",
+                            "expected"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "confirmation_token": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "request",
+                    "confirmation_token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "schema_version": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "changed": {
+                          "type": "boolean"
+                        },
+                        "already_applied": {
+                          "type": "boolean"
+                        },
+                        "receipt": {
+                          "type": "object",
+                          "properties": {
+                            "receipt_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                            },
+                            "actor_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                            },
+                            "operation_key": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                            },
+                            "location_id": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/location_id"
+                            },
+                            "request": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request"
+                            },
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected"
+                            },
+                            "recorded_at": {
+                              "$ref": "#/properties/result/anyOf/0/properties/request/anyOf/1/properties/expected/properties/created_at"
+                            }
+                          },
+                          "required": [
+                            "receipt_id",
+                            "actor_id",
+                            "operation_key",
+                            "location_id",
+                            "request",
+                            "before",
+                            "after",
+                            "recorded_at"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "schema_version",
+                        "changed",
+                        "already_applied",
+                        "receipt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_free_claim_summary",
+        "title": "Read free claim ledger totals",
+        "description": "Staff only. Committed free claims, verified zero-value orders, separate account and guest identities, entitlement status and recorded download attempts. No paid revenue or inferred delivery.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "committed_claim_records": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "verified_free_claims": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "verified_free_orders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "review_claim_records": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "distinct_account_holders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "distinct_guest_hashes": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "accepted_claim_orders": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "delivered_order_records": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "active_entitlements": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "revoked_entitlements": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "allowed_download_attempts": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                },
+                "denied_download_attempts": {
+                  "$ref": "#/properties/result/properties/committed_claim_records"
+                }
+              },
+              "required": [
+                "committed_claim_records",
+                "verified_free_claims",
+                "verified_free_orders",
+                "review_claim_records",
+                "distinct_account_holders",
+                "distinct_guest_hashes",
+                "accepted_claim_orders",
+                "delivered_order_records",
+                "active_entitlements",
+                "revoked_entitlements",
+                "allowed_download_attempts",
+                "denied_download_attempts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_media_reference_backfill",
         "title": "Backfill media reference source",
         "description": "Admin-only bounded batch through the installed transactional authority. Reuse request ID for retry; never deletes or changes source records.",

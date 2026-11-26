@@ -1,3 +1,4 @@
+import { StockLocationsSection } from "@/components/admin/StockLocationsSection";
 import { createFileRoute } from "@tanstack/react-router";
 import { getStaffRole } from "@/lib/admin.functions";
 import { StoreSettingsOperations } from "@/components/admin/StoreSettingsOperations";
@@ -124,6 +125,7 @@ function StoreSettingsPage() {
         </div>
       )}
 
+      {staffRoles.data?.roles?.some(role => ["admin","super_admin","store_manager"].includes(role)) && <StockLocationsSection />}
       <StoreSettingsOperations
         roles={staffRoles.data?.roles ?? []}
         checkingRoles={staffRoles.isLoading}

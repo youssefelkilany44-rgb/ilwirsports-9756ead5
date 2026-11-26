@@ -2214,7 +2214,7 @@ const variantSchema = z.object({
     .nullable()
     .optional(),
   mpn: z.string().min(1).max(70).nullable().optional(),
-  stock: z.number().int().min(0),
+  stock: z.number().int().min(0).optional(),
   price_cents: z.number().int().min(0).nullable().optional(),
   // Parcel overrides — null falls back to the product default.
   weight_g: z.number().int().positive().nullable().optional(),
@@ -2231,12 +2231,16 @@ export const upsertVariant = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     // D-01: blank SKU -> NULL (UNIQUE allows many NULLs; "" collides).
     const payload: any = normalizeVariantSku({ ...data });
-    if (!payload.id) delete payload.id;
-    const { data: row, error } = await supabaseAdmin
-      .from("product_variants")
-      .upsert(payload)
-      .select()
-      .single();
+    // Existing variant metadata must never overwrite a newer counted stock or checkout hold.
+    const id = payload.id;
+    delete payload.id;
+    const productId = payload.product_id;
+    const variants = supabaseAdmin.from("product_variants");
+    if (id) { delete payload.stock; delete payload.product_id; }
+    else if (payload.stock === undefined) throw new Error("Initial stock is required.");
+    const { data: row, error } = await (id
+      ? variants.update(payload).eq("id", id).eq("product_id", productId)
+      : variants.insert(payload)).select().single();
     if (error) {
       if (isSkuConflictError(error)) throw new Error(SKU_CONFLICT_MESSAGE);
       throw new Error(error.message);
