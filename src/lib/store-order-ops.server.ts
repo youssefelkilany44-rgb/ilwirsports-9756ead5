@@ -24,7 +24,7 @@ import type { OrderListInput } from "@/lib/mcp/order-read-contracts.server";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
-import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
+import { validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
 export type StoreOpResult = { ok: true; data: unknown } | StoreOpError;
@@ -637,14 +637,14 @@ function bulkPreimage(product: Record<string, any> | undefined, id: string): unk
 
 /** True when the row already holds every value this plan would write. */
 function bulkRowSatisfied(
-  plan: { columns: Record<string, unknown>; visibility: "publish" | "unpublish" | null },
+  plan: { columns: Record<string, unknown>; visibility: "unpublish" | null },
   product: Record<string, any> | undefined,
 ): boolean {
   if (!product) return false;
   for (const [key, value] of Object.entries(plan.columns)) {
     if (canonicalJson(product[key] ?? null) !== canonicalJson(value ?? null)) return false;
   }
-  if (plan.visibility === "publish") return product.is_active === true && product.status === "published";
+
   if (plan.visibility === "unpublish") return product.is_active !== true && product.status !== "published";
   return true;
 }
@@ -659,6 +659,7 @@ export async function storeBulkUpdateProducts(
   const ids = [...new Set(input.product_ids)];
   if (!ids.length || ids.length > 50) return fail("invalid_input", "Pass 1–50 product ids.");
   const set = input.set ?? {};
+  if (set.active === true) return fail("publication_confirmation_required", "Use independently signed publication previews; bulk plan hashes cannot activate products.");
   if (!Object.keys(set).length) return fail("invalid_input", "Nothing to change.");
 
   const { data, error } = await sb
@@ -670,7 +671,7 @@ export async function storeBulkUpdateProducts(
   if (error) return fail("read_failed", "Could not read the products.");
   const byId = new Map(((data ?? []) as Array<Record<string, any>>).map((p) => [p.id, p]));
 
-  type Plan = { product_id: string; title: string | null; columns: Record<string, unknown>; visibility: "publish" | "unpublish" | null; refused: string[] };
+  type Plan = { product_id: string; title: string | null; columns: Record<string, unknown>; visibility: "unpublish" | null; refused: string[] };
   const plans: Plan[] = ids.map((id) => {
     const p = byId.get(id);
     if (!p) return { product_id: id, title: null, columns: {}, visibility: null, refused: ["not_found"] };
@@ -690,15 +691,12 @@ export async function storeBulkUpdateProducts(
     const merged = { ...p, ...columns };
     const willBeActive = set.active ?? p.is_active === true;
     let visibility: Plan["visibility"] = null;
-    if (set.active === true && p.is_active !== true) visibility = "publish";
+
     if (set.active === false && (p.is_active === true || p.status === "published")) visibility = "unpublish";
     if (willBeActive) {
       const truth = validateProductCatalogTruth(merged);
       if (!truth.ok) refused.push(...truth.errors);
-      if (visibility === "publish") {
-        const ready = evaluatePublishReadiness(merged);
-        if (!ready.ok) refused.push(...ready.reasons);
-      }
+
     }
     return { product_id: id, title: p.title ?? null, columns, visibility, refused };
   });
@@ -767,7 +765,7 @@ export async function storeBulkUpdateProducts(
     }
     try {
       if (Object.keys(pl.columns).length) await authority.updateProductDraft({ id: pl.product_id, ...pl.columns }, actx);
-      if (pl.visibility === "publish") await authority.publishProduct({ productId: pl.product_id }, actx);
+
       if (pl.visibility === "unpublish") await authority.unpublishProduct({ productId: pl.product_id }, actx);
       results.push({ product_id: pl.product_id, applied: true });
     } catch (e) {

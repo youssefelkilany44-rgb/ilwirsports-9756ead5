@@ -54,6 +54,11 @@ export type ActionDef<TInput = any, TData = unknown> = {
   staffOnly?: boolean;
   /** Optional readable list of consequences (rendered in preview). */
   previewFor?: (input: TInput) => string[];
+  /** Read persisted state and issue a bound confirmation without applying it. */
+  prepareConfirmation?: (args: {
+    ctx: ActionContext;
+    input: TInput;
+  }) => Promise<ActionResult<TData>>;
   execute: (args: { ctx: ActionContext; input: TInput }) => Promise<ActionResult<TData>>;
   /** Optional deep-link path (leading slash). */
   deepLinkPath?: (input: TInput, result: ActionResult<TData>) => string | null;
@@ -127,6 +132,7 @@ const storePublishSchema = z.object({
   product_id: z.string().uuid().optional(),
   slug: z.string().trim().min(1).max(120).optional(),
   confirm: z.boolean().default(false),
+  confirm_token: z.string().min(1).max(512).optional(),
 });
 
 /* ---------------------------------------------------------------------- */
@@ -482,39 +488,137 @@ export const storeUpdatePriceStockAction: ActionDef<z.infer<typeof storePriceSto
   deepLinkPath: () => `/admin/store/products`,
 };
 
+async function prepareStorePublication({
+  ctx,
+  input,
+}: {
+  ctx: ActionContext;
+  input: z.infer<typeof storePublishSchema>;
+}): Promise<ActionResult> {
+  const adminLink = absolutize(ctx.appOrigin, "/admin/store/products");
+  try {
+    const guard = await requireStoreStaff(ctx);
+    if (!guard.ok) return guard;
+    const resolved = await resolveStoreProduct(ctx, input);
+    if (!resolved.ok) return resolved.result;
+    const { previewProductPublication } = await import("@/lib/store/product-authority.server");
+    const preview = await previewProductPublication(
+      { productId: resolved.product.id },
+      { supabase: ctx.supabase as never, userId: guard.userId },
+    );
+    return {
+      ok: false,
+      code: preview.publishable ? "confirmation_required" : "PUBLISH_NOT_READY",
+      message: preview.publishable
+        ? `Review ${preview.title ?? "this product"} and its payment methods before confirming publication. Open product management to continue: ${adminLink}`
+        : `Not ready to publish: ${preview.reasons.join(", ")}. Fix the saved product, then request another preview: ${adminLink}`,
+      data: {
+        ...preview,
+        confirmation_input: preview.confirm_token
+          ? {
+              product_id: preview.product_id,
+              confirm: true,
+              confirm_token: preview.confirm_token,
+            }
+          : null,
+      },
+      preview: {
+        will_happen: [
+          `Publish the saved product: ${preview.title ?? preview.product_id}.`,
+          "Re-check the exact product, media and payment configuration shown by this preview.",
+        ],
+        next_step: preview.confirm_token
+          ? "After approval, call store_publish_product with the returned product_id, confirm=true and confirm_token."
+          : "Fix every reason, then request a fresh preview.",
+      },
+    };
+  } catch (e) {
+    const reasons = (e as { reasons?: string[] })?.reasons;
+    return {
+      ok: false,
+      code: "publication_preview_unavailable",
+      message: `${reasons?.join(", ") || (e instanceof Error ? e.message : "Publication preview is unavailable.")} Open product management: ${adminLink}`,
+      data: { reasons: reasons ?? [] },
+    };
+  }
+}
+
 export const storePublishProductAction: ActionDef<z.infer<typeof storePublishSchema>> = {
   id: "store_publish_product",
   title: "Publish a product",
   description:
-    "Staff only. Publish a product via the product authority (readiness re-checked, atomic flags). Requires confirm=true. Refusals carry every failing reason — fix them, don't guess.",
+    "Staff only. Preview the saved product and effective payment methods, then publish with confirm=true and the signed confirm_token from that preview. Returns the durable receipt and current read-back separately.",
   schema: storePublishSchema,
   requiresConfirmation: true,
   staffOnly: true,
+  prepareConfirmation: prepareStorePublication,
   previewFor: (input) => [
     "Re-check publish readiness on live state, then activate the product (visible to shoppers).",
     input.product_id ? `Product: ${input.product_id}.` : `Product: ${input.slug ?? "unresolved"}.`,
   ],
   execute: async ({ ctx, input }) => {
+    // A legacy boolean cannot approve a publication whose state was never shown.
+    if (input.confirm !== true || !input.confirm_token)
+      return prepareStorePublication({ ctx, input });
     const guard = await requireStoreStaff(ctx);
     if (!guard.ok) return guard;
     const resolved = await resolveStoreProduct(ctx, input);
     if (!resolved.ok) return resolved.result;
     const { publishProduct } = await import("@/lib/store/product-authority.server");
     try {
-      await publishProduct(
-        { productId: resolved.product.id },
+      const result = await publishProduct(
+        { productId: resolved.product.id, confirmToken: input.confirm_token },
         { supabase: ctx.supabase as never, userId: guard.userId },
       );
-      return { ok: true, code: "published", data: { product_id: resolved.product.id } };
+      const verified = result.read_back === "verified" && result.published === true;
+      return {
+        ok: true,
+        code: verified ? "published" : `publication_committed_readback_${result.read_back}`,
+        message: verified
+          ? result.replayed
+            ? "The earlier publication is recorded and the current product is verified live."
+            : "Publication is recorded and the product is verified live."
+          : result.read_back === "unavailable"
+            ? "Publication is recorded, but the current product could not be verified. Retry with the same confirmation to check the receipt; do not create another publication."
+            : "Publication is recorded, but the product changed afterwards. Review its current state before publishing again.",
+        data: {
+          product_id: resolved.product.id,
+          published: result.published,
+          committed_published: result.committed_published,
+          changed: result.changed,
+          committed_changed: result.committed_changed,
+          replayed: result.replayed,
+          audit_id: result.audit_id,
+          read_back: result.read_back,
+        },
+      };
     } catch (e) {
       const reasons = (e as { reasons?: string[] })?.reasons;
+      const confirmationCode = (e as { code?: unknown })?.code;
+      const freshPreviewRequired =
+        typeof confirmationCode === "string" &&
+        [
+          "confirm_token_stale",
+          "confirm_token_invalid",
+          "confirm_token_expired",
+          "publication_confirmation_required",
+        ].includes(confirmationCode);
       return {
         ok: false,
-        code: "PUBLISH_NOT_READY",
+        code: reasons?.length
+          ? "PUBLISH_NOT_READY"
+          : typeof confirmationCode === "string"
+            ? confirmationCode
+            : "publication_not_verified",
         message:
           reasons?.length
             ? `Not ready to publish: ${reasons.join(", ")}.`
-            : (e instanceof Error ? e.message : "Publish failed."),
+          : freshPreviewRequired
+            ? `${confirmationCode}. Request a fresh preview before another publication. If an earlier submission has an unknown result, keep checking that original confirmation until its result is reconciled.`
+            : confirmationCode === "STAFF_REQUIRED"
+              ? "Staff access is required to review or confirm this publication."
+              : `${e instanceof Error ? e.message : "Publication result unavailable."} Retry with the same confirmation to reconcile its result.`,
+        data: { reasons: reasons ?? [] },
       };
     }
   },
@@ -767,6 +871,11 @@ export async function runAskAction(
   const input = parsed.data as any;
 
   if (action.requiresConfirmation && input.confirm !== true) {
+    if (action.prepareConfirmation) {
+      const result = await action.prepareConfirmation({ ctx, input });
+      const link = action.deepLinkPath ? action.deepLinkPath(input, result) : null;
+      return { ...result, deep_link: link ? absolutize(ctx.appOrigin, link) : null };
+    }
     return {
       ok: false,
       code: "confirmation_required",

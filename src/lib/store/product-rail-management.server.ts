@@ -7,6 +7,7 @@ import {readPaymentAuthority} from "./payment-authority";
 import {canonicalJson} from "@/lib/store/mutation-protocol.server";
 import {issueConfirmToken,verifyConfirmToken} from "@/lib/mcp/tools/_confirm-token";
 import {z} from "zod";
+import type { ProductCatalogTruth } from "@/lib/store-product-truth";
 import {productRailViewSchema,productRailCommandSchema,productRailResultSchema,railFlagsSchema,productRailDiagnostics,productRailBlockers,ProductRailError,productRailFailure,type RailFlags,type ProductRailCommand,type ProductRailView} from "./product-rail-policy";
 const TOOL="admin_set_product_payment_rails";
 const db=supabaseRuntimeDb();
@@ -27,6 +28,98 @@ async function readView(id:string,saved?:RailFlags){
  const preferences=saved??before.saved;
  const enabled=settings.enabled,configured=settings.configured;
  return productRailViewSchema.parse({...before,saved:preferences,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules})});
+}
+export type PublicationRailProof = {
+  revision: string;
+  configuration_revision: string;
+  publication_revision: string;
+  effective: RailFlags;
+  blockers: string[];
+  rails: ProductRailView["rails"];
+};
+const publicationSnapshotSchema = snapshotSchema.extend({
+  media_slots_valid: z.boolean(),
+  publication_revision: z.string().regex(/^[a-f0-9]{32}$/),
+  product: z.object({ id: z.string().uuid() }).passthrough(),
+});
+export type PublicationProduct = ProductCatalogTruth & Record<string, unknown> & { id: string };
+/** No provider lookup: also used to verify the committed product independently. */
+export async function readPublicationSnapshot(id: string) {
+  const result = await db.rpc("admin_product_publication_snapshot_v1", {
+    p_product_id: z.string().uuid().parse(id),
+  });
+  if (result.error || !result.data)
+    throw new Error("Publication state unavailable; reload after the required migration.");
+  const parsed = publicationSnapshotSchema.parse(result.data);
+  if (parsed.product_id !== id || parsed.product.id !== id)
+    throw new Error("Publication state identity mismatch.");
+  return { ...parsed, product: parsed.product as PublicationProduct };
+}
+/** One consistent snapshot supplies readiness and the exact media/source revision. */
+export async function readPublicationState(
+  id: string,
+): Promise<{ product: PublicationProduct; proof: PublicationRailProof }> {
+  const before = await readPublicationSnapshot(id);
+  const product = before.product;
+  const proof: PublicationRailProof = {
+    revision: before.revision,
+    configuration_revision: before.configuration_revision,
+    publication_revision: before.publication_revision,
+    effective: { hitpay: false, whatsapp: false, duitnow: false },
+    blockers: [],
+    rails: [],
+  };
+  if (!before.media_slots_valid) proof.blockers.push("media_slot_unavailable");
+  if (product.archived_at != null || product.status === "archived" || product.draft_of != null)
+    proof.blockers.push("archived_or_revision_draft");
+  if (product.billing_model === "free") {
+    const children = [
+      ...(product.product_variants ?? []),
+      ...((product.product_packages as Array<{ price_cents?: number }> | undefined) ?? []),
+    ];
+    if (
+      product.price_cents !== 0 ||
+      before.paid ||
+      children.some((row) => typeof row.price_cents === "number" && row.price_cents !== 0)
+    )
+      proof.blockers.push("free_price_not_zero");
+    return { product, proof };
+  }
+  if (product.product_kind === "external_link") return { product, proof };
+  if (!before.paid) {
+    proof.blockers.push("missing_price");
+    return { product, proof };
+  }
+  const settings = await readPaymentAuthority(db, before.configuration_revision);
+  const after = await readPublicationSnapshot(id);
+  if (
+    before.publication_revision !== after.publication_revision ||
+    before.revision !== after.revision ||
+    before.configuration_revision !== after.configuration_revision
+  )
+    throw new Error("Product or payment settings changed; refresh.");
+  proof.rails = productRailDiagnostics({
+    ...before,
+    enabled: settings.enabled,
+    configured: settings.configured,
+    domainRules: settings.domainRules,
+  });
+  proof.effective = railFlagsSchema.parse(
+    Object.fromEntries(proof.rails.map((rail) => [rail.rail, rail.effective])),
+  );
+  if (before.boost && (!before.saved.hitpay || before.saved.whatsapp || before.saved.duitnow))
+    proof.blockers.push("boost_rail_invalid");
+  if (!Object.values(proof.effective).some(Boolean))
+    proof.blockers.push("payment_rail_unavailable");
+  return { product, proof };
+}
+/** Compatibility reader; kind/billing are always taken from the database snapshot. */
+export async function readPublicationRailProof(
+  id: string,
+  _kind?: string | null,
+  _billing?: string | null,
+): Promise<PublicationRailProof> {
+  return (await readPublicationState(id)).proof;
 }
 export async function readProductRailManagement(actor:string,id:string){
  await assertStaff(actor,STORE_WRITE_ROLES);return readView(z.string().uuid().parse(id));

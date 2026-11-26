@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {createHash} from "node:crypto";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import publishWithConfirmation from "@/lib/mcp/tools/store-publish-product-with-confirmation";
 import { CONFIRM_TOKEN_TTL_MS as PUBLISH_CONFIRM_TTL_MS } from "@/lib/mcp/tools/_confirm-token";
@@ -14,8 +15,17 @@ const state = vi.hoisted(() => ({
   authorityStaffAllowed: true,
   fromCalls: 0,
   publishRpcCalls: 0,
+  configurationRevision: "b".repeat(32),
 }));
 
+vi.mock("@/lib/store/product-rail-management.server",()=>({
+  readPublicationState:vi.fn(async(id:string)=>{
+    const current=publicationSnapshot(id);
+    return {product:current.product,proof:{revision:"a".repeat(32),configuration_revision:state.configurationRevision,
+      publication_revision:current.publication_revision,effective:{hitpay:true,whatsapp:false,duitnow:false},blockers:[],rails:[]}};
+  }),
+  readPublicationSnapshot:vi.fn(async(id:string)=>publicationSnapshot(id)),
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state.db }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => ({
@@ -23,7 +33,13 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
     isError: true,
     structuredContent: { error: { code, message } },
   }),
-  jsonResult: (value: unknown) => ({ structuredContent: value }),
+  jsonResult: (value: unknown, key: string) => {
+    const schemas = publishWithConfirmation.outputSchema;
+    if (!schemas || !(key in schemas)) throw new Error("Undeclared structured output " + key);
+    const schema = schemas[key as keyof typeof schemas];
+    schema.parse(value);
+    return { structuredContent: value };
+  },
   supabaseServiceRole: () => state.db,
 }));
 
@@ -45,7 +61,7 @@ vi.mock("@/lib/staff-guard.server", () => {
     STORE_WRITE_ROLES: ["admin", "store_manager"],
     StaffAccessError,
     assertStaff: async (userId: string) => {
-      if (!state.authorityStaffAllowed || userId !== "staff-1") throw new StaffAccessError();
+      if (!state.authorityStaffAllowed || !["staff-1","staff-2"].includes(userId)) throw new StaffAccessError();
       return ["admin"];
     },
   };
@@ -88,7 +104,7 @@ function product(id: string): Record<string, unknown> {
     currency: "MYR",
     product_kind: "physical",
     billing_model: "one_time",
-    inventory_policy: "track",
+    inventory_policy: "finite",
     external_url: null,
     is_active: false,
     status: "draft",
@@ -99,6 +115,29 @@ function product(id: string): Record<string, unknown> {
     product_variants: [{ size: "M", color: "Black", stock: 4, price_cents: 12900 }],
     product_digital_assets: [],
   };
+}
+
+function publicationSnapshot(id:string){
+  const row=state.products.get(id);
+  if(!row)throw new Error("publication state unavailable");
+  return {product:structuredClone(row),publication_revision:createHash("md5").update(JSON.stringify(row)).digest("hex")};
+}
+
+function atomicPublish(args:Record<string,any>){
+  state.publishRpcCalls+=1;
+  const id=String(args._product_id),current=state.products.get(id);
+  if(!current)return {data:{ok:false,reasons:["product_not_found"]},error:null};
+  const changed=!(current.is_active===true&&current.catalog_visible===true&&current.status==="published");
+  if(changed)state.products.set(id,{...current,is_active:true,status:"published",catalog_visible:true});
+  const revision=publicationSnapshot(id).publication_revision;
+  const auditId="55555555-5555-4555-8555-"+String(state.auditRows.length+1).padStart(12,"0");
+  state.usedNonces.add(args._confirmation.nonce);
+  state.auditRows.push({id:auditId,actor:args._actor,action:"store.product_publish",entity:"products",entity_id:id,
+    idempotency_key:args._operation_key,omni_product_request:{request:{version:1,intent:"publish_product",
+      product_revision:args._product_revision,configuration_revision:args._configuration_revision,
+      publication_revision:args._publication_revision,effective:args._effective,confirmation:args._confirmation},
+      changed,after_revision:revision}});
+  return {data:{ok:true,audit_id:auditId,replayed:false,changed,committed_changed:changed,revision},error:null};
 }
 
 function makeQuery(table: string) {
@@ -115,10 +154,7 @@ function makeQuery(table: string) {
     single: async () => result(),
     insert: async (row: Record<string, unknown>) => {
       if (table === "mcp_confirm_token_uses") {
-        const nonce = String(row.nonce);
-        if (state.usedNonces.has(nonce)) return { data: null, error: { code: "23505", message: "duplicate key" } };
-        state.usedNonces.add(nonce);
-        return { data: null, error: null };
+        throw new Error("Publication nonce redemption belongs inside the SQL transaction");
       }
       if (table === "store_audit_log") {
         const key = row.idempotency_key;
@@ -140,9 +176,7 @@ function makeQuery(table: string) {
     if (table === "store_audit_log") {
       const row = state.auditRows.find((entry) => entry.idempotency_key === filters.get("idempotency_key"));
       return {
-        data: row
-          ? { id: row.id, actor: row.actor, action: row.action, entity_id: row.entity_id }
-          : null,
+        data: row ?? null,
         error: null,
       };
     }
@@ -183,6 +217,7 @@ beforeEach(() => {
   state.authorityStaffAllowed = true;
   state.fromCalls = 0;
   state.publishRpcCalls = 0;
+  state.configurationRevision="b".repeat(32);
   state.publishEffects.mockReset().mockResolvedValue(undefined);
   state.db.from.mockImplementation((table: string) => {
     state.fromCalls += 1;
@@ -192,12 +227,7 @@ beforeEach(() => {
     if (name !== "publish_product_atomic") {
       return { data: null, error: { code: "42883", message: "unexpected RPC" } };
     }
-    state.publishRpcCalls += 1;
-    const id = String(args._product_id);
-    const current = state.products.get(id);
-    if (!current) return { data: { ok: false, reasons: ["product_not_found"] }, error: null };
-    state.products.set(id, { ...current, is_active: true, status: "published", catalog_visible: true });
-    return { data: { ok: true }, error: null };
+    return atomicPublish(args);
   });
 });
 
@@ -216,16 +246,20 @@ it("replays a signed confirm token through the real publish authority exactly on
   expect(state.publishRpcCalls).toBe(1);
   expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
   expect(state.publishEffects).toHaveBeenCalledTimes(1);
+  expect(structured(first)).toMatchObject({published:true,committed_published:true,changed:true,replayed:false,read_back:"verified"});
+  expect(state.usedNonces.size).toBe(1);
 
-  // 022 Phase C M3: a confirm token is single use. The replay is refused before the authority.
+  // A token authorizes one commit; an authenticated retry can read its receipt.
   const replay = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
-  expect(errorCode(replay)).toBe("confirm_token_used");
+  expect(errorCode(replay)).toBeUndefined();
+  expect(structured(replay)).toMatchObject({published:true,committed_published:true,changed:false,replayed:true,
+    audit_id:structured(first).audit_id,read_back:"verified"});
   expect(state.publishRpcCalls).toBe(1);
   expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
   expect(state.publishEffects).toHaveBeenCalledTimes(1);
 });
 
-it("refuses a token minted for another staff member before the publish authority", async () => {
+it("refuses a token minted for another authorized staff member before the publication RPC", async () => {
   const token = await previewToken();
   state.actorId = "staff-2";
 
@@ -237,7 +271,7 @@ it("refuses a token minted for another staff member before the publish authority
   expect(state.products.get(PRODUCT_ID)).toMatchObject({ status: "draft", is_active: false });
 });
 
-it("rejects a changed product snapshot before the publish authority", async () => {
+it("rejects a changed product snapshot before the publication RPC", async () => {
   const token = await previewToken();
   const current = state.products.get(PRODUCT_ID);
   if (!current) throw new Error("fixture product missing");
@@ -251,7 +285,7 @@ it("rejects a changed product snapshot before the publish authority", async () =
   expect(state.publishEffects).not.toHaveBeenCalled();
 });
 
-it("rejects an expired signed token before the publish authority", async () => {
+it("rejects an expired signed token for new work before the publication RPC", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-23T00:00:00.000Z"));
   const token = await previewToken();
@@ -285,4 +319,53 @@ it("refuses a denied staff caller before any store read or authority write", asy
   expect(state.fromCalls).toBe(readsBefore);
   expect(state.publishRpcCalls).toBe(0);
   expect(state.auditRows).toHaveLength(0);
+});
+
+it("rejects a changed payment configuration revision before the publication RPC",async()=>{
+ const token=await previewToken();
+ state.configurationRevision="c".repeat(32);
+ const result=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ expect(errorCode(result)).toBe("confirm_token_stale");
+ expect(state.publishRpcCalls).toBe(0);
+});
+
+it("reconciles a lost response from a committed transaction with no second commit or effect",async()=>{
+ const token=await previewToken();
+ state.db.rpc.mockImplementationOnce(async(_name:string,args:Record<string,unknown>)=>{
+  atomicPublish(args);
+  return {data:null,error:{message:"connection lost after commit"}};
+ });
+ const uncertain=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ expect(errorCode(uncertain)).toBe("publication_result_unavailable");
+ const recovered=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ expect(errorCode(recovered)).toBeUndefined();
+ expect(structured(recovered)).toMatchObject({published:true,committed_published:true,changed:false,replayed:true,read_back:"verified"});
+ expect(state.publishRpcCalls).toBe(1);
+ expect(state.auditRows).toHaveLength(1);
+ expect(state.usedNonces.size).toBe(1);
+ expect(state.publishEffects).not.toHaveBeenCalled();
+});
+
+it("allows an expired authentic token to read its committed receipt",async()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-11-25T00:00:00Z"));
+ const token=await previewToken();
+ const first=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ vi.setSystemTime(Date.now()+PUBLISH_CONFIRM_TTL_MS+1);
+ const retry=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ expect(errorCode(retry)).toBeUndefined();
+ expect(structured(retry)).toMatchObject({replayed:true,changed:false,audit_id:structured(first).audit_id});
+ expect(state.publishRpcCalls).toBe(1);
+ expect(state.publishEffects).toHaveBeenCalledTimes(1);
+});
+
+it("rechecks authority permission before disclosing a previously committed receipt",async()=>{
+ const token=await previewToken();
+ await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ state.authorityStaffAllowed=false;
+ const readsBefore=state.fromCalls;
+ const retry=await handlePublish({product_id:PRODUCT_ID,confirm_token:token},ctx);
+ expect(errorCode(retry)).toBe("STAFF_REQUIRED");
+ expect(state.fromCalls).toBe(readsBefore);
+ expect(state.publishRpcCalls).toBe(1);
+ expect(state.auditRows).toHaveLength(1);
 });

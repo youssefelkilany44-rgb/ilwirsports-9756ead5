@@ -15957,7 +15957,7 @@
       {
         "name": "store_publish_product_with_confirmation",
         "title": "Publish a product via the product authority (two-step)",
-        "description": "Staff only (admin/store_manager). First call returns a readiness preview plus a 15-minute confirm token — publish happens ONLY on a second call echoing that token, and only if readiness still passes on fresh state. Optionally applies one explicit field_patch draft at confirm time. Every call is audited. Never invents price, stock, images, or identifiers.",
+        "description": "Staff only (admin/store_manager). First call returns a readiness preview plus a 15-minute confirm token — publish happens ONLY on a second call echoing that token, and only if readiness still passes on fresh state. Supply apply_draft_id on both preview and confirmation to apply exactly one field patch without publishing; then preview the resulting product before publication. Every committed mutation is audited. Never invents price, stock, images, or identifiers.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -16004,7 +16004,326 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "product_publish_preview": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publishable": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "publication_revision": {
+                  "type": "string"
+                },
+                "configuration_revision": {
+                  "type": "string"
+                },
+                "effective_payment_rails": {
+                  "type": "object",
+                  "properties": {
+                    "hitpay": {
+                      "type": "boolean"
+                    },
+                    "whatsapp": {
+                      "type": "boolean"
+                    },
+                    "duitnow": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ],
+                  "additionalProperties": false
+                },
+                "payment_rail_diagnostics": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rail": {
+                        "type": "string",
+                        "enum": [
+                          "hitpay",
+                          "whatsapp",
+                          "duitnow"
+                        ]
+                      },
+                      "saved": {
+                        "type": "boolean"
+                      },
+                      "global_enabled": {
+                        "type": "boolean"
+                      },
+                      "provider_configured": {
+                        "type": "boolean"
+                      },
+                      "domain_allowed": {
+                        "type": "boolean"
+                      },
+                      "effective": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "available",
+                          "free_claim",
+                          "global_disabled",
+                          "provider_not_configured",
+                          "domain_restricted",
+                          "product_disabled"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rail",
+                      "saved",
+                      "global_enabled",
+                      "provider_configured",
+                      "domain_allowed",
+                      "effective",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "confirm_token": {
+                  "type": "string"
+                },
+                "next_action": {
+                  "type": "string"
+                },
+                "pending_field_patches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "draft_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "draft_id",
+                      "created_at"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "product_id",
+                "title",
+                "publishable",
+                "reasons",
+                "publication_revision",
+                "configuration_revision",
+                "effective_payment_rails",
+                "payment_rail_diagnostics",
+                "next_action",
+                "pending_field_patches"
+              ],
+              "additionalProperties": false
+            },
+            "product_publish_result": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "published": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "committed_published": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "changed": {
+                  "type": "boolean"
+                },
+                "committed_changed": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean"
+                },
+                "audit_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "read_back": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "superseded",
+                    "unavailable"
+                  ]
+                },
+                "audit_failed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "product": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "slug": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "is_active": {
+                      "type": "boolean"
+                    },
+                    "catalog_visible": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "product_id",
+                "published",
+                "committed_published",
+                "changed",
+                "committed_changed",
+                "replayed",
+                "audit_id",
+                "read_back",
+                "audit_failed",
+                "product"
+              ],
+              "additionalProperties": false
+            },
+            "product_field_patch_preview": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "apply_draft_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "diff": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "before": {},
+                      "after": {}
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "published": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "confirm_token": {
+                  "type": "string"
+                },
+                "next_action": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "apply_draft_id",
+                "diff",
+                "published",
+                "confirm_token",
+                "next_action"
+              ],
+              "additionalProperties": false
+            },
+            "product_field_patch_result": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "field_patch_applied": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "published": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "changed": {
+                  "type": "boolean"
+                },
+                "audit_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next_action": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product_id",
+                "field_patch_applied",
+                "published",
+                "changed",
+                "audit_id",
+                "next_action"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "list_product_drafts",
@@ -20451,7 +20770,7 @@
       {
         "name": "admin_create_advanced_product",
         "title": "Admin: create advanced product (preview & confirm)",
-        "description": "Staff only (admin/super_admin/store_manager). Two-step creation of an advanced store product (physical, digital, or free) with tier restriction, inventory, payment rails, and digital assets. First call returns a plan and a 15-minute confirm_token; second call executes and logs to store_audit_log.",
+        "description": "Staff only (admin/super_admin/store_manager). Two-step creation of a private product draft with tier restriction, inventory, payment preferences, and digital assets. First call returns a plan and a 15-minute confirm_token; second call creates the draft. is_published requests a separate publication preview of the persisted product; creation approval never activates it.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -25752,7 +26071,7 @@
       {
         "name": "store_bulk_update_products",
         "title": "Store: bulk edit products",
-        "description": "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Call once to preview the plan and its plan_hash, then call again with confirm=true and that exact plan_hash. A product that changed in between is refused as stale_preview and nothing is written; a retry of a plan already applied reports already_applied. Never invent prices.",
+        "description": "Staff only. Edit prices/tags or unpublish up to 50 products with the existing plan_hash preview and confirmation. Publication is separate: set only active=true with up to 10 product IDs to obtain independently signed publication previews; approve them and call again with confirm=true and matching publication_commands. Each product has its own atomic receipt and readback; partial outcomes are explicit. Save field changes before requesting publication previews. Never invent prices or infer publication from a plan hash.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -25816,6 +26135,30 @@
               "type": "string",
               "minLength": 64,
               "maxLength": 64
+            },
+            "publication_commands": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "confirm_token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "confirm_token"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 10
             }
           },
           "required": [

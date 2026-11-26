@@ -6,7 +6,7 @@ const h=vi.hoisted(()=>({rpc:vi.fn(),staff:vi.fn(),getProduct:vi.fn(),settings:v
 vi.mock("@/lib/staff-guard.server",()=>({assertStaff:h.staff,STORE_WRITE_ROLES:["admin","store_manager"]}));
 vi.mock("@/lib/hitpay-runtime.server",()=>({supabaseRuntimeDb:()=>({rpc:h.rpc}),resolvePaymentRailSettings:h.settings}));
 vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:()=>({select:(columns:string)=>({eq:(_col:string,id:string)=>({maybeSingle:()=>h.getProduct(id,columns)})})})}}));
-import {manageProductRails,manageBulkProductRails} from "@/lib/store/product-rail-management.server";
+import {manageProductRails,manageBulkProductRails,readPublicationState} from "@/lib/store/product-rail-management.server";
 import {saveProductPaymentRails} from "@/lib/store/product-payment-rails.server";
 import type {ProductRailResult} from "@/lib/store/product-rail-policy";
 const product="11111111-1111-4111-8111-111111111111",draft="22222222-2222-4222-8222-222222222222",actor="33333333-3333-4333-8333-333333333333",other="44444444-4444-4444-8444-444444444444";
@@ -33,6 +33,7 @@ beforeEach(()=>{
     return {data:{authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
    }
    const s=snapshots.get(args.p_product_id);
+   if(name==="admin_product_publication_snapshot_v1")return {data:{...structuredClone(s),publication_revision:s.publication_revision??rev,media_slots_valid:s.media_slots_valid??true,product:{id:s.product_id,title:"Product",billing_model:"one_time",price_cents:1000,status:"draft"}},error:null};
    if(name==="admin_product_rail_snapshot_v1")return {data:structuredClone(s),error:null};
    if(name!=="admin_confirm_product_payment_rails_v1")throw new Error("unexpected RPC");
    const prior=receipts.get(args.p_key);
@@ -116,5 +117,16 @@ describe("honest inventory status",()=>{
  it("distinguishes preorder and non-stock-gated products",()=>{
   expect(merchantStockState({...p,preorder:true})).toBe("preorder");
   expect(merchantStockState({product_kind:"digital_download"})).toBe("not_stock_gated");
+ });
+});
+
+ describe("publication readiness authority",()=>{
+ it("uses current v2 payment readiness and blocks invalid media",async()=>{
+  const result=await readPublicationState(product);
+  expect(result.proof.effective.hitpay).toBe(true);
+  expect(h.rpc.mock.calls.map(([name])=>name)).toContain("admin_payment_readiness_v2");
+  expect(h.settings).not.toHaveBeenCalled();
+  snapshots.get(product).media_slots_valid=false;
+  expect((await readPublicationState(product)).proof.blockers).toContain("media_slot_unavailable");
  });
 });
