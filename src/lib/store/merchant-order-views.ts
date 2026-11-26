@@ -1,4 +1,5 @@
 import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
+import type { OrderFamily } from "@/lib/store/order-family";
 
 /**
  * Spec 037 A16. Pure refinements shared by the server-wide complete-set
@@ -6,17 +7,17 @@ import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presen
  * NEVER derive money, fulfilment permission or a competition entitlement here:
  * business_domain and payment_mode are supplied by the authenticated backend.
  */
-export type MerchantOrderCategory =
-  | "all"
-  | "store_product"
-  | "competition"
-  | "mixed"
-  | "unclassified";
+export const MERCHANT_ORDER_CATEGORIES = ["all", "store_product", "competition", "mixed", "unclassified", "free_claim", "review"] as const;
+export type MerchantOrderCategory = (typeof MERCHANT_ORDER_CATEGORIES)[number];
+export function isMerchantOrderFamilyCategory(category: MerchantOrderCategory): category is "free_claim" | "review" {
+  return category === "free_claim" || category === "review";
+}
 export type MerchantOrderPaymentMode = "all" | "live" | "sandbox" | "free" | "unknown";
 export type MerchantOrderAction = "all" | "payment_review" | "refund_review" | "parcel_review";
 
 export interface MerchantOrderRow {
   business_domain?: string | null;
+  order_family?: OrderFamily | null;
   payment_mode?: string | null;
   status?: string | null;
   commerce_quote?: unknown;
@@ -39,13 +40,7 @@ export interface SavedMerchantOrderView extends MerchantOrderFilters {
   throughDate?: string;
 }
 
-const CATEGORY_OPTIONS: MerchantOrderCategory[] = [
-  "all",
-  "store_product",
-  "competition",
-  "mixed",
-  "unclassified",
-];
+const CATEGORY_OPTIONS: readonly MerchantOrderCategory[] = MERCHANT_ORDER_CATEGORIES;
 const MODE_OPTIONS: MerchantOrderPaymentMode[] = ["all", "live", "sandbox", "free", "unknown"];
 const ACTION_OPTIONS: MerchantOrderAction[] = [
   "all",
@@ -71,7 +66,11 @@ export function applyMerchantOrderFilters<T extends MerchantOrderRow>(
         .trim()
         .toLowerCase() || "unknown";
     const status = String(row.status ?? "");
-    if (filters.category !== "all" && domain !== filters.category) return false;
+    if (filters.category !== "all") {
+      if (isMerchantOrderFamilyCategory(filters.category)) {
+        if (row.order_family !== filters.category) return false;
+      } else if (domain !== filters.category) return false;
+    }
     if (filters.paymentMode !== "all" && mode !== filters.paymentMode) return false;
     if (filters.action === "payment_review" && status !== "pending_review") return false;
     if (filters.action === "refund_review" && status !== "refund_requested") return false;

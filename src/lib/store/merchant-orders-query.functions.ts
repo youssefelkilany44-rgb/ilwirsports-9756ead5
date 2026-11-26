@@ -14,6 +14,8 @@ import { assertStaff } from "@/lib/staff-guard.server";
 import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { classifyOrderFamily, type OrderFamily } from "@/lib/store/order-family";
+import { MERCHANT_ORDER_CATEGORIES, isMerchantOrderFamilyCategory } from "@/lib/store/merchant-order-views";
 import { attachVerifiedOrderItemKinds, type VariantClient } from "@/lib/store/merchant-order-line-kinds.server";
 import {
   selectMerchantOrderPage,
@@ -44,7 +46,7 @@ const inputSchema = z
   .object({
     status: statusSchema.optional(),
     category: z
-      .enum(["all", "store_product", "competition", "mixed", "unclassified"])
+      .enum(MERCHANT_ORDER_CATEGORIES)
       .default("all"),
     paymentMode: z.enum(["all", "live", "sandbox", "free", "unknown"]).default("all"),
     action: z.enum(["all", "payment_review", "refund_review", "parcel_review"]).default("all"),
@@ -59,8 +61,8 @@ const inputSchema = z
   });
 
 const PROJECTION =
-  "id, created_at, status, payment_mode, shipping_name, guest_email, shipping_phone, shipping_city, commerce_quote, order_items(id,variant_id), order_entitlements(id)";
-const DETAILS = "*, order_items(*), order_entitlements(id,kind,state)";
+  "id, created_at, status, payment_mode, shipping_name, guest_email, shipping_phone, shipping_city, total_cents, commerce_quote, order_items(id,variant_id), order_entitlements(id,kind), free_claims!free_claims_order_id_fkey(id)";
+const DETAILS = "*, order_items(*), order_entitlements(id,kind,state), free_claims!free_claims_order_id_fkey(id)";
 /** Bounded fail-closed fallback. An incomplete read throws; never present an estimated total. */
 const MAX_FILTER_SCAN = 25000;
 
@@ -71,6 +73,9 @@ type MerchantHydratedRow = Database["public"]["Tables"]["orders"]["Row"] & {
     "id" | "kind" | "state"
   >[];
   business_domain?: OrderBusinessDomain;
+  order_family?: OrderFamily;
+  classification_reason?: string;
+  free_claims?: { id: string }[] | null;
   entitlement_only?: boolean;
   product_kind_resolution?: "verified" | "partial" | "unavailable";
   has_refund_drift?: boolean;
@@ -141,7 +146,11 @@ async function attachStaffDetail(rows: MerchantHydratedRow[]) {
       for (const o of rows) o.refund_drift_unverified = true;
     }
   }
-  return attachCustomerTier(rows, profiles);
+  // Derive a read-only label from the FK-scoped claim IDs; never return the private claim rows.
+  return attachCustomerTier(rows.map((order) => {
+    const { free_claims, ...visible } = order;
+    return { ...visible, ...classifyOrderFamily({ ...visible, free_claims }) };
+  }), profiles);
 }
 
 // POST keeps customer name/email/phone search terms out of URL query strings.
@@ -231,6 +240,9 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     const rows = await attachStaffDetail(
       projection.ids.map((id) => byId.get(id)!) as unknown as MerchantHydratedRow[],
     );
+    if (isMerchantOrderFamilyCategory(data.category) && rows.some((row) => row.order_family !== data.category)) {
+      throw new Error("Order source evidence changed while filtering. Refresh for a consistent result.");
+    }
     return {
       rows,
       total: projection.total,

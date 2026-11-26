@@ -24,7 +24,7 @@ export function classifyOrderFamily(row:OrderFamilyEvidence):{order_family:Order
   }
  }
  if(claims.length){
-  if(row.payment_mode==="free"&&row.total_cents===0&&items.length)return result("free_claim","Committed free claim, zero order value and product line.");
+  if(row.payment_mode==="free"&&row.total_cents===0&&items.some(i=>typeof i.id==="string"&&i.id.trim().length>0)&&claims.every(c=>typeof c.id==="string"&&c.id.trim().length>0))return result("free_claim","Committed free claim, zero order value and product line.");
   return result("review","Free claim binding conflicts with recorded order value, mode or lines.");
  }
  if(row.payment_mode==="free"||row.total_cents===0)return result("review","Zero-value or free-stamped order without a committed free claim binding.");

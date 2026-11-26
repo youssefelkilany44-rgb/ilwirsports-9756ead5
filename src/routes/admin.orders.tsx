@@ -584,6 +584,8 @@ function OrdersPage() {
               <option value="competition">Competitions</option>
               <option value="mixed">Mixed baskets · review</option>
               <option value="unclassified">Unclassified history</option>
+              <option value="free_claim">Verified free claims</option>
+              <option value="review">Order source needs review</option>
             </select>
           </label>
           <label className="text-xs text-muted-foreground">

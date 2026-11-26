@@ -4,6 +4,7 @@
  * All order candidates must come from a FULL, authorized server read.
  */
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { classifyOrderFamily } from "@/lib/store/order-family";
 import {
   applyMerchantOrderFilters,
   type MerchantOrderFilters,
@@ -16,13 +17,15 @@ export type MerchantOrderCandidate = {
   created_at: string;
   status: string;
   payment_mode: string | null;
+  total_cents?: number | null;
+  free_claims?: { id: string }[] | null;
   shipping_name?: string | null;
   guest_email?: string | null;
   shipping_phone?: string | null;
   shipping_city?: string | null;
   order_items?: { id: string; variant_id?: string | null }[] | null;
   commerce_quote?: unknown;
-  order_entitlements?: { id: string }[] | null;
+  order_entitlements?: { id: string; kind?: string | null }[] | null;
 };
 
 export type MerchantOrderSelection = MerchantOrderFilters & {
@@ -47,6 +50,7 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
       allCandidates.map((row) => ({
         ...row,
         ...classifyOrderBusinessDomain(row),
+        ...classifyOrderFamily(row),
       })),
       selection.search ?? "",
     ),
