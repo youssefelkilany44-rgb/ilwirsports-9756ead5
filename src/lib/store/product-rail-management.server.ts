@@ -1,6 +1,9 @@
 import {createHash} from "node:crypto";
 import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
-import {supabaseRuntimeDb,resolvePaymentRailSettings} from "@/lib/hitpay-runtime.server";
+import {supabaseRuntimeDb} from "@/lib/hitpay-runtime.server";
+import {supabaseAdmin} from "@/integrations/supabase/client.server";
+import {merchantBulkRailEligible} from "./merchant-product-index";
+import {readPaymentAuthority} from "./payment-authority";
 import {canonicalJson} from "@/lib/store/mutation-protocol.server";
 import {issueConfirmToken,verifyConfirmToken} from "@/lib/mcp/tools/_confirm-token";
 import {z} from "zod";
@@ -18,12 +21,11 @@ async function snapshot(id:string){
 }
 async function readView(id:string,saved?:RailFlags){
  const before=await snapshot(id);
- const settings=await resolvePaymentRailSettings();
+ const settings=await readPaymentAuthority(db,before.configuration_revision);
  const after=await snapshot(id);
  if(before.revision!==after.revision||before.configuration_revision!==after.configuration_revision)throw new ProductRailError("stale_preview","Product or payment settings changed; refresh.");
  const preferences=saved??before.saved;
- const enabled={hitpay:settings.hitpayEnabled,whatsapp:settings.whatsappEnabled,duitnow:settings.duitnowEnabled};
- const configured={hitpay:settings.hitpayConfigured,whatsapp:settings.whatsappConfigured,duitnow:settings.duitnowConfigured};
+ const enabled=settings.enabled,configured=settings.configured;
  return productRailViewSchema.parse({...before,saved:preferences,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules})});
 }
 export async function readProductRailManagement(actor:string,id:string){
@@ -41,15 +43,13 @@ export async function manageProductRails(actor:string,raw:unknown,scope:"single"
   const current=await readView(input.product_id),proposed=await readView(input.product_id,input.payment_rails);
   if(current.revision!==proposed.revision||current.configuration_revision!==proposed.configuration_revision)throw new ProductRailError("stale_preview","Settings changed; preview again.");
   if(scope==="bulk"){
-    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    const {merchantBulkRailEligible}=await import("./merchant-product-index");
     const {data,error}=await supabaseAdmin.from("products").select("id,title,slug,status,is_active,catalog_visible,archived_at,draft_of").eq("id",input.product_id).maybeSingle();
     if(error||!data||data.draft_of!==null||!merchantBulkRailEligible(data))throw new ProductRailError("invalid_input","Product is not eligible for bulk changes.");
     const checked=await snapshot(input.product_id);
     if(checked.revision!==current.revision||checked.configuration_revision!==current.configuration_revision)throw new ProductRailError("stale_preview","Product or configuration changed; preview again.");
   }
   const fp=fingerprint({product_id:input.product_id,payment_rails:input.payment_rails,revision:current.revision,configuration_revision:current.configuration_revision});
-  return productRailResultSchema.parse({state:"preview",current,proposed,blockers:productRailBlockers(proposed),
+  return productRailResultSchema.parse({state:"preview",current,proposed,blockers:productRailBlockers(proposed,current),
    confirm_token:issueConfirmToken({actorId:actor,tool,target:input.product_id,fingerprint:fp})});
  }
  if(!input.revision||!input.configuration_revision)throw new ProductRailError("stale_preview","Both preview revisions are required; request a new preview.");
@@ -58,11 +58,13 @@ export async function manageProductRails(actor:string,raw:unknown,scope:"single"
  if(!verified.ok)throw new ProductRailError(verified.code,"Confirmation is invalid, stale or expired; request a new preview.");
  const key=hash({actor,nonce:verified.nonce});
  const current=await snapshot(input.product_id);
+ // Gate even stale replay on the new installed authority.
+ await readPaymentAuthority(db,current.configuration_revision);
  let allowed:RailFlags={hitpay:false,whatsapp:false,duitnow:false};
  if(current.revision===input.revision&&current.configuration_revision===input.configuration_revision){
-  const proposed=await readView(input.product_id,input.payment_rails);
-  if(proposed.revision!==input.revision||proposed.configuration_revision!==input.configuration_revision)throw new ProductRailError("stale_preview","Settings changed; preview again.");
-  const blockers=productRailBlockers(proposed);if(blockers.length)throw new ProductRailError(proposed.boost&&(!proposed.saved.hitpay||proposed.saved.whatsapp||proposed.saved.duitnow)?"rail_not_allowed_for_domain":"product_needs_a_rail",blockers.join(" "));
+  const currentView=await readView(input.product_id),proposed=await readView(input.product_id,input.payment_rails);
+  if(currentView.revision!==input.revision||currentView.configuration_revision!==input.configuration_revision||proposed.revision!==input.revision||proposed.configuration_revision!==input.configuration_revision)throw new ProductRailError("stale_preview","Settings changed; preview again.");
+  const blockers=productRailBlockers(proposed,currentView);if(blockers.length)throw new ProductRailError(proposed.boost&&(!proposed.saved.hitpay||proposed.saved.whatsapp||proposed.saved.duitnow)?"rail_not_allowed_for_domain":"product_needs_a_rail",blockers.join(" "));
   allowed=railFlagsSchema.parse(Object.fromEntries(proposed.rails.map(r=>[r.rail,r.effective])));
  }
  const result=await db.rpc("admin_confirm_product_payment_rails_v1",{p_actor:actor,p_product_id:input.product_id,p_rails:input.payment_rails,
@@ -70,8 +72,8 @@ export async function manageProductRails(actor:string,raw:unknown,scope:"single"
  if(result.error){
   const e=result.error;
   if(e.code==="PGRST202"||e.code==="42883")throw new ProductRailError("feature_pending_migration","Required rail confirmation migration is unavailable.");
-  if(e.message==="product_needs_effective_rail"||e.message==="product_needs_a_rail")throw new ProductRailError("product_needs_a_rail","Active paid products require an effective payment rail.");
-  if(e.message==="stale_preview")throw new ProductRailError("stale_preview","Product or payment settings changed; request a new preview.");
+  if(e.message.toLowerCase()==="product_needs_effective_rail"||e.message==="product_needs_a_rail")throw new ProductRailError("product_needs_a_rail","Active paid products require an effective payment rail.");
+  if(e.code==="55P03"||e.code==="40001"||e.message==="stale_preview")throw new ProductRailError("stale_preview","Product or payment settings changed; request a new preview.");
   if(e.message==="operation_key_conflict")throw new ProductRailError("idempotency_conflict","Confirmation receipt belongs to a different request; do not retry with changed values.");
   if(e.message==="rail_not_allowed_for_domain")throw new ProductRailError("rail_not_allowed_for_domain","Boost XP permits HitPay only.");
   throw new ProductRailError("product_rails_update_failed","Product rail confirmation refused; reload and reconcile the prior receipt.");

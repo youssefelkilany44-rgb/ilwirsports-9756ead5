@@ -6,7 +6,7 @@
  * the tab becomes visible again. 15s polling fallback keeps state synced.
  * No screen flash, no full-page reload.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -114,8 +114,8 @@ export function useRealtimePaymentMethods(
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // Poll only while the realtime channel is down, so a live socket costs nothing.
-    refetchInterval: isLive ? false : 15_000,
+    // Authority can expire without a projection-row event.
+    refetchInterval: 15_000,
   });
 
   useEffect(() => {
@@ -199,9 +199,32 @@ export function useRealtimePaymentMethods(
     };
   }, [qc, domain, productId]);
 
+  // A polling read can change authority without a realtime row event.
+  const lastAvailability=useRef<string|null>(null);
+  useEffect(()=>{
+    if(query.isPlaceholderData||query.isFetching||query.isError||!query.data)return;
+    const m=query.data;
+    const signature=JSON.stringify([domain,m.hitpayReady,m.whatsappReady,m.duitnowReady,m.domainRules,m.whatsappNumber,m.duitnowQrImageUrl,m.duitnowAccountName,m.duitnowAccountNumber,m.hitpayReadyUntil]);
+    if(lastAvailability.current!==null&&lastAvailability.current!==signature){
+      void qc.invalidateQueries({queryKey:["checkout-rails"]});
+      void qc.invalidateQueries({queryKey:["product-checkout-rails"]});
+      void qc.resetQueries({queryKey:["duitnow-qr"]});
+      void qc.invalidateQueries({queryKey:["store-whatsapp-number"]});
+    }
+    lastAvailability.current=signature;
+  },[qc,domain,query.data,query.isPlaceholderData,query.isFetching,query.isError]);
+  const [expiredStamp,setExpiredStamp]=useState<string|null>(null);
+  const until=query.data?.hitpayReadyUntil??null;
+  useEffect(()=>{
+    if(!until)return;
+    const expire=()=>{setExpiredStamp(until);void qc.invalidateQueries({queryKey:["payment-methods"]});void qc.invalidateQueries({queryKey:["checkout-rails"]});void qc.invalidateQueries({queryKey:["product-checkout-rails"]});};
+    const ms=Date.parse(until)-Date.now();
+    if(!Number.isFinite(ms)||ms<=0){expire();return;}
+    const timer=setTimeout(expire,ms);return ()=>clearTimeout(timer);
+  },[qc,until]);
   const currentData =
     isOnline && !query.isError && !query.isFetching && !query.isPlaceholderData
-      ? (query.data ?? FALLBACK)
+      ? (query.data && until && (expiredStamp===until||Date.parse(until)<=Date.now()) ? {...query.data,hitpayReady:false,hitpay_ready:false,allowed_for_domain:query.data.allowed_for_domain.filter(r=>r!=="hitpay")} : query.data ?? FALLBACK)
       : FALLBACK;
 
   const rails = useMemo(() => {

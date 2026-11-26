@@ -149,6 +149,8 @@ export interface PublicPaymentMethods {
   whatsappReady: boolean;
   duitnowReady: boolean;
   hitpay_ready: boolean;
+  /** Nonsecret expiry for time-limited readiness, never provider credential data. */
+  hitpayReadyUntil?: string | null;
   whatsapp_ready: boolean;
   duitnow_ready: boolean;
   allowed_for_domain: PaymentRail[];

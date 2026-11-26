@@ -28,6 +28,10 @@ beforeEach(()=>{
    return {data:{id,title:id===product?"Match jersey":"Draft",slug:id===product?"match-jersey":"draft",status:id===product?"published":"draft",is_active:id===product,catalog_visible:true,draft_of:null},error:null};
  });
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
+   if(name==="admin_payment_readiness_v2"){
+    const revision=snapshots.get(product).configuration_revision,enabled={hitpay:true,whatsapp:false,duitnow:true};
+    return {data:{authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
+   }
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_rail_snapshot_v1")return {data:structuredClone(s),error:null};
    if(name!=="admin_confirm_product_payment_rails_v1")throw new Error("unexpected RPC");
@@ -60,9 +64,13 @@ describe("revision-bound product rail management",()=>{
   const c=exact(await manageProductRails(actor,{product_id:product,payment_rails:rails}));
   snapshots.get(product).configuration_revision=next;
   await expect(manageProductRails(actor,c)).rejects.toMatchObject({code:"stale_preview"});
-  const blocked=exact(await manageProductRails(actor,{product_id:product,payment_rails:off}));
-  await expect(manageProductRails(actor,blocked)).rejects.toThrow(/usable payment rail/);
   expect(receipts.size).toBe(0);
+  const emergency=exact(await manageProductRails(actor,{product_id:product,payment_rails:off}));
+  await expect(manageProductRails(actor,emergency)).resolves.toMatchObject({state:"confirmed",replayed:false});
+  await expect(manageProductRails(actor,emergency)).resolves.toMatchObject({state:"confirmed",replayed:true});
+  const blocked=exact(await manageProductRails(actor,{product_id:product,payment_rails:{...off,whatsapp:true}}));
+  await expect(manageProductRails(actor,blocked)).rejects.toThrow(/usable payment rail/);
+  expect(receipts.size).toBe(1);
  });
  it("refuses unauthorized actor before any snapshot",async()=>{
   h.staff.mockRejectedValueOnce(new Error("Staff access required"));

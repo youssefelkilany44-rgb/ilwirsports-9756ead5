@@ -26,6 +26,8 @@ import { getPublicPaymentMethods, normalizePublicPaymentMethods } from "@/lib/pa
 import { railAllowed, useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 
 const available = {
+  authority_version: "payment-authority-v2",
+  hitpay_ready_until: null,
   hitpay_enabled: true,
   whatsapp_enabled: true,
   duitnow_enabled: false,
@@ -51,6 +53,10 @@ describe("public payment availability", () => {
     expect(normalizePublicPaymentMethods({ hitpay_enabled: true }).hitpayReady).toBe(false);
     expect(normalizePublicPaymentMethods({ ...available, domain_rules: {} }).allowed_for_domain).toEqual([]);
     expect(normalizePublicPaymentMethods(available).allowed_for_domain).toEqual(["hitpay", "whatsapp"]);
+    expect(normalizePublicPaymentMethods({...available,authority_version:undefined}).allowed_for_domain).toEqual([]);
+    expect(normalizePublicPaymentMethods({...available,hitpay_ready_until:undefined}).hitpayReady).toBe(false);
+    expect(normalizePublicPaymentMethods({...available,hitpay_ready_until:new Date(Date.now()-1000).toISOString()}).hitpayReady).toBe(false);
+    expect(normalizePublicPaymentMethods({...available,hitpay_ready_until:new Date(Date.now()+10000).toISOString()}).hitpayReady).toBe(true);
     expect(normalizePublicPaymentMethods({ ...available, hitpay_enabled: false }).allowed_for_domain).toEqual(["whatsapp"]);
     expect(normalizePublicPaymentMethods({ ...available, whatsapp_ready: false }).allowed_for_domain).toEqual(["hitpay"]);
     expect(normalizePublicPaymentMethods(available, "memberships").allowed_for_domain).toEqual(["hitpay"]);

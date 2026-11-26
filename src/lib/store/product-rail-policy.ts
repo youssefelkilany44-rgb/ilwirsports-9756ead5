@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {safeEmergencyRailRemoval} from "./payment-authority";
 import {PAYMENT_RAILS,type PaymentRail,type PaymentDomain,type PaymentDomainRules} from "@/lib/hitpay-settings.types";
 export const railFlagsSchema=z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict();
 export type RailFlags=z.infer<typeof railFlagsSchema>;
@@ -33,10 +34,10 @@ export function productRailDiagnostics(args:{paid:boolean;boost:boolean;saved:Ra
   return {rail,saved,global_enabled,provider_configured,domain_allowed,effective,reason};
  });
 }
-export function productRailBlockers(view:ProductRailView):string[]{
+export function productRailBlockers(view:ProductRailView,current?:ProductRailView):string[]{
  const blockers:string[]=[];
  if(view.boost&&(!view.saved.hitpay||view.saved.whatsapp||view.saved.duitnow))blockers.push("Boost XP permits HitPay only.");
- if(view.active&&view.paid&&!view.rails.some(r=>r.effective))blockers.push("An active paid product requires a usable payment rail. Change global readiness or select another eligible rail.");
+ if(view.active&&view.paid&&!view.rails.some(r=>r.effective)&&!safeEmergencyRailRemoval(current,view))blockers.push("An active paid product requires a usable payment rail. Change global readiness or select another eligible rail.");
  return blockers;
 }
 

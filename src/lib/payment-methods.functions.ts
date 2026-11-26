@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import {strictAuthorityDomains,publicHitpayNotExpired} from "@/lib/store/payment-authority";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DEFAULT_PAYMENT_DOMAIN_RULES,
@@ -32,24 +33,7 @@ function computeAllowedForDomain(
   return PAYMENT_RAILS.filter((rail) => ready[rail] && rules[rail] === true);
 }
 
-function parseDomainRules(raw: unknown): PaymentDomainRules {
-  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const out = {} as PaymentDomainRules;
-  for (const domain of PAYMENT_DOMAINS) {
-    if (isHitpayOnlyDomain(domain)) {
-      out[domain] = { hitpay: true, whatsapp: false, duitnow: false };
-      continue;
-    }
-    const row = source[domain];
-    const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
-    out[domain] = {
-      hitpay: rails.hitpay === true,
-      whatsapp: rails.whatsapp === true,
-      duitnow: rails.duitnow === true,
-    };
-  }
-  return out;
-}
+function parseDomainRules(raw:unknown):PaymentDomainRules {return strictAuthorityDomains(raw);}
 
 function maskPublicAccountNumber(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.trim().length === 0) return null;
@@ -64,9 +48,10 @@ export function normalizePublicPaymentMethods(
   domain: PaymentDomain = "store",
 ): PublicPaymentMethods {
   const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const hitpayEnabled = row.hitpay_enabled === true;
-  const whatsappEnabled = row.whatsapp_enabled === true;
-  const duitnowEnabled = row.duitnow_enabled === true;
+  const verified = row.authority_version === "payment-authority-v2";
+  const hitpayEnabled = verified && row.hitpay_enabled === true;
+  const whatsappEnabled = verified && row.whatsapp_enabled === true;
+  const duitnowEnabled = verified && row.duitnow_enabled === true;
 
   const whatsappNumber = typeof row.whatsapp_number === "string" && row.whatsapp_number.trim() ? row.whatsapp_number.trim() : null;
   const duitnowQrImageUrl =
@@ -78,7 +63,8 @@ export function normalizePublicPaymentMethods(
       ? row.duitnow_account_name.trim()
       : null;
 
-  const hitpayReady = hitpayEnabled && row.hitpay_ready === true;
+  const expires = row.hitpay_ready_until;
+  const hitpayReady = hitpayEnabled && row.hitpay_ready === true && publicHitpayNotExpired(expires);
   const whatsappReady = whatsappEnabled && row.whatsapp_ready === true;
   const duitnowReady = duitnowEnabled && row.duitnow_ready === true;
 
@@ -97,13 +83,14 @@ export function normalizePublicPaymentMethods(
     whatsappReady,
     duitnowReady,
     hitpay_ready: hitpayReady,
+    hitpayReadyUntil: typeof expires==="string"&&Number.isFinite(Date.parse(expires))?expires:null,
     whatsapp_ready: whatsappReady,
     duitnow_ready: duitnowReady,
     allowed_for_domain: allowedForDomain,
-    whatsappNumber,
-    duitnowQrImageUrl,
-    duitnowAccountName,
-    duitnowAccountNumber: maskPublicAccountNumber(row.duitnow_account_number),
+    whatsappNumber: whatsappReady ? whatsappNumber : null,
+    duitnowQrImageUrl: duitnowReady ? duitnowQrImageUrl : null,
+    duitnowAccountName: duitnowReady ? duitnowAccountName : null,
+    duitnowAccountNumber: duitnowReady ? maskPublicAccountNumber(row.duitnow_account_number) : null,
     domainRules,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
@@ -137,6 +124,7 @@ export const getPublicPaymentMethods = createServerFn({ method: "GET" })
     if (error || !rpcData || typeof rpcData !== "object" || Array.isArray(rpcData)) {
       throw new Error("[payment_unavailable] Could not check payment methods. Please try again.");
     }
+    if ((rpcData as Record<string,unknown>).authority_version !== "payment-authority-v2") throw new Error("[payment_unavailable] Verified payment authority unavailable.");
     return normalizePublicPaymentMethods(rpcData, domain);
   });
 

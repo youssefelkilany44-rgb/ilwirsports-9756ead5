@@ -4,7 +4,7 @@ import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {getProductRailManagement,confirmProductRailManagement} from "@/lib/store/product-rail-management.functions";
 import type {RailFlags,ProductRailResult} from "@/lib/store/product-rail-policy";
 const labels={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
-const reasons={available:"Available",free_claim:"Free claim",global_disabled:"Global switch off",provider_not_configured:"Provider not configured",domain_restricted:"Domain restriction",product_disabled:"Product preference off"};
+const reasons={available:"Available",free_claim:"Free claim",global_disabled:"Global switch off",provider_not_configured:"Provider readiness not verified",domain_restricted:"Domain restriction",product_disabled:"Product preference off"};
 export function ProductRailControls({productId}:{productId:string}){
  const [open,setOpen]=useState(false),[edit,setEdit]=useState<RailFlags|null>(null),[preview,setPreview]=useState<Extract<ProductRailResult,{state:"preview"}>|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const read=useServerFn(getProductRailManagement),command=useServerFn(confirmProductRailManagement),qc=useQueryClient();
@@ -26,9 +26,10 @@ export function ProductRailControls({productId}:{productId:string}){
  {view&&saved&&<><p>{view.paid?"Saved preferences are separate from effective checkout availability.":"Free claim: no payment required."}</p>
  <div className="space-y-2">{(preview?.proposed.rails??view.rails).map(r=><div key={r.rail} className="border rounded p-2">
  <label className="flex items-center justify-between gap-2"><span>{labels[r.rail]} · saved {view.saved[r.rail]?"on":"off"}</span><input aria-label={labels[r.rail]+" preference"} type="checkbox" checked={saved[r.rail]} disabled={busy||!!preview||view.boost||!view.paid} onChange={e=>{setEdit({...saved,[r.rail]:e.target.checked});setPreview(null);}}/></label>
- <p>{preview?"Proposed":"Current"}: {reasons[r.reason]}</p><p>Global {r.global_enabled?"on":"off"} · provider {r.provider_configured?"configured":"not configured"} · domain {r.domain_allowed?"allowed":"blocked"}</p></div>)}</div>
+ <p>{preview?"Proposed":"Current"}: {reasons[r.reason]}</p><p>Global {r.global_enabled?"on":"off"} · provider {r.provider_configured?"configured":"not verified"} · domain {r.domain_allowed?"allowed":"blocked"}</p></div>)}</div>
  {view.paid&&<div className="flex flex-wrap gap-2">{view.boost&&(!saved.hitpay||saved.whatsapp||saved.duitnow)&&!preview&&<button type="button" disabled={busy} className="border rounded px-3 py-2" onClick={()=>setEdit({hitpay:true,whatsapp:false,duitnow:false})}>Restore HitPay-only preference</button>}<button className="border rounded px-3 py-2" type="button" disabled={busy||!edit||!!preview} onClick={()=>void submit(false)}>Preview change</button>
  {preview&&<><button className="border rounded px-3 py-2" type="button" disabled={busy||preview.blockers.length>0} onClick={()=>void submit(true)}>Confirm change</button><button type="button" disabled={busy} onClick={()=>{setPreview(null);setEdit(null);}}>Cancel</button></>}</div>}
+ {preview&&preview.proposed.active&&preview.proposed.paid&&!preview.proposed.rails.some(r=>r.effective)&&preview.blockers.length===0&&<p role="status">This reduction leaves the product visible, but without an available payment method.</p>}
  {preview?.blockers.map(b=><p role="alert" key={b}>{b}</p>)}
  </>}{message&&<p role="status" className="break-all">{message}</p>}</>}
  </section>;

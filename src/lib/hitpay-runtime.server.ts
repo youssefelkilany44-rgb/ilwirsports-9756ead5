@@ -12,9 +12,9 @@
  * Fail closed. Live is never served by the shared HITPAY_API_KEY / HITPAY_SALT names or sandbox fallback.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {readPaymentAuthority} from "@/lib/store/payment-authority";
 import {
   isHitpayOnlyDomain,
-  PAYMENT_DOMAINS,
   PAYMENT_RAILS,
   type PaymentDomain,
   type PaymentDomainRules,
@@ -289,93 +289,18 @@ export interface PaymentRailRuntime {
   domainRules: PaymentDomainRules;
 }
 
-function parseDomainRules(raw: unknown): PaymentDomainRules {
-  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const out = {} as PaymentDomainRules;
-  for (const domain of PAYMENT_DOMAINS) {
-    if (isHitpayOnlyDomain(domain)) {
-      out[domain] = { hitpay: true, whatsapp: false, duitnow: false };
-      continue;
-    }
-    const row = source[domain];
-    const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
-    out[domain] = {
-      // Stored, explicit true is required. Missing/malformed policy cannot
-      // silently reactivate a disabled product or payment domain.
-      hitpay: rails.hitpay === true,
-      whatsapp: rails.whatsapp === true,
-      duitnow: rails.duitnow === true,
-    };
-  }
-  return out;
-}
-
-function computeWhatsAppReady(enabled: boolean, rawNumber: unknown): boolean {
-  if (!enabled || typeof rawNumber !== "string") return false;
-  const digits = rawNumber.replace(/\D/g, "");
-  return digits.length >= 10 && digits.length <= 15;
-}
-
-function computeDuitNowReady(
-  enabled: boolean,
-  qrImageUrl: unknown,
-  qrVerifiedAt: unknown,
-  accountName: unknown,
-): boolean {
-  if (!enabled) return false;
-  if (typeof qrImageUrl !== "string" || qrImageUrl.trim().length === 0) return false;
-  if (typeof accountName !== "string" || accountName.trim().length === 0) return false;
-  return typeof qrVerifiedAt === "string" && Number.isFinite(Date.parse(qrVerifiedAt));
-}
-
+/** New payment availability only; historical credential resolution is unchanged. */
 export async function resolvePaymentRailSettings(
   options: Pick<ResolveHitpayRuntimeOptions, "db" | "env"> = {},
 ): Promise<PaymentRailRuntime> {
   const db = options.db ?? supabaseRuntimeDb();
+  let a:Awaited<ReturnType<typeof readPaymentAuthority>>;
+  try { a=await readPaymentAuthority(db); } catch { throw new HitpayNotReadyError("Verified payment authority is unavailable; checkout stopped before creating a payment."); }
   const env = options.env ?? (process.env as HitpayEnv);
-  const { data, error } = await db.rpc("hitpay_admin_settings_view");
-  // Credential fallback and payment permission are different contracts.
-  // A missing settings migration/row is not authorization to open a payment.
-  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
-    throw new HitpayNotReadyError(
-      "Payment rail settings could not be read, so checkout stopped before creating a payment.",
-    );
-  }
-  const row = data as Record<string, unknown>;
-  if (row.mode !== "live" && row.mode !== "sandbox") {
-    throw new HitpayNotReadyError("Payment rail settings have no verified environment.");
-  }
-  const hitpayEnabled = row.hitpay_enabled === true;
-  const whatsappEnabled = row.whatsapp_enabled === true;
-  const duitnowEnabled = row.duitnow_enabled === true;
-  const mode: HitpayMode = row.mode;
-  const slots = row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
-  const hasLiveVault = Boolean(slots.live_api_key && slots.live_salt);
-  const hasSandboxVault = Boolean(slots.sandbox_api_key && slots.sandbox_salt);
-  const envCreds = resolveHitpayCredentials(mode, env);
-  const hitpayConfigured = mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok;
-  const hitpayReady = hitpayEnabled && hitpayConfigured;
-
-  const duitnowConfigured = computeDuitNowReady(
-    true,
-    row.duitnow_qr_image_url,
-    row.duitnow_qr_verified_at,
-    row.duitnow_account_name,
-  );
-  const whatsappConfigured = computeWhatsAppReady(true, row.whatsapp_number);
-  const whatsappReady = whatsappEnabled && whatsappConfigured;
-  const duitnowReady = duitnowEnabled && duitnowConfigured;
-
-  return {
-    hitpayEnabled,
-    whatsappEnabled,
-    duitnowEnabled,
-    hitpayReady,
-    whatsappReady,
-    duitnowReady,
-    hitpayConfigured,whatsappConfigured,duitnowConfigured,
-    domainRules: parseDomainRules(row.domain_rules),
-  };
+  const hitpayConfigured=a.configured.hitpay&&(a.source!=="env"||resolveHitpayCredentials(a.mode,env).ok);
+  return {hitpayEnabled:a.enabled.hitpay,whatsappEnabled:a.enabled.whatsapp,duitnowEnabled:a.enabled.duitnow,
+    hitpayReady:a.ready.hitpay&&hitpayConfigured,whatsappReady:a.ready.whatsapp,duitnowReady:a.ready.duitnow,
+    hitpayConfigured,whatsappConfigured:a.configured.whatsapp,duitnowConfigured:a.configured.duitnow,domainRules:a.domainRules};
 }
 
 export function railEnabled(

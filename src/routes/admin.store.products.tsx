@@ -157,15 +157,9 @@ function ProductsPage() {
   const [bulkPreview,setBulkPreview]=useState<BulkProductRailResult|null>(null);
   const [bulkReceipt,setBulkReceipt]=useState<BulkProductRailResult|null>(null);
   const paymentMethods = useRealtimePaymentMethods();
-  const hitpayReady = Boolean((paymentMethods as any).hitpayReady ?? paymentMethods.hitpayEnabled);
-  const whatsappReady = Boolean(
-    (paymentMethods as any).whatsappReady ??
-      (paymentMethods.whatsappEnabled && paymentMethods.whatsappNumber),
-  );
-  const duitnowReady = Boolean(
-    (paymentMethods as any).duitnowReady ??
-      (paymentMethods.duitnowEnabled && paymentMethods.duitnowQrImageUrl),
-  );
+  const hitpayReady = paymentMethods.hitpayReady === true;
+  const whatsappReady = paymentMethods.whatsappReady === true;
+  const duitnowReady = paymentMethods.duitnowReady === true;
 
   const bulkRailsMutation = useMutation({
     mutationFn: (input:BulkProductRailInput)=>bulkUpdateRailsFn({data:input}),
