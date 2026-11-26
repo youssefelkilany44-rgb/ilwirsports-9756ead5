@@ -262,12 +262,17 @@ if (!quick && !fails.length) {
     // killed process) are retried once; a real compile/resolve error is not.
     const LOCAL_GLITCH = /UNKNOWN: unknown error|EBUSY|EPERM|heap out of memory|Allocation failed/i;
     const REAL_ERROR = /Could not resolve|is not exported by|Rollup failed to resolve|SyntaxError|Transform failed|\[plugin [^\]]+\] .*Error/i;
-    const runBuild = () =>
-      sh(`"${process.execPath}" node_modules/vite/bin/vite.js build`, {
+    // Match the package build heap, but never start the explicit local build without headroom.
+    const runBuild = () => {
+      if (require("node:os").freemem() < 16 * 1024 ** 3) {
+        throw new Error("Qualified local build requires at least 16 GiB free physical memory");
+      }
+      return sh(`"${process.execPath}" node_modules/vite/bin/vite.js build`, {
         timeout: 1_800_000,
-        env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
+        env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=12288" },
         maxBuffer: 256 * 1024 * 1024,
       });
+    };
     const why = "forced";
     try {
       for (let attempt = 1; ; attempt++) {
