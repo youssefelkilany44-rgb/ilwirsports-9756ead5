@@ -126,7 +126,8 @@ q -f supabase/migrations/20261127100600_omnicommerce_free_reward_issued_terms.sq
 # is loaded in full and is never replaced with a successful stub.
 q <<'SQL'
 ALTER TABLE products ADD COLUMN compare_at_price_cents int, ADD COLUMN early_access_until timestamptz,
- ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+ ADD COLUMN slug text NOT NULL DEFAULT ('fixture-'||gen_random_uuid()::text) UNIQUE;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_of_order_id uuid REFERENCES orders(id);
 ALTER TABLE payments ADD COLUMN status text NOT NULL DEFAULT 'pending', ADD COLUMN amount_cents int NOT NULL DEFAULT 0;
 -- The already integrated scope authority runs too. This is the same faithful
@@ -319,7 +320,11 @@ consume_all() {
   for round in {1..12}; do
     q -c "$service WITH batch AS MATERIALIZED (SELECT omni_growth_claim_events(50) j)
       SELECT omni_growth_dispatch_event((job->>'event_id')::uuid,(job->>'lease_token')::uuid)
-      FROM batch CROSS JOIN LATERAL jsonb_array_elements(batch.j->'claims') job;" >"$tmp/consume.log"
+      FROM batch CROSS JOIN LATERAL jsonb_array_elements(batch.j->'claims') job;" >>"$tmp/consume.log"
+    if [[ "$(q -c "SELECT count(*) FROM omni_growth_event_deliveries WHERE state IN ('retry_wait','dead_letter');")" != 0 ]]; then
+      q -c "SELECT event_type,aggregate_kind,state,last_error FROM omni_growth_event_deliveries WHERE state IN ('retry_wait','dead_letter') ORDER BY event_type,aggregate_kind;" >&2
+      fail 'consumer unexpectedly entered retry or dead-letter state'
+    fi
     remaining="$(q -c "SELECT count(*) FROM store_omni_events_v1 e LEFT JOIN omni_growth_event_deliveries d ON d.event_id=e.event_id WHERE d.state IS NULL OR d.state NOT IN ('completed','stale');")"
     [[ "$remaining" == 0 ]] && return
   done
