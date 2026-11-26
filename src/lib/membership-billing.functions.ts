@@ -17,8 +17,7 @@
  *    (stored on memberships) to extend `period_end` for another cycle
  *  - flips status to `cancelled` when HitPay sends `cancelled`/`canceled`
  *
- * Idempotency lives in the SECURITY DEFINER RPC `apply_membership_event`
- * (unique provider_ref/event_id).
+ * Activation and renewal use the exact signed charge receipt transaction; redirects never grant access.
  *
  * Manual DuitNow path is unchanged — admin approves via
  * `approveMembershipIntent`.
@@ -30,9 +29,6 @@ import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { MembershipTier } from "@/lib/membership-perks";
-import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
-import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 import { recurringRailFor } from "@/lib/membership-recurring-rail";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
@@ -104,880 +100,148 @@ function todayInSingaporeDateString(now = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-async function fetchHitPayRecurringBilling(
-  recurringBillingId: string,
-  mode: HitpayMode,
-): Promise<any> {
-  // FR-019-13: a subscription is verified against the environment it was
-  // created in, never the ambient one. hitpayHost() and the key must agree
-  // with that same mode, or a live key is sent to a sandbox host (or worse).
-  const { apiKey } = await resolveHitpayRuntime({ mode });
-  const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      "X-BUSINESS-API-KEY": apiKey,
-      "X-Requested-With": "XMLHttpRequest",
-    },
-  });
-  const text = await res.text();
-  let json: any = {};
-  try {
-    json = text ? JSON.parse(text) : {};
-  } catch {
-    json = { message: text };
-  }
-  if (!res.ok) throw new Error(json?.message || "Could not verify membership payment");
-  return json;
-}
-
-/**
- * FR-019-13 / Phase B correction 6: the mode recorded on a row is the ONLY
- * mode its HitPay calls may use. A NULL is `mode_unknown`, never the ambient
- * HITPAY_MODE. Re-exported from hitpay-mode so callers/tests have one source.
- */
 export const storedHitpayMode = requireStoredHitpayMode;
 
-/**
- * Stamp the creating environment on a freshly claimed intent. Idempotent and
- * non-fatal: the intent already exists and checkout must not fail because a
- * label could not be written (the row then reads as mode_unknown, which is the
- * safe direction). Only fills a NULL — a mode already recorded is authoritative.
- */
-async function stampIntentPaymentMode(supabaseAdmin: any, intentId: string): Promise<void> {
-  const { mode } = await resolveHitpayCurrentMode();
-  const { error } = await supabaseAdmin
-    .from("membership_billing_intents")
-    .update({ payment_mode: mode })
-    .eq("id", intentId)
-    .is("payment_mode", null);
-  if (error) console.warn("[membership payment_mode] intent stamp failed", error.code ?? "", error.message ?? error);
-}
-
-/**
- * Carry the intent's recorded mode onto the membership row it activated.
- * Non-fatal. Fills a NULL, and OVERWRITES when the row is bound to this
- * intent's subscription: a membership re-bound to a new subscription after a
- * cutover must follow that subscription's environment, or a later cancel goes
- * to the wrong host.
- */
-export async function stampMembershipPaymentMode(
-  supabaseAdmin: any,
-  userId: string,
-  tier: string,
-  mode: "sandbox" | "live",
-  recurringBillingId?: string | null,
-): Promise<string | null> {
-  // Returns the failure message (or null). Never throws: on the return page the
-  // membership is already active, so a stamp failure must not abort the receipt.
-  // A NULL mode fails closed later (held, never settled in the wrong env), but
-  // the caller must still be able to RECORD the miss, which a bare warn did not.
-  let failure: string | null = null;
-  const { error } = await supabaseAdmin
-    .from("memberships")
-    .update({ payment_mode: mode })
-    .eq("user_id", userId)
-    .eq("tier", tier)
-    .is("payment_mode", null);
-  if (error) {
-    console.warn("[membership payment_mode] membership stamp failed", error.code ?? "", error.message ?? error);
-    failure = `stamp: ${error.code ?? ""} ${error.message ?? String(error)}`.trim();
-  }
-  const boundId = String(recurringBillingId ?? "").trim();
-  if (!boundId) return failure;
-  const { error: bindError } = await supabaseAdmin
-    .from("memberships")
-    .update({ payment_mode: mode })
-    .eq("user_id", userId)
-    .eq("tier", tier)
-    .eq("recurring_billing_id", boundId);
-  if (bindError) {
-    console.warn("[membership payment_mode] membership re-bind stamp failed", bindError.code ?? "", bindError.message ?? bindError);
-    failure = `re-bind: ${bindError.code ?? ""} ${bindError.message ?? String(bindError)}`.trim();
-  }
-  return failure;
-}
-
-function isAllowedHitPayCheckoutHost(host: string, mode: HitpayMode): boolean {
-  const normalizedHost = host.toLowerCase();
-  const isHitPayDomain =
-    normalizedHost === "hit-pay.com" || normalizedHost.endsWith(".hit-pay.com");
-  if (isHitPayDomain) return true;
-  return mode === "sandbox" && normalizedHost === "hitpay-billing-sandbox.fly.dev";
-}
+type PaidTier = "plus" | "pro" | "elite";
+const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+const paidTier = (v: unknown): v is PaidTier => v === "plus" || v === "pro" || v === "elite";
 
 function resolveHitPayCheckoutUrl(response: any, mode: HitpayMode): string {
-  const candidates = [response?.checkout_url, response?.payment_url, response?.url].filter(
-    (value): value is string => typeof value === "string" && value.length > 0,
-  );
-  const checkoutUrl = candidates.find((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && isAllowedHitPayCheckoutHost(url.hostname, mode);
-    } catch {
-      return false;
-    }
-  });
-  if (!checkoutUrl) throw new Error("Checkout couldn't start — please try again");
-  return checkoutUrl;
+  const values = [response?.checkout_url,response?.payment_url,response?.url].filter(v=>v!=null);
+  if (!values.length || values.some(v=>typeof v!=="string" || v!==values[0])) throw Error("checkout_url_unverified");
+  if (values[0]!==values[0].trim() || /\s/.test(values[0])) throw Error("checkout_url_unverified");
+  const url = new URL(values[0]);
+  const h = url.hostname.toLowerCase();
+  const sandbox = h==="sandbox.hit-pay.com" || h==="hitpay-billing-sandbox.fly.dev";
+  const live = h==="hit-pay.com" || h==="pay.hit-pay.com";
+  if (url.protocol!=="https:" || url.username || url.password || url.port || url.hash || !(mode==="sandbox"?sandbox:live)) throw Error("checkout_url_unverified");
+  return url.toString();
 }
-
-// ---------------------------------------------------------------------------
-// Issue #5 / Wave 3.1 — provider-creation lease helpers.
-//
-// Only the holder of a create_provider lease token may POST HitPay, and the
-// POST outcome is CAS-persisted against that token. Anything uncertain goes
-// through reference recovery first: list provider subscriptions by the stable
-// reference mem_<intentId> and adopt / retry / reconcile — never blind POST.
-// ---------------------------------------------------------------------------
-
-type ClaimState = {
-  ok: boolean;
-  reason?: string;
-  state?: string;
-  intent_id?: string;
-  lease_token?: string | null;
-  checkout_url?: string | null;
-  sibling_tier?: string;
-  sibling_recurring_id?: string;
-  period_end?: string;
-};
-
-async function claimSlot(
-  supabaseAdmin: any,
-  args: {
-    userId: string; tier: string; cycle: string;
-    amountCents: number; currency: string; switchRetiredId?: string | null;
-  },
-): Promise<ClaimState> {
-  const { data, error } = await supabaseAdmin.rpc("claim_membership_checkout_slot", {
-    _user_id: args.userId,
-    _tier: args.tier,
-    _cycle: args.cycle,
-    _amount_cents: args.amountCents,
-    _currency: args.currency,
-    _switch_retired_id: args.switchRetiredId ?? null,
-  });
-  if (error) throw new Error(error.message);
-  return (data ?? { ok: false, reason: "empty_claim" }) as ClaimState;
+function verifiedProviderSubscription(raw:any, expected:{id:string; email:string; amount:number; currency:string; cycle:string; mode:HitpayMode}) {
+  if(!raw || !uuid(raw.id) || raw.reference!=="mem_"+expected.id ||
+    typeof raw.customer_email!=="string" || raw.customer_email.toLowerCase()!==expected.email.toLowerCase() ||
+    parseMembershipProviderAmount(raw.amount)!==expected.amount || raw.currency!==expected.currency ||
+    raw.cycle!==expected.cycle || !["pending","active","completed"].includes(raw.status)) throw Error("provider_binding_unverified");
+  return {id:raw.id,url:resolveHitPayCheckoutUrl(raw,expected.mode)};
 }
-
-async function resolveCreation(
-  supabaseAdmin: any,
-  args: {
-    intentId: string; token: string; outcome: string;
-    recurringId?: string | null; checkoutUrl?: string | null;
-  },
-): Promise<{ ok: boolean; reason?: string; state?: string; intent_id?: string; lease_token?: string }> {
-  const { data, error } = await supabaseAdmin.rpc("resolve_provider_creation", {
-    _intent_id: args.intentId,
-    _lease_token: args.token,
-    _outcome: args.outcome,
-    _recurring_id: args.recurringId ?? null,
-    _checkout_url: args.checkoutUrl ?? null,
-  });
-  if (error) throw new Error(error.message);
-  return (data ?? { ok: false, reason: "empty_resolve" }) as any;
+async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",body?:unknown) {
+  const {apiKey}=await resolveHitpayRuntime({mode});
+  const res=await fetch(hitpayHost(mode)+path,{method,redirect:"error",signal:AbortSignal.timeout(15000),
+    headers:{"X-BUSINESS-API-KEY":apiKey,"X-Requested-With":"XMLHttpRequest","Accept":"application/json","Content-Type":"application/json"},
+    ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(process.env.HITPAY_DEBUG==="true") console.info("[membership-hitpay]", JSON.stringify({ status: res.status, ok: res.ok }));
+  if(!res.ok)throw Error("provider_outcome_unverified");
+  return res.json();
 }
-
-type ProviderSub = {
-  id: string;
-  reference?: string | null;
-  status?: string | null;
-  currency?: string | null;
-  amount?: unknown;
-  customer_email?: string | null;
-  url?: string | null;
-  checkout_url?: string | null;
-};
-
-/**
- * List provider recurring subscriptions by stable reference (P0-4 recovery).
- * FR-019-13: always in the intent's own environment — never the ambient mode.
- */
-async function listHitPayRecurringByReference(
-  reference: string,
-  mode: HitpayMode,
-): Promise<ProviderSub[]> {
-  const { apiKey } = await resolveHitpayRuntime({ mode });
-  const url = `${hitpayHost(mode)}/v1/recurring-billing?reference=${encodeURIComponent(reference)}`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      "X-BUSINESS-API-KEY": apiKey,
-      "X-Requested-With": "XMLHttpRequest",
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`provider reference lookup failed (${res.status})`);
+export const startMembershipCheckout = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:{tier:PaidTier;cycle:"monthly"|"yearly"})=>z.object({tier:PAID_TIER,cycle:CYCLE}).parse(d))
+ .handler(async ({data,context})=>{
+  const {userId,claims}=context as any;
+  if(!uuid(userId))throw Error("membership_actor_unverified");
+  const {assertCheckoutRailAllowed}=await import("@/lib/payment-rails.server");
+  const allowed=()=>assertCheckoutRailAllowed({domain:"memberships",rail:"hitpay",items:[]});
+  await allowed();
+  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+  const db=supabaseAdmin as any;
+  const {data:row,error}=await db.from("membership_tiers").select("price_monthly_cents,price_yearly_cents,currency,active,hitpay_plan_monthly_id,hitpay_plan_yearly_id").eq("tier",data.tier).maybeSingle();
+  const amount=data.cycle==="yearly"?row?.price_yearly_cents:row?.price_monthly_cents;
+  const currency=row?.currency;
+  const planId=data.cycle==="yearly"?row?.hitpay_plan_yearly_id:row?.hitpay_plan_monthly_id;
+  if(error||row?.active!==true||!Number.isSafeInteger(amount)||amount<=0||typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency)||recurringRailFor({planId,amountCents:amount})==="none")throw Error("membership_price_unverified");
+  const email=claims?.email??(await db.auth.admin.getUserById(userId)).data.user?.email;
+  if(typeof email!=="string"||!email.trim())throw Error("membership_email_required");
+  const {mode}=await resolveHitpayCurrentMode();
+  const args={p_user_id:userId,p_tier:data.tier,p_cycle:data.cycle,p_amount_cents:amount,p_currency:currency,p_mode:mode};
+  async function claim(){
+    const {data:c,error:e}=await db.rpc("claim_membership_checkout_slot_v2",args);
+    if(e||!c||typeof c.ok!=="boolean")throw Error("membership_claim_unverified");
+    return c;
   }
-  const json: any = await res.json().catch(() => ({}));
-  const raw: any[] = Array.isArray(json)
-    ? json
-    : Array.isArray(json?.data)
-      ? json.data
-      : Array.isArray(json?.recurring_billings)
-        ? json.recurring_billings
-        : [];
-  // If the provider ignores the filter, narrow client-side — never trust a
-  // stranger's subscription.
-  return raw
-    .filter((r) => r && typeof r.id === "string")
-    .map((r) => ({
-      id: String(r.id),
-      reference: r.reference ?? r.merchant_reference ?? null,
-      status: r.status ?? null,
-      currency: r.currency ?? null,
-      amount: r.amount ?? r.plan_amount ?? null,
-      customer_email: r.customer_email ?? r.email ?? null,
-      url: r.checkout_url ?? r.payment_url ?? r.url ?? null,
-      checkout_url: r.checkout_url ?? r.payment_url ?? r.url ?? null,
-    }));
-}
-
-/**
- * Recovery by reference (P0-4). Called BEFORE any retrying POST and after any
- * uncertain POST outcome. Returns adopt (exactly 1 live match, validated) or
- * post (0 live matches — the winner may attempt creation) or throws
- * reconciliation (>1 matches, or validation failure).
- *
- * P1-4: the zero-match arm additionally records proven-absence provenance
- * (mark_intent_provider_absent, CAS-guarded to the lease token) so a LATER
- * claim may release the lane. Without the mark, an uncertain stale lease
- * holds its lane forever — fail closed, never double-POST. The mark call is
- * best-effort: if it fails (migration not yet applied / lease moved on),
- * recovery still returns post for THIS holder, but the lane-hold persists
- * for the next claimant until provenance lands.
- */
-async function recoverByReference(
-  supabaseAdmin: any,
-  intent: { id: string; user_id: string; tier: string; amount_cents: number; currency: string },
-  userEmail: string,
-  leaseToken: string | null | undefined,
-  mode: "sandbox" | "live",
-): Promise<
-  | { action: "post" }
-  | { action: "adopted"; recurring_id: string; checkout_url: string | null }
-> {
-  const reference = `mem_${intent.id}`;
-  const subs = await listHitPayRecurringByReference(reference, mode);
-  const live = subs.filter((s) => {
-    const st = String(s.status ?? "").toLowerCase();
-    return st !== "cancelled" && st !== "canceled" && st !== "deleted";
-  });
-  if (live.length === 0) {
-    // P1-4 provenance: zero live matches for the stable reference means the
-    // uncertain POST provably created nothing. Record it so the lane can
-    // release on the next claim; without this mark the lane holds.
-    if (leaseToken) {
-      try {
-        await supabaseAdmin.rpc("mark_intent_provider_absent", {
-          _intent_id: intent.id,
-          _lease_token: leaseToken,
-        });
-      } catch {
-        // Best-effort provenance: the current holder still proceeds below,
-        // but the next claimant holds until provenance lands. Never fail a
-        // legitimate checkout because the marker write hiccuped.
-      }
-    }
-    return { action: "post" };
+  let c=await claim();
+  if(c.ok===false&&c.reason==="switch_required"){
+    if(!paidTier(c.sibling_tier)||!uuid(c.sibling_recurring_id))throw Error("membership_switch_unverified");
+    const {cancelMembershipAtPeriodEnd}=await import("./membership-cancel.server");
+    await cancelMembershipAtPeriodEnd(userId,c.sibling_tier,{recurringId:c.sibling_recurring_id,mode});
+    c=await claim();
   }
-  if (live.length > 1) {
-    // DO NOT select randomly. The intent stays leased; every later claim
-    // returns recover → recovery → this same refusal until support retires
-    // the extras on the dashboard. All provider IDs are preserved below.
-    const ids = live.map((s) => s.id).join(",");
-    throw new Error(
-      `Multiple provider subscriptions found for this checkout (reconciliation required; ids preserved: ${ids}). No new subscription was created.`,
-    );
+  if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state))throw Error("membership_checkout_requires_reconciliation");
+  const id=c.intent_id;
+  async function load(){
+    const {data:i,error:e}=await db.from("membership_billing_intents").select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_creation_state,provider_creation_token,recurring_billing_id,provider_ref,checkout_url").eq("id",id).maybeSingle();
+    if(e||!i||i.id!==id||i.user_id!==userId||i.tier!==data.tier||i.cycle!==data.cycle||i.provider!=="hitpay"||i.amount_cents!==amount||i.currency!==currency||i.payment_mode!==mode||!["pending","failed"].includes(i.status))throw Error("membership_intent_unverified");
+    return i;
   }
-  const sub = live[0];
-  // Validate binding where evidence is available — never adopt a stranger.
-  if (String(sub.reference ?? "") !== reference) {
-    throw new Error(
-      "Provider subscription reference mismatch (reconciliation required). No new subscription was created.",
-    );
+  async function ready(){
+    const i=await load();
+    if(i.provider_creation_state!=="ready"||!uuid(i.recurring_billing_id)||i.provider_ref!==i.recurring_billing_id)throw Error("membership_ready_unverified");
+    const {data:l,error:e}=await db.from("membership_provider_subscriptions").select("intent_id,user_id,tier,recurring_billing_id,status").eq("recurring_billing_id",i.recurring_billing_id).maybeSingle();
+    const {data:o,error:oe}=await db.from("membership_cancel_operations_v2").select("id").eq("user_id",userId).eq("state","pending").maybeSingle();
+    if(e||oe||o||!l||l.intent_id!==id||l.user_id!==userId||l.tier!==data.tier||l.recurring_billing_id!==i.recurring_billing_id||l.status!=="active")throw Error("membership_ready_unverified");
+    await allowed();
+    if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
+    const url=resolveHitPayCheckoutUrl({checkout_url:i.checkout_url},mode);
+    return {intent_id:id,checkout_url:url,url,recurring_billing_id:i.recurring_billing_id,provider_ref:i.recurring_billing_id,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"ready" as const};
   }
-  if (sub.currency && intent.currency &&
-      String(sub.currency).toLowerCase() !== String(intent.currency).toLowerCase()) {
-    throw new Error(
-      "Provider subscription currency mismatch (reconciliation required). No new subscription was created.",
-    );
+  if(c.state==="ready")return ready();
+  if(c.state==="in_progress"){
+    const i=await load();
+    if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||i.recurring_billing_id||i.provider_ref)throw Error("membership_intent_unverified");
+    return {intent_id:id,checkout_url:null,url:null,recurring_billing_id:null,provider_ref:null,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"in_progress" as const};
   }
-  if (sub.amount !== null && sub.amount !== undefined) {
-    try {
-      const { parseMajorUnitsToCents } = await import("@/lib/provider-amount-check");
-      const subCents = parseMajorUnitsToCents(
-        typeof sub.amount === "number" ? String(sub.amount) : (sub.amount as string),
-      );
-      if (subCents !== Number(intent.amount_cents)) {
-        throw new Error(
-          "Provider subscription amount mismatch (reconciliation required). No new subscription was created.",
-        );
-      }
-    } catch (e: any) {
-      if (String(e?.message ?? "").includes("reconciliation required")) throw e;
-      // Unreadable amount: cannot validate, cannot adopt — reconcile.
-      throw new Error(
-        "Provider subscription amount unreadable (reconciliation required). No new subscription was created.",
-      );
-    }
-  }
-  if (sub.customer_email && userEmail &&
-      String(sub.customer_email).toLowerCase() !== String(userEmail).toLowerCase()) {
-    throw new Error(
-      "Provider subscription email mismatch (reconciliation required). No new subscription was created.",
-    );
-  }
-  return { action: "adopted", recurring_id: sub.id, checkout_url: sub.checkout_url ?? sub.url ?? null };
-}
-
-export const startMembershipCheckout = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tier: "plus" | "pro" | "elite"; cycle: "monthly" | "yearly" }) =>
-    z.object({ tier: PAID_TIER, cycle: CYCLE }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { userId, claims } = context as any;
-    const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
-    await assertCheckoutRailAllowed({ domain: "memberships", rail: "hitpay", items: [] });
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // Load price + currency + (optional) HitPay plan id from tier catalog
-    const { data: tierRow, error: tErr } = await supabaseAdmin
-      .from("membership_tiers")
-      .select(
-        "price_monthly_cents, price_yearly_cents, currency, active, hitpay_plan_monthly_id, hitpay_plan_yearly_id",
-      )
-      .eq("tier", data.tier)
-      .maybeSingle();
-    if (tErr) throw new Error(tErr.message);
-    if (!tierRow || !tierRow.active) throw new Error("Tier not available");
-
-    const amountCents =
-      data.cycle === "yearly" ? tierRow.price_yearly_cents : tierRow.price_monthly_cents;
-    if (!amountCents || amountCents <= 0) throw new Error("Invalid tier price");
-
-    const planId =
-      data.cycle === "yearly"
-        ? (tierRow as any).hitpay_plan_yearly_id
-        : (tierRow as any).hitpay_plan_monthly_id;
-    // 021 T051 / FR-032: checkout needs a recurring rail, either the HitPay plan or the ad-hoc amount.
-    // A plan-less tier with a valid amount is still a rail; only "none" fails closed.
-    if (recurringRailFor({ planId, amountCents }) === "none") {
-      throw new Error("No recurring rail for this tier");
-    }
-
-    // Need an email to create a HitPay recurring subscription
-    const email =
-      (claims?.email as string | undefined) ??
-      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
-      "";
-    if (!email) throw new Error("Email required to start subscription");
-
-    // Issue #5 / Wave 3.1 — provider-creation lease. The claim RPC (per-USER
-    // advisory lock) is the ONLY path to a provider POST and returns exactly
-    // one state: already_subscribed | switch_required | reconciliation |
-    // ready | in_progress | create_provider(+token) | recover(+token).
-    // Only create_provider (or a recovered-then-released lease) may POST.
-    const claimArgs = {
-      userId: userId as string,
-      tier: data.tier as string,
-      cycle: data.cycle as string,
-      amountCents,
-      currency: tierRow.currency ?? "MYR",
-    };
-    let claim = await claimSlot(supabaseAdmin, claimArgs);
-    // Switch path: the claim refuses with ok:false + switch_required while
-    // another ACTIVE provider subscription exists for this user. Retire it
-    // provider-side FIRST, then re-claim with proof. A failed provider
-    // cancel aborts everything (no new subscription, old access unchanged).
-    // already_subscribed is terminal (never auto-cancel a live subscription).
-    for (let round = 0; !claim.ok && claim.reason === "switch_required"; round++) {
-      if (round > 1) throw new Error("Could not start membership checkout: switch did not converge");
-      const sibId = String((claim as any).sibling_recurring_id ?? "");
-      const sibTier = String((claim as any).sibling_tier ?? "membership");
-      if (!sibId) throw new Error("Could not start membership checkout: switch_required without sibling");
-      // FR-019-13: retire the sibling in the environment it was created in.
-      const { data: sibMem } = await supabaseAdmin
-        .from("memberships")
-        .select("user_id, tier, payment_mode")
-        .eq("user_id", userId)
-        .eq("tier", sibTier as "plus" | "pro" | "elite")
-        .maybeSingle();
-      const retired = await hitpayCancelRecurring(sibId, (sibMem as any)?.payment_mode ?? null);
-      if (!retired) {
-        throw new Error(
-          `Could not retire your existing ${sibTier} subscription at the provider (reconciliation required). No new subscription was created and your ${sibTier} access is unchanged.`,
-        );
-      }
-      // Provider says gone: flip local state (perks run to period_end) and
-      // retire the ledger row, then re-claim with proof of retirement.
-      if (sibMem) {
-        await supabaseAdmin
-          .from("memberships")
-          .update({ cancel_at_period_end: true })
-          .eq("user_id", userId)
-          .eq("tier", sibTier as "plus" | "pro" | "elite");
-      }
-      const { data: retireResult, error: retireError } = await supabaseAdmin.rpc(
-        "retire_membership_provider_subscription",
-        {
-          _user_id: userId,
-          _recurring_id: sibId,
-          _note: `retired by tier switch to ${data.tier}`,
-        },
-      );
-      if (retireError || !(retireResult as any)?.ok) {
-        throw new Error(
-          `Provider subscription was cancelled, but the local membership ledger could not be retired (reconciliation required). No new subscription was created.`,
-        );
-      }
-      claim = await claimSlot(supabaseAdmin, { ...claimArgs, switchRetiredId: sibId });
-    }
-    if (!claim.ok) {
-      const reason = String(claim.reason ?? "unknown");
-      if (reason === "already_subscribed") {
-        throw new Error(
-          "You already have an active subscription for this tier. Manage or cancel it before starting a new one.",
-        );
-      }
-      throw new Error(`Could not start membership checkout: ${reason}`);
-    }
-
-    const loadIntent = async (intentId: string) => {
-      const { data: row, error } = await supabaseAdmin
-        .from("membership_billing_intents")
-        .select("id, user_id, tier, cycle, amount_cents, currency, provider_ref, recurring_billing_id, checkout_url, status, payment_mode")
-        .eq("id", intentId)
-        .maybeSingle();
-      if (error || !row) throw new Error(error?.message ?? "Checkout slot claimed but intent missing");
-      return row as any;
-    };
-
-    // FR-019-13: bind the claimed intent to the environment it was created in,
-    // and never let an intent from the OTHER environment be reused. The stamp
-    // only fills a NULL, so a re-claimed intent created before a cutover (or
-    // backfilled 'sandbox') keeps its old mode — reusing it would return a
-    // sandbox checkout URL in live mode, or POST a live subscription against a
-    // sandbox-stamped intent. Such an intent is retired and a fresh one claimed.
-    const settleClaimMode = async (c: ClaimState): Promise<ClaimState> => {
-      for (let round = 0; ; round++) {
-        if (!c.ok || !c.intent_id) return c;
-        if (c.state !== "ready" && c.state !== "create_provider" && c.state !== "recover") return c;
-        await stampIntentPaymentMode(supabaseAdmin, String(c.intent_id));
-        const row = await loadIntent(String(c.intent_id));
-        const intentMode = storedHitpayMode(row.payment_mode);
-        const currentMode = (await resolveHitpayCurrentMode()).mode;
-        if (intentMode === currentMode) return c;
-        if (round >= 2) {
-          throw new Error("Could not start membership checkout: payment environment did not converge (reconciliation required)");
-        }
-        await retireOtherModeIntent(row, intentMode, c);
-        c = await claimSlot(supabaseAdmin, claimArgs);
-      }
-    };
-
-    const retireOtherModeIntent = async (row: any, intentMode: "sandbox" | "live", c: ClaimState) => {
-      const reference = `mem_${row.id}`;
-      if (c.state !== "ready") {
-        // A (re-)leased intent's earlier POST outcome may be unknown. Ask its OWN
-        // environment; anything live there needs a human, never a guess.
-        const subs = await listHitPayRecurringByReference(reference, intentMode);
-        const live = subs.filter((s) => !["cancelled", "canceled", "deleted"].includes(String(s.status ?? "").toLowerCase()));
-        if (live.length > 0) {
-          throw new Error(
-            `A ${intentMode} checkout for this plan is still open at the provider (reconciliation required; ids preserved: ${live.map((s) => s.id).join(",")}). No new subscription was created.`,
-          );
-        }
-      }
-      const recurringId = String(row.recurring_billing_id ?? row.provider_ref ?? "").trim();
-      if (c.state === "ready" && recurringId) {
-        // Retire the unpaid other-environment subscription in ITS environment
-        // before abandoning the intent, or its ledger row stays 'active' and
-        // the next claim mistakes it for a sibling to switch away from.
-        const cancelled = await hitpayCancelRecurring(recurringId, intentMode);
-        if (!cancelled) {
-          throw new Error(
-            `Could not retire the earlier ${intentMode} checkout at the provider (reconciliation required). No new subscription was created.`,
-          );
-        }
-        const { error: retireError } = await supabaseAdmin.rpc("retire_membership_provider_subscription", {
-          _user_id: row.user_id,
-          _recurring_id: recurringId,
-          _note: `retired: ${intentMode} checkout abandoned after switch to ${(await resolveHitpayCurrentMode()).mode}`,
-        });
-        if (retireError) {
-          throw new Error(
-            `The earlier ${intentMode} checkout was cancelled, but its ledger row could not be retired (reconciliation required). No new subscription was created.`,
-          );
-        }
-      }
-      const { data: abandoned, error: abandonError } = await supabaseAdmin
-        .from("membership_billing_intents")
-        .update({ status: "abandoned", provider_creation_state: "failed" })
-        .eq("id", row.id)
-        .neq("status", "completed")
-        .select("id")
-        .maybeSingle();
-      if (abandonError || !abandoned) {
-        throw new Error(
-          `Could not retire the earlier ${intentMode} checkout intent (reconciliation required): ${abandonError?.message ?? "intent already completed"}`,
-        );
-      }
-    };
-
-    claim = await settleClaimMode(claim);
-    if (!claim.ok) {
-      throw new Error(`Could not start membership checkout: ${String(claim.reason ?? "unknown")}`);
-    }
-
-    /** The mode a held intent's HitPay calls must use — its own, and only if current. */
-    const intentModeFor = async (intentRow: any): Promise<HitpayMode> => {
-      const mode = storedHitpayMode(intentRow.payment_mode);
-      const current = (await resolveHitpayCurrentMode()).mode;
-      if (mode !== current) {
-        throw new Error(
-          `mode_mismatch: this checkout was started in ${mode} but payments are now ${current}. Please start checkout again.`,
-        );
-      }
-      return mode;
-    };
-
-    // READY: a provider subscription + checkout URL already exist — followers
-    // reuse them (scenario 6). Never POST again.
-    if (claim.state === "ready") {
-      const row = await loadIntent(claim.intent_id as string);
-      await intentModeFor(row);
-      if (!row.checkout_url) throw new Error("Checkout is ready but the payment page is missing (reconciliation required)");
-      return {
-        intent_id: row.id as string,
-        url: row.checkout_url as string,
-        provider_ref: (row.provider_ref ?? row.recurring_billing_id) as string,
-        recurring_billing_id: (row.recurring_billing_id ?? row.provider_ref) as string,
-      };
-    }
-
-    // IN_PROGRESS: another caller holds a fresh lease. Poll briefly (bounded),
-    // then tell the client to retry — never POST from a follower.
-    if (claim.state === "in_progress") {
-      for (let i = 0; i < 4; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const again = await claimSlot(supabaseAdmin, claimArgs);
-        if (again.ok && again.state === "ready") {
-          const row = await loadIntent(again.intent_id as string);
-          // An other-environment URL is never handed out; the client's retry
-          // goes through settleClaimMode, which retires it.
-          if ((row.payment_mode ?? null) !== (await resolveHitpayCurrentMode()).mode) break;
-          if (row.checkout_url) {
-            return {
-              intent_id: row.id as string,
-              url: row.checkout_url as string,
-              provider_ref: (row.provider_ref ?? row.recurring_billing_id) as string,
-              recurring_billing_id: (row.recurring_billing_id ?? row.provider_ref) as string,
-            };
-          }
-        }
-        if (!again.ok || (again.state !== "in_progress" && again.state !== "ready")) break;
-      }
-      return { intent_id: claim.intent_id as string, state: "in_progress", url: null as string | null };
-    }
-
-    // Shared POST + persist routine. Called ONLY with a held lease token.
-    // Every uncertain outcome goes through reference recovery first.
-    const postWithToken = async (intentRow: any, token: string, isRetry: boolean) => {
-      // FR-019-13: the subscription is created in the intent's own recorded
-      // environment (verified equal to the current one), never the ambient.
-      const intentMode = await intentModeFor(intentRow);
-      const { apiKey } = await resolveHitpayRuntime({ mode: intentMode });
-      const origin = appOrigin();
-      const reference = `mem_${intentRow.id}`;
-      const startDate = todayInSingaporeDateString();
-      const payload: Record<string, string | number | null | string[]> = {
-        name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
-        customer_email: email.trim().toLowerCase(),
-        currency: tierRow.currency ?? "MYR",
-        reference,
-        start_date: startDate,
-        redirect_url: `${origin}/membership/success?intent=${intentRow.id}`,
-        webhook: `${origin}/api/public/webhooks/hitpay`,
-        payment_methods: ["card"],
-        save_card: "false",
-        save_payment_method: "false",
-        send_email: "false",
-      };
-      if (planId) {
-        payload.plan_id = String(planId);
-      } else {
-        payload.plan_id = null;
-        payload.amount = Number((amountCents / 100).toFixed(2));
-        payload.cycle = data.cycle === "yearly" ? "yearly" : "monthly";
-      }
-      if (process.env.HITPAY_DEBUG === "true") {
-        console.info("[hitpay-membership-debug] request",
-          JSON.stringify({ endpoint: `${hitpayHost(intentMode)}/v1/recurring-billing`, lease: isRetry ? "retry" : "first", body: redactHitpayBody(payload) }));
-      }
-      let json: any = {};
-      let postOk = false;
-      try {
-        const res = await fetch(`${hitpayHost(intentMode)}/v1/recurring-billing`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-BUSINESS-API-KEY": apiKey,
-            "X-Requested-With": "XMLHttpRequest",
-          },
-          body: JSON.stringify(payload),
-        });
-        const responseText = await res.text();
-        if (process.env.HITPAY_DEBUG === "true") {
-          // Log metadata only: provider bodies can contain secrets or personal data.
-          console.info("[hitpay-membership-debug] response",
-            JSON.stringify({ status: res.status, ok: res.ok }));
-        }
-        try {
-          json = responseText ? JSON.parse(responseText) : {};
-        } catch {
-          json = { message: responseText };
-        }
-        postOk = res.ok;
-      } catch (e: any) {
-        // Network throw / timeout: outcome UNKNOWN — recover by reference,
-        // never blind POST, never mark failed (failure is unproven).
-        return recoverAfterUncertain(intentRow, token);
-      }
-      if (!postOk) {
-        // Non-2xx is not proof of absence. Recover the same reference and lease.
-        return recoverAfterUncertain(intentRow, token);
-      }
-      let checkoutUrl: string | null = null;
-      try {
-        checkoutUrl = resolveHitPayCheckoutUrl(json, intentMode);
-      } catch {
-        checkoutUrl = null;
-      }
-      if (!json?.id || !checkoutUrl) {
-        // Success-ish but unusable reference: recover by reference instead
-        // of failing blind or POSTing again.
-        return recoverAfterUncertain(intentRow, token);
-      }
-      // CAS-persist against the lease token. A mismatch means another caller
-      // won — recover by reference, never treat this POST as canonical.
-      const resolved = await resolveCreation(supabaseAdmin, {
-        intentId: intentRow.id, token, outcome: "created",
-        recurringId: json.id as string, checkoutUrl,
-      });
-      if (!resolved.ok) {
-        return recoverAfterUncertain(intentRow, token);
-      }
-      return {
-        intent_id: intentRow.id as string,
-        url: checkoutUrl,
-        provider_ref: json.id as string,
-        recurring_billing_id: json.id as string,
-      };
-    };
-
-    // Reference recovery shared by stale leases and uncertain POST outcomes.
-    // 0 matches → the caller may POST iff it holds (or re-leases) the lease.
-    // 1 match → validate + adopt via CAS (zero new POSTs).
-    // >1 → reconciliation, zero new POSTs.
-    const recoverAfterUncertain = async (intentRow: any, token: string | null): Promise<any> => {
-      const rec = await recoverByReference(supabaseAdmin, {
-        id: intentRow.id,
-        user_id: intentRow.user_id,
-        tier: intentRow.tier,
-        amount_cents: Number(intentRow.amount_cents),
-        currency: String(intentRow.currency ?? "MYR"),
-      }, email, token, await intentModeFor(intentRow));
-      if (rec.action === "post") {
-        // Re-lease the stale lease (CAS: only a stale lease re-leases, and
-        // only the stale holder's token matches). Fresh token, then POST.
-        if (!token) throw new Error("Checkout recovery needs a fresh attempt — please try again");
-        const re = await resolveCreation(supabaseAdmin, {
-          intentId: intentRow.id, token, outcome: "re_lease",
-        });
-        if (!re.ok) {
-          throw new Error("Checkout was claimed by another attempt — please try again");
-        }
-        return { __repostWithToken: (re as any).lease_token as string };
-      }
-      // Adopted: CAS-persist the recovered subscription. If the lease moved
-      // on (another caller won), the resolve fails and we surface
-      // reconciliation instead of double-adopting.
-      if (token) {
-        const adopted = await resolveCreation(supabaseAdmin, {
-          intentId: intentRow.id, token, outcome: "recovered",
-          recurringId: rec.recurring_id, checkoutUrl: rec.checkout_url,
-        });
-        if (!adopted.ok) {
-          throw new Error("Checkout was claimed by another attempt (reconciliation required). No new subscription was created.");
-        }
-      }
-      return {
-        intent_id: intentRow.id as string,
-        url: rec.checkout_url,
-        provider_ref: rec.recurring_id,
-        recurring_billing_id: rec.recurring_id,
-        recovered: true,
-      };
-    };
-
-    // RECOVER: stale lease. Reference recovery decides; blind POST forbidden.
-    if (claim.state === "recover") {
-      const intentRow = await loadIntent(claim.intent_id as string);
-      const out: any = await recoverAfterUncertain(intentRow, (claim as any).lease_token ?? null);
-      if (out && out.__repostWithToken) {
-        return postWithToken(intentRow, out.__repostWithToken, true);
-      }
-      if (!out.url) throw new Error("Recovered subscription has no payment page (reconciliation required)");
-      return out;
-    }
-
-    // CREATE_PROVIDER: only this caller may POST.
-    if (claim.state === "create_provider") {
-      const intentRow = await loadIntent(claim.intent_id as string);
-      const out: any = await postWithToken(intentRow, String((claim as any).lease_token ?? ""), false);
-      if (out && out.__repostWithToken) {
-        return postWithToken(intentRow, out.__repostWithToken, true);
-      }
-      return out;
-    }
-
-    throw new Error(`Could not start membership checkout: unexpected claim state ${(claim as any).state}`);
-  });
-
-export const submitMembershipDuitnowReceipt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tier: "plus" | "pro" | "elite"; cycle: "yearly"; receipt_ref?: string }) =>
-    z
-      .object({
-        tier: PAID_TIER,
-        cycle: z.literal("yearly"),
-        receipt_ref: z.string().max(200).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { userId } = context as any;
-    // Spec 028 A1/A2 (D8, D9, FR-028-109): memberships are locked to HitPay only.
-    // Existing pre-M4 intents remain reviewable via approveMembershipIntent, but no new manual membership receipts are permitted.
-    const { assertCheckoutRailAllowed } = await import("@/lib/payment-rails.server");
-    await assertCheckoutRailAllowed({ domain: "memberships", rail: "duitnow", items: [] });
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: tierRow } = await supabaseAdmin
-      .from("membership_tiers")
-      .select("price_yearly_cents, currency, active")
-      .eq("tier", data.tier)
-      .maybeSingle();
-    if (!tierRow?.active) throw new Error("Tier not available");
-
-    const { data: intent, error } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .insert({
-        user_id: userId,
-        tier: data.tier,
-        cycle: "yearly",
-        provider: "manual",
-        amount_cents: tierRow.price_yearly_cents,
-        currency: tierRow.currency ?? "MYR",
-        status: "pending",
-        provider_ref: data.receipt_ref ?? null,
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-
-    // Notify admins (best effort)
-    try {
-      const { data: admins } = await supabaseAdmin
-        .from("user_roles")
-        .select("user_id, role")
-        .in("role", ADMIN_AUTHORITY_ROLES);
-      for (const userId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
-        await supabaseAdmin.rpc("create_notification", {
-          _user_id: userId,
-          _type: "payment_to_review",
-          _title: "DuitNow membership receipt to review",
-          _body: `User submitted a ${data.tier} yearly receipt.`,
-          _link: "/admin/memberships",
-        });
-      }
-    } catch {}
-
-    return { intent_id: intent.id as string };
-  });
-
-export const approveMembershipIntent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { intent_id: string }) => z.object({ intent_id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: isAdmin } = await supabase.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
+  const i=await load();
+  if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||!uuid(c.lease_token)||i.provider_creation_token!==c.lease_token||i.recurring_billing_id||i.provider_ref)throw Error("membership_lease_unverified");
+  await allowed();
+  if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
+  const expected={id,email,amount,currency,cycle:data.cycle,mode};
+  let sub:{id:string;url:string};
+  if(c.state==="create_provider"){
+    const origin=appOrigin();
+    // A timed-out or malformed POST is uncertain. No second POST in this handler or on recovery.
+    const response=await providerRequest(mode,"/v1/recurring-billing","POST",{
+      name:"ILWIR "+data.tier,customer_email:email,reference:"mem_"+id,
+      amount:amount/100,currency,cycle:data.cycle,...(planId?{plan_id:planId}:{}),
+      start_date:todayInSingaporeDateString(),payment_methods:["card"],save_card:"false",save_payment_method:"false",send_email:"false",
+      redirect_url:origin+"/membership/success?intent="+id,webhook:origin+"/api/public/webhooks/hitpay"
     });
-    if (!isAdmin) throw new Error("Forbidden");
+    sub=verifiedProviderSubscription(response,expected);
+  }else{
+    // Only exact positive recovery from a complete response. Unknown pagination is a hold.
+    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"GET");
+    const rows=response?.data;
+    if(!Array.isArray(rows)||response?.meta?.total!==rows.length||response?.links?.next!==null)throw Error("membership_recovery_requires_reconciliation");
+    const matches=rows.filter((x:any)=>x?.reference==="mem_"+id);
+    if(matches.length!==1)throw Error("membership_recovery_requires_reconciliation");
+    sub=verifiedProviderSubscription(matches[0],expected);
+  }
+  const {data:resolved,error:re}=await db.rpc("resolve_membership_checkout_slot_v2",{p_user_id:userId,p_intent_id:id,p_token:c.lease_token,p_mode:mode,p_subscription_id:sub.id,p_checkout_url:sub.url});
+  if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id)throw Error("membership_resolve_unverified");
+  return ready();
+ });
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: intent, error } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .select("*")
-      .eq("id", data.intent_id)
-      .maybeSingle();
-    if (error || !intent) throw new Error("Intent not found");
-    if (intent.status === "completed") return { ok: true, duplicate: true };
-    // This action is the manual DuitNow approval rail. A HitPay intent must
-    // only become active after the signed provider webhook verifies the money;
-    // approving it here would bypass amount verification and create a second,
-    // differently-keyed membership event for the same purchase.
-    if (intent.provider !== "manual") {
-      throw new Error("Only manual DuitNow membership intents can be approved here.");
-    }
+export const submitMembershipDuitnowReceipt=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:{tier:PaidTier;cycle:"yearly";receipt_ref?:string})=>z.object({tier:PAID_TIER,cycle:z.literal("yearly"),receipt_ref:z.string().max(200).optional()}).parse(d))
+ .handler(async ():Promise<{intent_id:string}>=>{throw Error("Memberships require HitPay. Existing manual receipts remain reviewable by staff.");});
 
-    const eventId = `manual:${intent.id}`;
-    const { data: rpcResult, error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
-      _event_id: eventId,
-      _event_type: "manual_approve",
-      _user_id: intent.user_id,
-      _tier: intent.tier as MembershipTier,
-      _cycle: intent.cycle,
-      _status: "active",
-      _provider: intent.provider,
-      _provider_ref: intent.provider_ref ?? eventId,
-      _payload: { source: "admin", approver: userId },
-    });
-    if (rErr || !rpcResult || (rpcResult as any).ok !== true) {
-      throw new Error(`membership event RPC failed: ${rErr?.message ?? "no successful result"}`);
-    }
-
-    const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .update({ status: "completed" })
-      .eq("id", intent.id)
-      .select("id")
-      .maybeSingle();
-    if (intentUpdateError || !intentUpdate) {
-      throw new Error(`membership intent completion update failed: ${intentUpdateError?.message ?? "no intent row"}`);
-    }
-
-    try {
-      const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
-      await sendMembershipReceipt({
-        userId: intent.user_id,
-        tier: intent.tier as string,
-        eventId,
-        isRenewal: false,
-      });
-    } catch (e) {
-      console.warn("[mem-receipt] manual send failed", (e as Error)?.message);
-    }
-
-    return { ok: true };
-  });
+export const approveMembershipIntent=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:{intent_id:string})=>z.object({intent_id:z.string().uuid()}).parse(d))
+ .handler(async ({data,context})=>{
+   const {supabase,userId}=context as any;
+   const {data:admin,error}=await supabase.rpc("has_role",{_user_id:userId,_role:"admin"});
+   if(error||admin!==true)throw Error("Forbidden");
+   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+   const db=supabaseAdmin as any;
+   const {data:i,error:ie}=await db.from("membership_billing_intents").select("id,user_id,tier,provider").eq("id",data.intent_id).maybeSingle();
+   if(ie||!i||i.id!==data.intent_id||i.provider!=="manual"||!uuid(i.user_id)||!paidTier(i.tier))throw Error("manual_receipt_unverified");
+   const {data:result,error:re}=await db.rpc("approve_historical_membership_receipt_v2",{p_actor:userId,p_intent_id:data.intent_id});
+   if(re||result?.ok!==true||typeof result.duplicate!=="boolean")throw Error("manual_receipt_requires_reconciliation");
+   if(!result.duplicate){
+     try{const {sendMembershipReceipt}=await import("@/lib/membership-emails.server");await sendMembershipReceipt({userId:i.user_id,tier:i.tier,eventId:"manual:"+i.id,isRenewal:false});}catch{console.warn("[membership] manual receipt delivery requires reconciliation");}
+   }
+   return {ok:true,duplicate:result.duplicate};
+ });
 
 export type MembershipReturnAmountVerdict =
   | { state: "match"; amountCents: number; currency: string }
@@ -1000,7 +264,7 @@ function parseMembershipProviderAmount(raw: unknown): number | null {
 /**
  * Fail-closed amount check for the membership checkout RETURN path.
  *
- * The return endpoint already verifies (server-side, via HitPay GET) that the
+ * Historical diagnostic only. Never an activation authority. The previous return endpoint verified that the
  * subscription is active AND bound to this intent's reference. This adds the
  * missing money comparison: when the provider response carries a readable
  * amount/currency and the intent carries an expected amount, they must agree;
@@ -1061,38 +325,15 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({data,context})=>{
     const {userId}=context as any;
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    const {committedMembershipReturn}=await import("./membership-payment-evidence");
-    const pending={ok:false as const,tier:null,reason:"payment_confirmation_pending" as const};
-    // Return is a read-only status check; only the verified charge webhook may activate.
-    const {data:intent,error}=await supabaseAdmin.from("membership_billing_intents")
-      .select("id,user_id,tier,status,provider,recurring_billing_id,payment_mode,amount_cents,currency")
-      .eq("id",data.intent_id).eq("user_id",userId).maybeSingle();
-    if(error||!intent)return pending;
-    const [{data:membership,error:me},{data:event,error:ee}]=await Promise.all([
-      supabaseAdmin.from("memberships").select("user_id,tier,status,period_end,provider,recurring_billing_id,payment_mode")
-        .eq("user_id",userId).eq("tier",intent.tier).maybeSingle(),
-      supabaseAdmin.from("membership_billing_events").select("provider,event_id,event_type,provider_ref,user_id,tier,payload")
-        .eq("provider","hitpay").eq("event_id","hitpay:membership-initial:"+intent.id).eq("user_id",userId).maybeSingle(),
-    ]);
-    if(me||ee)return pending;
-    return committedMembershipReturn(userId,intent,membership,event);
+    const {data:r,error}=await (supabaseAdmin as any).rpc("membership_paid_return_v2",{p_user_id:userId,p_intent_id:data.intent_id});
+    if(!error&&r?.ok===true&&paidTier(r.tier))return {ok:true as const,tier:r.tier};
+    return {ok:false as const,tier:null,reason:"payment_confirmation_pending" as const};
   });
 
-/**
- * Cancel a HitPay recurring subscription on the provider side. Called by
- * `cancelMyAutoRenew` after the DB flip so the customer is not charged
- * again. Idempotent — missing/unknown subscription is treated as success.
- */
-/**
- * Resolve the environment a subscription was created in from the membership
- * row itself. Used when a caller holds only the recurring id (the admin and
- * lifecycle cancel paths), so EVERY cancel is bound to the record's mode even
- * though those call sites are not mode-aware. A missing row or a NULL mode is
- * mode_unknown — never the ambient HITPAY_MODE.
- */
+/** Legacy diagnostic only; provider mutations require an explicit operation-bound mode. */
 export async function lookupMembershipPaymentMode(recurringBillingId: string): Promise<"sandbox" | "live"> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1162,42 +403,19 @@ export async function lookupMembershipPaymentMode(recurringBillingId: string): P
   }
 }
 
-export async function hitpayCancelRecurring(
-  recurringBillingId: string,
-  storedMode?: "sandbox" | "live" | null,
-): Promise<boolean> {
-  // This used to `return false` when HitPay was not configured, and all three
-  // callers discarded the return value and answered {ok:true}. So a customer
-  // who cancelled auto-renew was told it was done, the DB flipped, HitPay was
-  // never told, and the charges continued. Missing configuration is not a
-  // quiet "no" — it is the one case where the caller most needs to hear that
-  // nothing was cancelled.
-  //
-  // FR-019-13: the subscription lives in the environment it was created in.
-  // Callers that hold the record pass its payment_mode; a NULL is
-  // mode_unknown (never the ambient value). A caller that holds only the
-  // recurring id (the admin/lifecycle paths) gets the mode read from the
-  // membership row — still never the ambient one.
-  const mode = storedMode === undefined
-    ? await lookupMembershipPaymentMode(recurringBillingId)
-    : requireStoredHitpayMode(storedMode);
-  const { apiKey } = await resolveHitpayRuntime({ mode });
-  const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
-    method: "DELETE",
-    headers: {
-      "X-BUSINESS-API-KEY": apiKey,
-      "X-Requested-With": "XMLHttpRequest",
-    },
+export async function hitpayCancelRecurring(recurringBillingId:string,storedMode?:"sandbox"|"live"|null):Promise<boolean>{
+  if(!uuid(recurringBillingId))throw Error("subscription_unverified");
+  const mode=requireStoredHitpayMode(storedMode??null);
+  const {apiKey}=await resolveHitpayRuntime({mode});
+  const res=await fetch(hitpayHost(mode)+"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),{
+    method:"DELETE",redirect:"error",signal:AbortSignal.timeout(15000),
+    headers:{"X-BUSINESS-API-KEY":apiKey,"X-Requested-With":"XMLHttpRequest"}
   });
-  if (res.ok) return true;
-  if (res.status === 404) {
-    // "Already gone" is proof only when we asked the environment the
-    // subscription was created in — and we always do: `mode` is the record's
-    // own stored mode (never the ambient one), and the host and key above are
-    // both derived from it. So a 404 here comes from the subscription's own
-    // environment and means it no longer exists there, even if the app has
-    // since been switched to the other mode.
-    return true;
-  }
-  return false;
+  // 404, 202, transport failure and unknown statuses are not cancellation proof.
+  if(res.status===200||res.status===204)return true;
+  if(res.status!==404&&res.status!==409)return false;
+  try{
+    const confirmed=await providerRequest(mode,"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),"GET");
+    return confirmed?.id===recurringBillingId&&["cancelled","canceled"].includes(confirmed.status);
+  }catch{return false;}
 }

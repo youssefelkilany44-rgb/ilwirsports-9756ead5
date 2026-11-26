@@ -321,16 +321,6 @@ async function recordPaidAfterClose(
 }
 
 /** A duplicate RPC result is only success if the entitlement is actually live. */
-async function membershipEntitlementLive(userId: string, tier: string): Promise<boolean> {
-  const { data, error } = await supabaseAdmin
-    .from("memberships")
-    .select("status, period_end")
-    .eq("user_id", userId)
-    .eq("tier", tier as any)
-    .maybeSingle();
-  if (error) throw new Error(`membership entitlement lookup failed: ${error.message}`);
-  return !!data && data.status === "active" && !!data.period_end && Date.parse(String(data.period_end)) > Date.now();
-}
 
 /**
  * A background step failed, and the paid order must survive it — but nobody may
@@ -677,6 +667,47 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Invalid signature", { status: 401 });
         }
 
+        // Membership charge authority is independent of Store payment-request
+        // dedupe. A recurrent delivery without binding is still membership
+        // evidence; never fall through to an order or club entitlement.
+        const {isMembershipDelivery,strictMembershipSignedMode,parseMembershipCharge,applyBoundMembershipCharge}
+          = await import("@/lib/membership-charge.server");
+        if(isMembershipDelivery(payload,headerObject)){
+          const evidenceHash=createHash("sha256").update(rawBody).digest("hex");
+          const park=async(reason:string)=>acknowledgeReconciliation({
+            event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
+            http_status:200,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
+              charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null},
+            error:"membership_"+reason,
+          },"Membership delivery recorded for reconciliation",null,null);
+          try{
+            if(!isHeaderDelivery)return park("raw_signature_required");
+            const {membershipWebhookSaltEvidence}=await import("@/lib/hitpay-runtime.server");
+            const mode=strictMembershipSignedMode(rawBody,headerSig,await membershipWebhookSaltEvidence());
+            if(!mode)return park("environment_unverified");
+            const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
+            if(!evidence)return park("charge_evidence_unbound_or_non_charge");
+            const result=await applyBoundMembershipCharge(evidence,
+              (name,args)=>(supabaseAdmin as any).rpc(name,args));
+            if(result.state==="held")return park(result.reason);
+            // Atomic DB receipt already records the charge or failure.
+            // No sandbox customer messages or duplicate effects.
+            if(result.state==="applied"&&mode==="live"){
+              try{
+                const {sendMembershipReceipt}=await import("@/lib/membership-emails.server");
+                const r=await sendMembershipReceipt({userId:result.user_id,tier:result.tier,eventId:result.event_id,
+                  isRenewal:result.phase==="renewal"});
+                if(!r.ok && r.reason!=="duplicate")await reportNonFatal("membership_receipt",result.event_id,r.reason??"receipt_failed",eventType);
+              }catch(e){await reportNonFatal("membership_receipt",result.event_id,e,eventType);}
+            }
+            return new Response("ok",{status:200});
+          }catch{
+            // No generic dedupe claim to release. Re-delivery is safe at the
+            // atomic membership charge ledger, including lost responses.
+            return new Response("Membership confirmation unavailable",{status:503});
+          }
+        }
+
         // ---- Unknown topic gate (Spec 011 T005) ----
         // Unknown topics return 2xx and are ignored without mutating orders or payments.
         const isRecognized =
@@ -771,467 +802,6 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
         }
 
-        // ---- Membership recurring billing branch ----
-        // Initial activation arrives with reference `mem_<intentId>`.
-        // Renewal charges arrive WITHOUT that reference but WITH a
-        // `recurring_billing_id` we previously stored on the intent.
-        const isMembershipInitial = !!orderId && orderId.startsWith("mem_");
-        const isMembershipRenewal = !isMembershipInitial && !!recurringBillingId;
-
-        if (isMembershipInitial || isMembershipRenewal) {
-          try {
-            const intentQuery = supabaseAdmin
-              .from("membership_billing_intents")
-              .select("*")
-              .order("created_at", { ascending: false })
-              .limit(1);
-            const { data: intentRows, error: intentLookupError } = isMembershipInitial
-              ? await intentQuery.eq("id", orderId!.slice(4))
-              : await intentQuery.eq("recurring_billing_id", recurringBillingId!);
-            if (intentLookupError) throw new Error(`membership intent lookup failed: ${intentLookupError.message}`);
-            const intent = (intentRows ?? [])[0];
-
-            if (!intent) {
-              return acknowledgeReconciliation({
-                event_type: eventType,
-                order_id: orderId ?? recurringBillingId,
-                payment_id: providerRef,
-                signature_valid: true,
-                http_status: 200,
-                payload,
-                error: "membership_intent_missing: held for reconciliation",
-              }, "Membership intent not found — held for reconciliation", dedupeKey, eventType);
-            }
-
-            if (intent) {
-              // FR-019-13: a delivery signed in one environment must never
-              // settle a membership created in the other. An intent with NO
-              // recorded mode is held too: every pre-column row was backfilled
-              // 'sandbox', and checkout now refuses (mode_unknown) to create a
-              // subscription for an unstamped intent, so a NULL here is an
-              // anomaly a human must look at — never a silent settle.
-              const intentMode = orderPaymentMode(intent as { payment_mode?: string | null });
-              const membershipDeliveryMode = deliveryModeFromSalt(verifiedWith);
-              if (
-                intentMode === "unknown" ||
-                (membershipDeliveryMode !== "unknown" && intentMode !== membershipDeliveryMode)
-              ) {
-                await logAudit({
-                  payment_id: providerRef,
-                  action: "webhook_mode_mismatch",
-                  previous_status: "pending",
-                  new_status: "pending",
-                  reason: intentMode === "unknown"
-                    ? `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against an intent with no recorded payment environment. Left untouched for a human.`
-                    : `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against a ${intentMode}-stamped intent. Real money may exist against the wrong environment; left untouched for a human.`,
-                });
-                return acknowledgeReconciliation({
-                  event_type: eventType,
-                  order_id: orderId ?? recurringBillingId,
-                  payment_id: providerRef,
-                  signature_valid: true,
-                  http_status: 200,
-                  payload,
-                  error: intentMode === "unknown"
-                    ? `mode_unknown: ${membershipDeliveryMode}-signed delivery for a membership intent with no recorded payment_mode`
-                    : `mode_mismatch: ${membershipDeliveryMode}-signed delivery for ${intentMode}-stamped membership intent`,
-                }, "Payment environment does not match the membership — held for reconciliation", dedupeKey, eventType);
-              }
-
-              const status =
-                eventType === "completed" ||
-                eventType === "succeeded" ||
-                eventType === "charged" ||
-                eventType === "active"
-                  ? "active"
-                  : eventType === "failed" || eventType === "past_due"
-                    ? "past_due"
-                    : eventType === "cancelled" || eventType === "canceled"
-                      ? "cancelled"
-                      : null;
-
-              // MEM-03: a full refund of a membership charge revokes the paid
-              // entitlement now and stops the provider subscription. A partial
-              // refund is money evidence only: held for reconciliation.
-              if (intent && eventType === "partially_refunded") {
-                await reportWebhookError(`membership partial refund held for reconciliation: intent ${intent.id}`, {
-                  intent_id: intent.id, tier: intent.tier,
-                });
-                return acknowledgeReconciliation({
-                  event_type: eventType,
-                  order_id: orderId ?? recurringBillingId,
-                  payment_id: providerRef,
-                  signature_valid: true,
-                  http_status: 200,
-                  payload,
-                  error: "membership_partial_refund: held for reconciliation (entitlement unchanged)",
-                }, "Membership partial refund held for reconciliation", dedupeKey, dedupeEventType);
-              }
-              if (intent && eventType === "refunded") {
-                const nowIso = new Date().toISOString();
-                const { data: revoked, error: revokeError } = await supabaseAdmin
-                  .from("memberships")
-                  .update({ status: "expired", period_end: nowIso, cancel_at_period_end: true, updated_at: nowIso })
-                  .eq("user_id", intent.user_id)
-                  .eq("tier", intent.tier)
-                  .select("recurring_billing_id")
-                  .maybeSingle();
-                if (revokeError) throw new Error(`membership refund revoke failed: ${revokeError.message}`);
-                const { error: refundEventError } = await supabaseAdmin.from("membership_billing_events").insert({
-                  provider: "hitpay",
-                  event_id: `hitpay:refund:${providerRef ?? intent.id}`,
-                  event_type: "refunded",
-                  provider_ref: providerRef,
-                  user_id: intent.user_id,
-                  tier: intent.tier,
-                  payload: payload as any,
-                });
-                if (refundEventError && (refundEventError as { code?: string }).code !== "23505") {
-                  await reportNonFatal("membership_refund_event", intent.id, refundEventError, eventType);
-                }
-                const subscriptionId = String(
-                  (revoked as any)?.recurring_billing_id ?? recurringBillingId ?? intent.recurring_billing_id ?? "",
-                ).trim();
-                if (subscriptionId) {
-                  try {
-                    const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-                    // FR-019-13: cancel in the environment the intent recorded.
-                    if (!(await hitpayCancelRecurring(subscriptionId, (intent as any).payment_mode ?? null))) {
-                      throw new Error(`provider cancel refused for ${subscriptionId}`);
-                    }
-                  } catch (e) {
-                    await reportWebhookError(
-                      `membership refund: provider subscription cancel failed: ${(e as Error).message}`,
-                      { intent_id: intent.id, recurring_billing_id: subscriptionId },
-                    );
-                  }
-                }
-                await logAudit({
-                  payment_id: providerRef,
-                  action: "webhook_membership_refund_revoked",
-                  previous_status: "active",
-                  new_status: "expired",
-                  reason: `membership ${intent.tier} for intent ${intent.id} revoked on full provider refund`,
-                });
-              }
-
-              if (status) {
-                // MEM-02: a `mem_` reference alone does not prove an initial
-                // charge — HitPay may echo the subscription reference on
-                // renewals. Once the initial event is applied (intent
-                // completed), a later paid charge with its own per-charge id
-                // is a renewal keyed by that id. The age gate keeps a late
-                // redelivery of the initial charge (webhook after the return
-                // page completed the intent) on the shared initial key.
-                const persistedIds = new Set(
-                  [intent.recurring_billing_id, intent.provider_ref, recurringBillingId]
-                    .map((v) => String(v ?? "").trim()).filter(Boolean),
-                );
-                const RENEWAL_MIN_AGE_MS = 7 * 24 * 3600_000;
-                const initialAlreadyApplied =
-                  isMembershipInitial &&
-                  status === "active" &&
-                  intent.status === "completed" &&
-                  !!providerRef &&
-                  !persistedIds.has(providerRef) &&
-                  Date.now() - Date.parse(String(intent.updated_at ?? "")) > RENEWAL_MIN_AGE_MS;
-                const chargeIsInitial = isMembershipInitial && !initialAlreadyApplied;
-                const chargeIsRenewal = !chargeIsInitial;
-                // Cancellation and past-due notifications describe a state
-                // transition, not a successful charge. Positive entitlement
-                // activation requires exact persisted intent evidence.
-                if (status === "active") {
-                  const amountVerdict = verifyProviderAmount(payload, {
-                    total_cents: Number(intent.amount_cents),
-                    currency: String(intent.currency ?? ""),
-                  });
-                  // A positive mismatch is never safe. Some valid recurring
-                  // webhook shapes omit amount/currency, though, so absence is
-                  // not proof of underpayment when the signed callback is bound
-                  // to the exact intent and (when supplied) subscription id.
-                  if (amountVerdict.state === "mismatch") {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId ?? recurringBillingId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: `membership_${amountVerdict.state}: ${amountVerdict.detail}`,
-                    }, "Membership payment held for reconciliation", dedupeKey, eventType);
-                  }
-                  // Absent amount on an INITIAL activation must hold: we know
-                  // the exact intent amount, and activating a fresh account
-                  // with zero amount evidence is the widest fraud window.
-                  // Renewals stay bound to the signed subscription id.
-                  if (amountVerdict.state === "absent" && isMembershipInitial) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId ?? recurringBillingId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: `membership_absent_amount: ${amountVerdict.detail ?? "no readable amount"}`,
-                    }, "Membership initial payment held for reconciliation (amount absent)", dedupeKey, eventType);
-                  }
-                  if (isMembershipInitial && orderId !== `mem_${intent.id}`) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: "membership_intention_mismatch: reference does not match intent",
-                    }, "Membership reference held for reconciliation", dedupeKey, eventType);
-                  }
-                  const persistedRecurringId = String(
-                    intent.recurring_billing_id ?? intent.provider_ref ?? "",
-                  ).trim();
-                  if (
-                    isMembershipInitial &&
-                    recurringBillingId &&
-                    (!persistedRecurringId || persistedRecurringId !== recurringBillingId)
-                  ) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: "membership_recurring_reference_unverified: held for reconciliation",
-                    }, "Membership provider reference held for reconciliation", dedupeKey, eventType);
-                  }
-                }
-                const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
-                // Provider event time (HitPay docs: charge payloads carry
-                // created_at/updated_at/closed_at ISO8601; subscription_updated
-                // carries updated_at). Null when absent → RPC treats the event
-                // as unorderable (legacy apply). Never fabricated.
-                const { extractProviderEventTime } = await import(
-                  "@/lib/provider-amount-check"
-                );
-                const providerTime = extractProviderEventTime(
-                  payload as unknown as Record<string, unknown>,
-                );
-                // The success webhook and the authenticated return page can
-                // both observe the same initial activation. Share one RPC
-                // event id for that one period; renewal charges remain keyed
-                // to their provider delivery.
-                //
-                // Renewal double-apply guard: one charge can arrive under two
-                // topics (charged + completed both map to active), and the old
-                // key included the topic — so the same payment extended the
-                // period twice. Key renewals by charge id alone when a real
-                // per-charge ref exists; fall back to the topic-qualified key
-                // when it does not (never collapse distinct charges).
-                const eventId = chargeIsInitial && status === "active"
-                  ? `hitpay:membership-initial:${intent.id}`
-                  : providerRef
-                    ? `hitpay:${dedupeRef}`
-                    : `hitpay:${dedupeRef}:${eventType}`;
-                // Issue #5 — canonical recurring ownership (renewals only).
-                // A renewal charge for a provider subscription that is NOT the
-                // membership row's canonical recurring_billing_id must NOT
-                // extend entitlement: it is a superseded/duplicate subscription
-                // still billing on the provider side. Park it for
-                // reconciliation (money evidence already in webhook_events);
-                // the RPC guard below is defense-in-depth for the same rule.
-                if (chargeIsRenewal && status === "active" && recurringBillingId) {
-                  const { data: canonicalRow, error: canonicalError } = await supabaseAdmin
-                    .from("memberships")
-                    .select("recurring_billing_id")
-                    .eq("user_id", intent.user_id)
-                    .eq("tier", intent.tier)
-                    .maybeSingle();
-                  if (canonicalError) throw new Error(`membership canonical lookup failed: ${canonicalError.message}`);
-                  const canonical = String((canonicalRow as any)?.recurring_billing_id ?? "").trim();
-                  if (canonical && canonical !== recurringBillingId) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId ?? recurringBillingId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: `membership_superseded_recurring: event subscription ${recurringBillingId} is not canonical ${canonical}; held with 0 extension`,
-                    }, "Membership renewal from superseded subscription held for reconciliation", dedupeKey, eventType);
-                  }
-                }
-                const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", {
-                  _event_id: eventId,
-                  _event_type: eventType ?? "unknown",
-                  _user_id: intent.user_id,
-                  _tier: intent.tier as any,
-                  _cycle: intent.cycle,
-                  _status: status as any,
-                  _provider: "hitpay",
-                  _provider_ref:
-                    recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
-                  _payload: payload as any,
-                  _provider_time: providerTime ?? undefined,
-                  // Issue #5 defense-in-depth: the RPC withholds extension
-                  // when this id differs from the row's canonical binding.
-                  _recurring_id: recurringBillingId ?? undefined,
-                });
-                if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
-                  throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
-                }
-                // MEM-01: `ok:true` with `skipped` (e.g. 'superseded') means the
-                // paid charge did NOT grant entitlement. A duplicate is only a
-                // success if the entitlement is actually live. Never complete
-                // the intent or tell the member they are active in that case.
-                if (status === "active") {
-                  const skipped = (rpcResult as any).skipped;
-                  const notApplied = !!skipped ||
-                    ((rpcResult as any).duplicate === true &&
-                      !(await membershipEntitlementLive(intent.user_id, String(intent.tier))));
-                  if (notApplied) {
-                    const reason = skipped ? `skipped:${String(skipped)}` : "duplicate_without_live_entitlement";
-                    await reportWebhookError(`membership paid charge not applied (${reason})`, {
-                      intent_id: intent.id, tier: intent.tier, event_id: eventId,
-                    });
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId ?? recurringBillingId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: `membership_not_applied: ${reason}; paid charge held for reconciliation`,
-                    }, "Membership payment not applied — held for reconciliation", dedupeKey, eventType);
-                  }
-                }
-
-                // Adopt the recurring_billing_id on the membership row ONLY
-                // when the row has none (first activation wins). Never
-                // overwrite: that was the last-writer-wins half of Issue #5.
-                // cancelMyAutoRenew reads this column for HitPay DELETE.
-                if (recurringBillingId && status === "active") {
-                  const { error: membershipUpdateError } = await supabaseAdmin
-                    .from("memberships")
-                    .update({ recurring_billing_id: recurringBillingId })
-                    .eq("user_id", intent.user_id)
-                    .eq("tier", intent.tier)
-                    .is("recurring_billing_id", null);
-                  if (membershipUpdateError) {
-                    throw new Error(`membership recurring id adopt failed: ${membershipUpdateError.message}`);
-                  }
-                }
-
-                // FR-019-13: carry the intent's environment onto the membership
-                // here too. It used to be stamped only by the return page, so a
-                // webhook-only activation left memberships.payment_mode NULL and
-                // every later cancel failed mode_unknown. Overwrites when the row
-                // is bound to this subscription (a re-bind follows its mode).
-                // (intentMode is never "unknown" here — that case is held above.)
-                if (status === "active") {
-                  try {
-                    const { stampMembershipPaymentMode } = await import("@/lib/membership-billing.functions");
-                    const stampFailure = await stampMembershipPaymentMode(
-                      supabaseAdmin,
-                      String(intent.user_id),
-                      String(intent.tier),
-                      intentMode,
-                      recurringBillingId ?? intent.recurring_billing_id ?? null,
-                    );
-                    // The stamp never throws, so the catch below cannot see a
-                    // failed UPDATE. Record it explicitly.
-                    if (stampFailure) {
-                      await reportNonFatal("membership payment_mode stamp", intent.id, new Error(stampFailure), eventType);
-                    }
-                  } catch (e) {
-                    await reportNonFatal("membership payment_mode stamp", intent.id, e, eventType);
-                  }
-                }
-
-                if (chargeIsInitial) {
-                  const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
-                    .from("membership_billing_intents")
-                    .update({
-                      status:
-                        status === "active"
-                          ? "completed"
-                          : status === "past_due"
-                            ? "failed"
-                            : "cancelled",
-                      // provider_ref was created as the recurring-subscription
-                      // id. Do not replace it with a per-charge payment id.
-                      provider_ref: intent.provider_ref,
-                      recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
-                    })
-                    .eq("id", intent.id)
-                    .select("id")
-                    .maybeSingle();
-                  if (intentUpdateError || !intentUpdate) {
-                    throw new Error(`membership intent update failed: ${intentUpdateError?.message ?? "no row"}`);
-                  }
-                }
-
-                if (status === "active") {
-                  try {
-                    const { notifyUsers } = await import("@/lib/notify.server");
-                    const notificationResult = await notifyUsers({
-                      userIds: [intent.user_id as string],
-                      category: "general",
-                      title: chargeIsRenewal ? "Membership renewed ✅" : "Membership active 🎉",
-                      body: `${chargeIsRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
-                      url: "/membership",
-                      source: "webhooks.hitpay",
-                      event: chargeIsRenewal ? "membership_renewed" : "membership_active",
-                      dedupeKey: `membership_${chargeIsRenewal ? "renewed" : "active"}:${dedupeRef}`,
-                      });
-                    if (notificationResult && (notificationResult as any).ok === false) {
-                      await reportNonFatal("membership notification", intent.id, (notificationResult as any).error ?? "notification failed", eventType);
-                    }
-                  } catch (e) {
-                    await reportNonFatal("membership notification", intent.id, e, eventType);
-                  }
-
-                  // Transactional receipt — idempotent (latched in DB).
-                  try {
-                    const { sendMembershipReceipt } =
-                      await import("@/lib/membership-emails.server");
-                    await sendMembershipReceipt({
-                      userId: intent.user_id as string,
-                      tier: String(intent.tier),
-                      eventId,
-                      isRenewal: chargeIsRenewal,
-                    });
-                  } catch (e) {
-                    console.warn("[hitpay/mem] receipt failed", (e as Error).message);
-                  }
-                }
-              }
-            }
-          } catch (e) {
-            console.warn("[hitpay/mem] failed", (e as Error).message);
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId ?? recurringBillingId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 500,
-              payload,
-              error: `membership_fulfilment_failed: ${(e as Error).message}`,
-            });
-            if (dedupeKey && eventType) {
-              await releaseDedupeClaim(dedupeKey, dedupeEventType ?? eventType, orderId ?? recurringBillingId, payload);
-            }
-            return new Response("Membership event failed", { status: 500 });
-          }
-          await logEvent({
-            event_type: eventType,
-            order_id: orderId ?? recurringBillingId,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-          }, true);
-          return new Response("ok");
-        }
-        // ---- End membership branch ----
 
         // ---- Club-membership branch ----
         // A club-fee payment request is created with

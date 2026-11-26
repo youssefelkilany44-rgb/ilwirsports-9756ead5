@@ -1,21 +1,20 @@
 /**
  * MEM-7 — Renewal lifecycle banner.
  *
- * - past_due → red banner with "Update payment" CTA (re-runs HitPay checkout)
+ * - past_due → red banner with "Update payment" CTA (explicit plan and cycle selection)
  * - active + cancel_at_period_end=true and <14d to period_end → amber "Renews stops on …"
  * - active + period_end within 3d (and auto-renew on) → soft "Renews in N days · {price}"
  * - first activation: one-shot toast (reduced-motion gated via prefers-reduced-motion).
  *
  * Mounted once in __root.tsx. A failed membership read renders no paid claim.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
-import { startMembershipCheckout } from "@/lib/membership-billing.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useMembership } from "@/hooks/use-membership";
 
@@ -31,9 +30,7 @@ export function MembershipBanner() {
   const { user, isReady } = useAuthReady();
   const membership = useMembership();
   const fetchFn = useServerFn(getMyMembershipDetail);
-  const checkoutFn = useServerFn(startMembershipCheckout);
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
 
   const { data } = useQuery({
     queryKey: ["my-membership-detail", user?.id ?? null],
@@ -79,7 +76,7 @@ export function MembershipBanner() {
     if (data.status === "past_due") {
       return {
         kind: "past_due" as const,
-        text: `${label} renewal failed — update payment to keep your features.`,
+        text: `${label} renewal failed — choose your plan and billing cycle to update payment.`,
         cta: "Update payment",
       };
     }
@@ -110,24 +107,11 @@ export function MembershipBanner() {
         ? "border-amber-400/40 bg-amber-500/10 text-amber-50"
         : "border-emerald-400/40 bg-emerald-500/10 text-emerald-50";
 
-  const onCta = async () => {
-    if (!banner.cta) return;
-    if (banner.kind === "past_due" && membership.tier && membership.tier !== "free") {
-      setBusy(true);
-      try {
-        const r = await checkoutFn({
-          data: { tier: membership.tier as "plus" | "pro" | "elite", cycle: "monthly" },
-        });
-        if (!r?.url) throw new Error("Checkout couldn't start — please try again");
-        window.location.href = r.url;
-      } catch (e: any) {
-        toast.error(e?.message ?? "Could not start checkout");
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    navigate({ to: "/membership/billing" as never });
+  const onCta = () => {
+    if (!banner.cta || !user || !isReady) return;
+    // The detail DTO has no authoritative billing cycle. Never silently buy
+    // a monthly plan when the original renewal might have been yearly.
+    navigate({to: (banner.kind === "past_due" ? "/membership" : "/membership/billing") as never});
   };
 
   return (
@@ -139,10 +123,10 @@ export function MembershipBanner() {
       {banner.cta ? (
         <button
           onClick={onCta}
-          disabled={busy}
+          disabled={!isReady || !user}
           className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide hover:bg-white/20 disabled:opacity-60"
         >
-          {busy ? "…" : banner.cta}
+          {banner.cta}
         </button>
       ) : null}
     </div>

@@ -6,7 +6,10 @@
  * from PERK_MATRIX (membership-perks.ts) — same source as /membership/overview.
  */
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { captureMembershipAttempt, membershipAttemptCurrent, requestMembershipCheckout, readMembershipAttempt, persistMembershipAttempt, retireMembershipCreationAttempt, sameMembershipAttempt, type MembershipAttempt } from "@/lib/membership-checkout-client";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -213,7 +216,8 @@ function CountUp({ value }: { value: number }) {
 
 function MembershipPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return pathname === "/membership" ? <MembershipLanding /> : <Outlet />;
+  const { actorRevision, authConfirmed } = useAuth();
+  return pathname === "/membership" ? <MembershipLanding key={actorRevision + ":" + authConfirmed} /> : <Outlet />;
 }
 
 function MembershipLanding() {
@@ -228,10 +232,35 @@ function MembershipLanding() {
   const [handoff, setHandoff] = useState<{ tier: PaidTier; cycle: Cycle } | null>(null);
   // D-157: a failed checkout shows a friendly panel + Retry instead of leaking
   // the raw provider/config error and leaving the overlay up.
-  const [checkoutError, setCheckoutError] = useState<PaidTier | null>(null);
+  const [checkoutError, setCheckoutError] = useState<MembershipAttempt | null>(null);
+  const attemptRef = useRef<MembershipAttempt | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const [recoveryUnavailable, setRecoveryUnavailable] = useState(false);
+  const lifecycle = useRef({active:false, generation:0});
+  function restoreCheckoutRecovery() {
+    const now=authBoot.getState();
+    if (!lifecycle.current.active || activeRequest.current || !now.authConfirmed) return;
+    if (!now.user) { setRecoveryUnavailable(false); return; }
+    try {
+      const retained=readMembershipAttempt(window.sessionStorage,now.user.id,now.actorRevision);
+      if (retained && !membershipAttemptCurrent(retained,now)) throw Error("membership_checkout_scope_changed");
+      if (attemptRef.current && (!retained || !sameMembershipAttempt(attemptRef.current,retained)))
+        throw Error("membership_checkout_recovery_conflict");
+      attemptRef.current=retained;
+      setCheckoutError(retained); setBusy(null); setHandoff(null); setRecoveryUnavailable(false);
+    } catch { setRecoveryUnavailable(true); }
+  }
+  useLayoutEffect(() => {
+    lifecycle.current={active:true,generation:lifecycle.current.generation+1};
+    restoreCheckoutRecovery();
+    return () => {
+      lifecycle.current={active:false,generation:lifecycle.current.generation+1};
+      const pending=activeRequest.current; activeRequest.current=null; pending?.abort();
+    };
+  }, []);
   // D-176: the lower-tier "Manage" CTA starts a paid downgrade AND cancels the
   // live subscription — it must be confirmed first.
-  const [confirmDowngrade, setConfirmDowngrade] = useState<PaidTier | null>(null);
+  const [confirmDowngrade, setConfirmDowngrade] = useState<MembershipAttempt | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const { user } = useAuthReady();
   const navigate = useNavigate();
@@ -315,46 +344,71 @@ function MembershipLanding() {
     [earlyAccessPromoEnabled],
   );
 
-  async function subscribe(tier: PaidTier) {
-    // A membership is attached to an account — a guest has none, so the
-    // checkout server fn 401s and dumps a raw error page. Send guests to sign
-    // in first, remembering the tier they wanted so they land back here.
-    if (!user) {
-      navigate({
-        to: "/login" as any,
-        search: { redirect: `/membership#tier-${tier}` } as any,
-      });
+  async function subscribe(tier: PaidTier, requestedCycle: Cycle = cycle, retry = false, selection?: MembershipAttempt) {
+    if (!lifecycle.current.active || activeRequest.current || !hitpayAvailable || recoveryUnavailable) return;
+    const current = authBoot.getState();
+    if (!current.authConfirmed) return;
+    if (!current.user && current.session === null && !retry && !selection) {
+      navigate({to: "/login" as any, search: {redirect: "/membership#tier-" + tier} as any});
       return;
     }
-    setBusy(`${tier}-${cycle}`);
-    setCheckoutError(null);
-    setHandoff({ tier, cycle });
+    // Do not silently replace a pending attempt with a different plan, cycle,
+    // actor or intent. The server owns durable reconciliation across reloads.
+    let retained: MembershipAttempt | null;
     try {
-      let r = await checkoutFn({ data: { tier, cycle } });
-      // Another tab/device just started this checkout (fresh provider-creation
-      // lease). Wait briefly and retry once — the holder usually finishes in
-      // seconds. Never fire a parallel provider subscription from here.
-      if (r && (r as any).state === "in_progress" && !(r as any).url) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        r = await checkoutFn({ data: { tier, cycle } });
-      }
-      if (!r?.url) throw new Error("checkout_no_url");
-      // Brief intentional pause so the user perceives the secure handoff before redirecting.
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      window.location.href = r.url;
-    } catch (e: any) {
-      // D-157: hide the overlay immediately and show a safe, provider-agnostic
-      // message. The raw error (which may name a HitPay config key) is logged,
-      // never rendered.
-      setHandoff(null);
-      setCheckoutError(tier);
-      console.error("[membership] checkout failed", {
-        tier,
-        cycle,
-        error: e?.message ?? String(e),
+      if (!current.user) return;
+      retained=readMembershipAttempt(window.sessionStorage,current.user.id,current.actorRevision);
+      if (attemptRef.current && (!retained || !sameMembershipAttempt(attemptRef.current,retained)))
+        throw Error("membership_checkout_recovery_conflict");
+      if (retained && !membershipAttemptCurrent(retained,current)) throw Error("membership_checkout_scope_changed");
+      if (retained && !retry) { attemptRef.current=retained; setCheckoutError(retained); return; }
+    } catch { setRecoveryUnavailable(true); return; }
+    const attempt=retry ? retained : selection ?? captureMembershipAttempt(current,tier,requestedCycle);
+    if (!attempt || attempt.tier !== tier || attempt.cycle !== requestedCycle ||
+        !membershipAttemptCurrent(attempt,current)) return;
+    // Persist the original pair BEFORE dispatch, even if the reply is lost.
+    try { persistMembershipAttempt(window.sessionStorage,attempt); }
+    catch { setRecoveryUnavailable(true); return; }
+    const controller = new AbortController();
+    const generation=lifecycle.current.generation;
+    const scope = () => lifecycle.current.active && lifecycle.current.generation===generation && activeRequest.current === controller &&
+      membershipAttemptCurrent(attempt, authBoot.getState(), controller.signal);
+    activeRequest.current = controller;
+    attemptRef.current = attempt;
+    setBusy(tier + "-" + requestedCycle);
+    setCheckoutError(null);
+    setHandoff({tier, cycle: requestedCycle});
+    let redirecting = false;
+    try {
+      const reply = await requestMembershipCheckout({
+        attempt, current: () => authBoot.getState(), signal: controller.signal,
+        read: (data, transport) => checkoutFn({data, ...transport}),
+        remember: verified => {
+          if (!scope()) throw Error("membership_checkout_scope_changed");
+          persistMembershipAttempt(window.sessionStorage,verified);
+          attemptRef.current=verified;
+        },
+        wait: () => new Promise(resolve => setTimeout(resolve, 3000)),
       });
+      if (!scope()) return;
+      // Last synchronous epoch check immediately before navigation. No delay
+      // after validation and no provider URL logged to the console.
+      retireMembershipCreationAttempt(window.sessionStorage,reply.attempt);
+      if (!scope()) return;
+      window.location.href = reply.url;
+      redirecting = true;
+    } catch {
+      if (!scope()) return;
+      setHandoff(null);
+      const retained=attemptRef.current ?? attempt;
+      try { persistMembershipAttempt(window.sessionStorage,retained); } catch { setRecoveryUnavailable(true); }
+      setCheckoutError(retained);
     } finally {
-      setBusy(null);
+      if (activeRequest.current === controller && !redirecting) {
+        const currentScope = scope();
+        activeRequest.current = null;
+        if (currentScope) setBusy(null);
+      }
     }
   }
 
@@ -416,15 +470,21 @@ function MembershipLanding() {
           cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
         />
       )}
+      {recoveryUnavailable && (
+        <section role="alert" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
+          Checkout recovery is unavailable. Do not start another payment. Check recovery or contact support.
+          <button type="button" className="ml-2 min-h-11 underline" onClick={restoreCheckoutRecovery}>Check checkout recovery</button>
+        </section>
+      )}
       {/* D-157: friendly, provider-agnostic failure copy with an explicit retry. */}
       {checkoutError && (
         <section className="mx-auto mt-4 max-w-3xl px-6" data-testid="membership-checkout-error">
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex-1">{t("membership.checkoutUnavailable")}</p>
+            <p role="status" className="flex-1">{t("membership.checkoutUnavailable")} Retry the original {TIER_LABEL[checkoutError.tier]} {checkoutError.cycle} checkout before choosing another plan.</p>
             <button
               type="button"
-              onClick={() => subscribe(checkoutError)}
-              disabled={!!busy}
+              onClick={() => subscribe(checkoutError.tier, checkoutError.cycle, true)}
+              disabled={!!busy || recoveryUnavailable || !hitpayAvailable}
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-rose-400 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-rose-300 disabled:opacity-60"
             >
               {t("membership.checkoutRetry")}
@@ -443,23 +503,24 @@ function MembershipLanding() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("membership.downgradeConfirmTitle", {
-                tier: confirmDowngrade ? TIER_LABEL[confirmDowngrade] : "",
+                tier: confirmDowngrade ? TIER_LABEL[confirmDowngrade.tier] : "",
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("membership.downgradeConfirmBody", {
                 from: currentTier ? TIER_LABEL[currentTier] : "",
-                to: confirmDowngrade ? TIER_LABEL[confirmDowngrade] : "",
+                to: confirmDowngrade ? TIER_LABEL[confirmDowngrade.tier] : "",
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("membership.downgradeKeep")}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable}
               onClick={() => {
                 const target = confirmDowngrade;
                 setConfirmDowngrade(null);
-                if (target) void subscribe(target);
+                if (target) void subscribe(target.tier, target.cycle, false, target);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -487,6 +548,7 @@ function MembershipLanding() {
             <button
               type="button"
               onClick={() => subscribe(ended.tier === "free" ? "pro" : (ended.tier as PaidTier))}
+                disabled={!!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable}
               className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-amber-200"
             >
               Reactivate {ended.tier.toUpperCase()}
@@ -537,6 +599,8 @@ function MembershipLanding() {
               key={c}
               type="button"
               onClick={() => setCycle(c)}
+                disabled={!!busy || !!checkoutError || recoveryUnavailable || !!confirmDowngrade}
+                aria-pressed={cycle === c}
               className={cn(
                 "relative inline-flex min-h-[44px] items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors",
                 cycle === c
@@ -726,8 +790,8 @@ function MembershipLanding() {
                     </ul>
 
                     <Button
-                      onClick={() => (isLower ? setConfirmDowngrade(tier) : subscribe(tier))}
-                      disabled={isCurrent || !!busy || !hitpayAvailable}
+                      onClick={() => (isLower ? setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle)) : subscribe(tier))}
+                      disabled={isCurrent || !!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",
                         tier === "elite" &&

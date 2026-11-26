@@ -245,6 +245,32 @@ export async function resolveEventWebhookSaltCandidates(
   return dedupeSaltCandidates([...perEndpoint, ...apiKeys]);
 }
 
+/** Membership event signatures require a unique, explicit environment.
+ * Keep un-deduplicated candidates so a cross-mode or shared-salt collision
+ * cannot become authorization through the general Store resolver's dedupe.
+ */
+export async function membershipWebhookSaltEvidence(options: Pick<ResolveHitpayRuntimeOptions,"env"|"db"> = {}) {
+  const env=options.env??(process.env as HitpayEnv);
+  const db=options.db??supabaseRuntimeDb();
+  const out:{mode:HitpayMode|"unknown";value:string;endpoint:boolean}[]=[];
+  for(const mode of ["sandbox","live"] as const){
+    const prefix=mode==="sandbox"?"HITPAY_SANDBOX_":"HITPAY_LIVE_";
+    const values=env[prefix+"WEBHOOK_SALT" as keyof HitpayEnv];
+    for(const value of String(values??"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))
+      out.push({mode,value,endpoint:true});
+    for(const key of [prefix+"SALT",prefix+"STANDBY_SALT"]){
+      const value=String(env[key as keyof HitpayEnv]??"").trim();
+      if(value)out.push({mode,value,endpoint:false});
+    }
+    for(const candidate of await readVaultSaltCandidates(db,mode))out.push({mode,value:candidate.value,endpoint:false});
+  }
+  // A shared alias is not proof of environment, even if ambient mode is known.
+  for(const key of ["HITPAY_SALT","HITPAY_WEBHOOK_SALT"])
+    for(const value of String(env[key as keyof HitpayEnv]??"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))
+      out.push({mode:"unknown",value,endpoint:false});
+  return out;
+}
+
 export type HitpayLiveProbeResult = { ok: true } | { ok: false; reason: string };
 
 const HITPAY_PROBE_TIMEOUT_MS = 8_000;

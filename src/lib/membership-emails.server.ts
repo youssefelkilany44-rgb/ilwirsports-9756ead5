@@ -54,29 +54,27 @@ export async function sendMembershipReceipt(opts: {
     // Idempotency: only send if this billing event hasn't been receipted.
     const { data: ev } = await supabaseAdmin
       .from("membership_billing_events")
-      .select("id, event_id, receipt_sent_at, payload, provider, provider_ref")
+      .select("id, event_id, receipt_sent_at, payload, provider, provider_ref, user_id, tier")
       .eq("event_id", opts.eventId)
       .maybeSingle();
-    if (!ev) return { ok: false, reason: "event_missing" };
+    if (!ev || ev.user_id!==opts.userId || ev.tier!==opts.tier) return { ok: false, reason: "event_missing" };
     if (ev.receipt_sent_at) return { ok: false, reason: "duplicate" };
 
-    // Membership row → period dates
-    const { data: ms } = await supabaseAdmin
-      .from("memberships")
-      .select("period_start, period_end")
-      .eq("user_id", opts.userId)
-      .eq("tier", opts.tier as any)
-      .maybeSingle();
-
-    // Most recent intent for amount + currency + cycle
-    const { data: intent } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .select("amount_cents, currency, cycle")
-      .eq("user_id", opts.userId)
-      .eq("tier", opts.tier as any)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const snapshot=(ev.payload??{}) as Record<string,any>;
+    const v2=snapshot.authority==="membership_charge_v2"||snapshot.authority==="membership_manual_receipt_v2";
+    let ms:any,intent:any;
+    if(v2){
+      if(snapshot.authority==="membership_charge_v2"&&snapshot.payment_mode!=="live")return {ok:false,reason:"sandbox_no_delivery"};
+      if(!Number.isSafeInteger(snapshot.amount_cents)||snapshot.amount_cents<=0||typeof snapshot.currency!=="string"||
+         !["monthly","yearly"].includes(snapshot.cycle)||!Number.isFinite(Date.parse(snapshot.period_end))||
+         !Number.isFinite(Date.parse(snapshot.period_start)))return {ok:false,reason:"receipt_snapshot_invalid"};
+      intent=snapshot;ms=snapshot;
+    }else{
+      const membership=await supabaseAdmin.from("memberships").select("period_start,period_end").eq("user_id",opts.userId).eq("tier",opts.tier as any).maybeSingle();
+      ms=membership.data;
+      const old=await supabaseAdmin.from("membership_billing_intents").select("amount_cents,currency,cycle").eq("user_id",opts.userId).eq("tier",opts.tier as any).order("created_at",{ascending:false}).limit(1).maybeSingle();
+      intent=old.data;
+    }
 
     // User email
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(opts.userId);

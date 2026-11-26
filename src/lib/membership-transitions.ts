@@ -81,10 +81,13 @@ export function effectiveTier(
   for (const row of rows) {
     if (!TIER_ORDER.includes(row.tier)) continue;
     if (row.status === "active") {
-      if (RANK[row.tier] > RANK[best]) best = row.tier;
+      // A delayed expiry sweep cannot extend a finite paid period.
+      const endMs = row.period_end === null ? Infinity : Date.parse(row.period_end);
+      if (endMs > nowMs && RANK[row.tier] > RANK[best]) best = row.tier;
       continue;
     }
-    // Cancel-at-period-end: access survives until period_end.
+    // Cancel-at-period-end: access survives only with a verified finite future period_end.
+    // Historical cancelled rows with no end are non-entitling, not indefinite.
     if (row.status === "cancelled" && row.period_end) {
       const endMs = new Date(row.period_end).getTime();
       if (Number.isFinite(endMs) && endMs > nowMs && RANK[row.tier] > RANK[best]) {
@@ -314,7 +317,9 @@ export function cancelAtPeriodEnd(
   };
 }
 
-/** Apply expiry once period_end has passed. Idempotent on already-expired rows. */
+/** Apply expiry once a finite period_end has passed. Idempotent on already-expired rows.
+ * Historical cancelled rows with null end remain unchanged for reconciliation: no entitlement,
+ * invented expiry timestamp or synthetic billing event. */
 export function applyExpiry(rows: MembershipRow[], now: Date = new Date()): TransitionResult {
   const at = isoNow(now);
   const nowMs = now.getTime();
