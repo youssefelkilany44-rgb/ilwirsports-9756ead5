@@ -2306,6 +2306,1045 @@
         }
       },
       {
+        "name": "store_get_wishlist_alert_health",
+        "title": "Wishlist: current delivery queue, retries and receipt health",
+        "description": "Admin only. Actual queue and bounded sanitized receipt summaries, not an email-send operation. New provider acceptance differs from inbox delivery; legacy sends are unverified. No recipient emails or tokens.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "wishlist_alert_health": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "totalSaves": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "guestEmails": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "confirmedItemPreferences": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "alertsByType": {
+                  "type": "object",
+                  "properties": {
+                    "back_in_stock": {
+                      "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                    },
+                    "price_drop": {
+                      "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                    },
+                    "low_stock": {
+                      "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                    }
+                  },
+                  "required": [
+                    "back_in_stock",
+                    "price_drop",
+                    "low_stock"
+                  ],
+                  "additionalProperties": false
+                },
+                "legacySentUnverified": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "alertsFailed": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "alertsAmbiguous": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "stuckEvents": {
+                  "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                },
+                "queueCounts": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                  }
+                },
+                "topProducts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "slug",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 10
+                },
+                "recentEvents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "product_id": {
+                        "type": "string"
+                      },
+                      "variant_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "old_value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "new_value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "event_key": {
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "processed_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "delivery_state": {
+                        "type": "string"
+                      },
+                      "delivery_accepted": {
+                        "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                      },
+                      "delivery_skipped": {
+                        "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                      },
+                      "delivery_ambiguous": {
+                        "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                      },
+                      "delivery_failures": {
+                        "$ref": "#/properties/wishlist_alert_health/properties/totalSaves"
+                      },
+                      "delivery_next_at": {
+                        "type": "string"
+                      },
+                      "delivery_error": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "product_id",
+                      "variant_id",
+                      "old_value",
+                      "new_value",
+                      "event_key",
+                      "created_at",
+                      "processed_at",
+                      "delivery_state",
+                      "delivery_accepted",
+                      "delivery_skipped",
+                      "delivery_ambiguous",
+                      "delivery_failures",
+                      "delivery_next_at",
+                      "delivery_error"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 25
+                },
+                "recentLogs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "product_id": {
+                        "type": "string"
+                      },
+                      "alert_type": {
+                        "type": "string"
+                      },
+                      "event_key": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "sent_at": {
+                        "type": "string"
+                      },
+                      "has_provider_receipt": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "product_id",
+                      "alert_type",
+                      "event_key",
+                      "status",
+                      "sent_at",
+                      "has_provider_receipt",
+                      "error"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 25
+                },
+                "basis": {
+                  "type": "string",
+                  "const": "provider_acceptance_not_inbox_delivery"
+                },
+                "inbox_delivered": {
+                  "type": "null"
+                },
+                "activation": {
+                  "type": "string",
+                  "enum": [
+                    "enabled",
+                    "disabled"
+                  ]
+                }
+              },
+              "required": [
+                "enabled",
+                "totalSaves",
+                "guestEmails",
+                "confirmedItemPreferences",
+                "alertsByType",
+                "legacySentUnverified",
+                "alertsFailed",
+                "alertsAmbiguous",
+                "stuckEvents",
+                "queueCounts",
+                "topProducts",
+                "recentEvents",
+                "recentLogs",
+                "basis",
+                "inbox_delivered",
+                "activation"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "wishlist_alert_health"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_list_email_campaigns",
+        "title": "Marketing: list approved email campaigns and receipts",
+        "description": "Admin only. Bounded aggregate campaign receipts, no recipient contact information. Provider acceptance is not inbox delivery. Null counts mean no approval receipt; ambiguous attempts are not automatically retried.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "email_campaigns": {
+              "type": "object",
+              "properties": {
+                "activation": {
+                  "type": "string",
+                  "enum": [
+                    "enabled",
+                    "disabled"
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "const": "provider_acceptance_not_inbox_delivery"
+                },
+                "campaigns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "scheduled_for": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "approved_recipients": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "processed": {
+                        "$ref": "#/properties/email_campaigns/properties/campaigns/items/properties/approved_recipients"
+                      },
+                      "provider_accepted": {
+                        "$ref": "#/properties/email_campaigns/properties/campaigns/items/properties/approved_recipients"
+                      },
+                      "skipped": {
+                        "$ref": "#/properties/email_campaigns/properties/campaigns/items/properties/approved_recipients"
+                      },
+                      "failed": {
+                        "$ref": "#/properties/email_campaigns/properties/campaigns/items/properties/approved_recipients"
+                      },
+                      "ambiguous": {
+                        "$ref": "#/properties/email_campaigns/properties/campaigns/items/properties/approved_recipients"
+                      },
+                      "lease_pending": {
+                        "type": "boolean"
+                      },
+                      "inbox_delivered": {
+                        "type": "null"
+                      },
+                      "receipt_state": {
+                        "type": "string",
+                        "enum": [
+                          "recorded",
+                          "unapproved"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "status",
+                      "scheduled_for",
+                      "created_at",
+                      "approved_recipients",
+                      "processed",
+                      "provider_accepted",
+                      "skipped",
+                      "failed",
+                      "ambiguous",
+                      "lease_pending",
+                      "inbox_delivered",
+                      "receipt_state"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                }
+              },
+              "required": [
+                "activation",
+                "basis",
+                "campaigns"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "email_campaigns"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_manage_email_campaign",
+        "title": "Marketing: preview, approve or cancel email campaign",
+        "description": "Admin only. Preview exact consented audience and approved copy; repeat only after explicit merchant approval using the one-use confirmation token. Queued is not sent. Current worker checks opt-out, verified address, quiet hours and shared promo reservation before email. No FCM fallback. Cancel stops future attempts, not a message already handed to provider. Activation requires approved deployment. Use store_list_email_campaigns to read receipts after a timeout.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "queue"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "body": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "audience": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "all"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "admins"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "members"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "topic"
+                            },
+                            "topic": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "pattern": "^[a-zA-Z0-9_-]+$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "topic"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "tokens"
+                            },
+                            "user_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "minItems": 1,
+                              "maxItems": 5000
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "user_ids"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "countries"
+                            },
+                            "countries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 3
+                              },
+                              "minItems": 1,
+                              "maxItems": 30
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "countries"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "cities"
+                            },
+                            "cities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "minItems": 1,
+                              "maxItems": 30
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "cities"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "sports"
+                            },
+                            "sport_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "minItems": 1,
+                              "maxItems": 20
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "sport_ids"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "tiers"
+                            },
+                            "tiers": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "free",
+                                  "plus",
+                                  "pro",
+                                  "elite"
+                                ]
+                              },
+                              "minItems": 1,
+                              "maxItems": 4
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "tiers"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "store_buyers"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "club"
+                            },
+                            "club_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "club_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "club_members"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "tournament_participants"
+                            },
+                            "tournament_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "tournament_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "session"
+                            },
+                            "session_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "session_id"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "locale": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "ms",
+                        "ar",
+                        "id",
+                        "tr",
+                        "ur",
+                        "fr"
+                      ],
+                      "default": "en"
+                    },
+                    "scheduled_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "title",
+                    "body",
+                    "audience"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "const": "cancel"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "email_campaign": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "requires_confirmation": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "preview": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "audience_type": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string"
+                        },
+                        "consented_recipients": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "daily_cap_suppressed": {
+                          "$ref": "#/properties/email_campaign/anyOf/0/properties/preview/properties/consented_recipients"
+                        },
+                        "other_suppressed": {
+                          "$ref": "#/properties/email_campaign/anyOf/0/properties/preview/properties/consented_recipients"
+                        },
+                        "eligible_recipients": {
+                          "$ref": "#/properties/email_campaign/anyOf/0/properties/preview/properties/consented_recipients"
+                        },
+                        "per_user_daily_cap": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "cap_window": {
+                          "type": "string",
+                          "const": "rolling_24_hours"
+                        },
+                        "quiet_hours_deferred": {
+                          "type": "boolean"
+                        },
+                        "scheduled_for": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "activation": {
+                          "type": "string",
+                          "enum": [
+                            "enabled",
+                            "disabled"
+                          ]
+                        },
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "body",
+                        "url",
+                        "audience_type",
+                        "locale",
+                        "consented_recipients",
+                        "daily_cap_suppressed",
+                        "other_suppressed",
+                        "eligible_recipients",
+                        "per_user_daily_cap",
+                        "cap_window",
+                        "quiet_hours_deferred",
+                        "scheduled_for",
+                        "activation",
+                        "headers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "requires_confirmation",
+                    "confirm_token",
+                    "preview"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "campaign_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "queued"
+                    },
+                    "approved_recipients": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "scheduled_for": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "quiet_hours_deferred": {
+                      "type": "boolean"
+                    },
+                    "sent": {
+                      "type": "number",
+                      "const": 0
+                    },
+                    "skipped": {
+                      "$ref": "#/properties/email_campaign/anyOf/0/properties/preview/properties/consented_recipients"
+                    },
+                    "audit_failed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "campaign_id",
+                    "status",
+                    "approved_recipients",
+                    "scheduled_for",
+                    "mode",
+                    "quiet_hours_deferred",
+                    "sent",
+                    "skipped",
+                    "audit_failed"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "id",
+                    "status",
+                    "title",
+                    "confirm_token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "cancelled",
+                            "not_found",
+                            "unapproved",
+                            "queued",
+                            "sending",
+                            "sent",
+                            "failed",
+                            "completed"
+                          ]
+                        },
+                        "in_flight_outcome_pending": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "receipt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "email_campaign"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_product_media_slots",
         "title": "Read independent product artwork assignments",
         "description": "Store staff only. Read exact product ID, owned gallery image and variant IDs, saved slot revisions and source asset IDs. Existing grid, gallery and poster remain in store_manage_product_media.",

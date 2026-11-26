@@ -122,3 +122,6 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 
 ### R54 source continuation (acceptance remains open)
 - [ ] T073: Finish all product-media-slot consumer placements (related/cart/digital library), independent re-review of share fixes and slot authority, exact native PostgreSQL rehearsal with rollback/recovery and live actor/browser evidence; validate 232-tool candidate full gates. See r54-release-continuation.md. No production SQL applied.
+
+### R55 marketing/wishlist source recovery (acceptance remains open)
+- [ ] T074: Complete native rehearsal and recovery for pending 20261124224300/20261124224700, independently review exact queue/consent/receipt/claim/settlement and channel fences, prove approved sandbox provider and actor acceptance without production send. Reconcile all remaining historical capability authorities and broader open requirements. See r55-release-continuation.md.

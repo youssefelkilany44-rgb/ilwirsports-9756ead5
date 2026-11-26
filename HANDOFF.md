@@ -8431,3 +8431,6 @@ Recovered PR191 worktree, preserved upstream auth fixes; corrected distorted sto
 - See specs/038-omnicommerce/r54-release-continuation.md for targeted PR comparison, 14 remaining capabilities and prerequisites. No main merge, SQL, deploy, publish or Dot handoff. Competition-only deferral unchanged.
 
 R54 continuation: restored product media slot authority and independent share review fixes; 232 unique SDK registrations / 66 typed, 128 focused tests passed, scoped lint passed; canonical pending migration 20261127100200 NOT applied. Full acceptance, final independent review and 11 remaining historic names open. Read specs/038-omnicommerce/r54-release-continuation.md and issue #209 before continuing.
+
+## Agent05 R55 - marketing and wishlist source recovery
+- 235 unique SDK tools / 69 typed, 96/96 focused tests including real pending migration PGlite fixture; scoped lint passed. Recovered explicit consent/approval/settlement/receipt and sanitized health authority; two disabled-by-default pending migrations, no production SQL. Formal Staff Health lease release refused by existing manager (31 competing/owned processes). See specs/038-omnicommerce/r55-release-continuation.md. Eight historic items and broader acceptance remain open; do not treat as final release.

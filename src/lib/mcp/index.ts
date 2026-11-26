@@ -1,3 +1,6 @@
+import storeWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
+import storeListEmailCampaignsTool from "./tools/store-list-email-campaigns";
+import storeManageEmailCampaignTool from "./tools/store-manage-email-campaign";
 import {getProductMediaSlotsTool,productMediaSlotTool,getProductMediaSlotReceiptTool} from "./tools/product-media-slots";
 import storeShareDiagnosticsTool from "./tools/store-share-diagnostics";
 import storeMediaLibraryGetTool from "./tools/store-media-library-get";
@@ -309,6 +312,9 @@ export default defineMcp({
     storeMediaLibraryJobsTool,
     storeMediaLibraryListTool,
     storeShareDiagnosticsTool,
+    storeWishlistAlertHealthTool,
+    storeListEmailCampaignsTool,
+    storeManageEmailCampaignTool,
     getProductMediaSlotsTool,
     productMediaSlotTool,
     getProductMediaSlotReceiptTool,

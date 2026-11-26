@@ -1,3 +1,4 @@
+import { WishlistAlertPreferences } from "@/components/store/WishlistAlertPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -213,6 +214,7 @@ function WishlistView() {
                     </p>
                   </div>
                 </div>
+                <WishlistAlertPreferences key={row.id + ":" + JSON.stringify(row.alert_prefs)} id={row.id} prefs={row.alert_prefs} onSaved={()=>void qc.invalidateQueries({queryKey:["wishlist"]})}/>
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
                   <Link
                     {...productLinkProps(p.slug)}

@@ -25,11 +25,9 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { EmailAPIError, sendLovableEmail } from "@lovable.dev/email-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { reportServerError } from "@/lib/error-reporter.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FROM_DOMAIN, SENDER_DOMAIN, SITE_NAME } from "@/lib/email-templates/send-email";
 import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -42,7 +40,6 @@ import {
   marketingFooter,
   type MarketingLedger,
   type MarketingSendResult,
-  type MarketingTransport,
 } from "@/lib/email/marketing-send";
 
 /** Postgres unique-violation. The partial index from 20261029120000 raises it. */
@@ -82,40 +79,6 @@ const ledger: MarketingLedger = {
         message: `ledger settle failed: ${error.code ?? "unknown"}`,
         context: { status },
       });
-    }
-  },
-};
-
-const transport: MarketingTransport = {
-  async send(args) {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
-    try {
-      const res = await sendLovableEmail(
-        {
-          to: args.to,
-          from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
-          sender_domain: SENDER_DOMAIN,
-          subject: args.subject,
-          html: args.html,
-          text: args.text,
-          purpose: args.purpose,
-          label: args.label,
-          // The managed API has no `headers` field: it attaches
-          // List-Unsubscribe from this token. `args.headers` is produced by the
-          // sender and is what a raw-SMTP transport would set verbatim.
-          unsubscribe_token: args.unsubscribeToken,
-          idempotency_key: args.idempotencyKey,
-        },
-        { apiKey, sendUrl: process.env.LOVABLE_SEND_URL },
-      );
-      if (!res.success) throw new Error("provider returned success=false");
-      return { sent: true, messageId: res.message_id ?? args.idempotencyKey };
-    } catch (error) {
-      if (error instanceof EmailAPIError && error.code === "recipient_suppressed") {
-        return { sent: false, reason: "recipient_suppressed" };
-      }
-      throw error;
     }
   },
 };
@@ -212,7 +175,7 @@ export const sendMarketingTestEmail = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (roleErr) throw new Error("role_check_failed");
-    if (!isAdmin) throw new Error("Forbidden: admin role required");
+    if (isAdmin !== true) throw new Error("Forbidden: admin role required");
 
     // The recipient is the caller's own verified address. It is read from the
     // session, never from the request, so this cannot be aimed at a player.
@@ -252,7 +215,7 @@ export const sendMarketingTestEmail = createServerFn({ method: "POST" })
       unsubscribeUrl,
       consent: (consentRow as MarketingConsentRow | null) ?? null,
       ledger,
-      transport,
+      transport: (await import("@/lib/email/marketing-transport.server")).marketingTransport,
     });
     return { ...result, campaignId };
   });
@@ -300,7 +263,7 @@ export const sendCompliantMarketingCampaign = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (roleErr) throw new Error("[role_check_failed] Could not verify admin authority.");
-    if (!isAdmin) throw new Error("[forbidden] Admin role required.");
+    if (isAdmin!==true) { const superAdmin=await rpc("has_role",{_user_id:userId,_role:"super_admin"}); if(superAdmin.error||superAdmin.data!==true) throw new Error("[forbidden] Admin role required."); }
 
     const locale = (data.locale ?? "en") as Locale;
     const { runCompliantEmailCampaign } = await import("@/lib/email/campaign-compliance.server");
@@ -312,10 +275,6 @@ export const sendCompliantMarketingCampaign = createServerFn({ method: "POST" })
       audience: data.audience as never,
       scheduledAt: data.scheduled_at ?? null,
       confirmToken: data.confirm_token ?? null,
-      origin: marketingOrigin(),
-      whyLabel: footerLabel(locale, "marketing.footer.why"),
-      unsubscribeLabel: footerLabel(locale, "marketing.footer.unsubscribe"),
-      ledger,
-      transport,
+      locale,
     });
   });
