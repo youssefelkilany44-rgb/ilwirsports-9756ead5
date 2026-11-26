@@ -34,7 +34,7 @@ Unproven rows are not assumed unique, included, or equivalent. The local evidenc
 
 ## Merchant capability disposition
 
-Largest historical manifest 243 tools; union of names absent from baseline 175 was 74 across available archives, not a target count. Restore real authorized capabilities, not placeholders or duplicates. Current name disposition: {"CAPABILITY_REVIEW_OPEN":61,"REGISTERED_RECOVERED":11,"EXISTING_LIST_CAPABILITY_PARTIAL":1,"SUPERSEDED_BY_EXISTING_NAME":1}.
+Largest historical manifest 243 tools; union of names absent from baseline 175 was 74 across available archives, not a target count. Restore real authorized capabilities, not placeholders or duplicates. Current name disposition: {"CAPABILITY_REVIEW_OPEN":41,"SUPERSEDED_BY_EXISTING_NAME":5,"REGISTERED_RECOVERED":28}.
 
 Recovered registrations:
 - store_get_audit_log
@@ -49,33 +49,37 @@ Recovered registrations:
 - store_reconcile_channel_prices
 - store_validate_integration
 
-Existing names retained: store_get_recent_errors is superseded by admin_get_recent_store_errors with improved bounded redaction. store_get_feature_flags overlaps admin_feature_flags action=list; paging/behavioral parity still open. Existing publication/marketing/other overlaps are not presumed equivalent without evidence.
+Additional recovered source registrations in draft PR #209 (not deployment evidence):
+- store_get_webhook_deliveries
+- omni_discover_capabilities
+- omni_get_workflow_guide
+- omni_get_error_playbook
+- get_tool_help
+- validate_tool_payload
+- get_my_permissions
+- get_mcp_health
+- learn_ilwir_api
+- search_docs_chunks
+- fetch_full_docs
+- introspect_store_schema
+- get_api_version
+- get_deprecations
+- get_tool_examples
+- store_get_brain_insights
+- validate_store_schema
+
+Historical thin wrappers inspected at 7e94c695: diagnose_tool_error delegates to the canonical error playbook; list_store_capabilities delegates to discovery with merchant domain; list_tools_by_domain delegates to discovery with selected domain. Use the canonical recovered tools, not duplicate aliases. The historical names are not registered and wire-name compatibility is not claimed.
+
+Existing names retained: store_get_recent_errors is superseded by admin_get_recent_store_errors with improved bounded redaction. store_get_feature_flags is covered by admin_feature_flags action=list with explicit paging, exact-count guard and complete legacy default or explicit error; no legacy alias registration. Existing publication/marketing/other overlaps are not presumed equivalent without evidence.
 
 Remaining named capabilities are OPEN; not declared out of scope or silently superseded. Each needs exact capability/authority/contract comparison, source recovery or documented existing replacement and tests. In particular inventory mutations, free rewards, media/page/workflow writes require their actual DB authorities, not stub handlers:
 - admin_get_free_product_reward
 - admin_resolve_free_product_reward_scope
 - admin_set_free_product_reward
-- diagnose_tool_error
-- fetch_full_docs
-- get_api_version
-- get_deprecations
-- get_mcp_health
-- get_my_permissions
-- get_tool_examples
-- get_tool_help
-- introspect_store_schema
-- learn_ilwir_api
-- list_store_capabilities
-- list_tools_by_domain
-- omni_discover_capabilities
-- omni_get_error_playbook
-- omni_get_workflow_guide
 - publish_product_with_confirmation
-- search_docs_chunks
 - store_add_order_note
 - store_adjust_inventory
 - store_get_article_skills
-- store_get_brain_insights
 - store_get_free_claim_summary
 - store_get_inventory_history
 - store_get_media_lineage
@@ -84,7 +88,6 @@ Remaining named capabilities are OPEN; not declared out of scope or silently sup
 - store_get_product_media_slot_receipt
 - store_get_product_media_slots
 - store_get_visual_page_receipt
-- store_get_webhook_deliveries
 - store_get_wishlist_alert_health
 - store_list_email_campaigns
 - store_list_locations
@@ -108,10 +111,8 @@ Remaining named capabilities are OPEN; not declared out of scope or silently sup
 - store_set_inventory
 - store_visual_page_mutate
 - validate_component_schema
-- validate_store_schema
 - validate_theme
 - validate_theme_codeblocks
-- validate_tool_payload
 - validate_workflow
 
 ## Explicit deferral and release gates
@@ -123,3 +124,13 @@ Staff Health lease 5c51d859-314d-4f8f-b6ea-9320056e9c18 remains RUNNING under Ow
 Pending history entries 20261124223400, 20261124223500, 20261124223700 remain absent; 20261124224000 has empty statement history, 20261124224600 has a statement. Member charge V2 table and RPC absent; Store sales V1 present. No SQL has been applied in this continuation. Git sync imports code; migration automation behavior for this project not proven. Direct connector SQL availability is not proof of atomic DDL/history or rollback behavior. Require isolated exact forward rehearsal and approved release order before merge/apply.
 
 Existing Lovable project 30f83fcd-12f5-4c50-9ee3-df47d5332543 only. No main merge, live mutation, deployment/publish, or Dot handoff until exact merged SHA, migration receipts and new served-revision evidence exist.
+
+## Draft release PR #209 continuation
+
+- Single draft PR: https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/209 (review/r53-convergence-20261127 -> main). #201-208 already ancestors; no duplicate merges.
+- 017c41250942a7f331605cba7bb97ced6223fdf4: recover bounded/redacted HitPay webhook evidence, strict counts and feature flag list paging. Independent review identified default-list compatibility regression; corrected in efdad1ae2b51104e3f339117b5c19f741782c130.
+- efdad1ae2b51104e3f339117b5c19f741782c130: recover 14 developer discovery/reference/preflight tools; verified role/host evidence, no claim of provider or deployment verification. Preserve complete default flag list or fail explicitly.
+- b0030490eafa37d399ef911e8480854c46b523cd: recover Store Brain operational insights and canonical product schema validation; shared dashboard reader, segregated currency event values, actual variant relation, bounded exact counts and fail-closed finance. Existing V1 capture reconciliation retained, operational events not accounting.
+- Actual SDK manifest 203 registrations, 203 unique, 37 typed outputs; SHA256 f5bf1a710bf300610439ec27b72ac15917013c4d2269cae6af9d98034275fd1d. No manifest padding.
+- 41 historical capability names remain open; no historical-source or DB-authority completion claim. No repeated census.
+- Approval request: https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/issues/186#issuecomment-7199965693. Owner/authorized Agent05-root lease transfer or separate qualified runner, isolated staging DB and HitPay sandbox merchant/signed webhook evidence are still required. R34 M01-M28 and R45 exact preimages/ACL/history/recovery remain unexecuted. No live SQL, merge, publish or Dot handoff.
