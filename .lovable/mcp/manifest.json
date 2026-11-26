@@ -8170,7 +8170,7 @@
       {
         "name": "admin_store_overview",
         "title": "Admin: store overview",
-        "description": "Staff/Admin. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+        "description": "Staff/Admin. Catalog/feed counts, ALL-STATUS order-value totals (gross_cents includes sandbox, abandoned and unpaid orders; NOT captured revenue or a currency-normalized total), active offers and boosts. Use admin_get_store_analytics for verified live revenue.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
