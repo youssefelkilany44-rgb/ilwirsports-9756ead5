@@ -11781,6 +11781,377 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "store_get_payment_settings",
+        "title": "Read effective payment configuration",
+        "description": "Admin only. Effective environment, credential presence/source, enabled global/domain rails and recent signed webhook diagnostics. No keys, salts, bank details or raw webhook data. Credentials present is not provider acceptance.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "sandbox",
+                    "live"
+                  ]
+                },
+                "mode_source": {
+                  "type": "string",
+                  "enum": [
+                    "settings",
+                    "env"
+                  ]
+                },
+                "sandbox": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "vault",
+                            "env"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "live": {
+                  "$ref": "#/properties/result/properties/sandbox"
+                },
+                "enabled": {
+                  "type": "object",
+                  "properties": {
+                    "hitpay": {
+                      "type": "boolean"
+                    },
+                    "whatsapp": {
+                      "type": "boolean"
+                    },
+                    "duitnow": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "hitpay",
+                    "whatsapp",
+                    "duitnow"
+                  ],
+                  "additionalProperties": false
+                },
+                "ready": {
+                  "$ref": "#/properties/result/properties/enabled"
+                },
+                "domain_rules": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/properties/result/properties/enabled"
+                  }
+                },
+                "effective_domain_rails": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/properties/result/properties/enabled"
+                  }
+                },
+                "webhook": {
+                  "type": "object",
+                  "properties": {
+                    "diagnostics_available": {
+                      "type": "boolean"
+                    },
+                    "configured_url_matches": {
+                      "type": "boolean"
+                    },
+                    "recent_valid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "recent_invalid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "live_order_deliveries": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "scope": {
+                      "type": "string",
+                      "const": "recent_100_local_deliveries_not_provider_proof"
+                    }
+                  },
+                  "required": [
+                    "diagnostics_available",
+                    "configured_url_matches",
+                    "recent_valid",
+                    "recent_invalid",
+                    "live_order_deliveries",
+                    "scope"
+                  ],
+                  "additionalProperties": false
+                },
+                "live_probe": {
+                  "type": "string",
+                  "enum": [
+                    "not_run",
+                    "passed",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "revision",
+                "mode",
+                "mode_source",
+                "sandbox",
+                "live",
+                "enabled",
+                "ready",
+                "domain_rules",
+                "effective_domain_rails",
+                "webhook",
+                "live_probe"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_payment_settings_history",
+        "title": "Read sanitized payment settings history",
+        "description": "Admin only. Recent configuration audit receipts, revision transitions and allowlisted change fields. No raw metadata or credentials. Bounded history.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "change": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "mode"
+                                  },
+                                  "target": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sandbox",
+                                      "live"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "target"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "rail"
+                                  },
+                                  "rail": {
+                                    "type": "string",
+                                    "enum": [
+                                      "hitpay",
+                                      "whatsapp",
+                                      "duitnow"
+                                    ]
+                                  },
+                                  "enabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "rail",
+                                  "enabled"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "domain"
+                                  },
+                                  "domain": {
+                                    "type": "string",
+                                    "enum": [
+                                      "store",
+                                      "memberships",
+                                      "boosts",
+                                      "flex_league",
+                                      "team_league"
+                                    ]
+                                  },
+                                  "rail": {
+                                    "type": "string",
+                                    "enum": [
+                                      "hitpay",
+                                      "whatsapp",
+                                      "duitnow"
+                                    ]
+                                  },
+                                  "enabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "domain",
+                                  "rail",
+                                  "enabled"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "restore_change": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/result/properties/items/items/properties/change/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "before_revision": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{32}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after_revision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/result/properties/items/items/properties/before_revision/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "at",
+                      "action",
+                      "change",
+                      "restore_change",
+                      "before_revision",
+                      "after_revision"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "items",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       }
     ]
   }

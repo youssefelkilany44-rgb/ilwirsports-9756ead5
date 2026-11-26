@@ -122,6 +122,8 @@ import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminSetProductPaymentRailsTool from "./tools/admin-set-product-payment-rails";
 import storeGetProductPaymentRailsTool from "./tools/store-get-product-payment-rails";
 import storeBulkProductPaymentRailsTool from "./tools/store-bulk-product-payment-rails";
+import storeGetPaymentSettingsTool from "./tools/store-get-payment-settings";
+import storeGetPaymentSettingsHistoryTool from "./tools/store-get-payment-settings-history";
 import storeManagePaymentConfigurationTool from "./tools/store-manage-payment-configuration";
 import adminSetStoreDuitnowQrTool from "./tools/admin-set-store-duitnow-qr";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
@@ -355,6 +357,8 @@ export default defineMcp({
     adminSetProductPaymentRailsTool,
     storeGetProductPaymentRailsTool,
     storeBulkProductPaymentRailsTool,
+    storeGetPaymentSettingsTool,
+    storeGetPaymentSettingsHistoryTool,
     storeManagePaymentConfigurationTool,
     adminSetStoreDuitnowQrTool,
     adminRecentSignupsTool,
