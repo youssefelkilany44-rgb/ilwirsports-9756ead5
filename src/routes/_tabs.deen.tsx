@@ -1,4 +1,4 @@
-import { readDuaResume, writeDuaResume, type DuaResume } from "@/lib/dua-resume";
+import { readDuaResume, writePendingDuaResume, acknowledgeDuaResume, type DuaResume } from "@/lib/dua-resume";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -715,8 +715,11 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
   const settingsMut = useMutation({
     scope: { id: "deen-settings:" + actor + ":" + actorRevision },
     mutationFn: (patch: Partial<DeenSettings>) => settingsFn({ data: patch } as any),
-    onSuccess: (saved) => {
+    onSuccess: (saved, patch) => {
       if (!actorScope.isCurrent() || !saved) return;
+      if (typeof patch.last_dua_category === "string" && typeof patch.last_dua_index === "number" && saved.last_dua_category === patch.last_dua_category && saved.last_dua_index === patch.last_dua_index) {
+        acknowledgeDuaResume(actor, patch.last_dua_category, patch.last_dua_index);
+      }
       qc.setQueryData<any>(feedKey, (previous: any) =>
         previous ? { ...previous, settings: saved } : previous,
       );
@@ -834,7 +837,7 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
   const persistDuaPosition = (category: DuaCategoryKey, index: number, id: string | null) => {
     if (!actorScope.isCurrent()) return;
     resumeRef.current = { category, index, id };
-    writeDuaResume(actor, resumeRef.current);
+    writePendingDuaResume(actor, resumeRef.current, settings?.last_dua_category, settings?.last_dua_index);
     if (duaPersistTimer.current !== null) window.clearTimeout(duaPersistTimer.current);
     const ticket = actorScope.capture();
     duaPersistTimer.current = window.setTimeout(() => {
