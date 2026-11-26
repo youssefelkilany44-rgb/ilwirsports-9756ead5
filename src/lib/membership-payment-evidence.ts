@@ -35,10 +35,10 @@ export async function cancelBoundMembership(actor:string,tier:PaidTier,deps:{
     (expected?.mode&&expected.mode!==row.payment_mode))throw Error("membership_cancel_unverified");
   if(row.state==="confirmed")return {ok:true as const,providerCancel:"ok" as const,historyPersisted:true};
   let ok=false;
-  try{ok=await deps.cancelProvider(row.recurring_billing_id,row.payment_mode);}catch{/* pending operation remains held */}
+  try{ok=await deps.cancelProvider(row.recurring_billing_id,row.payment_mode);}catch{throw Error("provider_cancel_failed: outcome requires confirmation");}
   if(ok!==true)throw Error("provider_cancel_failed: outcome requires confirmation");
   let committed=false;
-  try{committed=await deps.finalize(actor,row);}catch{/* pending operation remains held */}
+  try{committed=await deps.finalize(actor,row);}catch{throw Error("membership_cancel_reconciliation_required");}
   if(committed!==true)throw Error("membership_cancel_reconciliation_required");
   return {ok:true as const,providerCancel:"ok" as const,historyPersisted:true};
 }

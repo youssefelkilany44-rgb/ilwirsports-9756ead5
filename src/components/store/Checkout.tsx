@@ -1211,7 +1211,7 @@ function RealPaymentStep({
       const inquiry = whatsappOrderInquiry(result.whatsapp_number, order.id);
       setWhatsAppClaim({ orderId: order.id, inquiry });
       // A blocked device handoff does not undo the server-confirmed claim.
-      if (inquiry) { try { openWhatsAppChat(inquiry, { context: "whatsapp_checkout" }); } catch { /* keep the readable contact fallback */ } }
+      if (inquiry) { try { openWhatsAppChat(inquiry, { context: "whatsapp_checkout" }); } catch { console.warn("WhatsApp checkout handoff unavailable; confirmed claim retained."); toast.warning("Your order is recorded. Open WhatsApp using the contact shown below."); } }
     },
     onError: () => {
       if (!isCurrentPayment()) return;
@@ -1345,7 +1345,7 @@ function RealPaymentStep({
       // The canonical server already performs best-effort OCR. Never share on read-only recovery or replay.
       if (res.created&&!request.reconcile&&res.payment_status==="pending_review"&&res.whatsapp_number) {
         const msg = t("store.checkout.duitNowWhatsAppMsg", { orderId: order.id.slice(0, 8), amount: fmt(order.total_cents, order.currency) });
-        try { openWhatsAppShare(msg, { context: "duitnow_proof" }); } catch { /* receipt remains submitted; share is optional */ }
+        try { openWhatsAppShare(msg, { context: "duitnow_proof" }); } catch { console.warn("DuitNow receipt handoff unavailable; confirmed submission retained."); toast.warning("Your receipt is recorded. WhatsApp sharing was unavailable."); }
       }
       if(res.payment_status==="succeeded"||res.order_status!=="pending_review"){
         toast.success("Receipt already recorded. Check your order status.");
