@@ -2859,36 +2859,8 @@ export const retryPaidDeliveryJobAdmin = createServerFn({ method: "POST" })
 
 export const addOrderNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string; body: string; is_internal?: boolean }) =>
-    z
-      .object({
-        order_id: z.string().uuid(),
-        body: z.string().min(1).max(2000),
-        is_internal: z.boolean().optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
-
-    const { data: user } = await supabaseAdmin.auth.admin.getUserById(userId);
-    const authorName =
-      user?.user?.user_metadata?.display_name ??
-      user?.user?.user_metadata?.full_name ??
-      user?.user?.email ??
-      "Admin";
-
-    const { error } = await supabaseAdmin.from("order_notes" as any).insert({
-      order_id: data.order_id,
-      author_id: userId,
-      author_name: authorName,
-      body: data.body,
-      is_internal: data.is_internal ?? true,
-    } as any);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
+  .inputValidator((d: unknown) => z.object({order_id:z.string().uuid(),operation_id:z.string().uuid(),body:z.string().trim().min(1).max(2000),is_internal:z.boolean().optional()}).strict().parse(d))
+  .handler(async ({data,context}) => (await import("@/lib/store/order-note.server")).appendMerchantOrderNote(context.userId,{...data,is_internal: data.is_internal ?? true}));
 
 export const cancelOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

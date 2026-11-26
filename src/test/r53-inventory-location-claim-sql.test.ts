@@ -16,6 +16,7 @@ beforeAll(async()=>{
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE SCHEMA auth;
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  CREATE TYPE public.app_role AS ENUM ('admin','super_admin','store_manager','user');
  CREATE TABLE public.user_roles(id uuid primary key default gen_random_uuid(),user_id uuid NOT NULL,role app_role NOT NULL);
  CREATE FUNCTION public.has_role(p uuid,r app_role) RETURNS boolean LANGUAGE sql AS $$ SELECT CASE WHEN p='${outsider}'::uuid THEN NULL ELSE EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=p AND role=r) END $$;
@@ -25,14 +26,20 @@ beforeAll(async()=>{
  INSERT INTO products VALUES ('${product}','physical','finite');
  INSERT INTO product_variants VALUES ('${variant}','${product}',10,3);
  CREATE TABLE public.store_audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),actor uuid,action text NOT NULL,entity text NOT NULL,entity_id uuid,before jsonb,after jsonb,idempotency_key text UNIQUE,created_at timestamptz NOT NULL DEFAULT now());
- CREATE TABLE orders(id uuid PRIMARY KEY,status text,payment_mode text,total_cents int);
+ CREATE TABLE orders(id uuid PRIMARY KEY,status text,payment_mode text,total_cents int,user_id uuid);
+ CREATE TABLE order_notes(id uuid PRIMARY KEY,order_id uuid REFERENCES orders(id),author_id uuid,author_name text,body text,is_internal boolean,created_at timestamptz DEFAULT now());
+ ALTER TABLE order_notes ENABLE ROW LEVEL SECURITY;
+ GRANT SELECT ON orders TO authenticated;
+ GRANT USAGE ON SCHEMA auth TO authenticated;
+ GRANT SELECT,INSERT,UPDATE,DELETE ON order_notes TO authenticated,service_role;
+ CREATE POLICY "order notes admin all" ON order_notes TO authenticated USING (true);
  CREATE TABLE free_claims(id uuid PRIMARY KEY,user_id uuid,email_hash text,order_id uuid REFERENCES orders(id));
  CREATE TABLE order_items(order_id uuid REFERENCES orders(id));
  CREATE TABLE order_entitlements(order_id uuid REFERENCES orders(id));
  CREATE TABLE product_entitlements(id uuid PRIMARY KEY,status text,free_claim_id uuid,order_id uuid);
  CREATE TABLE product_download_events(entitlement_id uuid,allowed boolean);
  `);
- for(const file of ["20261124182000_omnicommerce_inventory_adjustment_v1.sql","20261124223800_omnicommerce_free_claim_report.sql","20261127100000_omnicommerce_stock_location_directory.sql"]){
+ for(const file of ["20261124182000_omnicommerce_inventory_adjustment_v1.sql","20261124223800_omnicommerce_free_claim_report.sql","20261127100000_omnicommerce_stock_location_directory.sql","20261127100100_omnicommerce_order_note_authority.sql"]){
   await db.exec(readFileSync("supabase/migrations/"+file,"utf8"));
  }
  await db.exec("set request.jwt.claim.role='service_role'");
@@ -67,7 +74,7 @@ describe("R53 pending SQL on disposable PGlite fixtures (not native rehearsal)",
  });
  it("free claim ledger separates genuine free orders, review, and identity counts",async()=>{
    await db.exec(`
-     INSERT INTO orders VALUES ('00000000-0000-4000-8000-000000000011','delivered','free',0),('00000000-0000-4000-8000-000000000012','paid','free',0),('00000000-0000-4000-8000-000000000013','paid','card',200);
+     INSERT INTO orders(id,status,payment_mode,total_cents) VALUES ('00000000-0000-4000-8000-000000000011','delivered','free',0),('00000000-0000-4000-8000-000000000012','paid','free',0),('00000000-0000-4000-8000-000000000013','paid','card',200);
      INSERT INTO order_items SELECT id FROM orders;
      INSERT INTO free_claims VALUES
       ('00000000-0000-4000-8000-000000000021','${actor}','account-hash','00000000-0000-4000-8000-000000000011'),
@@ -79,5 +86,17 @@ describe("R53 pending SQL on disposable PGlite fixtures (not native rehearsal)",
    const r=freeClaimSummarySchema.parse(await rpc("admin_free_claim_summary_v1",[actor]));
    expect(r).toMatchObject({committed_claim_records:3,verified_free_claims:2,verified_free_orders:2,review_claim_records:1,distinct_account_holders:1,distinct_guest_hashes:1,accepted_claim_orders:2,delivered_order_records:1,active_entitlements:1,allowed_download_attempts:1,denied_download_attempts:1});
    await expect(rpc("admin_free_claim_summary_v1",[outsider])).rejects.toThrow("PRODUCT_STAFF_REQUIRED");
+ });
+ it("order note append is atomic, internal by intent, and exactly replayed",async()=>{
+   const order="00000000-0000-4000-8000-000000000011",id="00000000-0000-4000-8000-000000000041";
+   const params=[actor,order,id,"Packed and ready",false];
+   await expect(rpc("append_merchant_order_note_v1",[outsider,order,id,"wrong",false])).rejects.toThrow("ORDER_NOTE_FORBIDDEN");
+   const note=await rpc("append_merchant_order_note_v1",params);
+   expect(note).toMatchObject({note_id:id,order_id:order,is_internal:false,replayed:false});
+   expect(await rpc("append_merchant_order_note_v1",params)).toMatchObject({note_id:id,audit_id:note.audit_id,replayed:true});
+   await expect(rpc("append_merchant_order_note_v1",[actor,order,id,"changed",false])).rejects.toThrow("ORDER_NOTE_IDEMPOTENCY_CONFLICT");
+   expect((await db.query("select author_name,body,is_internal from order_notes")).rows).toEqual([{author_name:"ILWIR staff",body:"Packed and ready",is_internal:false}]);
+   await db.exec("set role service_role");
+   try{await expect(db.exec("delete from order_notes")).rejects.toThrow(/permission denied/i)}finally{await db.exec("reset role")}
  });
 });

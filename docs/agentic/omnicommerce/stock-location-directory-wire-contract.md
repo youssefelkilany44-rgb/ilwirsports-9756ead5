@@ -223,4 +223,3 @@ The native immutability guard emits `STOCK_LOCATION_RECEIPT_IMMUTABLE` with SQLS
 Database author owns only `proposals/stock-location-directory/`: candidate SQL, wire/release contracts and native harness. TS owner uses `proposals/stock-location-directory-ts/` for contracts/service/functions/MCP and tests. Root owns actual application, UI, protected-table integration, central registry/generated files and runtime. No remote writes or native runs by proposal authors.
 
 Meaningful tests must prove both private-table ACLs, real role checks and role revocation, request/case/code-point rules, duplicate code races, full CAS, identical/different-key contention, exact rollback on receipt failure, immutable receipts, original create ID replay after later edits, unavailable versus empty, generic-admin guard refusal, and unchanged global stock/order state. Service and real SDK tests prove their own boundaries separately; mocked results are not native SQL evidence.
-

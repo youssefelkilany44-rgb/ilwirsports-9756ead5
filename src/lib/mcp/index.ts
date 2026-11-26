@@ -1,4 +1,5 @@
 import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
+import storeAddOrderNoteTool from "./tools/store-add-order-note";
 import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
 import storeListLocationsTool from "./tools/store-list-locations";
 import storeManageStockLocationsTool from "./tools/store-manage-stock-locations";
@@ -289,6 +290,7 @@ export default defineMcp({
   }),
   tools: wrapTools([
     storeAdjustInventoryTool,
+    storeAddOrderNoteTool,
     storeGetInventoryHistoryTool,
     storeListLocationsTool,
     storeManageStockLocationsTool,

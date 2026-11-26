@@ -289,6 +289,155 @@
         }
       },
       {
+        "name": "store_add_order_note",
+        "title": "Preview and confirm an order note",
+        "description": "Staff only. Supply a UUID operation_id and the exact note text. Default internal; explicit false makes the note visible to the order owner. Preview then confirm identical text, visibility, operation ID and token after approval. Retry with the same operation ID; no email or notification is sent.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "operation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "is_internal": {
+              "type": "boolean",
+              "default": true
+            },
+            "confirm_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "order_id",
+            "operation_id",
+            "body"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "preview"
+                    },
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "operation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "is_internal": {
+                      "type": "boolean"
+                    },
+                    "body_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2000
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "warning": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "order_id",
+                    "operation_id",
+                    "is_internal",
+                    "body_length",
+                    "confirm_token",
+                    "warning"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "confirmed"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "note_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "order_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "audit_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "is_internal": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "replayed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "note_id",
+                        "order_id",
+                        "audit_id",
+                        "is_internal",
+                        "created_at",
+                        "replayed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "receipt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_inventory_history",
         "title": "Read audited manual stock adjustments",
         "description": "Staff only. Read a variant's manual inventory adjustment receipts with before/after and reason. Stable UUID cursor order. Covers manual corrections recorded by the audited adjustment operation; does not claim complete historical sale, reservation or transfer movements.",

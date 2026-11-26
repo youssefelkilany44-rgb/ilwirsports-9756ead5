@@ -388,4 +388,3 @@ GRANT EXECUTE ON FUNCTION public.store_list_stock_locations_v1(uuid,boolean,uuid
   public.store_confirm_stock_location_v1(uuid,jsonb,text)
   TO service_role;
 COMMIT;
-
