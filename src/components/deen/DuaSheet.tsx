@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, Share2, Volume2, Pause, Swords, Trophy, Shield, Heart, Flame, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
 import { PremiumSheet } from "@/components/ui/ilwir";
-import { tap, transitions } from "@/lib/motion";
+import { buildDuaSearchIndex, resolveDuaSelectionIndex, searchDuas } from "@/lib/dua-search";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
 import { copyTextWithFallback } from "@/lib/clipboard";
@@ -60,10 +60,10 @@ export function DuaSheet({
   bookmarks,
   initialCategory = "all",
   initialIndex = 0,
+  initialDuaId,
   swipeSensitivity = "medium",
   onToggleBookmark,
-  onIndexChange,
-  onCategoryChange,
+  onPositionChange,
 }: {
   open: boolean;
   onClose: () => void;
@@ -71,115 +71,164 @@ export function DuaSheet({
   bookmarks: Set<string>;
   initialCategory?: DuaCategoryKey;
   initialIndex?: number;
+  initialDuaId?: string;
   swipeSensitivity?: SwipeSensitivity;
   onToggleBookmark: (id: string, next: boolean) => void;
-  onIndexChange?: (index: number) => void;
-  onCategoryChange?: (category: DuaCategoryKey) => void;
+  onPositionChange?: (category: DuaCategoryKey, index: number) => void;
 }) {
-  const { t } = useI18n();
-  const categoryLabel = (key: DuaCategoryKey) => t(`deen.dua.category.${key}`);
+  const { t, dir } = useI18n();
+  const categoryLabel = (key: DuaCategoryKey) => t("deen.dua.category." + key);
   const [cat, setCat] = useState<DuaCategoryKey>(initialCategory);
-  useEffect(() => {
-    if (open) setCat(initialCategory);
-  }, [open, initialCategory]);
-
+  const [query, setQuery] = useState("");
+  const itemsForCategory = useCallback(
+    (category: DuaCategoryKey) => {
+      if (category === "all") return duas;
+      if (category === "saved") return duas.filter((d) => bookmarks.has(d.id));
+      return duas.filter((d) => categoryOf(d) === category);
+    },
+    [duas, bookmarks],
+  );
+  const categoryItems = useMemo(() => itemsForCategory(cat), [cat, itemsForCategory]);
+  const [selectionId, setSelectionId] = useState<string | null>(() => {
+    const index = resolveDuaSelectionIndex(categoryItems, initialDuaId, initialIndex);
+    return categoryItems[index]?.id ?? null;
+  });
+  // Search only loaded content; no network or analytics per keystroke.
+  const searchIndex = useMemo(
+    () => buildDuaSearchIndex(duas, (dua) => {
+      const category = categoryOf(dua);
+      return [category, t("deen.dua.category." + category)];
+    }),
+    [duas, t],
+  );
+  const searchResults = useMemo(() => searchDuas(searchIndex, query), [searchIndex, query]);
+  const searching = query.trim().length > 0;
   const filtered = useMemo(() => {
-    if (cat === "all") return duas;
-    if (cat === "saved") return duas.filter((d) => bookmarks.has(d.id));
-    return duas.filter((d) => categoryOf(d) === cat);
-  }, [cat, duas, bookmarks]);
+    if (!searching) return categoryItems;
+    const ids = new Set(categoryItems.map((dua) => dua.id));
+    return searchResults.filter((dua) => ids.has(dua.id));
+  }, [searching, categoryItems, searchResults]);
+  const idx = resolveDuaSelectionIndex(filtered, selectionId);
+  const filteredIds = JSON.stringify(filtered.map((dua) => dua.id));
+  const canPrev = idx > 0;
+  const canNext = idx >= 0 && idx + 1 < filtered.length;
 
   const emblaOptions = useMemo(
     () => ({
       loop: false,
       align: "center" as const,
+      direction: dir,
       duration: sensitivityToDuration(swipeSensitivity),
+      // A slide-list mutation must not persist a search result index.
+      watchSlides: false,
     }),
-    [swipeSensitivity],
+    [dir, swipeSensitivity],
   );
   const [emblaRef, embla] = useEmblaCarousel(emblaOptions);
-  const [idx, setIdx] = useState(Math.max(0, initialIndex));
   const [progress, setProgress] = useState(0);
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
+  const viewRef = useRef({ open, filtered, idx, cat, categoryItems, onPositionChange });
+  const syncing = useRef(false);
+  const previousSlides = useRef<{ embla: typeof embla; ids: string } | null>(null);
+  useLayoutEffect(() => {
+    viewRef.current = { open, filtered, idx, cat, categoryItems, onPositionChange };
+  });
+  const synchronize = useCallback((reinitialize: boolean) => {
+    if (!embla || syncing.current || !viewRef.current.open) return;
+    syncing.current = true;
+    try {
+      if (reinitialize) embla.reInit();
+      const target = viewRef.current.idx;
+      if (target >= 0 && embla.selectedScrollSnap() !== target) embla.scrollTo(target, true);
+      setProgress(Math.max(0, Math.min(1, embla.scrollProgress())));
+    } finally {
+      syncing.current = false;
+    }
+  }, [embla]);
 
-  // Reinit embla when sensitivity changes so option takes effect.
-  useEffect(() => {
-    if (embla) embla.reInit();
-  }, [embla, swipeSensitivity]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!embla) return;
     const onSelect = () => {
-      const i = embla.selectedScrollSnap();
-      setIdx(i);
-      setCanPrev(embla.canScrollPrev());
-      setCanNext(embla.canScrollNext());
+      const view = viewRef.current;
+      if (syncing.current || !view.open) return;
+      const nextIndex = embla.selectedScrollSnap();
+      const next = view.filtered[nextIndex];
+      if (!next || nextIndex === view.idx || embla.slideNodes()[nextIndex]?.dataset.duaId !== next.id) return;
+      const canonicalIndex = view.categoryItems.findIndex((dua) => dua.id === next.id);
+      if (canonicalIndex < 0) return;
+      viewRef.current = { ...view, idx: nextIndex };
+      setSelectionId(next.id);
       haptic(10);
-      onIndexChange?.(i);
+      view.onPositionChange?.(view.cat, canonicalIndex);
     };
-    const onScroll = () => {
-      const p = Math.max(0, Math.min(1, embla.scrollProgress()));
-      setProgress(p);
-    };
-    onSelect();
-    onScroll();
+    const onReInit = () => synchronize(false);
+    const onScroll = () => setProgress(Math.max(0, Math.min(1, embla.scrollProgress())));
     embla.on("select", onSelect);
-    embla.on("reInit", onSelect);
+    embla.on("reInit", onReInit);
     embla.on("scroll", onScroll);
     return () => {
       embla.off("select", onSelect);
-      embla.off("reInit", onSelect);
+      embla.off("reInit", onReInit);
       embla.off("scroll", onScroll);
     };
-  }, [embla, onIndexChange]);
-
-  // When category changes or sheet opens, jump to the requested index.
-  const lastResumeRef = useRef<string>("");
-  useEffect(() => {
-    if (!embla) return;
-    const key = `${cat}:${open ? "1" : "0"}`;
-    if (lastResumeRef.current === key) return;
-    lastResumeRef.current = key;
-    embla.reInit();
-    const target =
-      open && cat === initialCategory
-        ? Math.min(Math.max(0, initialIndex), Math.max(0, filtered.length - 1))
-        : 0;
-    embla.scrollTo(target, true);
-    setIdx(target);
-  }, [cat, embla, filtered.length, initialCategory, initialIndex, open]);
+  }, [embla, synchronize]);
+  useLayoutEffect(() => {
+    if (!embla || !open) return;
+    const reinitialize = previousSlides.current?.embla !== embla || previousSlides.current?.ids !== filteredIds;
+    previousSlides.current = { embla, ids: filteredIds };
+    synchronize(reinitialize);
+  }, [embla, open, filteredIds, idx, synchronize]);
 
   const handleCat = (next: DuaCategoryKey) => {
-    const active = cat === next;
-    haptic(active ? 4 : 12);
+    if (cat === next) return;
+    const items = itemsForCategory(next);
+    const ids = new Set(items.map((dua) => dua.id));
+    const visible = searching ? searchResults.filter((dua) => ids.has(dua.id)) : items;
+    const selected = visible[resolveDuaSelectionIndex(visible, selectionId)] ?? items[0];
     setCat(next);
-    onCategoryChange?.(next);
+    setSelectionId(selected?.id ?? null);
+    haptic(12);
+    onPositionChange?.(next, Math.max(0, items.findIndex((dua) => dua.id === selected?.id)));
   };
 
-  // Audio
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // A pending play may resolve after close, a new play, or an account change.
+  const audioRef = useRef<{ audio: HTMLAudioElement; id: string } | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const disposeAudio = useCallback(() => {
+    const active = audioRef.current;
+    audioRef.current = null;
+    if (!active) return;
+    active.audio.onended = null;
+    active.audio.onerror = null;
+    active.audio.pause();
+    active.audio.removeAttribute("src");
+    active.audio.load();
+  }, []);
+  useEffect(() => () => disposeAudio(), [disposeAudio]);
   useEffect(() => {
-    if (!open) {
-      audioRef.current?.pause();
+    if (!open || (audioRef.current && !filtered.some((dua) => dua.id === audioRef.current?.id))) {
+      disposeAudio();
       setPlayingId(null);
     }
-  }, [open]);
+  }, [open, filtered, disposeAudio]);
   const playAudio = (d: Dua) => {
-    if (!d.audio_url) return;
-    if (playingId === d.id) {
-      audioRef.current?.pause();
+    if (!open || !d.audio_url) return;
+    const same = audioRef.current?.id === d.id;
+    disposeAudio();
+    setPlayingId(null);
+    if (same) return;
+    const audio = new Audio(d.audio_url);
+    const active = { audio, id: d.id };
+    audioRef.current = active;
+    const finish = () => {
+      if (audioRef.current !== active) return;
+      disposeAudio();
       setPlayingId(null);
-      return;
-    }
-    if (!audioRef.current) audioRef.current = new Audio();
-    audioRef.current.src = d.audio_url;
-    audioRef.current.onended = () => setPlayingId(null);
-    audioRef.current
-      .play()
-      .then(() => setPlayingId(d.id))
-      .catch(() => setPlayingId(null));
+    };
+    audio.onended = finish;
+    audio.onerror = finish;
+    void audio.play().then(() => {
+      if (audioRef.current === active) setPlayingId(d.id);
+    }).catch(finish);
   };
 
   const shareDua = async (d: Dua) => {
@@ -204,7 +253,7 @@ export function DuaSheet({
   };
 
   const current = filtered[idx];
-  const liveAnnouncement = current ? `Dua ${idx + 1} of ${filtered.length}: ${current.title}` : "";
+  const liveAnnouncement = current ? t("deen.dua.position", { current: idx + 1, total: filtered.length }) + ": " + current.title : searching ? t("deen.dua.noSearchResults") : "";
 
   return (
     <PremiumSheet
@@ -240,6 +289,28 @@ export function DuaSheet({
         </p>
         <p className="font-display text-lg font-bold text-pearl">{t("deen.dua.soulBeforeSport")}</p>
         <span aria-hidden className="mt-3 block h-px w-12 rounded-full bg-gradient-emerald" />
+      </div>
+
+      <div className="relative z-10 mt-4 flex items-center gap-2 px-6">
+        <input
+          type="search"
+          value={query}
+          maxLength={120}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label={t("deen.dua.searchLabel")}
+          placeholder={t("deen.dua.searchPlaceholder")}
+          dir="auto"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-sm text-pearl placeholder:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="min-h-11 rounded-xl border border-border px-3 text-xs text-mist focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            {t("deen.dua.clearSearch")}
+          </button>
+        )}
       </div>
 
       {/* Categories */}
@@ -284,16 +355,19 @@ export function DuaSheet({
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <DiamondIcon className="mx-auto h-8 w-8 text-mist" />
-            <p className="mt-3 font-display text-base font-bold text-pearl">{t("deen.dua.nothingYet")}</p>
+            <p className="mt-3 font-display text-base font-bold text-pearl">{t(searching ? "deen.dua.noSearchResults" : "deen.dua.nothingYet")}</p>
             <p className="mt-1 text-[12px] text-mist">
-              {cat === "saved"
-                ? t("deen.dua.bookmarkEmpty")
-                : t("deen.dua.categoryEmpty")}
+              {searching
+                ? t("deen.dua.searchHint")
+                : cat === "saved"
+                  ? t("deen.dua.bookmarkEmpty")
+                  : t("deen.dua.categoryEmpty")}
             </p>
           </div>
         ) : (
           <div
             ref={emblaRef}
+            dir={dir}
             className="overflow-hidden"
             role="region"
             aria-roledescription="carousel"
@@ -306,6 +380,9 @@ export function DuaSheet({
                 return (
                   <div
                     key={d.id}
+                    data-dua-id={d.id}
+                    inert={i !== idx}
+                    aria-hidden={i !== idx}
                     role="group"
                     aria-roledescription="slide"
                     aria-label={`${i + 1} of ${filtered.length}: ${d.title}`}
@@ -445,7 +522,7 @@ export function DuaSheet({
                 haptic(12);
                 embla?.scrollPrev();
               }}
-              disabled={!canPrev}
+              disabled={!embla || !canPrev}
               className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
               aria-label={
                 canPrev && filtered[idx - 1]
@@ -454,7 +531,7 @@ export function DuaSheet({
               }
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                <ChevronLeft className="h-4 w-4" aria-hidden />
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </span>
               <span
                 className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]"
@@ -476,7 +553,7 @@ export function DuaSheet({
                 haptic(12);
                 embla?.scrollNext();
               }}
-              disabled={!canNext}
+              disabled={!embla || !canNext}
               className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
               aria-label={
                 canNext && filtered[idx + 1] ? t("deen.dua.nextNamed", { name: filtered[idx + 1]?.title }) : t("deen.dua.next")
@@ -489,7 +566,7 @@ export function DuaSheet({
                 {canNext ? filtered[idx + 1]?.title : t("deen.dua.end")}
               </span>
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                <ChevronRight className="h-4 w-4" aria-hidden />
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </span>
             </button>
           </div>

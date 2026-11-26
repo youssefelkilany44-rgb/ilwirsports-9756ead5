@@ -4,6 +4,7 @@ import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
 import { clubsCopy } from "@/lib/i18n/domains/clubs";
 import { commerceCopy } from "@/lib/i18n/domains/commerce";
+import { deenReaderCopy } from "@/lib/i18n/domains/deen-reader";
 import { leagueAdminArchiveCopy } from "@/lib/i18n/domains/league-admin-archive";
 import { leagueAdminFlowCopy } from "@/lib/i18n/domains/league-admin-flow";
 import { leagueAdminIssuesCopy } from "@/lib/i18n/domains/league-admin-issues";
@@ -39,6 +40,7 @@ const DOMAIN_FILES = [
   checkoutErrorsCopy,
   clubsCopy,
   commerceCopy,
+  deenReaderCopy,
   leagueAdminArchiveCopy,
   leagueAdminFlowCopy,
   leagueAdminIssuesCopy,
@@ -71,6 +73,7 @@ const en = {
   ...checkoutErrorsCopy.en,
   ...clubsCopy.en,
   ...commerceCopy.en,
+  ...deenReaderCopy.en,
   ...leagueAdminArchiveCopy.en,
   ...leagueAdminFlowCopy.en,
   ...leagueAdminIssuesCopy.en,
