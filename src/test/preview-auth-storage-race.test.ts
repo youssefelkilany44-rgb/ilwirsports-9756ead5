@@ -80,6 +80,36 @@ describe("preview auth storage response ordering", () => {
     expect(values.get(key)).toBe("new-canonical-a");
   });
 
+  it("rejects a stale successful get even when A-B-A restores the original local bytes", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    const b = storage.setItem(key, "account-b");
+    reply(1, "account-b");
+    await b;
+    const a = storage.setItem(key, "account-a");
+    reply(2, "account-a");
+    await a;
+    reply(0, "obsolete-canonical-a");
+    expect(await read).toBe("account-a");
+    expect(values.get(key)).toBe("account-a");
+  });
+
+  it("rejects a stale logout tombstone across A-B-A even when bytes match", async () => {
+    values.set(key, "account-a");
+    const storage = brokeredPreviewStorage()!;
+    const read = storage.getItem(key);
+    const b = storage.setItem(key, "account-b");
+    reply(1, "account-b");
+    await b;
+    const a = storage.setItem(key, "account-a");
+    reply(2, "account-a");
+    await a;
+    reply(0, "");
+    expect(await read).toBe("account-a");
+    expect(values.get(key)).toBe("account-a");
+  });
+
   it("preserves main's current broker set synchronization and tombstone", async () => {
     const storage = brokeredPreviewStorage()!;
     const write = storage.setItem(key, "account-a");

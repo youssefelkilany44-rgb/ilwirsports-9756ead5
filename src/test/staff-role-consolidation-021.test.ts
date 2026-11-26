@@ -28,6 +28,38 @@ describe("021 T026 one staff-role check", () => {
     await expect(assertStaffRole(notStaff as any, "u1")).rejects.toThrow(/Forbidden/);
   });
 
+  it.each(["false", "true", 1, 0, [], {}, [false], null, undefined].map(data => ({ data })))(
+    "rejects malformed role RPC data ($data) as an authorization check failure",
+    async ({ data }) => {
+      const { assertStaffRole } = await import("@/lib/staff-guard.server");
+      const calls: string[] = [];
+      const client = { rpc: async (_name: string, input: { _role: string }) => {
+        calls.push(input._role);
+        return { data, error: null };
+      } };
+      await expect(assertStaffRole(client, "u1", ["admin", "moderator"])).rejects.toThrow(/Role check failed/);
+      expect(calls).toEqual(["admin"]);
+    },
+  );
+
+  it("grants only a literal true for the requested role after genuine false results", async () => {
+    const { assertStaffRole } = await import("@/lib/staff-guard.server");
+    const calls: string[] = [];
+    const client = { rpc: async (_name: string, input: { _user_id: string; _role: string }) => {
+      expect(input._user_id).toBe("u1");
+      calls.push(input._role);
+      return { data: input._role === "moderator", error: null };
+    } };
+    await expect(assertStaffRole(client, "u1", ["admin", "moderator"])).resolves.toBe("moderator");
+    expect(calls).toEqual(["admin", "moderator"]);
+  });
+
+  it("refuses even literal true when the RPC also reports an error", async () => {
+    const { assertStaffRole } = await import("@/lib/staff-guard.server");
+    const client = { rpc: async () => ({ data: true, error: { message: "fixture outage" } }) };
+    await expect(assertStaffRole(client, "u1", ["admin"])).rejects.toThrow(/Role check failed/);
+  });
+
   it("the two former copies now delegate to the single helper, not their own bodies", () => {
     for (const file of ["src/lib/admin-player-command.functions.ts", "src/lib/admin-pulse.functions.ts"]) {
       const src = read(file);
