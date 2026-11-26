@@ -147,3 +147,52 @@ Existing Lovable project 30f83fcd-12f5-4c50-9ee3-df47d5332543 only. No main merg
 - Source manifest: 216 unique registrations, 50 typed output contracts; SHA256 aed3b9b1bd892ca2bd10725d68ff2505207df4e50a9b3453d5403add94aeb2d1. 28 historical capability names still open; 13 recovered from the previous 41, no repeat census.
 - Owner decisions on PR #209: https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/209#issuecomment-7200492224 (formal Staff Health release/transfer or qualified alternate runner, isolated PostgreSQL and HitPay sandbox); https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/pull/209#issuecomment-7200704821 (verify signed resource/audience or independently attest existing approved OAuth clients exclusive to the canonical resource and provision ILWIR_MCP_EXCLUSIVE_CLIENT_IDS through approved configuration; never paste tokens or guess IDs). Empty allowlist denies broad unbound tokens. Exact signed-in positive and foreign-resource negative release checks required.
 - Competition deferral unchanged. No live SQL, main merge, publish or Dot handoff.
+
+
+## Continuation from 921ad9ac: source recovery and explicit hold
+
+This section supersedes the earlier 28-name open list. Canonical Spec 038 requirements/tasks and existing branch correction dispositions remain the scope; this is not closure of all 795 obligations. No repeated PR merges or fresh historical census. PR #209 remains the single release candidate, with competition-only Flex League, Team League and Tournament work deferred; shared Store and membership dependencies remain in scope.
+
+### Included source and proven replacement
+
+- 9352d3a4fb196904d60cedb5bc275191af710b9f: recover five historical authorities from 72361059872ddd5a068e0691efc29fe273002f76: store_adjust_inventory, store_get_inventory_history, store_get_free_claim_summary, store_list_locations, store_manage_stock_locations. Global variant stock reservation floors and actor-owned atomic receipts; directory metadata is not per-location quantity/procurement. Existing product metadata changes do not write stock on an existing variant. Other historical stock writers still require convergence review. Merchant UI integrated; free-claim reporting is aggregate, not member-charge reconciliation.
+- store_set_inventory is SUPERSEDED_BY_EXISTING_NAME by store_adjust_inventory: shared counted-stock preview/confirm/receipt authority; do not claim compatibility of historical tokens or register a redundant alias.
+- 59f3ceaae63504236c0da5cf76804c675560dbab: recover store_add_order_note with append-only shared merchant authority, operation ID, private/customer visibility, audit, exact retry and UI. No delivery/notification claim.
+- df78f1f5248a3a0398096c24451286041af10649: six recovered media handlers from 7e94c695: store_media_library_get, store_media_library_edit, store_media_upload_create, store_media_upload_job, store_media_create_derivative, store_media_import_artwork. Integrated merchant media route, private actor-bound staging, scoped signed uploads, full MIME/byte/digest validation, bounded raster/video/GIF processing, verified public object, immutable lineage, metadata version CAS. Existing private-paid content and physical deletion excluded from this public artwork flow. MediaBunny 1.66.2 and its pinned type dependencies restored from verified archive integrity; lockfiles reconciled, not a full frozen-install/build receipt. Retained previous stricter catalog authority and all four installed visual/media migration bodies unchanged.
+- Independent review on 59f3ceaae identified P2 inventory known-refusal versus unresolved response, expired stock-location recovery, and UI labels. df78f1f52 corrects these; independent re-review confirmed the known rollback/unknown outcome distinction and read-only exact expired-token recovery, but found P1 invalid JSX and P1 thrown public upload retry failure.
+- 4b867de11a515c8f94e8d6c129bc6504db7d76ad corrects both P1 findings. Duplicate/ambiguous upload outcomes require exact public size, MIME and SHA-256 read-back before receipt; no overwrite and no receipt on mismatched bytes. Inventory TSX parser passed, media authority suite 8/8 including three new regressions. Independent read-only Codex re-review exited 0 with both defects fixed and no concrete P0-P2 in the changed lines. This is diff-scoped source acceptance, NOT a full independent release review.
+- Source manifest: 228 actual unique MCP registrations; 62 typed output contracts; SHA256 17ea5436cfe08d68e5f7531f8aa1a17ab5dba44829a6670edbfe86591cf5672d. Twelve recovered registrations plus one proven replacement out of 28 open historical names. Existing 74-name disposition ledger: 53 REGISTERED_RECOVERED, 6 SUPERSEDED_BY_EXISTING_NAME, 15 CAPABILITY_REVIEW_OPEN. No tool-count target or live registration claim.
+
+### Still open: 15 historical names
+
+- admin_get_free_product_reward
+- admin_resolve_free_product_reward_scope
+- admin_set_free_product_reward
+- publish_product_with_confirmation
+- store_get_article_skills
+- store_get_product_media_slot_receipt
+- store_get_product_media_slots
+- store_get_wishlist_alert_health
+- store_list_email_campaigns
+- store_list_workflow_runs
+- store_manage_email_campaign
+- store_manage_workflow
+- store_preview_social_share
+- store_product_media_slot
+- validate_workflow
+
+These require genuine domain authority/UI/contract comparison, not aliases or stubs. Remaining unique in-scope branch/PR/saved-patch reconciliation and canonical obligation coverage are incomplete; not all remaining implementation is blocked on owner access.
+
+### Source test evidence and migration status
+
+- 168 focused inventory/location/free-claim tests across seven suites; order notes 16 across four suites; combined disposable PGlite fixtures passed. After media and P2 changes, 213 focused tests across 14 suites plus five media service tests passed. Combined exact df78f1f52 explicit 74 suites, 858/858, exit 0 (bus R53-pr209-df78f1f52-focused.log). That run did not catch invalid inventory TSX: no full build or typecheck claim. An initial suite-list parser selected zero paths, so the mistakenly unfiltered invocation was stopped (only its verified own Node process); corrected list verified 74 unique explicit paths. Follow-up fixes checked with direct TSX parsing, eight media authority tests and independent narrow review (bus R53-media-retry-review-fix.log and R53-review-4b867de11.log).
+- Final code SHA 4b867de11a515c8f94e8d6c129bc6504db7d76ad: explicit 74-suite focused rerun completed 861/861 tests, 74/74 suites, exit 0 (bus R53-pr209-4b867de11-focused.log). Full build/typecheck/lint/protected checks and native rehearsal are separate open gates. Subsequent checkpoint commit is ledger-only.
+- Pending SQL candidates, not production approvals: 20261124182000_omnicommerce_inventory_adjustment_v1.sql; 20261124223800_omnicommerce_free_claim_report.sql; 20261127100000_omnicommerce_stock_location_directory.sql (includes read-only receipt recovery); 20261127100100_omnicommerce_order_note_authority.sql. Candidate versions checked for conflicts with known history/archive evidence; dependency order and recovery still need native rehearsal. No pending migration applied.
+- Preserve previous membership V2 and finance gaps and R34/R45 migration, preimage, ACL, history, recovery rehearsal gates. Never replay installed migration versions 20261124223000, 20261124223100, 20261124223750, 20261124224600 (exact recorded hashes above).
+- Lovable Git sync imports code; project-specific automatic SQL behavior and transactional migration-history/recovery capability of direct connector not demonstrated. Do not merge until the approved exact pending SQL order, isolation, history and recovery are demonstrated and automatic SQL execution is controlled/proven. Raw SQL success is not migration-history proof. No production trial DDL or payment charges.
+
+### Exact owner/runner prerequisites and release hold
+
+Staff Health lease 5c51d859-314d-4f8f-b6ea-9320056e9c18 remains RUNNING in coordinator; terminal receipt was FAILED (commanded child runs exit 0 but foreign Node prevented acceptance). Two current coordinator census attempts refused handover: unrelated Chrome/Node or reused process identities and physical/virtual reserve below required 14/16 GiB. Owner's release authorization does not satisfy these safety conditions. No foreign job killed, no lease edited; Agent05/root must complete formal safe terminal archival/transfer after identifying processes and meeting reserves, or provide a qualified independently authorized runner. No full build/tsc/lint/protected-check pass established. Exact isolated PostgreSQL with required schema, disposable payment fixtures and HitPay sandbox merchant/signed webhook access via approved injection remain needed; existing production/draft project is not the isolated environment. Reconnect/refresh requires verified issuer-signed canonical MCP audience/resource or independently attested exclusive client IDs provisioned via ILWIR_MCP_EXCLUSIVE_CLIENT_IDS and positive/foreign-resource/refresh checks. Do not expose credentials or guess clients.
+
+Existing project 30f83fcd-12f5-4c50-9ee3-df47d5332543 was read-only verified ready and published, latest imported commit still 6b9d4e53d747dba744f0d5a94372b4ee487c28ea (main). No new merge, migration apply, deployment or publish, and no new served revision or live MCP count. No Lovable AI/new project or Dot handoff. Release remains NO-GO until implementation, full exact-final-SHA checks, independent release review, authorized native rehearsal, migration order and publication verification pass.
