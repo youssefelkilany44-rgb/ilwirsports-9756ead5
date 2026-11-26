@@ -136,3 +136,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 
 ### R57 unique successor/native rehearsal continuation (acceptance remains open)
 - [ ] T079: Independently review R57 editorial successor delta and reconcile remaining PR/branch authority differences and all open canonical requirement evidence; targeted native reward, Article Brain, marketing and integrated events harnesses passed, but complete target-compatible migration order/recovery, full offline release gates, sandbox HitPay/MCP reconnect and project-specific Git sync still required. Preserve R56 11/11 recovery and Competition-only deferral. See r57-release-continuation.md.
+
+- [ ] T080: R58 three R57 review corrections implemented, native service_role fixture passed and editorial 21/21 passed; #198 share_article scoped successor recovered with 102/102 tests and 242/79 SDK manifest. Complete narrow independent re-review, exact-final full gates and broader remaining acceptance under T072-T079. See r58-release-continuation.md. No migration application or release claim.
