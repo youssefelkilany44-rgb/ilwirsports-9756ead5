@@ -53,8 +53,10 @@ export async function assertStaffRole(
 ): Promise<StaffRole> {
   for (const role of allowed) {
     const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
-    if (error) throw new Error("Role check failed.");
-    if (data) return role;
+    // has_role is a scalar boolean RPC. Unexpected payloads are check failures,
+    // never grants or genuine denials.
+    if (error || (data !== true && data !== false)) throw new Error("Role check failed.");
+    if (data === true) return role;
   }
   throw new Error("Forbidden");
 }
