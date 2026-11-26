@@ -98,21 +98,31 @@ describe("R57: unique R210 and R235 editorial successor behavior", () => {
       expect.arrayContaining(["unsupported_precise_factual_claim", "unsafe_article_markup"]),
     );
   });
-  it("does not split a surrogate pair at a hard length boundary", () => {
+  it("rejects an oversized unbroken token instead of splitting a word or surrogate pair", () => {
     const guide = normalizeEditorialSeoMetadata(
       { title: "x".repeat(100) },
       { ...draft, seo_title: "x".repeat(64) + "\uD83D\uDE00" + "suffix" },
     ).guide;
-    expect(guide.seo_title).toBe("x".repeat(64));
+    expect(guide.seo_title).toBe("");
+    expect(editorialGuideGate(topic, guide)).toContain("invalid_seo_metadata");
+  });
+  it("keeps a complete short prefix rather than slicing an oversized following token", () => {
+    const guide = normalizeEditorialSeoMetadata(topic, {
+      ...draft,
+      excerpt: "Practical guide " + "x".repeat(300),
+      meta_description: "Useful tips " + "x".repeat(180),
+    }).guide;
+    expect(guide.excerpt).toBe("Practical guide");
+    expect(guide.meta_description).toBe("Useful tips");
   });
   it("preserves one paid call, draft ownership and CAS, and links actual canonical routes", () => {
     const engine = readFileSync("src/lib/article-editorial-autopilot.server.ts", "utf8");
-    expect(engine.indexOf("parseEditorialGatewayCompletion(payload)")).toBeLessThan(
-      engine.indexOf("normalizeEditorialSeoMetadata(candidate, generated)"),
-    );
-    expect(engine.indexOf("normalizeEditorialSeoMetadata(candidate, generated)")).toBeLessThan(
-      engine.indexOf("editorialGuideGate(candidate, generated)"),
-    );
+    const parserIndex = engine.indexOf("parseEditorialGatewayCompletion(payload)");
+    const normalizerIndex = engine.indexOf("normalizeEditorialSeoMetadata(candidate, generated)");
+    const gateIndex = engine.indexOf("editorialGuideGate(candidate, generated)");
+    expect(parserIndex).toBeGreaterThanOrEqual(0);
+    expect(normalizerIndex).toBeGreaterThan(parserIndex);
+    expect(gateIndex).toBeGreaterThan(normalizerIndex);
     expect(engine.match(/await providerFetch\(/g)).toHaveLength(1);
     expect(engine).toContain('auto: true, article_agent: "hub"');
     expect(engine).toContain('.eq("status", "draft").eq("updated_at", saved.updated_at)');

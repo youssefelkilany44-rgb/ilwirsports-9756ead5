@@ -108,7 +108,10 @@ function fitSeoField(value: string, max: number): string {
   const oneLine = value.replace(/\s+/g, " ").trim();
   if (oneLine.length <= max) return oneLine;
   const wordEnd = oneLine.slice(0, max + 1).lastIndexOf(" ");
-  const cut = wordEnd >= Math.floor(max * 0.55) ? oneLine.slice(0, wordEnd) : oneLine.slice(0, max);
+  // Do not split a token to satisfy a character limit. An empty result is
+  // deliberately rejected by the existing metadata quality gate.
+  if (wordEnd < 0) return "";
+  const cut = oneLine.slice(0, wordEnd);
   return cut
     .replace(/[\s,;:\u2013-]+$/g, "")
     .replace(/[\uD800-\uDBFF]$/g, "")
