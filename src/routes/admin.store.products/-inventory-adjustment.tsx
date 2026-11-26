@@ -83,7 +83,7 @@ export function InventoryAdjustmentControl({variantId,stock,onChanged}:{variantI
         </div>
       </div>:<button type="button" className={control} disabled={busy} onClick={()=>void run(false)}>Preview adjustment</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void showHistory()}>Manual adjustment history</button>
-      {busy&&<p role="status">Checking inventory...<//p>}
+      {busy&&<p role="status">Checking inventory...</p>}
       {uncertain&&<p role="alert">Do not submit another adjustment until the original outcome is reconciled. Keep the original confirmation for an identical retry.</p>}
       {error&&<p role="alert" className="break-words text-red-300">{error}</p>}
       {receipt&&<p role="status" className="break-all">{receipt}</p>}

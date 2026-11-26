@@ -127,7 +127,9 @@ export async function finalizeMediaUpload(actor:string,id:string){
   const importHash=/^Import [a-f0-9]{64} ([a-f0-9]{64})\.(?:jpg|png|webp)$/.exec(j.name)?.[1];
   if((derivativeHash&&sha!==derivativeHash)||(importHash&&sha!==importHash))throw new Error("Generated file does not match its requested checksum.");
   const path=mediaPath(sha,mime);
-  await published.upload(path,bytes,{contentType:mime,upsert:false,cacheControl:"31536000"});
+  // An earlier attempt may have published these exact immutable bytes before its receipt committed.
+  // A duplicate or ambiguous storage response cannot establish failure or success: verify the object below.
+  try { await published.upload(path,bytes,{contentType:mime,upsert:false,cacheControl:"31536000"}); } catch { /* read-back decides whether the exact immutable object is available */ }
   const {data:storedInfo,error:storedInfoError}=await published.info(path);
   if(storedInfoError||!storedInfo||storedInfo.size!==j.bytes)throw new Error("Public asset size verification failed.");
   await verifyPublicBytes({path,mime,bytes:j.bytes,sha256:sha});
