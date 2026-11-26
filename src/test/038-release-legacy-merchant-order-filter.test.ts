@@ -75,16 +75,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
               if (db.missingDetail) data = data.slice(1);
             }
             if (projection || details) {
-              expect(call.columns).toContain("free_claims!free_claims_order_id_fkey(id)");
+              expect(call.columns).toContain("free_claims!free_claims_order_id_fkey(id,order_id,variant_id)");
               expect(call.columns).not.toContain("email_hash");
             }
             if (projection) data = data.map(({id,created_at,status,payment_mode,total_cents,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,order_items,order_entitlements,free_claims}) => ({
               id,created_at,status,payment_mode,total_cents,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,
-              order_items: order_items.map(({id,variant_id}: any) => ({id,variant_id})),
+              order_items: order_items.map(({id,order_id,variant_id,quantity,unit_price_cents}: any) => ({id,order_id,variant_id,quantity,unit_price_cents})),
               order_entitlements: order_entitlements.map(({id,kind}: any) => ({id,kind})),
-              free_claims: free_claims.map(({id}: any) => ({id})),
+              free_claims: free_claims.map(({id,order_id,variant_id}: any) => ({id,order_id,variant_id})),
             }));
-            else if (details) data = data.map(({free_claims, ...row}) => ({...row, free_claims: db.changedClaim ? [] : free_claims.map(({id}:any)=>({id}))}));
+            else if (details) data = data.map(({free_claims, ...row}) => ({...row, free_claims: db.changedClaim ? [] : free_claims.map(({id,order_id,variant_id}:any)=>({id,order_id,variant_id}))}));
             const count = (call.options as any).count === "exact" && !db.failCount ? matched.length : null;
             return { data: (call.options as any).head ? null : structuredClone(data), count, error: null };
           }).then(resolve,reject);
@@ -99,13 +99,13 @@ const ts = "2026-11-24T16:00:00.000Z"; // Malaysia Nov 25 midnight.
 const product = (id: string, kind = "physical", overrides: Record<string, unknown> = {}) => ({
   id, created_at: ts, status: "paid", payment_mode: "live", total_cents: 1000, currency: "MYR",
   user_id: null, shipping_name: "Fixture customer", guest_email: null, shipping_phone: null, shipping_city: null,
-  order_items: [{ id: id + "-line", variant_id: kind }],
+  order_items: [{ id: id + "-line", order_id:id, variant_id: kind, quantity:1, unit_price_cents:overrides.total_cents ?? 1000 }],
   commerce_quote: { lines: [{ variant_id: kind, product_kind: kind }] },
   order_entitlements: [], free_claims: [], ...overrides,
 });
 const fixture = () => [
   product("a-paid"),
-  product("b-verified-free", "digital_download", {payment_mode:"free", total_cents:0, free_claims:[{id:"claim-1"}]}),
+  product("b-verified-free", "digital_download", {payment_mode:"free", total_cents:0, free_claims:[{id:"claim-1",order_id:"b-verified-free",variant_id:"digital_download"}]}),
   product("c-free-stamp", "digital_download", {payment_mode:"free", total_cents:0}),
   product("d-sandbox", "physical", {payment_mode:"sandbox",status:"pending_review"}),
   product("e-unknown", "physical", {payment_mode:null,status:"refund_requested"}),
@@ -160,11 +160,28 @@ describe("Narrow release merchant order entry points", () => {
     db.rows.push(product("conflict", "digital_download", {payment_mode:"live", total_cents:0, free_claims:[{id:"claim-conflict"}]}));
     db.rows.push(product("missing-line", "digital_download", {payment_mode:"free",total_cents:0,free_claims:[{id:"claim-missing-line"}],order_items:[]}));
     db.rows.push(product("malformed-claim", "digital_download", {payment_mode:"free",total_cents:0,free_claims:[{id:""}]}));
+    const corruptions = [
+      {id:"variant-conflict",claim:{variant_id:"physical"}},
+      {id:"foreign-claim",claim:{order_id:"another-order"}},
+      {id:"foreign-line",line:{order_id:"another-order"}},
+      {id:"positive-line",line:{unit_price_cents:1}},
+      {id:"multiple-units",line:{quantity:2}},
+      {id:"missing-variant",claim:{variant_id:undefined}},
+      {id:"extra-line",extra:true},
+    ];
+    for(const c of corruptions){
+      const row=product(c.id,"digital_download",{payment_mode:"free",total_cents:0,free_claims:[{id:"claim-"+c.id,order_id:c.id,variant_id:"digital_download",...c.claim}]});
+      row.order_items[0]={...row.order_items[0],...c.line};
+      if(c.extra)row.order_items.push({...row.order_items[0],id:c.id+"-extra"});
+      db.rows.push(row);
+    }
     const r=await list({category:"free_claim",limit:1});
     expect(ids(r)).toEqual(["b-verified-free"]);expect(r.total).toBe(1);expect(r.status_counts.paid).toBe(1);
     expect(r.rows[0].order_family).toBe("free_claim");expect(r.rows[0]).not.toHaveProperty("free_claims");
     expect(JSON.stringify(r)).not.toContain("claim-1");
-    expect(sort(ids(await list({category:"review"})))).toEqual(sort(["c-free-stamp","h-unclassified","j-zero-live","conflict","missing-line","malformed-claim"]));
+    expect(sort(ids(await list({category:"review"})))).toEqual(sort(["c-free-stamp","h-unclassified","j-zero-live","conflict","missing-line","malformed-claim",...corruptions.map(c=>c.id)]));
+    const legacy=await list({category:"store_product"});
+    expect(corruptions.every(c=>ids(legacy).includes(c.id))).toBe(true);
     db.changedClaim=true;await expect(list({category:"free_claim"})).rejects.toThrow(/source evidence changed/);
   });
   it("filters payment, refund and physical parcel review; no mixed, digital or unverified parcel candidates", async () => {
