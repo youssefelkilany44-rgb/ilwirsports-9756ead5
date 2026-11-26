@@ -213,6 +213,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
@@ -234,6 +235,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
 import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
@@ -1486,6 +1488,11 @@ const ClubsNewRoute = ClubsNewRouteImport.update({
   path: '/clubs/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/collections/$slug',
+  path: '/collections/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
   id: '/country/$code',
   path: '/country/$code',
@@ -1590,6 +1597,11 @@ const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
   id: '/phone',
   path: '/phone',
   getParentRoute: () => OnboardingRoute,
+} as any)
+const PagesSlugRoute = PagesSlugRouteImport.update({
+  id: '/pages/$slug',
+  path: '/pages/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
@@ -2891,6 +2903,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -2911,6 +2924,7 @@ export interface FileRoutesByFullPath {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3318,6 +3332,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3338,6 +3353,7 @@ export interface FileRoutesByTo {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3749,6 +3765,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3769,6 +3786,7 @@ export interface FileRoutesById {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -4182,6 +4200,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4202,6 +4221,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4609,6 +4629,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4629,6 +4650,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -5039,6 +5061,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -5059,6 +5082,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -5376,6 +5400,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
@@ -5390,6 +5415,7 @@ export interface RootRouteChildren {
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
   OgSportCityRoute: typeof OgSportCityRoute
+  PagesSlugRoute: typeof PagesSlugRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -6935,6 +6961,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/country/$code': {
       id: '/country/$code'
       path: '/country/$code'
@@ -7081,6 +7114,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding/phone'
       preLoaderRoute: typeof OnboardingPhoneRouteImport
       parentRoute: typeof OnboardingRoute
+    }
+    '/pages/$slug': {
+      id: '/pages/$slug'
+      path: '/pages/$slug'
+      fullPath: '/pages/$slug'
+      preLoaderRoute: typeof PagesSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/qa/ai-plan': {
       id: '/qa/ai-plan'
@@ -9317,6 +9357,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  CollectionsSlugRoute: CollectionsSlugRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
@@ -9331,6 +9372,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
   OgSportCityRoute: OgSportCityRoute,
+  PagesSlugRoute: PagesSlugRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,

@@ -16,6 +16,14 @@ import getDeprecationsTool from "./tools/get-deprecations";
 import getToolExamplesTool from "./tools/get-tool-examples";
 import storeGetBrainInsightsTool from "./tools/store-get-brain-insights";
 import validateStoreSchemaTool from "./tools/validate-store-schema";
+import storeListPagesTool from "./tools/store-list-pages";
+import storeGetPageTool from "./tools/store-get-page";
+import storeGetVisualPageReceiptTool from "./tools/store-get-visual-page-receipt";
+import storeVisualPageMutateTool from "./tools/store-visual-page-mutate";
+import storeListSectionTypesTool from "./tools/store-list-section-types";
+import validateThemeTool from "./tools/validate-theme";
+import validateComponentSchemaTool from "./tools/validate-component-schema";
+import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
 import echoTool from "./tools/echo";
 import storeListIntegrationsTool from "./tools/store-list-integrations";
 import storeGetIntegrationStatusTool from "./tools/store-get-integration-status";
@@ -269,6 +277,14 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeListPagesTool,
+    storeGetPageTool,
+    storeGetVisualPageReceiptTool,
+    storeVisualPageMutateTool,
+    storeListSectionTypesTool,
+    validateThemeTool,
+    validateComponentSchemaTool,
+    validateThemeCodeblocksTool,
     storeGetBrainInsightsTool,
     validateStoreSchemaTool,
     omniDiscoverCapabilitiesTool,

@@ -20,6 +20,2214 @@
     },
     "tools": [
       {
+        "name": "store_list_pages",
+        "title": "List visual pages",
+        "description": "Admin-only paginated listing of visual pages, templates and their revision/publication pointers. Does not include unpublished content.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9-]*$",
+              "default": ""
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "pages": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "landing",
+                          "campaign",
+                          "faq",
+                          "policy",
+                          "template"
+                        ]
+                      },
+                      "version": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "draft_revision": {
+                        "$ref": "#/properties/pages/properties/items/items/properties/version"
+                      },
+                      "published_revision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/pages/properties/items/items/properties/version"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "scheduled_revision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/pages/properties/items/items/properties/version"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "publish_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updated_at": {
+                        "$ref": "#/properties/pages/properties/items/items/properties/publish_at/anyOf/0"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "slug",
+                      "kind",
+                      "version",
+                      "draft_revision",
+                      "published_revision",
+                      "scheduled_revision",
+                      "publish_at",
+                      "archived",
+                      "updated_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "nextOffset": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "const": "current_page_metadata_not_atomic_snapshot"
+                }
+              },
+              "required": [
+                "items",
+                "nextOffset",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "pages"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_page",
+        "title": "Read visual page draft and revision history",
+        "description": "Admin-only exact working-copy document, typed section/block IDs, version, release pointers and latest 100 revision records. Use before editing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "landing",
+                        "campaign",
+                        "faq",
+                        "policy",
+                        "template"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "draft_revision": {
+                      "$ref": "#/properties/page/properties/page/properties/version"
+                    },
+                    "published_revision": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/page/properties/page/properties/version"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "scheduled_revision": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/page/properties/page/properties/version"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "publish_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "archived": {
+                      "type": "boolean"
+                    },
+                    "updated_at": {
+                      "$ref": "#/properties/page/properties/page/properties/publish_at/anyOf/0"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "kind",
+                    "version",
+                    "draft_revision",
+                    "published_revision",
+                    "scheduled_revision",
+                    "publish_at",
+                    "archived",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "document": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "default": ""
+                    },
+                    "ogImage": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "default": ""
+                    },
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "brand",
+                            "sans",
+                            "serif"
+                          ],
+                          "default": "brand"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "dark",
+                            "light"
+                          ],
+                          "default": "dark"
+                        },
+                        "spacing": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "normal",
+                            "roomy"
+                          ],
+                          "default": "normal"
+                        },
+                        "button": {
+                          "type": "string",
+                          "enum": [
+                            "rounded",
+                            "pill"
+                          ],
+                          "default": "rounded"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "default": {}
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "hero_image",
+                              "hero_video",
+                              "slideshow",
+                              "featured_product",
+                              "product_grid",
+                              "collection_grid",
+                              "collection_carousel",
+                              "rich_text",
+                              "image_with_text",
+                              "video_with_text",
+                              "comparison",
+                              "benefits",
+                              "faq",
+                              "testimonials",
+                              "countdown",
+                              "offer_banner",
+                              "size_guide",
+                              "related_products",
+                              "articles",
+                              "trusted_info",
+                              "navigation",
+                              "announcement",
+                              "group",
+                              "heading",
+                              "text",
+                              "image",
+                              "video",
+                              "button",
+                              "faq_item",
+                              "testimonial",
+                              "feature",
+                              "table_row"
+                            ]
+                          },
+                          "visible": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "mobile",
+                              "desktop",
+                              "hidden"
+                            ],
+                            "default": "all"
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "heading": {
+                                "type": "string",
+                                "maxLength": 160,
+                                "default": ""
+                              },
+                              "text": {
+                                "type": "string",
+                                "maxLength": 2400,
+                                "default": ""
+                              },
+                              "image": {
+                                "$ref": "#/properties/page/properties/document/properties/ogImage"
+                              },
+                              "mobileImage": {
+                                "$ref": "#/properties/page/properties/document/properties/ogImage"
+                              },
+                              "video": {
+                                "$ref": "#/properties/page/properties/document/properties/ogImage"
+                              },
+                              "poster": {
+                                "$ref": "#/properties/page/properties/document/properties/ogImage"
+                              },
+                              "alt": {
+                                "type": "string",
+                                "maxLength": 240,
+                                "default": ""
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "default": ""
+                              },
+                              "href": {
+                                "type": "string",
+                                "maxLength": 400,
+                                "default": ""
+                              },
+                              "endsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": ""
+                                  }
+                                ],
+                                "default": ""
+                              },
+                              "align": {
+                                "type": "string",
+                                "enum": [
+                                  "left",
+                                  "center",
+                                  "right"
+                                ],
+                                "default": "left"
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "default",
+                                  "muted",
+                                  "accent"
+                                ],
+                                "default": "default"
+                              },
+                              "spacing": {
+                                "type": "string",
+                                "enum": [
+                                  "compact",
+                                  "normal",
+                                  "roomy"
+                                ],
+                                "default": "normal"
+                              },
+                              "maxItems": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "default": 4
+                              },
+                              "productSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/page/properties/page/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "articleSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/page/properties/page/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "collectionSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/page/properties/page/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "cells": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 160
+                                },
+                                "maxItems": 6,
+                                "default": []
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "parentId",
+                          "kind",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100,
+                      "default": []
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "revision": {
+                        "$ref": "#/properties/page/properties/page/properties/version"
+                      },
+                      "created_at": {
+                        "$ref": "#/properties/page/properties/page/properties/publish_at/anyOf/0"
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "created_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100
+                },
+                "history_complete": {
+                  "type": "boolean"
+                },
+                "basis": {
+                  "type": "string",
+                  "const": "version_rechecked_not_atomic_snapshot"
+                }
+              },
+              "required": [
+                "page",
+                "document",
+                "history",
+                "history_complete",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "page"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_visual_page_receipt",
+        "title": "Recover visual page mutation receipt",
+        "description": "Admin-only receipt lookup by the requestId previously used by this actor. If confirm timed out, check this before retrying.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "receipt": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "create",
+                        "save",
+                        "restore",
+                        "publish",
+                        "schedule",
+                        "unpublish",
+                        "rollback",
+                        "archive",
+                        "unarchive"
+                      ]
+                    },
+                    "page": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/receipt/anyOf/0/properties/request_id"
+                        },
+                        "slug": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "landing",
+                            "campaign",
+                            "faq",
+                            "policy",
+                            "template"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "draft_revision": {
+                          "$ref": "#/properties/receipt/anyOf/0/properties/page/properties/version"
+                        },
+                        "published_revision": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/receipt/anyOf/0/properties/page/properties/version"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "scheduled_revision": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/receipt/anyOf/0/properties/page/properties/version"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "publish_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        },
+                        "updated_at": {
+                          "$ref": "#/properties/receipt/anyOf/0/properties/page/properties/publish_at/anyOf/0"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "kind",
+                        "version",
+                        "draft_revision",
+                        "published_revision",
+                        "scheduled_revision",
+                        "publish_at",
+                        "archived",
+                        "updated_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "action",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "receipt"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_visual_page_mutate",
+        "title": "Preview or confirm visual page change",
+        "description": "Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. Public pages use /pages/{slug}; templates and QA drafts never publish.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expected": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483646
+                },
+                "requestId": {
+                  "$ref": "#/properties/request/properties/id"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "save",
+                    "restore",
+                    "publish",
+                    "schedule",
+                    "unpublish",
+                    "rollback",
+                    "archive",
+                    "unarchive"
+                  ]
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "landing",
+                    "campaign",
+                    "faq",
+                    "policy",
+                    "template"
+                  ]
+                },
+                "document": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "default": ""
+                    },
+                    "ogImage": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "default": ""
+                    },
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "brand",
+                            "sans",
+                            "serif"
+                          ],
+                          "default": "brand"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "dark",
+                            "light"
+                          ],
+                          "default": "dark"
+                        },
+                        "spacing": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "normal",
+                            "roomy"
+                          ],
+                          "default": "normal"
+                        },
+                        "button": {
+                          "type": "string",
+                          "enum": [
+                            "rounded",
+                            "pill"
+                          ],
+                          "default": "rounded"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "default": {}
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "hero_image",
+                              "hero_video",
+                              "slideshow",
+                              "featured_product",
+                              "product_grid",
+                              "collection_grid",
+                              "collection_carousel",
+                              "rich_text",
+                              "image_with_text",
+                              "video_with_text",
+                              "comparison",
+                              "benefits",
+                              "faq",
+                              "testimonials",
+                              "countdown",
+                              "offer_banner",
+                              "size_guide",
+                              "related_products",
+                              "articles",
+                              "trusted_info",
+                              "navigation",
+                              "announcement",
+                              "group",
+                              "heading",
+                              "text",
+                              "image",
+                              "video",
+                              "button",
+                              "faq_item",
+                              "testimonial",
+                              "feature",
+                              "table_row"
+                            ]
+                          },
+                          "visible": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "mobile",
+                              "desktop",
+                              "hidden"
+                            ],
+                            "default": "all"
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "heading": {
+                                "type": "string",
+                                "maxLength": 160,
+                                "default": ""
+                              },
+                              "text": {
+                                "type": "string",
+                                "maxLength": 2400,
+                                "default": ""
+                              },
+                              "image": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "mobileImage": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "video": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "poster": {
+                                "$ref": "#/properties/request/properties/document/properties/ogImage"
+                              },
+                              "alt": {
+                                "type": "string",
+                                "maxLength": 240,
+                                "default": ""
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "default": ""
+                              },
+                              "href": {
+                                "type": "string",
+                                "maxLength": 400,
+                                "default": ""
+                              },
+                              "endsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": ""
+                                  }
+                                ],
+                                "default": ""
+                              },
+                              "align": {
+                                "type": "string",
+                                "enum": [
+                                  "left",
+                                  "center",
+                                  "right"
+                                ],
+                                "default": "left"
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "default",
+                                  "muted",
+                                  "accent"
+                                ],
+                                "default": "default"
+                              },
+                              "spacing": {
+                                "type": "string",
+                                "enum": [
+                                  "compact",
+                                  "normal",
+                                  "roomy"
+                                ],
+                                "default": "normal"
+                              },
+                              "maxItems": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "default": 4
+                              },
+                              "productSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/request/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "articleSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/request/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "collectionSlugs": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/properties/request/properties/slug"
+                                },
+                                "maxItems": 12,
+                                "default": []
+                              },
+                              "cells": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 160
+                                },
+                                "maxItems": 6,
+                                "default": []
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "parentId",
+                          "kind",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100,
+                      "default": []
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
+                "targetRevision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "publishAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "expected",
+                "requestId",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            "token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "preview": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "expected": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646
+                    },
+                    "requestId": {
+                      "$ref": "#/properties/preview/properties/request/properties/id"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "create",
+                        "save",
+                        "restore",
+                        "publish",
+                        "schedule",
+                        "unpublish",
+                        "rollback",
+                        "archive",
+                        "unarchive"
+                      ]
+                    },
+                    "slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "landing",
+                        "campaign",
+                        "faq",
+                        "policy",
+                        "template"
+                      ]
+                    },
+                    "document": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "default": ""
+                        },
+                        "ogImage": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "default": ""
+                        },
+                        "settings": {
+                          "type": "object",
+                          "properties": {
+                            "font": {
+                              "type": "string",
+                              "enum": [
+                                "brand",
+                                "sans",
+                                "serif"
+                              ],
+                              "default": "brand"
+                            },
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "dark",
+                                "light"
+                              ],
+                              "default": "dark"
+                            },
+                            "spacing": {
+                              "type": "string",
+                              "enum": [
+                                "compact",
+                                "normal",
+                                "roomy"
+                              ],
+                              "default": "normal"
+                            },
+                            "button": {
+                              "type": "string",
+                              "enum": [
+                                "rounded",
+                                "pill"
+                              ],
+                              "default": "rounded"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "default": {}
+                        },
+                        "nodes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "hero_image",
+                                  "hero_video",
+                                  "slideshow",
+                                  "featured_product",
+                                  "product_grid",
+                                  "collection_grid",
+                                  "collection_carousel",
+                                  "rich_text",
+                                  "image_with_text",
+                                  "video_with_text",
+                                  "comparison",
+                                  "benefits",
+                                  "faq",
+                                  "testimonials",
+                                  "countdown",
+                                  "offer_banner",
+                                  "size_guide",
+                                  "related_products",
+                                  "articles",
+                                  "trusted_info",
+                                  "navigation",
+                                  "announcement",
+                                  "group",
+                                  "heading",
+                                  "text",
+                                  "image",
+                                  "video",
+                                  "button",
+                                  "faq_item",
+                                  "testimonial",
+                                  "feature",
+                                  "table_row"
+                                ]
+                              },
+                              "visible": {
+                                "type": "string",
+                                "enum": [
+                                  "all",
+                                  "mobile",
+                                  "desktop",
+                                  "hidden"
+                                ],
+                                "default": "all"
+                              },
+                              "settings": {
+                                "type": "object",
+                                "properties": {
+                                  "heading": {
+                                    "type": "string",
+                                    "maxLength": 160,
+                                    "default": ""
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 2400,
+                                    "default": ""
+                                  },
+                                  "image": {
+                                    "$ref": "#/properties/preview/properties/request/properties/document/properties/ogImage"
+                                  },
+                                  "mobileImage": {
+                                    "$ref": "#/properties/preview/properties/request/properties/document/properties/ogImage"
+                                  },
+                                  "video": {
+                                    "$ref": "#/properties/preview/properties/request/properties/document/properties/ogImage"
+                                  },
+                                  "poster": {
+                                    "$ref": "#/properties/preview/properties/request/properties/document/properties/ogImage"
+                                  },
+                                  "alt": {
+                                    "type": "string",
+                                    "maxLength": 240,
+                                    "default": ""
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "maxLength": 80,
+                                    "default": ""
+                                  },
+                                  "href": {
+                                    "type": "string",
+                                    "maxLength": 400,
+                                    "default": ""
+                                  },
+                                  "endsAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": ""
+                                      }
+                                    ],
+                                    "default": ""
+                                  },
+                                  "align": {
+                                    "type": "string",
+                                    "enum": [
+                                      "left",
+                                      "center",
+                                      "right"
+                                    ],
+                                    "default": "left"
+                                  },
+                                  "tone": {
+                                    "type": "string",
+                                    "enum": [
+                                      "default",
+                                      "muted",
+                                      "accent"
+                                    ],
+                                    "default": "default"
+                                  },
+                                  "spacing": {
+                                    "type": "string",
+                                    "enum": [
+                                      "compact",
+                                      "normal",
+                                      "roomy"
+                                    ],
+                                    "default": "normal"
+                                  },
+                                  "maxItems": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 12,
+                                    "default": 4
+                                  },
+                                  "productSlugs": {
+                                    "type": "array",
+                                    "items": {
+                                      "$ref": "#/properties/preview/properties/request/properties/slug"
+                                    },
+                                    "maxItems": 12,
+                                    "default": []
+                                  },
+                                  "articleSlugs": {
+                                    "type": "array",
+                                    "items": {
+                                      "$ref": "#/properties/preview/properties/request/properties/slug"
+                                    },
+                                    "maxItems": 12,
+                                    "default": []
+                                  },
+                                  "collectionSlugs": {
+                                    "type": "array",
+                                    "items": {
+                                      "$ref": "#/properties/preview/properties/request/properties/slug"
+                                    },
+                                    "maxItems": 12,
+                                    "default": []
+                                  },
+                                  "cells": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 160
+                                    },
+                                    "maxItems": 6,
+                                    "default": []
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "parentId",
+                              "kind",
+                              "settings"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 100,
+                          "default": []
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "targetRevision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "publishAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "expected",
+                    "requestId",
+                    "action"
+                  ],
+                  "additionalProperties": false
+                },
+                "before": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/preview/properties/request/properties/id"
+                        },
+                        "slug": {
+                          "$ref": "#/properties/preview/properties/request/properties/slug"
+                        },
+                        "kind": {
+                          "$ref": "#/properties/preview/properties/request/properties/kind"
+                        },
+                        "version": {
+                          "$ref": "#/properties/preview/properties/request/properties/targetRevision"
+                        },
+                        "draft_revision": {
+                          "$ref": "#/properties/preview/properties/request/properties/targetRevision"
+                        },
+                        "published_revision": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/preview/properties/request/properties/targetRevision"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "scheduled_revision": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/preview/properties/request/properties/targetRevision"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "publish_at": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/preview/properties/request/properties/publishAt"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        },
+                        "updated_at": {
+                          "$ref": "#/properties/preview/properties/request/properties/publishAt"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "kind",
+                        "version",
+                        "draft_revision",
+                        "published_revision",
+                        "scheduled_revision",
+                        "publish_at",
+                        "archived",
+                        "updated_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "token": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "request",
+                "before",
+                "token"
+              ],
+              "additionalProperties": false
+            },
+            "receipt": {
+              "type": "object",
+              "properties": {
+                "request_id": {
+                  "$ref": "#/properties/preview/properties/request/properties/id"
+                },
+                "action": {
+                  "$ref": "#/properties/preview/properties/request/properties/action"
+                },
+                "page": {
+                  "$ref": "#/properties/preview/properties/before/anyOf/0"
+                }
+              },
+              "required": [
+                "request_id",
+                "action",
+                "page"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_list_section_types",
+        "title": "Visual page authoring schema",
+        "description": "Admin-only authoring settings and allowed section/block types; no arbitrary code. Use stable UUIDs and parentId for nested blocks.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "authoring_schema": {
+              "type": "object",
+              "properties": {
+                "sectionKinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "hero_image",
+                      "hero_video",
+                      "slideshow",
+                      "featured_product",
+                      "product_grid",
+                      "collection_grid",
+                      "collection_carousel",
+                      "rich_text",
+                      "image_with_text",
+                      "video_with_text",
+                      "comparison",
+                      "benefits",
+                      "faq",
+                      "testimonials",
+                      "countdown",
+                      "offer_banner",
+                      "size_guide",
+                      "related_products",
+                      "articles",
+                      "trusted_info",
+                      "navigation",
+                      "announcement"
+                    ]
+                  },
+                  "minItems": 22,
+                  "maxItems": 22
+                },
+                "blockKinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "group",
+                      "heading",
+                      "text",
+                      "image",
+                      "video",
+                      "button",
+                      "faq_item",
+                      "testimonial",
+                      "feature",
+                      "table_row"
+                    ]
+                  },
+                  "minItems": 10,
+                  "maxItems": 10
+                },
+                "defaultNode": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "parentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "hero_image",
+                        "hero_video",
+                        "slideshow",
+                        "featured_product",
+                        "product_grid",
+                        "collection_grid",
+                        "collection_carousel",
+                        "rich_text",
+                        "image_with_text",
+                        "video_with_text",
+                        "comparison",
+                        "benefits",
+                        "faq",
+                        "testimonials",
+                        "countdown",
+                        "offer_banner",
+                        "size_guide",
+                        "related_products",
+                        "articles",
+                        "trusted_info",
+                        "navigation",
+                        "announcement",
+                        "group",
+                        "heading",
+                        "text",
+                        "image",
+                        "video",
+                        "button",
+                        "faq_item",
+                        "testimonial",
+                        "feature",
+                        "table_row"
+                      ]
+                    },
+                    "visible": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "mobile",
+                        "desktop",
+                        "hidden"
+                      ],
+                      "default": "all"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "maxLength": 160,
+                          "default": ""
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 2400,
+                          "default": ""
+                        },
+                        "image": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "default": ""
+                        },
+                        "mobileImage": {
+                          "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/image"
+                        },
+                        "video": {
+                          "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/image"
+                        },
+                        "poster": {
+                          "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/image"
+                        },
+                        "alt": {
+                          "type": "string",
+                          "maxLength": 240,
+                          "default": ""
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "default": ""
+                        },
+                        "href": {
+                          "type": "string",
+                          "maxLength": 400,
+                          "default": ""
+                        },
+                        "endsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ],
+                          "default": ""
+                        },
+                        "align": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "center",
+                            "right"
+                          ],
+                          "default": "left"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "muted",
+                            "accent"
+                          ],
+                          "default": "default"
+                        },
+                        "spacing": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "normal",
+                            "roomy"
+                          ],
+                          "default": "normal"
+                        },
+                        "maxItems": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "default": 4
+                        },
+                        "productSlugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                          },
+                          "maxItems": 12,
+                          "default": []
+                        },
+                        "articleSlugs": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/productSlugs/items"
+                          },
+                          "maxItems": 12,
+                          "default": []
+                        },
+                        "collectionSlugs": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/productSlugs/items"
+                          },
+                          "maxItems": 12,
+                          "default": []
+                        },
+                        "cells": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "maxItems": 6,
+                          "default": []
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "parentId",
+                    "kind",
+                    "settings"
+                  ],
+                  "additionalProperties": false
+                },
+                "documentExample": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "default": ""
+                    },
+                    "ogImage": {
+                      "$ref": "#/properties/authoring_schema/properties/defaultNode/properties/settings/properties/image"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "brand",
+                            "sans",
+                            "serif"
+                          ],
+                          "default": "brand"
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "dark",
+                            "light"
+                          ],
+                          "default": "dark"
+                        },
+                        "spacing": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "normal",
+                            "roomy"
+                          ],
+                          "default": "normal"
+                        },
+                        "button": {
+                          "type": "string",
+                          "enum": [
+                            "rounded",
+                            "pill"
+                          ],
+                          "default": "rounded"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "default": {}
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/properties/authoring_schema/properties/defaultNode"
+                      },
+                      "maxItems": 100,
+                      "default": []
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
+                "limits": {
+                  "type": "object",
+                  "properties": {
+                    "sections": {
+                      "type": "number",
+                      "const": 25
+                    },
+                    "nodes": {
+                      "type": "number",
+                      "const": 100
+                    },
+                    "nestedDepth": {
+                      "type": "number",
+                      "const": 3
+                    }
+                  },
+                  "required": [
+                    "sections",
+                    "nodes",
+                    "nestedDepth"
+                  ],
+                  "additionalProperties": false
+                },
+                "ordering": {
+                  "type": "string",
+                  "const": "Sibling order is document array order."
+                }
+              },
+              "required": [
+                "sectionKinds",
+                "blockKinds",
+                "defaultNode",
+                "documentExample",
+                "limits",
+                "ordering"
+              ],
+              "additionalProperties": false,
+              "description": "Canonical visual authoring metadata, at most 256 KiB of UTF-8 JSON payload."
+            }
+          },
+          "required": [
+            "authoring_schema"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_theme",
+        "title": "Validate a typed visual-page document",
+        "description": "Admin read-only. Validate the actual visual document schema including node topology, depth, unique IDs, safe media and links, accessibility fields and optional canonical publication readiness. Does not execute a theme or publish a page.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payload_json": {
+              "type": "string",
+              "maxLength": 180000
+            },
+            "require_publishable": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_component_schema",
+        "title": "Validate typed visual nodes or homepage sections",
+        "description": "Admin read-only. Reuses the canonical visual node and homepage section contracts; does not write, fetch or publish content. Single-node validation does not establish full document integrity.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "visual_node",
+                "homepage_section"
+              ]
+            },
+            "payload_json": {
+              "type": "string",
+              "maxLength": 180000
+            }
+          },
+          "required": [
+            "kind",
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_theme_codeblocks",
+        "title": "Validate supported JSON theme settings, reject executable code",
+        "description": "Admin read-only. ILWIR authoring accepts typed JSON, not arbitrary JavaScript, HTML, CSS or Liquid. Validates a JSON node, homepage section or visual document against its canonical contract; explicitly rejects unsupported languages and never evaluates code.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "visual_node",
+                "homepage_section",
+                "visual_document"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "maxLength": 180000
+            }
+          },
+          "required": [
+            "language",
+            "kind",
+            "code"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_brain_insights",
         "title": "Store Brain: weekly operational insights and evidence-backed draft experiments",
         "description": "Admin only. Uses the same first-party reader as the Store Brain dashboard. Recorded live payment events are grouped by currency; no FX conversion, no claim of provider capture, net revenue or customer conversion. Gross order-line amounts and recorded free-mode units are distinct. Missing data fails closed. Experiments are drafts only and do not execute. Finance reconciliation uses the existing separate finance authority.",
