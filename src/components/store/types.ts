@@ -1,3 +1,4 @@
+import type { ProjectedMediaSlot } from "@/lib/store/product-media-slots";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
 export type StorefrontImage = { url: string; position: number; id?: string; alt?: string | null };
@@ -56,6 +57,7 @@ export type StorefrontProduct = {
   download_limit?: number | null;
   preorder?: boolean;
   created_at?: string | null;
+  media_slots?: ProjectedMediaSlot[];
   product_images: StorefrontImage[];
   /** 512x512 WebP square thumbnail (importer pipeline). Null => fall back to the first image. */
   thumb_url?: string | null;

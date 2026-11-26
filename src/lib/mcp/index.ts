@@ -1,3 +1,4 @@
+import {getProductMediaSlotsTool,productMediaSlotTool,getProductMediaSlotReceiptTool} from "./tools/product-media-slots";
 import storeShareDiagnosticsTool from "./tools/store-share-diagnostics";
 import storeMediaLibraryGetTool from "./tools/store-media-library-get";
 import storeMediaLibraryEditTool from "./tools/store-media-library-edit";
@@ -308,6 +309,9 @@ export default defineMcp({
     storeMediaLibraryJobsTool,
     storeMediaLibraryListTool,
     storeShareDiagnosticsTool,
+    getProductMediaSlotsTool,
+    productMediaSlotTool,
+    getProductMediaSlotReceiptTool,
     storeMediaLibraryGetTool,
     storeMediaLibraryEditTool,
     storeMediaUploadCreateTool,

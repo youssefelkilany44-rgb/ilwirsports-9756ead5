@@ -32,15 +32,23 @@ function readShareHead(html: string): Record<string, string[]> | null {
     const location = node.sourceCodeLocation;
     if (!location || location.startOffset < start || location.endOffset > end) continue;
     const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value.slice(0, 2048)]));
-    const key =
+    const keys =
       node.tagName === "link"
         ? attrs.rel?.toLowerCase() === "canonical"
-          ? "canonical"
-          : ""
-        : (attrs.property ?? attrs.name ?? "").toLowerCase();
-    const value = key === "canonical" ? attrs.href : attrs.content;
-    if (key && value !== undefined && /^(canonical|robots|og:[a-z_:]+|twitter:[a-z_:]+)$/.test(key))
-      (tags[key] ??= []).push(value);
+          ? ["canonical"]
+          : []
+        : [
+            ...new Set(
+              [attrs.property, attrs.name]
+                .filter((v): v is string => typeof v === "string")
+                .map((v) => v.toLowerCase()),
+            ),
+          ];
+    for (const key of keys) {
+      const value = node.tagName === "link" ? attrs.href : attrs.content;
+      if (value !== undefined && /^(canonical|robots|og:[a-z_:]+|twitter:[a-z_:]+)$/.test(key))
+        (tags[key] ??= []).push(value);
+    }
   }
   return tags;
 }

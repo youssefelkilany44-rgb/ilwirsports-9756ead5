@@ -11,7 +11,7 @@ export default defineTool({
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,
-    openWorldHint: false,
+    openWorldHint: true,
     idempotentHint: true,
   },
   handler: async (input, ctx) => {

@@ -1,3 +1,4 @@
+import { ProductMediaSlots } from "@/components/admin/ProductMediaSlots";
 import {manageBulkProductRailManagement} from "@/lib/store/product-rail-management.functions";
 import type {BulkProductRailResult, BulkProductRailInput} from "@/lib/store/product-rail-policy";
 import {ProductRailControls} from "./admin.store.products/-product-rail-controls";
@@ -954,7 +955,7 @@ function ProductsPage() {
                   </div>
                   {expanded === p.id && (
                     <div id={`product-details-${p.id}`}>
-                      {canEdit && <ProductRailControls productId={p.id}/>}<ProductDetails product={p} />
+                      {canEdit && <ProductRailControls productId={p.id}/>}{canEdit && <ProductMediaSlots productId={p.id} />}<ProductDetails product={p} />
                     </div>
                   )}
                 </div>

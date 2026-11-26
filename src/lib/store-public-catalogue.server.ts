@@ -188,8 +188,11 @@ export async function hydratePublicProductChildren<T extends AnyRow>(
     variantsByProduct.set(row.product_id, bucket);
   }
 
+  const { readPublicMediaSlots } = await import("./store/product-media-slots-reader.server");
+  const slots = await readPublicMediaSlots(client, ids);
   return products.map((product) => ({
     ...product,
+    media_slots: slots.get(product.id) ?? [],
     product_images: (imagesByProduct.get(product.id) ?? []).sort(
       (a, b) => (a.position ?? 0) - (b.position ?? 0),
     ),

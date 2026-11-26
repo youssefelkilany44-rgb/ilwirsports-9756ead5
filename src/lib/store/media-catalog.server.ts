@@ -2,7 +2,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {assertAdmin} from "@/lib/staff-guard.server";
 import {mediaListSchema,mediaJobSchema,mediaJobsListSchema} from "./media-library";
-import {mediaReferenceBackfillSchema,mediaReferenceIndexResultSchema,mediaReferenceBackfillResultSchema} from "./media-reference-index";
+import {mediaReferenceSources,mediaReferenceBackfillSchema,mediaReferenceIndexResultSchema,mediaReferenceBackfillResultSchema} from "./media-reference-index";
 import {canonicalMediaAsset,mediaCatalogJobRow,mediaAssetListResult,mediaJobListResult,mediaLineageRow,mediaLineageResult,mediaUsageResult} from "./media-catalog-contracts";
 import {z} from "zod";
 const db=supabaseAdmin as unknown as SupabaseClient;
@@ -73,7 +73,7 @@ export async function inspectMediaUsage(actor:string,rawId:string){
  const {data,error}=await db.rpc("inspect_store_media_reference_index",{p_actor:actor,p_asset:id});
  if(error!==null)failure();const r=mediaReferenceIndexResultSchema.parse(data);
  if(r.assetId!==id||r.usage.length!==Math.min(500,r.matchedCount)||new Set(r.usage.map(x=>JSON.stringify([x.source,x.record_id,x.record_revision,x.field]))).size!==r.usage.length)failure();
- return mediaUsageResult.parse({assetId:id,usage:r.usage.map(x=>({surface:x.source,recordId:x.record_id+(x.record_revision?":r"+x.record_revision:""),field:x.field})),matchedCount:r.matchedCount,incompleteSources:r.coverage.filter(c=>!c.backfilled||c.gapCount>0).map(c=>c.source),complete:false,physicalDeletionAllowed:false,note:"Bounded reference index; never authorizes physical deletion.",indexAvailable:true,coverage:r.coverage,canBackfill:true});
+ return mediaUsageResult.parse({assetId:id,usage:r.usage.map(x=>({surface:x.source,recordId:x.record_id+(x.record_revision?":r"+x.record_revision:""),field:x.field})),matchedCount:r.matchedCount,incompleteSources:mediaReferenceSources.filter(source=>!r.coverage.some(c=>c.source===source&&c.backfilled&&c.gapCount===0)),complete:false,physicalDeletionAllowed:false,note:"Bounded reference index; never authorizes physical deletion.",indexAvailable:true,coverage:r.coverage,canBackfill:true});
 }
 export async function backfillMediaReferenceSource(actor:string,input:unknown){
  await admin(actor);const d=mediaReferenceBackfillSchema.parse(input);

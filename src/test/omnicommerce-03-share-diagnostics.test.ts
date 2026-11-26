@@ -116,6 +116,7 @@ describe("verified share diagnostics", () => {
     for (const extra of [
       '<meta property="og:image" content="https://ilwirsports.app/store/other.png">',
       '<meta name="robots" content="noindex,follow">',
+      '<meta property="og:locale:alternate" name="robots" content="noindex">',
     ]) {
       const f = await mockFetch(html(extra));
       expect((await checkShare(input, true, undefined, f as typeof fetch)).links).toBeNull();
