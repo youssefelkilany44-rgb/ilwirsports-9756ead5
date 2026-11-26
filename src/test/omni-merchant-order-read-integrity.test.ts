@@ -134,7 +134,7 @@ async function read(input: RawRow = {}, expectedSnapshot?: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.staff.mockResolvedValue(undefined);
+  mocks.staff.mockResolvedValue(["admin"]);
 });
 
 describe("exact operational order chronology", () => {
@@ -235,6 +235,28 @@ describe("strict merchant order evidence and cursor dataset", () => {
     expect((await read({category:"flex_league"})).rows.map(row=>row.id)).toEqual([B]);
     database([membership,flex,unknown]);
     expect((await read({category:"all",paymentMode:"unknown"})).rows.map(row=>row.id)).toEqual([C]);
+  });
+  it("scopes store-manager all, counts, and fingerprints to store evidence and rejects unrelated facets before DB reads", async () => {
+    const product = order(A);
+    const membership = { ...order(B, {order_items: []}), order_entitlements: {id:uuid(501),kind:"membership",state:"fulfilled"} };
+    const mixed = { ...order(C), order_entitlements: {id:uuid(502),kind:"league_entry",state:"fulfilled"} };
+    mocks.staff.mockResolvedValue(["store_manager"]);
+    for (const category of ["membership", "competition", "flex_league", "team_league", "mixed", "unclassified"]) {
+      await expect(read({ category })).rejects.toMatchObject({ code: "forbidden" });
+    }
+    expect(mocks.from).not.toHaveBeenCalled();
+    // Only the scoped order is verified via the direct relation queries.
+    const db = database([product, membership, mixed]);
+    for (const table of ["order_items", "payments", "order_entitlements", "free_claims"]) {
+      const child = db.tables[table][0];
+      const data = (child.data as RawRow[]).filter(row => row.order_id === A);
+      db.tables[table][0] = fixture(data);
+    }
+    const page = await read({ category: "all" });
+    expect(page.rows.map(row => row.id)).toEqual([A]);
+    expect(page.total).toBe(1);
+    expect(page.status_counts.all).toBe(1);
+    expect(page.scanned_orders).toBe(1);
   });
   it("keeps a complete dataset fingerprint stable across offsets", async () => {
     database([order(A), order(B)]);

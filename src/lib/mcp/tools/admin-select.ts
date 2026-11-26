@@ -48,6 +48,7 @@ const WORSHIP_TABLE_TOKENS = [
   "weekly_momentum",
   "barakah_settings",
   "barakah_preferences",
+  "barakah_fund_ledger",
 ];
 
 /** JSON/JSONB columns are masked unless listed here after a privacy review. */

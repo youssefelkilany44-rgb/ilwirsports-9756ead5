@@ -24,6 +24,7 @@ import {
 } from "@/lib/store/merchant-order-page";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
 import type { OrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { merchantOrderReadScope, merchantOrderInScope } from "./merchant-order-read-scope";
 import type { Database } from "@/integrations/supabase/types";
 import {
   attachCustomerTier,
@@ -165,9 +166,11 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     inputSchema.parse(input ?? {}),
   )
   .handler(async ({ context, data }) => {
-    await assertStaff(context.userId, ["admin", "store_manager"]);
+    const roles = await assertStaff(context.userId, ["admin", "store_manager"]);
+    const scope = merchantOrderReadScope(roles, data.category);
 
     const scanNeeded =
+      scope === "store" ||
       data.category !== "all" ||
       data.paymentMode !== "all" ||
       data.action !== "all" ||
@@ -210,7 +213,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     );
 
     const projection = selectPersistedMerchantOrderPage(
-      scan.rows,
+      scan.rows.filter(row => merchantOrderInScope(row, scope)),
       {
         status: data.status,
         category: data.category,
@@ -241,9 +244,11 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     if (projection.ids.some((id) => !byId.has(id))) {
       throw new Error("Orders changed while filtering. Refresh for a consistent result.");
     }
-    const rows = await attachStaffDetail(
-      projection.ids.map((id) => byId.get(id)!) as unknown as MerchantHydratedRow[],
-    );
+    const details = projection.ids.map((id) => byId.get(id)!) as unknown as MerchantHydratedRow[];
+    if (details.some(row => !merchantOrderInScope(row, scope))) {
+      throw new Error("Order source scope changed while filtering. Refresh for a consistent result.");
+    }
+    const rows = await attachStaffDetail(details);
     if (isMerchantOrderFamilyCategory(data.category) && rows.some((row) => row.order_family !== data.category)) {
       throw new Error("Order source evidence changed while filtering. Refresh for a consistent result.");
     }

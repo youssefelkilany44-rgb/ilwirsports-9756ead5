@@ -268,6 +268,21 @@ describe("Narrow release merchant order entry points", () => {
     db.failScan=true;await expect(list({category:"store_product"})).rejects.toThrow(/Scan outage/);db.failScan=false;
     db.missingDetail=true;await expect(list({category:"store_product"})).rejects.toThrow(/Orders changed/);
   });
+  it("restricts the store-manager all tab and counts, and denies unrelated facets before order queries", async () => {
+    db.roles = ["store_manager"];
+    const r = await list({ category: "all", limit: 50 });
+    expect(ids(r)).not.toContain("f-comp");
+    expect(ids(r)).not.toContain("g-mixed");
+    expect(ids(r)).not.toContain("h-unclassified");
+    expect(r.total).toBe(db.rows.length - 3);
+    expect(r.status_counts.all).toBe(r.total);
+    for (const category of ["competition", "mixed", "unclassified"]) {
+      db.calls = [];
+      await expect(list({ category })).rejects.toThrow(/outside the authorized store scope/);
+      expect(db.calls.map(c => c.table)).toEqual(["user_roles"]);
+    }
+  });
+
   it("authorizes existing staff roles, denies unrelated role and role-read failures before order reads", async () => {
     for(const role of ["admin","super_admin","store_manager"]){db.roles=[role];expect((await list({limit:1})).rows).toHaveLength(1);}
     db.roles=["moderator"];db.calls=[];await expect(list()).rejects.toThrow(/Staff access required/);expect(db.calls.map(c=>c.table)).toEqual(["user_roles"]);

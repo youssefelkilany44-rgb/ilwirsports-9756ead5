@@ -24,6 +24,7 @@ import {
   type MerchantOrderCandidate,
 } from "@/lib/store/merchant-order-page";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
+import { merchantOrderReadScope, merchantOrderInScope, type MerchantOrderReadScope } from "./merchant-order-read-scope";
 
 // Minimize private DB projection. Contacts are masked in the MCP adapter.
 const ITEM_FIELDS = "id,order_id,variant_id,product_title,variant_label,quantity,unit_price_cents";
@@ -298,7 +299,7 @@ async function verifyStrictRelations(rows: MerchantHydratedRow[]): Promise<void>
   }
 }
 
-function strictFingerprint(rows: MerchantHydratedRow[], data: ParsedQuery): string {
+function strictFingerprint(rows: MerchantHydratedRow[], data: ParsedQuery, scope: MerchantOrderReadScope): string {
   // Offset and page size are intentionally absent: the adapter binds them in
   // its own signed cursor, while every page refers to this same full dataset.
   const filters = {
@@ -311,23 +312,23 @@ function strictFingerprint(rows: MerchantHydratedRow[], data: ParsedQuery): stri
     since: data.since,
   };
   return createHash("sha256")
-    .update(canonicalJson({ version: 1, filters, rows }))
+    .update(canonicalJson({ version: 2, scope, filters, rows }))
     .digest("hex");
 }
 
-async function readStrictMerchantOrders(data: ParsedQuery, options: MerchantOrderReadOptions) {
+async function readStrictMerchantOrders(data: ParsedQuery, options: MerchantOrderReadOptions, scope: MerchantOrderReadScope) {
   if (options.expectedSnapshot !== undefined && !/^[0-9a-f]{64}$/.test(options.expectedSnapshot))
     return stale();
-  const candidates = await strictCandidates(data);
-  const snapshot = strictFingerprint(candidates, data);
+  const candidates = (await strictCandidates(data)).filter(row => merchantOrderInScope(row, scope));
+  const snapshot = strictFingerprint(candidates, data, scope);
   if (options.expectedSnapshot !== undefined && options.expectedSnapshot !== snapshot)
     return stale();
   await verifyStrictRelations(candidates);
   // This is a bounded, rechecked operational read, not an MVCC financial
   // snapshot. A second complete parent read detects concurrent parent/child
   // changes, including changes that leave counts and identities unchanged.
-  const checked = await strictCandidates(data);
-  if (strictFingerprint(checked, data) !== snapshot) return stale();
+  const checked = (await strictCandidates(data)).filter(row => merchantOrderInScope(row, scope));
+  if (strictFingerprint(checked, data, scope) !== snapshot) return stale();
   const projection = selectPersistedMerchantOrderPage(candidates, data, true);
   const byId = new Map(candidates.map((row) => [row.id, row]));
   const rows = projection.ids.map((id) => {
@@ -350,6 +351,8 @@ async function readStrictMerchantOrders(data: ParsedQuery, options: MerchantOrde
 
 /** Independently verify the actor before using the service client. */
 export async function readMerchantOrdersFiltered(actorId: string, raw: unknown, options: MerchantOrderReadOptions) {
-  await assertStaff(actorId, ["admin", "store_manager"]);
-  return readStrictMerchantOrders(merchantOrderQuerySchema.parse(raw ?? {}), options);
+  const roles = await assertStaff(actorId, ["admin", "store_manager"]);
+  const data = merchantOrderQuerySchema.parse(raw ?? {});
+  const scope = merchantOrderReadScope(roles, data.category);
+  return readStrictMerchantOrders(data, options, scope);
 }

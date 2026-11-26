@@ -171,6 +171,7 @@ export async function readOrderList(
     };
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? error.code : null;
+    if (code === "forbidden") return fail("forbidden", "Order category is outside the authorized store scope.");
     if (code === "read_stale" || code === "cursor_stale")
       return fail(
         "cursor_stale",

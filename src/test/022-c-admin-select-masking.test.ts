@@ -79,6 +79,8 @@ describe("worship tables are denied by substring", () => {
     "user_weekly_momentum",
     "barakah_settings",
     "BARAKAH_PREFERENCES",
+    "barakah_fund_ledger",
+    "BARAKAH_FUND_LEDGER",
   ])("denies historical private table token %s before querying", async (table) => {
     expect(await call({ table })).toMatchObject({ ok: false, code: "forbidden_table" });
     expect(state.queried).toEqual([]);
