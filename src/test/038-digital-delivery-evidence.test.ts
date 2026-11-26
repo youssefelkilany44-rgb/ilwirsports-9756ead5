@@ -41,6 +41,15 @@ describe("Spec038 digital ticket origin and guest read evidence",()=>{
     const result=await ticket();expect(result).toMatchObject({ok:true,viewerId:"fixture-actor",expiresIn:expect.any(Number)});
     expect(f.rpc).toHaveBeenCalledTimes(1);expect(f.from).toHaveBeenCalledWith("store_download_tickets");
   });
+  it.each(["expired","older","other-owner","redeemed"] as const)("refuses %s recovery without reissuing",async reason=>{
+    f.rpc.mockImplementationOnce(async (_name:string,args:any)=>{
+      const now=Date.now(),created=now-(reason==="expired"?61000:reason==="older"?10000:0);
+      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,created_at:new Date(created).toISOString(),expires_at:new Date(created+60000).toISOString(),redeemed_at:reason==="redeemed"?new Date(now).toISOString():null});
+      results.product_entitlements=reply({...entitlement,user_id:reason==="other-owner"?"other":"fixture-actor"});
+      return reply({allowed:true,expires_in:999});
+    });
+    expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).toHaveBeenCalledTimes(1);
+  });
   it("refuses malformed issuance without exact private readback",async()=>{
     f.rpc.mockResolvedValueOnce(reply({allowed:true,expires_in:999}));
     results.store_download_tickets=reply(null);
