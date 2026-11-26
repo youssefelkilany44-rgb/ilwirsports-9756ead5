@@ -158,6 +158,23 @@ function AdminMembershipsRoute() {
         ))}
       </section>
 
+      <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <h2 className="font-display text-sm font-bold">Recorded recurring charges (last 30 days)</h2>
+        <p className="mt-1 text-xs text-mist">V2 committed HitPay charge receipts only. Excludes sandbox, legacy and manual payments; not net revenue, payout or MRR.</p>
+        {k.charge_receipts?.state === "available" ? (
+          k.charge_receipts.rows.length ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {k.charge_receipts.rows.map((row: {currency:string;gross_recorded_cents:number;initial_charges:number;renewal_charges:number})=>(
+                <div key={row.currency} className="rounded-xl border border-white/10 p-3">
+                  <div className="font-display text-lg font-bold">{row.currency} {(row.gross_recorded_cents/100).toFixed(2)}</div>
+                  <p className="text-xs text-mist">{row.initial_charges} initial / {row.renewal_charges} renewal</p>
+                </div>
+              ))}
+            </div>
+          ) : <p className="mt-3 text-sm text-mist">No committed live V2 receipts in this period.</p>
+        ) : <p className="mt-3 text-sm text-mist">Charge receipt evidence unavailable.</p>}
+      </section>
+
       {/* Pending intents */}
       <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
         <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-200">

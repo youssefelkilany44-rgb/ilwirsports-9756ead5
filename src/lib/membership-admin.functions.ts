@@ -153,7 +153,9 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
     const { supabase } = context as any;
     const { data, error } = await supabase.rpc("admin_membership_kpis");
     if (error) throw new Error(error.message);
-    return projectMembershipKpis(data);
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const {readMembershipChargeFinance}=await import("./membership-charge-finance.server");
+    return {...projectMembershipKpis(data),charge_receipts:await readMembershipChargeFinance(supabaseAdmin)};
   });
 
 /** Resolve an exact, stable player handle for admin membership grants.
