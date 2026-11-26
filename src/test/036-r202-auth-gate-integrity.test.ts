@@ -58,8 +58,8 @@ describe("R203 bot-generated authentication safety regressions", () => {
   it("protects against A→B→A stale preview auth broker replies on account switch", () => {
     const storage = source("src/integrations/supabase/previewAuthStorage.ts");
     expect(storage).toContain("const revisions = new Map<string, number>()");
-    expect(storage).toContain("revision(key) !== startedAt || readLocal(key) !== local");
-    expect(storage).toContain("revision(key) === startedAt && readLocal(key) === value");
+    expect(storage).toContain("revision(key) !== startedAt || localStorage.getItem(key) !== localAtStart");
+    expect(storage).toContain("revision(key) === startedAt && localStorage.getItem(key) === value");
     expect(storage).toContain("changed(key)");
   });
 
