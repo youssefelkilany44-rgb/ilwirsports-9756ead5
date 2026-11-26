@@ -40,8 +40,9 @@ export type LibraryItem = {
 
 export const listMyLibrary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ items: LibraryItem[] }> => {
-    const userId = (context as { userId?: string }).userId as string;
+  .handler(async ({ context }): Promise<{ viewerId: string; items: LibraryItem[] }> => {
+    const userId = (context as { userId?: string }).userId;
+    if (!userId) throw new Error("library_unavailable");
     const db = supabaseAdmin as any;
 
     const { data: entRows, error } = await db
@@ -58,7 +59,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
       downloads_used: number | null;
       created_at: string | null;
     }>;
-    if (rows.length === 0) return { items: [] };
+    if (rows.length === 0) return { viewerId: userId, items: [] };
 
     const productIds = Array.from(new Set(rows.map((r) => r.product_id)));
 
@@ -105,7 +106,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
       };
     });
 
-    return { items };
+    return { viewerId: userId, items };
   });
 
 /**
@@ -124,7 +125,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
  * Identity comes only from the middleware context — never from input.
  */
 export type LibraryDownloadResult =
-  | { ok: true; url: string; expiresIn: number }
+  | { ok: true; url: string; expiresIn: number; viewerId: string }
   | { ok: false; reason: "not_found" | "revoked" | "limit_reached" |
       "asset_missing" | "unauthenticated" | "not_owner" | "delivery_unavailable" };
 
@@ -150,23 +151,34 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
     const origin = libraryTicketOrigin(process.env.PUBLIC_APP_ORIGIN, requestUrl);
     if (!origin) return { ok: false, reason: "delivery_unavailable" };
     const ticketId = crypto.randomUUID();
-    const { data: claimed, error } = await supabaseAdmin.rpc(
-      "issue_store_download_ticket" as any,
-      { p_ticket: ticketId, p_entitlement: data.entitlementId, p_user: userId },
-    );
-    const result = claimed as { allowed?: boolean; reason?: string; expires_in?: number } | null;
-    if (error || !result) return { ok: false, reason: "delivery_unavailable" };
-    if (result.allowed !== true) {
-      if (result.reason === "revoked" || result.reason === "limit_reached" ||
-          result.reason === "asset_missing") {
-        return { ok: false, reason: result.reason };
+    // A malformed or lost RPC envelope does not prove the transaction rolled back.
+    // Never issue a second ticket to repair it: recover the same exact persisted ticket.
+    let result: { allowed?: boolean; reason?: string; expires_in?: number } | null = null;
+    let uncertain = true;
+    try {
+      const { data: claimed, error } = await supabaseAdmin.rpc(
+        "issue_store_download_ticket" as any,
+        { p_ticket: ticketId, p_entitlement: data.entitlementId, p_user: userId },
+      );
+      if (!error && claimed && typeof claimed === "object") {
+        result = claimed as { allowed?: boolean; reason?: string; expires_in?: number };
+        uncertain = false;
       }
+    } catch { /* same-ticket readback below */ }
+    if (!uncertain && result?.allowed === false) {
+      if (result.reason === "revoked" || result.reason === "limit_reached" || result.reason === "asset_missing")
+        return { ok: false, reason: result.reason };
       return { ok: false, reason: "not_found" };
     }
-    if (typeof result.expires_in !== "number" || !Number.isSafeInteger(result.expires_in) || result.expires_in < 1 || result.expires_in > 60) {
-      return { ok: false, reason: "delivery_unavailable" };
+    let remaining: number | null = null;
+    if (!uncertain && result?.allowed === true && result.expires_in === 60) {
+      remaining = 60; // fixed atomic R201 SQL contract, not a caller TTL
+    } else {
+      const { recoverIssuedLibraryTicket } = await import("@/lib/store/library-ticket-recovery.server");
+      remaining = await recoverIssuedLibraryTicket(supabaseAdmin, ticketId, data.entitlementId, userId);
     }
-    return { ok: true, url: origin + "/api/store/ticket/" + ticketId, expiresIn: result.expires_in };
+    if (remaining === null) return { ok: false, reason: "delivery_unavailable" };
+    return { ok: true, url: origin + "/api/store/ticket/" + ticketId, expiresIn: remaining, viewerId: userId };
   });
 
 /**

@@ -558,6 +558,7 @@ describe("listMyLibrary", () => {
       serverFnMeta: {},
     });
 
+    expect(result.viewerId).toBe("user-a");
     expect(result.items).toHaveLength(2);
     expect(result.items.map((i: any) => i.entitlementId)).toEqual([
       "44444444-4444-4444-8444-444444444444",
@@ -586,6 +587,6 @@ describe("listMyLibrary", () => {
       method: "GET",
       serverFnMeta: {},
     });
-    expect(result).toEqual({ items: [] });
+    expect(result).toEqual({ viewerId: "user-nobody", items: [] });
   });
 });

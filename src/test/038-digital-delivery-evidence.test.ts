@@ -31,6 +31,21 @@ describe("Spec038 digital ticket origin and guest read evidence",()=>{
   it.each([undefined,"https://ilwirsports.app","http://staging.fixture.test","https://staging.fixture.test/path","https://user:pass@staging.fixture.test","https://staging.fixture.test/?a=1"])("does not consume an allowance if origin config is %s",async origin=>{
     vi.stubEnv("PUBLIC_APP_ORIGIN",origin);expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).not.toHaveBeenCalled();
   });
+  it("recovers the original persisted ticket after a malformed success without another issue",async()=>{
+    f.rpc.mockImplementationOnce(async (_name:string,args:any)=>{
+      const now=Date.now();
+      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,created_at:new Date(now).toISOString(),expires_at:new Date(now+60000).toISOString(),redeemed_at:null});
+      results.product_entitlements=reply({...entitlement,user_id:"fixture-actor"});
+      return reply({allowed:true,expires_in:999});
+    });
+    const result=await ticket();expect(result).toMatchObject({ok:true,viewerId:"fixture-actor",expiresIn:expect.any(Number)});
+    expect(f.rpc).toHaveBeenCalledTimes(1);expect(f.from).toHaveBeenCalledWith("store_download_tickets");
+  });
+  it("refuses malformed issuance without exact private readback",async()=>{
+    f.rpc.mockResolvedValueOnce(reply({allowed:true,expires_in:999}));
+    results.store_download_tickets=reply(null);
+    expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).toHaveBeenCalledTimes(1);
+  });
   it("rejects a forged or mismatched request origin even with valid configuration",async()=>{
     f.url="https://other.fixture.test/_server/fixture";expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).not.toHaveBeenCalled();
     expect(libraryTicketOrigin("https://staging.fixture.test/", "https://staging.fixture.test/path")).toBe("https://staging.fixture.test");

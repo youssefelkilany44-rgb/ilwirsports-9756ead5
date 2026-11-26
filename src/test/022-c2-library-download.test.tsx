@@ -29,7 +29,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/lib/query-client", () => ({ withAuthFallback: (fn: any) => fn }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: actor }, authConfirmed: true }) }));
 vi.mock("@/components/AuthLapseEmpty", () => ({ AuthLapseEmpty: () => React.createElement("div", null, "Sign in") }));
 vi.mock("@/components/navigation/BackButton", () => ({
   BackButton: () => React.createElement("button", { type: "button" }, "Back"),
@@ -37,8 +37,9 @@ vi.mock("@/components/navigation/BackButton", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const getLibraryDownloadUrlMock = vi.fn();
+let actor = "u-1";
 let mockQuery: { data: unknown; isLoading: boolean; isError: boolean; refetch: () => void } = {
-  data: { items: [] },
+  data: { viewerId: "u-1", items: [] },
   isLoading: false,
   isError: false,
   refetch: () => undefined,
@@ -67,9 +68,10 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  actor="u-1";
   vi.stubGlobal("location", new URL("https://library.fixture.test/library"));
   getLibraryDownloadUrlMock.mockReset();
-  mockQuery = { data: { items: [ITEM] }, isLoading: false, isError: false, refetch: () => undefined };
+  mockQuery = { data: { viewerId: "u-1", items: [ITEM] }, isLoading: false, isError: false, refetch: () => undefined };
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
@@ -81,7 +83,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   });
 
   it("a tap hands the signed link to the browser through a same-tab link, with no window.open", async () => {
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: TICKET, expiresIn: 60 });
+    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, viewerId: "u-1", url: TICKET, expiresIn: 60 });
     const clicked: Array<{ href: string; target: string }> = [];
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
@@ -99,7 +101,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   });
 
   it("a link that is not https is never opened, and the page says so with a retry", async () => {
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: "javascript:alert(1)", expiresIn: 600 });
+    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, viewerId: "u-1", url: "javascript:alert(1)", expiresIn: 600 });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     renderPage();
     fireEvent.click(screen.getByTestId("library-download"));
@@ -110,10 +112,20 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
   });
 
   it.each(["https://ilwirsports.app/api/store/ticket/11111111-2222-4333-8444-555555555555", SIGNED, TICKET + "?token=untrusted"])("rejects an unbound ticket %s", async (url) => {
-    getLibraryDownloadUrlMock.mockResolvedValue({ok:true,url,expiresIn:60});
+    getLibraryDownloadUrlMock.mockResolvedValue({ok:true,viewerId:"u-1",url,expiresIn:60});
     const clickSpy=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>undefined);
     renderPage();fireEvent.click(screen.getByTestId("library-download"));
     expect(await screen.findByRole("alert")).toBeTruthy();expect(clickSpy).not.toHaveBeenCalled();clickSpy.mockRestore();
+  });
+  it("never shows another account cache or opens its late ticket after actor switch",async()=>{
+    let resolve!: (v:unknown)=>void;
+    getLibraryDownloadUrlMock.mockReturnValue(new Promise(r=>{resolve=r;}));
+    const click=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>undefined);
+    const view=renderPage();fireEvent.click(screen.getByTestId("library-download"));
+    actor="u-2";view.rerender(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
+    expect(screen.queryByTestId("library-download")).toBeNull();
+    resolve({ok:true,viewerId:"u-1",url:TICKET,expiresIn:60});
+    await new Promise(r=>setTimeout(r,0));expect(click).not.toHaveBeenCalled();click.mockRestore();
   });
   it("a refused tap shows a human-readable message and a retry that asks the server again", async () => {
     getLibraryDownloadUrlMock.mockResolvedValue({ ok: false, reason: "revoked" });
@@ -121,7 +133,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
     fireEvent.click(screen.getByTestId("library-download"));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/try again/i);
-    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, url: TICKET, expiresIn: 60 });
+    getLibraryDownloadUrlMock.mockResolvedValue({ ok: true, viewerId: "u-1", url: TICKET, expiresIn: 60 });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() => expect(getLibraryDownloadUrlMock).toHaveBeenCalledTimes(2));
@@ -144,7 +156,7 @@ describe("C2-03: the signed link is opened as a download, never in a frame or a 
     expect(screen.getByTestId("library-failed")).toBeTruthy();
     expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
     unmount();
-    mockQuery = { data: { items: [] }, isLoading: false, isError: false, refetch: () => undefined };
+    mockQuery = { data: { viewerId: "u-1", items: [] }, isLoading: false, isError: false, refetch: () => undefined };
     renderPage();
     expect(screen.getByTestId("library-empty")).toBeTruthy();
     expect(screen.getByRole("link", { name: /store|browse/i })).toBeTruthy();
