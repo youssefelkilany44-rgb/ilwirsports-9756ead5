@@ -62,7 +62,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 import { OrderFreeChip } from "@/routes/admin.orders";
 import { orderIsFree } from "@/lib/store/order-free";
 import { summariseStoreToday } from "@/lib/store-today";
-import { aggregateProductLines } from "@/lib/store-brain.functions";
+import { summarizeProductLineValues } from "@/lib/store-brain-segmented";
 
 afterEach(() => cleanup());
 
@@ -116,9 +116,10 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
   });
 
   it("store-brain: a free claim's units count, its cents do not", () => {
-    const agg = aggregateProductLines([
+    const agg = summarizeProductLineValues([
       {
         payment_mode: "live",
+        currency: "MYR",
         order_items: [{ product_id: "p1", product_title: "Jersey", quantity: 2, unit_price_cents: 8900 }],
       },
       {
@@ -126,9 +127,10 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
         order_items: [{ product_id: "p1", product_title: "Jersey", quantity: 3, unit_price_cents: 0 }],
       },
     ]);
-    const line = agg.get("p1")!;
-    expect(line.units).toBe(5); // 2 paid + 3 free units
-    expect(line.revenueCents).toBe(17800); // free line contributes nothing
+    expect(agg.rows).toEqual([
+      expect.objectContaining({id:"p1",kind:"free",currency:null,units:3,revenueCents:0}),
+      expect.objectContaining({id:"p1",kind:"paid",currency:"MYR",units:2,revenueCents:17800}),
+    ]);
   });
 
   it("admin analytics counts free orders as orders, not captured live-money revenue", () => {
@@ -142,7 +144,7 @@ describe("015 T032 — revenue excludes free, orders/units count it", () => {
   });
 
   it("store-brain query carries payment_mode so the exclusion is possible", () => {
-    const brain = readFileSync("src/lib/store-brain.functions.ts", "utf8");
+    const brain = readFileSync("src/lib/store-brain-insights.server.ts", "utf8");
     const read = brain.slice(brain.indexOf('.from("orders")'), brain.indexOf('.from("orders")') + 400);
     expect(read).toContain("payment_mode");
     // SF09 sandbox filter must stay intact for the units query.

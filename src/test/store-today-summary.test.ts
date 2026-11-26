@@ -94,12 +94,12 @@ describe("today is the SHOP's today", () => {
 
 describe("SF09: merchant statistics exclude sandbox orders", () => {
   const admin = readFileSync("src/lib/store-admin.functions.ts", "utf8");
-  const brain = readFileSync("src/lib/store-brain.functions.ts", "utf8");
+  const brain = readFileSync("src/lib/store-brain-insights.server.ts", "utf8");
   it("filters the analytics live-orders read and the brain paid-orders read", () => {
     const filter = '.or("payment_mode.is.null,payment_mode.neq.sandbox")';
     expect(admin).toContain("getStoreAnalyticsMoneyScopeError");
     expect(admin).toContain(filter);
-    const brainRead = brain.slice(brain.indexOf('.eq("status", "paid")'));
+    const brainRead = brain.slice(brain.indexOf('.in("status",["paid"'));
     expect(brainRead.slice(0, 200)).toContain(filter);
   });
 });

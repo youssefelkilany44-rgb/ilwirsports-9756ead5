@@ -10,8 +10,11 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
 
-function money(cents: number, currency: string) {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
+function money(cents: number | null, currency: string | null) {
+  return cents===null||currency===null?"Unavailable (no single currency total)":`${(cents / 100).toFixed(2)} ${currency}`;
+}
+function productValue(p:{kind:"paid"|"free";revenueCents:number|null;currency:string|null;invalidLines:number}){
+  return (p.kind==="free"?"Recorded free-mode lines (no revenue)":money(p.revenueCents,p.currency))+(p.invalidLines?` · ${p.invalidLines} invalid line(s)`:"");
 }
 function pct(v: number | null, digits = 1) {
   if (v === null || Number.isNaN(v)) return "—";
@@ -71,11 +74,14 @@ function StoreBrainPanel() {
       `  • Payment events / view events: ${pct(k.conversionRate)}`,
       `  • Payment events / cart-add events: ${pct(k.cartConversion)}`,
       "",
-      `Recorded paid-order line value (not net revenue): ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
-      `Products without paid-order lines: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
+      `Recorded order lines, paid/free separated (not net revenue): ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${productValue(p)})`).join("; ") || "none"}`,
+      `Products without attributable order lines: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
       `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
       `Local feed generator: ${data.feed.available ? `${data.feed.included} eligible; at least ${data.feed.skipped.length} skipped in sample` : "unavailable"}; provider acceptance unverified`,
       "",
+      "Payment-event values by currency:",
+      ...data.eventMoney.rows.map(r=>`Recorded ${r.currency} event value: ${money(r.valueCents,r.currency)}; average ${money(r.aovCents,r.currency)}; prior ${r.previousEventCount===0&&r.previousValueCents===0?"No recorded prior events":money(r.previousValueCents,r.currency)}; delta ${pct(r.deltaPct)}`),
+      `Current/prior unknown currency: ${data.eventMoney.unknownCurrencyEvents}/${data.eventMoney.previousUnknownCurrencyEvents}; invalid amounts: ${data.eventMoney.invalidValueEvents}/${data.eventMoney.previousInvalidValueEvents}; unknown payment mode events excluded: ${data.eventMoney.excludedUnknownMode}/${data.eventMoney.previousExcludedUnknownMode}; unclassified view/cart events included: ${data.viewEvidence.unclassifiedViewEvents}; unknown-mode orders excluded: ${data.productLineHealth.unknownModeOrders}; invalid lines: ${data.productLineHealth.invalidLineCount}; unresolved product lines: ${data.productLineHealth.unresolvedProductLines}; unknown-currency orders: ${data.productLineHealth.unknownCurrencyOrders}; orders without lines: ${data.productLineHealth.ordersWithoutLines}`,
       "Draft experiments:",
       ...data.experiments.flatMap((x, i) => [
         `  ${i + 1}. ${x.title} [${x.risk} risk]`,
@@ -104,6 +110,9 @@ function StoreBrainPanel() {
       kpi: data.kpi,
       finance: data.finance,
       revenueDeltaPct: data.revenueDeltaPct,
+      eventMoney: data.eventMoney,
+      productLineHealth: data.productLineHealth,
+      viewEvidence: data.viewEvidence,
       topProducts: data.topProducts,
       lowPerformers: data.lowPerformers,
       wishlistDemand: data.wishlistDemand,
@@ -186,6 +195,21 @@ function StoreBrainPanel() {
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [30, 30, 30] },
+      });
+      autoTable(doc, {
+        head: [["Currency", "Recorded event value", "Average", "Previous", "Change"]],
+        body: data.eventMoney.rows.map(r=>[r.currency,money(r.valueCents,r.currency),money(r.aovCents,r.currency),r.previousEventCount===0&&r.previousValueCents===0?"No recorded prior events":money(r.previousValueCents,r.currency),pct(r.deltaPct)]),
+        styles:{fontSize:9},
+      });
+      autoTable(doc, {
+        head:[["Evidence exclusions","Count"]],
+        body:[["Current unknown currency events",String(data.eventMoney.unknownCurrencyEvents)],["Current invalid event amounts",String(data.eventMoney.invalidValueEvents)],["Previous unknown currency events",String(data.eventMoney.previousUnknownCurrencyEvents)],["Previous invalid event amounts",String(data.eventMoney.previousInvalidValueEvents)],["Unknown-mode orders excluded",String(data.productLineHealth.unknownModeOrders)],["Invalid order lines",String(data.productLineHealth.invalidLineCount)],["Orders without line evidence",String(data.productLineHealth.ordersWithoutLines)],["Unknown current payment modes",String(data.eventMoney.excludedUnknownMode)],["Unknown previous payment modes",String(data.eventMoney.previousExcludedUnknownMode)],["Unclassified view/cart modes included",String(data.viewEvidence.unclassifiedViewEvents)],["Unresolved product lines",String(data.productLineHealth.unresolvedProductLines)],["Unknown-currency orders",String(data.productLineHealth.unknownCurrencyOrders)]],
+        styles:{fontSize:9},
+      });
+      autoTable(doc, {
+        head:[["Recorded product line", "Units","Gross item value / free claim"]],
+        body:data.topProducts.map(p=>[p.title,String(p.units),productValue(p)]),
+        styles:{fontSize:9},
       });
       autoTable(doc, {
         head: [["Draft experiment", "Risk", "Why / Impact / Flag"]],
@@ -361,7 +385,7 @@ function StoreBrainPanel() {
             </div>
           )}
 
-          <p role="note" className="text-xs text-amber-200/90">Payment values and ratios below come from separate event counts, NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
+          <p role="note" className="text-xs text-amber-200/90">Operational values below come from bounded first-party reads, not an atomic snapshot. Event ratios are NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
           <section className="space-y-3 rounded-2xl border border-border p-4">
             <h2 className="font-display text-sm font-bold">Reconciled merchandise finance</h2>
             <p className="text-xs text-muted-foreground">Comparable Malaysia calendar-week order cohorts, using current captured-payment and confirmed-refund ledger evidence. Not bank payouts or profit.</p>
@@ -426,19 +450,35 @@ function StoreBrainPanel() {
               <Kpi label="Payment events / view events" value={pct(data.kpi.conversionRate)} />
               <Kpi label="Payment events / cart-add events" value={pct(data.kpi.cartConversion)} />
             </div>
+            <p className="text-xs text-muted-foreground">Views/cart adds exclude explicit preview and sandbox events, but include {data.viewEvidence.unclassifiedViewEvents} events without a confirmed live mode. Ratios are event ratios, not customer conversion.</p>
           </section>
 
+          <section className="space-y-2">
+            <h2 className="text-xs uppercase tracking-widest text-muted-foreground">Payment event amounts by currency (not reconciled capture)</h2>
+            <p className="text-xs text-muted-foreground">Unknown currency: {data.eventMoney.unknownCurrencyEvents}; invalid amount: {data.eventMoney.invalidValueEvents}; unknown mode excluded: {data.eventMoney.excludedUnknownMode}. No foreign-exchange conversion or summed nominal currencies.</p>
+            {data.eventMoney.rows.length===0?<p className="text-sm text-muted-foreground">No known-currency payment events in these windows.</p>:data.eventMoney.rows.map(r=><div key={r.currency} className="rounded-xl border border-white/10 p-3 space-y-2">
+              <h3 className="font-semibold">{r.currency}</h3>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <Kpi label="Recorded event value" value={money(r.valueCents,r.currency)}/>
+                <Kpi label="Average event value" value={money(r.aovCents,r.currency)}/>
+                <Kpi label="Previous window" value={r.previousEventCount===0&&r.previousValueCents===0?"No recorded prior events":money(r.previousValueCents,r.currency)}/>
+                <Kpi label="Change" value={pct(r.deltaPct)}/>
+              </div>
+              <p className="text-xs text-muted-foreground">{r.eventCount} current events; {r.invalidEvents} invalid amounts.</p>
+            </div>)}
+          </section>
+          <p className="text-xs text-muted-foreground">Order-line cohort: paid, packed, shipped, delivered or refunded at read time; paid/free separated, ranked by units. Unknown-mode orders excluded: {data.productLineHealth.unknownModeOrders}; invalid lines: {data.productLineHealth.invalidLineCount}; unknown-currency paid orders: {data.productLineHealth.unknownCurrencyOrders}; unresolved product associations: {data.productLineHealth.unresolvedProductLines}; orders without line evidence: {data.productLineHealth.ordersWithoutLines}.</p>
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Paid-order lines (gross item value, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
+            <Panel title="Recorded order lines (gross item value, ranked by units)" icon={<TrendingUp className="h-4 w-4" />}>
               {data.topProducts.length === 0 ? (
-                <Empty>No paid-order lines in this verified source window.</Empty>
+                <Empty>No attributable paid/free order lines in this source window.</Empty>
               ) : (
                 <ul className="space-y-2 text-sm text-foreground">
                   {data.topProducts.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-3">
+                    <li key={p.key} className="flex items-center justify-between gap-3">
                       <span className="truncate">{p.title}</span>
                       <span className="shrink-0 font-mono text-xs text-emerald-300">
-                        {p.units}× · {money(p.revenueCents, data.kpi.currency)}
+                        {p.units}× · {productValue(p)}
                       </span>
                     </li>
                   ))}
@@ -446,7 +486,7 @@ function StoreBrainPanel() {
               )}
             </Panel>
 
-            <Panel title="Products without paid-order lines · 7d" icon={<PackageX className="h-4 w-4" />}>
+            <Panel title="Products without attributable order lines · 7d" icon={<PackageX className="h-4 w-4" />}>
               {data.lowPerformers.length === 0 ? (
                 <Empty>No unmatched active products in this window; this is not verified sales.</Empty>
               ) : (

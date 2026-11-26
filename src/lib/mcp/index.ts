@@ -14,6 +14,8 @@ import introspectStoreSchemaTool from "./tools/introspect-store-schema";
 import getApiVersionTool from "./tools/get-api-version";
 import getDeprecationsTool from "./tools/get-deprecations";
 import getToolExamplesTool from "./tools/get-tool-examples";
+import storeGetBrainInsightsTool from "./tools/store-get-brain-insights";
+import validateStoreSchemaTool from "./tools/validate-store-schema";
 import echoTool from "./tools/echo";
 import storeListIntegrationsTool from "./tools/store-list-integrations";
 import storeGetIntegrationStatusTool from "./tools/store-get-integration-status";
@@ -267,6 +269,8 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeGetBrainInsightsTool,
+    validateStoreSchemaTool,
     omniDiscoverCapabilitiesTool,
     omniGetWorkflowGuideTool,
     omniGetErrorPlaybookTool,

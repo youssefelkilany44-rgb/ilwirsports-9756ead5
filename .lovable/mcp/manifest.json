@@ -20,6 +20,858 @@
     },
     "tools": [
       {
+        "name": "store_get_brain_insights",
+        "title": "Store Brain: weekly operational insights and evidence-backed draft experiments",
+        "description": "Admin only. Uses the same first-party reader as the Store Brain dashboard. Recorded live payment events are grouped by currency; no FX conversion, no claim of provider capture, net revenue or customer conversion. Gross order-line amounts and recorded free-mode units are distinct. Missing data fails closed. Experiments are drafts only and do not execute. Finance reconciliation uses the existing separate finance authority.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "weeks_ago": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "brain_insights": {
+              "type": "object",
+              "properties": {
+                "generatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence_basis": {
+                  "type": "string",
+                  "const": "bounded_complete_count_reads_not_atomic_snapshot"
+                },
+                "finance": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "reconciled",
+                            "empty"
+                          ]
+                        },
+                        "window": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "end": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/window/properties/start"
+                            },
+                            "previousStart": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/window/properties/start"
+                            },
+                            "previousEnd": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/window/properties/start"
+                            },
+                            "timezone": {
+                              "type": "string",
+                              "const": "Asia/Kuala_Lumpur"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end",
+                            "previousStart",
+                            "previousEnd",
+                            "timezone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "statement_at": {
+                          "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/window/properties/start"
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "MYR",
+                                  "SGD",
+                                  "USD"
+                                ]
+                              },
+                              "current": {
+                                "type": "object",
+                                "properties": {
+                                  "orders": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "gross_cents": {
+                                    "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                                  },
+                                  "confirmed_refunds_cents": {
+                                    "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                                  },
+                                  "net_cents": {
+                                    "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                                  }
+                                },
+                                "required": [
+                                  "orders",
+                                  "gross_cents",
+                                  "confirmed_refunds_cents",
+                                  "net_cents"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "previous": {
+                                "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current"
+                              },
+                              "net_delta_ratio": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "gross_aov_cents": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "current",
+                              "previous",
+                              "net_delta_ratio",
+                              "gross_aov_cents"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "source_order_count": {
+                          "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                        },
+                        "excluded": {
+                          "type": "object",
+                          "properties": {
+                            "sandbox": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            },
+                            "free": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            },
+                            "mixed": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            },
+                            "entitlement": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            },
+                            "unclassified": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            },
+                            "unpaid": {
+                              "$ref": "#/properties/brain_insights/properties/finance/anyOf/0/properties/rows/items/properties/current/properties/orders"
+                            }
+                          },
+                          "required": [
+                            "sandbox",
+                            "free",
+                            "mixed",
+                            "entitlement",
+                            "unclassified",
+                            "unpaid"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "money_basis": {
+                          "type": "string",
+                          "const": "captured_payment_ledger_confirmed_refunds_not_bank_payout"
+                        },
+                        "period_basis": {
+                          "type": "string",
+                          "const": "order_created_at_comparable_myt_weeks_current_ledger_snapshot"
+                        },
+                        "profit_cents": {
+                          "type": "null"
+                        },
+                        "repeat_account_buyers": {
+                          "type": "null"
+                        },
+                        "unavailable_metrics_reason": {
+                          "type": "string",
+                          "const": "historical_costs_and_account_identity_not_attested_by_v1"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "window",
+                        "statement_at",
+                        "rows",
+                        "source_order_count",
+                        "excluded",
+                        "money_basis",
+                        "period_basis",
+                        "profit_cents",
+                        "repeat_account_buyers",
+                        "unavailable_metrics_reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "unavailable"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "const": "Verified merchandise finance unavailable"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "windowDays": {
+                  "type": "number",
+                  "const": 7
+                },
+                "weeksAgo": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "windowStart": {
+                  "$ref": "#/properties/brain_insights/properties/generatedAt"
+                },
+                "windowEnd": {
+                  "$ref": "#/properties/brain_insights/properties/generatedAt"
+                },
+                "dataIsLimited": {
+                  "type": "boolean"
+                },
+                "kpi": {
+                  "type": "object",
+                  "properties": {
+                    "views": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "addToCart": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "checkoutStarts": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "paidOrders": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "revenueCents": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aovCents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                    },
+                    "conversionRate": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cartConversion": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/conversionRate"
+                    }
+                  },
+                  "required": [
+                    "views",
+                    "addToCart",
+                    "checkoutStarts",
+                    "paidOrders",
+                    "revenueCents",
+                    "currency",
+                    "aovCents",
+                    "conversionRate",
+                    "cartConversion"
+                  ],
+                  "additionalProperties": false
+                },
+                "revenueDeltaPct": {
+                  "$ref": "#/properties/brain_insights/properties/kpi/properties/conversionRate"
+                },
+                "eventMoney": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/currency/anyOf/0"
+                          },
+                          "eventCount": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                          },
+                          "previousEventCount": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                          },
+                          "invalidEvents": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                          },
+                          "previousInvalidEvents": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                          },
+                          "valueCents": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                          },
+                          "previousValueCents": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                          },
+                          "aovCents": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                          },
+                          "deltaPct": {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/conversionRate"
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "eventCount",
+                          "previousEventCount",
+                          "invalidEvents",
+                          "previousInvalidEvents",
+                          "valueCents",
+                          "previousValueCents",
+                          "aovCents",
+                          "deltaPct"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "checkoutStarts": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "paidOrders": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "unknownCurrencyEvents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "invalidValueEvents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "previousUnknownCurrencyEvents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "previousInvalidValueEvents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "excludedUnknownMode": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "previousExcludedUnknownMode": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "basis": {
+                      "type": "string",
+                      "const": "recorded_live_payment_events_not_capture"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "checkoutStarts",
+                    "paidOrders",
+                    "unknownCurrencyEvents",
+                    "invalidValueEvents",
+                    "previousUnknownCurrencyEvents",
+                    "previousInvalidValueEvents",
+                    "excludedUnknownMode",
+                    "previousExcludedUnknownMode",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                },
+                "productLineHealth": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "const": "recorded_order_creation_cohort_gross_lines_not_net_revenue"
+                    },
+                    "unknownModeOrders": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "invalidLineCount": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "unknownCurrencyOrders": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "unresolvedProductLines": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "ordersWithoutLines": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "unknownModeOrders",
+                    "invalidLineCount",
+                    "unknownCurrencyOrders",
+                    "unresolvedProductLines",
+                    "ordersWithoutLines"
+                  ],
+                  "additionalProperties": false
+                },
+                "viewEvidence": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "const": "recorded_non_preview_non_sandbox_events_including_unclassified"
+                    },
+                    "unclassifiedViewEvents": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "unclassifiedViewEvents"
+                  ],
+                  "additionalProperties": false
+                },
+                "topProducts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "slug": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "paid",
+                          "free"
+                        ]
+                      },
+                      "currency": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/brain_insights/properties/kpi/properties/currency/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "units": {
+                        "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                      },
+                      "revenueCents": {
+                        "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                      },
+                      "invalidLines": {
+                        "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "slug",
+                      "title",
+                      "key",
+                      "kind",
+                      "currency",
+                      "units",
+                      "revenueCents",
+                      "invalidLines"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 10
+                },
+                "lowPerformers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/id"
+                      },
+                      "slug": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/slug"
+                      },
+                      "title": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/title"
+                      },
+                      "priceCents": {
+                        "$ref": "#/properties/brain_insights/properties/kpi/properties/revenueCents"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "slug",
+                      "title",
+                      "priceCents"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5
+                },
+                "wishlistDemand": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/id"
+                      },
+                      "slug": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/slug"
+                      },
+                      "title": {
+                        "$ref": "#/properties/brain_insights/properties/topProducts/items/properties/title"
+                      },
+                      "saves": {
+                        "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "slug",
+                      "title",
+                      "saves"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5
+                },
+                "feed": {
+                  "type": "object",
+                  "properties": {
+                    "included": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "title",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 8
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "basis": {
+                      "type": "string",
+                      "const": "local_generated_not_provider_accepted"
+                    }
+                  },
+                  "required": [
+                    "included",
+                    "skipped",
+                    "available",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                },
+                "experiments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "expectedImpact": {
+                        "type": "string"
+                      },
+                      "risk": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "medium",
+                          "high"
+                        ]
+                      },
+                      "featureFlagKey": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "windowStart": {
+                            "$ref": "#/properties/brain_insights/properties/generatedAt"
+                          },
+                          "windowEnd": {
+                            "$ref": "#/properties/brain_insights/properties/generatedAt"
+                          },
+                          "observation": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "windowStart",
+                          "windowEnd",
+                          "observation"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "proposedAction": {
+                        "type": "string"
+                      },
+                      "measurement": {
+                        "type": "string"
+                      },
+                      "rollbackPlan": {
+                        "type": "string"
+                      },
+                      "approvalState": {
+                        "type": "string",
+                        "const": "draft"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "reason",
+                      "expectedImpact",
+                      "risk",
+                      "featureFlagKey",
+                      "evidence",
+                      "proposedAction",
+                      "measurement",
+                      "rollbackPlan",
+                      "approvalState"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 3
+                },
+                "dataSources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "generatedAt",
+                "evidence_basis",
+                "finance",
+                "windowDays",
+                "weeksAgo",
+                "windowStart",
+                "windowEnd",
+                "dataIsLimited",
+                "kpi",
+                "revenueDeltaPct",
+                "eventMoney",
+                "productLineHealth",
+                "viewEvidence",
+                "topProducts",
+                "lowPerformers",
+                "wishlistDemand",
+                "feed",
+                "experiments",
+                "dataSources"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "brain_insights"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "validate_store_schema",
+        "title": "Validate a proposed product-create contract",
+        "description": "Merchant read-only. Checks the canonical product-create business contract, including free versus paid price, kind-specific fields, supported currency and capability atoms. Does not create a draft, verify stock or authorize publication. Use validate_tool_payload for the exact MCP argument wrapper.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payload_json": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "payload_json"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "contract": {
+                  "type": "string",
+                  "const": "product_create"
+                },
+                "valid": {
+                  "type": "boolean"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "executed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "contract",
+                "valid",
+                "issues",
+                "executed",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "omni_discover_capabilities",
         "title": "Discover ILWIR registered MCP capabilities for your role",
         "description": "Authenticated read-only. Enumerate source-registered MCP tools in stable pages with safe role-filtered guidance and required authorization class. First discover, then inspect a tool schema in your MCP client tools/list, and finally call its own protected handler. A listed tool is NOT proof its role check, remote client, provider or deployment works.",
