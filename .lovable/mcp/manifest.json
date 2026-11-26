@@ -11259,6 +11259,137 @@
         }
       },
       {
+        "name": "store_get_webhook_deliveries",
+        "title": "Read redacted HitPay webhook observations",
+        "description": "Admin-only read of the same HitPay observation ledger used by payment settings, including inbound requests and internal audit records. No raw payload, provider/payment/order IDs, secret values or error text. Stable pagination. This does not list outbound subscriptions or authorize replay.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "hitpay",
+              "default": "hitpay"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "before": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 256
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "deliveries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "event_type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "signature_valid": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "http_status": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 100,
+                        "maximum": 599
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "type": "string",
+                    "const": "unverified"
+                  }
+                },
+                "required": [
+                  "id",
+                  "created_at",
+                  "event_type",
+                  "signature_valid",
+                  "http_status",
+                  "origin"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_before": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "const": "webhook_events"
+            },
+            "direction": {
+              "type": "string",
+              "const": "inbound_and_internal_observations"
+            },
+            "provider": {
+              "type": "string",
+              "const": "hitpay"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "deliveries",
+            "has_more",
+            "next_before",
+            "source",
+            "direction",
+            "provider",
+            "note"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_release_status",
         "title": "Read the executing store release metadata",
         "description": "Staff-only read-only source diagnostic. Reads the current handler's bundled build metadata and compares optional exact commit/source-digest pins. A match is only a comparison with reported metadata. GitHub main, Lovable import, completed deployment, migrations, backups and browser acceptance remain separate unverified evidence. Does not fetch a cached public version file or change any release.",
@@ -14668,6 +14799,18 @@
             "trace_id": {
               "type": "string",
               "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "List only: maximum persisted flags per page (default 100)."
+            },
+            "after_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "List only: exclusive continuation key from the preceding page."
             }
           },
           "required": [

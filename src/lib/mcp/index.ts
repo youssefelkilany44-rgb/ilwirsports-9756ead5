@@ -140,6 +140,7 @@ import hostMarkRefundTool from "./tools/host-mark-refund";
 import storeListOrdersTool from "./tools/store-list-orders";
 import storeGetBrainFinanceTool from "./tools/store-get-brain-finance";
 import storeGetAuditLogTool from "./tools/store-get-audit-log";
+import storeGetWebhookDeliveriesTool from "./tools/store-get-webhook-deliveries";
 import storeGetReleaseStatusTool from "./tools/store-get-release-status";
 import storeGetInventoryLevelsTool from "./tools/store-get-inventory-levels";
 import storeListLowStockTool from "./tools/store-list-low-stock";
@@ -385,6 +386,7 @@ export default defineMcp({
     storeReconcileChannelPricesTool,
     storePreviewTaxTool,
     storeGetAuditLogTool,
+    storeGetWebhookDeliveriesTool,
     storeGetReleaseStatusTool,
     storeGetInventoryLevelsTool,
     storeListLowStockTool,

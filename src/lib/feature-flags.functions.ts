@@ -36,7 +36,7 @@ async function assertAdmin(userId: string): Promise<void> {
   ) => PromiseLike<{ data: boolean | null; error: { message: string } | null }>;
   const { data, error } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) throw new Error(`Role check failed: ${error.message}`);
-  if (!data) throw new Error("Admin access required");
+  if (data !== true) throw new Error("Admin access required");
 }
 
 /** Set one flag, or several at once (the page's bulk enable/disable). */

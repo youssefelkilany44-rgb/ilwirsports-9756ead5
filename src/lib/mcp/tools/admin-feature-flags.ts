@@ -12,6 +12,7 @@ import {
   requireAdmin,
   supabaseServiceRole,
 } from "./_admin";
+import {isOrderReadTimestamp} from "@/lib/store/order-read-timestamp";
 import { logAdminMutation } from "./_admin-audit";
 import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
@@ -30,6 +31,8 @@ const A31_PROMO_POLICY = {
   rollout_dependency: "Agent 2 A31 storefront UI must be integrated and deployed by Agent 5; a flag row alone does not prove live behavior.",
 };
 
+const persistedFlag=z.object({key:z.string().min(1).max(64),enabled:z.boolean(),status:z.string().max(64),title:z.string().nullable(),message:z.string().nullable(),updated_at:z.string().refine(isOrderReadTimestamp),updated_by:z.string().uuid().nullable()}).strict();
+const listPage=z.object({limit:z.number().int().min(1).max(100).default(100),after_key:z.string().min(1).max(64).optional()}).strict();
 const FlagRowSchema = z.object({
   key: z.string().trim().min(1).max(64),
   enabled: z.boolean().optional(),
@@ -76,6 +79,8 @@ export default defineTool({
       .optional()
       .describe("Confirmation token returned by a prior preview call for the exact same flag update."),
     trace_id: z.string().max(120).optional(),
+    limit:z.number().int().min(1).max(100).optional().describe("List only: maximum persisted flags per page (default 100)."),
+    after_key:listPage.shape.after_key.describe("List only: exclusive continuation key from the preceding page."),
   },
   annotations: {
     readOnlyHint: false,
@@ -96,34 +101,31 @@ export default defineTool({
     if (input.action === "list") {
       try {
         const sb = supabaseServiceRole();
-        const { data, error } = await sb
-          .from("feature_flags")
-          .select("key, enabled, status, title, message, updated_at, updated_by")
-          .order("key", { ascending: true });
-        if (error) {
-          return errorResult(
-            "Could not load feature flags.",
-            "feature_flags_read_failed",
-          );
-        }
-        return jsonResult({
-          ok: true,
-          action: "list",
-          flags: data ?? [],
-          count: (data ?? []).length,
-          available_policy_controls: [{
-            ...A31_PROMO_POLICY,
-            configured: (data ?? []).some((row: any) => row.key === A31_PROMO_KEY),
-            current_enabled: (data ?? []).find((row: any) => row.key === A31_PROMO_KEY)?.enabled === true,
-          }],
-        });
-      } catch (err: any) {
-        return errorResult(
-          err?.message || "Could not load feature flags.",
-          "feature_flags_read_failed",
-        );
+        const {limit,after_key}=listPage.parse({limit:input.limit,after_key:input.after_key});
+        let query=sb.from("feature_flags").select("key, enabled, status, title, message, updated_at, updated_by",{count:"exact"}).order("key",{ascending:true}).limit(limit+1);
+        if(after_key!==undefined)query=query.gt("key",after_key);
+        const {data,error,count}=await query;
+        if(error!==null)return errorResult("Could not load feature flags.","feature_flags_read_failed");
+        const parsed=persistedFlag.array().max(limit+1).safeParse(data);
+        if(!parsed.success||typeof count!=="number"||!Number.isSafeInteger(count)||count<0||parsed.data.length!==Math.min(count,limit+1)||new Set(parsed.data.map(r=>r.key)).size!==parsed.data.length||parsed.data.some(r=>r.key===after_key))
+          return errorResult("Could not verify feature flag page.","backend_contract_error");
+        const flags=parsed.data.slice(0,limit),has_more=parsed.data.length>limit;
+        // The A31 policy is a separate current read so an omitted page is
+        // never mistaken for a missing row/default OFF.
+        const policy=await sb.from("feature_flags").select("key,enabled").eq("key",A31_PROMO_KEY).maybeSingle();
+        if(policy.error!==null)return errorResult("Could not verify early access policy.","feature_flags_read_failed");
+        const policyRow=z.object({key:z.literal(A31_PROMO_KEY),enabled:z.boolean()}).strict().nullable().parse(policy.data);
+        return jsonResult({ok:true,action:"list",flags,count:flags.length,
+          has_more,next_after_key:has_more?flags[flags.length-1].key:null,
+          source:"feature_flags",note:"Persisted flags only; pages and separate policy read are not a rollout or transactional snapshot.",
+          available_policy_controls:[{...A31_PROMO_POLICY,configured:policyRow!==null,current_enabled:policyRow?.enabled===true}]});
+
+      } catch {
+        return errorResult("Could not load feature flags.","feature_flags_read_failed");
       }
     }
+
+    if(input.limit!==undefined||input.after_key!==undefined)return errorResult("Pagination is available only for list.","invalid_input");
 
     const flags: FeatureFlagWrite[] =
       input.flags && input.flags.length > 0
