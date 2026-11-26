@@ -573,7 +573,7 @@
       {
         "name": "admin_get_product_detail",
         "title": "Admin: get product detail",
-        "description": "Staff/Admin. Public fields, variants, images, SEO/FAQ, and feed/JSON-LD readiness for one product.",
+        "description": "Store staff only. Read explicit product fields, SEO/FAQ, complete variants and images, and the existing diagnostic readiness signals for one product. Up to 1,000 variants and 1,000 images within a 256 KiB detail bound; incomplete evidence is unavailable. Digital readiness checks the current asset row, not file delivery. Independent reads are not a transaction snapshot or publication/checkout approval.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -584,6 +584,8 @@
           "properties": {
             "product_id": {
               "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
               "format": "uuid"
             }
           },
@@ -593,7 +595,592 @@
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
-        "outputSchema": null
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "type": "object",
+              "properties": {
+                "product": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 36,
+                      "maxLength": 36,
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 180
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 20000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "price_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "compare_at_price_cents": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "scheduled",
+                        "published",
+                        "archived"
+                      ]
+                    },
+                    "product_kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "physical",
+                            "power_up",
+                            "digital_download",
+                            "external_link"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "billing_model": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "free",
+                            "one_time",
+                            "subscription"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "inventory_policy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "finite",
+                            "preorder",
+                            "unlimited",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fulfillment_type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "physical",
+                            "digital",
+                            "service",
+                            "entitlement",
+                            "bundle",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "delivery_method": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "shipping",
+                            "download",
+                            "account_unlock",
+                            "event_access",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "payment_policy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "external_provider",
+                            "apple_iap",
+                            "google_play",
+                            "none"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requires_package": {
+                      "type": "boolean"
+                    },
+                    "external_url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2048
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "preorder": {
+                      "type": "boolean"
+                    },
+                    "is_active": {
+                      "type": "boolean"
+                    },
+                    "catalog_visible": {
+                      "type": "boolean"
+                    },
+                    "archived_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40,
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "$ref": "#/properties/detail/properties/product/properties/archived_at/anyOf/0"
+                    },
+                    "updated_at": {
+                      "$ref": "#/properties/detail/properties/product/properties/archived_at/anyOf/0"
+                    },
+                    "faq": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "q": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "a": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1200
+                              }
+                            },
+                            "required": [
+                              "q",
+                              "a"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 12
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "seo_title": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seo_description": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "seo_title",
+                        "seo_description"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "product_variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "product_id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "package_id": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/detail/properties/product/properties/id"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sku": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 256
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "size": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          },
+                          "color": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          },
+                          "price_cents": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "stock": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          },
+                          "sort": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          },
+                          "gtin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mpn": {
+                            "$ref": "#/properties/detail/properties/product/properties/product_variants/items/properties/sku"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product_id",
+                          "package_id",
+                          "sku",
+                          "size",
+                          "color",
+                          "price_cents",
+                          "stock",
+                          "sort",
+                          "gtin",
+                          "mpn"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 1000
+                    },
+                    "product_images": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "product_id": {
+                            "$ref": "#/properties/detail/properties/product/properties/id"
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "alt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "position": {
+                            "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product_id",
+                          "url",
+                          "alt",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 1000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "slug",
+                    "description",
+                    "price_cents",
+                    "compare_at_price_cents",
+                    "currency",
+                    "status",
+                    "product_kind",
+                    "billing_model",
+                    "inventory_policy",
+                    "fulfillment_type",
+                    "delivery_method",
+                    "payment_policy",
+                    "requires_package",
+                    "external_url",
+                    "preorder",
+                    "is_active",
+                    "catalog_visible",
+                    "archived_at",
+                    "created_at",
+                    "updated_at",
+                    "faq",
+                    "metadata",
+                    "product_variants",
+                    "product_images"
+                  ],
+                  "additionalProperties": false
+                },
+                "readiness": {
+                  "type": "object",
+                  "properties": {
+                    "has_title": {
+                      "type": "boolean"
+                    },
+                    "has_slug": {
+                      "type": "boolean"
+                    },
+                    "has_image": {
+                      "type": "boolean"
+                    },
+                    "has_price": {
+                      "type": "boolean"
+                    },
+                    "stock_total": {
+                      "$ref": "#/properties/detail/properties/product/properties/price_cents/anyOf/0"
+                    },
+                    "in_stock": {
+                      "type": "boolean"
+                    },
+                    "has_digital_asset": {
+                      "type": "boolean"
+                    },
+                    "availability_note": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "No current private PDF/file attached; download unavailable",
+                            "Out of stock"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seo_title": {
+                      "type": "boolean"
+                    },
+                    "seo_description": {
+                      "type": "boolean"
+                    },
+                    "faq_authored": {
+                      "type": "boolean"
+                    },
+                    "jsonld_eligible": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "has_title",
+                    "has_slug",
+                    "has_image",
+                    "has_price",
+                    "stock_total",
+                    "in_stock",
+                    "has_digital_asset",
+                    "availability_note",
+                    "seo_title",
+                    "seo_description",
+                    "faq_authored",
+                    "jsonld_eligible"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "consistency": {
+                      "type": "string",
+                      "const": "sequential_reads",
+                      "description": "Independent parent and child queries; not a transaction snapshot."
+                    },
+                    "parent_rechecked": {
+                      "type": "boolean",
+                      "const": true,
+                      "description": "The validated parent projection matched before and after the child queries."
+                    },
+                    "variants_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "images_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "current_asset": {
+                      "type": "string",
+                      "enum": [
+                        "present",
+                        "absent",
+                        "not_checked"
+                      ]
+                    },
+                    "current_asset_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "consistency",
+                    "parent_rechecked",
+                    "variants_count",
+                    "images_count",
+                    "current_asset",
+                    "current_asset_count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "product",
+                "readiness",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "detail"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       {
         "name": "admin_diagnose_product",
