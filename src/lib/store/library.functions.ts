@@ -151,6 +151,7 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
     const origin = libraryTicketOrigin(process.env.PUBLIC_APP_ORIGIN, requestUrl);
     if (!origin) return { ok: false, reason: "delivery_unavailable" };
     const ticketId = crypto.randomUUID();
+    const issuanceStartedAt = Date.now();
     // A malformed or lost RPC envelope does not prove the transaction rolled back.
     // Never issue a second ticket to repair it: recover the same exact persisted ticket.
     let result: { allowed?: boolean; reason?: string; expires_in?: number } | null = null;
@@ -175,7 +176,7 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
       remaining = 60; // fixed atomic R201 SQL contract, not a caller TTL
     } else {
       const { recoverIssuedLibraryTicket } = await import("@/lib/store/library-ticket-recovery.server");
-      remaining = await recoverIssuedLibraryTicket(supabaseAdmin, ticketId, data.entitlementId, userId);
+      remaining = await recoverIssuedLibraryTicket(supabaseAdmin, ticketId, data.entitlementId, userId, issuanceStartedAt);
     }
     if (remaining === null) return { ok: false, reason: "delivery_unavailable" };
     return { ok: true, url: origin + "/api/store/ticket/" + ticketId, expiresIn: remaining, viewerId: userId };
