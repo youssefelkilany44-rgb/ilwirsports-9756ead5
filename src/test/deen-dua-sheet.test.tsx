@@ -101,7 +101,7 @@ describe("Dua reader local search and selection", () => {
     fireEvent.click(screen.getByRole("button", { name: /^deen.dua.nextNamed/ }));
     expect(within(activeSlide()).getByText("Strength")).toBeTruthy();
     expect(props.onPositionChange).toHaveBeenCalledTimes(1);
-    expect(props.onPositionChange).toHaveBeenCalledWith("all", 2);
+    expect(props.onPositionChange).toHaveBeenCalledWith("all", 2, duas[2].id);
   });
 
   it("keeps search inside the selected bookmark category and shows an honest empty state", () => {

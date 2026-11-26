@@ -1,3 +1,4 @@
+import { readDuaResume, writeDuaResume, type DuaResume } from "@/lib/dua-resume";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -816,20 +817,24 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
   const [duaInitialCategory, setDuaInitialCategory] = useState<DuaCategoryKey>("all");
   const [duaInitialIndex, setDuaInitialIndex] = useState(0);
   const [duaInitialId, setDuaInitialId] = useState<string | undefined>();
-  const resumeRef = useRef<{ category: DuaCategoryKey; index: number } | null>(null);
+  const resumeRef = useRef<DuaResume | null>(null);
   const featuredDua = duas[0];
   const openDuas = (category: DuaCategoryKey, duaId?: string) => {
     if (!actorScope.isCurrent()) return;
-    const resume = resumeRef.current ?? { category: settings?.last_dua_category, index: settings?.last_dua_index ?? 0 };
+    const resume = resumeRef.current ?? readDuaResume(actor, settings?.last_dua_category, settings?.last_dua_index);
+    const preferredId = duaId ?? (category === resume.category ? resume.id ?? undefined : undefined);
     setDuaInitialCategory(category);
-    setDuaInitialIndex(duaId ? Math.max(0, duas.findIndex(dua => dua.id === duaId)) : category === resume.category ? resume.index : 0);
-    setDuaInitialId(duaId);
+    // A known ID wins; if it was removed, start at a safe first item. Only older
+    // index-only preferences use the positional fallback.
+    setDuaInitialIndex(preferredId ? 0 : category === resume.category ? resume.index : 0);
+    setDuaInitialId(preferredId);
     setDuaSession(previous => previous + 1);
     setDuaOpen(true);
   };
-  const persistDuaPosition = (category: DuaCategoryKey, index: number) => {
+  const persistDuaPosition = (category: DuaCategoryKey, index: number, id: string | null) => {
     if (!actorScope.isCurrent()) return;
-    resumeRef.current = { category, index };
+    resumeRef.current = { category, index, id };
+    writeDuaResume(actor, resumeRef.current);
     if (duaPersistTimer.current !== null) window.clearTimeout(duaPersistTimer.current);
     const ticket = actorScope.capture();
     duaPersistTimer.current = window.setTimeout(() => {

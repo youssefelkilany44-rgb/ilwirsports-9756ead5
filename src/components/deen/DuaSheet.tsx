@@ -74,7 +74,7 @@ export function DuaSheet({
   initialDuaId?: string;
   swipeSensitivity?: SwipeSensitivity;
   onToggleBookmark: (id: string, next: boolean) => void;
-  onPositionChange?: (category: DuaCategoryKey, index: number) => void;
+  onPositionChange?: (category: DuaCategoryKey, index: number, id: string | null) => void;
 }) {
   const { t, dir } = useI18n();
   const categoryLabel = (key: DuaCategoryKey) => t("deen.dua.category." + key);
@@ -158,7 +158,7 @@ export function DuaSheet({
       viewRef.current = { ...view, idx: nextIndex };
       setSelectionId(next.id);
       haptic(10);
-      view.onPositionChange?.(view.cat, canonicalIndex);
+      view.onPositionChange?.(view.cat, canonicalIndex, next.id);
     };
     const onReInit = () => synchronize(false);
     const onScroll = () => setProgress(Math.max(0, Math.min(1, embla.scrollProgress())));
@@ -187,7 +187,7 @@ export function DuaSheet({
     setCat(next);
     setSelectionId(selected?.id ?? null);
     haptic(12);
-    onPositionChange?.(next, Math.max(0, items.findIndex((dua) => dua.id === selected?.id)));
+    onPositionChange?.(next, Math.max(0, items.findIndex((dua) => dua.id === selected?.id)), selected?.id ?? null);
   };
 
   // A pending play may resolve after close, a new play, or an account change.
