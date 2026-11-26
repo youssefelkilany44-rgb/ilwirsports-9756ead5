@@ -155,6 +155,17 @@ describe("T063 MCP admin_feature_flags", () => {
     expect(body.has_more).toBe(false);
   });
 
+  it("preserves complete legacy lists beyond 100 and rejects silent truncation",async()=>{
+    state.flagRows=Array.from({length:125},(_,i)=>({key:"flag."+String(i).padStart(3,"0"),enabled:false,status:"coming_soon",title:null,message:null,updated_at:"2026-11-25T00:00:00Z",updated_by:null}));
+    const complete=await invokeFeatureFlagsTool({action:"list",reason:"Audit all current flags"});
+    expect(complete.structuredContent).toMatchObject({count:125,has_more:false,next_after_key:null});
+    state.flagRows=Array.from({length:1001},(_,i)=>({...state.flagRows[0],key:"flag."+String(i).padStart(4,"0")}));
+    const clipped=await invokeFeatureFlagsTool({action:"list",reason:"Audit all current flags"});
+    expect(clipped.structuredContent.error.code).toBe("complete_list_unavailable");
+    const explicit=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:100});
+    expect(explicit.structuredContent).toMatchObject({count:100,has_more:true,next_after_key:"flag.0099"});
+  });
+
   it("pages flags without inferring policy from the page and refuses hidden clipping", async()=>{
     state.flagRows.push({key:"store_early_access_promo",enabled:true,status:"coming_soon",title:null,message:null,updated_at:"2026-11-25T00:00:00Z",updated_by:null});
     const first=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:1});

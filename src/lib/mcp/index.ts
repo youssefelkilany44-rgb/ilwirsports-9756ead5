@@ -1,5 +1,19 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
+import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
+import omniGetWorkflowGuideTool from "./tools/omni-get-workflow-guide";
+import omniGetErrorPlaybookTool from "./tools/omni-get-error-playbook";
+import getToolHelpTool from "./tools/get-tool-help";
+import validateToolPayloadTool from "./tools/validate-tool-payload";
+import getMyPermissionsTool from "./tools/get-my-permissions";
+import getMcpHealthTool from "./tools/get-mcp-health";
+import learnIlwirApiTool from "./tools/learn-ilwir-api";
+import searchDocsChunksTool from "./tools/search-docs-chunks";
+import fetchFullDocsTool from "./tools/fetch-full-docs";
+import introspectStoreSchemaTool from "./tools/introspect-store-schema";
+import getApiVersionTool from "./tools/get-api-version";
+import getDeprecationsTool from "./tools/get-deprecations";
+import getToolExamplesTool from "./tools/get-tool-examples";
 import echoTool from "./tools/echo";
 import storeListIntegrationsTool from "./tools/store-list-integrations";
 import storeGetIntegrationStatusTool from "./tools/store-get-integration-status";
@@ -253,6 +267,20 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    omniDiscoverCapabilitiesTool,
+    omniGetWorkflowGuideTool,
+    omniGetErrorPlaybookTool,
+    getToolHelpTool,
+    validateToolPayloadTool,
+    getMyPermissionsTool,
+    getMcpHealthTool,
+    learnIlwirApiTool,
+    searchDocsChunksTool,
+    fetchFullDocsTool,
+    introspectStoreSchemaTool,
+    getApiVersionTool,
+    getDeprecationsTool,
+    getToolExamplesTool,
     echoTool,
     storeRemoteHealthTool,
     storeRemoteProductReceiptsTool,

@@ -79,7 +79,7 @@ export default defineTool({
       .optional()
       .describe("Confirmation token returned by a prior preview call for the exact same flag update."),
     trace_id: z.string().max(120).optional(),
-    limit:z.number().int().min(1).max(100).optional().describe("List only: maximum persisted flags per page (default 100)."),
+    limit:z.number().int().min(1).max(100).optional().describe("List only: explicit page size (1-100). Without limit or cursor, return the complete legacy list or an error."),
     after_key:listPage.shape.after_key.describe("List only: exclusive continuation key from the preceding page."),
   },
   annotations: {
@@ -101,14 +101,19 @@ export default defineTool({
     if (input.action === "list") {
       try {
         const sb = supabaseServiceRole();
-        const {limit,after_key}=listPage.parse({limit:input.limit,after_key:input.after_key});
-        let query=sb.from("feature_flags").select("key, enabled, status, title, message, updated_at, updated_by",{count:"exact"}).order("key",{ascending:true}).limit(limit+1);
+        const pageRequested=input.limit!==undefined||input.after_key!==undefined;
+        const page=listPage.parse({limit:input.limit,after_key:input.after_key});
+        const after_key=page.after_key;
+        const limit=pageRequested?page.limit:1000;
+        const requestedRows=pageRequested?limit+1:limit;
+        let query=sb.from("feature_flags").select("key, enabled, status, title, message, updated_at, updated_by",{count:"exact"}).order("key",{ascending:true}).limit(requestedRows);
         if(after_key!==undefined)query=query.gt("key",after_key);
         const {data,error,count}=await query;
         if(error!==null)return errorResult("Could not load feature flags.","feature_flags_read_failed");
-        const parsed=persistedFlag.array().max(limit+1).safeParse(data);
-        if(!parsed.success||typeof count!=="number"||!Number.isSafeInteger(count)||count<0||parsed.data.length!==Math.min(count,limit+1)||new Set(parsed.data.map(r=>r.key)).size!==parsed.data.length||parsed.data.some(r=>r.key===after_key))
+        const parsed=persistedFlag.array().max(requestedRows).safeParse(data);
+        if(!parsed.success||typeof count!=="number"||!Number.isSafeInteger(count)||count<0||parsed.data.length!==Math.min(count,requestedRows)||new Set(parsed.data.map(r=>r.key)).size!==parsed.data.length||parsed.data.some(r=>r.key===after_key))
           return errorResult("Could not verify feature flag page.","backend_contract_error");
+        if(!pageRequested&&parsed.data.length!==count)return errorResult("Complete flag list exceeds the bounded legacy read. Request explicit pages with limit and after_key.","complete_list_unavailable");
         const flags=parsed.data.slice(0,limit),has_more=parsed.data.length>limit;
         // The A31 policy is a separate current read so an omitted page is
         // never mistaken for a missing row/default OFF.

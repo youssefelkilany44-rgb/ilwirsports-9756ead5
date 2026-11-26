@@ -1,3 +1,4 @@
+import { registerOmniRuntimeTools } from "./domains/registry";
 /**
  * MCP telemetry + rate-limit wrapper.
  *
@@ -443,5 +444,5 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
 }
 
 export function wrapTools<T extends ToolDefinition<any, any>>(tools: T[]): T[] {
-  return tools.map(wrapTool);
+  return registerOmniRuntimeTools(tools).map(wrapTool);
 }
