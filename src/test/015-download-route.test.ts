@@ -17,7 +17,10 @@
  *   - a client-supplied user id is ignored; identity is the bearer token only
  *   - listMyLibrary returns only the caller's active entitlements, newest first
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const requestFixture = vi.hoisted(() => ({url:"https://ilwirsports.app/_server/fixture"}));
+vi.mock("@tanstack/react-start/server", () => ({getRequest:()=>({url:requestFixture.url})}));
+afterEach(()=>vi.unstubAllEnvs());
 
 const state = vi.hoisted(() => ({
   entitlements: new Map<string, Record<string, unknown>>(),
@@ -505,6 +508,8 @@ describe("GET /api/store/download/$entitlementId", () => {
 
 describe("R201 signed-in library download ticket issuance", () => {
   it("returns only a one-use app-domain ticket, never the raw Supabase signed URL", async () => {
+    vi.stubEnv("PUBLIC_APP_ORIGIN","https://ilwirsports.app");
+    requestFixture.url="https://ilwirsports.app/_server/fixture";
     seedProduct();
     seedAsset();
     seedEntitlement();
@@ -553,6 +558,7 @@ describe("listMyLibrary", () => {
       serverFnMeta: {},
     });
 
+    expect(result.viewerId).toBe("user-a");
     expect(result.items).toHaveLength(2);
     expect(result.items.map((i: any) => i.entitlementId)).toEqual([
       "44444444-4444-4444-8444-444444444444",
@@ -581,6 +587,6 @@ describe("listMyLibrary", () => {
       method: "GET",
       serverFnMeta: {},
     });
-    expect(result).toEqual({ items: [] });
+    expect(result).toEqual({ viewerId: "user-nobody", items: [] });
   });
 });

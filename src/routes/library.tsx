@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Download, FileText, LibraryBig, LifeBuoy, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { startSignedDownload } from "@/lib/store/library-download";
+import { verifiedLibraryTicket } from "@/lib/store/digital-journey-evidence";
 
 export const Route = createFileRoute("/library")({
   head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
@@ -27,19 +28,33 @@ export const Route = createFileRoute("/library")({
 });
 
 export function LibraryPage() {
-  const { t } = useI18n();
-  const fn = useServerFn(listMyLibrary);
   const authLapsed = useIsAuthLapsed();
   const { user, authConfirmed } = useAuth();
-  const lapsed = authLapsed || (authConfirmed && !user);
+  const actor = authConfirmed && !authLapsed ? user?.id ?? null : null;
+  const authPending = !authConfirmed && !authLapsed;
+  return <LibraryActorPage key={actor ?? (authPending ? "pending" : "restricted")} actor={actor} authPending={authPending} />;
+}
+
+function LibraryActorPage({ actor, authPending }: { actor: string | null; authPending: boolean }) {
+  const { t } = useI18n();
+  const fn = useServerFn(listMyLibrary);
+  const lapsed = !actor && !authPending;
+  const mounted = useRef(false);
+  useLayoutEffect(() => { mounted.current=true; return () => { mounted.current=false; }; }, []);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["my-library"],
-    queryFn: withAuthFallback(() => fn() as any),
-    enabled: !lapsed && authConfirmed && !!user,
+    queryKey: ["my-library", actor],
+    queryFn: withAuthFallback(async () => {
+      const result=await fn();
+      if(!actor || result?.viewerId!==actor || !Array.isArray(result.items)) throw new Error("library_unavailable");
+      return result;
+    }),
+    enabled: !!actor,
+    placeholderData: undefined,
   });
   // An auth-fallback NULL is not an empty library. Treat it as restricted.
   const authUnavailable = lapsed || data === null;
-  const items = (data as { items?: LibraryItem[] } | undefined)?.items ?? [];
+  const scopeMismatch = !!data && (data.viewerId !== actor || !Array.isArray(data.items));
+  const items: LibraryItem[] = data && !scopeMismatch && data.viewerId === actor ? data.items : [];
   const downloadFn = useServerFn(getLibraryDownloadUrl);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadFailure, setDownloadFailure] = useState<{ id: string; reason: string } | null>(
@@ -47,13 +62,16 @@ export function LibraryPage() {
   );
 
   const startDownload = async (entitlementId: string) => {
-    if (downloadingId) return;
+    if (!actor || !mounted.current || downloadingId || scopeMismatch) return;
     setDownloadingId(entitlementId);
     setDownloadFailure(null);
     try {
       const res = await downloadFn({ data: { entitlementId } });
+      if (!mounted.current) return;
       if (res.ok) {
-        if (!startSignedDownload(res.url)) {
+        if(res.viewerId!==actor){ setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" }); return; }
+        const ticket = verifiedLibraryTicket(res, globalThis.location?.origin ?? "");
+        if (!ticket || !startSignedDownload(ticket)) {
           setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
         }
         // The one-use ticket consumes the allowance atomically on issue, not
@@ -65,9 +83,9 @@ export function LibraryPage() {
       else setDownloadFailure({ id: entitlementId, reason: res.reason });
       void refetch();
     } catch {
-      setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
+      if(mounted.current) setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
     } finally {
-      setDownloadingId(null);
+      if(mounted.current) setDownloadingId(null);
     }
   };
 
@@ -122,14 +140,14 @@ export function LibraryPage() {
               </p>
             </div>
           </div>
-          {!isLoading && !isError && (
+          {!isLoading && !isError && !scopeMismatch && (
             <p role="status" className="mt-3 shrink-0 text-xs font-semibold text-mist sm:mt-0">
               {items.length} owned {items.length === 1 ? "item" : "items"}
             </p>
           )}
         </section>
 
-        {isLoading || (!authConfirmed && data === undefined) ? (
+        {isLoading || (authPending && data === undefined) ? (
           <div
             className="grid gap-3 sm:grid-cols-2"
             data-testid="library-loading"
@@ -143,7 +161,7 @@ export function LibraryPage() {
               />
             ))}
           </div>
-        ) : isError ? (
+        ) : (isError || scopeMismatch) ? (
           <div
             className="rounded-2xl border border-rose-500/30 bg-card p-6 text-center"
             data-testid="library-failed"
