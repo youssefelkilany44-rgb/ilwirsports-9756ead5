@@ -12,9 +12,11 @@ vi.mock("@/lib/hitpay-mode", () => ({
 }));
 // C2-05: the kernel resolves mode and key through the runtime resolver (Vault, then env). The fixture keeps the
 // same sandbox pair the old mock returned, so every assertion below is unchanged.
-vi.mock("@/lib/hitpay-runtime.server", () => ({
-  railEnabled: undefined,
+vi.mock("@/lib/hitpay-runtime.server", async (original) => ({
+  ...await original<typeof import("@/lib/hitpay-runtime.server")>(),
   resolvePaymentRailSettings: async () => ({
+    hitpayEnabled: true, whatsappEnabled: false, duitnowEnabled: false,
+    hitpayConfigured: true, whatsappConfigured: false, duitnowConfigured: false,
     hitpayReady: true, whatsappReady: false, duitnowReady: false,
     domainRules: { store: { hitpay: true, whatsapp: false, duitnow: false } },
   }),
@@ -33,6 +35,10 @@ async function order() {
   }));
   return { id: "order-1", payment_mode: "sandbox", status: "pending", reservation_expires_at: new Date(Date.now() + 60000).toISOString(),
     reservation_released: false, total_cents: quote.grand_total_cents, currency: quote.currency, commerce_quote: quote };
+}
+
+function begin(saved: Awaited<ReturnType<typeof order>>, fields: Record<string, unknown>) {
+  return { claimed: false, state: "creating", order_id: saved.id, mode: "sandbox", quote_hash: saved.commerce_quote.quote_hash, attempt_token: "33333333-3333-4333-8333-333333333333", payment_id: null, provider_ref: null, url: null, ...fields };
 }
 
 // Exercise the real order rail resolver, not a permissive mock of the guard.
@@ -85,14 +91,14 @@ describe("Store payment boundary", () => {
   });
   it("reuses a ready attempt and never issues a second POST", async () => {
     const saved = await order();
-    fake.rpc.mockResolvedValue({ data: { claimed: false, state: "ready", payment_id: "ledger-1", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }, error: null });
+    fake.rpc.mockResolvedValue({ data: begin(saved, { claimed: false, state: "ready", payment_id: "ledger-1", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), error: null });
     setOrderRows(saved);
     const result = await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done");
     expect(result.id).toBe("pay-1"); expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("rejects a ready attempt without a ledger or when the order expired during retry", async () => {
     const saved = await order();
-    const data = { claimed: false, state: "ready", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" };
+    const data = begin(saved, { claimed: false, state: "ready", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" });
     fake.rpc.mockResolvedValueOnce({ data, error: null });
     await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     fake.rpc.mockResolvedValueOnce({ data: { ...data, payment_id: "ledger-1" }, error: null });
@@ -101,15 +107,17 @@ describe("Store payment boundary", () => {
     expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("blocks an in-flight or uncertain attempt without retrying the provider", async () => {
-    fake.rpc.mockResolvedValue({ data: { claimed: false, state: "creating" }, error: null });
-    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
+    const saved = await order(); setOrderRows(saved);
+    fake.rpc.mockResolvedValue({ data: begin(saved, {}), error: null });
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("sends the saved cents and refuses to expose a URL when ledger completion fails", async () => {
-    fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
+    const saved = await order(); setOrderRows(saved);
+    fake.rpc.mockResolvedValueOnce({ data: begin(saved, { claimed: true }), error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
-    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
     expect(payload.get("amount")).toBe("212.63"); expect(payload.get("currency")).toBe("MYR");
     expect(fake.fetch).toHaveBeenCalledTimes(1);
@@ -117,7 +125,7 @@ describe("Store payment boundary", () => {
   it("MONEY-02: the HitPay page expires with the stock reservation (SGT expiry_date)", async () => {
     const saved = { ...await order(), reservation_expires_at: "2099-01-01T10:15:30.900Z" };
     setOrderRows(saved);
-    fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
+    fake.rpc.mockResolvedValueOnce({ data: begin(saved, { claimed: true }), error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
     await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow();
@@ -146,7 +154,7 @@ describe("Store payment boundary", () => {
   });
   it("only returns the URL after ledger completion and a fresh payable-order read", async () => {
     const saved = await order();
-    fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
+    fake.rpc.mockResolvedValueOnce({ data: begin(saved, { claimed: true }), error: null })
       .mockResolvedValueOnce({ data: "ledger-1", error: null });
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
     setOrderRows(saved);

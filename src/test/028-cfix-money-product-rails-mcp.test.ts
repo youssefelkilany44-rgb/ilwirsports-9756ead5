@@ -70,7 +70,7 @@ type Tool = { handler(input: Record<string, unknown>, context: object): Promise<
 const actor = "11111111-1111-4111-8111-111111111111";
 const product = "55555555-5555-4555-8555-555555555555";
 const rails = { hitpay: true, whatsapp: false, duitnow: true };
-const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId });
+const staffContext = () => ({ isAuthenticated: () => true, getUserId: () => h.userId, getToken: () => "fixture-only-token" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,6 +81,10 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","unit-test-only-not-a-production-credential");
   h.railActive=true;h.railRevision="a".repeat(32);h.railConfigRevision="b".repeat(32);h.railSaved={hitpay:true,whatsapp:true,duitnow:true};h.railError=null;
   h.railRpc.mockReset().mockImplementation(async(name,args)=>{
+    if(name==="admin_payment_readiness_v2"){
+      const yes={hitpay:true,whatsapp:true,duitnow:true}, locked={hitpay:true,whatsapp:false,duitnow:false};
+      return {data:{authority_version:"payment-authority-v2",revision:h.railConfigRevision,mode:"sandbox",enabled:yes,configured:yes,ready:yes,domain_rules:{store:yes,memberships:locked,boosts:locked,flex_league:yes,team_league:yes},hitpay_evidence:{source:"vault",mode:"sandbox",revision:h.railConfigRevision}},error:null};
+    }
     if(name==="admin_product_rail_snapshot_v1")return {data:{product_id:product,revision:h.railRevision,configuration_revision:h.railConfigRevision,paid:true,active:h.railActive,boost:false,saved:h.railSaved},error:null};
     if(name==="admin_confirm_product_payment_rails_v1"){
       if(h.railError)return {data:null,error:h.railError};
@@ -160,7 +164,15 @@ describe("MCP product rail audit boundary", () => {
     expect(r.structuredContent.error.code).toBe("confirm_token_stale");
     expect(h.railRpc.mock.calls.some(c=>c[0]==="admin_confirm_product_payment_rails_v1")).toBe(false);
   });
-  it("rejects an all-disabled active paid product before mutation",async()=>{
+  it("allows strict emergency removal on an active paid ordinary product",async()=>{
+    const input=await previewRails({hitpay:false,whatsapp:false,duitnow:false});
+    const r=await (setRailsTool as unknown as Tool).handler(input,staffContext());
+    expect(r.isError).not.toBe(true);
+    expect(r.structuredContent.result).toMatchObject({state:"confirmed",read_back:"verified"});
+    expect(h.railRpc.mock.calls.filter(c=>c[0]==="admin_confirm_product_payment_rails_v1")).toHaveLength(1);
+  });
+  it("rejects an all-disabled active paid nonreduction before mutation",async()=>{
+    h.railSaved={hitpay:false,whatsapp:false,duitnow:false};
     const input=await previewRails({hitpay:false,whatsapp:false,duitnow:false});
     const r=await (setRailsTool as unknown as Tool).handler(input,staffContext());
     expect(r.structuredContent.error.code).toBe("product_needs_a_rail");
