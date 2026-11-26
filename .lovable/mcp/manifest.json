@@ -9527,6 +9527,224 @@
         }
       },
       {
+        "name": "store_get_brain_finance",
+        "title": "Store Brain: reconciled weekly merchandise finance",
+        "description": "Admin only. Verified live merchandise capture ledger minus confirmed refunds, per currency, in comparable Malaysia calendar-week order-creation cohorts. Bounded current ledger snapshot, not bank payout or cash-flow timing. Profit and account retention are unavailable without attested costs and account identity. No currency conversion or partial money success.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "weeks_ago": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "brain_finance": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "reconciled",
+                    "empty"
+                  ]
+                },
+                "window": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "end": {
+                      "$ref": "#/properties/brain_finance/properties/window/properties/start"
+                    },
+                    "previousStart": {
+                      "$ref": "#/properties/brain_finance/properties/window/properties/start"
+                    },
+                    "previousEnd": {
+                      "$ref": "#/properties/brain_finance/properties/window/properties/start"
+                    },
+                    "timezone": {
+                      "type": "string",
+                      "const": "Asia/Kuala_Lumpur"
+                    }
+                  },
+                  "required": [
+                    "start",
+                    "end",
+                    "previousStart",
+                    "previousEnd",
+                    "timezone"
+                  ],
+                  "additionalProperties": false
+                },
+                "statement_at": {
+                  "$ref": "#/properties/brain_finance/properties/window/properties/start"
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "MYR",
+                          "SGD",
+                          "USD"
+                        ]
+                      },
+                      "current": {
+                        "type": "object",
+                        "properties": {
+                          "orders": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "gross_cents": {
+                            "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                          },
+                          "confirmed_refunds_cents": {
+                            "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                          },
+                          "net_cents": {
+                            "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                          }
+                        },
+                        "required": [
+                          "orders",
+                          "gross_cents",
+                          "confirmed_refunds_cents",
+                          "net_cents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "previous": {
+                        "$ref": "#/properties/brain_finance/properties/rows/items/properties/current"
+                      },
+                      "net_delta_ratio": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "gross_aov_cents": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "current",
+                      "previous",
+                      "net_delta_ratio",
+                      "gross_aov_cents"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "source_order_count": {
+                  "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                },
+                "excluded": {
+                  "type": "object",
+                  "properties": {
+                    "sandbox": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    },
+                    "free": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    },
+                    "mixed": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    },
+                    "entitlement": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    },
+                    "unclassified": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    },
+                    "unpaid": {
+                      "$ref": "#/properties/brain_finance/properties/rows/items/properties/current/properties/orders"
+                    }
+                  },
+                  "required": [
+                    "sandbox",
+                    "free",
+                    "mixed",
+                    "entitlement",
+                    "unclassified",
+                    "unpaid"
+                  ],
+                  "additionalProperties": false
+                },
+                "money_basis": {
+                  "type": "string",
+                  "const": "captured_payment_ledger_confirmed_refunds_not_bank_payout"
+                },
+                "period_basis": {
+                  "type": "string",
+                  "const": "order_created_at_comparable_myt_weeks_current_ledger_snapshot"
+                },
+                "profit_cents": {
+                  "type": "null"
+                },
+                "repeat_account_buyers": {
+                  "type": "null"
+                },
+                "unavailable_metrics_reason": {
+                  "type": "string",
+                  "const": "historical_costs_and_account_identity_not_attested_by_v1"
+                }
+              },
+              "required": [
+                "state",
+                "window",
+                "statement_at",
+                "rows",
+                "source_order_count",
+                "excluded",
+                "money_basis",
+                "period_basis",
+                "profit_cents",
+                "repeat_account_buyers",
+                "unavailable_metrics_reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "brain_finance"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "store_get_inventory_levels",
         "title": "Read physical variant inventory levels",
         "description": "Staff only. Real current on-hand, held and available inventory for physical variants; optional product scope and stable UUID cursor. Invalid stock is reported as reconciliation required, not silently clamped. Global inventory only, not location allocations. Follow next_cursor until complete.",

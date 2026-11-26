@@ -133,6 +133,7 @@ import hostRemovePlayerTool from "./tools/host-remove-player";
 import hostDeleteSessionTool from "./tools/host-delete-session";
 import hostMarkRefundTool from "./tools/host-mark-refund";
 import storeListOrdersTool from "./tools/store-list-orders";
+import storeGetBrainFinanceTool from "./tools/store-get-brain-finance";
 import storeGetInventoryLevelsTool from "./tools/store-get-inventory-levels";
 import storeListLowStockTool from "./tools/store-list-low-stock";
 import storeGetOrderTimelineTool from "./tools/store-get-order-timeline";
@@ -370,6 +371,7 @@ export default defineMcp({
     hostDeleteSessionTool,
     hostMarkRefundTool,
     storeListOrdersTool,
+    storeGetBrainFinanceTool,
     storeGetInventoryLevelsTool,
     storeListLowStockTool,
     storeGetOrderTimelineTool,

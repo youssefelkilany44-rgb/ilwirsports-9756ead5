@@ -20,11 +20,11 @@ import { buildStoreBrainDrafts, type StoreBrainDraft } from "@/lib/store-brain-d
 import { requireCompleteStoreBrainRows } from "@/lib/store-brain-source-health";
 
 async function assertAdmin(supabase: any, userId: string) {
-  const { data } = await supabase.rpc("has_role", {
+  const { data, error } = await supabase.rpc("has_role", {
     _user_id: userId,
     _role: "admin",
   });
-  if (!data) throw new Error("Forbidden");
+  if (error || data !== true) throw new Error("Forbidden");
 }
 
 type Kpi = {
@@ -302,7 +302,14 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       feedAvailable,
     });
 
+    // The finance cohort is separate from rolling event diagnostics. A failed
+    // authoritative read must not hide the otherwise available operational data.
+    const {readStoreBrainFinance}=await import("@/lib/store-brain-finance.server");
+    const finance=await readStoreBrainFinance(userId,weeksAgo,new Date(now)).catch(()=>({
+      state:"unavailable" as const,reason:"Verified merchandise finance unavailable",
+    }));
     return {
+      finance,
       generatedAt: new Date().toISOString(),
       windowDays: 7,
       weeksAgo,

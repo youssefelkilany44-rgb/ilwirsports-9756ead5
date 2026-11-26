@@ -102,6 +102,7 @@ function StoreBrainPanel() {
         end: (data as any).windowEnd,
       },
       kpi: data.kpi,
+      finance: data.finance,
       revenueDeltaPct: data.revenueDeltaPct,
       topProducts: data.topProducts,
       lowPerformers: data.lowPerformers,
@@ -361,6 +362,31 @@ function StoreBrainPanel() {
           )}
 
           <p role="note" className="text-xs text-amber-200/90">Payment values and ratios below come from separate event counts, NOT unique-customer conversion or signed provider-captured revenue. Paid-order product figures are gross item-line sums, not discounted/refunded net revenue. Use the authoritative finance view for settled merchandise revenue.</p>
+          <section className="space-y-3 rounded-2xl border border-border p-4">
+            <h2 className="font-display text-sm font-bold">Reconciled merchandise finance</h2>
+            <p className="text-xs text-muted-foreground">Comparable Malaysia calendar-week order cohorts, using current captured-payment and confirmed-refund ledger evidence. Not bank payouts or profit.</p>
+            {data.finance.state === "unavailable" ? (
+              <p role="status" className="text-sm text-amber-200">{data.finance.reason}. No totals shown.</p>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">{data.finance.window.start} to {data.finance.window.end} (MYT cohort, UTC timestamps)</p>
+                {data.finance.rows.length === 0 ? <p className="text-sm">No verified live merchandise captures in the compared cohorts.</p> : (
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {data.finance.rows.map(row => (
+                      <div key={row.currency} className="rounded-xl border border-border p-3">
+                        <p className="text-xs text-muted-foreground">{row.currency} net after confirmed refunds</p>
+                        <p className="text-xl font-bold tabular-nums">{money(row.current.net_cents,row.currency)}</p>
+                        <p className="text-xs">Gross {money(row.current.gross_cents,row.currency)}; refunds {money(row.current.confirmed_refunds_cents,row.currency)}</p>
+                        <p className="text-xs">Prior comparable net {money(row.previous.net_cents,row.currency)}</p>
+                        <p className="text-xs">{row.current.orders} captured orders</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">Excluded sandbox: {data.finance.excluded.sandbox}; free: {data.finance.excluded.free}; entitlement: {data.finance.excluded.entitlement}; unclassified: {data.finance.excluded.unclassified}; unpaid: {data.finance.excluded.unpaid}; mixed: {data.finance.excluded.mixed}. Profit and account retention not verified.</p>
+              </>
+            )}
+          </section>
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
