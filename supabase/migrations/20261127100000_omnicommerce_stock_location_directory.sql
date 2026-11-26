@@ -387,4 +387,32 @@ GRANT EXECUTE ON FUNCTION public.store_list_stock_locations_v1(uuid,boolean,uuid
   public.store_stock_location_snapshot_v1(uuid,uuid,text),
   public.store_confirm_stock_location_v1(uuid,jsonb,text)
   TO service_role;
+-- Expired confirmation tokens can recover a committed receipt but cannot mutate.
+CREATE FUNCTION public.store_recover_stock_location_receipt_v1(p_actor uuid,p_request jsonb,p_key text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path='' SET timezone='UTC' AS $fn$
+DECLARE receipt public.store_stock_location_operations%ROWTYPE;
+BEGIN
+  IF NOT public.store_stock_location_staff_v1(p_actor) THEN
+    RAISE EXCEPTION 'STOCK_LOCATION_FORBIDDEN' USING ERRCODE='42501';
+  END IF;
+  IF p_key IS NULL OR p_key COLLATE pg_catalog."C" !~ '^[0-9a-f]{64}$'
+     OR NOT public.store_stock_location_request_valid_v1(p_request) THEN
+    RAISE EXCEPTION 'STOCK_LOCATION_INVALID_INPUT' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO receipt FROM public.store_stock_location_operations WHERE operation_key=p_key;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF receipt.actor_id IS DISTINCT FROM p_actor OR receipt.request IS DISTINCT FROM p_request THEN
+    RAISE EXCEPTION 'STOCK_LOCATION_IDEMPOTENCY_CONFLICT' USING ERRCODE='22023';
+  END IF;
+  IF NOT public.store_stock_location_receipt_valid_v1(receipt) THEN
+    RAISE EXCEPTION 'STOCK_LOCATION_CORRUPT_RECEIPT';
+  END IF;
+  RETURN public.store_stock_location_result_v1(receipt,true);
+END
+$fn$;
+ALTER FUNCTION public.store_recover_stock_location_receipt_v1(uuid,jsonb,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.store_recover_stock_location_receipt_v1(uuid,jsonb,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.store_recover_stock_location_receipt_v1(uuid,jsonb,text) TO service_role;
 COMMIT;

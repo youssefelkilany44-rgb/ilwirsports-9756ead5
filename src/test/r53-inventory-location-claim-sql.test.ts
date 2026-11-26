@@ -68,6 +68,10 @@ describe("R53 pending SQL on disposable PGlite fixtures (not native rehearsal)",
    const a=await rpc("store_confirm_stock_location_v1",[actor,JSON.stringify(request),"c".repeat(64)]);
    const b=await rpc("store_confirm_stock_location_v1",[actor,JSON.stringify(request),"c".repeat(64)]);
    expect(b.receipt).toEqual(a.receipt);
+   expect(await rpc("store_recover_stock_location_receipt_v1",[actor,JSON.stringify(request),"c".repeat(64)])).toMatchObject({already_applied:true,changed:false,receipt:a.receipt});
+   expect(await rpc("store_recover_stock_location_receipt_v1",[actor,JSON.stringify(request),"d".repeat(64)])).toBeNull();
+   await expect(rpc("store_recover_stock_location_receipt_v1",[outsider,JSON.stringify(request),"c".repeat(64)])).rejects.toThrow("STOCK_LOCATION_FORBIDDEN");
+   await expect(rpc("store_recover_stock_location_receipt_v1",[actor,JSON.stringify({...request,name:"Different"}),"c".repeat(64)])).rejects.toThrow("STOCK_LOCATION_IDEMPOTENCY_CONFLICT");
    expect(await rpc("store_list_stock_locations_v1",[actor,false,null,20])).toMatchObject({complete:true,coverage:"location_directory_only",items:[{code:"main",name:"Main stock room",version:"1",is_active:true}]});
    await expect(rpc("store_confirm_stock_location_v1",[actor,JSON.stringify({...request,name:"Different"}),"c".repeat(64)])).rejects.toThrow("STOCK_LOCATION_IDEMPOTENCY_CONFLICT");
    expect((await db.query("select stock,reserved from product_variants")).rows).toEqual([{stock:12,reserved:3}]);

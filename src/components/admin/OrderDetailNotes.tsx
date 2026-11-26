@@ -35,7 +35,7 @@ export function OrderNotes({
           maxLength={2000}
           disabled={pending||submitting||failed}
           aria-label="Order note"
-          placeholder="Add a note…"
+          placeholder="Add a note..."
           rows={3}
           className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus:border-emerald-500/50"
         />

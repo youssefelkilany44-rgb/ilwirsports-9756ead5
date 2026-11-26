@@ -36,9 +36,13 @@ export function InventoryAdjustmentControl({variantId,stock,onChanged}:{variantI
         mode:"confirm",variant_id:variantId,new_stock:preview.new_stock,reason:preview.reason,
         snapshot:preview.snapshot,confirmation_token:preview.confirmation_token,
       }:{mode:"preview",variant_id:variantId,new_stock:value,reason}});
-      if(result.mode==="preview")setPreview(result);
+      if(result.mode==="refused"){
+        setError(result.error.message);
+        // A refusal of a later retry cannot resolve an earlier unknown commit.
+        if(!uncertain){setPreview(null);setUncertain(false);onChanged();}
+      } else if(result.mode==="preview")setPreview(result);
       else {
-        setReceipt("Confirmed receipt "+result.receipt.audit_id+" · on-hand at adjustment "+result.receipt.after.stock);
+        setReceipt("Confirmed receipt "+result.receipt.audit_id+"; on-hand at adjustment "+result.receipt.after.stock);
         setPreview(null);setUncertain(false);setHistory(null);onChanged();
       }
     } catch {
@@ -71,7 +75,7 @@ export function InventoryAdjustmentControl({variantId,stock,onChanged}:{variantI
         </select>
       </label>
       {preview?<div className="space-y-2">
-        <p>On hand {preview.snapshot.stock} → {preview.new_stock}; held {preview.snapshot.reserved}; available after {preview.new_stock-preview.snapshot.reserved}.</p>
+        <p>On hand {preview.snapshot.stock} to {preview.new_stock}; held {preview.snapshot.reserved}; available after {preview.new_stock-preview.snapshot.reserved}.</p>
         <p className="text-muted-foreground">Confirm only after checking the physical count. Existing reservations are preserved.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={control} disabled={busy} onClick={()=>void run(true)}>Confirm adjustment</button>
@@ -79,14 +83,14 @@ export function InventoryAdjustmentControl({variantId,stock,onChanged}:{variantI
         </div>
       </div>:<button type="button" className={control} disabled={busy} onClick={()=>void run(false)}>Preview adjustment</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void showHistory()}>Manual adjustment history</button>
-      {busy&&<p role="status">Checking inventory…</p>}
+      {busy&&<p role="status">Checking inventory...<//p>}
       {uncertain&&<p role="alert">Do not submit another adjustment until the original outcome is reconciled. Keep the original confirmation for an identical retry.</p>}
       {error&&<p role="alert" className="break-words text-red-300">{error}</p>}
       {receipt&&<p role="status" className="break-all">{receipt}</p>}
       {history&&<div className="space-y-2">
         <p className="text-muted-foreground">Manual corrections only (not a complete sales or reservation movement ledger).</p>
         {history.items.length===0?<p>No manual adjustments recorded.</p>:history.items.map(item=><div key={item.id} className="border-t border-border pt-2">
-          <p>{item.before.stock} → {item.after.stock} · {reasons[item.after.reason]}</p><p>{new Date(item.created_at).toLocaleString()}</p>
+          <p>{item.before.stock} to {item.after.stock}; {reasons[item.after.reason]}</p><p>{new Date(item.created_at).toLocaleString()}</p>
         </div>)}
         {history.next_cursor&&<button type="button" className={control} disabled={busy} onClick={()=>void showHistory(history.next_cursor??undefined)}>Load more</button>}
       </div>}

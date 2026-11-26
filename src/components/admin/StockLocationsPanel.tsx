@@ -223,7 +223,7 @@ function StockLocationsEditor({
       setMessage(
         receiptVerified
           ? "Your change is recorded, but the current locations could not be refreshed. Refresh the list when the service is available."
-          : "The change could not be verified. Retry this exact confirmation while it is valid. If it has expired, an administrator must review the operation before a new change is requested.",
+          : "The change could not be verified. Retry this exact confirmation. After expiry only a committed receipt can be recovered. If no receipt is visible, retain the original approval and have an administrator reconcile it.",
       );
     } finally {
       if (isCurrentActor() && operationSequence.current === sequence) {

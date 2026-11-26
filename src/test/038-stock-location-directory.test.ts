@@ -296,20 +296,19 @@ describe("stock-location shared service and real confirmation helper", () => {
     expect(state.rpc).toHaveBeenCalledTimes(2);
   });
 
-  it("does not recover or mutate after confirmation expiry, including an earlier lost response", async () => {
-    const input = await approval();
+  it("recovers only existing exact receipts after expiry and never submits a mutation", async () => {
+    const input=await approval();
     state.rpc.mockRejectedValueOnce(new Error("lost response"));
-    await expect(manageStockLocation(actor, input)).rejects.toMatchObject({
-      code: "backend_unavailable",
-    });
-    vi.setSystemTime(new Date(Date.parse(now) + CONFIRM_TOKEN_TTL_MS));
-    const expired = manageStockLocation(actor, input);
-    await expect(expired).rejects.toMatchObject({
-      code: "confirmation_stale",
-      attemptOutcome: "not_applied",
-    });
-    await expect(expired).rejects.toThrow("earlier unknown outcome remains unresolved");
-    expect(state.rpc).toHaveBeenCalledTimes(2);
+    await expect(manageStockLocation(actor,input)).rejects.toMatchObject({code:"backend_unavailable"});
+    vi.setSystemTime(new Date(Date.parse(now)+CONFIRM_TOKEN_TTL_MS));
+    state.rpc.mockResolvedValueOnce({data:null,error:null});
+    await expect(manageStockLocation(actor,input)).rejects.toMatchObject({code:"backend_unavailable",attemptOutcome:"unverified"});
+    const replay=receipt(input.request,keyFor(input),created,true);
+    state.rpc.mockResolvedValueOnce({data:replay,error:null});
+    await expect(manageStockLocation(actor,input)).resolves.toEqual({mode:"confirmed",result:replay});
+    expect(state.rpc.mock.calls.slice(2).map(([name])=>name)).toEqual(["store_recover_stock_location_receipt_v1","store_recover_stock_location_receipt_v1"]);
+    await expect(manageStockLocation(other,input)).rejects.toMatchObject({code:"confirmation_stale"});
+    expect(state.rpc).toHaveBeenCalledTimes(4);
   });
 
   it("fails closed without exposing signing configuration when the confirmation key is unavailable", async () => {

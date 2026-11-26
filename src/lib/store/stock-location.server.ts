@@ -4,6 +4,7 @@ import {
   fingerprintConfirmState,
   issueConfirmToken,
   verifyConfirmToken,
+  verifyConfirmTokenEnvelope,
 } from "@/lib/mcp/tools/_confirm-token";
 import {
   STOCK_LOCATION_MAX_VERSION,
@@ -25,12 +26,13 @@ const TOOL = "store_manage_stock_locations";
 type RpcName =
   | "store_list_stock_locations_v1"
   | "store_stock_location_snapshot_v1"
-  | "store_confirm_stock_location_v1";
+  | "store_confirm_stock_location_v1"
+  | "store_recover_stock_location_receipt_v1";
 type StockLocationDatabase = {
   rpc(name: RpcName, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
 };
 // Neither private table is directly readable/writable by the service client.
-// Keep the transitional typed surface limited to these three reviewed RPCs.
+// Keep the transitional typed surface limited to these reviewed RPCs.
 const database = supabaseAdmin as unknown as StockLocationDatabase;
 export class StockLocationError extends Error {
   constructor(
@@ -43,7 +45,7 @@ export class StockLocationError extends Error {
   }
 }
 const unavailable =
-  "The directory result could not be verified. If this followed a confirmation, retry the identical request while its token is valid. Expired-token receipt recovery is not available.";
+  "The directory result could not be verified. If this followed a confirmation, retry the identical request; expired tokens can only recover an existing receipt.";
 const errors: Record<string, [StockLocationErrorCode, string, string]> = {
   STOCK_LOCATION_FORBIDDEN: ["forbidden", "Store staff access required.", "42501"],
   STOCK_LOCATION_INVALID_INPUT: [
@@ -353,6 +355,19 @@ export async function manageStockLocation(
     );
   }
   if (!verified.ok) {
+    if(verified.code==="confirm_token_expired"){
+      const envelope=verifyConfirmTokenEnvelope({token:input.confirmation_token,actorId,tool:TOOL,target:target(request)});
+      if(envelope.ok&&envelope.expired&&envelope.fingerprint===fingerprintConfirmState(requestVector(request))){
+        const key=fingerprintConfirmState([TOOL,actorId,envelope.nonce]);
+        const receipt=await rpc("store_recover_stock_location_receipt_v1",{p_actor:actorId,p_request:request,p_key:key});
+        if(receipt!==null){
+          const result=validateReceipt(receipt,actorId,key,request);
+          if(!result.already_applied||result.changed)failDatabase();
+          return {mode:"confirmed",result};
+        }
+        throw new StockLocationError("backend_unavailable","No committed receipt is currently visible. The earlier outcome remains unresolved; an expired token cannot write.","unverified");
+      }
+    }
     throw new StockLocationError(
       "confirmation_stale",
       "Confirmation is invalid, changed or expired. This request was not submitted. An earlier unknown outcome remains unresolved; a fresh preview does not recover its receipt.",

@@ -51,7 +51,7 @@ export const manageStockLocations = createServerFn({ method: "POST" })
       }
     } catch {
       throw new Error(
-        "The location operation outcome could not be verified. Retry the identical approval while its token is valid. A later refusal does not resolve an earlier unknown outcome; expired-token receipt recovery is not available.",
+        "The location operation outcome could not be verified. Retry the identical approval. After expiry it can recover a committed receipt only. A missing receipt or later refusal does not resolve an earlier unknown outcome.",
       );
     }
   });

@@ -175,15 +175,12 @@ describe("stock-location function refusal data contract", () => {
     expect(JSON.stringify(refusal)).not.toContain("PRIVATE_DETAIL");
   });
 
-  it("returns a first expired approval as an explicit refusal without any confirm RPC", async () => {
-    const input = await approval();
-    vi.setSystemTime(new Date(Date.parse(now) + CONFIRM_TOKEN_TTL_MS));
-    expect(serialize(await invoke(input))).toMatchObject({
-      mode: "refused",
-      attempt_outcome: "not_applied",
-      error: { code: "confirmation_stale" },
-    });
-    expect(state.rpc).toHaveBeenCalledTimes(1);
+  it("checks an expired approval read-only and never asserts missing receipt proves no commit", async () => {
+    const input=await approval();
+    vi.setSystemTime(new Date(Date.parse(now)+CONFIRM_TOKEN_TTL_MS));
+    state.rpc.mockResolvedValueOnce({data:null,error:null});
+    await expect(invoke(input)).rejects.toThrow("outcome could not be verified");
+    expect(state.rpc.mock.calls[1][0]).toBe("store_recover_stock_location_receipt_v1");
   });
 
   it("returns an authenticated first role refusal as data without relying on serialized Error properties", async () => {
@@ -227,15 +224,13 @@ describe("stock-location function refusal data contract", () => {
     await expect(invoke(input)).rejects.toThrow("outcome could not be verified");
   });
 
-  it("labels only the current expired retry as refused after a prior unknown response", async () => {
-    const input = await approval();
+  it("keeps an earlier unknown response unresolved after an expired receipt lookup misses", async () => {
+    const input=await approval();
     state.rpc.mockRejectedValueOnce(new Error("lost response"));
     await expect(invoke(input)).rejects.toThrow("outcome could not be verified");
-    vi.setSystemTime(new Date(Date.parse(now) + CONFIRM_TOKEN_TTL_MS));
-    const refusal = serialize(await invoke(input));
-    expect(refusal).toMatchObject({ mode: "refused", attempt_outcome: "not_applied" });
-    if (refusal.mode !== "refused") throw new Error("Expected the current retry refusal");
-    expect(refusal.error.message).toContain("earlier unknown outcome remains unresolved");
-    expect(state.rpc).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(new Date(Date.parse(now)+CONFIRM_TOKEN_TTL_MS));
+    state.rpc.mockResolvedValueOnce({data:null,error:null});
+    await expect(invoke(input)).rejects.toThrow("outcome could not be verified");
+    expect(state.rpc.mock.calls[2][0]).toBe("store_recover_stock_location_receipt_v1");
   });
 });

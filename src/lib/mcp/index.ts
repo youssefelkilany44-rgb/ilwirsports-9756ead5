@@ -1,3 +1,9 @@
+import storeMediaLibraryGetTool from "./tools/store-media-library-get";
+import storeMediaLibraryEditTool from "./tools/store-media-library-edit";
+import storeMediaUploadCreateTool from "./tools/store-media-upload-create";
+import storeMediaUploadJobTool from "./tools/store-media-upload-job";
+import storeMediaCreateDerivativeTool from "./tools/store-media-create-derivative";
+import storeMediaImportArtworkTool from "./tools/store-media-import-artwork";
 import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
 import storeAddOrderNoteTool from "./tools/store-add-order-note";
 import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
@@ -300,6 +306,12 @@ export default defineMcp({
     storeGetMediaLineageTool,
     storeMediaLibraryJobsTool,
     storeMediaLibraryListTool,
+    storeMediaLibraryGetTool,
+    storeMediaLibraryEditTool,
+    storeMediaUploadCreateTool,
+    storeMediaUploadJobTool,
+    storeMediaCreateDerivativeTool,
+    storeMediaImportArtworkTool,
     storeListPagesTool,
     storeGetPageTool,
     storeGetVisualPageReceiptTool,
@@ -514,4 +526,3 @@ export default defineMcp({
     pickMyLineupSpotTool,
   ]),
 });
-

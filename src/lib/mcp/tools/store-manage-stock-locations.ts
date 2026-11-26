@@ -11,7 +11,7 @@ export default defineTool({
   name: "store_manage_stock_locations",
   title: "Preview or confirm stock-location metadata",
   description:
-    "Store staff only (admin, super_admin, store_manager). Preview creating an actual location, editing its name, deactivating it or reactivating it. Confirm only after owner approval, echoing the complete returned request and signed confirmation_token. Codes are immutable lowercase ASCII and remain reserved when inactive. No delete, stock allocation, quantity change, receiving or procurement is provided. Preview only reads. Confirm binds the verified actor, this fixed tool, target and exact snapshot/request; a generic confirm flag is insufficient. The immutable operation receipt describes the original change, including on replay, and is not proof of current metadata. After an unknown result, retry the identical request while its 15-minute token is valid. Expired-token receipt recovery is not supported; a fresh preview is a new decision, not reconciliation of the old outcome.",
+    "Store staff only (admin, super_admin, store_manager). Preview creating an actual location, editing its name, deactivating it or reactivating it. Confirm only after owner approval, echoing the complete returned request and signed confirmation_token. Codes are immutable lowercase ASCII and remain reserved when inactive. No delete, stock allocation, quantity change, receiving or procurement is provided. Preview only reads. Confirm binds the verified actor, this fixed tool, target and exact snapshot/request; a generic confirm flag is insufficient. The immutable operation receipt describes the original change, including on replay, and is not proof of current metadata. After an unknown result, retry the identical request. Once the 15-minute token expires, the server can recover a committed receipt only, never mutate. A missing receipt does not prove that a prior attempt did not commit.",
   inputSchema: stockLocationManageFields,
   outputSchema: { result: stockLocationManageResultSchema },
   annotations: {
@@ -40,7 +40,7 @@ export default defineTool({
       }
     } catch {
       return errorResult(
-        "The location operation result is unavailable. Retry the identical approval while its token is valid; expired-token receipt recovery is not available.",
+        "The location operation result is unavailable. Retry the identical approval; after expiry only existing receipt recovery is allowed.",
         "backend_unavailable",
       );
     }

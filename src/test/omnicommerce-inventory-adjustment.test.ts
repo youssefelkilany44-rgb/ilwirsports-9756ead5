@@ -34,8 +34,10 @@ describe("signed manual inventory correction",()=>{
   await expect(executeInventoryAdjustment(actor,{...input,new_stock:6})).rejects.toMatchObject({code:"confirmation_stale"});
   await expect(executeInventoryAdjustment(product,input)).rejects.toMatchObject({code:"confirmation_stale"});
   expect(G.rpc).toHaveBeenCalledTimes(1);
-  G.rpc.mockResolvedValueOnce({data:null,error:{message:"INVENTORY_STALE_PREVIEW"}});
-  await expect(executeInventoryAdjustment(actor,input)).rejects.toMatchObject({code:"confirmation_stale"});
+  G.rpc.mockResolvedValueOnce({data:null,error:{message:"INVENTORY_STALE_PREVIEW",code:"P0001"}});
+  await expect(executeInventoryAdjustment(actor,input)).rejects.toMatchObject({code:"confirmation_stale",attemptOutcome:"not_applied"});
+  G.rpc.mockResolvedValueOnce({data:null,error:{message:"INVENTORY_STALE_PREVIEW",code:"08006"}});
+  await expect(executeInventoryAdjustment(actor,input)).rejects.toMatchObject({code:"backend_unavailable",attemptOutcome:"unverified"});
  });
  it("fails closed on inconsistent database receipt",async()=>{
   const input=await confirmInput();G.rpc.mockResolvedValueOnce({data:{...receipt,after:{...receipt.after,stock:9}},error:null});

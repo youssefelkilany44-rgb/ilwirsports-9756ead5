@@ -6,8 +6,13 @@ export const adjustInventory = createServerFn({method:"POST"})
   .middleware([requireSupabaseAuth])
   .inputValidator((input:unknown)=>inventoryAdjustmentInputSchema.parse(input))
   .handler(async ({data,context})=>{
-    const {executeInventoryAdjustment}=await import("./inventory-adjustment.server");
-    return executeInventoryAdjustment(context.userId,data);
+    const {executeInventoryAdjustment,InventoryAdjustmentError}=await import("./inventory-adjustment.server");
+    try { return await executeInventoryAdjustment(context.userId,data); }
+    catch (error) {
+      if(error instanceof InventoryAdjustmentError && error.attemptOutcome==="not_applied")
+        return {mode:"refused" as const,attempt_outcome:"not_applied" as const,error:{code:error.code,message:error.message}};
+      throw error;
+    }
   });
 export const getInventoryAdjustmentHistory = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])

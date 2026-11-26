@@ -381,7 +381,7 @@ describe("stock location directory UI", () => {
     await click(screen.getByRole("button", { name: "Confirm location change" }));
     h.manage.mockRejectedValueOnce(new Error("confirmation expired"));
     await click(await screen.findByRole("button", { name: "Retry same confirmation" }));
-    await screen.findByText(/administrator must review the operation/);
+    await screen.findByText(/have an administrator reconcile it/);
     expect(
       screen.queryByRole("heading", { name: "Location change recorded" }),
     ).not.toBeInTheDocument();

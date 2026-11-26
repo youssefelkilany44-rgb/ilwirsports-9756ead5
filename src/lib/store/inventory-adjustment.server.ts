@@ -23,7 +23,7 @@ const rpc = (name: string, args: Record<string, unknown>) =>
     supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
       name: string,
       args: Record<string, unknown>,
-    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+    ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
   )(name, args);
 const messages: Record<string, [string, string]> = {
   INVENTORY_FORBIDDEN: ["forbidden", "Staff access required."],
@@ -48,13 +48,15 @@ export class InventoryAdjustmentError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly attemptOutcome: "not_applied" | "unverified" = "unverified",
   ) {
     super(message);
   }
 }
-function failRpc(message: string): never {
-  const found = Object.entries(messages).find(([key]) => message.includes(key))?.[1];
-  if (found) throw new InventoryAdjustmentError(found[0], found[1]);
+function failRpc(message: string, sqlstate?: string): never {
+  const required = message === "INVENTORY_FORBIDDEN" ? "42501" : message === "INVENTORY_INVALID_ADJUSTMENT" ? "22023" : "P0001";
+  const found = Object.hasOwn(messages, message) && sqlstate === required ? messages[message] : undefined;
+  if (found) throw new InventoryAdjustmentError(found[0], found[1], "not_applied");
   throw new InventoryAdjustmentError(
     "backend_unavailable",
     "Inventory operation could not be verified. Retry the same confirmation or inspect history.",
@@ -89,12 +91,12 @@ export async function executeInventoryAdjustment(
       p_actor: actorId,
       p_variant: input.variant_id,
     });
-    if (error !== null) failRpc(error?.message ?? "");
+    if (error !== null) failRpc(error?.message ?? "", error?.code);
     const parsed = inventorySnapshotSchema.safeParse(data);
     if (!parsed.success || parsed.data.variant_id !== input.variant_id) failRpc("");
     const snapshot = parsed.data;
     const refusal = validateInventoryTarget(snapshot, input.new_stock, input.reason);
-    if (refusal) throw new InventoryAdjustmentError("invalid_input", refusal);
+    if (refusal) throw new InventoryAdjustmentError("invalid_input", refusal, "not_applied");
     const confirmation_token = issueConfirmToken({
       actorId,
       tool,
@@ -111,7 +113,7 @@ export async function executeInventoryAdjustment(
   }
   const snapshot = input.snapshot!;
   const refusal = validateInventoryTarget(snapshot, input.new_stock, input.reason);
-  if (refusal) throw new InventoryAdjustmentError("invalid_input", refusal);
+  if (refusal) throw new InventoryAdjustmentError("invalid_input", refusal, "not_applied");
   const verified = verifyConfirmToken({
     token: input.confirmation_token!,
     actorId,
@@ -123,6 +125,7 @@ export async function executeInventoryAdjustment(
     throw new InventoryAdjustmentError(
       "confirmation_stale",
       "Confirmation invalid or expired. Reconcile the original receipt using store_get_inventory_history before seeking a new approval.",
+      "not_applied",
     );
   // The signed nonce is consumed by the same transactional audit insert as the stock mutation.
   // No separate token redemption that could burn a valid token before a failed transaction.
@@ -138,7 +141,7 @@ export async function executeInventoryAdjustment(
     p_reason: input.reason,
     p_key: key,
   });
-  if (error !== null) failRpc(error?.message ?? "");
+  if (error !== null) failRpc(error?.message ?? "", error?.code);
   const parsed = inventoryReceiptSchema.safeParse(data);
   if (!parsed.success) failRpc("");
   const receipt = parsed.data;
@@ -173,7 +176,7 @@ export async function readInventoryAdjustmentHistory(actorId: string, raw: unkno
     .limit(input.limit + 1);
   if (input.cursor) q = q.gt("id", input.cursor);
   const { data, error, count } = await q;
-  if (error !== null || !Array.isArray(data) || typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || data.length !== Math.min(count,input.limit+1) || data.some((r,i)=>r.entity_id!==input.variant_id || r.entity!=="product_variants" || r.action!==ACTION || (input.cursor!==undefined&&r.id<=input.cursor) || (i>0&&data[i-1].id>=r.id))) failRpc(error?.message ?? "");
+  if (error !== null || !Array.isArray(data) || typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || data.length !== Math.min(count,input.limit+1) || data.some((r,i)=>r.entity_id!==input.variant_id || r.entity!=="product_variants" || r.action!==ACTION || (input.cursor!==undefined&&r.id<=input.cursor) || (i>0&&data[i-1].id>=r.id))) failRpc(error?.message ?? "", error?.code);
   const items = data.slice(0, input.limit).map(({id,created_at,before,after})=>({id,created_at,before,after}));
   const complete = data.length <= input.limit;
   const parsed = inventoryHistoryResultSchema.safeParse({

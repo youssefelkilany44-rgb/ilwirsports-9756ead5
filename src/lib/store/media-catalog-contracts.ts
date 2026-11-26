@@ -35,3 +35,15 @@ export function canonicalMediaAsset(raw:unknown){
  if(a.path!==mediaPath(a.sha256,a.mime)||a.mime==="application/pdf")throw Error("media_catalog_unavailable");
  return a;
 }
+
+export const mediaUploadOrigin=z.object(originShape).strict();
+export const mediaUploadJobRow=mediaCatalogJobRow.omit({created_at:true}).extend({
+ folder:folderSchema,lease:id.nullable(),lease_until:timestamp.nullable(),...originShape
+}).strict();
+export const mediaUploadTicket=z.object({id,path:z.string(),token:z.string().min(1).max(8192),signedUrl:z.string().url(),expiresInSeconds:z.literal(7200)}).strict();
+export const mediaUploadFinalReceipt=z.object({asset:mediaCatalogAsset,replayed:z.boolean()}).strict();
+export const mediaUploadCancelReceipt=z.object({id,state:z.literal("cancelled")}).strict();
+export const mediaUploadStatusReceipt=z.object({id,state,attempts:z.number().int().min(0).max(3),failure:mediaCatalogJob.shape.failure,asset:mediaCatalogAsset.nullable(),expiresAt:timestamp,origin:mediaUploadOrigin}).strict();
+export const mediaUploadJobResult=z.union([mediaUploadStatusReceipt,mediaUploadFinalReceipt,mediaUploadCancelReceipt]);
+export const mediaDerivativeReceipt=mediaUploadFinalReceipt.extend({sourceId:id,sourceSha256:digest,width:dimension,height:dimension}).strict();
+export const mediaImportReceipt=mediaUploadFinalReceipt.extend({sourceUrl:z.string().url()}).strict();
