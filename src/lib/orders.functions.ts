@@ -564,31 +564,33 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
     const lookup=async(allow:boolean)=>{const {data:raw,error}=await rpc("submit_store_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
     let receipt=await lookup(false);
-    const {assertManualProofReadOnly}=await import("@/lib/store/checkout-client-evidence");
-    assertManualProofReadOnly(receipt,{actor:userId,order:order.id,path:data.receipt_path});
+    const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
+    const expected={actor:userId,order:order.id,path:data.receipt_path};
+    assertManualProofReadOnly(receipt,expected);
     // A reconciliation request is a separate, terminal, lookup-only branch.
     if(data.reconcile_only){
       if(receipt.state==="absent"||receipt.created!==false)throw Error("Receipt not yet verified. No new payment was submitted.");
-      return {ok:true as const,payment_id:receipt.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:receipt.payment_status,order_status:receipt.order_status};
+      const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:true});
+      return {ok:true as const,payment_id:verified.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:verified.payment_status,order_status:verified.order_status};
     }
     if(receipt.state==="absent"&&receipt.order_id===order.id&&receipt.actor_id===userId){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");const {domain}=await assertOrderRailAllowed(order.id,"duitnow");if(domain!=="store")throw new Error("Manual receipt must use its own order authority");
       const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);receipt=await lookup(true);
     }
-    if(!isReceiptIdentifier(receipt.payment_id)||receipt.order_id!==order.id||receipt.actor_id!==userId||receipt.receipt_path!==data.receipt_path||typeof receipt.created!=="boolean"||!["pending_review","succeeded"].includes(String(receipt.payment_status))||typeof receipt.order_status!=="string")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");
-    if(receipt.created&&(receipt.payment_status!=="pending_review"||receipt.order_status!=="pending_review"))throw Error("manual_proof_unverified");
-    const paymentId=receipt.payment_id;
+    const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
+    if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
+    const paymentId=verified.payment_id;
     let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
-    if(receipt.created){
+    if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,userId)).receipt_status; } catch {receiptStatus="ocr_failed";}
       try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
       try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
     }
     let whatsappNumber:string|null=null;
-    if(!data.reconcile_only&&receipt.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
-    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:receipt.created,payment_status:receipt.payment_status,order_status:receipt.order_status};
+    if(!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
+    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
   });
 
 const WhatsAppOrderClaimSchema = z

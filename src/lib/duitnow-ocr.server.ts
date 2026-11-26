@@ -181,7 +181,7 @@ export async function runDuitNowReceiptOcr(
 
   const { data: signed, error: signedError } = await supabaseAdmin.storage
     .from("manual-payments")
-    .createSignedUrl(payment.provider_ref, 300);
+    .createSignedUrl(path, 300);
   if (signedError || !signed?.signedUrl) {
     return markOcrFailed("receipt_image_unavailable");
   }

@@ -40,6 +40,7 @@
 const { execSync } = require("node:child_process");
 const { readFileSync, readdirSync, existsSync } = require("node:fs");
 const path = require("node:path");
+const { containsTruncateInDollarBody } = require("./truncate-body-guard.cjs");
 
 const quick = process.argv.includes("--quick");
 const forceBuild = process.argv.includes("--build");
@@ -122,12 +123,17 @@ const recent = readdirSync(migDir)
   .filter((f) => !SUPERSEDED.has(f));
 for (const f of recent) {
   const src = readFileSync(path.join(migDir, f), "utf8");
-  const code = src.replace(/--[^\n]*/g, "");
-  if (/\$\w*\$[\s\S]*?\bTRUNCATE\b[\s\S]*?\$\w*\$/i.test(code) && !src.includes("-- allow-truncate")) {
+  if (containsTruncateInDollarBody(src) && !src.includes("-- allow-truncate")) {
     bad(`${f}: TRUNCATE inside a function body — use DELETE (readers are not blocked) or add '-- allow-truncate' with a reason`);
   }
 }
 ok(`scanned ${recent.length} recent migrations for TRUNCATE-in-function`);
+try {
+  sh(`"${process.execPath}" --test scripts/truncate-body-guard.test.cjs`, { timeout: 60_000 });
+  ok("migration TRUNCATE body guard controls");
+} catch (e) {
+  bad(`migration TRUNCATE guard controls failed:\n${String(e.stdout || e.message).slice(-2500)}`);
+}
 
 // 3a. Committed closure (incident 2026-10-19): tsc below runs on the WORKING TREE, so an
 //     untracked or uncommitted file can hide a HEAD that Lovable cannot build.
@@ -185,7 +191,7 @@ if (!quick) {
     });
     ok("tsc --noEmit");
   } catch (e) {
-    bad(`tsc failed:\n${String(e.stdout || e.message).slice(0, 1500)}`);
+    bad(`tsc failed:\n${String(e.stdout || e.message)}`);
   }
   try {
     sh(

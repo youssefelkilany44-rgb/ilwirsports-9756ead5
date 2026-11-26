@@ -108,6 +108,10 @@ async function refreshProductDraft(
     }
   }
 
+  // A repair can return a missing revision. Never publish or record a review without a CAS version.
+  const reviewedVersion = article.updated_at;
+  if (!reviewedVersion) return { published: null, reason: "source_version_unavailable" };
+
   // The server readiness checks already consult original content and live links.
   // This read does not mutate or fabricate any fact.
   let score = 0;
@@ -141,7 +145,7 @@ async function refreshProductDraft(
       await db.from("articles").update({ metadata: {
         ...meta, autopilot_status: "blocked", autopilot_blockers: reason,
         autopilot_checked_at: new Date().toISOString(),
-      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id).eq("updated_at",article.updated_at);
+      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id).eq("updated_at", reviewedVersion);
     }
     return { published: null, reason };
   }
@@ -152,7 +156,7 @@ async function refreshProductDraft(
     try {
       const binding=await readArticleSourceBinding(product.id,db);
       if(!binding||!matchesArticleSourceBinding(ownership.source_binding,binding))return {published:null,reason:"article_bound_source_changed"};
-      const receipt=await recordArticleSkills(db,{article,product,articleVersion:article.updated_at!,sourceFingerprint:binding.fingerprint});
+      const receipt=await recordArticleSkills(db,{article,product,articleVersion:reviewedVersion,sourceFingerprint:binding.fingerprint});
       if(receipt.state!=="passed"||!receipt.id)return {published:null,reason:"article_skill_"+receipt.state};
       skillReceiptId=receipt.id;
     } catch {return {published:null,reason:"article_skill_unavailable"};}
@@ -180,7 +184,7 @@ async function refreshProductDraft(
   });
   // Compare-and-swap protects against racing editor changes. The agent can
   // auto-fix EMPTY metadata on its OWN content, never rewrite existing prose.
-  let update = db.from("articles").update({
+  const update = db.from("articles").update({
     status: "published",
     published_at: new Date().toISOString(),
     country_code: "MY",
@@ -197,8 +201,7 @@ async function refreshProductDraft(
       product_source_updated_at: product.updated_at,
       ...(skillReceiptId?{article_skill_review_required:true,article_skill_receipt_id:skillReceiptId}:{}),
     },
-  }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
-  if (article.updated_at) update = update.eq("updated_at", article.updated_at);
+  }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id).eq("updated_at", reviewedVersion);
   const { data: saved, error } = await update.select("slug").maybeSingle();
   if (error) return { published: null, reason: "publish_write_failed" };
   return saved ? { published: saved.slug, reason: null } : { published: null, reason: "changed_during_review" };

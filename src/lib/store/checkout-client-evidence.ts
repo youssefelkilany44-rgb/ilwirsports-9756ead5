@@ -92,14 +92,14 @@ export function verifyManualProofReceipt(value:unknown,expected:{actor:string;or
  if(!r||r.ok!==true||!isReceiptIdentifier(r.payment_id)||r.actor_id!==expected.actor||r.order_id!==expected.order||r.receipt_path!==expected.path||
    !validProofPath(r.receipt_path,expected.actor,expected.order)||typeof r.created!=="boolean"||(expected.reconcile&&r.created)||
    (r.payment_status!=="pending_review"&&r.payment_status!=="succeeded")||
-   !["pending_review","paid","packed","shipped","delivered","refunded","refund_requested","cancelled"].includes(String(r.order_status))||
+   (typeof r.order_status!=="string"||!["pending_review","paid","packed","shipped","delivered","refunded","refund_requested","cancelled"].includes(r.order_status))||
    (r.whatsapp_number!==null&&typeof r.whatsapp_number!=="string"))throw Error("manual_proof_unverified");
- return {payment_id:r.payment_id,created:r.created,payment_status:r.payment_status,order_status:r.order_status as string,whatsapp_number:r.whatsapp_number as string|null};
+ return {payment_id:r.payment_id,created:r.created,payment_status:r.payment_status,order_status:r.order_status,whatsapp_number:r.whatsapp_number as string|null};
 }
 
 /** A read-only RPC response can never authorize the create-only side effects. */
 export function assertManualProofReadOnly(raw:unknown,expected:{actor:string;order:string;path:string}){
  const r=raw as Record<string,unknown>|null;
  if(r&&r.state==="absent"&&Object.keys(r).sort().join(",")==="actor_id,order_id,state"&&r.actor_id===expected.actor&&r.order_id===expected.order)return;
- if(!r||Object.keys(r).sort().join(",")!=="actor_id,created,order_id,order_status,payment_id,payment_status,receipt_path"||r.created!==false||!isReceiptIdentifier(r.payment_id)||r.actor_id!==expected.actor||r.order_id!==expected.order||r.receipt_path!==expected.path||!validProofPath(r.receipt_path,expected.actor,expected.order)||!["pending_review","succeeded"].includes(String(r.payment_status))||typeof r.order_status!=="string")throw Error("manual_proof_read_only_unverified");
+ if(!r||Object.keys(r).sort().join(",")!=="actor_id,created,order_id,order_status,payment_id,payment_status,receipt_path"||r.created!==false||!isReceiptIdentifier(r.payment_id)||r.actor_id!==expected.actor||r.order_id!==expected.order||r.receipt_path!==expected.path||!validProofPath(r.receipt_path,expected.actor,expected.order)||(r.payment_status!=="pending_review"&&r.payment_status!=="succeeded")||typeof r.order_status!=="string")throw Error("manual_proof_read_only_unverified");
 }
