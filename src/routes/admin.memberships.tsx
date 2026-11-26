@@ -22,6 +22,7 @@ import {
   adminResetTestMembership,
 } from "@/lib/membership-admin.functions";
 import { approveMembershipIntent } from "@/lib/membership-billing.functions";
+import { describeMembershipIntentMoney } from "@/lib/membership-finance-read";
 
 export const Route = createFileRoute("/admin/memberships")({
   component: AdminMembershipsRoute,
@@ -30,11 +31,6 @@ export const Route = createFileRoute("/admin/memberships")({
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("en-MY", { dateStyle: "medium" });
-}
-function money(c: number) {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(
-    (c ?? 0) / 100,
-  );
 }
 
 type TimedGrant = {
@@ -145,13 +141,13 @@ function AdminMembershipsRoute() {
       {/* KPI strip */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-7">
         {[
-          ["MRR", money(Number(k.mrr_cents ?? 0))],
-          ["Plus", k.active_plus ?? 0],
-          ["Pro", k.active_pro ?? 0],
-          ["Elite", k.active_elite ?? 0],
-          ["Past due", k.past_due ?? 0],
-          ["Pending", k.pending_intents ?? 0],
-          ["Churn 30d", k.cancelled_30d ?? 0],
+          ["MRR", "Not reconciled"],
+          ["Plus", k.active_plus ?? "Unavailable"],
+          ["Pro", k.active_pro ?? "Unavailable"],
+          ["Elite", k.active_elite ?? "Unavailable"],
+          ["Past due", k.past_due ?? "Unavailable"],
+          ["Pending", k.pending_intents ?? "Unavailable"],
+          ["Churn 30d", k.cancelled_30d ?? "Unavailable"],
         ].map(([label, value]) => (
           <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-3">
             <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">
@@ -168,7 +164,11 @@ function AdminMembershipsRoute() {
           Pending DuitNow receipts
         </h2>
         <div className="mt-3 divide-y divide-white/10">
-          {(intents.data ?? []).length === 0 ? (
+          {intents.isError ? (
+            <p className="py-3 text-sm text-amber-200">Pending receipts unavailable. Retry after the source recovers.</p>
+          ) : intents.isLoading ? (
+            <p className="py-3 text-sm text-mist">Loading pending receipts...</p>
+          ) : (intents.data ?? []).length === 0 ? (
             <p className="py-3 text-sm text-mist">No pending receipts.</p>
           ) : (
             (intents.data ?? []).map((row: any) => (
@@ -179,7 +179,8 @@ function AdminMembershipsRoute() {
                 </span>
                 <span className="uppercase">{row.tier}</span>
                 <span className="text-mist">{row.cycle}</span>
-                <span>{money(row.amount_cents)}</span>
+                <span>{describeMembershipIntentMoney(row).amount}</span>
+                <span className="text-mist">Mode: {describeMembershipIntentMoney(row).mode}</span>
                 <span className="text-mist">ref: {row.provider_ref ?? "—"}</span>
                 <button
                   onClick={() => {
@@ -187,7 +188,7 @@ function AdminMembershipsRoute() {
                     // Require an explicit confirm naming who gets what.
                     if (
                       !window.confirm(
-                        `Approve ${row.tier.toUpperCase()} (${row.cycle}) for @${row.profile?.username ?? row.user_id.slice(0, 8)} at ${money(row.amount_cents)}? Verify payment proof before approving.`,
+                        `Approve ${row.tier.toUpperCase()} (${row.cycle}) for @${row.profile?.username ?? row.user_id.slice(0, 8)} at ${describeMembershipIntentMoney(row).amount} (mode: ${describeMembershipIntentMoney(row).mode})? Verify payment proof before approving.`,
                       )
                     ) {
                       return;

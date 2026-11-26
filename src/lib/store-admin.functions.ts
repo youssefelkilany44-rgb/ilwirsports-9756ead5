@@ -93,9 +93,9 @@ export const getStoreToday = createServerFn({ method: "GET" })
     const { summariseStoreToday } = await import("@/lib/store-today");
 
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    let { data, error } = await supabaseAdmin
+    let { data, error, count } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode")
+      .select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode", { count: "exact" })
       .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
       .order("created_at", { ascending: false })
       .limit(2000);
@@ -106,24 +106,24 @@ export const getStoreToday = createServerFn({ method: "GET" })
       if (isMissingPaidAt) {
         const retry = await supabaseAdmin
           .from("orders")
-          .select("id, status, total_cents, currency, created_at, updated_at, payment_mode")
+          .select("id, status, total_cents, currency, created_at, updated_at, payment_mode", { count: "exact" })
           .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
           .order("created_at", { ascending: false })
           .limit(2000);
         data = retry.data as any;
         error = retry.error as any;
+        count = retry.count;
       }
     }
     // No silent zero. A briefing that cannot read the orders table must say so,
     // not report a quiet morning.
     if (error) throw new Error(`STORE_TODAY_UNAVAILABLE:${error.message}`);
 
-    const rows = (data ?? []) as any[];
-    return summariseStoreToday(
-      rows,
-      new Date(),
-      (rows.find((row) => row.currency)?.currency ?? "MYR").toUpperCase(),
-    );
+    if (!Array.isArray(data) || !Number.isSafeInteger(count) || count !== data.length) {
+      throw new Error("STORE_TODAY_UNAVAILABLE:incomplete orders read");
+    }
+    // The overview is explicitly an MYR order-value report, not a currency conversion.
+    return summariseStoreToday(data, new Date(), "MYR");
   });
 
 /**

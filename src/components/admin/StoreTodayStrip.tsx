@@ -20,7 +20,8 @@ import { BUSINESS_TIME_ZONE_LABEL } from "@/lib/business-day";
  * learns to ignore red badges.
  */
 
-function money(cents: number, currency: string): string {
+function money(cents: number | null, currency: string): string {
+  if (cents === null) return "Unverified";
   return `${currency} ${(cents / 100).toFixed(2)}`;
 }
 
@@ -105,13 +106,13 @@ export function StoreTodayStrip() {
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Tile
-                label="Paid today"
+                label="Paid order value today"
                 value={money(today.paidTodayCents, today.currency)}
-                hint={`${today.ordersPaidToday} order${today.ordersPaidToday === 1 ? "" : "s"}`}
+                hint={`${today.ordersPaidToday} known-mode orders; not captured revenue`}
                 to="/admin/orders"
               />
               <Tile
-                label="Paid · 7 days"
+                label="Paid order value · 7 days"
                 value={money(today.paidWeekCents, today.currency)}
                 to="/admin/store/analytics"
               />

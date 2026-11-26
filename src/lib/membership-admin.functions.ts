@@ -5,6 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { projectMembershipKpis } from "@/lib/membership-finance-read";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
@@ -118,14 +119,17 @@ export const adminListPendingIntents = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    const { data, error, count } = await supabaseAdmin
       .from("membership_billing_intents")
-      .select("id,user_id,tier,cycle,provider,amount_cents,currency,status,provider_ref,created_at")
+      .select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_ref,created_at", { count: "exact" })
       .eq("status", "pending")
       .eq("provider", "manual")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
+    if (!Array.isArray(data) || !Number.isSafeInteger(count) || count !== data.length) {
+      throw new Error("Pending membership billing intents unavailable: incomplete read");
+    }
     // hydrate username for display
     const ids = Array.from(new Set((data ?? []).map((r) => r.user_id)));
     const profileMap: Record<
@@ -149,7 +153,7 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
     const { supabase } = context as any;
     const { data, error } = await supabase.rpc("admin_membership_kpis");
     if (error) throw new Error(error.message);
-    return data as Record<string, number | string>;
+    return projectMembershipKpis(data);
   });
 
 /** Resolve an exact, stable player handle for admin membership grants.

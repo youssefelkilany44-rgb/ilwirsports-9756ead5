@@ -21,6 +21,7 @@ const order = (over: Partial<Parameters<typeof summariseStoreToday>[0][number]> 
   status: "paid",
   total_cents: 7900,
   currency: "MYR",
+  payment_mode: "live",
   created_at: "2026-09-07T02:00:00Z",
   paid_at: "2026-09-07T02:00:00Z",
   ...over,
@@ -76,7 +77,7 @@ describe("today is the SHOP's today", () => {
     }
   });
 
-  it("SF09: never counts a sandbox order as money, but keeps live and unknown", () => {
+  it("SF09: never counts sandbox or unknown-mode money as verified live value", () => {
     const summary = summariseStoreToday(
       [
         order({ id: "sb", total_cents: 50000, payment_mode: "sandbox" }),
@@ -85,9 +86,9 @@ describe("today is the SHOP's today", () => {
       ],
       NOW,
     );
-    expect(summary.paidTodayCents).toBe(8900);
-    expect(summary.paidWeekCents).toBe(8900);
-    expect(summary.ordersPaidToday).toBe(2);
+    expect(summary.paidTodayCents).toBeNull();
+    expect(summary.paidWeekCents).toBeNull();
+    expect(summary.ordersPaidToday).toBe(1);
   });
 });
 
@@ -96,10 +97,28 @@ describe("SF09: merchant statistics exclude sandbox orders", () => {
   const brain = readFileSync("src/lib/store-brain.functions.ts", "utf8");
   it("filters the analytics live-orders read and the brain paid-orders read", () => {
     const filter = '.or("payment_mode.is.null,payment_mode.neq.sandbox")';
-    const liveRead = admin.slice(admin.indexOf('.select("status, total_cents, created_at, payment_mode")'));
-    expect(liveRead.slice(0, 400)).toContain(filter);
+    expect(admin).toContain("getStoreAnalyticsMoneyScopeError");
+    expect(admin).toContain(filter);
     const brainRead = brain.slice(brain.indexOf('.eq("status", "paid")'));
     expect(brainRead.slice(0, 200)).toContain(filter);
+  });
+});
+
+describe("R53 explicit monetary scope", () => {
+  it("never mixes foreign or missing currency into MYR", () => {
+    for (const currency of ["USD", null, "myr"]) {
+      const summary = summariseStoreToday([order({currency})], NOW);
+      expect(summary.paidTodayCents).toBeNull();
+      expect(summary.paidWeekCents).toBeNull();
+      expect(summary.ordersPaidToday).toBe(1);
+      expect(summary.moneyBasis).toBe("explicit_live_order_status_value_not_capture");
+    }
+  });
+  it("keeps a real zero for sandbox-only and distinguishes a prior-day unknown", () => {
+    expect(summariseStoreToday([order({payment_mode:"sandbox"})],NOW).paidTodayCents).toBe(0);
+    const summary = summariseStoreToday([order(), order({id:"prior",payment_mode:null,paid_at:"2026-09-06T02:00:00Z"})],NOW);
+    expect(summary.paidTodayCents).toBe(7900);
+    expect(summary.paidWeekCents).toBeNull();
   });
 });
 
@@ -170,7 +189,7 @@ describe("the surface behind it", () => {
 
   it("projects the payment timestamp used by revenue and fulfilment summaries", () => {
     const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
-    expect(fn).toContain('select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode")');
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode", { count: "exact" })');
   });
 
   it("leads the overview, before stock counts and before the tile menu", () => {
@@ -197,7 +216,7 @@ describe("the surface behind it", () => {
     const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
     expect(fn).toContain("PGRST204");
     expect(fn).toContain("42703");
-    expect(fn).toContain('select("id, status, total_cents, currency, created_at, updated_at, payment_mode")');
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, updated_at, payment_mode", { count: "exact" })');
   });
 });
 
