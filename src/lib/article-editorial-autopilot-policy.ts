@@ -83,9 +83,22 @@ export function editorialTitleOverlap(a: string, b: string): number {
   const intersection = [...x].filter(v => y.has(v)).length;
   return intersection / Math.min(x.size, y.size);
 }
+/**
+ * R210: the owner prioritizes original football and futsal guidance.
+ *
+ * This reorders ONLY the finite fallback guide bank. Real eligible GSC
+ * educational demand still takes precedence in runEditorialPublishingTick.
+ * Once the six existing football/futsal ideas are owned or overlap with a
+ * manual article, the other four sports remain eligible: no repeat loop,
+ * regional doorway expansion, raw search phrases or additional AI calls.
+ */
+const FALLBACK_FOCUS_SPORTS: ReadonlySet<EditorialSport> = new Set(["futsal", "football"]);
+
 export function pickEditorialTopic(rows: readonly { slug: string; title: string }[]): EditorialTopic | null {
   const slugs = new Set(rows.map(r => r.slug));
-  for (const candidate of EDITORIAL_TOPICS) {
+  const focus = EDITORIAL_TOPICS.filter(t => FALLBACK_FOCUS_SPORTS.has(t.sport));
+  const others = EDITORIAL_TOPICS.filter(t => !FALLBACK_FOCUS_SPORTS.has(t.sport));
+  for (const candidate of [...focus, ...others]) {
     if (slugs.has(candidate.slug)) continue;
     // Do not silently produce another guide answering essentially the same intent.
     if (rows.some(r => editorialTitleOverlap(r.title, candidate.title) >= 0.83)) continue;

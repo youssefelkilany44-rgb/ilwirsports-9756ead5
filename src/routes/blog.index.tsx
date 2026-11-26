@@ -184,7 +184,7 @@ export function buildJournalCatalog(
 
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
 const BLOG_DESC =
-  "Court-selection guides and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
+  "Practical football, futsal, badminton, padel and pickleball guides, verified match stories, and social sports resources in Malaysia.";
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({
@@ -336,8 +336,9 @@ function BlogIndex() {
           Sports in Malaysia, played better.
         </h1>
         <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-mist">
-          Court-selection guidance, host playbooks, and tactics for futsal, badminton,
-          padel and pickleball. Every count below reflects published entries in the ILWIR Journal.
+          Original football and futsal preparation, court-selection advice, matchday hosting,
+          and practical guides for badminton, padel and pickleball. Counts below reflect
+          published entries in the ILWIR Journal.
         </p>
         <div className="mt-6 flex flex-wrap gap-3" aria-label="Find and join real sports sessions">
           <Link to="/sessions"
@@ -349,6 +350,28 @@ function BlogIndex() {
             Explore sports clubs
           </Link>
         </div>
+        <nav aria-label="Football and futsal discovery" className="mt-7 grid gap-3 sm:grid-cols-2">
+          <a
+            href="/futsal-kuala-lumpur"
+            className="rounded-xl border border-emerald-core/35 bg-card/50 p-4 transition hover:border-emerald-glow"
+          >
+            <span className="block text-sm font-bold text-pearl">Futsal in Kuala Lumpur</span>
+            <span className="mt-1 block text-xs leading-relaxed text-mist">
+              Browse actual available sessions and practical local discovery information.
+              Availability must be checked on the linked page.
+            </span>
+          </a>
+          <a
+            href="/en-my/football-kuala-lumpur"
+            className="rounded-xl border border-gold/35 bg-card/50 p-4 transition hover:border-gold"
+          >
+            <span className="block text-sm font-bold text-pearl">Football in Kuala Lumpur</span>
+            <span className="mt-1 block text-xs leading-relaxed text-mist">
+              Find football opportunities when listed, or explore the current sports directory.
+              No upcoming match is assumed.
+            </span>
+          </a>
+        </nav>
         {requestedSport && (
           <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-gold/25 bg-card/40 p-4" role="status">
             <p className="text-sm text-pearl">
