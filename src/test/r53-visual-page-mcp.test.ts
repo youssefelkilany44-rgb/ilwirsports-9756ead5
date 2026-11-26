@@ -13,7 +13,7 @@ vi.mock("@/lib/staff-guard.server",()=>({assertStaff:h.staff,STORE_WRITE_ROLES:[
 vi.mock("@/lib/mcp/tools/_admin",()=>({
  requireAdmin:h.admin,guardError:(g:any)=>({isError:true,structuredContent:{error:{code:g.code}}}),errorResult:(message:string,code:string)=>({isError:true,structuredContent:{error:{message,code}}}),jsonResult:(v:any,k:string)=>({structuredContent:{[k]:v}})
 }));
-import {defaultDocument,newNode,visualDocumentSchema} from "@/lib/store/visual-page";
+import {defaultDocument,newNode,visualDocumentSchema,pageSlug,pageHref} from "@/lib/store/visual-page";
 import {listVisualPages,getVisualPage,getVisualPageReceipt,previewPageMutation,confirmPageMutation,readLiveVisualPage} from "@/lib/store/visual-page.server";
 import listTool from "@/lib/mcp/tools/store-list-pages";
 import detailTool from "@/lib/mcp/tools/store-get-page";
@@ -52,6 +52,21 @@ describe("R53 recovered visual page authority",()=>{
   h.rpc.mockResolvedValueOnce(ok(receipt));expect(await confirmPageMutation(actor,req,preview.token)).toEqual(receipt);
   expect(h.rpc).toHaveBeenCalledWith("mutate_store_visual_page",expect.objectContaining({p_actor:actor,p_id:pageId,p_expected:0,p_request_id:requestId,p_document:doc}));
   h.rpc.mockResolvedValueOnce(ok({...receipt,page:{...page,id:other}}));await expect(confirmPageMutation(actor,req,preview.token)).rejects.toThrow("visual_storage_unavailable");
+ });
+ it("checks the immutable saved or restored document rather than accepting only a page pointer",async()=>{
+  const save={id:pageId,requestId,action:"save",expected:1,document:doc};
+  h.reads.push(ok(page));const preview=await previewPageMutation(actor,save);
+  const next={...page,version:2,draft_revision:2};
+  h.rpc.mockResolvedValueOnce(ok({request_id:requestId,action:"save",page:next}));
+  h.reads.push(ok({page_id:pageId,revision:2,document:doc}));
+  expect(await confirmPageMutation(actor,save,preview.token)).toMatchObject({page:next});
+  h.rpc.mockResolvedValueOnce(ok({request_id:requestId,action:"save",page:next}));
+  h.reads.push(ok({page_id:pageId,revision:2,document:{...doc,title:"different"}}));
+  await expect(confirmPageMutation(actor,save,preview.token)).rejects.toThrow("visual_storage_unavailable");
+ });
+ it("rejects trailing line terminators in canonical slugs and links",()=>{
+  expect(pageSlug.safeParse("training\n").success).toBe(false);
+  expect(pageHref.safeParse("/store\n").success).toBe(false);
  });
  it("requires the same actor and request identity to recover a receipt",async()=>{
   const result={request_id:requestId,action:"create",page};

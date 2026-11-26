@@ -8,7 +8,8 @@
     "resource": "https://ilwirsports.app/mcp",
     "require_oauth_client_claim": true,
     "accepted_audiences": [
-      "authenticated"
+      "authenticated",
+      "https://ilwirsports.app/mcp"
     ],
     "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json"
   },
@@ -19,6 +20,825 @@
       "title": "ILWIR Sports"
     },
     "tools": [
+      {
+        "name": "store_media_reference_backfill",
+        "title": "Backfill media reference source",
+        "description": "Admin-only bounded batch through the installed transactional authority. Reuse request ID for retry; never deletes or changes source records.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false,
+          "idempotentHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "products",
+                "product_images",
+                "store_collections",
+                "store_homepage_sections",
+                "store_versions",
+                "articles",
+                "store_visual_page_revisions",
+                "store_visual_page_receipts",
+                "article_agent_revisions",
+                "store_product_input_drafts",
+                "product_seo_drafts",
+                "product_ai_drafts",
+                "store_audit_log",
+                "store_media_uploads"
+              ]
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          "required": [
+            "source",
+            "requestId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "referenceBackfill": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "products",
+                    "product_images",
+                    "store_collections",
+                    "store_homepage_sections",
+                    "store_versions",
+                    "articles",
+                    "store_visual_page_revisions",
+                    "store_visual_page_receipts",
+                    "article_agent_revisions",
+                    "store_product_input_drafts",
+                    "product_seo_drafts",
+                    "product_ai_drafts",
+                    "store_audit_log",
+                    "store_media_uploads"
+                  ]
+                },
+                "processed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "scanned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "backfilled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "requestId",
+                "source",
+                "processed",
+                "scanned",
+                "backfilled"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "referenceBackfill"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_media_usage",
+        "title": "Inspect known media references",
+        "description": "Admin-only bounded current/historical reference index; incomplete coverage visible. Never authorizes physical deletion.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "usage": {
+              "type": "object",
+              "properties": {
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "usage": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "surface": {
+                        "type": "string",
+                        "enum": [
+                          "products",
+                          "product_images",
+                          "store_collections",
+                          "store_homepage_sections",
+                          "store_versions",
+                          "articles",
+                          "store_visual_page_revisions",
+                          "store_visual_page_receipts",
+                          "article_agent_revisions",
+                          "store_product_input_drafts",
+                          "product_seo_drafts",
+                          "product_ai_drafts",
+                          "store_audit_log",
+                          "store_media_uploads"
+                        ]
+                      },
+                      "recordId": {
+                        "type": "string",
+                        "minLength": 36,
+                        "maxLength": 60
+                      },
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "surface",
+                      "recordId",
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 500
+                },
+                "matchedCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "incompleteSources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/usage/properties/usage/items/properties/surface"
+                  }
+                },
+                "complete": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "physicalDeletionAllowed": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "note": {
+                  "type": "string"
+                },
+                "indexAvailable": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "coverage": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "$ref": "#/properties/usage/properties/usage/items/properties/surface"
+                      },
+                      "backfilled": {
+                        "type": "boolean"
+                      },
+                      "scanned": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "gapCount": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "updatedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "backfilled",
+                      "scanned",
+                      "gapCount",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "canBackfill": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": [
+                "assetId",
+                "usage",
+                "matchedCount",
+                "incompleteSources",
+                "complete",
+                "physicalDeletionAllowed",
+                "note",
+                "indexAvailable",
+                "coverage",
+                "canBackfill"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "usage"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_get_media_lineage",
+        "title": "Read media source receipts",
+        "description": "Admin-only exact asset lineage from ready immutable upload receipts. Legacy provenance stays unknown. Not fresh byte verification.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "lineage": {
+              "type": "object",
+              "properties": {
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+                },
+                "receipts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "jobId": {
+                        "$ref": "#/properties/lineage/properties/assetId"
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "origin_kind": {
+                        "type": "string",
+                        "enum": [
+                          "legacy",
+                          "upload",
+                          "import",
+                          "derivative"
+                        ]
+                      },
+                      "origin_source_id": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/lineage/properties/assetId"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "origin_source_sha": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/lineage/properties/sha256"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "origin_url": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "origin_transform": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "contain",
+                                  "crop"
+                                ]
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 32,
+                                "maximum": 2048
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 32,
+                                "maximum": 2048
+                              },
+                              "focalX": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "focalY": {
+                                "$ref": "#/properties/lineage/properties/receipts/items/properties/origin_transform/anyOf/0/properties/focalX"
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "width",
+                              "height",
+                              "focalX",
+                              "focalY"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "expected_sha256": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/lineage/properties/sha256"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "output_width": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4096
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "output_height": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/lineage/properties/receipts/items/properties/output_width/anyOf/0"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "jobId",
+                      "createdAt",
+                      "origin_kind",
+                      "origin_source_id",
+                      "origin_source_sha",
+                      "origin_url",
+                      "origin_transform",
+                      "expected_sha256",
+                      "output_width",
+                      "output_height"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "assetId",
+                "sha256",
+                "receipts",
+                "truncated",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "lineage"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_media_library_jobs",
+        "title": "List my media jobs",
+        "description": "Admin-only actor-owned upload and derivative job history. Redacted failure messages, no signed credentials.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "jobs": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 180
+                      },
+                      "mime": {
+                        "type": "string",
+                        "enum": [
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                          "video/mp4",
+                          "video/webm",
+                          "application/pdf"
+                        ]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 12,
+                        "maximum": 20971520
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "processing",
+                          "ready",
+                          "failed",
+                          "cancelled"
+                        ]
+                      },
+                      "attempts": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "failure": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "Processing failed; inspect the authorized job status."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "asset_id": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/jobs/properties/items/items/properties/id"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "expires_at": {
+                        "$ref": "#/properties/jobs/properties/items/items/properties/created_at"
+                      },
+                      "origin_kind": {
+                        "type": "string",
+                        "enum": [
+                          "legacy",
+                          "upload",
+                          "import",
+                          "derivative"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "mime",
+                      "bytes",
+                      "state",
+                      "attempts",
+                      "failure",
+                      "asset_id",
+                      "created_at",
+                      "expires_at",
+                      "origin_kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "nextOffset": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "$ref": "#/properties/jobs/properties/nextOffset/anyOf/0"
+                }
+              },
+              "required": [
+                "items",
+                "nextOffset",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "jobs"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
+        "name": "store_media_library_list",
+        "title": "List shared media receipts",
+        "description": "Admin-only bounded search of persisted public media receipts. Does not attest current storage bytes.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "search": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9 ._-]*$",
+              "default": ""
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$"
+            },
+            "mime": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "image/gif",
+                "video/mp4",
+                "video/webm",
+                "application/pdf"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "archived": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "media": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "mime": {
+                        "type": "string",
+                        "enum": [
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                          "video/mp4",
+                          "video/webm",
+                          "application/pdf"
+                        ]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 12,
+                        "maximum": 20971520
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 180
+                      },
+                      "folder": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "pattern": "^(?:[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_-]+)*)?$"
+                      },
+                      "alt": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "focal_x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "focal_y": {
+                        "$ref": "#/properties/media/properties/items/items/properties/focal_x"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "publicUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "sha256",
+                      "path",
+                      "mime",
+                      "bytes",
+                      "name",
+                      "folder",
+                      "alt",
+                      "focal_x",
+                      "focal_y",
+                      "version",
+                      "archived",
+                      "publicUrl"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
+                "nextOffset": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "$ref": "#/properties/media/properties/nextOffset/anyOf/0"
+                },
+                "basis": {
+                  "type": "string",
+                  "const": "persisted_receipts_not_fresh_storage_verification"
+                }
+              },
+              "required": [
+                "items",
+                "nextOffset",
+                "total",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "media"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
       {
         "name": "store_list_pages",
         "title": "List visual pages",
@@ -40,7 +860,7 @@
             "search": {
               "type": "string",
               "maxLength": 100,
-              "pattern": "^[a-z0-9-]*$",
+              "pattern": "^[a-z0-9-]*(?![\\s\\S])",
               "default": ""
             }
           },
@@ -66,7 +886,7 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100,
-                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                       },
                       "kind": {
                         "type": "string",
@@ -212,7 +1032,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                     },
                     "kind": {
                       "type": "string",
@@ -598,7 +1418,7 @@
       {
         "name": "store_get_visual_page_receipt",
         "title": "Recover visual page mutation receipt",
-        "description": "Admin-only receipt lookup by the requestId previously used by this actor. If confirm timed out, check this before retrying.",
+        "description": "Admin-only receipt lookup by the requestId previously used by this actor. Works independently of the confirmation token, including after expiry. If confirm timed out, check this before retrying. A null result alone does not prove an in-flight mutation cannot still commit.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -654,7 +1474,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                         },
                         "kind": {
                           "type": "string",
@@ -750,7 +1570,7 @@
       {
         "name": "store_visual_page_mutate",
         "title": "Preview or confirm visual page change",
-        "description": "Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. Public pages use /pages/{slug}; templates and QA drafts never publish.",
+        "description": "Admin only. Real versioned pages: create, save (including section/block ordering), restore draft, publish, schedule, unpublish, rollback, archive and unarchive. For duplication/template reuse create a new page with source document. First call without token; confirm with exact returned request/token. If confirmation times out or the token expires, use store_get_visual_page_receipt with id equal to the original requestId; do not create a replacement request until its result is known. Public pages use /pages/{slug}; templates and QA drafts never publish.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -792,7 +1612,7 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                 },
                 "kind": {
                   "type": "string",
@@ -1138,7 +1958,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                     },
                     "kind": {
                       "type": "string",
@@ -1779,7 +2599,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100,
-                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])"
                           },
                           "maxItems": 12,
                           "default": []

@@ -1,3 +1,9 @@
+import storeMediaReferenceBackfillTool from "./tools/store-media-reference-backfill";
+import storeGetMediaUsageTool from "./tools/store-get-media-usage";
+import storeGetMediaLineageTool from "./tools/store-get-media-lineage";
+import storeMediaLibraryJobsTool from "./tools/store-media-library-jobs";
+import storeMediaLibraryListTool from "./tools/store-media-library-list";
+import { CANONICAL_MCP_RESOURCE } from "./domains/client-binding.server";
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
 import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
@@ -232,7 +238,7 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 const oauthIssuer = `https://${projectRef}.supabase.co/auth/v1`;
 // Independent of redirects, Host headers, previews and Lovable deployment URLs.
 // MCP clients must bind refresh and re-authorization to ONE stable resource.
-const canonicalMcpResource = "https://ilwirsports.app/mcp";
+const canonicalMcpResource = CANONICAL_MCP_RESOURCE;
 
 /**
  * Spec 017 FR-017-28 — the playbook every connected assistant (ChatGPT,
@@ -268,7 +274,7 @@ export default defineMcp({
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
     resource: canonicalMcpResource,
-    acceptedAudiences: "authenticated",
+    acceptedAudiences: ["authenticated", canonicalMcpResource],
     // The official Supabase JWKS endpoint responds with ES256 signing keys.
     // Pinning it skips a live issuer-discovery dependency in token verification
     // while still fetching fresh signing keys on rotation. Never bypass JWKS.
@@ -277,6 +283,11 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeMediaReferenceBackfillTool,
+    storeGetMediaUsageTool,
+    storeGetMediaLineageTool,
+    storeMediaLibraryJobsTool,
+    storeMediaLibraryListTool,
     storeListPagesTool,
     storeGetPageTool,
     storeGetVisualPageReceiptTool,

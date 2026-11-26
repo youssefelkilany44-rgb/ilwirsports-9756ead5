@@ -104,9 +104,9 @@ const workflows={
     steps:["Connect to https://ilwirsports.app/mcp; confirm protected resource metadata","On ordinary expiry, use the client's supported OAuth refresh flow and canonical resource; reauthorize only if refresh/consent fails. Do not reuse a token from another resource.","Use echo then staff health, then tool discovery","Retain the working alias. Record a server correlation ID when available; distinguish authentication challenge, resource binding, role lookup, transport outage and an unclassified connector error. Never reset both connections."],
   },
   buyer_checkout:{
-    audience:"buyer",purpose:"Buyer UCP catalog/cart/checkout flow via hosted PSP, not merchant MCP.",
+    audience:"buyer",purpose:"Deferred buyer checkout capability; no buyer transport is attested in this release.",
     tools:[],
-    steps:["Buyer transport availability is not attested by this release","Use a separately verified buyer transport only when deployed and supported","Create buyer-scoped cart/quote with authorized token, no merchant administrative actions","Complete hosted HitPay handoff; only signed provider events confirm payment","Verify buyer-owned order receipt and post-purchase status"],
+    steps:["Buyer transport availability is not attested by this release","Do not create a cart, payment or order through this guide","Only after independent buyer transport, ownership and provider verification may a deployed buyer flow be used"],
   },
 } as const;
 type Workflow=keyof typeof workflows;

@@ -10,7 +10,7 @@ function refusal(e:unknown){
 }
 export default defineTool({
  name:"store_get_visual_page_receipt",title:"Recover visual page mutation receipt",
- description:"Admin-only receipt lookup by the requestId previously used by this actor. If confirm timed out, check this before retrying.",
+ description:"Admin-only receipt lookup by the requestId previously used by this actor. Works independently of the confirmation token, including after expiry. If confirm timed out, check this before retrying. A null result alone does not prove an in-flight mutation cannot still commit.",
  inputSchema:pageIdSchema.shape,outputSchema:{receipt:pageReceiptSchema.nullable()},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},
  handler:async({id},ctx)=>{const g=await requireAdmin(ctx);if(!g.ok)return guardError(g);
   try{return jsonResult(await (await import("@/lib/store/visual-page.server")).getVisualPageReceipt(g.userId,id),"receipt");}catch(e){return refusal(e);}

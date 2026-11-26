@@ -23,36 +23,7 @@ export interface OmniVerifiedPrincipal {
   staffRoles: readonly string[];
   isHost: boolean;
 }
-export interface ClientBindingPolicy {
-  resource: string;
-  exclusiveClients: readonly string[];
-}
-export type BindingResult = "resource" | "exclusive_client" | "denied";
-
-/** Only consumes issuer-verified SDK claims, never decoded unverified payloads.
- * A broad Supabase audience alone is not resource binding. Mandatory binding needs
- * an exact issuer-signed resource or an explicitly verified exclusive OAuth client.
- */
-export function verifyClientBinding(ctx:ToolContext,policy:ClientBindingPolicy):BindingResult {
-  if(!ctx.isAuthenticated()||!ctx.getUserId()||!ctx.getClientId())return "denied";
-  const claims=ctx.getClaims();
-  if(!claims)return "denied";
-  const list=(x:unknown):string[]=>typeof x==="string"?[x]:Array.isArray(x)&&x.every(v=>typeof v==="string")?x:[];
-  const aud=list(claims.aud), resource=list(claims.resource);
-  // Explicitly targeted tokens for another resource are never accepted.
-  // Do not let a broad audience or configured client override that restriction.
-  if(claims.resource!==undefined && (resource.length!==1 || resource[0]!==policy.resource))return "denied";
-  const targetedAud=aud.filter(v=>/^https?:\/\//i.test(v));
-  if(targetedAud.some(target=>target!==policy.resource))return "denied";
-  if(!aud.length || (claims.aud!==undefined&&aud.some(a=>!a.trim())))return "denied";
-  if(aud.includes(policy.resource)||resource[0]===policy.resource)return "resource";
-  if(policy.exclusiveClients.includes(ctx.getClientId()!))return "exclusive_client";
-  return "denied";
-}
-export function configuredBindingPolicy(resource:string):ClientBindingPolicy {
-  return {resource,
-    exclusiveClients:(process.env.ILWIR_MCP_EXCLUSIVE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean)};
-}
+export { verifyClientBinding, configuredBindingPolicy, type ClientBindingPolicy, type BindingResult } from "./client-binding.server";
 /** User-scoped has_role RPC and RLS host lookup. Any lookup failure is an
  * unavailable role snapshot, not proof the account lacks permission. No caching
  * across requests or trust in a caller's asserted role. */

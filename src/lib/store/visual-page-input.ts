@@ -5,7 +5,7 @@ const revision=z.number().int().positive().safe();
 const timestamp=z.string().refine(isOrderReadTimestamp);
 import {pageSlug,pageKind,visualDocumentSchema} from "./visual-page";
 export const pageIdSchema=z.object({id:uuid}).strict();
-export const pageListSchema=z.object({offset:z.number().int().min(0).max(10000).default(0),search:z.string().trim().max(100).regex(/^[a-z0-9-]*$/).default("")}).strict();
+export const pageListSchema=z.object({offset:z.number().int().min(0).max(10000).default(0),search:z.string().trim().max(100).regex(/^[a-z0-9-]*(?![\s\S])/ ).default("")}).strict();
 export const pageMutationSchema=z.object({
  id:uuid,expected:z.number().int().min(0).max(2147483646),requestId:uuid,
  action:z.enum(["create","save","restore","publish","schedule","unpublish","rollback","archive","unarchive"]),

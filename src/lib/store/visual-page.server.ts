@@ -20,6 +20,8 @@ function checkError(error:unknown){
  if(typeof e?.message==="string"&&known.includes(e.message))throw new Error(e.message);
  unavailable();
 }
+// Internal server service only: every private caller derives actor from requireAdmin
+// or requireSupabaseAuth context, never request input. Recheck role here and in SQL.
 async function staff(actor:string,admin=false){
  if(!z.string().uuid().safeParse(actor).success)throw new Error("visual_forbidden");
  await assertStaff(actor,admin?["admin"]:STORE_WRITE_ROLES);
@@ -82,6 +84,13 @@ export async function confirmPageMutation(actor:string,input:unknown,token:strin
  checkError(error);const receipt=pageReceiptSchema.parse(data);
  if(receipt.request_id!==request.requestId||receipt.action!==request.action||receipt.page.id!==request.id||receipt.page.version!==request.expected+1)unavailable();
  if(request.action==="create"&&(receipt.page.slug!==request.slug||receipt.page.kind!==request.kind||receipt.page.draft_revision!==1||receipt.page.published_revision!==null||receipt.page.scheduled_revision!==null))unavailable();
+ if(request.action==="save"||request.action==="restore"){
+  if(receipt.page.draft_revision<2)unavailable();
+  const expectedDocument=request.action==="save"?request.document:await document(request.id,request.targetRevision!);
+  if(request.action==="restore"&&request.targetRevision!>=receipt.page.draft_revision)unavailable();
+  const committed=await document(request.id,receipt.page.draft_revision);
+  if(canonicalJson(committed)!==canonicalJson(expectedDocument))unavailable();
+ }
  if(request.action==="rollback"&&receipt.page.published_revision!==request.targetRevision)unavailable();
  if(request.action==="publish"&&receipt.page.published_revision!==receipt.page.draft_revision)unavailable();
  if(request.action==="schedule"&&(receipt.page.scheduled_revision!==receipt.page.draft_revision||!receipt.page.publish_at||orderReadTimestampMicros(receipt.page.publish_at)!==orderReadTimestampMicros(request.publishAt!)))unavailable();

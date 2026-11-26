@@ -31,7 +31,7 @@ describe("Spec036 R229: MCP reconnect readiness, strict OAuth and stable resourc
     expect(mcpSource).toContain('jwksUri: `${oauthIssuer}/.well-known/jwks.json`');
   });
   it("never loosens audience, client-binding or scopes to get a green probe", () => {
-    expect(manifest.auth.accepted_audiences).toEqual(["authenticated"]);
+    expect(manifest.auth.accepted_audiences).toEqual(["authenticated", "https://ilwirsports.app/mcp"]);
     expect(manifest.auth.require_oauth_client_claim).toBe(true);
     expect(manifest.auth.required_scopes).toBeUndefined();
     expect(mcpSource).toContain('requireOAuthClientClaim: true');

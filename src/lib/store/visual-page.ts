@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { safeThemeMedia } from "./homepage-theme";
 
-export const pageSlug = z.string().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const pageSlug = z.string().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?![\s\S])/ );
 export const pageKind = z.enum(["landing","campaign","faq","policy","template"]);
 export const sectionKinds = ["hero_image","hero_video","slideshow","featured_product","product_grid","collection_grid","collection_carousel","rich_text","image_with_text","video_with_text","comparison","benefits","faq","testimonials","countdown","offer_banner","size_guide","related_products","articles","trusted_info","navigation","announcement"] as const;
 export const blockKinds = ["group","heading","text","image","video","button","faq_item","testimonial","feature","table_row"] as const;
@@ -10,7 +10,7 @@ export const isSection = (kind:string) => sectionSet.has(kind);
 const visibility = z.enum(["all","mobile","desktop","hidden"]);
 const boundedText = (max:number) => z.string().max(max).default("");
 const media = z.string().max(2048).refine(v=>v===""||safeThemeMedia(v)!==null,"Use public artwork; no signed or private URLs.").default("");
-export const pageHref = z.string().max(400).refine(v => v === "" || /^\/(?:store|privacy|terms|shipping-returns|guidelines|(?:product|pages|blog|collections)\/[a-z0-9]+(?:-[a-z0-9]+)*|blog)$/.test(v),"Use a canonical public page link.");
+export const pageHref = z.string().max(400).refine(v => v === "" || /^\/(?:store|privacy|terms|shipping-returns|guidelines|(?:product|pages|blog|collections)\/[a-z0-9]+(?:-[a-z0-9]+)*|blog)(?![\s\S])/.test(v),"Use a canonical public page link.");
 const nodeSettings = z.object({
  heading:boundedText(160), text:boundedText(2400), image:media, mobileImage:media, video:media, poster:media,
  alt:boundedText(240), label:boundedText(80), href:pageHref.default(""),
