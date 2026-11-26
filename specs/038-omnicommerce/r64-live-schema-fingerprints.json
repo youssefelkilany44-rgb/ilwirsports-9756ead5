@@ -1,0 +1,75 @@
+{
+  "project_id": "30f83fcd-12f5-4c50-9ee3-df47d5332543",
+  "source": "direct Lovable SELECT; metadata only; not a schema dump",
+  "candidate_sha": "85a85d6db4d7c7d99b4ac613206fcfc781e24bba",
+  "captured": {
+    "encoding": "UTF8",
+    "executor": "postgres",
+    "fingerprints": {
+      "columns": {
+        "count": 3915,
+        "sha256": "39287f8c23d3436145bfab8faec9467a5eaee1890162b3e2a9b5c3757beba2f3"
+      },
+      "constraints": {
+        "count": 1368,
+        "sha256": "d01cd045d69232c8683223c3141ee2922d16f423ab3f83c9c591061059156204"
+      },
+      "default_acls": {
+        "count": 30,
+        "sha256": "3690deadc29803df2707097a2715b374ec29c7446d932ead7ef72cbc3d157fa0"
+      },
+      "enums_domains": {
+        "count": 59,
+        "sha256": "934db7219d65e297ba653a1113f50282fdd90c4e1d2634ef169c1a4f8b4302e0"
+      },
+      "extensions": {
+        "count": 8,
+        "sha256": "b3572a9f93beb268fe741e5a64af85f72a490cbd996ce00f03f47749685bde52"
+      },
+      "indexes": {
+        "count": 1085,
+        "sha256": "8e11697241ed84f39891d6ed8aae9ba6f7ca28ffb3dc8eac0dadce632bbd978c"
+      },
+      "migration_history": {
+        "count": 551,
+        "sha256": "ca3a7859c98a8e52587c54205b1b1984143f6143adde1129d7013c2b1ab67eb8"
+      },
+      "policies": {
+        "count": 661,
+        "sha256": "af01539f3a5b04626dfa6b6fa916ca2f7e1014917c3dee927f70e9398aeb3d67"
+      },
+      "relations": {
+        "count": 404,
+        "sha256": "fe1c096636333024ff65324ed49cca32eb18270c2fa5d16a6551e2d28bb48361"
+      },
+      "role_edges": {
+        "count": 22,
+        "sha256": "874b5bd951ad3b4927220b62b3f4b3de5d19eabece790a3d69dd3663a3a130f6"
+      },
+      "roles": {
+        "count": 32,
+        "sha256": "6f20ebbfb8d6055c8a52362fcb2b04fd51238e7384d8cce95966eb98cf647554"
+      },
+      "routines": {
+        "count": 727,
+        "sha256": "1e6c49bc151ac22556426c623862dbca42c17a99a8a87c5d19639e4fbd055ace"
+      },
+      "schemas": {
+        "count": 14,
+        "sha256": "33417b605d96b2e79d8189fbf7270e08ae74433fe7b0a7a10bfae6c74cf4b327"
+      },
+      "sequences": {
+        "count": 8,
+        "sha256": "206f26da80b79dfedba79b6c72976a3c0a42c17fe54b483b1ab4df624dfd7043"
+      },
+      "triggers": {
+        "count": 256,
+        "sha256": "8f2cbc1a86faf877aff6cc327df41313c3124dd55719a9df83c02b9726b37c12"
+      }
+    },
+    "lc_collate": "en_US.UTF-8",
+    "lc_ctype": "en_US.UTF-8",
+    "postgres_version": "17.6",
+    "search_path": "\"\\$user\", public, extensions"
+  }
+}

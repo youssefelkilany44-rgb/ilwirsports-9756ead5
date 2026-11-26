@@ -133,6 +133,7 @@ describe("no directions module builds an OpenStreetMap link", () => {
     "src/lib/map/route-layer.ts",
     "src/lib/geocode.server.ts",
     "src/lib/mcp/tools/get-match-day-checklist.ts",
+    "src/lib/mcp/session-guidance-read.server.ts",
     "src/components/sessions/PremiumSessionMap.tsx",
     "src/components/sessions/VenueLiveMapCard.tsx",
     "src/components/sessions/ShareSheet.tsx",

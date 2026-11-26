@@ -11,7 +11,7 @@ const TOKEN = /^[A-Za-z0-9_-]{12,256}$/;
 // Preserve PostgreSQL's full microsecond precision. Date.toISOString()
 // truncates .123456Z to .123Z and would omit audit rows at page boundaries.
 // Strict RFC3339 grammar also prevents PostgREST OR-filter injection.
-const PG_TIMESTAMP = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/;
+export const PG_TIMESTAMP = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/;
 export function validTimestamp(value: string): boolean {
   if (!PG_TIMESTAMP.test(value) || !Number.isFinite(Date.parse(value))) return false;
   // Date.parse normalizes some invalid dates (e.g. February 30);

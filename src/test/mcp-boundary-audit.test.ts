@@ -41,6 +41,7 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
     "admin_list_public_schema_metadata",
     "get_my_reward_points_balance",
     "commerce_my_free_reward_receipt_v1",
+    "get_session_occupancy",
   ]);
 
   function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
@@ -101,6 +102,11 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
       expect(result.violations, `Tool ${tool} violated read-only invariant`).toEqual([]);
       expect(result.ok).toBe(true);
     }
+    for (const module of ["session-guidance-read.server.ts", "session-options-read.server.ts"]) {
+      expect(verifyReadOnlyTool(readFileSync("src/lib/mcp/" + module, "utf8")).violations).toEqual([]);
+    }
+    const occupancySql = readFileSync("supabase/migrations/20260926120000_session_occupancy_aggregate.sql", "utf8");
+    expect(occupancySql).toMatch(/STABLE\s+SECURITY DEFINER/i);
     const receipt = readFileSync("src/lib/store/free-reward-receipt.server.ts", "utf8");
     expect(verifyReadOnlyTool(receipt).violations).toEqual([]);
     const balanceSql = readFileSync(
