@@ -26,7 +26,9 @@ describe("stable Deen resume identity",()=>{
   it("does not acknowledge a newer selection with an older mutation result",()=>{
     const prefs=storage();writePendingDuaResume("actor-a",{category:"saved",index:3,id:"four"},"all",0,prefs);
     acknowledgeDuaResume("actor-a","saved",2,prefs);
-    expect(readDuaResume("actor-a","all",0,prefs).id).toBe("four");
+    // Server B completed while local C was still waiting to save; reload at B.
+    expect(readDuaResume("actor-a","saved",2,prefs)).toEqual({category:"saved",index:3,id:"four"});
+    expect(readDuaResume("actor-a","all",0,prefs).id).toBeNull();
     expect(readDuaResume("actor-a","saved",3,prefs).id).toBe("four");
     expect(readDuaResume("actor-a","all",0,prefs).id).toBeNull();
   });

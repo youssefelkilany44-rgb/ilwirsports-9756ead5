@@ -48,5 +48,12 @@ export function writePendingDuaResume(actor: string, value: DuaResume, serverCat
 export function acknowledgeDuaResume(actor: string, category: string, index: number, storage = browserStorage()): void {
   if (!actor || !storage) return;
   const value = getStored(actor,storage);
-  if (value && matches(value,{category,index})) writeDuaResume(actor,value,storage);
+  if (!value) return;
+  if (matches(value,{category,index})) {
+    writeDuaResume(actor,value,storage);
+  } else if (value.pendingBase) {
+    // A serialized earlier save may finish while a newer local choice is pending.
+    // Advance its known server baseline without replacing its selected identity.
+    store(actor,{category:value.category,index:value.index,id:value.id,pendingBase:position(category,index)},storage);
+  }
 }
