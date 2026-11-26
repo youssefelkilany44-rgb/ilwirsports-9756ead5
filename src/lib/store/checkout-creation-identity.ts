@@ -1,0 +1,62 @@
+import { isReceiptIdentifier } from "@/lib/store/digital-journey-evidence";
+
+export type CreationIdentity = {creation_request_id:string;creation_secret?:string};
+export type StoredCheckoutCreation = CreationIdentity & {quote_hash:string;order_id?:string};
+type Stored=StoredCheckoutCreation;
+type StoragePort = Pick<Storage,"getItem"|"setItem"|"removeItem">;
+const hash=(s:unknown):s is string=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);
+export function checkoutCreationKey(actor:string|null,guest:boolean):string {
+  if(actor!==null&&!isReceiptIdentifier(actor))throw new Error("checkout_scope_unavailable");
+  if(!guest&&!actor)throw new Error("checkout_scope_unavailable");
+  return "ilwir:checkout-creation:v1:"+(guest?"guest:":"member:")+(actor??"anonymous");
+}
+function parse(raw:string|null,guest:boolean):Stored|null {
+  if(raw===null)return null;
+  try{
+    const v=JSON.parse(raw) as Stored;
+    if(!v||!isReceiptIdentifier(v.creation_request_id)||!hash(v.quote_hash)||
+       (guest?!hash(v.creation_secret):v.creation_secret!==undefined)||
+       (v.order_id!==undefined&&!isReceiptIdentifier(v.order_id)))throw new Error();
+    return v;
+  }catch{throw new Error("checkout_creation_unresolved");}
+}
+export function readCheckoutCreationIdentity(storage:StoragePort,actor:string|null,guest:boolean):StoredCheckoutCreation|null {
+ return parse(storage.getItem(checkoutCreationKey(actor,guest)),guest);
+}
+/** One persisted attempt per scoped checkout. Never replace an uncertain attempt
+ * merely because cart/price changed, a network response was lost, or a reload occurred.
+ * Only a matched confirmed receipt can retire it. No email, address or quote body stored. */
+export function ensureCheckoutCreationIdentity(storage:StoragePort,actor:string|null,guest:boolean,quoteHash:string,generateId:()=>string=()=>crypto.randomUUID(),generateSecret:()=>string=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("")):CreationIdentity {
+  const key=checkoutCreationKey(actor,guest);
+  if(!hash(quoteHash))throw new Error("checkout_quote_unavailable");
+  const existing=parse(storage.getItem(key),guest);
+  if(existing){
+    if(existing.quote_hash!==quoteHash)throw new Error("checkout_creation_unresolved");
+    return {creation_request_id:existing.creation_request_id,...(guest?{creation_secret:existing.creation_secret}:{})};
+  }
+  const v:Stored={creation_request_id:generateId(),quote_hash:quoteHash,...(guest?{creation_secret:generateSecret()}:{})};
+  if(!isReceiptIdentifier(v.creation_request_id)||(guest&&!hash(v.creation_secret)))throw new Error("checkout_creation_unavailable");
+  storage.setItem(key,JSON.stringify(v));
+  // No request if persistence failed or a different writer replaced our record.
+  const saved=parse(storage.getItem(key),guest);
+  if(!saved||saved.creation_request_id!==v.creation_request_id||saved.creation_secret!==v.creation_secret)throw new Error("checkout_creation_unresolved");
+  return {creation_request_id:v.creation_request_id,...(guest?{creation_secret:v.creation_secret}:{})};
+}
+export function requireOriginalCheckoutCreationIdentity(storage:StoragePort,actor:string|null,guest:boolean,expected:StoredCheckoutCreation,quoteHash:string):CreationIdentity{
+ const current=readCheckoutCreationIdentity(storage,actor,guest);
+ if(!current||quoteHash!==expected.quote_hash||current.quote_hash!==expected.quote_hash||
+   current.creation_request_id!==expected.creation_request_id||current.creation_secret!==expected.creation_secret||
+   (expected.order_id!==undefined&&current.order_id!==expected.order_id))throw Error("checkout_creation_unresolved");
+ return {creation_request_id:current.creation_request_id,...(guest?{creation_secret:current.creation_secret}:{})};
+}
+export function rememberCheckoutCreation(storage:StoragePort,actor:string|null,guest:boolean,id:CreationIdentity,orderId:string):void{
+  const key=checkoutCreationKey(actor,guest),v=parse(storage.getItem(key),guest);
+  if(!v||v.creation_request_id!==id.creation_request_id||v.creation_secret!==id.creation_secret||
+     !isReceiptIdentifier(orderId)||(v.order_id!==undefined&&v.order_id!==orderId))throw new Error("checkout_creation_unresolved");
+  storage.setItem(key,JSON.stringify({...v,order_id:orderId}));
+}
+export function retireConfirmedCheckoutCreation(storage:StoragePort,actor:string|null,guest:boolean,confirmedOrderId:string):boolean{
+  const key=checkoutCreationKey(actor,guest),v=parse(storage.getItem(key),guest);
+  if(!v||!isReceiptIdentifier(confirmedOrderId)||v.order_id!==confirmedOrderId)return false;
+  storage.removeItem(key);return true;
+}

@@ -120,6 +120,9 @@ import adminGeneratePillarCopyTool from "./tools/admin-generate-pillar-copy";
 import adminBroadcastProductLaunchTool from "./tools/admin-broadcast-product-launch";
 import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminSetProductPaymentRailsTool from "./tools/admin-set-product-payment-rails";
+import storeGetProductPaymentRailsTool from "./tools/store-get-product-payment-rails";
+import storeBulkProductPaymentRailsTool from "./tools/store-bulk-product-payment-rails";
+import storeManagePaymentConfigurationTool from "./tools/store-manage-payment-configuration";
 import adminSetStoreDuitnowQrTool from "./tools/admin-set-store-duitnow-qr";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
 import adminErrorsTool from "./tools/admin-errors";
@@ -350,6 +353,9 @@ export default defineMcp({
     adminBroadcastProductLaunchTool,
     adminGetStoreAnalyticsTool,
     adminSetProductPaymentRailsTool,
+    storeGetProductPaymentRailsTool,
+    storeBulkProductPaymentRailsTool,
+    storeManagePaymentConfigurationTool,
     adminSetStoreDuitnowQrTool,
     adminRecentSignupsTool,
     adminErrorsTool,

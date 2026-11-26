@@ -32,7 +32,7 @@ vi.mock("@/lib/cart.functions", () => ({ getCart: async () => ({
 vi.mock("@/lib/orders.functions", () => ({
   createOrderFromCart: h.createOrder,
   submitWhatsAppOrderClaim: h.claim,
-  startHitpayCheckout: h.startHitpay, submitDuitNowProof: vi.fn(), getReceiptUploadUrl: vi.fn(),
+  startHitpayCheckout: h.startHitpay, submitStoreDuitNowProof: vi.fn(), getReceiptUploadUrl: vi.fn(),
   getDuitnowQrPublicUrl: vi.fn(async () => null), validateRewardCode: vi.fn(),
 }));
 vi.mock("@/lib/payment-methods.functions", () => ({ getOrderCheckoutRails: h.resolveRails, getResolvedCheckoutRails: h.resolvePublicRails }));

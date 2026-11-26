@@ -40,16 +40,27 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
   await assertOrderRailAllowed(String(order.id), "hitpay");
   const { mode, apiKey } = await resolveHitpayRuntime();
+  if(order.payment_mode!==mode)throw Error("PAYMENT_MODE_CHANGED");
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (client.rpc as any)("begin_store_payment_attempt", {
     _order_id: order.id, _mode: mode, _quote_hash: quote.quote_hash,
   });
-  if (error || !data) throw new Error("Payment could not be prepared. No new payment page was opened.");
+  if (error || !data || typeof data.claimed!=="boolean" || data.order_id!==order.id ||
+      data.mode!==mode || data.quote_hash!==quote.quote_hash ||
+      (data.state!=="creating"&&data.state!=="ready") ||
+      typeof data.attempt_token!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.attempt_token) ||
+      (data.claimed&&(data.state!=="creating"||data.payment_id!==null||data.provider_ref!==null||data.url!==null))) {
+    throw new Error("Payment could not be prepared. No new payment page was opened.");
+  }
   const result = (id: string, url: string) => ({ url, id, payment_request_id: id, order_id: order.id as string, mode });
   const recheck = async () => {
     const { data: current, error: currentError } = await client.from("orders").select("*").eq("id", order.id).single();
     if (currentError || !current) throw new Error("Payment was prepared, but the order could not be rechecked. Please check this order before retrying.");
-    await requirePayableQuote(current);
+    const confirmed=await requirePayableQuote(current);
+    if(current.id!==order.id||current.user_id!==order.user_id||current.payment_mode!==mode||
+      confirmed.quote_hash!==quote.quote_hash||(order.user_id==null&&current.guest_token!==order.guest_token)) {
+      throw new Error("The order or saved payment identity changed. Check Orders before continuing.");
+    }
   };
   if (!data.claimed) {
     if (data.state === "ready" && data.payment_id && data.provider_ref && data.url) {

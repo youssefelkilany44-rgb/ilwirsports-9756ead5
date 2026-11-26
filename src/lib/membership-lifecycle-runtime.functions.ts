@@ -123,60 +123,8 @@ export const cancelMyMembershipAtPeriodEnd = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ tier: PAID_TIER }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: row } = await supabase
-      .from("memberships")
-      .select(ROW_SELECT)
-      .eq("user_id", userId)
-      .eq("tier", data.tier)
-      .maybeSingle();
-    if (!row) throw new Error("no_membership: no row for that tier");
-
-    // 1) Provider FIRST. A DB flip without a provider cancel is the exact bug
-    // that kept charging cancelled customers — refuse before touching the DB.
-    if (row.provider === "hitpay" && row.recurring_billing_id) {
-      const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-      // Throws when HitPay is unconfigured (fail closed), returns false when
-      // the provider refused. Either way: no DB change below runs.
-      const providerOk = await hitpayCancelRecurring(row.recurring_billing_id as string);
-      if (!providerOk) throw new Error("provider_cancel_failed: auto-renew is still on");
-    }
-
-    // 2) DB flip through the existing RPC (keys on auth.uid(); user client).
-    const { error: rpcErr } = await supabase.rpc("cancel_membership_autorenew", {
-      _tier: data.tier,
-    });
-    if (rpcErr) throw new Error(rpcErr.message);
-
-    // 3) Lifecycle history — best effort ONLY. The draft RPC may not exist
-    // (owner applies it); a missing history write is reported, never thrown,
-    // because the money action above already succeeded.
-    let historyPersisted = false;
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const periodEnd =
-        (row.period_end as string | null) ?? "unknown";
-      // Draft RPC: absent from the generated Supabase types until the owner
-      // applies it (same `as any` cast the roster code uses for post-snapshot
-      // tables). Resolved at runtime; a missing function throws INSIDE the
-      // try and degrades to historyPersisted:false below.
-      const { data: hRes, error: hErr } = await (supabaseAdmin as any).rpc(
-        "record_membership_lifecycle_event",
-        {
-          _user_id: userId,
-          _membership_id: row.id,
-          _event_type: "lifecycle:cancel_scheduled",
-          _from_tier: data.tier,
-          _to_tier: "free",
-          _note: `Cancelled at period end ${periodEnd}`,
-        },
-      );
-      historyPersisted = !hErr && (hRes as any)?.ok === true;
-    } catch {
-      historyPersisted = false;
-    }
-
-    return { ok: true as const, historyPersisted };
+    const { cancelMembershipAtPeriodEnd } = await import("./membership-cancel.server");
+    return cancelMembershipAtPeriodEnd((context as any).userId, data.tier);
   });
 
 // ─── POST run the grace→expiry sweep (admin only) ─────────────────────────────

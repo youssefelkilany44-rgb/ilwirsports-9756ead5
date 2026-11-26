@@ -1,4 +1,7 @@
-import { resolveCommerceQuote, persistCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
+import {bindCheckoutCreation,assertCheckoutCreationReceipt,assertCheckoutTerminalReceipt,parseCheckoutRecovery,verifyCreationRequest,verifyCheckoutCart,type CreationBinding,type RecoveryBinding,type CheckoutRecoveryResult,type CheckoutCartSnapshot} from "@/lib/store/checkout-creation-binding.server";
+import type {Database} from "@/integrations/supabase/types";
+import type {HashedCommerceQuote} from "@/lib/commerce-quote";
+import { resolveCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
 import { memberStoreDiscountPercent } from "@/lib/commerce-quote";
 import { resolveHitpayCurrentMode } from "@/lib/hitpay-runtime.server";
 
@@ -37,8 +40,73 @@ async function recordOrderPricingRefusal(client: any, userId: string, reason: st
   }
 }
 
+type SavedOrder=Database["public"]["Tables"]["orders"]["Row"] & {commerce_quote:HashedCommerceQuote;guest_token:string|null;creation_request_id:string;creation_created:boolean};
+type CreationRpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
+export class CheckoutCreationTerminalError extends Error {
+ constructor(readonly state:"expired"|"linked"){
+  super(state==="expired"?"Checkout was recorded; its guest access expired. Contact support.":"Checkout was recorded and linked to an account. Sign in to view Orders.");
+  this.name="CheckoutCreationTerminalError";
+ }
+}
+export async function readCheckoutCreation(binding:RecoveryBinding):Promise<CheckoutRecoveryResult>{
+ const unavailable={state:"unavailable" as const,request_id:binding.p_request_id};
+ if(binding.p_request_hash!==null)return unavailable;
+ try{
+  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const {data,error}=await rpc("recover_store_checkout_creation_v1",binding);
+  if(error)return unavailable;
+  return parseCheckoutRecovery(data,binding);
+ }catch{return unavailable;}
+}
+function rejectTerminal(raw:unknown,binding:CreationBinding){
+ const terminal=assertCheckoutTerminalReceipt(raw,binding);
+ if(terminal)throw new CheckoutCreationTerminalError(terminal.state);
+}
+export async function recoverQuotedOrder(binding:CreationBinding,request:Record<string,unknown>):Promise<SavedOrder|null>{
+  verifyCreationRequest(binding,request);
+  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const {data,error}=await rpc("recover_store_checkout_creation_v1",binding);
+  if(error)throw new Error("Checkout recovery unavailable. Do not start another checkout.");
+  if(data===null)return null;
+  rejectTerminal(data,binding);
+  const receipt=assertCheckoutCreationReceipt(data,binding,"lookup");
+  return {...receipt.order,creation_request_id:binding.p_request_id,creation_created:false} as SavedOrder;
+}
+
+/** Payment start is a separate exact-request replay, not proof recovery.
+ * No new order, cart read/write, quote recalculation or provider call here. */
+export async function replayExistingCheckout(input:{
+ actor:string|null;orderId:string;request:Record<string,unknown>
+}):Promise<SavedOrder>{
+ const {actor,orderId,request}=input;
+ if(!request||typeof request!=="object"||Array.isArray(request)||typeof orderId!=="string")
+   throw Error("checkout_exact_payment_replay_required");
+ const identity={creation_request_id:request.creation_request_id as string,
+   ...(actor===null?{creation_secret:request.creation_secret as string}:{})};
+ const binding=bindCheckoutCreation(identity,actor,request);
+ const order=await recoverQuotedOrder(binding,request);
+ if(!order||order.id!==orderId||order.user_id!==actor)throw Error("checkout_exact_payment_replay_required");
+ return order;
+}
+export async function authorizeCheckoutPaymentReplay(input:{
+ actor:string|null;orderId:string;guestToken?:string;request:Record<string,unknown>
+}):Promise<SavedOrder>{
+ const {actor,guestToken}=input;
+ if(actor===null?typeof guestToken!=="string":guestToken!==undefined)throw Error("checkout_exact_payment_replay_required");
+ const order=await replayExistingCheckout(input);
+ if(actor===null&&order.guest_token!==guestToken)throw Error("checkout_exact_payment_replay_required");
+ return order;
+}
+
 /** One writer for guest and member orders; all money comes from the server quote. */
-export async function createQuotedOrder(input: OrderInput, userId: string | null, guestEmail?: string) {
+export async function createQuotedOrder(input: OrderInput, userId: string | null, guestEmail: string|undefined, binding:CreationBinding, request:Record<string,unknown>, cart:CheckoutCartSnapshot|null):Promise<SavedOrder> {
+  if(!binding||binding.p_actor!==userId||binding.p_quote_hash!==input.expected_quote_hash)throw new Error("Checkout creation identity unavailable");
+  const requestText=verifyCreationRequest(binding,request);
+  const prior=await recoverQuotedOrder(binding,request);
+  if(prior)return prior;
+  const cartSnapshot=verifyCheckoutCart(cart,userId);
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
   let quote: Awaited<ReturnType<typeof resolveCommerceQuote>>;
   try {
@@ -89,31 +157,27 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
     throw new Error("Order items could not be confirmed.");
   }
   const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
-  const guestToken = userId ? null : crypto.randomUUID();
   // The environment this order is created in (C2-05). Read once, so the stamp and the analytics agree.
   const { mode: orderPaymentMode } = await resolveHitpayCurrentMode();
-  const { data: order, error: orderError } = await client.from("orders").insert({
+  const orderSnapshot={
     user_id: userId, status: "pending", currency: quote.currency, payment_mode: orderPaymentMode,
     shipping_name: input.shipping_name, shipping_phone: input.shipping_phone,
     shipping_address: physical ? input.shipping_address : null,
     shipping_city: physical ? input.shipping_city : null,
     shipping_postcode: physical ? input.shipping_postcode : null,
     shipping_country: quote.shipping_region ?? "MY", notes: input.notes ?? null,
-    guest_email: guestEmail ?? null, guest_token: guestToken,
-    guest_expires_at: guestToken ? new Date(Date.now() + 30 * 86400000).toISOString() : null,
+    guest_email: guestEmail ?? null,
     member_tier_snapshot: quote.membership_snapshot.tier,
     // The rate the quote charged, so the order's own record and the totals
     // trigger agree with the money. Without it the column stayed 0 and any
     // item change recomputed the member discount as zero.
     member_discount_pct: memberStoreDiscountPercent(quote.membership_snapshot.tier),
     gwp_offer_id: quote.lines.find((line) => line.gift_offer_id)?.gift_offer_id ?? null,
-  } as any).select("id").single();
-  if (orderError || !order) throw new Error("Your order could not be created. Please try again.");
-  try {
-    const { error: itemError } = await client.from("order_items").insert(quote.lines.map((line) => {
+  };
+  const itemSnapshots=quote.lines.map((line) => {
       const variant = byId.get(line.variant_id)!;
       return {
-        order_id: order.id, variant_id: line.variant_id, quantity: line.quantity,
+        variant_id: line.variant_id, quantity: line.quantity,
         line_key: line.line_key ?? "",
         customer_input_snapshot: line.customization ?? null,
         unit_price_cents: line.unit_price_cents,
@@ -121,27 +185,24 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
         variant_label: [variant.product_packages?.title, variant.size, variant.color].filter(Boolean).join(" / ") || null,
         package_snapshot: variant.product_packages ?? null,
       };
-    }) as any);
-    if (itemError) throw new Error("Order items could not be saved.");
-    // Stock, promo, welcome claim and snapshot commit together or all roll back.
-    await persistCommerceQuote(client, order.id, quote);
-  } catch (error) {
-    const { error: cleanupError } = await client.from("orders").update({ status: "failed" })
-      .eq("id", order.id).eq("status", "pending");
-    if (cleanupError) console.error("[commerce] Order cleanup requires reconciliation", order.id);
-    throw error;
-  }
-  const { data: saved, error: readError } = await client.from("orders").select("*").eq("id", order.id).single();
-  if (readError || !saved || (saved as any).commerce_quote?.quote_hash !== quote.quote_hash) {
-    throw new Error("Your order was saved, but its confirmation could not be loaded. Check your orders before retrying.");
-  }
+    });
+  const rpc=client.rpc.bind(client) as unknown as CreationRpc;
+  const {data:raw,error}=await rpc("create_store_checkout_once_v1",{
+    ...binding,p_request_text:requestText,p_order:orderSnapshot,p_items:itemSnapshots,p_quote:quote,
+    p_cart:cartSnapshot?.id??null,p_cart_items:cartSnapshot?.items??[],
+  });
+  if(error||!raw||typeof raw!=="object")throw new Error("Checkout creation could not be confirmed. Recover the same attempt before retrying.");
+  rejectTerminal(raw,binding);
+  const receipt=assertCheckoutCreationReceipt(raw,binding,"create");
+  const saved={...receipt.order,creation_request_id:binding.p_request_id,creation_created:receipt.created} as SavedOrder;
+  if(!receipt.created)return saved;
   try {
     const { recordStoreEvent } = await import("@/lib/store-events.server");
-    await recordStoreEvent({ event: "checkout_start", order_id: order.id, user_id: userId,
+    await recordStoreEvent({ event: "checkout_start", order_id: saved.id, user_id: userId,
       amount_cents: quote.grand_total_cents, currency: quote.currency,
-      mode: orderPaymentMode === "sandbox" ? "preview" : "live", event_id: order.id });
+      mode: orderPaymentMode === "sandbox" ? "preview" : "live", event_id: saved.id });
   } catch {
-    console.warn("[commerce] Checkout analytics requires retry", order.id);
+    console.warn("[commerce] Checkout analytics requires retry", saved.id);
   }
-  return saved as typeof saved & { commerce_quote: typeof quote; guest_token: string | null };
+  return saved;
 }

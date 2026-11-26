@@ -1,7 +1,14 @@
+import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
+import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
+import {replayMemberCheckoutCreation} from "@/lib/orders.functions";
+import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
+import {resolveProductMedia,publicMediaUrl} from "@/lib/store/product-media-resolver";
+import { rememberCheckoutCreation } from "@/lib/store/checkout-creation-identity";
+import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "./CheckoutCreationRecovery";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,15 +35,14 @@ import {
 import { getCart } from "@/lib/cart.functions";
 import {
   createOrderFromCart,
+  type MemberCheckoutCreationRequest,
   startHitpayCheckout,
-  submitDuitNowProof,
+  submitStoreDuitNowProof,
   getReceiptUploadUrl,
   getDuitnowQrPublicUrl,
   validateRewardCode,
   submitWhatsAppOrderClaim,
 } from "@/lib/orders.functions";
-import { markFlexOrderState } from "@/lib/flex-order-state.functions";
-import { analyzeDuitNowReceipt } from "@/lib/duitnow-ocr.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { BackButton } from "@/components/navigation/BackButton";
 import {
@@ -47,7 +53,6 @@ import {
 
 import { openWhatsAppChat, openWhatsAppShare } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
-import { useOnceAction } from "@/hooks/use-once-action";
 import { formatPriceCents } from "@/lib/store-pricing";
 import {
   SUPPORTED_SHIPPING_COUNTRIES,
@@ -55,6 +60,11 @@ import {
 } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { readForCustomer, customerReadKey } from "@/lib/store/customer-read-scope";
+import { assertMemberPaymentResponse } from "@/lib/store/guest-checkout-attempt";
+import { hasVerifiedManualPayment, verifyReceiptUpload,verifyManualProofReceipt,rememberPendingManualProof,readPendingManualProof,clearPendingManualProof } from "@/lib/store/checkout-client-evidence";
+import { configuredReceiptStorageOrigin } from "@/lib/store/receipt-upload-origin";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
 import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
@@ -185,11 +195,7 @@ function normalizeLive(raw: any): NormalizedCart {
       const unit = v?.price_cents ?? p?.price_cents ?? it.unit_price_cents ?? 0;
       const qty = it.quantity ?? 1;
       const image =
-        ((p?.product_images ?? []) as any[])
-          .slice()
-          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
-        it.product?.image_url ??
-        null;
+        resolveProductMedia(p ?? {}).cart ?? publicMediaUrl(it.product?.image_url);
       const variantLabel =
         [
           v?.product_packages?.title ?? it.variant?.package_title,
@@ -265,39 +271,60 @@ function normalizePreview(raw: any): NormalizedCart {
 }
 
 export function Checkout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
+  const { user, authConfirmed, actorRevision } = useAuth();
+  // Keep the order and contact form in one actor epoch, including A-B-A.
+  return <ScopedCheckout key={source + ":" + mode + ":" + (authConfirmed ? user?.id ?? "guest" : "unconfirmed") + ":" + actorRevision} source={source} mode={mode} />;
+}
+function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
   const { t } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const { user } = useAuth();
-
+  const { user, authConfirmed, actorRevision } = useAuth();
+  const actor = authConfirmed ? user?.id ?? null : null;
+  const lifetime = useRef(false);
+  useLayoutEffect(() => { lifetime.current = true; return () => { lifetime.current = false; }; }, []);
+  const isCurrent = () => {
+    const now = authBoot.getState();
+    return lifetime.current && !!actor && now.authConfirmed && now.actorRevision === actorRevision &&
+      now.user?.id === actor && now.session?.user.id === actor && !!now.session.access_token;
+  };
+  const [step, setStep] = useState<"ship" | "pay">("ship");
+  const [order, setOrder] = useState<any>(null);
+  const exactPaymentRequest=useRef<MemberCheckoutCreationRequest|null>(null);
+  const [originalCreationRequest,setOriginalCreationRequest]=useState<MemberCheckoutCreationRequest|null>(null);
+  const [replayed,setReplayed]=useState(false);
+  const replayMember=useServerFn(replayMemberCheckoutCreation);
+  const [savedCart, setSavedCart] = useState<NormalizedCart | null>(null);
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
-  const cartKey = source === "live" ? ["cart"] : ["preview-cart"];
+  const cartKey = source === "live" ? customerReadKey("cart", actor, actorRevision, "checkout") : ["preview-cart"];
   // The live cart server fn is auth-gated: calling it while signed out throws a
   // raw 401 Response, which surfaced as "Error: [object Response]" + blank
   // screen on /checkout for guests. Gate on the user and swallow rejections.
   const cartQuery = useQuery<any>({
     queryKey: cartKey,
     refetchOnMount: "always", // checkout always charges for the server's bag
-    enabled: source === "preview" || !!user,
-    queryFn: async (): Promise<any> => {
-      return ((source === "live" ? await fetchLive() : await fetchPreview()) ?? {}) as any;
+    enabled: source === "preview" || (!!actor && step === "ship"),
+    placeholderData: () => undefined,
+    gcTime: source === "live" ? 0 : 300_000,
+    queryFn: async ({ signal }): Promise<any> => {
+      if (source === "preview") return (await fetchPreview()) ?? {};
+      return readForCustomer({ actor, revision: actorRevision, signal, current: authBoot.getState,
+        read: (transport) => fetchLive(transport) });
     },
   });
 
-  const cart: NormalizedCart | null = cartQuery.data
+  const cart: NormalizedCart | null = savedCart ?? (cartQuery.data
     ? source === "live"
       ? normalizeLive(cartQuery.data)
       : normalizePreview(cartQuery.data)
-    : null;
+    : null);
 
   const validateReward = useServerFn(validateRewardCode);
   const createOrder = useServerFn(createOrderFromCart);
   const createPreviewOrder = useServerFn(createPreviewCheckout);
   const fetchOffers = useServerFn(getStoreOffersPublic);
 
-  const [step, setStep] = useState<"ship" | "pay">("ship");
-  const [order, setOrder] = useState<any>(null);
   const [form, setForm] = useState({
     shipping_name: "",
     shipping_phone: "",
@@ -329,12 +356,15 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     shipping_country: form.shipping_country,
     reward_code: appliedReward?.code ?? null,
     selected_gift_variant_id: selectedGiftVariantId,
-  }, user?.id ?? null, !!user && step === "ship", source);
+  }, actor, !!actor && step === "ship", source);
   const beginCheckoutTracked = useRef(false);
 
   const applyRewardMut = useMutation({
-    mutationFn: (code: string) => validateReward({ data: { code } }),
+    mutationFn: (code: string) => source === "live"
+      ? readForCustomer({ actor, revision: actorRevision, current: () => ({...authBoot.getState(), authConfirmed: isCurrent()}), read: (transport) => validateReward({ data: { code }, ...transport }) })
+      : validateReward({ data: { code } }),
     onSuccess: (res: any) => {
+      if (source === "live" && !isCurrent()) return;
       if (res.valid) {
         setAppliedReward({
           code: res.code,
@@ -344,6 +374,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           freeShipping: res.freeShipping ?? false,
         });
         setRewardError(null);
+        if (typeof res.code === "string" && res.code.startsWith("IFR-")) {
+          // The server quote, not the preliminary reward check, determines monetary eligibility.
+          toast.info("Code verified. Checkout will confirm eligibility and the exact saving.");
+          return;
+        }
         toast.success(
           mode === "sandbox"
             ? t("store.checkout.rewardAppliedSandbox", {
@@ -361,25 +396,72 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       }
     },
     onError: (e: any) => {
+      if (source === "live" && !isCurrent()) return;
       setAppliedReward(null);
       setRewardError(e?.message ?? t("checkout.error.validateReward"));
     },
   });
 
+  const creationHold = useRef(false);
+  const creationInFlight = useRef(false);
+  const creationCart = useRef<NormalizedCart | null>(null);
+  const [creationUncertain, setCreationUncertain] = useState(false);
+  const recovery=useCheckoutCreationRecovery(source==="live"&&!!actor,{actor,revision:actorRevision,guest:false,isCurrent},creationUncertain);
   const liveOrderMut = useMutation({
-    mutationFn: (data: any) => createOrder({ data }),
+    retry: false,
+    mutationFn: async (data: any) => {
+      if (!isCurrent()) throw new Error("checkout_scope_changed");
+      const identity=recovery.identityForSubmit(data.expected_quote_hash);
+      const request:MemberCheckoutCreationRequest=freezeCheckoutRequest({...data,creation_request_id:identity.creation_request_id});
+      setOriginalCreationRequest(request);
+      if(!isCurrent())throw new Error("checkout_scope_changed");
+      const result = await readForCustomer({ actor, revision: actorRevision, current: () => ({...authBoot.getState(), authConfirmed: isCurrent()}),
+        read: (transport) => createOrder({ data:request, ...transport }) });
+      if (!result?.id || result.user_id !== actor || result.guest_token !== null || result.commerce_quote?.quote_hash !== data.expected_quote_hash || result.creation_request_id!==identity.creation_request_id) throw new Error("order_confirmation_unavailable");
+      if(!isCurrent())throw new Error("checkout_scope_changed");
+      rememberCheckoutCreation(window.localStorage,actor,false,identity,result.id);
+      exactPaymentRequest.current=Object.freeze({...request});
+      return result;
+    },
     onSuccess: (o) => {
+      if (!isCurrent()) return;
+      if(o.status!=="pending"){void nav({to:"/checkout/success",search:{order_id:o.id} as any});return;}
+      setSavedCart(creationCart.current);
       setOrder(o);
       setStep("pay");
     },
-    onError: (e: any) => toast.error(e.message ?? t("checkout.error.createOrder")),
+    onError: () => {
+      if (!isCurrent()) return;
+      creationHold.current = true;
+      setCreationUncertain(true);
+      toast.error("Your order confirmation is uncertain. Check Orders before starting again.");
+    },
+    onSettled: () => { creationInFlight.current = false; },
   });
 
+  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields)=>{
+    if(!isCurrent()||!saved.order_id)throw Error("checkout_scope_changed");
+    requireOriginalCheckoutCreationIdentity(window.localStorage,actor,false,saved,saved.quote_hash);
+    const request=fields?freezeCheckoutRequest(memberReentryRequest(saved,fields)):
+      matchesOriginalCheckoutRequest(saved,originalCreationRequest)?originalCreationRequest:null;
+    if(!request)throw Error("checkout_replay_unavailable");
+    const result=await readForCustomer({actor,revision:actorRevision,current:()=>({...authBoot.getState(),authConfirmed:isCurrent()}),
+      read:transport=>replayMember({data:{order_id:saved.order_id!,checkout_request:request},...transport})});
+    if(!isCurrent()||result?.id!==saved.order_id||result.user_id!==actor||result.creation_request_id!==saved.creation_request_id||
+       result.creation_created!==false||result.guest_token!==null||result.commerce_quote?.quote_hash!==saved.quote_hash)throw Error("checkout_replay_unavailable");
+    requireOriginalCheckoutCreationIdentity(window.localStorage,actor,false,saved,saved.quote_hash);
+    // A committed manual claim may have lost its response before reload.
+    // Only the existing marker plus exact request can reopen read-only recovery.
+    const manualRecovery=result.status==="pending_review"&&!!actor&&!!readPendingManualProof(window.localStorage,actor,result.id);
+    if(result.status!=="pending"&&!manualRecovery){void nav({to:"/checkout/success",search:{order_id:result.id} as any});return;}
+    setOriginalCreationRequest(request);exactPaymentRequest.current=request;setOrder(result);setReplayed(true);setStep("pay");
+  };
   // FR-C05 / T024 — the quote is the source of truth for whether anything
   // ships: a null shipping_region means every line delivers without shipping
   // (digital download, power-up), so the address block is hidden. Fall back to
   // the cart's own hint until the quote resolves.
-  const digital = quoteQuery.data ? quoteQuery.data.shipping_region === null : (cart?.digital ?? false);
+  const confirmedQuote = order?.commerce_quote ?? quoteQuery.data;
+  const digital = confirmedQuote ? confirmedQuote.shipping_region === null : (cart?.digital ?? false);
   // FR-E05 — cart-level refusals get specific copy and, for a zero-total bag,
   // keep the shopper off the payment rail entirely.
   const refusal = quoteQuery.isError ? parseQuoteRefusal(quoteQuery.error) : null;
@@ -399,6 +481,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
   const submitShipping = (e: React.FormEvent) => {
     e.preventDefault();
+    if (source === "live" && (!isCurrent() || recovery.held || creationHold.current || creationInFlight.current)) return;
     // Digital-only carts skip the postal address entirely.
     const parsed = digital ? DigitalContactSchema.safeParse(form) : ShippingSchema.safeParse(form);
     if (!parsed.success) {
@@ -440,6 +523,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           currency: cart?.currency ?? "MYR",
         });
       }
+      creationCart.current = cart;
+      creationInFlight.current = true;
       liveOrderMut.mutate({
         ...parsed.data,
         reward_code: appliedReward?.code ?? null,
@@ -468,7 +553,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     });
   }, [cart, total, source, quoteQuery.data]);
 
-  if (source === "live" && !user) {
+  if (source === "live" && !authConfirmed) return <div role="status" className="p-8 text-center text-mist">{t("checkout.loading")}</div>;
+  if (source === "live" && !actor) {
     return (
       <div data-testid="checkout-restricted" className="mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">{t("cart.signIn")}</p>
@@ -496,7 +582,16 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     );
   }
 
-  if (cartQuery.isLoading) {
+  if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery}
+    onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={saved=>replayOriginal(saved)}/>;
+  if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
+    <h1 className="font-display text-2xl">Verified existing order</h1>
+    <RealPaymentStep key={order.id} order={order} checkoutRequest={exactPaymentRequest.current} digital={order.commerce_quote.shipping_region===null}
+      method={method} setMethod={setMethod} onDuitNowComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}
+      onHitpayComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}/>
+  </div>;
+
+  if (step === "ship" && cartQuery.isLoading) {
     return (
       <div data-testid="checkout-loading" className="p-8 text-center text-mist">
         {t("checkout.loading")}
@@ -504,7 +599,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     );
   }
 
-  if (cartQuery.isError) {
+  if (step === "ship" && cartQuery.isError) {
     return (
       <div role="alert" data-testid="checkout-failed" className="mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">Couldn't load checkout</p>
@@ -728,10 +823,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </div>
               {appliedReward && (
                 <p className="mt-2 text-[11px] text-emerald-400">
-                  {t("checkout.rewardActive", {
-                    code: appliedReward.code,
-                    percent: appliedReward.percent,
-                  })}
+                  {appliedReward.code.startsWith("IFR-")
+                    ? "Code verified. The checkout quote confirms the exact saving."
+                    : t("checkout.rewardActive", { code: appliedReward.code, percent: appliedReward.percent })}
                   {mode === "sandbox" && ` · ${t("checkout.simulatedNotConsumed")}`}
                 </p>
               )}
@@ -807,10 +901,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             )}
           </div>
 
+          {creationUncertain && <div role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm">We could not confirm whether your order was created. Check <Link to="/orders" className="underline">Orders</Link> before starting another checkout.</div>}
           <Button
             type="submit"
             className="w-full"
-            disabled={liveOrderMut.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError}
+            disabled={creationUncertain || liveOrderMut.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError}
           >
             {source === "live" && liveOrderMut.isPending
               ? t("checkout.creatingOrder")
@@ -829,6 +924,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           total={total}
           appliedReward={appliedReward}
           liveOrder={order}
+          checkoutRequest={exactPaymentRequest.current}
           expectedQuoteHash={quoteQuery.data?.quote_hash}
           onSandboxComplete={(orderId) => {
             qc.invalidateQueries({ queryKey: ["preview-cart"] });
@@ -919,6 +1015,7 @@ function PaymentStep({
   total,
   appliedReward,
   liveOrder,
+  checkoutRequest,
   expectedQuoteHash,
   method,
   setMethod,
@@ -934,6 +1031,7 @@ function PaymentStep({
   total: number;
   appliedReward: { code: string; percent: number } | null;
   liveOrder: any;
+  checkoutRequest:MemberCheckoutCreationRequest|null;
   expectedQuoteHash?: string;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
@@ -944,7 +1042,9 @@ function PaymentStep({
   if (mode === "real") {
     return (
       <RealPaymentStep
+        key={liveOrder?.id}
         order={liveOrder}
+        checkoutRequest={checkoutRequest}
         digital={digital}
         method={method}
         setMethod={setMethod}
@@ -978,6 +1078,7 @@ function whatsAppClaimFailureCode(error: unknown): "existing_hitpay" | "in_progr
 
 function RealPaymentStep({
   order,
+  checkoutRequest,
   digital,
   method,
   setMethod,
@@ -985,6 +1086,7 @@ function RealPaymentStep({
   onHitpayComplete,
 }: {
   order: any;
+  checkoutRequest:MemberCheckoutCreationRequest|null;
   digital: boolean;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
@@ -992,17 +1094,28 @@ function RealPaymentStep({
   onHitpayComplete: (orderId: string) => void;
 }) {
   const { t } = useI18n();
+  const { user, authConfirmed, actorRevision } = useAuth();
+  const actor = authConfirmed ? user?.id ?? null : null;
+  const paymentMounted = useRef(false);
+  useLayoutEffect(() => { paymentMounted.current = true; return () => { paymentMounted.current = false; }; }, []);
+  const isCurrentPayment = () => {
+    const now = authBoot.getState();
+    return paymentMounted.current && !!actor && order?.user_id === actor &&
+      !!checkoutRequest&&checkoutRequest.creation_request_id===order?.creation_request_id&&checkoutRequest.expected_quote_hash===order?.commerce_quote?.quote_hash&&
+      now.authConfirmed && now.actorRevision === actorRevision && now.user?.id === actor &&
+      now.session?.user.id === actor && !!now.session.access_token;
+  };
+  const previousPaymentMode = useRef<"sandbox" | "live" | null>(null);
+  const paymentInFlight = useRef(false);
   const navigate = useNavigate();
   const methods = useRealtimePaymentMethods("store");
   const resolveRails = useServerFn(getOrderCheckoutRails);
 
   const resolvedQuery = useQuery({
-    queryKey: ["checkout-rails", "store", order?.id],
-    queryFn: async () => {
-      const response = await resolveRails({ data: {
-        order_id: order.id,
-        ...(order.guest_token ? { guest_token: order.guest_token } : {}),
-      } });
+    queryKey: customerReadKey("checkout-rails", actor, actorRevision, "store", order?.id ?? ""),
+    queryFn: async ({ signal }) => {
+      const response = await readForCustomer({ actor, revision: actorRevision, signal, current: authBoot.getState,
+        read: (transport) => resolveRails({ data: { order_id: order.id }, ...transport }) });
       if (!CheckoutRailsResponseSchema.safeParse(response).success) {
         throw new Error("[rail_resolution_failed] Payment options response is invalid — retry checkout");
       }
@@ -1010,7 +1123,7 @@ function RealPaymentStep({
       // stripping fields from the server's result.
       return response;
     },
-    enabled: Boolean(order?.id),
+    enabled: Boolean(actor && order?.id && order?.user_id === actor),
     retry: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -1025,8 +1138,8 @@ function RealPaymentStep({
     if (resolvedQuery.fetchStatus === "paused") return null;
     if (resolvedQuery.isPending) return null;
     if (resolvedQuery.isError || !resolvedQuery.data?.rails) return [];
-    return resolvedQuery.data.rails;
-  }, [order?.id, resolvedQuery.isPending, resolvedQuery.fetchStatus, resolvedQuery.isError, resolvedQuery.data]);
+    return railsForQuotedOrderMode(order.payment_mode,resolvedQuery.data.rails);
+  }, [order?.id,order?.payment_mode, resolvedQuery.isPending, resolvedQuery.fetchStatus, resolvedQuery.isError, resolvedQuery.data]);
 
   const railsLoading = effectiveRails === null;
   const rails = effectiveRails ?? [];
@@ -1036,7 +1149,7 @@ function RealPaymentStep({
     (resolvedQuery.fetchStatus === "idle" &&
       (resolvedQuery.isError || (!resolvedQuery.data && !resolvedQuery.isPending)));
   const railsVerified = !railsLoading && !railResolutionFailed;
-  const displayRails = resolvedQuery.data?.rails ?? rails;
+  const displayRails = order.status==="pending"?railsForQuotedOrderMode(order.payment_mode,resolvedQuery.data?.rails ?? rails):[];
   const noCommonRail = Boolean(
     !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
       !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
@@ -1067,31 +1180,41 @@ function RealPaymentStep({
     if (!showHitpay && method === "hitpay" && showDuitNow) setMethod("duitnow");
   }, [showDuitNow, showHitpay, method, setMethod]);
   const startHitpay = useServerFn(startHitpayCheckout);
-  const submitProof = useServerFn(submitDuitNowProof);
+  const submitProof = useServerFn(submitStoreDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
-  const markOrder = useServerFn(markFlexOrderState);
-  const analyzeReceipt = useServerFn(analyzeDuitNowReceipt);
   const submitWhatsAppClaim = useServerFn(submitWhatsAppOrderClaim);
   const [whatsAppClaim, setWhatsAppClaim] = useState<{
     orderId: string;
     inquiry: ReturnType<typeof whatsappOrderInquiry>;
   } | null>(null);
   const claimInFlight = useRef(false);
+  const proofInFlight = useRef(false);
+  const proofHold = useRef(false);
+  const [proofUncertain, setProofUncertain] = useState(false);
+  const [pendingProofPath,setPendingProofPath]=useState<string|null>(null);
+  const uploadInFlight = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => { uploadInFlight.current?.abort(); }, []);
+  const paymentScope = () => ({ ...authBoot.getState(), authConfirmed: isCurrentPayment() });
   const claim = whatsAppClaim?.orderId === order?.id ? whatsAppClaim : null;
   const whatsAppClaimMut = useMutation({
-    mutationFn: () => submitWhatsAppClaim({
-      data: {
-        order_id: order.id,
-        ...(order.guest_token ? { guest_token: order.guest_token } : {}),
-      },
-    }),
+    retry: false,
+    mutationFn: async () => {
+      if (!isCurrentPayment() || order.status!=="pending" || order.payment_mode!=="live" || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || !railsVerified || !rails.includes("whatsapp")) throw new Error("checkout_scope_changed");
+      const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
+        read: transport => submitWhatsAppClaim({ data: { order_id: order.id }, ...transport }) });
+      if (!hasVerifiedManualPayment(result)) throw new Error("whatsapp_confirmation_unavailable");
+      return result;
+    },
     onSuccess: (result) => {
+      if (!isCurrentPayment()) return;
       const inquiry = whatsappOrderInquiry(result.whatsapp_number, order.id);
       setWhatsAppClaim({ orderId: order.id, inquiry });
-      if (inquiry) openWhatsAppChat(inquiry, { context: "whatsapp_checkout" });
+      // A blocked device handoff does not undo the server-confirmed claim.
+      if (inquiry) { try { openWhatsAppChat(inquiry, { context: "whatsapp_checkout" }); } catch { /* keep the readable contact fallback */ } }
     },
     onError: () => {
+      if (!isCurrentPayment()) return;
       void methods.refetch();
       void resolvedQuery.refetch();
     },
@@ -1115,6 +1238,11 @@ function RealPaymentStep({
   const qrChecking = railsVerified && methods.isOnline &&
     (qr.isPending || qr.isFetching || qr.fetchStatus === "paused");
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  useLayoutEffect(()=>{
+    if(!actor||!order?.id||order.user_id!==actor)return;
+    try{const path=readPendingManualProof(window.localStorage,actor,order.id);if(path){proofHold.current=true;setProofUncertain(true);setPendingProofPath(path);setReceiptPath(path);}}
+    catch{proofHold.current=true;setProofUncertain(true);}
+  },[actor,order?.id,actorRevision]);
   const [uploading, setUploading] = useState(false);
   const [embed, setEmbed] = useState<{
     url: string;
@@ -1124,13 +1252,17 @@ function RealPaymentStep({
   } | null>(null);
 
   const startHitpayMut = useMutation({
-    mutationFn: () => startHitpay({ data: { order_id: order.id } }),
-    // Store checkout uses the same in-app HitPayEmbed drop-in as flex-league
-    // entry — no navigation away, webhook still owns the paid-flip. The
-    // browser redirect is only a legacy fallback; keep it as a graceful
-    // last-resort if the drop-in fields are missing.
-    onSuccess: (res: any) => {
-      if (res?.url && res?.payment_request_id && res?.order_id && res?.mode) {
+    retry: false,
+    mutationFn: async () => {
+      if (!checkoutRequest || !isCurrentPayment() || order.status!=="pending" || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay")))) throw new Error("checkout_scope_changed");
+      const reply = await readForCustomer({ actor, revision: actorRevision, current: () => ({...authBoot.getState(), authConfirmed: isCurrentPayment()}),
+        read: (transport) => startHitpay({ data: { order_id: order.id,checkout_request:checkoutRequest }, ...transport }) });
+      if (!isCurrentPayment()) throw new Error("checkout_scope_changed");
+      return assertMemberPaymentResponse(reply, {orderId: order.id, previousMode: previousPaymentMode.current ?? (order.payment_mode === "sandbox" || order.payment_mode === "live" ? order.payment_mode : null)});
+    },
+    onSuccess: (res) => {
+      if (!isCurrentPayment()) return;
+      previousPaymentMode.current = res.mode;
         // Canonical GA4: payment method presented to the shopper (HitPay
         // rail). Identity/values come from the server-created order items +
         // quote — the same numbers the server will charge, never cart math.
@@ -1147,21 +1279,14 @@ function RealPaymentStep({
           value: Number(q.grand_total_cents ?? order?.grand_total_cents ?? 0) / 100,
           currency: String(q.currency ?? order?.currency ?? "MYR"),
         });
-        setEmbed({
-          url: res.url,
-          id: res.payment_request_id,
-          mode: res.mode,
-          orderId: res.order_id,
-        });
-        return;
-      }
-      window.location.href = res.url;
+      setEmbed({ url: res.url, id: res.id, mode: res.mode, orderId: res.order_id });
     },
-    onError: (e: any) => toast.error(e.message ?? t("checkout.error.startPayment")),
+    onError: () => { if (isCurrentPayment()) toast.error("Secure payment could not be confirmed. Check your order before retrying."); },
+    onSettled: () => { paymentInFlight.current = false; },
   });
 
   const onReceiptFile = async (file: File) => {
-    if (!order || !railsVerified || !rails.includes("duitnow")) return;
+    if (!isCurrentPayment() || !order || order.status!=="pending" || order.payment_mode!=="live" || !railsVerified || !rails.includes("duitnow") || uploadInFlight.current || proofInFlight.current || proofHold.current || paymentInFlight.current || claimInFlight.current) return;
     const lower = file.name.toLowerCase();
     const looksImage =
       file.type === "image/png" ||
@@ -1178,55 +1303,81 @@ function RealPaymentStep({
       toast.error(t("checkout.error.receiptSize"));
       return;
     }
+    const controller = new AbortController();
+    uploadInFlight.current = controller;
+    setReceiptPath(null);
     setUploading(true);
     try {
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const { signedUrl, path } = await getUploadUrl({
-        data: { order_id: order.id, ext },
-      });
-      const res = await fetch(signedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (!res.ok) throw new Error(t("checkout.error.uploadFailed"));
-      setReceiptPath(path);
+      const reply = await readForCustomer({ actor, revision: actorRevision, signal: controller.signal, current: paymentScope,
+        read: transport => getUploadUrl({ data: { order_id: order.id, ext }, ...transport }) });
+      const ticket = actor ? verifyReceiptUpload(reply, actor, order.id, configuredReceiptStorageOrigin()) : null;
+      if (!ticket || !isCurrentPayment() || controller.signal.aborted) throw new Error("receipt_upload_unverified");
+      const res = await fetch(ticket.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file, credentials: "omit", redirect: "error", signal: controller.signal });
+      if (!isCurrentPayment() || controller.signal.aborted) return;
+      if (!res.ok) throw new Error("receipt_upload_failed");
+      setReceiptPath(ticket.path);
       toast.success(t("checkout.receiptUploaded"));
-    } catch (e: any) {
-      toast.error(e.message ?? t("checkout.error.uploadFailed"));
+    } catch {
+      if (isCurrentPayment() && !controller.signal.aborted) toast.error(t("checkout.error.uploadFailed"));
     } finally {
-      setUploading(false);
+      if (uploadInFlight.current === controller) uploadInFlight.current = null;
+      if (isCurrentPayment()) setUploading(false);
     }
   };
 
   const submitProofMut = useMutation({
-    mutationFn: () => submitProof({ data: { order_id: order.id, receipt_path: receiptPath! } }),
-    onSuccess: (res: any) => {
-      if (res?.payment_id) {
-        // Best-effort OCR; the receipt is already pending admin review even if
-        // the AI gateway is unavailable.
-        analyzeReceipt({ data: { payment_id: res.payment_id } }).catch(() => {});
+    retry: false,
+    mutationFn: async ({path,reconcile}:{path:string;reconcile:boolean}) => {
+      if (!isCurrentPayment() || !actor || (!reconcile&&(order.status!=="pending"||order.payment_mode!=="live"||!railsVerified||!rails.includes("duitnow")))) throw new Error("checkout_scope_changed");
+      const retained=readPendingManualProof(window.localStorage,actor,order.id);
+      if(reconcile){if(retained!==path)throw Error("manual_proof_scope_changed");}
+      else{if(retained!==null)throw Error("manual_proof_unresolved");rememberPendingManualProof(window.localStorage,actor,order.id,path);setPendingProofPath(path);}
+      const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
+        read: transport => submitProof({ data: { order_id: order.id, receipt_path: path,...(reconcile?{reconcile_only:true}:{}) }, ...transport }) });
+      return verifyManualProofReceipt(result,{actor,order:order.id,path,reconcile});
+    },
+    onSuccess: (res,request) => {
+      if (!isCurrentPayment()||!actor) return;
+      try{clearPendingManualProof(window.localStorage,actor,order.id,request.path);}catch{proofHold.current=true;setProofUncertain(true);return;}
+      setPendingProofPath(null);proofHold.current=true;setProofUncertain(false);
+      // The canonical server already performs best-effort OCR. Never share on read-only recovery or replay.
+      if (res.created&&!request.reconcile&&res.payment_status==="pending_review"&&res.whatsapp_number) {
+        const msg = t("store.checkout.duitNowWhatsAppMsg", { orderId: order.id.slice(0, 8), amount: fmt(order.total_cents, order.currency) });
+        try { openWhatsAppShare(msg, { context: "duitnow_proof" }); } catch { /* receipt remains submitted; share is optional */ }
       }
-      const wa = res?.whatsapp_number;
-      if (wa) {
-        const msg = t("store.checkout.duitNowWhatsAppMsg", {
-          orderId: order.id.slice(0, 8),
-          amount: fmt(order.total_cents, order.currency),
-        });
-        openWhatsAppShare(msg, { context: "duitnow_proof" });
+      if(res.payment_status==="succeeded"||res.order_status!=="pending_review"){
+        toast.success("Receipt already recorded. Check your order status.");
+        void navigate({to:"/orders"});
+        return;
       }
       onDuitNowComplete(order.id);
     },
-    onError: (e: any) => toast.error(e.message ?? t("checkout.error.submitProof")),
+    onError: () => {
+      if (!isCurrentPayment()) return;
+      proofHold.current = true;
+      setProofUncertain(true);
+      toast.error("Receipt submission could not be confirmed. Check your order before sending another receipt.");
+    },
+    onSettled: () => { proofInFlight.current = false; },
   });
+  const onSubmitProof = () => {
+    if (!isCurrentPayment() || order.status!=="pending" || order.payment_mode!=="live" || proofHold.current || !receiptPath || proofInFlight.current || uploadInFlight.current || paymentInFlight.current || claimInFlight.current) return;
+    proofInFlight.current = true;
+    submitProofMut.mutate({path:receiptPath,reconcile:false});
+  };
 
-  const onStartHitpay = useOnceAction(() => startHitpayMut.mutate(), 900);
-  const onSubmitProof = useOnceAction(() => submitProofMut.mutate(), 900);
-
-  if (!order) return null;
+  if (!order || !actor || order.user_id !== actor) return null;
+  const proofRecoveryPanel = proofUncertain&&<section aria-label="Recover submitted receipt" className="rounded-xl border border-amber-400/40 p-3 text-sm"><p role="status">Receipt submission is not confirmed. Check the same receipt without starting a new payment.</p>{pendingProofPath&&<Button type="button" className="mt-2 min-h-11 w-full" variant="outline" disabled={submitProofMut.isPending} onClick={()=>{if(!isCurrentPayment()||proofInFlight.current)return;proofInFlight.current=true;submitProofMut.mutate({path:pendingProofPath,reconcile:true});}}>Check submitted receipt</Button>}</section>;
+  if(order.status!=="pending")return <div className="mt-6 space-y-3">
+    {proofRecoveryPanel}
+    <Link to="/checkout/success" search={{order_id:order.id} as any} className="underline">Open authorized order receipt</Link>
+  </div>;
 
   return (
     <div className="mt-6 space-y-5">
+      {proofRecoveryPanel}
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.order")}</p>
         <p className="font-mono text-sm text-pearl">{order.id.slice(0, 8)}</p>
@@ -1286,18 +1437,19 @@ function RealPaymentStep({
           <p className="text-xs text-mist">Your payment is not confirmed. Contact the store to complete your request; the team will review it.</p>
           {claim.inquiry ? (
             <div className="space-y-2">
-              <a href={claim.inquiry.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 text-xs font-semibold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+              <a href={claim.inquiry.url} onClick={e=>{if(!isCurrentPayment())e.preventDefault();}} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 text-xs font-semibold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
                 Open WhatsApp
               </a>
               <p className="break-words text-xs text-mist">If WhatsApp did not open, message {claim.inquiry.phone}:</p>
               <p className="select-all break-words text-xs text-pearl">{claim.inquiry.message}</p>
               <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={async () => {
+                if (!isCurrentPayment()) return;
                 try {
                   if (!navigator.clipboard) throw new Error("Clipboard unavailable");
                   await navigator.clipboard.writeText(claim.inquiry!.message);
-                  toast.success("Message copied");
+                  if (isCurrentPayment()) toast.success("Message copied");
                 } catch {
-                  toast.error("Select and copy the message above");
+                  if (isCurrentPayment()) toast.error("Select and copy the message above");
                 }
               }}>Copy message</Button>
             </div>
@@ -1400,13 +1552,14 @@ function RealPaymentStep({
             type="button"
             variant="outline"
             className="min-h-11 w-full"
-            disabled={!railsVerified || whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
+            disabled={!railsVerified || proofUncertain || whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
             onClick={async () => {
-              if (claimInFlight.current) return;
+              if (!isCurrentPayment() || claimInFlight.current || paymentInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
               claimInFlight.current = true;
               try {
                 await whatsAppClaimMut.mutateAsync();
               } catch (error) {
+                if (!isCurrentPayment()) return;
                 const code = whatsAppClaimFailureCode(error);
                 toast.error(code === "existing_hitpay"
                   ? "A HitPay checkout already exists. Resume it below."
@@ -1427,9 +1580,11 @@ function RealPaymentStep({
         <AsyncButton
           className="w-full"
           onClick={async () => {
-            await startHitpayMut.mutateAsync();
+                          if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
+              paymentInFlight.current = true;
+              await startHitpayMut.mutateAsync();
           }}
-          disabled={startHitpayMut.isPending}
+          disabled={startHitpayMut.isPending || proofUncertain || submitProofMut.isPending || uploading}
         >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
@@ -1443,21 +1598,14 @@ function RealPaymentStep({
             paymentRequestId={embed.id}
             mode={embed.mode}
             onSuccess={() => {
+              if (!isCurrentPayment()) return;
               toast.message(t("checkout.paymentSubmitted"));
               onHitpayComplete(embed.orderId);
             }}
-            onClose={() => {
-              // User closed the drop-in without paying — flip the still-
-              // pending order to `abandoned` so inventory/UX isn't stuck.
-              // Late webhooks can still reconcile (idempotent server-side).
-              markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
-              setEmbed(null);
-            }}
-            onError={(e: any) => {
-              toast.error(t("checkout.paymentFailed"), {
-                description: e?.message ?? t("checkout.tryAgainOrDuitNow"),
-              });
-              markOrder({ data: { order_id: embed.orderId, state: "failed" } }).catch(() => {});
+            onClose={() => { if (isCurrentPayment()) setEmbed(null); }}
+            onError={() => {
+              if (!isCurrentPayment()) return;
+              toast.error("Payment could not be confirmed. Check your order before retrying.");
               setEmbed(null);
             }}
           />
@@ -1465,8 +1613,7 @@ function RealPaymentStep({
             variant="outline"
             className="w-full"
             onClick={() => {
-              markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
-              setEmbed(null);
+              if (isCurrentPayment()) setEmbed(null);
             }}
           >
             {t("checkout.cancelMethod")}
@@ -1524,8 +1671,8 @@ function RealPaymentStep({
           </div>
 
           <div>
-            <Label className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
-            <label className={`flex items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4 ${railsVerified ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
+            <Label id="duitnow-receipt-label" htmlFor="duitnow-receipt-file" className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
+            <label className={`flex min-h-11 items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4 focus-within:outline focus-within:outline-2 focus-within:outline-gold ${railsVerified ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
               <div className="flex items-center gap-3">
                 {receiptPath ? (
                   <CheckCircle2 className="h-5 w-5 text-emerald-400" />
@@ -1541,10 +1688,12 @@ function RealPaymentStep({
                 </span>
               </div>
               <input
+                id="duitnow-receipt-file"
+                aria-labelledby="duitnow-receipt-label"
                 type="file"
                 accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
-                className="hidden"
-                disabled={!railsVerified}
+                className="sr-only"
+                disabled={!railsVerified || uploading || proofUncertain || submitProofMut.isPending}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) onReceiptFile(f);
@@ -1555,7 +1704,7 @@ function RealPaymentStep({
 
           <Button
             className="w-full"
-            disabled={!railsVerified || !rails.includes("duitnow") || !receiptPath || submitProofMut.isPending}
+            disabled={!railsVerified || !rails.includes("duitnow") || !receiptPath || uploading || proofUncertain || submitProofMut.isPending}
             onClick={onSubmitProof}
           >
             {submitProofMut.isPending ? t("checkout.submitting") : t("checkout.submitReview")}

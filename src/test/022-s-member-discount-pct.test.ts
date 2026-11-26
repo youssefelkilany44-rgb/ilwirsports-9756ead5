@@ -15,6 +15,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { calculateCommerceQuote, hashCommerceQuote } from "@/lib/commerce-quote";
 import { createQuotedOrder } from "@/lib/commerce-order.server";
+import { bindCheckoutCreation } from "@/lib/store/checkout-creation-binding.server";
+const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const actor=id(1),variant=id(2),product=id(3),order=id(4),attempt=id(5);
 
 const state = vi.hoisted(() => ({
   resolve: vi.fn(),
@@ -41,8 +44,8 @@ async function seed(tier: Tier) {
     calculateCommerceQuote({
       lines: [
         {
-          variant_id: "v1",
-          product_id: "p1",
+          variant_id: variant,
+          product_id: product,
           product_kind: "physical",
           preorder: false,
           currency: "MYR",
@@ -58,12 +61,19 @@ async function seed(tier: Tier) {
   );
   state.resolve.mockResolvedValue(state.quote);
   state.persist.mockResolvedValue(undefined);
-  state.rpc.mockResolvedValue({ error: null });
+  state.rpc.mockImplementation(async(name,args)=>{
+    if(name==="recover_store_checkout_creation_v1")return {data:null,error:null};
+    if(name==="hitpay_runtime_mode")return {data:"sandbox",error:null};
+    if(name==="create_store_checkout_once_v1")return {error:null,data:{request_id:attempt,created:true,evidence_hash:"a".repeat(64),
+      order:{id:order,user_id:actor,guest_token:null,status:"pending",commerce_quote:state.quote,total_cents:state.quote.grand_total_cents,
+        currency:state.quote.currency,payment_mode:args.p_order.payment_mode}}};
+    throw Error("Unexpected RPC "+name);
+  });
   state.from.mockImplementation((table: string) => {
     const query: any = { then: (resolve: any) => Promise.resolve(result()).then(resolve) };
     const result = () =>
       table === "product_variants"
-        ? { data: [{ id: "v1", products: { title: "Jersey" } }], error: null }
+        ? { data: [{ id: variant, products: { title: "Jersey" } }], error: null }
         : table === "order_items"
           ? { error: null }
           : {
@@ -85,7 +95,7 @@ async function seed(tier: Tier) {
 function input() {
   return {
     expected_quote_hash: state.quote.quote_hash,
-    items: [{ variant_id: "v1", quantity: 1 }],
+    items: [{ variant_id: variant, quantity: 1 }],
     shipping_name: "QA",
     shipping_phone: "0123456789",
     shipping_address: "Test address",
@@ -96,10 +106,13 @@ function input() {
 
 async function orderInsert(tier: Tier) {
   await seed(tier);
-  await createQuotedOrder(input(), "user-1");
-  const call = state.calls.find((entry) => entry.table === "orders" && entry.action === "insert");
-  expect(call, "the writer must insert an order row").toBeTruthy();
-  return call!.payload;
+  const raw=input(),request={...raw,creation_request_id:attempt};
+  await createQuotedOrder(raw,actor,undefined,bindCheckoutCreation(request,actor,request),request,
+    {id:id(7),items:[{id:id(8),variant_id:variant,quantity:1,customer_input_snapshot:null}]});
+  const call = state.rpc.mock.calls.find((entry) => entry[0]==="create_store_checkout_once_v1");
+  expect(call, "the atomic writer must receive the order snapshot").toBeTruthy();
+  expect(state.calls).toEqual([]);
+  return call![1].p_order;
 }
 
 it.each([

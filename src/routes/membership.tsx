@@ -832,8 +832,7 @@ function MembershipLanding() {
                 Features remain until the end of your current period.
               </div>
               <div>
-                <strong className="text-foreground">DuitNow yearly?</strong> Upload your receipt and
-                our team activates your tier within 24h.
+                <strong className="text-foreground">How do I pay?</strong> New paid memberships use recurring card payments through HitPay. Existing manual receipts remain subject to review.
               </div>
               <div>
                 <strong className="text-foreground">What happens when I move down a tier?</strong>{" "}

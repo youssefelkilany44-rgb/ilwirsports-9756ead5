@@ -26,20 +26,18 @@ describe("billing page consumes the fail-closed cancel only", () => {
     // The toast must distinguish provider failure from a generic error so the
     // customer is never left believing a cancel that did not happen.
     expect(page).toMatch(/provider_cancel_failed/);
-    expect(page).toMatch(/Auto-renew is still ON/i);
+    expect(page).toMatch(/could not confirm cancellation/i);
   });
 
-  it("the fail-closed function is provider-first (structural, source order)", () => {
-    const fn = readFileSync(
-      "src/lib/membership-lifecycle-runtime.functions.ts",
-      "utf8",
-    );
-    // Provider call site must precede the DB RPC call site in the handler.
-    expect(fn.indexOf("await hitpayCancelRecurring")).toBeLessThan(
-      fn.indexOf('rpc("cancel_membership_autorenew"'),
-    );
-    // Provider refusal must throw before the DB flip.
-    expect(fn).toMatch(/provider_cancel_failed/);
+  it("both endpoints delegate to one provider-first authority", () => {
+    const fn = readFileSync("src/lib/membership-lifecycle-runtime.functions.ts", "utf8");
+    const policy = readFileSync("src/lib/membership-payment-evidence.ts", "utf8");
+    expect(fn).toContain("return cancelMembershipAtPeriodEnd");
+    expect(failOpen).toContain("return cancelMembershipAtPeriodEnd");
+    expect(fn).not.toContain('rpc("cancel_membership_autorenew"');
+    expect(failOpen).not.toContain('rpc("cancel_membership_autorenew"');
+    expect(policy.indexOf("await deps.cancelProvider")).toBeLessThan(policy.indexOf("await deps.finalize"));
+    expect(policy).toContain("provider_cancel_failed");
   });
 
   it("no route still wires the fail-open cancel into a customer surface", () => {

@@ -53,6 +53,7 @@ const PROTECTED_KEYS = [
   "version_id",
   "draft_of",
   "archived_at",
+  "payment_rails",
 ] as const;
 
 export class StaffAccessError extends Error {

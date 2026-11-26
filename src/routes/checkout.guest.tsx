@@ -1,3 +1,8 @@
+import {guestReentryRequest,guestOriginalInput,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
+import {replayGuestCheckoutCreation} from "@/lib/guest-checkout.functions";
+import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
+import { readCheckoutCreationIdentity,rememberCheckoutCreation } from "@/lib/store/checkout-creation-identity";
+import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "@/components/store/CheckoutCreationRecovery";
 /**
  * Guest checkout — public route. No auth wall, no create-account form.
  *
@@ -9,7 +14,7 @@
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { STORE_CURRENCY } from "@/lib/orders.functions";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +24,7 @@ import { getProduct } from "@/lib/store.functions";
 import { readUcpGuestCart } from "@/lib/ucp/guest-cart.functions";
 import {
   createGuestOrder,
+  type GuestCheckoutCreationRequest,
   startHitpayGuestCheckout,
   validateGuestRewardCode,
 } from "@/lib/guest-checkout.functions";
@@ -31,10 +37,14 @@ import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
-import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { createFreeClaimScopedFetch } from "@/lib/store/free-claim-scoped-fetch";
+import { createOrResumeGuestPayment, GuestOrderCreationUncertain, type GuestOrderAttempt, type GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
+export { assertGuestPaymentResponse, createOrResumeGuestPayment } from "@/lib/store/guest-checkout-attempt";
+export type { GuestOrderInput, GuestOrderResult, GuestOrderAttempt, GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
 import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
 import { AsyncButton } from "@/components/ui/async-button";
 
@@ -74,140 +84,6 @@ function GuestCheckoutRoute() {
 const CART_KEY = "ilwir_guest_cart";
 type CartLine = CommerceLineRequest & { title?: string; variant_label?: string };
 
-export type GuestOrderInput = {
-  email: string;
-  shipping_name: string;
-  shipping_phone: string;
-  shipping_address: string;
-  shipping_city: string;
-  shipping_postcode: string;
-  shipping_country: string;
-  notes: null;
-  reward_code: string | null;
-  selected_gift_variant_id?: string | null;
-  expected_quote_hash: string;
-  items: CommerceLineRequest[];
-};
-
-export type GuestOrderResult = {
-  id: string;
-  guest_token: string;
-  total_cents: number;
-  currency: string;
-};
-
-export type GuestPaymentResult = {
-  url: string;
-  id: string;
-  mode: "sandbox" | "live";
-  order_id: string;
-  guest_token: string;
-};
-
-export type GuestOrderAttempt = {
-  order: GuestOrderResult;
-  input: GuestOrderInput;
-  quote: HashedCommerceQuote;
-};
-
-type GuestOrderCreator = (args: { data: GuestOrderInput }) => Promise<GuestOrderResult>;
-type GuestPaymentStarter = (args: {
-  data: { order_id: string; guest_token: string };
-}) => Promise<Omit<GuestPaymentResult, "guest_token">>;
-
-function cloneAndFreeze<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return Object.freeze(value.map((item) => cloneAndFreeze(item))) as T;
-  }
-  if (value !== null && typeof value === "object") {
-    const copy = Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-        key,
-        cloneAndFreeze(nested),
-      ]),
-    );
-    return Object.freeze(copy) as T;
-  }
-  return value;
-}
-
-function freezeGuestOrderAttempt(
-  order: GuestOrderResult,
-  input: GuestOrderInput,
-  quote: HashedCommerceQuote,
-): GuestOrderAttempt {
-  return cloneAndFreeze({ order, input, quote }) as GuestOrderAttempt;
-}
-
-/**
- * A payment response that is missing its provider reference, points at another
- * order, or changes environment between attempts must stop the checkout — not
- * open a payment page anyway.
- *
- * Both the embedded HitPay drawer and the full-page redirect fallback read
- * `url`, `id` (the payment_request_id) and `mode` from this object. On mobile
- * the redirect leaves the app entirely and comes back through
- * /checkout/success?order_id=…&token=…, so a half-formed response here becomes
- * a customer who paid against something we cannot match on return.
- */
-export function assertGuestPaymentResponse(
-  payment: Omit<GuestPaymentResult, "guest_token">,
-  expected: { orderId: string; previousMode?: "sandbox" | "live" | null },
-): Omit<GuestPaymentResult, "guest_token"> {
-  const paymentRequestId = String(payment?.id ?? "").trim();
-  const url = String(payment?.url ?? "").trim();
-  if (!paymentRequestId) throw new Error("PAYMENT_REQUEST_ID_MISSING");
-  if (!url) throw new Error("PAYMENT_URL_MISSING");
-  if (payment.mode !== "sandbox" && payment.mode !== "live") {
-    throw new Error("PAYMENT_MODE_INVALID");
-  }
-  if (payment.order_id !== expected.orderId) {
-    throw new Error("PAYMENT_ORDER_MISMATCH");
-  }
-  if (expected.previousMode && expected.previousMode !== payment.mode) {
-    // The environment changed underneath a resumed order. One of the two
-    // attempts is real money and the other is a test; never guess.
-    throw new Error("PAYMENT_MODE_CHANGED");
-  }
-  return { ...payment, id: paymentRequestId, url };
-}
-
-export async function createOrResumeGuestPayment({
-  attempt,
-  input,
-  quote,
-  createOrder,
-  startPayment,
-  onOrderCreated,
-  previousMode = null,
-}: {
-  attempt: GuestOrderAttempt | null;
-  input: GuestOrderInput;
-  quote: HashedCommerceQuote;
-  createOrder: GuestOrderCreator;
-  startPayment: GuestPaymentStarter;
-  onOrderCreated?: (attempt: GuestOrderAttempt) => void;
-  previousMode?: "sandbox" | "live" | null;
-}): Promise<{ attempt: GuestOrderAttempt; payment: GuestPaymentResult }> {
-  let current = attempt;
-  if (!current) {
-    const order = await createOrder({ data: input });
-    current = freezeGuestOrderAttempt(order, input, quote);
-    onOrderCreated?.(current);
-  }
-
-  const payment = assertGuestPaymentResponse(
-    await startPayment({
-      data: { order_id: current.order.id, guest_token: current.order.guest_token },
-    }),
-    { orderId: current.order.id, previousMode },
-  );
-  return {
-    attempt: current,
-    payment: { ...payment, guest_token: current.order.guest_token },
-  };
-}
-
 function readLocalCart(): CartLine[] {
   if (typeof window === "undefined") return [];
   try {
@@ -231,6 +107,16 @@ function writeLocalCart(lines: CartLine[]) {
 }
 
 function GuestCheckoutPage() {
+  const { user, actorRevision } = useAuth();
+  const actor = user?.id ?? null;
+  const lifetime = useRef(false);
+  useLayoutEffect(() => { lifetime.current = true; return () => { lifetime.current = false; }; }, []);
+  const isCurrent = () => {
+    const now = authBoot.getState();
+    return lifetime.current && now.authConfirmed && now.actorRevision === actorRevision &&
+      (now.user?.id ?? null) === actor && (actor ? now.session?.user.id === actor && !!now.session.access_token : now.session === null);
+  };
+  const assertCurrent = () => { if (!isCurrent()) throw new Error("guest_checkout_scope_changed"); };
   const { t } = useI18n();
   const { variant, qty, slug, draft, ucp_cart, ucp_token } = Route.useSearch();
   const nav = useNavigate();
@@ -274,8 +160,15 @@ function GuestCheckoutPage() {
   const missingKit = !!(draft && variant && !cart[0]?.customization);
   const [orderAttempt, setOrderAttempt] = useState<GuestOrderAttempt | null>(null);
   const orderAttemptRef = useRef<GuestOrderAttempt | null>(null);
+  const exactPaymentRequest=useRef<GuestCheckoutCreationRequest|null>(null);
+  const [originalCreationRequest,setOriginalCreationRequest]=useState<GuestCheckoutCreationRequest|null>(null);
+  const replayGuest=useServerFn(replayGuestCheckoutCreation);
+  const previousPaymentMode = useRef<"sandbox" | "live" | null>(null);
+  const submitInFlight = useRef(false);
+  const creationHold = useRef(false);
+  const [creationUncertain, setCreationUncertain] = useState(false);
+  const recovery=useCheckoutCreationRecovery(true,{actor,revision:actorRevision,guest:true,isCurrent},creationUncertain);
   const [paymentStatus, setPaymentStatus] = useState<"idle" | "starting" | "ready" | "closed" | "error">("idle");
-  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const fetchProduct = useServerFn(getProduct);
   const productQ = useQuery({
@@ -361,13 +254,34 @@ function GuestCheckoutPage() {
     },
   });
 
+  // Both initial and same-page resumed payments must obtain a fresh exact
+  // replay receipt. Reloads have no in-memory request and must use re-entry.
+  const verifyExactGuest=async(request:GuestCheckoutCreationRequest,orderId:string,expectedToken?:string)=>{
+    assertCurrent();
+    const stored=readCheckoutCreationIdentity(window.sessionStorage,actor,true);
+    if(!stored||stored.order_id!==orderId||stored.creation_request_id!==request.creation_request_id||
+       stored.creation_secret!==request.creation_secret||stored.quote_hash!==request.expected_quote_hash)
+      throw new GuestOrderCreationUncertain();
+    const result=await replayGuest({data:{order_id:orderId,checkout_request:request},fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
+    assertCurrent();
+    requireOriginalCheckoutCreationIdentity(window.sessionStorage,actor,true,stored,request.expected_quote_hash);
+    if(result.id!==orderId||result.creation_request_id!==request.creation_request_id||
+       typeof result.guest_token!=="string"||!result.guest_token||
+       (expectedToken!==undefined&&result.guest_token!==expectedToken)||
+       result.commerce_quote?.quote_hash!==request.expected_quote_hash||
+       result.total_cents!==result.commerce_quote.grand_total_cents||result.currency!==result.commerce_quote.currency||
+       (result.payment_mode!=="sandbox"&&result.payment_mode!=="live"))throw new GuestOrderCreationUncertain();
+    return result;
+  };
   const submit = useMutation({
     // The order is created before payment startup. Automatic mutation retries
     // could create a second order after startup fails before state rerenders.
     retry: false,
     mutationFn: async () => {
-      if (missingKit) throw new Error("Reconfigure your kit before paying.");
+      assertCurrent();
       const savedAttempt = orderAttemptRef.current ?? orderAttempt;
+      if ((!savedAttempt&&recovery.held)||creationHold.current) throw new GuestOrderCreationUncertain();
+      if (missingKit&&!savedAttempt) throw new Error("Reconfigure your kit before paying.");
       const quoteForSubmit = savedAttempt?.quote ?? activeQuote;
       if (!savedAttempt && items.length === 0) throw new Error("Nothing to check out.");
       if (!quoteForSubmit || (!savedAttempt && (quoteQuery.isFetching || quoteQuery.isError))) {
@@ -377,57 +291,98 @@ function GuestCheckoutPage() {
       // empty postal address. The server stores NULL for a non-physical order
       // anyway; the sentinel only satisfies the order schema. Physical orders
       // send the real address.
-      const addressInput = digitalOnly
-        ? { shipping_address: "Digital — no shipping", shipping_city: "—",
-            shipping_postcode: "00000", shipping_country: country || "MY" }
-        : { shipping_address: address, shipping_city: city,
-            shipping_postcode: postcode, shipping_country: country };
-      const input = savedAttempt?.input ?? {
-        email,
-        shipping_name: shippingName,
-        shipping_phone: phone,
-        ...addressInput,
-        notes: null,
-        reward_code: appliedReward?.code ?? null,
-        selected_gift_variant_id: selectedGiftVariantId,
-        expected_quote_hash: quoteForSubmit.quote_hash,
-        items,
-      };
+      const input=savedAttempt?.input??guestOriginalInput(quoteForSubmit.quote_hash,{
+        digital:digitalOnly,email,name:shippingName,phone,address,city,postcode,country,
+        notes:"",reward:appliedReward?.code??"",gift:selectedGiftVariantId??"",
+      },items);
       return createOrResumeGuestPayment({
         attempt: savedAttempt,
         input,
         quote: quoteForSubmit,
-        createOrder: create,
-        startPayment: start,
+        createOrder: async (args) => {
+          assertCurrent();
+          const identity=recovery.identityForSubmit(args.data.expected_quote_hash);
+          if(!identity.creation_secret)throw new GuestOrderCreationUncertain();
+          const request:GuestCheckoutCreationRequest=freezeCheckoutRequest({...args.data,creation_request_id:identity.creation_request_id,creation_secret:identity.creation_secret});
+          setOriginalCreationRequest(request);
+          const result=await create({data:request,fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
+          assertCurrent();
+          if(result.creation_request_id!==identity.creation_request_id||!result.id||!result.guest_token||result.total_cents!==quoteForSubmit.grand_total_cents||result.currency!==quoteForSubmit.currency)throw new GuestOrderCreationUncertain();
+          rememberCheckoutCreation(window.sessionStorage,actor,true,identity,result.id);
+          const replayed=await verifyExactGuest(request,result.id,result.guest_token);
+          if(replayed.status!=="pending")throw new GuestOrderCreationUncertain();
+          if(replayed.total_cents!==result.total_cents||replayed.currency!==result.currency)throw new GuestOrderCreationUncertain();
+          exactPaymentRequest.current=Object.freeze(request);
+          previousPaymentMode.current=replayed.payment_mode;
+          return result;
+        },
+        startPayment: async (args) => {
+          assertCurrent();
+          const request=exactPaymentRequest.current;
+          const stored=readCheckoutCreationIdentity(window.sessionStorage,actor,true);
+          if(!request||!stored||stored.order_id!==args.data.order_id||stored.creation_request_id!==request.creation_request_id||
+            stored.creation_secret!==request.creation_secret||stored.quote_hash!==request.expected_quote_hash)
+            throw new GuestOrderCreationUncertain();
+          const verified=await verifyExactGuest(request,args.data.order_id,args.data.guest_token);
+          if(verified.status!=="pending"||
+             (previousPaymentMode.current!==null&&verified.payment_mode!==previousPaymentMode.current))throw new GuestOrderCreationUncertain();
+          assertCurrent();
+          return start({data:{...args.data,checkout_request:request},fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
+        },
+        assertCurrent,
         onOrderCreated: (attempt) => {
           orderAttemptRef.current = attempt;
           setOrderAttempt(attempt);
         },
         // A resumed attempt must come back in the same environment it started
         // in; a switch is stopped rather than silently charged.
-        previousMode: pay?.mode ?? null,
+        previousMode: previousPaymentMode.current,
       });
     },
     onMutate: () => {
       setPaymentStatus("starting");
-      setPaymentError(null);
     },
     onSuccess: (res) => {
+      if (!isCurrent()) return;
       orderAttemptRef.current = res.attempt;
       setOrderAttempt(res.attempt);
+      previousPaymentMode.current = res.payment.mode;
       setPay(res.payment);
       setPaymentStatus("ready");
-      setPaymentError(null);
     },
     onError: (e: any) => {
+      if (!isCurrent()) return;
+      if (e instanceof GuestOrderCreationUncertain && !orderAttemptRef.current) {
+        creationHold.current = true;
+        setCreationUncertain(true);
+      }
       const message = e?.message ?? "Could not start secure payment.";
       setPaymentStatus("error");
-      setPaymentError(message);
       toast.error(message);
     },
+    onSettled: () => { submitInFlight.current = false; },
   });
 
-  if (ucp_cart || ucp_token) {
+  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields)=>{
+    assertCurrent();if(!saved.order_id)throw Error("checkout_replay_unavailable");
+    requireOriginalCheckoutCreationIdentity(window.sessionStorage,actor,true,saved,saved.quote_hash);
+    const request=fields?(!missingKit&&items.length?freezeCheckoutRequest(guestReentryRequest(saved,fields,items)):null):
+      matchesOriginalCheckoutRequest(saved,originalCreationRequest)?originalCreationRequest:null;
+    if(!request)throw Error("checkout_replay_unavailable");
+    const result=await verifyExactGuest(request,saved.order_id);
+    if(result.status!=="pending"){void nav({to:"/checkout/success",search:{order_id:result.id,token:result.guest_token}});return;}
+    const {creation_request_id,creation_secret,...body}=request;
+    const attempt:GuestOrderAttempt={order:{id:result.id,guest_token:result.guest_token,total_cents:result.total_cents,currency:result.currency},
+      input:{...body,notes:body.notes??null,reward_code:body.reward_code??null},quote:result.commerce_quote};
+    setOriginalCreationRequest(request);exactPaymentRequest.current=request;orderAttemptRef.current=attempt;setOrderAttempt(attempt);
+    previousPaymentMode.current=result.payment_mode;creationHold.current=false;setCreationUncertain(false);
+    setEmail(request.email);setShippingName(request.shipping_name);setPhone(request.shipping_phone);setAddress(request.shipping_address);setCity(request.shipping_city);setPostcode(request.shipping_postcode);setCountry(request.shipping_country);
+    setCart(request.items);
+  };
+  if(!orderAttempt&&!pay&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!missingKit&&items.length>0}
+    onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={saved=>replayOriginal(saved)} onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}}/>;
+
+  if (!orderAttempt&&(ucp_cart || ucp_token)) {
     if (!ucp_cart || !ucp_token || agentCart.isError) return (
       <div className="mx-auto max-w-lg px-5 py-16" role="alert">
         Your shopping-agent basket is unavailable or expired. Please choose the products again.
@@ -438,7 +393,7 @@ function GuestCheckoutPage() {
       <div className="mx-auto max-w-lg px-5 py-16" role="status">Checking your shopping-agent basket…</div>
     );
   }
-  if (items.length === 0) {
+  if (!orderAttempt&&items.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-5 py-16 text-center">
         <h1 className="font-display text-2xl text-amber-300">Nothing selected</h1>
@@ -576,6 +531,12 @@ function GuestCheckoutPage() {
         </div>
       </div>
 
+      {creationUncertain && (
+        <div role="alert" className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+          We could not confirm whether your order was created. No new payment page was opened. Check your receipt email or contact support before starting another checkout.
+          <button type="button" className="mt-3 block min-h-11 underline" onClick={() => nav({ to: "/settings/support/contact" })}>Contact support</button>
+        </div>
+      )}
       {orderAttempt && !pay && (
         <div
           role={paymentStatus === "error" ? "alert" : "status"}
@@ -584,10 +545,21 @@ function GuestCheckoutPage() {
           {paymentStatus === "starting"
             ? "Preparing secure payment for your saved order…"
             : paymentStatus === "closed"
-              ? "Secure payment was closed. This order is still pending. Retry to reopen payment."
+              ? "Secure payment was closed. Check your saved order status before paying again."
               : paymentStatus === "error"
-                ? `Secure payment could not be opened. ${paymentError ?? "This order is still pending."} Retry to reopen payment.`
-                : "This order is saved and still pending. Retry secure payment to continue."}
+                ? "Secure payment could not be confirmed. Check your saved order status before paying again."
+                : "This order is saved. Check its payment status before continuing."}
+          <button
+            type="button"
+            disabled={submit.isPending}
+            className="mt-2 block min-h-11 w-full rounded-lg border border-amber-400/40 font-semibold underline"
+            onClick={() => nav({
+              to: "/checkout/success",
+              search: { order_id: orderAttempt.order.id, token: orderAttempt.order.guest_token },
+            })}
+          >
+            Check saved order status
+          </button>
         </div>
       )}
 
@@ -597,22 +569,23 @@ function GuestCheckoutPage() {
             url={pay.url}
             paymentRequestId={pay.id}
             mode={pay.mode}
-            onSuccess={() =>
-              nav({
+            onSuccess={() => {
+              if (!isCurrent()) return;
+              void nav({
                 to: "/checkout/success",
                 search: { order_id: pay.order_id, token: pay.guest_token } as any,
-              })
-            }
+              });
+            }}
             onClose={() => {
+              if (!isCurrent()) return;
               setPay(null);
               setPaymentStatus("closed");
-              setPaymentError(null);
             }}
             onError={(e) => {
+              if (!isCurrent()) return;
               const message = String((e as any)?.message ?? "Payment failed");
               setPay(null);
               setPaymentStatus("error");
-              setPaymentError(message);
               toast.error(message);
             }}
           />
@@ -622,6 +595,8 @@ function GuestCheckoutPage() {
           className="mt-6 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!isCurrent() || submitInFlight.current || creationHold.current) return;
+            submitInFlight.current = true;
             submit.mutate();
           }}
         >
@@ -634,7 +609,7 @@ function GuestCheckoutPage() {
             onChange={setEmail}
             type="email"
             required
-            disabled={!!orderAttempt}
+            disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           <GuestCheckoutField
             id="guest-name"
@@ -644,7 +619,7 @@ function GuestCheckoutPage() {
             value={shippingName}
             onChange={setShippingName}
             required
-            disabled={!!orderAttempt}
+            disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           <GuestCheckoutField
             id="guest-phone"
@@ -655,7 +630,7 @@ function GuestCheckoutPage() {
             value={phone}
             onChange={setPhone}
             required
-            disabled={!!orderAttempt}
+            disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           {!digitalOnly && <>
           <GuestCheckoutField
@@ -666,7 +641,7 @@ function GuestCheckoutPage() {
             value={address}
             onChange={setAddress}
             required
-            disabled={!!orderAttempt}
+            disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           <div className="grid grid-cols-2 gap-3">
             <GuestCheckoutField
@@ -677,7 +652,7 @@ function GuestCheckoutPage() {
               value={city}
               onChange={setCity}
               required
-              disabled={!!orderAttempt}
+              disabled={!!orderAttempt || creationUncertain || submit.isPending}
             />
             <GuestCheckoutField
               id="guest-postcode"
@@ -688,7 +663,7 @@ function GuestCheckoutPage() {
               value={postcode}
               onChange={setPostcode}
               required
-              disabled={!!orderAttempt}
+              disabled={!!orderAttempt || creationUncertain || submit.isPending}
             />
           </div>
           <GuestCheckoutField
@@ -699,7 +674,7 @@ function GuestCheckoutPage() {
             value={country}
             onChange={setCountry}
             required
-            disabled={!!orderAttempt}
+            disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           </>}
 
@@ -718,7 +693,7 @@ function GuestCheckoutPage() {
                 name="promo-code"
                 autoComplete="off"
                 value={rewardInput}
-                disabled={!!appliedReward || !!orderAttempt}
+                disabled={!!appliedReward || !!orderAttempt || creationUncertain || submit.isPending}
                 placeholder="ILWIR10"
                 aria-invalid={rewardError ? true : undefined}
                 aria-describedby={rewardError ? "guest-reward-error" : undefined}
@@ -743,7 +718,7 @@ function GuestCheckoutPage() {
               ) : (
                 <button
                   type="button"
-                  disabled={!rewardInput.trim() || applyReward.isPending || !!orderAttempt}
+                  disabled={!rewardInput.trim() || applyReward.isPending || !!orderAttempt || creationUncertain || submit.isPending}
                   aria-busy={applyReward.isPending}
                   onClick={() => applyReward.mutate(rewardInput.trim())}
                   className="min-h-11 shrink-0 rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-amber-300 disabled:opacity-50"
@@ -772,7 +747,7 @@ function GuestCheckoutPage() {
             )}
           </div>
 
-          {!orderAttempt && !pay && <GwpGiftPicker
+          {!orderAttempt && !pay && !creationUncertain && !submit.isPending && <GwpGiftPicker
           offer={offersQuery.data?.gwp ?? null}
           selectedId={selectedGiftVariantId}
           onChange={setSelectedGiftVariantId}
@@ -787,10 +762,10 @@ function GuestCheckoutPage() {
             </div>)}
           <AsyncButton
             type="submit"
-            disabled={missingKit || submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
+            disabled={creationUncertain || missingKit || submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
             className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] hover:bg-amber-300"
           >
-            {submit.isPending ? "Preparing checkout…" : orderAttempt ? "Retry secure payment" : "Continue to secure payment"}
+            {submit.isPending ? "Preparing checkout…" : orderAttempt ? "Resume secure payment" : "Continue to secure payment"}
           </AsyncButton>
           <p className="pt-2 text-center text-[11px] text-pearl/50">
             By continuing you agree to receive your receipt by email.

@@ -733,10 +733,9 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         });
         const responseText = await res.text();
         if (process.env.HITPAY_DEBUG === "true") {
-          let parsedBody: unknown = responseText;
-          try { parsedBody = responseText ? JSON.parse(responseText) : {}; } catch { parsedBody = responseText; /* debug log only: a non-JSON body is logged raw; the real response is validated below */ }
+          // Log metadata only: provider bodies can contain secrets or personal data.
           console.info("[hitpay-membership-debug] response",
-            JSON.stringify({ status: res.status, ok: res.ok, body: redactHitpayBody(parsedBody) }));
+            JSON.stringify({ status: res.status, ok: res.ok }));
         }
         try {
           json = responseText ? JSON.parse(responseText) : {};
@@ -750,13 +749,8 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         return recoverAfterUncertain(intentRow, token);
       }
       if (!postOk) {
-        // Deterministic provider refusal (4xx/5xx with a body): no
-        // subscription was created. Mark failed so the next claim retries
-        // the SAME intent with a fresh lease (no intent sprawl).
-        await resolveCreation(supabaseAdmin, {
-          intentId: intentRow.id, token, outcome: "failed",
-        }).catch(() => undefined);
-        throw new Error(json?.message || "Failed to start membership subscription");
+        // Non-2xx is not proof of absence. Recover the same reference and lease.
+        return recoverAfterUncertain(intentRow, token);
       }
       let checkoutUrl: string | null = null;
       try {
@@ -1068,155 +1062,23 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { userId } = context as any;
-    const normalizedStatus = (data.status ?? "").toLowerCase();
-    if (normalizedStatus !== "active" && normalizedStatus !== "completed") {
-      throw new Error("Membership checkout was not completed");
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: intent, error } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .select("*")
-      .eq("id", data.intent_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (error || !intent) throw new Error("Membership checkout not found");
-
-    // The browser's return query is not provider authority and may contain the
-    // merchant reference (`mem_<intent>`) rather than the subscription id.
-    // Checkout persisted the recurring-billing id before redirecting, so use
-    // only that server-held identifier for the provider verification request.
-    const recurringId = intent.recurring_billing_id ?? intent.provider_ref;
-    if (!recurringId) throw new Error("Membership checkout is still syncing");
-    // FR-019-13: verify against the environment the intent was created in.
-    const recordMode = storedHitpayMode((intent as any).payment_mode);
-    const billing = await fetchHitPayRecurringBilling(recurringId, recordMode);
-    const billingStatus = String(billing?.status ?? "").toLowerCase();
-    const billingReference = String(billing?.reference ?? "");
-    const expectedReference = `mem_${intent.id}`;
-    if (billingReference !== expectedReference) {
-      throw new Error("Membership checkout reference mismatch");
-    }
-    if (billingStatus !== "active" && billingStatus !== "completed") {
-      throw new Error("Membership checkout is still syncing");
-    }
-    // Fail closed on positive evidence of wrong money: when the provider
-    // response carries a readable amount AND the intent carries an expected
-    // total, they must agree. Absent evidence does not refuse (see
-    // verifyMembershipReturnAmount) — the raw figure is snapshotted below.
-    const amountVerdict = verifyMembershipReturnAmount(billing, {
-      amount_cents: intent.amount_cents,
-      currency: intent.currency,
-    });
-    if (amountVerdict.state === "mismatch") {
-      throw new Error(`Membership checkout amount mismatch: ${amountVerdict.detail}`);
-    }
-
-    // The success webhook and authenticated return page can both observe the
-    // same initial activation. Share one idempotency key for that event; a
-    // renewal remains keyed to its provider delivery.
-    const eventId = `hitpay:membership-initial:${intent.id}`;
-    const { data: rpcResult, error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
-      _event_id: eventId,
-      _event_type: "return_verified",
-      _user_id: intent.user_id,
-      _tier: intent.tier as MembershipTier,
-      _cycle: intent.cycle,
-      _status: "active",
-      _provider: "hitpay",
-      _provider_ref: recurringId,
-      _recurring_id: recurringId,
-      _payload: {
-        source: "hitpay_return_verified",
-        status: normalizedStatus,
-        reference: data.reference ?? null,
-        hitpay_status: billingStatus,
-        total_charge: billing?.total_charge ?? null,
-        payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
-        amount_check: amountVerdict.state,
-        amount_check_detail:
-          amountVerdict.state === "match"
-            ? `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`
-            : amountVerdict.detail,
-      },
-    });
-    if (rErr || !rpcResult || (rpcResult as any).ok !== true) {
-      throw new Error(`membership return RPC failed: ${rErr?.message ?? "no successful result"}`);
-    }
-    // MEM-01: `skipped` (e.g. 'superseded') means the paid charge did NOT
-    // grant entitlement. A duplicate (webhook got there first) is success
-    // only when the entitlement is actually live. Otherwise: no completion,
-    // no receipt, and a non-success answer so the page never says "active".
-    const skipped = (rpcResult as any).skipped;
-    let notApplied = !!skipped;
-    if (!notApplied && (rpcResult as any).duplicate === true) {
-      const { data: live, error: liveError } = await supabaseAdmin
-        .from("memberships")
-        .select("status, period_end")
-        .eq("user_id", intent.user_id)
-        .eq("tier", intent.tier)
-        .maybeSingle();
-      if (liveError) throw new Error("Membership checkout is still syncing");
-      notApplied = !(live && live.status === "active" && live.period_end &&
-        Date.parse(String(live.period_end)) > Date.now());
-    }
-    if (notApplied) {
-      const { reportServerError } = await import("@/lib/error-reporter.server");
-      await reportServerError({
-        source: "membership.return",
-        message: `membership return not applied (${skipped ? `skipped:${String(skipped)}` : "duplicate_without_live_entitlement"})`,
-        context: { intent_id: intent.id, tier: intent.tier },
-      });
-      return { ok: false as const, tier: null, reason: "not_applied" as const };
-    }
-
-    const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
-      .from("membership_billing_intents")
-      .update({
-        status: "completed",
-        provider_ref: recurringId,
-        recurring_billing_id: recurringId,
-      })
-      .eq("id", intent.id)
-      .select("id")
-      .maybeSingle();
-    if (intentUpdateError || !intentUpdate) {
-      throw new Error(`membership intent completion update failed: ${intentUpdateError?.message ?? "no intent row"}`);
-    }
-
-    // Adopt the canonical binding only when the row has none (first
-    // activation wins — Issue #5). Never overwrite: a later return must not
-    // float the binding to a different subscription.
-    if (recurringId) {
-      const { error: membershipUpdateError } = await supabaseAdmin
-        .from("memberships")
-        .update({ recurring_billing_id: recurringId })
-        .eq("user_id", intent.user_id)
-        .eq("tier", intent.tier)
-        .is("recurring_billing_id", null);
-      if (membershipUpdateError) {
-        throw new Error(`membership recurring id adopt failed: ${membershipUpdateError.message}`);
-      }
-    }
-
-    // Carry the intent's environment onto the membership so a later
-    // cancel/renewal reads the record's own mode (FR-019-13).
-    await stampMembershipPaymentMode(supabaseAdmin, intent.user_id, intent.tier as string, recordMode, recurringId);
-
-    try {
-      const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
-      await sendMembershipReceipt({
-        userId: intent.user_id,
-        tier: intent.tier as string,
-        eventId,
-        isRenewal: false,
-      });
-    } catch (e) {
-      console.warn("[mem-receipt] return send failed", (e as Error)?.message);
-    }
-
-    return { ok: true, tier: intent.tier as MembershipTier };
+    const {userId}=context as any;
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const {committedMembershipReturn}=await import("./membership-payment-evidence");
+    const pending={ok:false as const,tier:null,reason:"payment_confirmation_pending" as const};
+    // Return is a read-only status check; only the verified charge webhook may activate.
+    const {data:intent,error}=await supabaseAdmin.from("membership_billing_intents")
+      .select("id,user_id,tier,status,provider,recurring_billing_id,payment_mode,amount_cents,currency")
+      .eq("id",data.intent_id).eq("user_id",userId).maybeSingle();
+    if(error||!intent)return pending;
+    const [{data:membership,error:me},{data:event,error:ee}]=await Promise.all([
+      supabaseAdmin.from("memberships").select("user_id,tier,status,period_end,provider,recurring_billing_id,payment_mode")
+        .eq("user_id",userId).eq("tier",intent.tier).maybeSingle(),
+      supabaseAdmin.from("membership_billing_events").select("provider,event_id,event_type,provider_ref,user_id,tier,payload")
+        .eq("provider","hitpay").eq("event_id","hitpay:membership-initial:"+intent.id).eq("user_id",userId).maybeSingle(),
+    ]);
+    if(me||ee)return pending;
+    return committedMembershipReturn(userId,intent,membership,event);
   });
 
 /**

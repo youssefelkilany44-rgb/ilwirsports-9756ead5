@@ -13,7 +13,6 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  DEFAULT_PAYMENT_DOMAIN_RULES,
   isHitpayOnlyDomain,
   PAYMENT_DOMAINS,
   PAYMENT_RAILS,
@@ -257,6 +256,10 @@ export interface PaymentRailRuntime {
   hitpayReady: boolean;
   whatsappReady: boolean;
   duitnowReady: boolean;
+  /** Configuration presence is independent of the owner master switch. Not proof of provider settlement. */
+  hitpayConfigured: boolean;
+  whatsappConfigured: boolean;
+  duitnowConfigured: boolean;
   domainRules: PaymentDomainRules;
 }
 
@@ -269,12 +272,13 @@ function parseDomainRules(raw: unknown): PaymentDomainRules {
       continue;
     }
     const row = source[domain];
-    const defaults = DEFAULT_PAYMENT_DOMAIN_RULES[domain];
     const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
     out[domain] = {
-      hitpay: typeof rails.hitpay === "boolean" ? rails.hitpay : defaults.hitpay,
-      whatsapp: typeof rails.whatsapp === "boolean" ? rails.whatsapp : defaults.whatsapp,
-      duitnow: typeof rails.duitnow === "boolean" ? rails.duitnow : defaults.duitnow,
+      // Stored, explicit true is required. Missing/malformed policy cannot
+      // silently reactivate a disabled product or payment domain.
+      hitpay: rails.hitpay === true,
+      whatsapp: rails.whatsapp === true,
+      duitnow: rails.duitnow === true,
     };
   }
   return out;
@@ -291,16 +295,11 @@ function computeDuitNowReady(
   qrImageUrl: unknown,
   qrVerifiedAt: unknown,
   accountName: unknown,
-  accountNumber: unknown,
-  hasVerifiedCol: boolean,
 ): boolean {
   if (!enabled) return false;
   if (typeof qrImageUrl !== "string" || qrImageUrl.trim().length === 0) return false;
   if (typeof accountName !== "string" || accountName.trim().length === 0) return false;
-  if (hasVerifiedCol) {
-    return typeof qrVerifiedAt === "string" && qrVerifiedAt.trim().length > 0;
-  }
-  return typeof accountNumber === "string" && accountNumber.trim().length > 0;
+  return typeof qrVerifiedAt === "string" && Number.isFinite(Date.parse(qrVerifiedAt));
 }
 
 export async function resolvePaymentRailSettings(
@@ -309,46 +308,37 @@ export async function resolvePaymentRailSettings(
   const db = options.db ?? supabaseRuntimeDb();
   const env = options.env ?? (process.env as HitpayEnv);
   const { data, error } = await db.rpc("hitpay_admin_settings_view");
-  if (error) {
-    if (isNotDeployedError(error)) {
-      const mode = resolveHitpayMode(env.HITPAY_MODE);
-      const envCreds = resolveHitpayCredentials(mode, env);
-      return {
-        hitpayEnabled: true,
-        whatsappEnabled: false,
-        duitnowEnabled: false,
-        hitpayReady: envCreds.ok,
-        whatsappReady: false,
-        duitnowReady: false,
-        domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
-      };
-    }
+  // Credential fallback and payment permission are different contracts.
+  // A missing settings migration/row is not authorization to open a payment.
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
     throw new HitpayNotReadyError(
       "Payment rail settings could not be read, so checkout stopped before creating a payment.",
     );
   }
-  const row = (data ?? {}) as Record<string, unknown>;
-  const hitpayEnabled = row.hitpay_enabled !== false;
+  const row = data as Record<string, unknown>;
+  if (row.mode !== "live" && row.mode !== "sandbox") {
+    throw new HitpayNotReadyError("Payment rail settings have no verified environment.");
+  }
+  const hitpayEnabled = row.hitpay_enabled === true;
   const whatsappEnabled = row.whatsapp_enabled === true;
-  const duitnowEnabled = row.duitnow_enabled !== false;
-  const mode: HitpayMode = row.mode === "live" ? "live" : "sandbox";
+  const duitnowEnabled = row.duitnow_enabled === true;
+  const mode: HitpayMode = row.mode;
   const slots = row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
   const hasLiveVault = Boolean(slots.live_api_key && slots.live_salt);
   const hasSandboxVault = Boolean(slots.sandbox_api_key && slots.sandbox_salt);
   const envCreds = resolveHitpayCredentials(mode, env);
-  const hitpayReady =
-    hitpayEnabled && (mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok);
+  const hitpayConfigured = mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok;
+  const hitpayReady = hitpayEnabled && hitpayConfigured;
 
-  const hasVerifiedCol = "duitnow_qr_verified_at" in row;
-  const duitnowReady = computeDuitNowReady(
-    duitnowEnabled,
+  const duitnowConfigured = computeDuitNowReady(
+    true,
     row.duitnow_qr_image_url,
     row.duitnow_qr_verified_at,
     row.duitnow_account_name,
-    row.duitnow_account_number,
-    hasVerifiedCol,
   );
-  const whatsappReady = computeWhatsAppReady(whatsappEnabled, row.whatsapp_number);
+  const whatsappConfigured = computeWhatsAppReady(true, row.whatsapp_number);
+  const whatsappReady = whatsappEnabled && whatsappConfigured;
+  const duitnowReady = duitnowEnabled && duitnowConfigured;
 
   return {
     hitpayEnabled,
@@ -357,6 +347,7 @@ export async function resolvePaymentRailSettings(
     hitpayReady,
     whatsappReady,
     duitnowReady,
+    hitpayConfigured,whatsappConfigured,duitnowConfigured,
     domainRules: parseDomainRules(row.domain_rules),
   };
 }
@@ -367,14 +358,16 @@ export function railEnabled(
   rail: PaymentRail,
 ): boolean {
   if (isHitpayOnlyDomain(domain) && rail !== "hitpay") return false;
+  const enabled=rail==="hitpay"?settings.hitpayEnabled:rail==="whatsapp"?settings.whatsappEnabled:settings.duitnowEnabled;
+  if (enabled !== true) return false;
   const ready =
     rail === "hitpay"
       ? settings.hitpayReady
       : rail === "whatsapp"
         ? settings.whatsappReady
         : settings.duitnowReady;
-  if (isHitpayOnlyDomain(domain)) return ready;
-  return ready && settings.domainRules[domain]?.[rail] === true;
+  if (isHitpayOnlyDomain(domain)) return ready === true;
+  return ready === true && settings.domainRules[domain]?.[rail] === true;
 }
 
 export interface HitpayCredentialPresence {

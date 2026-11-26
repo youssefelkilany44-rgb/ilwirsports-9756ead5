@@ -224,8 +224,9 @@ function MembershipSuccessPage() {
           qc.invalidateQueries({ queryKey: ["my-billing"] });
           const tier = paidTierFrom(result?.tier);
           if (!tier) {
-            setState({ status: "pending" });
-            return;
+            await new Promise((r) => setTimeout(r, 2000));
+            if (cancelled) return;
+            continue;
           }
           notifyActivationLive(tier, activationToastKey);
           setState({ status: "active", tier, finalizing: false });
@@ -278,8 +279,7 @@ function PendingState() {
       <XCircle className="h-10 w-10 text-amber-300" />
       <h1 className="mt-5 font-display text-3xl font-black text-pearl">Confirming your payment</h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
-        Your bank is still confirming. Check Billing in a minute — your receipt and access will land
-        there automatically.
+        Your payment is not yet confirmed. Check Billing for the recorded status. If it remains pending or failed, contact support before paying again.
       </p>
       <Link
         to="/membership/billing"

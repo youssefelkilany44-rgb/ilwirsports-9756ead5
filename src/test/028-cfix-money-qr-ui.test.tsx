@@ -67,7 +67,7 @@ vi.mock("@/lib/orders.functions", () => ({
   getDuitnowQrPublicUrl: h.getQr,
   submitWhatsAppOrderClaim: vi.fn(),
   startHitpayCheckout: vi.fn(),
-  submitDuitNowProof: vi.fn(),
+  submitStoreDuitNowProof: vi.fn(),
   getReceiptUploadUrl: vi.fn(),
   validateRewardCode: vi.fn(),
 }));

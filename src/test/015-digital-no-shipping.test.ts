@@ -101,7 +101,7 @@ function product(kind: string, extra: Record<string, any> = {}) {
 function client(variants: any[]) {
   const results: Record<string, any> = {
     product_variants: { data: variants, error: null },
-    orders: { count: 1, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },
@@ -184,7 +184,7 @@ vi.mock("@/lib/store-preview.functions", () => ({
 }));
 vi.mock("@/lib/flex-order-state.functions", () => ({ markFlexOrderState: vi.fn() }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: vi.fn(), startHitpayCheckout: vi.fn(), submitDuitNowProof: vi.fn(),
+  createOrderFromCart: vi.fn(), startHitpayCheckout: vi.fn(), submitStoreDuitNowProof: vi.fn(),
   getReceiptUploadUrl: vi.fn(), getDuitnowQrPublicUrl: vi.fn(), validateRewardCode: vi.fn(),
   STORE_CURRENCY: "MYR",
 }));
