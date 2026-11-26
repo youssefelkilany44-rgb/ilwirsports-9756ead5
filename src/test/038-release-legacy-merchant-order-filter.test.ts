@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
-import { selectMerchantOrderPage } from "@/lib/store/merchant-order-page";
+import { selectMerchantOrderPage, selectPersistedMerchantOrderPage, type MerchantOrderCandidate } from "@/lib/store/merchant-order-page";
+import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { filterOrders } from "@/lib/order-search";
+import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 import { parseSavedMerchantOrderViews } from "@/lib/store/merchant-order-views";
 import { orderIsFree } from "@/lib/store/order-free";
 import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.functions";
@@ -9,9 +12,9 @@ import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.fu
  * Release-specific Spec037 A16 contract: existing staff query, actual Zod
  * validator, role check, complete scan, selector, detail hydration and saved
  * views. TanStack transport/auth identity and PostgREST are synthetic.
- * The broader R5 family facets are deliberately NOT implemented here.
+ * R47 adds only the free-claim and source-review facets; the original R5 assertion and legacy aggregate filters are preserved.
  */
-const db = vi.hoisted(() => ({ rows: [] as any[], roles: ["admin"], calls: [] as any[], failCount: false, failScan: false, missingDetail: false, failRole: false }));
+const db = vi.hoisted(() => ({ rows: [] as any[], roles: ["admin"], calls: [] as any[], failCount: false, failScan: false, missingDetail: false, failRole: false, changedClaim: false }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validate = (x: unknown) => x;
@@ -74,12 +77,17 @@ vi.mock("@/integrations/supabase/client.server", () => ({
               data = [...data].reverse(); // PostgREST IN does not preserve input order.
               if (db.missingDetail) data = data.slice(1);
             }
-            if (projection) data = data.map(({id,created_at,status,payment_mode,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,order_items,order_entitlements}) => ({
-              id,created_at,status,payment_mode,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,
-              order_items: order_items.map(({id,variant_id}: any) => ({id,variant_id})),
-              order_entitlements: order_entitlements.map(({id}: any) => ({id})),
+            if (projection || details) {
+              expect(call.columns).toContain("free_claims!free_claims_order_id_fkey(id,order_id,variant_id)");
+              expect(call.columns).not.toContain("email_hash");
+            }
+            if (projection) data = data.map(({id,created_at,status,payment_mode,total_cents,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,order_items,order_entitlements,free_claims}) => ({
+              id,created_at,status,payment_mode,total_cents,shipping_name,guest_email,shipping_phone,shipping_city,commerce_quote,
+              order_items: order_items.map(({id,order_id,variant_id,quantity,unit_price_cents}: any) => ({id,order_id,variant_id,quantity,unit_price_cents})),
+              order_entitlements: order_entitlements.map(({id,kind}: any) => ({id,kind})),
+              free_claims: free_claims.map(({id,order_id,variant_id}: any) => ({id,order_id,variant_id})),
             }));
-            else if (details) data = data.map(({free_claims, ...row}) => row); // DETAILS does not select claims.
+            else if (details) data = data.map(({free_claims, ...row}) => ({...row, free_claims: db.changedClaim ? [] : free_claims.map(({id,order_id,variant_id}:any)=>({id,order_id,variant_id}))}));
             const count = (call.options as any).count === "exact" && !db.failCount ? matched.length : null;
             return { data: (call.options as any).head ? null : structuredClone(data), count, error: null };
           }).then(resolve,reject);
@@ -94,13 +102,13 @@ const ts = "2026-11-24T16:00:00.000Z"; // Malaysia Nov 25 midnight.
 const product = (id: string, kind = "physical", overrides: Record<string, unknown> = {}) => ({
   id, created_at: ts, status: "paid", payment_mode: "live", total_cents: 1000, currency: "MYR",
   user_id: null, shipping_name: "Fixture customer", guest_email: null, shipping_phone: null, shipping_city: null,
-  order_items: [{ id: id + "-line", variant_id: kind }],
+  order_items: [{ id: id + "-line", order_id:id, variant_id: kind, quantity:1, unit_price_cents:overrides.total_cents ?? 1000 }],
   commerce_quote: { lines: [{ variant_id: kind, product_kind: kind }] },
   order_entitlements: [], free_claims: [], ...overrides,
 });
 const fixture = () => [
   product("a-paid"),
-  product("b-verified-free", "digital_download", {payment_mode:"free", total_cents:0, free_claims:[{id:"claim-1"}]}),
+  product("b-verified-free", "digital_download", {payment_mode:"free", total_cents:0, free_claims:[{id:"claim-1",order_id:"b-verified-free",variant_id:"digital_download"}]}),
   product("c-free-stamp", "digital_download", {payment_mode:"free", total_cents:0}),
   product("d-sandbox", "physical", {payment_mode:"sandbox",status:"pending_review"}),
   product("e-unknown", "physical", {payment_mode:null,status:"refund_requested"}),
@@ -118,11 +126,48 @@ const counts = (status: Partial<Record<(typeof ORDER_STATUSES)[number], number>>
   Object.fromEntries([["all",Object.values(status).reduce((a,b)=>a+b,0)],...ORDER_STATUSES.map(key=>[key,status[key]??0])]);
 beforeEach(() => {
   db.rows = fixture(); db.roles = ["admin"]; db.calls = [];
-  db.failCount = db.failScan = db.missingDetail = db.failRole = false;
+  db.failCount = db.failScan = db.missingDetail = db.failRole = db.changedClaim = false;
 });
 
 describe("Narrow release merchant order entry points", () => {
-  it("exposes only existing domain categories and retains all orders", async () => {
+
+  it("matches the R46 legacy filter oracle across the full legacy category/mode/action/status matrix and representative search/page combinations", () => {
+    const rows = [...fixture(), ...ORDER_STATUSES.map((status, index) =>
+      product("matrix-" + index, index % 2 ? "physical" : "digital_download", {
+        status, payment_mode: ["live", "sandbox", "free", null][index % 4],
+        shipping_name: index % 2 ? "Needle customer" : "Other customer",
+      }))] as MerchantOrderCandidate[];
+    const legacyCategories = ["all", "store_product", "competition", "mixed", "unclassified"] as const;
+    const modes = ["all", "live", "sandbox", "free", "unknown"] as const;
+    const actions = ["all", "payment_review", "refund_review", "parcel_review"] as const;
+    const statuses = [undefined, ...ORDER_STATUSES];
+    let cases = 0;
+    for (const category of legacyCategories) for (const paymentMode of modes)
+      for (const action of actions) for (const status of statuses)
+        for (const search of ["", "needle", " no match "]) for (const offset of [0, 2]) {
+          // R46 oracle: original domain, payment-mode and action predicates.
+          const matching = filterOrders(rows.map(row => ({...row, ...classifyOrderBusinessDomain(row)})), search)
+            .filter(row => {
+              const mode = String(row.payment_mode ?? "").trim().toLowerCase() || "unknown";
+              if (category !== "all" && row.business_domain !== category) return false;
+              if (paymentMode !== "all" && mode !== paymentMode) return false;
+              if (action === "payment_review" && row.status !== "pending_review") return false;
+              if (action === "refund_review" && row.status !== "refund_requested") return false;
+              if (action === "parcel_review" && !(row.business_domain === "store_product" &&
+                merchantOrderPresentationKind(row) === "physical" && ["paid","packed","shipped"].includes(row.status))) return false;
+              return true;
+            });
+          const selected = matching.filter(row => !status || row.status === status)
+            .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+          const status_counts = counts(Object.fromEntries(ORDER_STATUSES.map(s => [s, matching.filter(row => row.status === s).length])));
+          const actual = selectPersistedMerchantOrderPage(rows, {category,paymentMode,action,status,search,offset,limit:2}, true);
+          expect(actual).toEqual({ids:selected.slice(offset,offset+2).map(row=>row.id),total:selected.length,status_counts});
+          cases++;
+        }
+    expect(cases).toBe(7200);
+  }, 20000);
+
+  it("preserves all legacy domain categories and retains all orders", async () => {
     expect((await list()).total).toBe(11);
     expect(sort(ids(await list({category:"store_product"})))).toEqual(sort(["a-paid","b-verified-free","c-free-stamp","d-sandbox","e-unknown","i-digital","j-zero-live","k-unverified"]));
     expect(ids(await list({category:"competition"}))).toEqual(["f-comp"]);
@@ -134,20 +179,50 @@ describe("Narrow release merchant order entry points", () => {
     expect(sort(ids(r))).toEqual(["b-verified-free","c-free-stamp"]);
     expect(r.total).toBe(2); expect(r.status_counts.paid).toBe(2);
     expect(r.rows.every(row=>orderIsFree(row)&&row.total_cents===0)).toBe(true);
-    expect(r.rows.every(row=>!("order_family" in row)&&!("free_claims" in row))).toBe(true);
+    expect(r.rows.every(row=>!("free_claims" in row))).toBe(true);
+    expect(r.rows.find(row=>row.id==="b-verified-free")?.order_family).toBe("free_claim");
+    expect(r.rows.find(row=>row.id==="c-free-stamp")?.order_family).toBe("review");
     expect(ids(await list({paymentMode:"live"}))).toContain("j-zero-live");
     expect(ids(await list({paymentMode:"sandbox"}))).toEqual(["d-sandbox"]);
     expect(ids(await list({paymentMode:"unknown"}))).toEqual(["e-unknown"]);
   });
-  it("rejects deferred family facets and invalid inputs before any database read", async () => {
-    for (const data of [{category:"free_claim"},{category:"review"},{category:"paid_product"},{paymentMode:"paid"},{limit:101},{offset:-1},{fromDate:"2026-02-30"},{fromDate:"2026-11-25",throughDate:"2026-11-24"}]) {
+  it("rejects invalid and still-deferred family facets before any database read", async () => {
+    for (const data of [{category:"membership"},{category:"flex_league"},{category:"paid_product"},{paymentMode:"paid"},{limit:101},{offset:-1},{fromDate:"2026-02-30"},{fromDate:"2026-11-25",throughDate:"2026-11-24"}]) {
       await expect(list(data)).rejects.toThrow();
     }
     expect(db.calls).toEqual([]);
   });
-  it("preserves existing saved view filter options without adopting R5 categories", () => {
+  it("preserves legacy saved views and accepts only the two new R47 read-only facets", () => {
     const base={id:"saved",name:"Saved",status:"paid",category:"store_product",paymentMode:"free",action:"all",fromDate:"2026-11-25",throughDate:"2026-11-25"};
-    expect(parseSavedMerchantOrderViews(JSON.stringify([base,{...base,category:"free_claim"},{...base,category:"review"},{...base,paymentMode:"unknown"}]))).toEqual([base,{...base,paymentMode:"unknown"}]);
+    expect(parseSavedMerchantOrderViews(JSON.stringify([base,{...base,category:"free_claim"},{...base,category:"review"},{...base,paymentMode:"unknown"},{...base,category:"membership"}]))).toEqual([base,{...base,category:"free_claim"},{...base,category:"review"},{...base,paymentMode:"unknown"}]);
+  });
+  it("filters FK-bound free claims, never zero or a free stamp alone; returns no raw claim rows", async () => {
+    db.rows.push(product("conflict", "digital_download", {payment_mode:"live", total_cents:0, free_claims:[{id:"claim-conflict"}]}));
+    db.rows.push(product("missing-line", "digital_download", {payment_mode:"free",total_cents:0,free_claims:[{id:"claim-missing-line"}],order_items:[]}));
+    db.rows.push(product("malformed-claim", "digital_download", {payment_mode:"free",total_cents:0,free_claims:[{id:""}]}));
+    const corruptions = [
+      {id:"variant-conflict",claim:{variant_id:"physical"}},
+      {id:"foreign-claim",claim:{order_id:"another-order"}},
+      {id:"foreign-line",line:{order_id:"another-order"}},
+      {id:"positive-line",line:{unit_price_cents:1}},
+      {id:"multiple-units",line:{quantity:2}},
+      {id:"missing-variant",claim:{variant_id:undefined}},
+      {id:"extra-line",extra:true},
+    ];
+    for(const c of corruptions){
+      const row=product(c.id,"digital_download",{payment_mode:"free",total_cents:0,free_claims:[{id:"claim-"+c.id,order_id:c.id,variant_id:"digital_download",...c.claim}]});
+      row.order_items[0]={...row.order_items[0],...c.line};
+      if(c.extra)row.order_items.push({...row.order_items[0],id:c.id+"-extra"});
+      db.rows.push(row);
+    }
+    const r=await list({category:"free_claim",limit:1});
+    expect(ids(r)).toEqual(["b-verified-free"]);expect(r.total).toBe(1);expect(r.status_counts.paid).toBe(1);
+    expect(r.rows[0].order_family).toBe("free_claim");expect(r.rows[0]).not.toHaveProperty("free_claims");
+    expect(JSON.stringify(r)).not.toContain("claim-1");
+    expect(sort(ids(await list({category:"review"})))).toEqual(sort(["c-free-stamp","h-unclassified","j-zero-live","conflict","missing-line","malformed-claim",...corruptions.map(c=>c.id)]));
+    const legacy=await list({category:"store_product"});
+    expect(corruptions.every(c=>ids(legacy).includes(c.id))).toBe(true);
+    db.changedClaim=true;await expect(list({category:"free_claim"})).rejects.toThrow(/source evidence changed/);
   });
   it("filters payment, refund and physical parcel review; no mixed, digital or unverified parcel candidates", async () => {
     expect(ids(await list({action:"payment_review"}))).toEqual(["d-sandbox"]);

@@ -4,6 +4,7 @@
  * All order candidates must come from a FULL, authorized server read.
  */
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { classifyOrderFamily, classifyPersistedOrderFamily } from "@/lib/store/order-family";
 import {
   applyMerchantOrderFilters,
   type MerchantOrderFilters,
@@ -16,13 +17,15 @@ export type MerchantOrderCandidate = {
   created_at: string;
   status: string;
   payment_mode: string | null;
+  total_cents?: number | null;
+  free_claims?: { id: string; order_id?: string; variant_id?: string }[] | null;
   shipping_name?: string | null;
   guest_email?: string | null;
   shipping_phone?: string | null;
   shipping_city?: string | null;
-  order_items?: { id: string; variant_id?: string | null }[] | null;
+  order_items?: { id: string; order_id?: string; variant_id?: string | null; quantity?: number; unit_price_cents?: number }[] | null;
   commerce_quote?: unknown;
-  order_entitlements?: { id: string }[] | null;
+  order_entitlements?: { id: string; kind?: string | null }[] | null;
 };
 
 export type MerchantOrderSelection = MerchantOrderFilters & {
@@ -32,10 +35,11 @@ export type MerchantOrderSelection = MerchantOrderFilters & {
   limit: number;
 };
 
-export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
+function selectPage<T extends MerchantOrderCandidate>(
   allCandidates: readonly T[],
   selection: MerchantOrderSelection,
-  complete = true,
+  complete: boolean,
+  classifyFamily: (row: T) => ReturnType<typeof classifyOrderFamily>,
 ): { ids: string[]; total: number; status_counts: Record<string, number> } {
   // A truncated scan cannot produce a database-wide total or genuine page.
   if (!complete)
@@ -47,6 +51,7 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
       allCandidates.map((row) => ({
         ...row,
         ...classifyOrderBusinessDomain(row),
+        ...classifyFamily(row),
       })),
       selection.search ?? "",
     ),
@@ -72,4 +77,13 @@ export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(
     total: matching.length,
     status_counts,
   };
+}
+
+/** Historical summary projection; never use as the persisted source reader. */
+export function selectMerchantOrderPage<T extends MerchantOrderCandidate>(rows: readonly T[], selection: MerchantOrderSelection, complete = true) {
+  return selectPage(rows, selection, complete, classifyOrderFamily);
+}
+/** All live merchant queries use this exact-evidence classifier. */
+export function selectPersistedMerchantOrderPage<T extends MerchantOrderCandidate>(rows: readonly T[], selection: MerchantOrderSelection, complete: boolean) {
+  return selectPage(rows, selection, complete, classifyPersistedOrderFamily);
 }
