@@ -175,12 +175,16 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
   it("round-trips an opaque standard handle without treating the storage ID as a bearer",async()=>{
     const meta={"ucp-agent":{profile:"https://agent.example/profile"},"idempotency-key":REQUEST_ID};
     const created:any=await call("create_cart",{meta,cart:{line_items:[{item:{id:VARIANT_ID},quantity:1}]}});
+    expect(created.result.structuredContent.continue_url).toBe("https://stage.example/store");
     const handle=created.result.structuredContent.id;
     expect(handle.split(".")).toHaveLength(2);expect(handle.split(".")[0]).toBe(s.cart.id);
     expect(handle.split(".")[1]).not.toBe(s.cart.id);
     const denied:any=await call("get_cart",{meta,id:s.cart.id});
     expect(denied.result.structuredContent.messages[0].code).toBe("cart_not_found");
     const read:any=await call("get_cart",{meta,id:handle});expect(read.result.structuredContent.id).toBe(handle);
+    expect(read.result.structuredContent.continue_url).toBe("https://stage.example/store");
+    const other:any=await call("get_cart",{meta,id:handle},"https://ilwirsports.app/api/ucp/mcp");
+    expect(other.result.structuredContent.continue_url).toBeUndefined();
     const changed:any=await call("update_cart",{meta:{...meta,"ilwir-version":1},id:handle,cart:{line_items:[{item:{id:VARIANT_ID},quantity:2}]}});
     expect(changed.result.structuredContent.id).toBe(handle);expect(changed.result.structuredContent.version).toBe(2);
     const checkout:any=await call("create_checkout",{meta,checkout:{cart_id:handle}});

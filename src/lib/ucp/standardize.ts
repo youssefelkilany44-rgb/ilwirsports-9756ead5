@@ -97,7 +97,7 @@ function totals(quote:any){
   return Number.isSafeInteger(quote?.grand_total_cents)
     ? [{type:"total",amount:quote.grand_total_cents}] : [];
 }
-export function projectUcpToolResponse(name:string,raw:Record<string,any>,normalized:unknown={}){
+export function projectUcpToolResponse(name:string,raw:Record<string,any>,normalized:unknown={},origin:string|null=null){
   const input=obj(normalized);
   const version={version:UCP_VERSION};
   if(["create_cart","get_cart","update_cart"].includes(name)&&raw.cart){
@@ -111,7 +111,7 @@ export function projectUcpToolResponse(name:string,raw:Record<string,any>,normal
       currency:c.quote?.currency??"MYR",
       totals:totals(c.quote),
       expires_at:c.expires_at,
-      continue_url:"https://ilwirsports.app/store",
+      ...(origin?{continue_url:origin+"/store"}:{}),
     };
   }
   if(name==="cancel_cart"&&raw.id){

@@ -305,7 +305,7 @@ export async function handleShopperRpc(raw:unknown,viewerId:string|null=null,req
     const normalized=isStandard?normalizeUcpToolArgs(name,args):args;
     const rawResult=await callShopperTool(name,normalized,viewerId,requestUrl);
     if(!rawResult)throw new ShopperError("shopper_unavailable","The shopper operation produced no result.");
-    const data=isStandard?projectUcpToolResponse(name,rawResult,normalized):rawResult;
+    const data=isStandard?projectUcpToolResponse(name,rawResult,normalized,shopperCheckoutOrigin(process.env.PUBLIC_APP_ORIGIN,requestUrl)):rawResult;
     return {jsonrpc:"2.0",id,result:{structuredContent:data,content:[{type:"text",text:JSON.stringify(data)}]}};
   }catch(e){
     const code=e instanceof ShopperError?e.code:e instanceof z.ZodError?"invalid_input":"shopper_unavailable";
