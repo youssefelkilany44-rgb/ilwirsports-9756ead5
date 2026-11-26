@@ -8,7 +8,7 @@ const ts=deps("typescript"),z=deps("zod").z;
 const U="11111111-1111-4111-8111-111111111111",P="22222222-2222-4222-8222-222222222222",V="33333333-3333-4333-8333-333333333333",O="44444444-4444-4444-8444-444444444444",I="55555555-5555-4555-8555-555555555555",PAY="66666666-6666-4666-8666-666666666666",P2="77777777-7777-4777-8777-777777777777",V2="88888888-8888-4888-8888-888888888888";
 const RECUR="99999999-9999-4999-8999-999999999999",TOKEN="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",URL="https://sandbox.hit-pay.com/fixture/subscription",PATH=U+"/"+O+"-123.png",EXP="2099-01-01T00:00:00Z";
 const every=()=>({hitpay:true,whatsapp:true,duitnow:true});
-const baseSettings=()=>({mode:"sandbox",hitpay_enabled:true,whatsapp_enabled:true,duitnow_enabled:true,whatsapp_number:"60123456789",duitnow_qr_image_url:"https://fixture.invalid/qr",duitnow_qr_verified_at:"2026-01-01T00:00:00Z",duitnow_account_name:"Fixture Merchant",domain_rules:{store:every(),memberships:every(),boosts:every(),flex_league:every(),team_league:every()},slots:{}});
+const baseSettings=()=>({mode:"sandbox",hitpay_enabled:true,whatsapp_enabled:true,duitnow_enabled:true,whatsapp_number:"+60123456789",duitnow_qr_image_url:"https://fixture.invalid/qr",duitnow_qr_verified_at:"2026-01-01T00:00:00Z",duitnow_account_name:"Fixture Merchant",domain_rules:{store:every(),memberships:every(),boosts:every(),flex_league:every(),team_league:every()},slots:{}});
 let settings,settingsError,rows,errors,calls,posts,gets,deletes,ocrCalls,signs,updates,receipts,audits,claimState,completeFail,completeNoLedger,providerStatus,providerReply,listReply,returnReply,ocrReply,ocrFail,ocrRace,disableAfterClaim,adminRole,providerDeleteStatus,proofReceipt,proofWrites,notices;
 const captured=new Map(),loaded=new Map();
 const context=()=>({userId:U,claims:{email:"fixture@example.invalid"},supabase:db});
@@ -19,6 +19,20 @@ const db={
  rpc:async(name,args={})=>{
   calls.push({name,args:{...args}});
   switch(name){
+   case"admin_payment_readiness_v2":{
+    if(settingsError)return fail("authority unavailable");
+    const railNames=["hitpay","whatsapp","duitnow"];
+    if(!railNames.every(r=>typeof settings[r+"_enabled"]==="boolean"))return success(null);
+    const enabled=Object.fromEntries(railNames.map(r=>[r,settings[r+"_enabled"]]));
+    const configured={hitpay:true,whatsapp:/^[+][1-9][0-9]{9,14}$/.test(settings.whatsapp_number??""),duitnow:!!settings.duitnow_qr_image_url&&!!settings.duitnow_account_name&&Number.isFinite(Date.parse(settings.duitnow_qr_verified_at))&&Date.parse(settings.duitnow_qr_verified_at)<=Date.now()};
+    const ready=Object.fromEntries(railNames.map(r=>[r,enabled[r]&&configured[r]]));
+    const domain_rules=Object.fromEntries(["store","memberships","boosts","flex_league","team_league"].map(d=>{
+     const flags=settings.domain_rules?.[d];
+     return [d,d==="memberships"||d==="boosts"?{hitpay:true,whatsapp:false,duitnow:false}:flags&&Object.keys(flags).length===3&&railNames.every(r=>typeof flags[r]==="boolean")?flags:{hitpay:false,whatsapp:false,duitnow:false}];
+    }));
+    const revision="a".repeat(32);
+    return success({authority_version:"payment-authority-v2",revision,mode:settings.mode,enabled,configured,ready,domain_rules,hitpay_evidence:{source:"vault",mode:settings.mode,revision}});
+   }
    case"hitpay_admin_settings_view":return settingsError?fail("settings absent"):success(settings);
    case"hitpay_runtime_mode":return success("sandbox");
    case"hitpay_runtime_credentials":return success({api_key:"fixture-key",salt:"fixture-salt"});
@@ -149,7 +163,7 @@ test("mixed cart uses intersection of every paid product",async()=>{
  rows.product_variants.push({id:V2,product_id:P2,price_cents:2000});
  const x=await rails.resolveCheckoutRails({domain:"store",items:[{variant_id:V,quantity:1},{variant_id:V2,quantity:1}]});a.deepEqual(x.rails,["whatsapp"]);
 });
-test("missing or malformed global switch is not enablement",async()=>{delete settings.hitpay_enabled;settings.duitnow_enabled="true";settings.whatsapp_enabled=1;a.deepEqual((await rails.resolveOrderCheckoutRails(O)).resolved.rails,[]);});
+test("missing or malformed global switch is not enablement",async()=>{delete settings.hitpay_enabled;settings.duitnow_enabled="true";settings.whatsapp_enabled=1;await a.rejects(rails.resolveOrderCheckoutRails(O),/authority/);});
 test("missing settings RPC is fail closed even with synthetic credentials",async()=>{settingsError=true;await denied(orderRail("hitpay"));});
 test("missing Store domain policy is not default enablement",async()=>{delete settings.domain_rules.store;a.deepEqual((await rails.resolveOrderCheckoutRails(O)).resolved.rails,[]);});
 test("missing, invalid QR verification prevents DuitNow",async()=>{delete settings.duitnow_qr_verified_at;settings.duitnow_account_number="123";await denied(orderRail("duitnow"));settings.duitnow_qr_verified_at="bad";await denied(orderRail("duitnow"));});
@@ -220,6 +234,8 @@ test("manual approval denies nonboolean admin and HitPay intent",async()=>{admin
 const snapshot=()=>({operation_id:O,intent_id:I,user_id:U,tier:"plus",provider:"hitpay",recurring_billing_id:RECUR,payment_mode:"sandbox",state:"pending"});
 test("cancel provider before finalization",async()=>{const trace=[];const r=await cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>snapshot(),cancelProvider:async(id,mode)=>{trace.push("provider");a.equal(id,RECUR);a.equal(mode,"sandbox");return true},finalize:async()=>{trace.push("finalize");return true}});a.equal(r.ok,true);a.deepEqual(trace,["provider","finalize"]);});
 test("cancel failure does not finalize",async()=>{let n=0;await a.rejects(cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>snapshot(),cancelProvider:async()=>false,finalize:async()=>{n++;return true}}),/provider_cancel_failed/);a.equal(n,0);});
+test("thrown provider error stays held and does not expose provider text or finalize",async()=>{let n=0;await a.rejects(cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>snapshot(),cancelProvider:async()=>{throw Error("synthetic private provider response")},finalize:async()=>{n++;return true}}),e=>/provider_cancel_failed/.test(e.message)&&!e.message.includes("private"));a.equal(n,0);});
+test("thrown finalization error reports reconciliation without leaking private details",async()=>{let n=0;await a.rejects(cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>snapshot(),cancelProvider:async()=>{n++;return true},finalize:async()=>{throw Error("synthetic private database response")}}),e=>/membership_cancel_reconciliation_required/.test(e.message)&&!e.message.includes("private"));a.equal(n,1);});
 test("confirmed cancel replay no provider call",async()=>{let n=0;await cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>({...snapshot(),state:"confirmed"}),cancelProvider:async()=>{n++;return true},finalize:async()=>{n++;return true}});a.equal(n,0);});
 test("wrong mode cancel rejected before provider",async()=>{let n=0;await a.rejects(cancel.cancelBoundMembership(U,"plus",{snapshot:async()=>snapshot(),cancelProvider:async()=>{n++;return true},finalize:async()=>true},{mode:"live"}),/unverified/);a.equal(n,0);});
 test("actual provider 404 without positive cancellation proof stays false",async()=>{providerDeleteStatus=404;returnReply={id:RECUR,status:"active"};a.equal(await member.hitpayCancelRecurring(RECUR,"sandbox"),false);a.equal(deletes.length,1);});

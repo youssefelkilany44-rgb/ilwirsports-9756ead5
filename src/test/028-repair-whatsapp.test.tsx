@@ -6,6 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const VARIANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const GUEST = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ACTOR="11111111-1111-4111-8111-111111111111",PAYMENT="dddddddd-dddd-4ddd-8ddd-dddddddddddd",QUOTE="a".repeat(64);
+const actorState={user:{id:ACTOR,email:"payer@example.test"},authConfirmed:true,actorRevision:7,session:{user:{id:ACTOR},access_token:"fixture-only"}};
+const quote={shipping_region:null,quote_hash:QUOTE,grand_total_cents:3000,currency:"MYR",lines:[{variant_id:VARIANT,product_id:ACTOR,quantity:2,unit_price_cents:1500}],membership_snapshot:{tier:"free"},product_discounts:[],order_discounts:[],base_subtotal_cents:3000,payable_shipping_cents:0,tax_cents:0};
+const makeOrder=(creation_request_id:string,overrides:Record<string,unknown>={})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"live",creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote,...overrides});
+const queryKey=["checkout-rails",ACTOR,7,"store",ORDER];
 const h = vi.hoisted(() => ({
   resolveRails: vi.fn(),
   resolvePublicRails: vi.fn(),
@@ -14,7 +19,7 @@ const h = vi.hoisted(() => ({
   navigate: vi.fn(),
   createOrder: vi.fn(),
   startHitpay: vi.fn(),
-  toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), info: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -23,14 +28,17 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("sonner", () => ({ toast: h.toast }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "payer", email: "payer@example.test" } }) }));
+vi.mock("@/lib/auth",()=>({useAuth:()=>actorState}));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>actorState}}));
+vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn()}));
+vi.mock("@/lib/store-offers.functions",()=>({getStoreOffersPublic:vi.fn(async()=>[])}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/cart.functions", () => ({ getCart: async () => ({
   items: [{ variant_id: VARIANT, quantity: 2, product_variants: { price_cents: 1500, products: { title: "Training item" } } }],
   subtotal: 3000, shipping: 0, currency: "MYR", all_digital: true,
 }) }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: h.createOrder,
+  createOrderFromCart: h.createOrder, recoverMemberCheckoutCreation:vi.fn(),replayMemberCheckoutCreation:vi.fn(),
   submitWhatsAppOrderClaim: h.claim,
   startHitpayCheckout: h.startHitpay, submitStoreDuitNowProof: vi.fn(), getReceiptUploadUrl: vi.fn(),
   getDuitnowQrPublicUrl: vi.fn(async () => null), validateRewardCode: vi.fn(),
@@ -39,7 +47,7 @@ vi.mock("@/lib/payment-methods.functions", () => ({ getOrderCheckoutRails: h.res
 vi.mock("@/lib/use-realtime-payment-methods", () => ({
   useRealtimePaymentMethods: () => ({
     hitpayEnabled: true, hitpayReady: true, whatsappEnabled: true, whatsappReady: true,
-    duitnowEnabled: true, duitnowReady: true, whatsappNumber: "+60123456789", refetch: vi.fn(),
+    duitnowEnabled: true, duitnowReady: true, isOnline:true,isLive:true, whatsappNumber: "+60123456789", refetch: vi.fn(),
   }),
   railAllowed: () => true,
 }));
@@ -51,7 +59,7 @@ vi.mock("@/components/payments/HitPayEmbed", () => ({ HitPayEmbed: () => null })
 vi.mock("@/components/navigation/BackButton", () => ({ BackButton: () => null }));
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
 vi.mock("@/hooks/useCommerceQuote", () => ({
-  useCommerceQuote: () => ({ data: { shipping_region: null, quote_hash: "quote-hash", grand_total_cents: 3000 }, isFetching: false, isError: false }),
+  useCommerceQuote: () => ({ data: quote, isFetching: false, isError: false,refetch:vi.fn() }),
   parseQuoteLineIssues: () => [],
 }));
 vi.mock("@/lib/commerce-events", () => ({ trackBeginCheckout: vi.fn(), trackAddShippingInfo: vi.fn(), trackAddPaymentInfo: vi.fn() }));
@@ -60,13 +68,10 @@ import { Checkout } from "@/components/store/Checkout";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.createOrder.mockResolvedValue({
-    id: ORDER, total_cents: 3000, currency: "MYR",
-    // This is the actual createQuotedOrder result shape: no order_items join.
-    commerce_quote: { grand_total_cents: 3000, lines: [{ variant_id: VARIANT, quantity: 2 }] },
-  });
+  window.localStorage.clear(); window.sessionStorage.clear();
+  h.createOrder.mockImplementation(async({data})=>makeOrder(data.creation_request_id));
   h.resolveRails.mockResolvedValue({ rails: ["whatsapp"], limited_by: [], free: false });
-  h.claim.mockResolvedValue({ ok: true, payment_id: "payment", whatsapp_number: "+60123456789", created: true });
+  h.claim.mockResolvedValue({ ok: true, payment_id: PAYMENT, whatsapp_number: "+60123456789", created: true });
   h.startHitpay.mockResolvedValue({ url: "https://example.invalid/pay", payment_request_id: "request", order_id: ORDER, mode: "sandbox" });
   h.openChat.mockReturnValue({ ok: true, method: "window_open" });
 });
@@ -87,17 +92,16 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     h.resolveRails.mockResolvedValue({ rails: ["hitpay"], limited_by: [], free: false });
     await enterPaymentStep();
     await waitFor(() => expect(h.resolveRails).toHaveBeenCalled());
-    expect(h.resolveRails).toHaveBeenCalledWith({ data: { order_id: ORDER } });
+    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER}}));
     expect(h.resolvePublicRails).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
   });
 
-  it("passes the guest capability to the order-specific resolver when present", async () => {
-    h.createOrder.mockResolvedValue({ id: ORDER, guest_token: GUEST, total_cents: 3000, currency: "MYR",
-      commerce_quote: { grand_total_cents: 3000, lines: [{ variant_id: VARIANT, quantity: 2 }] } });
+  it("member checkout rejects a guest capability before resolving rails; guest route owns its separate capability flow",async()=>{
+    h.createOrder.mockImplementation(async({data})=>makeOrder(data.creation_request_id,{guest_token:GUEST}));
     await enterPaymentStep();
-    await waitFor(() => expect(h.resolveRails).toHaveBeenCalledWith({ data: { order_id: ORDER, guest_token: GUEST } }));
-    expect(h.resolvePublicRails).not.toHaveBeenCalled();
+    await waitFor(()=>expect(h.toast.error).toHaveBeenCalledWith(expect.stringMatching(/confirmation is uncertain/i)));
+    expect(h.resolveRails).not.toHaveBeenCalled();expect(h.resolvePublicRails).not.toHaveBeenCalled();expect(h.claim).not.toHaveBeenCalled();expect(h.startHitpay).not.toHaveBeenCalled();
   });
 
   it("never opens a chat or reports success when the claim is refused", async () => {
@@ -112,11 +116,11 @@ describe("checkout WhatsApp and persisted quote rails", () => {
   });
 
   it("fails closed when the server cannot resolve the saved order's lines", async () => {
-    h.createOrder.mockResolvedValue({ id: ORDER, total_cents: 3000, currency: "MYR", commerce_quote: { grand_total_cents: 3000, lines: [] } });
+    h.createOrder.mockImplementation(async({data})=>makeOrder(data.creation_request_id,{commerce_quote:{...quote,lines:[]}}));
     h.resolveRails.mockRejectedValue(new Error("[rail_resolution_failed] Order items unavailable"));
     await enterPaymentStep();
     expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
-    expect(h.resolveRails).toHaveBeenCalledWith({ data: { order_id: ORDER } });
+    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER}}));
     expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
   });
 
@@ -130,7 +134,6 @@ describe("checkout WhatsApp and persisted quote rails", () => {
       })
       .mockResolvedValueOnce({ rails: ["whatsapp"], limited_by: [], free: false });
     const client = await enterPaymentStep();
-    const queryKey = ["checkout-rails", "store", ORDER];
 
     expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /continue on whatsapp|checkout\.paysecurely/i })).toBeNull();
@@ -156,9 +159,9 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     h.resolveRails.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     let refresh!: Promise<void>;
     act(() => {
-      refresh = client.refetchQueries({ queryKey: ["checkout-rails", "store", ORDER], type: "active" });
+      refresh = client.refetchQueries({ queryKey: queryKey, type: "active" });
     });
-    await waitFor(() => expect(client.getQueryState(["checkout-rails", "store", ORDER])?.fetchStatus).toBe("fetching"));
+    await waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching"));
 
     expect(screen.queryByRole("button", { name: /checkout\.paysecurely/i })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(/checking payment options/i);
@@ -180,11 +183,11 @@ describe("checkout WhatsApp and persisted quote rails", () => {
 
     h.resolveRails.mockRejectedValue(new Error("network unavailable"));
     await act(async () => {
-      await client.refetchQueries({ queryKey: ["checkout-rails", "store", ORDER], type: "active" });
+      await client.refetchQueries({ queryKey: queryKey, type: "active" });
     });
 
     expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
-    expect(client.getQueryData(["checkout-rails", "store", ORDER])).toMatchObject({ rails: ["hitpay", "whatsapp"] });
+    expect(client.getQueryData(queryKey)).toMatchObject({ rails: ["hitpay", "whatsapp"] });
     expect(screen.queryByRole("button", { name: /checkout\.paysecurely/i })).toBeNull();
     expect(screen.getByRole("button", { name: /checkout\.cardfpxwallet/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeDisabled();
@@ -202,7 +205,6 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     const resume = await screen.findByRole("button", { name: /resume.*hitpay/i });
     expect(resume).toBeEnabled();
 
-    const queryKey = ["checkout-rails", "store", ORDER];
     await waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("idle"));
     await waitFor(() => expect(h.resolveRails).toHaveBeenCalledTimes(2));
     h.resolveRails.mockRejectedValue(new Error("rail read failed"));
@@ -222,9 +224,9 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     await enterPaymentStep();
     fireEvent.click(await screen.findByRole("button", { name: /continue on whatsapp/i }));
     await waitFor(() => expect(h.claim).toHaveBeenCalledTimes(1));
-    expect(h.claim).toHaveBeenCalledWith({ data: { order_id: ORDER } });
+    expect(h.claim).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER}}));
     expect(h.openChat).not.toHaveBeenCalled();
-    finish({ ok: true, payment_id: "payment", whatsapp_number: "+60123456789", created: true });
+    finish({ ok: true, payment_id: PAYMENT, whatsapp_number: "+60123456789", created: true });
     await waitFor(() => expect(h.openChat).toHaveBeenCalledTimes(1));
     expect(h.openChat.mock.calls[0][0]).toMatchObject({ phone: "+60123456789" });
     expect(h.openChat.mock.calls[0][0].message).toContain("BBBBBBBB");
@@ -240,6 +242,14 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     expect(screen.getByRole("link", { name: /open whatsapp/i })).toHaveAttribute("href", expect.stringMatching(/^whatsapp:\/\//));
   });
 
+  it("reports a thrown chat handoff while retaining a verified claim and contact fallback",async()=>{
+    h.openChat.mockImplementation(()=>{throw Error("synthetic blocked handoff")});
+    await enterPaymentStep();
+    fireEvent.click(await screen.findByRole("button",{name:/continue on whatsapp/i}));
+    await waitFor(()=>expect(h.toast.warning).toHaveBeenCalledWith(expect.stringMatching(/order is recorded/i)));
+    expect(await screen.findByText(/whatsapp request awaiting review/i)).toBeInTheDocument();
+    expect(h.claim).toHaveBeenCalledTimes(1);expect(h.startHitpay).not.toHaveBeenCalled();
+  });
   it("lets the shopper resume an existing HitPay attempt without repeating the WhatsApp claim", async () => {
     h.resolveRails.mockResolvedValue({ rails: ["hitpay", "whatsapp"], limited_by: [], free: false });
     h.claim.mockRejectedValue(new Error("[payment_attempt_exists] A HitPay payment was already started."));
