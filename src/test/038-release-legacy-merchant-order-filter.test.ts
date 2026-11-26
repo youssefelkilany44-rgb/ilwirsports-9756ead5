@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
-import { selectMerchantOrderPage } from "@/lib/store/merchant-order-page";
+import { selectMerchantOrderPage, selectPersistedMerchantOrderPage, type MerchantOrderCandidate } from "@/lib/store/merchant-order-page";
+import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
+import { filterOrders } from "@/lib/order-search";
+import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 import { parseSavedMerchantOrderViews } from "@/lib/store/merchant-order-views";
 import { orderIsFree } from "@/lib/store/order-free";
 import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.functions";
@@ -127,6 +130,43 @@ beforeEach(() => {
 });
 
 describe("Narrow release merchant order entry points", () => {
+
+  it("matches the R46 legacy filter oracle across the full legacy category/mode/action/status matrix and representative search/page combinations", () => {
+    const rows = [...fixture(), ...ORDER_STATUSES.map((status, index) =>
+      product("matrix-" + index, index % 2 ? "physical" : "digital_download", {
+        status, payment_mode: ["live", "sandbox", "free", null][index % 4],
+        shipping_name: index % 2 ? "Needle customer" : "Other customer",
+      }))] as MerchantOrderCandidate[];
+    const legacyCategories = ["all", "store_product", "competition", "mixed", "unclassified"] as const;
+    const modes = ["all", "live", "sandbox", "free", "unknown"] as const;
+    const actions = ["all", "payment_review", "refund_review", "parcel_review"] as const;
+    const statuses = [undefined, ...ORDER_STATUSES];
+    let cases = 0;
+    for (const category of legacyCategories) for (const paymentMode of modes)
+      for (const action of actions) for (const status of statuses)
+        for (const search of ["", "needle", " no match "]) for (const offset of [0, 2]) {
+          // R46 oracle: original domain, payment-mode and action predicates.
+          const matching = filterOrders(rows.map(row => ({...row, ...classifyOrderBusinessDomain(row)})), search)
+            .filter(row => {
+              const mode = String(row.payment_mode ?? "").trim().toLowerCase() || "unknown";
+              if (category !== "all" && row.business_domain !== category) return false;
+              if (paymentMode !== "all" && mode !== paymentMode) return false;
+              if (action === "payment_review" && row.status !== "pending_review") return false;
+              if (action === "refund_review" && row.status !== "refund_requested") return false;
+              if (action === "parcel_review" && !(row.business_domain === "store_product" &&
+                merchantOrderPresentationKind(row) === "physical" && ["paid","packed","shipped"].includes(row.status))) return false;
+              return true;
+            });
+          const selected = matching.filter(row => !status || row.status === status)
+            .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+          const status_counts = counts(Object.fromEntries(ORDER_STATUSES.map(s => [s, matching.filter(row => row.status === s).length])));
+          const actual = selectPersistedMerchantOrderPage(rows, {category,paymentMode,action,status,search,offset,limit:2}, true);
+          expect(actual).toEqual({ids:selected.slice(offset,offset+2).map(row=>row.id),total:selected.length,status_counts});
+          cases++;
+        }
+    expect(cases).toBe(7200);
+  }, 20000);
+
   it("preserves all legacy domain categories and retains all orders", async () => {
     expect((await list()).total).toBe(11);
     expect(sort(ids(await list({category:"store_product"})))).toEqual(sort(["a-paid","b-verified-free","c-free-stamp","d-sandbox","e-unknown","i-digital","j-zero-live","k-unverified"]));
