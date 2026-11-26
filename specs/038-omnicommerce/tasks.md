@@ -114,3 +114,8 @@ Prior task IDs and all 783 historical requirement records are retained. Agent03 
 Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 remains durable checkout; T068-T070 and all prior task bytes are preserved. This task is open; source-only review is not native or delivery acceptance.
 
 - [ ] T071 Agent04/05 HIGH [A04-WEEKLY-DIGEST-RECONCILIATION]: T041 / FR-04 / R10-ARTICLE10. Verify weekly digest using seven exact closed MYT reconciliation snapshots, explicit partial/unavailable coverage versus measured zero, per-day deficits, and bounded CMS/run/traffic sample labels. Confirm maintenance-stage and dry-run boundaries, recipient/idempotency protections, native receipt and actual approved delivery acceptance. Local source reviewed; combined/native tests and release gates remain open.
+
+
+## Phase 13: Convergence - R54 historical capability recovery
+
+- [ ] T072 Agent05 HIGH [A05-SHARE-AND-REMAINING-CAPABILITY-CONVERGENCE]: Complete exact-final independent review and authenticated merchant/public social-share acceptance; reconcile remaining 14 capabilities against actual durable authorities, including shared Store/membership, and resolve targeted PR/branch/patch differences. Preserve 795 requirement records and all gates. FR-03/05, SC-01/02/03, T066. See r54-release-continuation.md.

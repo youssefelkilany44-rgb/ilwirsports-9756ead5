@@ -1,3 +1,4 @@
+import storeShareDiagnosticsTool from "./tools/store-share-diagnostics";
 import storeMediaLibraryGetTool from "./tools/store-media-library-get";
 import storeMediaLibraryEditTool from "./tools/store-media-library-edit";
 import storeMediaUploadCreateTool from "./tools/store-media-upload-create";
@@ -306,6 +307,7 @@ export default defineMcp({
     storeGetMediaLineageTool,
     storeMediaLibraryJobsTool,
     storeMediaLibraryListTool,
+    storeShareDiagnosticsTool,
     storeMediaLibraryGetTool,
     storeMediaLibraryEditTool,
     storeMediaUploadCreateTool,

@@ -1,3 +1,4 @@
+import { StoreShareDiagnostics } from "@/components/admin/StoreShareDiagnostics";
 import { InventoryAdjustmentControl } from "./-inventory-adjustment";
 import { merchantPhysicalInventory } from "@/lib/store/merchant-product-index";
 import { useState, useEffect, useRef } from "react";
@@ -413,6 +414,7 @@ export function ProductDetails({ product }: { product: any }) {
 
   return (
     <div className="space-y-6 border-t border-border p-4">
+      {product.status === "published" && product.is_active === true && product.is_qa_fixture !== true && product.slug && <StoreShareDiagnostics kind="product" slug={product.slug}/> }
       <section>
         <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
           Variants & Inventory

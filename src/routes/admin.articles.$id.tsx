@@ -1,3 +1,4 @@
+import { StoreShareDiagnostics } from "@/components/admin/StoreShareDiagnostics";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -545,6 +546,7 @@ function ArticleEditor() {
         <Field label="Slug">
           <input className="input w-full" value={form.slug} onChange={set("slug")} />
         </Field>
+        {form.slug && form.status === "published" && <StoreShareDiagnostics kind="article" slug={form.slug} />}
         <Field label="Excerpt">
           <textarea
             className="input w-full"
