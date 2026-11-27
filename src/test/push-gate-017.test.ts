@@ -20,7 +20,7 @@ describe("pre-push gate (Spec 017 FR-017-50)", () => {
   });
   it("keeps the full TypeScript invocation and allows 20 minutes for slow compiler runs", () => {
     expect(guard).toMatch(
-      /sh\(`"\$\{process\.execPath\}" node_modules\/typescript\/bin\/tsc --noEmit`, \{ timeout: 1_200_000 \}\);/,
+      /sh\(`"\$\{process\.execPath\}" node_modules\/typescript\/bin\/tsc --noEmit`, \{\s*timeout: 1_200_000,\s*env: \{ \.\.\.process\.env, NODE_OPTIONS: "--max-old-space-size=8192" \},\s*\}\);/,
     );
     expect(guard).toContain('ok("tsc --noEmit")');
   });
