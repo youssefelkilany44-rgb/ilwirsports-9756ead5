@@ -1,6 +1,6 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   result: [] as Array<{ count: number | null; error: unknown }>,
@@ -50,6 +50,25 @@ describe("R69 payment telemetry", () => {
     expect(screen.getByText("Unavailable", { exact: true })).toBeTruthy();
     expect(screen.getByText(/Reported mode: sandbox; readiness unverified/)).toBeTruthy();
     expect(screen.queryByText(/ACTIVE: SANDBOX/)).toBeNull();
+  });
+  it("removes successful historical counts when the next fetch is denied", async () => {
+    h.result = [
+      { count: 17, error: null },
+      { count: 12, error: null },
+      { count: 2, error: null },
+    ];
+    mount();
+    expect(await screen.findByText("17")).toBeTruthy();
+    h.result.push(
+      { count: null, error: { message: "denied" } },
+      { count: null, error: { message: "denied" } },
+      { count: null, error: { message: "denied" } },
+    );
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ["payment-telemetry-counters"] });
+    });
+    await waitFor(() => expect(screen.queryByText("17")).toBeNull());
+    expect(screen.getAllByText("Unavailable")).toHaveLength(3);
   });
   it("never presents missing counts as zero", async () => {
     h.result = [

@@ -1,6 +1,6 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ kpis: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -44,6 +44,24 @@ describe("incident payment overview", () => {
     for (const button of screen.getAllByRole("button"))
       expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText("HitPay-only policy", { exact: true })).toHaveLength(2);
+  });
+  it("drops previously loaded counts on a failed background refresh", async () => {
+    h.kpis.mockResolvedValue({
+      active_plus: 3,
+      active_pro: 7,
+      active_elite: 2,
+      past_due: 1,
+      pending_intents: 0,
+    });
+    mount();
+    expect(await screen.findByText("7")).toBeTruthy();
+    h.kpis.mockRejectedValue(new Error("refresh failed"));
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ["admin-mem-kpi-recovery"] });
+    });
+    expect(await screen.findByText("Membership metrics unavailable after refresh.")).toBeTruthy();
+    expect(screen.queryByText("7")).toBeNull();
+    expect(screen.getAllByText("Unavailable")).toHaveLength(5);
   });
   it("reports unavailable counts when data is missing; no page crash", async () => {
     h.kpis.mockRejectedValue(new Error("missing RPC"));

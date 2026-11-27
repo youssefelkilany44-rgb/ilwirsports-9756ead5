@@ -37,8 +37,18 @@ export function PaymentRecoveryOverview({ settings }: { settings: HitpayAdminSet
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
-  const metrics: Record<string, unknown> | undefined = kpi.isError ? undefined : kpi.data;
+  const metrics: Record<string, unknown> | undefined =
+    kpi.isSuccess &&
+    !kpi.isError &&
+    !kpi.isRefetchError &&
+    !kpi.isFetching &&
+    !kpi.isPlaceholderData
+      ? kpi.data
+      : undefined;
   const mode = settings.active_mode ?? settings.mode;
   const rules = settings.domain_rules ?? settings.domainRules;
   return (
@@ -114,6 +124,15 @@ export function PaymentRecoveryOverview({ settings }: { settings: HitpayAdminSet
         <p className="text-xs text-muted-foreground">
           Recorded membership counts, not proof of settled recurring revenue.
         </p>
+        {kpi.isFetching ? (
+          <p role="status" className="text-xs">
+            Refreshing membership counts...
+          </p>
+        ) : kpi.isError || kpi.isRefetchError ? (
+          <p role="alert" className="text-xs">
+            Membership metrics unavailable after refresh.
+          </p>
+        ) : null}
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {[
             ["Plus active", count(metrics?.active_plus)],
@@ -129,7 +148,7 @@ export function PaymentRecoveryOverview({ settings }: { settings: HitpayAdminSet
             </div>
           ))}
         </div>
-        {kpi.isError && (
+        {(kpi.isError || kpi.isRefetchError) && (
           <Button
             type="button"
             size="sm"

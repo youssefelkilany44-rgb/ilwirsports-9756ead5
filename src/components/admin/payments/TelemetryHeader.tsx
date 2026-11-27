@@ -84,6 +84,8 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
       };
     },
     refetchInterval: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -97,8 +99,12 @@ export function TelemetryHeader({
   isRefreshing,
   authorityUnverified = false,
 }: TelemetryHeaderProps) {
-  const { data, refetch, isFetching, isError } = usePaymentTelemetryCounters(updatedAt);
-  const counters = isError ? undefined : data;
+  const { data, refetch, isFetching, isError, isRefetchError, isPlaceholderData, isSuccess } =
+    usePaymentTelemetryCounters(updatedAt);
+  const counters =
+    isSuccess && !isError && !isRefetchError && !isFetching && !isPlaceholderData
+      ? data
+      : undefined;
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
 
   const baseTime = useMemo(() => {
@@ -179,6 +185,18 @@ export function TelemetryHeader({
         </div>
       </div>
 
+      {isFetching ? (
+        <p role="status" className="mt-3 text-xs">
+          Refreshing payment counts...
+        </p>
+      ) : !counters ||
+        [counters.paymentsToday, counters.pendingReview, counters.webhookFailures].some(
+          (n) => n === null,
+        ) ? (
+        <p role="alert" className="mt-3 text-xs">
+          One or more payment counts are unavailable.
+        </p>
+      ) : null}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#161B25]/80 p-3.5 shadow-sm">
           <div>
