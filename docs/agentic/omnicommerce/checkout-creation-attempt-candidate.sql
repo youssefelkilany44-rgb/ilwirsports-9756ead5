@@ -180,7 +180,7 @@ BEGIN
    OR p_order->>'shipping_country' IS DISTINCT FROM coalesce(p_quote->>'shipping_region','MY')
    OR p_order->>'member_tier_snapshot' IS DISTINCT FROM p_quote->'membership_snapshot'->>'tier'
    OR (p_order->>'member_discount_pct')::integer IS DISTINCT FROM
-      CASE p_quote->'membership_snapshot'->>'tier' WHEN 'elite' THEN 10 WHEN 'pro' THEN 5 ELSE 0 END
+      (CASE p_quote->'membership_snapshot'->>'tier' WHEN 'elite' THEN 10 WHEN 'pro' THEN 5 ELSE 0 END)
    OR p_order->>'gwp_offer_id' IS DISTINCT FROM (SELECT x->>'gift_offer_id' FROM jsonb_array_elements(p_quote->'lines') x WHERE x->>'gift_offer_id' IS NOT NULL LIMIT 1)
    OR ROW(p_order->>'shipping_address',p_order->>'shipping_city',p_order->>'shipping_postcode') IS DISTINCT FROM
      ROW(CASE WHEN physical THEN req->>'shipping_address' END,CASE WHEN physical THEN req->>'shipping_city' END,CASE WHEN physical THEN req->>'shipping_postcode' END)
