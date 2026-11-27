@@ -315,7 +315,7 @@ export function ProductPaymentChips({
   onRetry,
 }: {
   product: StorefrontProduct;
-  resolved: { rails: Array<"hitpay" | "whatsapp" | "duitnow">; free: boolean } | undefined;
+  resolved: { rails: Array<"hitpay" | "whatsapp" | "duitnow">; selected_rails?: Array<"hitpay" | "whatsapp" | "duitnow">; free: boolean } | undefined;
   isChecking: boolean;
   isPaused: boolean;
   isError: boolean;
@@ -336,15 +336,10 @@ export function ProductPaymentChips({
     );
   }
 
-  if (isPaused) {
-    return (
-      <div role="status" data-testid="pdp-payment-state" data-state="paused"
-        className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/5 px-3 py-3 text-xs text-amber-100">
-        <p className="font-semibold">Checkout temporarily paused</p>
-        <p className="mt-1 text-mist">Payment methods are being verified by the store. You can explore this product, but no payment can be taken right now.</p>
-      </div>
-    );
-  }
+  // A merchant's saved Sandbox/Live choices are separate from the verified
+  // ability to accept money. Always show the selected choices when the
+  // server has confirmed them; never label them "Accepted" or initiate a
+  // checkout based on the informational selected_rails projection.
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
     return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 text-xs text-mist">Checking current payment options…</p>;
@@ -361,29 +356,36 @@ export function ProductPaymentChips({
   }
 
   // The resolver intersects global, domain, and per-product restrictions.
-  const accepted = (
+  const checkoutReady = !isPaused && resolved.rails.length > 0;
+  const displayed = checkoutReady ? resolved.rails : (resolved.selected_rails ?? resolved.rails);
+  const selections = (
     [
       ["hitpay", "HitPay (Card/FPX)", "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"],
       ["duitnow", "DuitNow QR", "border-amber-500/20 bg-amber-500/10 text-amber-300"],
       ["whatsapp", "WhatsApp Order", "border-sky-500/20 bg-sky-500/10 text-sky-300"],
     ] as const
-  ).filter(([rail]) => resolved.rails.includes(rail));
+  ).filter(([rail]) => displayed.includes(rail));
 
-  if (accepted.length === 0) {
-    return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">No payment methods are available right now.</p>;
+  if (selections.length === 0) {
+    return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">No payment methods are selected for this product right now.</p>;
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist" data-testid="pdp-payment-chips">
-      <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">Accepted:</span>
-      {accepted.map(([rail, label, tone]) => (
-        <span
-          key={rail}
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}
-        >
-          {label}
+    <div role="status" className="mt-3 space-y-1.5 text-[10px] font-semibold uppercase tracking-wider text-mist"
+      data-testid="pdp-payment-chips" data-state={checkoutReady ? "ready" : "selected"}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">
+          {checkoutReady ? "Accepted:" : "Payment methods:"}
         </span>
-      ))}
+        {selections.map(([rail, label, tone]) => (
+          <span key={rail} className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}>
+            {label}
+          </span>
+        ))}
+      </div>
+      {!checkoutReady && <p className="normal-case font-normal tracking-normal text-[11px] text-mist">
+        Selected for this product. Checkout verifies availability before any payment.
+      </p>}
     </div>
   );
 }

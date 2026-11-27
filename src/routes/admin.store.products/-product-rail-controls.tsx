@@ -12,7 +12,7 @@ const reasons = {
   available: "Available",
   free_claim: "Free claim",
   global_disabled: "Global switch off",
-  acceptance_paused: "Configured; customer payments paused",
+  acceptance_paused: "Selected; checkout approval is separate",
   provider_not_configured: "Provider readiness not verified",
   domain_restricted: "Domain restriction",
   product_disabled: "Product preference off",
@@ -47,6 +47,7 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     [edit, setEdit] = useState<RailFlags | null>(null),
     [preview, setPreview] = useState<Extract<ProductRailResult, { state: "preview" }> | null>(null),
     [busy, setBusy] = useState(false),
+    [channelLive, setChannelLive] = useState(false),
     [message, setMessage] = useState("");
   const read = useServerFn(getProductRailManagement),
     command = useServerFn(confirmProductRailManagement),
@@ -60,7 +61,8 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    refetchInterval: open ? 60_000 : false,
+    // Spec 028 FR-028-111: 15-second recovery whenever Realtime drops.
+    refetchInterval: open && !channelLive ? 15_000 : false,
     meta: { errorToastHandledLocally: true },
   });
   // Spec 028 FR-028-111: paid product switches live-sync between admin screens
@@ -83,7 +85,14 @@ function PaidProductRailControls({ productId }: { productId: string }) {
         }, refresh);
       },
       (status) => {
-        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") refresh();
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          setChannelLive(true);
+          refresh();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setChannelLive(false);
+          refresh();
+        }
       },
     );
     return () => { active = false; close(); };
@@ -165,7 +174,7 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       >
         Payment methods {open ? "−" : "+"}
       </button>
-      <p className="text-[11px] text-muted-foreground">Choose how customers may pay for this product after checkout is approved. Opening this panel does not change checkout.</p>
+      <p className="text-[11px] text-muted-foreground">Choose the payment methods for this product. Global Sandbox/Live settings and provider checks govern actual checkout.</p>
       {open && (
         <>
           {query.isFetching && <p role="status" className="text-xs text-muted-foreground">Syncing current settings… Your selections are preserved.</p>}
@@ -179,9 +188,13 @@ function PaidProductRailControls({ productId }: { productId: string }) {
           )}
           {view && saved && (
             <>
+              <p role="status" data-testid="product-rail-mode" className="font-medium">
+                {view.mode === "sandbox" ? "Sandbox mode" : view.mode === "live" ? "Live mode" : "Checking store mode"}
+                {" · "}Selections sync with Store settings and every open product page.
+              </p>
               <p>
                 {view.paid
-                  ? "Step 1: Choose methods for this product. These are saved preferences; they do not activate customer payments."
+                  ? "Step 1: Choose methods for this product. Saved choices are shown to shoppers; only verified checkout readiness allows payment."
                   : "Free claim: no payment required."}
               </p>
               {view.paid && (
@@ -271,7 +284,7 @@ function PaidProductRailControls({ productId }: { productId: string }) {
                 !preview.proposed.rails.some((r) => r.effective) &&
                 preview.blockers.length === 0 && (
                   <p role="status">
-                    These choices can be saved now; customer checkout remains paused until the payment provider is approved.
+                    These choices can be saved now. Customer payments still require provider verification and global approval.
                   </p>
                 )}
               {preview?.blockers.map((b) => (

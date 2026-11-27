@@ -27,7 +27,7 @@ async function readView(id:string,saved?:RailFlags){
  if(before.revision!==after.revision||before.configuration_revision!==after.configuration_revision)throw new ProductRailError("stale_preview","Product or payment settings changed; refresh.");
  const preferences=saved??before.saved;
  const enabled=settings.enabled,configured=settings.configured;
- return productRailViewSchema.parse({...before,saved:preferences,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules,acceptancePaused:true})});
+ return productRailViewSchema.parse({...before,saved:preferences,mode:settings.mode,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules,acceptancePaused:true})});
 }
 export type PublicationRailProof = {
   revision: string;

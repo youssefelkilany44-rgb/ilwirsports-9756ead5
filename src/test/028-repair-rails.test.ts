@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   errors: {} as Record<string, { message: string; code?: string } | undefined>,
   domainRules: {} as Record<string, Record<string, boolean>>,
   missingRailsColumn: false,
+  providerReady: true,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -48,13 +49,13 @@ vi.mock("@/lib/hitpay-runtime.server", async (original) => ({
   ...await original<typeof import("@/lib/hitpay-runtime.server")>(),
   resolvePaymentRailSettings: async () => ({
     hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,
-    hitpayReady: true,whatsappReady: true,duitnowReady: true,
+    hitpayReady: fixture.providerReady,whatsappReady: fixture.providerReady,duitnowReady: fixture.providerReady,
     hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,
     domainRules: {...fixture.domainRules,memberships:{hitpay:true,whatsapp:false,duitnow:false},boosts:{hitpay:true,whatsapp:false,duitnow:false}},
   }),
 }));
 
-import { assertOrderRailAllowed, resolveCheckoutRails } from "@/lib/payment-rails.server";
+import { assertCheckoutRailAllowed, assertOrderRailAllowed, resolveCheckoutRails } from "@/lib/payment-rails.server";
 
 const everyRail = { hitpay: true, whatsapp: true, duitnow: true };
 const physical = { id: PRODUCT, title: "Kit", price_cents: 1500, product_kind: "physical", payment_rails: everyRail };
@@ -85,6 +86,7 @@ beforeEach(async () => {
   };
   fixture.errors = {};
   fixture.missingRailsColumn = false;
+  fixture.providerReady = true;
   fixture.domainRules = {
     store: { ...everyRail },
     flex_league: { hitpay: true, whatsapp: false, duitnow: true },
@@ -167,6 +169,17 @@ describe("existing order rail resolution fails closed", () => {
 });
 
 describe("store item intersection", () => {
+  it("keeps product/global selections visible when Sandbox or Live checkout cannot yet accept money", async () => {
+    fixture.providerReady = false;
+    fixture.rows.products = [{ ...physical, payment_rails: { hitpay: true, whatsapp: true, duitnow: false } }];
+    const result = await resolveCheckoutRails({ domain: "store", items: [{ product_id: PRODUCT }] });
+    expect(result.rails).toEqual([]);
+    expect(result.selected_rails).toEqual(["hitpay", "whatsapp"]);
+    await expect(assertCheckoutRailAllowed(
+      { domain: "store", rail: "whatsapp", items: [{ product_id: PRODUCT, quantity: 1 }] },
+    )).rejects.toThrow();
+  });
+
   it("allows explicit public discovery without items", async () => {
     await expect(resolveCheckoutRails({ domain: "store", items: [] })).resolves.toMatchObject({
       rails: ["hitpay", "whatsapp", "duitnow"], free: false,

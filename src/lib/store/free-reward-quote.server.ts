@@ -50,7 +50,28 @@ export async function readFreeRewardQuote(
     p_lines: lines,
     p_currency: lines?.[0]?.currency ?? null,
   });
-  if (error) throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  if (error) {
+    // Spec 038's free-reward subsystem is a separately reviewed migration
+    // sequence. R98 production still runs the original Spec 028 checkout
+    // schema: no reward RPC and no grant table. Restore the installed
+    // no-reward behavior ONLY after proving this buyer has no issued grant.
+    // A partial deployment or any other outage must stay fail-closed.
+    const code = typeof error === "object" && error && "code" in error
+      ? String((error as { code: unknown }).code) : "";
+    if (code === "PGRST202" || code === "42883") {
+      try {
+        const table = (client as any).from("commerce_free_reward_grants");
+        const checked = await table.select("user_id", { count: "exact", head: true })
+          .eq("user_id", actor);
+        const tableCode = checked.error?.code;
+        if ((checked.error && (tableCode === "42P01" || tableCode === "PGRST205")) ||
+            (!checked.error && checked.count === 0)) {
+          return { status: "none", amount_cents: 0 };
+        }
+      } catch { /* Unknown schema or transport failure must not grant a discount. */ }
+    }
+    throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
+  }
   const result = response.safeParse(data);
   if (!result.success) throw new Error("QUOTE_FREE_REWARD_UNAVAILABLE");
   if (result.data.status !== "available" && result.data.amount_cents !== 0)
