@@ -11,6 +11,7 @@ const reasons = {
   available: "Available",
   free_claim: "Free claim",
   global_disabled: "Global switch off",
+  acceptance_paused: "Configured; customer payments paused",
   provider_not_configured: "Provider readiness not verified",
   domain_restricted: "Domain restriction",
   product_disabled: "Product preference off",

@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { supabaseRuntimeDb } from "@/lib/hitpay-runtime.server";
-import {readPaymentAuthority,authorityAllows} from "./payment-authority";
+import {readPaymentControlAuthority} from "./payment-authority";
 import { HITPAY_WEBHOOK_PATH,isHitpayOnlyDomain,PAYMENT_DOMAINS,PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { brandedUrl } from "@/lib/routes";
 import { issueConfirmToken,verifyConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
-import { PAYMENT_SETTINGS_INCIDENT_FREEZE,configCommand,paymentConfigView,paymentConfigResult,paymentHistoryInput,paymentHistoryResult,paymentChange,revisionSchema,type PaymentChange } from "./payment-configuration";
+import { configCommand,paymentConfigView,paymentConfigResult,paymentHistoryInput,paymentHistoryResult,paymentChange,revisionSchema,type PaymentChange } from "./payment-configuration";
 
 const TOOL="store_manage_payment_configuration";
 const db=supabaseRuntimeDb();
@@ -19,8 +19,8 @@ async function revision(){
 export async function assertPaymentSettingsWriteAuthority(actorId:string){
  await assertAdmin(actorId);
  const rev=await revision();
- await readPaymentAuthority(db,rev);
- if(PAYMENT_SETTINGS_INCIDENT_FREEZE)throw Error("Payment settings changes are paused pending release verification.");
+ await readPaymentControlAuthority(db,rev);
+ return rev;
 }
 const digest=(value:unknown)=>createHash("sha256").update(canonicalJson(value)).digest("hex");
 function fingerprint(change:PaymentChange,rev:string){return digest({change,revision:rev});}
@@ -31,7 +31,7 @@ export async function readPaymentConfiguration(actorId:string){
  const raw=await db.rpc("hitpay_admin_settings_view");
  if(raw.error||!raw.data||typeof raw.data!=="object")throw new Error("Payment configuration unavailable.");
  const row=raw.data as Record<string,unknown>;
- const authority=await readPaymentAuthority(db,rev);
+ const authority=await readPaymentControlAuthority(db,rev);
  if(row.mode!==authority.mode||PAYMENT_RAILS.some(r=>row[r+"_enabled"]!==authority.enabled[r]))throw Error("Payment configuration changed or is unavailable.");
  const current={configured:authority.configured.hitpay,source:authority.source};
  const unavailable={configured:false,source:null} as const;
@@ -54,9 +54,9 @@ export async function readPaymentConfiguration(actorId:string){
  const liveProbe="not_run" as const;
  if(await revision()!==rev)throw new Error("Payment configuration changed while reading; refresh.");
  const expected=brandedUrl(HITPAY_WEBHOOK_PATH);
- return paymentConfigView.parse({revision:rev,mode:authority.mode,mode_source:"settings",sandbox,live,
-  enabled:authority.enabled,domain_rules:authority.domainRules,ready:authority.ready,
-  effective_domain_rails:Object.fromEntries(PAYMENT_DOMAINS.map(domain=>[domain,Object.fromEntries(PAYMENT_RAILS.map(rail=>[rail,authorityAllows(authority,domain,rail)]))])),
+ return paymentConfigView.parse({control_plane_version:"vault-control-v1",accepting_new_payments:false,revision:rev,mode:authority.mode,mode_source:"settings",sandbox,live,
+  enabled:authority.enabled,domain_rules:authority.domainRules,ready:{hitpay:false,whatsapp:false,duitnow:false},
+  effective_domain_rails:Object.fromEntries(PAYMENT_DOMAINS.map(domain=>[domain,Object.fromEntries(PAYMENT_RAILS.map(rail=>[rail,false]))])),
   webhook:{diagnostics_available:diagnosticsAvailable,configured_url_matches:row.live_webhook_url===expected,recent_valid:valid.length,
    recent_invalid:webhookRows.filter(r=>r.signature_valid===false).length,live_order_deliveries:liveCount,
    scope:"recent_100_local_deliveries_not_provider_proof"},live_probe:liveProbe});
@@ -84,7 +84,7 @@ export async function managePaymentConfiguration(actorId:string,raw:unknown){
  if(live)throw Error("Live activation is outside this sandbox-reviewed payment authority release.");
  const auth=verifyConfirmToken({token:input.confirm_token,actorId,tool:TOOL,target:target(input.change),fingerprint:fingerprint(input.change,input.revision)});
  if(!auth.ok)throw new Error(auth.code);
- await readPaymentAuthority(db);
+ await readPaymentControlAuthority(db);
  const liveCheck=null;
  // On stale revision the RPC may return only an exact existing receipt, never a new write.
  if(await revision()===input.revision){

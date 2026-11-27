@@ -28,9 +28,9 @@ beforeEach(()=>{
    return {data:{id,title:id===product?"Match jersey":"Draft",slug:id===product?"match-jersey":"draft",status:id===product?"published":"draft",is_active:id===product,catalog_visible:true,draft_of:null},error:null};
  });
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
-   if(name==="admin_payment_readiness_v2"){
+   if(name==="admin_payment_readiness_v2"||name==="admin_payment_configuration_authority_v2"){
     const revision=snapshots.get(product).configuration_revision,enabled={hitpay:true,whatsapp:false,duitnow:true};
-    return {data:{authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
+    return {data:{...(name==="admin_payment_configuration_authority_v2"?{control_plane_version:"vault-control-v1",accepting_new_payments:false}:{}),authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
    }
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_publication_snapshot_v1")return {data:{...structuredClone(s),publication_revision:s.publication_revision??rev,media_slots_valid:s.media_slots_valid??true,product:{id:s.product_id,title:"Product",billing_model:"one_time",price_cents:1000,status:"draft"}},error:null};
@@ -49,6 +49,10 @@ describe("revision-bound product rail management",()=>{
  it("does not mutate at preview and commits the exact request once with a replay receipt",async()=>{
   const p=await manageProductRails(actor,{product_id:product,payment_rails:rails});
   expect(mutations()).toHaveLength(0);
+  if(p.state!=="preview")throw Error("expected preview");
+  expect(p.proposed.rails.find(r=>r.rail==="hitpay")).toMatchObject({saved:true,configuration_effective:true,effective:false,reason:"acceptance_paused"});
+  expect(p.proposed.rails.every(r=>!r.effective)).toBe(true);
+  expect(p.blockers).toEqual([]);
   const c=exact(p);
   expect(await manageProductRails(actor,c)).toMatchObject({state:"confirmed",replayed:false,read_back:"verified"});
   expect(await manageProductRails(actor,c)).toMatchObject({state:"confirmed",replayed:true});

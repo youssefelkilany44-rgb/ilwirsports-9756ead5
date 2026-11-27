@@ -1,4 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
 import { ShieldAlert } from "lucide-react";
@@ -24,6 +26,7 @@ export function PaymentCommandCenter() {
   return <PaymentCommandCenterForActor key={scope} scope={scope} />;
 }
 function PaymentCommandCenterForActor({ scope }: { scope: string }) {
+  const qc = useQueryClient();
   const loadSettings = useServerFn(getPaymentOrchestrationSettings);
   const loadVerified = useServerFn(getPaymentConfiguration);
 
@@ -33,6 +36,8 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     staleTime: 0,
     placeholderData: undefined,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 15_000,
     throwOnError: false,
     retry: false,
   });
@@ -47,7 +52,30 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     retry: false,
     placeholderData: undefined,
     staleTime: 0,
+    refetchOnReconnect: true,
+    refetchInterval: 15_000,
   });
+  useEffect(() => {
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["product-rail-management"] });
+    };
+    return createSafeChannel(
+      "admin:payment-config",
+      (ch) => {
+        ch.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "public_payment_methods" },
+          refresh,
+        );
+      },
+      (status) => {
+        if (status === "SUBSCRIBED") refresh();
+      },
+    );
+  }, [qc, scope]);
 
   if (isLoading) {
     return (
@@ -85,23 +113,29 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
 
   // The existing authenticated settings view is a read-only incident fallback.
   // It is never treated as verified payment readiness or mutation authorization.
-  if (
-    PAYMENT_SETTINGS_INCIDENT_FREEZE ||
+  const restricted =
+    (PAYMENT_SETTINGS_INCIDENT_FREEZE &&
+      (verified.data?.control_plane_version !== "vault-control-v1" ||
+        verified.data?.accepting_new_payments !== false)) ||
     !verified.isSuccess ||
     !verified.data ||
     verified.isPlaceholderData ||
-    verified.isFetching
-  ) {
-    return (
-      <section className="space-y-6">
-        <TelemetryHeader
-          scope={scope}
-          activeMode={data.active_mode ?? data.mode}
-          updatedAt={updatedAt}
-          onRefresh={() => refetch()}
-          isRefreshing={isFetching}
-          authorityUnverified
-        />
+    verified.isFetching ||
+    isFetching;
+  return (
+    <section className="space-y-6">
+      <TelemetryHeader
+        scope={scope}
+        activeMode={activeMode}
+        updatedAt={updatedAt}
+        onRefresh={() => {
+          void refetch();
+          void verified.refetch();
+        }}
+        isRefreshing={isFetching || verified.isFetching}
+        authorityUnverified={restricted}
+      />
+      {restricted ? (
         <section
           className="space-y-4 rounded-xl border border-border bg-card p-4"
           aria-label="Payment configuration recovery"
@@ -166,33 +200,23 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           </ul>
           <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
-        <SecretCards settings={data} scope={scope} recovery />
-        <ManualRailsCard settings={data} scope={scope} readOnly />
-        <TransactionStream activeMode={data.active_mode ?? data.mode} />
-      </section>
-    );
-  }
-
-  return (
-    <section className="space-y-6">
-      {/* 1. Telemetry Header */}
-      <TelemetryHeader
+      ) : (
+        <PaymentConfigurationPanel view={verified} scope={scope} />
+      )}
+      <SecretCards
+        settings={data}
         scope={scope}
-        activeMode={activeMode}
-        updatedAt={updatedAt}
-        onRefresh={() => refetch()}
-        isRefreshing={isFetching}
+        recovery={restricted}
+        acceptancePaused
+        suspended={isFetching || verified.isFetching}
       />
-
-      <PaymentConfigurationPanel view={verified} scope={scope} />
-
-      {/* 4. Dual Secret Vault Cards (T022) */}
-      <SecretCards settings={data} scope={scope} />
-
-      {/* 5. WhatsApp & Store DuitNow QR Studio (T023, T106) */}
-      <ManualRailsCard settings={data} scope={scope} />
-
-      {/* 6. Live Transaction Stream (T024) */}
+      <ManualRailsCard
+        settings={data}
+        scope={scope}
+        readOnly={restricted}
+        acceptancePaused
+        revision={verified.data?.revision ?? null}
+      />
       <TransactionStream activeMode={activeMode} />
     </section>
   );

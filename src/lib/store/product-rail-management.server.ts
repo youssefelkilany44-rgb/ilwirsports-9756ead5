@@ -3,7 +3,7 @@ import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
 import {supabaseRuntimeDb} from "@/lib/hitpay-runtime.server";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {merchantBulkRailEligible} from "./merchant-product-index";
-import {readPaymentAuthority} from "./payment-authority";
+import {readPaymentAuthority,readPaymentControlAuthority} from "./payment-authority";
 import {canonicalJson} from "@/lib/store/mutation-protocol.server";
 import {issueConfirmToken,verifyConfirmToken} from "@/lib/mcp/tools/_confirm-token";
 import {z} from "zod";
@@ -22,12 +22,12 @@ async function snapshot(id:string){
 }
 async function readView(id:string,saved?:RailFlags){
  const before=await snapshot(id);
- const settings=await readPaymentAuthority(db,before.configuration_revision);
+ const settings=await readPaymentControlAuthority(db,before.configuration_revision);
  const after=await snapshot(id);
  if(before.revision!==after.revision||before.configuration_revision!==after.configuration_revision)throw new ProductRailError("stale_preview","Product or payment settings changed; refresh.");
  const preferences=saved??before.saved;
  const enabled=settings.enabled,configured=settings.configured;
- return productRailViewSchema.parse({...before,saved:preferences,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules})});
+ return productRailViewSchema.parse({...before,saved:preferences,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules,acceptancePaused:true})});
 }
 export type PublicationRailProof = {
   revision: string;
@@ -152,13 +152,13 @@ export async function manageProductRails(actor:string,raw:unknown,scope:"single"
  const key=hash({actor,nonce:verified.nonce});
  const current=await snapshot(input.product_id);
  // Gate even stale replay on the new installed authority.
- await readPaymentAuthority(db,current.configuration_revision);
+ await readPaymentControlAuthority(db,current.configuration_revision);
  let allowed:RailFlags={hitpay:false,whatsapp:false,duitnow:false};
  if(current.revision===input.revision&&current.configuration_revision===input.configuration_revision){
   const currentView=await readView(input.product_id),proposed=await readView(input.product_id,input.payment_rails);
   if(currentView.revision!==input.revision||currentView.configuration_revision!==input.configuration_revision||proposed.revision!==input.revision||proposed.configuration_revision!==input.configuration_revision)throw new ProductRailError("stale_preview","Settings changed; preview again.");
   const blockers=productRailBlockers(proposed,currentView);if(blockers.length)throw new ProductRailError(proposed.boost&&(!proposed.saved.hitpay||proposed.saved.whatsapp||proposed.saved.duitnow)?"rail_not_allowed_for_domain":"product_needs_a_rail",blockers.join(" "));
-  allowed=railFlagsSchema.parse(Object.fromEntries(proposed.rails.map(r=>[r.rail,r.effective])));
+  allowed=railFlagsSchema.parse(Object.fromEntries(proposed.rails.map(r=>[r.rail,r.configuration_effective??r.effective])));
  }
  const result=await db.rpc("admin_confirm_product_payment_rails_v1",{p_actor:actor,p_product_id:input.product_id,p_rails:input.payment_rails,
   p_revision:input.revision,p_configuration_revision:input.configuration_revision,p_key:key,p_effective:allowed});

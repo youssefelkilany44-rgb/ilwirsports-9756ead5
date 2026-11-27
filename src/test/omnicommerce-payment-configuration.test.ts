@@ -20,7 +20,7 @@ beforeEach(()=>{
  h.probe.mockResolvedValue({ok:true});h.rails.mockImplementation(async()=>({hitpayReady:true,whatsappReady:enabled,duitnowReady:false,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES}));
  h.from.mockImplementation((t:string)=>t==="webhook_events"?query(deliveries,diagnosticsError?{message:"offline"}:null):t==="orders"?query([{id:b,payment_mode:"live"}]):query(history));
  h.rpc.mockImplementation(async(n:string,args:any)=>{
-  if(n==="admin_payment_readiness_v2")return {data:{authority_version:"payment-authority-v2",revision:rev,mode,enabled:{hitpay:true,whatsapp:enabled,duitnow:true},configured:{hitpay:true,whatsapp:true,duitnow:false},ready:{hitpay:true,whatsapp:enabled,duitnow:false},domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode,revision:rev}},error:null};
+  if(n==="admin_payment_configuration_authority_v2")return {data:{control_plane_version:"vault-control-v1",accepting_new_payments:false,authority_version:"payment-authority-v2",revision:rev,mode,enabled:{hitpay:true,whatsapp:enabled,duitnow:true},configured:{hitpay:true,whatsapp:true,duitnow:false},ready:{hitpay:true,whatsapp:enabled,duitnow:false},domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode,revision:rev}},error:null};
   if(n==="hitpay_config_revision_v1")return {data:rev,error:null};
   if(n==="hitpay_admin_settings_view")return {data:{mode,hitpay_enabled:true,whatsapp_enabled:enabled,duitnow_enabled:true,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,slots:{live_api_key:{set_at:"2020-01-01"},live_salt:{set_at:"2020-01-01"}}},error:null};
   if(n==="hitpay_confirm_config_v1"){
@@ -43,7 +43,18 @@ describe("038 payment configuration authority",()=>{
  it("requires role before any legacy settings writer authority lookup",async()=>{h.admin.mockRejectedValueOnce(Error("forbidden"));await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow("forbidden");expect(h.rpc).not.toHaveBeenCalled();});
  it("refuses legacy settings writes if revision RPC is absent",async()=>{h.rpc.mockResolvedValueOnce({data:null,error:{code:"PGRST202"}});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/revision unavailable/);expect(h.rpc).toHaveBeenCalledTimes(1);expect(writes()).toHaveLength(0);});
  it("refuses legacy settings writes if readiness RPC is absent or revision mismatches",async()=>{h.rpc.mockResolvedValueOnce({data:r0,error:null}).mockResolvedValueOnce({data:null,error:{code:"PGRST202"}});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);h.rpc.mockResolvedValueOnce({data:r1,error:null});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);expect(writes()).toHaveLength(0);});
- it("keeps the incident write freeze even with verified matching authority",async()=>{await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/paused pending release verification/);expect(writes()).toHaveLength(0);});
+ it("permits admin configuration only on the explicit isolated control authority; checkout is still paused",async()=>{
+  await expect(assertPaymentSettingsWriteAuthority(a)).resolves.toBe(r0);
+  const view=await readPaymentConfiguration(a);
+  expect(view).toMatchObject({control_plane_version:"vault-control-v1",accepting_new_payments:false,ready:{hitpay:false,whatsapp:false,duitnow:false}});
+  expect(view.effective_domain_rails.store).toEqual({hitpay:false,whatsapp:false,duitnow:false});
+  expect(writes()).toHaveLength(0);
+ });
+ it("refuses a readiness-only response as write authority",async()=>{
+  h.rpc.mockResolvedValueOnce({data:r0,error:null}).mockResolvedValueOnce({data:{authority_version:"payment-authority-v2",revision:r0},error:null});
+  await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);
+  expect(writes()).toHaveLength(0);
+ });
  it("previews without mutation; no credentials returned",async()=>{const p=await managePaymentConfiguration(a,{change});expect(p.state).toBe("preview");expect(writes()).toHaveLength(0);expect(JSON.stringify(p)).not.toContain("fixture-private");});
  it("binds exact actor and payload, then returns verified audit readback and replay",async()=>{const p=await preview();await expect(managePaymentConfiguration(b,p)).rejects.toThrow();await expect(managePaymentConfiguration(a,{...p,change:{...change,enabled:false}})).rejects.toThrow();expect(writes()).toHaveLength(0);expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",read_back:"verified",replayed:false});expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",replayed:true});});
  it("rejects stale uncommitted revision",async()=>{const p=await preview();rev=r1;await expect(managePaymentConfiguration(a,p)).rejects.toThrow(/changed/);expect(prior).toBeUndefined();});

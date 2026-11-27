@@ -31,6 +31,15 @@ export function parsePaymentAuthority(raw:unknown,now=Date.now(),expectedRevisio
 }
 export interface AuthorityReader{rpc(name:string,args?:Record<string,unknown>):Promise<{data:unknown;error:unknown}>;}
 export async function readPaymentAuthority(db:AuthorityReader,expectedRevision?:string){const {data,error}=await db.rpc("admin_payment_readiness_v2");if(error)throw Error("Verified payment authority unavailable; refresh after the required migration.");return parsePaymentAuthority(data,Date.now(),expectedRevision);}
+/** Control-plane readiness is deliberately not customer payment readiness. */
+export async function readPaymentControlAuthority(db:AuthorityReader,expectedRevision?:string){
+ const fail=()=>{throw Error("Verified payment configuration authority unavailable; refresh after the required migration.");};
+ const {data,error}=await db.rpc("admin_payment_configuration_authority_v2");
+ if(error||!obj(data)||data.control_plane_version!=="vault-control-v1"||data.accepting_new_payments!==false)return fail();
+ const a=parsePaymentAuthority(data,Date.now(),expectedRevision);
+ if(a.source==="env")return fail();
+ return {...a,acceptingNewPayments:false as const};
+}
 interface TransitionView{product_id:string;revision:string;configuration_revision:string;paid:boolean;active:boolean;boost:boolean;saved:unknown;}
 export function safeEmergencyRailRemoval(current:TransitionView|undefined,proposed:TransitionView):boolean{
  if(!current||current.product_id!==proposed.product_id||current.revision!==proposed.revision||current.configuration_revision!==proposed.configuration_revision||!current.active||!proposed.active||!current.paid||!proposed.paid||current.boost||proposed.boost)return false;

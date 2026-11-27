@@ -43,6 +43,7 @@ const railReasons = {
   available: "Available",
   free_claim: "Free claim",
   global_disabled: "Global switch is off",
+  acceptance_paused: "Configured; customer payments paused",
   provider_not_configured: "Provider is not configured",
   domain_restricted: "Unavailable for this product domain",
   product_disabled: "Product preference is off",
