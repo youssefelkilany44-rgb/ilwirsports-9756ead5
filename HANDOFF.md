@@ -1,3 +1,9 @@
+## 2026-11-28 MYT - R93 Lovable bot auth-guard regression correction
+
+- PR #217 merged main at 85b6cca4c and the R92 numbered admin-only SQL migration installed atomically with migration history and independent read-back: Sandbox unchanged, public payment readiness/destinations unchanged, 3 new RPCs installed. Lovable Publish request 1355afd5-d5c4-40cd-81bc-387ee0608b8f remained pending and production version.json still showed R87.
+- Lovable agent read-only diagnosis identified bot commits def628a88 and 1c81953d5 added after merge. The bot stripped per-key login/logout revision and A->B->A delayed-broker guard in src/integrations/supabase/previewAuthStorage.ts; regenerated supabase/types.ts and .lovable/mcp/manifest.json were otherwise retained.
+- R93 isolated successor from latest main restores EXACT known-good previewAuthStorage.ts bytes from 85b6cca4c while retaining generated files. Targeted phase-c-hotfix and preview-auth-storage-race suites PASS 19/19. Must run exact full guard and review, push reviewed fast-forward to main, import/publish via Lovable, then verify served SHA and live smoke. Do not switch to live payment mode or make any real customer charges.
+
 ## 2026-11-28 MYT - R92 staged payment admin control cutover (release candidate)
 
 - R91 recovery candidate 6074f7fe0 retains unsaved manual-destination drafts and protects revision-bound concurrent edits. New forward-only, versioned 20261128103000_payment_admin_control_safe_cutover.sql is derived from the untouched R89 review-only SQL; it preserves legacy public get_public_payment_methods(), sync_public_payment_methods() and the entire public_payment_methods row instead of hiding the WhatsApp/DuitNow destinations or flipping the three public ready flags. The new separate admin_payment_readiness_v2 remains fail-closed; this is an admin-control rollout, not customer payment acceptance certification.
