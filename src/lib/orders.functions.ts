@@ -78,6 +78,12 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
 
 export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
   try {
+    // The legacy enabled flag alone is not authority to initiate a NEW payment.
+    // This public, order-unbound endpoint must fail closed until the payment
+    // acceptance plane is explicitly verified and enabled in a later release.
+    const { data: readiness, error: readinessError } = await supabaseAdmin.rpc("admin_payment_readiness_v2");
+    if (readinessError || !readiness || (readiness as { ready?: { duitnow?: boolean } }).ready?.duitnow !== true)
+      return { url: null };
     const { data, error } = await supabaseAdmin
       .from("hitpay_settings")
       .select("duitnow_enabled, duitnow_qr_verified_at, duitnow_qr_image_url, duitnow_account_name")

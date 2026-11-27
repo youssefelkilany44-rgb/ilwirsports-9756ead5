@@ -207,6 +207,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         settings={data}
         scope={scope}
         recovery={restricted}
+        revision={verified.data?.revision ?? null}
         acceptancePaused
         suspended={isFetching || verified.isFetching}
       />

@@ -141,11 +141,19 @@ export function ManualRailsCard({
       const nextAccNum = accountNumberInput.trim();
       const payload: {
         expected_revision: string;
+        expected_whatsapp_number: string | null;
+        expected_duitnow_account_name: string | null;
+        expected_duitnow_account_number_masked: string | null;
+        expected_duitnow_qr_image_url: string | null;
         whatsapp_number?: string | null;
         duitnow_account_name?: string | null;
         duitnow_account_number?: string | null;
       } = {
         expected_revision: contactRevision,
+        expected_whatsapp_number: settings.whatsapp_number ?? settings.whatsappNumber ?? null,
+        expected_duitnow_account_name: settings.duitnow?.account_name ?? settings.duitnowAccountName ?? null,
+        expected_duitnow_account_number_masked: maskedAccountNumber,
+        expected_duitnow_qr_image_url: settings.duitnow?.qr_image_url ?? settings.duitnowQrImageUrl ?? null,
         whatsapp_number: whatsapp.trim() || null,
         duitnow_account_name: accountName.trim() || null,
       };
