@@ -28,10 +28,14 @@ vi.mock("@/components/admin/payments/PaymentConfigurationPanel", () => ({
   PaymentConfigurationPanel: () => <button>Confirm payment change</button>,
 }));
 vi.mock("@/components/admin/payments/SecretCards", () => ({
-  SecretCards: () => <button>Save credentials</button>,
+  SecretCards: ({ recovery }: { recovery?: boolean }) => (
+    <button disabled={recovery}>Save credentials</button>
+  ),
 }));
 vi.mock("@/components/admin/payments/ManualRailsCard", () => ({
-  ManualRailsCard: () => <button>Save payment destination</button>,
+  ManualRailsCard: ({ readOnly }: { readOnly?: boolean }) => (
+    <button disabled={readOnly}>Save payment destination</button>
+  ),
 }));
 vi.mock("@/components/admin/payments/TransactionStream", () => ({
   TransactionStream: () => <div>Transactions</div>,
@@ -65,7 +69,8 @@ function mount() {
 }
 function writesAbsent() {
   for (const name of ["Confirm payment change", "Save credentials", "Save payment destination"]) {
-    expect(screen.queryByRole("button", { name })).toBeNull();
+    const button = screen.queryByRole("button", { name });
+    expect(button === null || (button as HTMLButtonElement).disabled).toBe(true);
   }
 }
 beforeEach(() => {
@@ -80,11 +85,11 @@ afterEach(() => {
 });
 
 describe("R66 Store Settings incident recovery", () => {
-  it("keeps the page alive under the production global throwOnError default and uses only a read-only legacy view", async () => {
+  it("keeps the page alive under the production global throwOnError default and restores original restricted editor layout without admitting unsafe legacy writes", async () => {
     mount();
     expect(await screen.findByText(/Payment configuration authority is unavailable/)).toBeTruthy();
     expect(screen.getByText("Store settings sentinel")).toBeTruthy();
-    expect(screen.getByText("Payment settings (read-only)")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Payment Command Center.*recovery/ })).toBeTruthy();
     expect(screen.getByText(/hitpay: legacy reported enabled; readiness unverified/)).toBeTruthy();
     writesAbsent();
     expect(screen.getByText("Telemetry")).toBeTruthy();

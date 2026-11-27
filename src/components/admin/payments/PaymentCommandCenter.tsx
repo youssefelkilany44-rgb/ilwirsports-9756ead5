@@ -106,7 +106,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           className="space-y-4 rounded-xl border border-border bg-card p-4"
           aria-label="Payment configuration recovery"
         >
-          <h3 className="font-semibold">Payment settings (read-only)</h3>
+          <h3 className="font-display font-bold">Payment Command Center — recovery</h3>
           {verified.isFetching || verified.isPending ? (
             <p role="status">Checking payment configuration authority...</p>
           ) : verified.isSuccess && verified.data && !verified.isPlaceholderData ? (
@@ -132,8 +132,8 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
                 missing.
               </p>
               <p className="text-sm">
-                Changes to payment mode, rails, credentials and payment destinations are disabled
-                pending full release verification. New payment availability is not verified.
+                Mode, rail and destination changes remain paused. Initial Sandbox credential setup
+                is shown below when available. New payment availability is not verified.
               </p>
               <Button
                 type="button"
@@ -166,6 +166,8 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           </ul>
           <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
+        <SecretCards settings={data} scope={scope} recovery />
+        <ManualRailsCard settings={data} scope={scope} readOnly />
         <TransactionStream activeMode={data.active_mode ?? data.mode} />
       </section>
     );

@@ -193,7 +193,10 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
       }
       const currency = String((plan as any).currency ?? "MYR").toUpperCase();
       const { hitpayPaymentRequestsUrl, hitpayExpiryDateFromNow } = await import("@/lib/hitpay-mode");
-      const { resolveHitpayRuntime } = await import("@/lib/hitpay-runtime.server");
+      const { resolveHitpayRuntime, resolvePaymentRailSettings } = await import("@/lib/hitpay-runtime.server");
+      // Club fee requests have no domain row, but must honor the platform master rail.
+      const rail = await resolvePaymentRailSettings();
+      if (!rail.hitpayEnabled || !rail.hitpayReady) throw new Error("HitPay is not available for new payments.");
       // One resolution for the whole create (C2-05): the stored environment and the key always agree.
       const { mode, apiKey } = await resolveHitpayRuntime();
       const { data: ins, error } = await context.supabase

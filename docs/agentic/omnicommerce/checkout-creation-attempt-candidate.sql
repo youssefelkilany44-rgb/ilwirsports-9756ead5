@@ -56,6 +56,17 @@ CREATE TABLE public.store_checkout_creation_receipts (
 );
 ALTER TABLE public.store_checkout_creation_receipts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.store_checkout_creation_receipts FROM PUBLIC,anon,authenticated,service_role;
+-- Target postgres public-table defaults grant sandbox_exec SELECT/INSERT.
+-- This immutable receipt contains private order proof; explicit removal is
+-- required even when existing table ACLs were already fenced.
+DO $checkout_sandbox_acl$ BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sandbox_exec') THEN
+  REVOKE ALL ON public.store_checkout_creation_receipts FROM sandbox_exec;
+  IF has_table_privilege('sandbox_exec','public.store_checkout_creation_receipts','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+    OR has_any_column_privilege('sandbox_exec','public.store_checkout_creation_receipts','SELECT,INSERT,UPDATE,REFERENCES')
+  THEN RAISE EXCEPTION 'CHECKOUT_RECEIPT_EFFECTIVE_SANDBOX_ACL'; END IF;
+ END IF;
+END $checkout_sandbox_acl$;
 CREATE INDEX store_checkout_creation_actor_quote ON public.store_checkout_creation_receipts(actor_id,quote_hash,request_hash) WHERE actor_id IS NOT NULL;
 CREATE FUNCTION public.omni_checkout_receipt_immutable_v1() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
 BEGIN RAISE EXCEPTION 'CHECKOUT_RECEIPT_IMMUTABLE'; END $$;

@@ -38,11 +38,12 @@ import { AsyncButton } from "@/components/ui/async-button";
 interface ManualRailsCardProps {
   settings: HitpayAdminSettingsView;
   scope: string;
+  readOnly?: boolean;
 }
 
 const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
+export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRailsCardProps) {
   const qc = useQueryClient();
   const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
   const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
@@ -92,6 +93,7 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   // Contact settings mutation
   const contactMutation = useMutation({
     mutationFn: async () => {
+      if (readOnly) throw Error("Payment destinations are paused pending verification.");
       const nextAccNum = accountNumberInput.trim();
       const payload: {
         whatsapp_number?: string | null;
@@ -121,6 +123,7 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   // QR Confirm mutation
   const confirmMutation = useMutation({
     mutationFn: async (preview: StoreDuitNowQrPreviewResult) => {
+      if (readOnly) throw Error("Payment destinations are paused pending verification.");
       const override = previewAccountName.trim() || preview.merchant_name || undefined;
       return confirmQr({
         data: {
@@ -145,6 +148,7 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   // Restore QR mutation
   const restoreMutation = useMutation({
     mutationFn: async (historyId: string) => {
+      if (readOnly) throw Error("Payment destinations are paused pending verification.");
       return restoreQr({ data: { history_id: historyId } });
     },
     onSuccess: () => {
@@ -161,6 +165,7 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   // Remove QR mutation
   const removeMutation = useMutation({
     mutationFn: async () => {
+      if (readOnly) throw Error("Payment destinations are paused pending verification.");
       return removeQr({ data: {} });
     },
     onSuccess: () => {
@@ -175,6 +180,7 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   });
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (readOnly) return;
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -246,7 +252,15 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   const historyList: StoreDuitNowQrHistoryItem[] = settings.duitnow?.history ?? [];
 
   return (
-    <div className="space-y-6">
+    <fieldset disabled={readOnly} className="min-w-0 space-y-6">
+      {readOnly && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-500/30 p-3 text-xs text-muted-foreground"
+        >
+          Stored payment destinations. Changes remain paused; provider availability is unverified.
+        </p>
+      )}
       {/* Contact & DuitNow Account Details Card */}
       <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -363,7 +377,11 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
                   isHitPayConfigured && isHitPayEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {isHitPayConfigured && isHitPayEnabled ? "Active ✓" : "Incomplete"}
+                {readOnly
+                  ? "Unverified"
+                  : isHitPayConfigured && isHitPayEnabled
+                    ? "Active ✓"
+                    : "Incomplete"}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -403,7 +421,11 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
                   isDuitNowConfigured && isDuitNowEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {isDuitNowConfigured && isDuitNowEnabled ? "Active ✓" : "Incomplete"}
+                {readOnly
+                  ? "Unverified"
+                  : isDuitNowConfigured && isDuitNowEnabled
+                    ? "Active ✓"
+                    : "Incomplete"}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -443,7 +465,11 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
                   isWaPhoneConfigured && isWaEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {isWaPhoneConfigured && isWaEnabled ? "Active ✓" : "Incomplete"}
+                {readOnly
+                  ? "Unverified"
+                  : isWaPhoneConfigured && isWaEnabled
+                    ? "Active ✓"
+                    : "Incomplete"}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -540,7 +566,11 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
                       }`}
                     >
                       <ShieldCheck className="h-3 w-3" />
-                      {isQrVerified ? "Active On Storefront" : "Verification Needed"}
+                      {readOnly
+                        ? "Stored QR; availability unverified"
+                        : isQrVerified
+                          ? "Active On Storefront"
+                          : "Verification Needed"}
                     </span>
                   </div>
                 </div>
@@ -727,6 +757,6 @@ export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
           </div>
         )}
       </div>
-    </div>
+    </fieldset>
   );
 }
