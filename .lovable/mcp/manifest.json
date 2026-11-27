@@ -16242,6 +16242,9 @@
                       "effective": {
                         "type": "boolean"
                       },
+                      "configuration_effective": {
+                        "type": "boolean"
+                      },
                       "reason": {
                         "type": "string",
                         "enum": [
@@ -16250,7 +16253,8 @@
                           "global_disabled",
                           "provider_not_configured",
                           "domain_restricted",
-                          "product_disabled"
+                          "product_disabled",
+                          "acceptance_paused"
                         ]
                       }
                     },
@@ -22649,6 +22653,9 @@
                               "effective": {
                                 "type": "boolean"
                               },
+                              "configuration_effective": {
+                                "type": "boolean"
+                              },
                               "reason": {
                                 "type": "string",
                                 "enum": [
@@ -22657,7 +22664,8 @@
                                   "global_disabled",
                                   "provider_not_configured",
                                   "domain_restricted",
-                                  "product_disabled"
+                                  "product_disabled",
+                                  "acceptance_paused"
                                 ]
                               }
                             },
@@ -22847,6 +22855,9 @@
                       "effective": {
                         "type": "boolean"
                       },
+                      "configuration_effective": {
+                        "type": "boolean"
+                      },
                       "reason": {
                         "type": "string",
                         "enum": [
@@ -22855,7 +22866,8 @@
                           "global_disabled",
                           "provider_not_configured",
                           "domain_restricted",
-                          "product_disabled"
+                          "product_disabled",
+                          "acceptance_paused"
                         ]
                       }
                     },
@@ -23085,6 +23097,9 @@
                                             "effective": {
                                               "type": "boolean"
                                             },
+                                            "configuration_effective": {
+                                              "type": "boolean"
+                                            },
                                             "reason": {
                                               "type": "string",
                                               "enum": [
@@ -23093,7 +23108,8 @@
                                                 "global_disabled",
                                                 "provider_not_configured",
                                                 "domain_restricted",
-                                                "product_disabled"
+                                                "product_disabled",
+                                                "acceptance_paused"
                                               ]
                                             }
                                           },
@@ -23232,6 +23248,14 @@
             "result": {
               "type": "object",
               "properties": {
+                "control_plane_version": {
+                  "type": "string",
+                  "const": "vault-control-v1"
+                },
+                "accepting_new_payments": {
+                  "type": "boolean",
+                  "const": false
+                },
                 "revision": {
                   "type": "string",
                   "pattern": "^[a-f0-9]{32}$"
@@ -23813,6 +23837,14 @@
                     "checks": {
                       "type": "object",
                       "properties": {
+                        "control_plane_version": {
+                          "type": "string",
+                          "const": "vault-control-v1"
+                        },
+                        "accepting_new_payments": {
+                          "type": "boolean",
+                          "const": false
+                        },
                         "revision": {
                           "$ref": "#/properties/result/anyOf/0/properties/revision"
                         },
