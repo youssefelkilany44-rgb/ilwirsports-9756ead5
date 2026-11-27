@@ -74,6 +74,7 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
      if(loseCompetition){loseCompetition=false;return {data:null,error:{message:"synthetic committed response lost"}};}
      return {data:{...competitionState,created:true},error:null};
    }
+   if(n==="commerce_free_reward_quote_v1"){assert.equal(b.p_user,actor);return {data:{status:"none",amount_cents:0},error:null};}
    if(n==="create_notification"){notifications.push(n);return {data:null,error:null};}
    throw Error("unmocked RPC "+n);
  },from:n=>{
@@ -146,7 +147,7 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
   if(Object.hasOwn(mocks,spec))return mocks[spec];
   if(spec.startsWith("@/"))return loadSrc(spec);
   if(spec.startsWith("./")&&parent?.filename?.startsWith(path.join(root,"src"))){const alias="@/"+path.relative(path.join(root,"src"),path.resolve(path.dirname(parent.filename),spec)).replaceAll("\\","/");return Object.hasOwn(mocks,alias)?mocks[alias]:loadSrc(alias)}
-  if(parent?.filename?.startsWith(root)&&!spec.startsWith(".")&&!path.isAbsolute(spec)&&!spec.startsWith("node:"))return dep(spec);
+  if(parent?.filename?.startsWith(path.join(root,"src")+path.sep)&&!spec.startsWith(".")&&!path.isAbsolute(spec)&&!spec.startsWith("node:"))return dep(spec);
   return origLoad.apply(this,arguments)
  };
  const {Route}=loadSrc("@/routes/checkout.guest");
@@ -473,14 +474,14 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    }
    assert.equal(providerCalls.length,0);
  });
- test("IFR hold reserves account namespace across member validation, direct reward and guest promo resolution",async()=>{
+ test("IFR without an issued account grant is refused across member validation, direct reward and guest promo resolution",async()=>{
    signedIn();const code=" ifr-"+"a".repeat(32)+" ";
    const memberReply=await member.validateRewardCode({data:{code}});
    assert.equal(memberReply.valid,false);assert.equal(memberReply.reason,"locked");
    for(const result of [await member.resolveRewardCode(supabaseAdmin,actor,code,3000,"MYR"),await member.resolveDiscountCode(code,3000,"MYR")]){
      assert.equal(result.ok,false);assert.equal(result.reason,"locked");
    }
-   assert.equal(rpcs.length,0);assert.equal(orderReads,0);assert.equal(providerCalls.length,0);
+   assert.equal(rpcs.length,1);assert.equal(rpcs[0][0],"commerce_free_reward_quote_v1");assert.equal(orderReads,0);assert.equal(providerCalls.length,0);
  });
  test("actual quote fence source checks exact locked order, before new claim and completion write; no native execution",()=>{
    const f=fs.readFileSync(path.join(root,"docs/agentic/omnicommerce/r25-hitpay-existing-ledger-fence-candidate.sql"),"utf8");

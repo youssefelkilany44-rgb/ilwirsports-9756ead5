@@ -148,7 +148,7 @@ export function FlexJoinSheet({
     queryFn: () => getQr(),
     enabled: rail === "duitnow_receipt",
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
-    refetchInterval: paymentMethods.isLive ? false : 15_000,
+    refetchInterval: false,
   });
   const currentQrUrl = paymentMethods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" ? qr.data?.url : null;
   const [embed, setEmbed] = useState<{

@@ -75,8 +75,10 @@ describe("guest promo redemption", () => {
   });
 
   it("createGuestOrder accepts a code and re-resolves it rather than trusting the client", () => {
-    expect(guestFns).toContain("reward_code: z.string().trim().min(2).max(40).optional().nullable()");
+    const contract = src("lib/store/checkout-request-contract.ts");
+    expect(contract.slice(contract.indexOf("export const GuestOrderSchema"))).toContain("reward_code: z.string().trim().min(2).max(40).optional().nullable()");
     const block = serverFnBlock(guestFns, "createGuestOrder");
+    expect(block).toContain("parseGuestCheckoutCreation(d)");
     expect(block).toContain("createQuotedOrder");
     expect(quoteFns).toContain("resolveDiscountCode(request.reward_code");
     // The immutable quote finalization carries the resolved promotion into the order snapshot.

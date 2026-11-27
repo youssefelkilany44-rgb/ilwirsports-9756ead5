@@ -424,7 +424,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     meta: { errorToastHandledLocally: true },
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: rails.isLive ? false : 15_000,
+    refetchInterval: false,
   });
   const productRails = productRailsQuery.isFetching || productRailsQuery.isError
     ? undefined
@@ -436,7 +436,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     enabled: Boolean(productRails?.rails.includes("whatsapp")),
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: rails.isLive ? false : 15_000,
+    refetchInterval: false,
   });
   // Contact details come from the public store contact endpoint, not the
   // payment-method projection, which may return masked details.
