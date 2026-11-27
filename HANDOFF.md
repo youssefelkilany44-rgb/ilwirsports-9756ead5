@@ -1,3 +1,7 @@
+## 2026-11-27 MYT - R79 actual target payment rehearsal
+
+- Merged base a500cb347; original editable Spec 028 controls still held by incident freeze. Exact 3 pending migrations and 23 target-bound body/owner checks passed in rollback-only target preflight. Full PostgreSQL 17.6 target rehearsal exposed postgres default ACL granting sandbox_exec SELECT/INSERT on newly created receipt tables; fixed checkout and membership receipt ACL fences. Fresh full rollback-only production-target run passed 36/36 dependency controls. Confirmed no persistent authority/issuer/history/receipt tables or payment mode/secret changes. Remaining: independent approval of final versioned cutover, quiet lock window, hosted issuer/provider acceptance, original setup/live controls and actual publish. See specs/038-omnicommerce/r79-target-payment-preflight.md. No claim of completed production recovery.
+
 ## 2026-11-27 MYT - R76 Spec 028 payment recovery
 
 - PR #212: corrected checkout SQL parser and membership sandbox writer ACL, isolated PG17.12 native dependency controls 36/36 and lifecycle assertions passed. Restored revision-bound global/domain UI and actor-scoped refresh; 30 focused and 6 preflight tests passed. Production catalog 4/36, so incident freeze, T085-T090 and real provider/target/full release gates remain open. No production DDL, secrets, money movement or publish. See specs/038-omnicommerce/r76-payment-command-center-recovery.md.

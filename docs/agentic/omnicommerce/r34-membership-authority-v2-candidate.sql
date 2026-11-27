@@ -48,6 +48,18 @@ CREATE UNIQUE INDEX membership_cancel_operations_v2_pending_user
 ALTER TABLE public.membership_cancel_operations_v2 ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.membership_cancel_operations_v2 FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.membership_cancel_operations_v2 TO service_role;
+-- Target postgres default ACLs grant sandbox_exec SELECT and INSERT on
+-- newly created public relations. Fence both new receipt tables explicitly.
+DO $membership_receipt_acl$ DECLARE t text; BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sandbox_exec') THEN
+  REVOKE ALL ON public.membership_charge_receipts_v2,public.membership_cancel_operations_v2 FROM sandbox_exec;
+  FOREACH t IN ARRAY ARRAY['membership_charge_receipts_v2','membership_cancel_operations_v2'] LOOP
+   IF has_table_privilege('sandbox_exec','public.'||t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+     OR has_any_column_privilege('sandbox_exec','public.'||t,'SELECT,INSERT,UPDATE,REFERENCES')
+   THEN RAISE EXCEPTION 'MEMBERSHIP_RECEIPT_EFFECTIVE_SANDBOX_ACL %',t; END IF;
+  END LOOP;
+ END IF;
+END $membership_receipt_acl$;
 
 -- One user lock order for claim, resolve, charge, cancel, and historical
 -- manual approval: advisory user -> subscription ledger -> intent -> membership
