@@ -243,6 +243,10 @@ export const updateDomainRuleFn = updateDomainPaymentRules;
 const UpdateManualRailsContractSchema = z
   .object({
     expected_revision: z.string().regex(/^[a-f0-9]{32}$/),
+    expected_whatsapp_number: z.string().nullable(),
+    expected_duitnow_account_name: z.string().nullable(),
+    expected_duitnow_account_number_masked: z.string().nullable(),
+    expected_duitnow_qr_image_url: z.string().nullable(),
     whatsapp_number: z.string().max(24).nullable().optional(),
     duitnow_account_name: z.string().max(120).nullable().optional(),
     duitnow_account_number: z.string().max(80).nullable().optional(),
@@ -272,6 +276,16 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
     }
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
+    // The settings and revision queries are independent. Require the contact
+    // baseline the editor actually displayed, not merely a fresh revision.
+    if (
+      data.expected_whatsapp_number !== (current.whatsapp_number ?? null) ||
+      data.expected_duitnow_account_name !== (current.duitnowAccountName ?? null) ||
+      data.expected_duitnow_account_number_masked !== (current.duitnowAccountNumber ?? null) ||
+      data.expected_duitnow_qr_image_url !== (current.duitnowQrImageUrl ?? null)
+    ) {
+      throw new Error("[manual_rails_stale] Payment contact snapshot changed. Use latest details before saving.");
+    }
     if (
       data.duitnow_qr_image_url !== undefined &&
       data.duitnow_qr_image_url !== current.duitnowQrImageUrl
@@ -353,6 +367,7 @@ export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
 
 const SaveCredentialsSchema = z
   .object({
+    expected_revision: z.string().regex(/^[a-f0-9]{32}$/),
     mode: z.enum(["sandbox", "live"]),
     api_key: z.string().min(8).max(512).optional(),
     salt: z.string().min(8).max(512).optional(),
@@ -365,8 +380,11 @@ export const saveHitpayCredentials = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => strictParse(SaveCredentialsSchema, input))
   .handler(async ({ context, data }) => {
     const revision = await requirePaymentSettingsWriteAuthority(context.userId);
+    if (data.expected_revision !== revision) {
+      throw new Error("[payment_config_stale] Credentials were changed in another admin session. Refresh before saving.");
+    }
     const deps = serverDeps();
-    const { mode: prefix, ...fields } = data;
+    const { mode: prefix, expected_revision: _observedRevision, ...fields } = data;
     const values = Object.fromEntries(
       Object.entries(fields)
         .filter(([, v]) => v !== undefined)

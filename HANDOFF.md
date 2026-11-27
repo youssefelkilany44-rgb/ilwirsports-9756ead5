@@ -1,3 +1,9 @@
+## 2026-11-28 MYT - R94 independent payment review corrections (candidate)
+
+- Independent read-only review of R90/R91 identified two P1s: separate admin settings and revision queries could allow a stale contact baseline to be submitted under the newer revision; unauthenticated order-unbound getDuitnowQrPublicUrl bypassed the new payment acceptance gate. One P2: credential form sent a newer server-fetched revision, enabling stale draft rotations.
+- R94 requires a four-field displayed contact baseline (WhatsApp, DuitNow account name, masked number, QR URL) to match the latest authoritative settings before the existing DB CAS; advanced revision alone never authorizes old displayed values. Credential edits pin the observed revision in SecretCards, enforce it server-side and preserve DB revision locking. Public QR initiation checks the new acceptance authority and returns no URL until activated, while legacy projection and stored destinations stay intact. No SQL migration, secret, provider or transaction change in this correction.
+- Added negative tests for stale contact baseline and stale credential revision, and kept prior QR studio and atomic credential tests. Focused regression 37/37 (4 suites) passed on working tree. Full TypeScript/guard, independent review, merge PR #218 and actual Lovable publication still required. Do not claim production checkout fully accepted.
+
 ## 2026-11-28 MYT - R93 Lovable bot auth-guard regression correction
 
 - PR #217 merged main at 85b6cca4c and the R92 numbered admin-only SQL migration installed atomically with migration history and independent read-back: Sandbox unchanged, public payment readiness/destinations unchanged, 3 new RPCs installed. Lovable Publish request 1355afd5-d5c4-40cd-81bc-387ee0608b8f remained pending and production version.json still showed R87.

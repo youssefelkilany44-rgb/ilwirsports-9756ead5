@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -25,9 +25,10 @@ interface SecretCardsProps {
   recovery?: boolean;
   acceptancePaused?: boolean;
   suspended?: boolean;
+  revision?: string | null;
 }
 
-export function SecretCards({ settings, scope, recovery = false, acceptancePaused = false, suspended = false }: SecretCardsProps) {
+export function SecretCards({ settings, scope, recovery = false, acceptancePaused = false, suspended = false, revision = null }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
   const loadSetup = useServerFn(getInitialSandboxSetupAccess);
@@ -112,6 +113,9 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
   const [showLiveKey, setShowLiveKey] = useState(false);
   const [showLiveSalt, setShowLiveSalt] = useState(false);
   const [showLiveStandby, setShowLiveStandby] = useState(false);
+  const [editingRevision, setEditingRevision] = useState<string | null>(revision);
+  const draftDirty = Boolean(sandboxApiKey || sandboxSalt || sandboxStandbySalt || liveApiKey || liveSalt || liveStandbySalt);
+  useEffect(() => { if (!draftDirty) setEditingRevision(revision); }, [revision, draftDirty]);
 
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
@@ -134,7 +138,10 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
           },
         });
       }
-      return saveSecrets({ data: payload });
+      if (!editingRevision || revision !== editingRevision) {
+        throw Error("Payment credentials changed in another admin session. Refresh and review before saving.");
+      }
+      return saveSecrets({ data: { ...payload, expected_revision: editingRevision } });
     },
     retry: false,
     gcTime: 0,

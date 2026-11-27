@@ -168,13 +168,20 @@ beforeEach(() => {
   };
 });
 
+const observedContacts = {
+  expected_whatsapp_number: "+60123456789",
+  expected_duitnow_account_name: "Merchant",
+  expected_duitnow_account_number_masked: null,
+  expected_duitnow_qr_image_url: "verified-url",
+};
+
 describe("direct manual settings and QR studio server functions", () => {
   it("refuses all nine payment settings write/QR endpoints before storage or RPC side effects when authority is unavailable", async () => {
     h.authority.mockRejectedValue(Error("required migration unavailable"));
     const calls: Array<[unknown, Record<string, unknown>]> = [
       [
         updateWhatsAppAndDuitNowSettings,
-        { expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
+        { ...observedContacts, expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
       ],
       [
         updateWhatsAppDuitNowFn,
@@ -186,7 +193,7 @@ describe("direct manual settings and QR studio server functions", () => {
           duitnowQrImageUrl: null,
         },
       ],
-      [saveHitpayCredentials, { mode: "sandbox", api_key: "synthetic-fixture" }],
+      [saveHitpayCredentials, { expected_revision: "a".repeat(32), mode: "sandbox", api_key: "synthetic-fixture" }],
       [saveHitpayKeyOrSalt, { slot: "sandbox_api_key", value: "synthetic-fixture" }],
       [createStoreDuitNowQrUploadUrl, {}],
       [uploadStoreDuitNowQr, { file_path: "store-duitnow-qr/new.png" }],
@@ -213,7 +220,7 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (saveHitpayCredentials as unknown as TestServerFn)({
         context,
-        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
+        data: { expected_revision: "a".repeat(32), mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
       }),
     ).resolves.toMatchObject({ mode: "sandbox" });
     expect(h.rpc).toHaveBeenCalledExactlyOnceWith("admin_save_hitpay_credentials_v2", {
@@ -228,7 +235,7 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (saveHitpayCredentials as unknown as TestServerFn)({
         context,
-        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "contains spaces" },
+        data: { expected_revision: "a".repeat(32), mode: "sandbox", api_key: "fixture-key-1234", salt: "contains spaces" },
       }),
     ).rejects.toThrow(/invalid/i);
     expect(h.rpc).not.toHaveBeenCalled();
@@ -239,7 +246,7 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (saveHitpayCredentials as unknown as TestServerFn)({
         context,
-        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
+        data: { expected_revision: "a".repeat(32), mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
       }),
     ).rejects.toThrow(/verify|verified/i);
     expect(h.secret).not.toHaveBeenCalled();
@@ -248,7 +255,7 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
         context,
-        data: { expected_revision: "a".repeat(32), duitnow_qr_image_url: "attacker-url" },
+        data: { ...observedContacts, expected_revision: "a".repeat(32), duitnow_qr_image_url: "attacker-url" },
       }),
     ).rejects.toThrow(/qr|verified|studio/i);
     await expect(
@@ -276,10 +283,37 @@ describe("direct manual settings and QR studio server functions", () => {
     expect(h.update).not.toHaveBeenCalled();
   });
 
+  it("rejects an old contacts snapshot even if a separate revision query is newer", async () => {
+    const previous = h.view.whatsapp_number;
+    h.view.whatsapp_number = "+60119998888";
+    try {
+      await expect(
+        (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+          context,
+          data: { ...observedContacts, expected_revision: "a".repeat(32), whatsapp_number: "+60114444444" },
+        }),
+      ).rejects.toThrow(/manual_rails_stale/);
+      expect(h.update).not.toHaveBeenCalled();
+    } finally {
+      h.view.whatsapp_number = previous;
+    }
+  });
+
+  it("rejects an old credential draft when the authoritative revision has advanced", async () => {
+    h.authority.mockResolvedValueOnce("b".repeat(32));
+    await expect(
+      (saveHitpayCredentials as unknown as TestServerFn)({
+        context,
+        data: { expected_revision: "a".repeat(32), mode: "sandbox", api_key: "fixture-key-1234" },
+      }),
+    ).rejects.toThrow(/payment_config_stale/);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
   it("passes the client-observed revision to the atomic manual-settings writer", async () => {
     await (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
       context,
-      data: { whatsapp_number: "+60111111111", expected_revision: "a".repeat(32) },
+      data: { ...observedContacts, whatsapp_number: "+60111111111", expected_revision: "a".repeat(32) },
     });
     expect(h.update).toHaveBeenCalledWith(
       expect.anything(),
@@ -290,7 +324,7 @@ describe("direct manual settings and QR studio server functions", () => {
   it("allows contact updates while preserving the exact current QR", async () => {
     await (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
       context,
-      data: { expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
+      data: { ...observedContacts, expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
     });
     expect(h.update).toHaveBeenCalledWith(
       expect.anything(),
@@ -305,7 +339,7 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
         context,
-        data: { expected_revision: "a".repeat(32), duitnow_account_name: "Different Merchant" },
+        data: { ...observedContacts, expected_revision: "a".repeat(32), duitnow_account_name: "Different Merchant" },
       }),
     ).rejects.toThrow(/duitnow_qr_use_studio/i);
     await expect(
