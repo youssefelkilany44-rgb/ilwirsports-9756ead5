@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { PAYMENT_DOMAINS,PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
+// Temporary incident freeze; only a separately reviewed full release may remove it.
+export const PAYMENT_SETTINGS_INCIDENT_FREEZE: boolean = true;
 const mode=z.enum(["sandbox","live"]);
 export const paymentChange=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("mode"),target:mode}).strict(),

@@ -14,6 +14,7 @@ import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPane
 import { TelemetryHeader } from "@/components/admin/payments/TelemetryHeader";
 import { PaymentConfigurationPanel } from "@/components/admin/payments/PaymentConfigurationPanel";
 import { getPaymentConfiguration } from "@/lib/store/payment-configuration.functions";
+import { PAYMENT_SETTINGS_INCIDENT_FREEZE } from "@/lib/store/payment-configuration";
 import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { SecretCards } from "@/components/admin/payments/SecretCards";
 import { ManualRailsCard } from "@/components/admin/payments/ManualRailsCard";
@@ -77,16 +78,21 @@ export function PaymentCommandCenter() {
 
   // The existing authenticated settings view is a read-only incident fallback.
   // It is never treated as verified payment readiness or mutation authorization.
-  if (!verified.isSuccess || !verified.data || verified.isPlaceholderData || verified.isFetching) {
+  if (PAYMENT_SETTINGS_INCIDENT_FREEZE || !verified.isSuccess || !verified.data || verified.isPlaceholderData || verified.isFetching) {
     return (
       <section className="space-y-4 rounded-xl border border-border bg-card p-4" aria-label="Payment configuration recovery">
         <h3 className="font-semibold">Payment settings (read-only)</h3>
         {verified.isFetching || verified.isPending ? (
           <p role="status">Checking payment configuration authority...</p>
+        ) : verified.isSuccess && verified.data && !verified.isPlaceholderData ? (
+          <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
+            <p>Configuration read verified. Payment settings changes remain paused pending the full release verification.</p>
+            <Button type="button" variant="outline" onClick={() => { void verified.refetch({ throwOnError: false }); }}>Retry verification</Button>
+          </div>
         ) : (
           <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
             <p>Payment configuration authority is unavailable. Required database migrations may be missing.</p>
-            <p className="text-sm">Changes to payment mode, rails, credentials and payment destinations are disabled until verification succeeds. New payment availability is not verified.</p>
+            <p className="text-sm">Changes to payment mode, rails, credentials and payment destinations are disabled pending full release verification. New payment availability is not verified.</p>
             <Button type="button" variant="outline" onClick={() => { void verified.refetch({ throwOnError: false }); }}>Retry verification</Button>
           </div>
         )}

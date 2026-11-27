@@ -51,19 +51,19 @@ describe("R66 Store Settings incident recovery", () => {
     writesAbsent();
     expect(h.legacy).toHaveBeenCalledOnce();
   });
-  it("restores controls only after a successful verification retry", async () => {
+  it("keeps the incident freeze even after a successful verification retry", async () => {
     mount();
     await screen.findByRole("button", { name: "Retry verification" });
     h.verified.mockResolvedValue(verified);
     fireEvent.click(screen.getByRole("button", { name: "Retry verification" }));
-    expect(await screen.findByRole("button", { name: "Confirm payment change" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save credentials" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save payment destination" })).toBeTruthy();
+    expect(await screen.findByText(/Configuration read verified/)).toBeTruthy();
+    writesAbsent();
   });
   it("removes cached writer controls when verification later fails", async () => {
     h.verified.mockResolvedValue(verified);
     mount();
-    await screen.findByRole("button", { name: "Confirm payment change" });
+    await screen.findByText(/Configuration read verified/);
+    writesAbsent();
     h.verified.mockRejectedValue(unavailable);
     await qc.invalidateQueries({queryKey:["payment-config-v1"]});
     await screen.findByText(/Payment configuration authority is unavailable/);
