@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useAuth } from "@/lib/auth";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPaymentOrchestrationSettings } from "@/lib/hitpay-settings.functions";
@@ -16,19 +17,28 @@ import { ManualRailsCard } from "@/components/admin/payments/ManualRailsCard";
 import { TransactionStream } from "@/components/admin/payments/TransactionStream";
 
 export function PaymentCommandCenter() {
+  const { user, session, authConfirmed, loading, actorRevision } = useAuth();
+  if (loading || !authConfirmed || !user || !session || session.user.id !== user.id)
+    return <p role="status">Confirming payment administrator session...</p>;
+  const scope = user.id + ":" + actorRevision;
+  return <PaymentCommandCenterForActor key={scope} scope={scope} />;
+}
+function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const loadSettings = useServerFn(getPaymentOrchestrationSettings);
   const loadVerified = useServerFn(getPaymentConfiguration);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery<HitpayAdminSettingsView>({
-    queryKey: HITPAY_SETTINGS_QUERY_KEY,
+    queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope],
     queryFn: () => loadSettings(),
-    staleTime: 15_000,
+    staleTime: 0,
+    placeholderData: undefined,
+    refetchOnWindowFocus: true,
     throwOnError: false,
     retry: false,
   });
 
   const verified = useQuery({
-    queryKey: ["payment-config-v1"],
+    queryKey: ["payment-config-v1", scope],
     queryFn: () => loadVerified(),
     enabled: !!data && !isError,
     // Still report the actual incident; avoid duplicating the visible inline alert.
@@ -85,6 +95,7 @@ export function PaymentCommandCenter() {
     return (
       <section className="space-y-6">
         <TelemetryHeader
+          scope={scope}
           activeMode={data.active_mode ?? data.mode}
           updatedAt={updatedAt}
           onRefresh={() => refetch()}
@@ -153,7 +164,7 @@ export function PaymentCommandCenter() {
               </li>
             ))}
           </ul>
-          <PaymentRecoveryOverview settings={data} />
+          <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
         <TransactionStream activeMode={data.active_mode ?? data.mode} />
       </section>
@@ -164,13 +175,14 @@ export function PaymentCommandCenter() {
     <section className="space-y-6">
       {/* 1. Telemetry Header */}
       <TelemetryHeader
+        scope={scope}
         activeMode={activeMode}
         updatedAt={updatedAt}
         onRefresh={() => refetch()}
         isRefreshing={isFetching}
       />
 
-      <PaymentConfigurationPanel view={verified} />
+      <PaymentConfigurationPanel view={verified} scope={scope} />
 
       {/* 4. Dual Secret Vault Cards (T022) */}
       <SecretCards settings={data} />

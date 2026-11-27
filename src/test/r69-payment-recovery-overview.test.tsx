@@ -24,7 +24,7 @@ function mount() {
   qc = new QueryClient({ defaultOptions: { queries: { throwOnError: true, retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <PaymentRecoveryOverview settings={settings} />
+      <PaymentRecoveryOverview settings={settings} scope="fixture:1" />
     </QueryClientProvider>,
   );
 }

@@ -29,10 +29,16 @@ function count(value: unknown) {
     ? value
     : "Unavailable";
 }
-export function PaymentRecoveryOverview({ settings }: { settings: HitpayAdminSettingsView }) {
+export function PaymentRecoveryOverview({
+  settings,
+  scope,
+}: {
+  settings: HitpayAdminSettingsView;
+  scope: string;
+}) {
   const loadKpis = useServerFn(adminMembershipKpis);
   const kpi = useQuery({
-    queryKey: ["admin-mem-kpi-recovery"],
+    queryKey: ["admin-mem-kpi-recovery", scope],
     queryFn: () => loadKpis(),
     throwOnError: false,
     retry: false,

@@ -6,15 +6,16 @@ import { Button } from "@/components/ui/button";
 
 export interface TelemetryHeaderProps {
   activeMode: "sandbox" | "live";
+  scope: string;
   updatedAt?: string | null;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   authorityUnverified?: boolean;
 }
 
-export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
+export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: string | null) {
   return useQuery({
-    queryKey: ["payment-telemetry-counters", propUpdatedAt],
+    queryKey: ["payment-telemetry-counters", scope, propUpdatedAt],
     queryFn: async () => {
       const startOfDay = new Date();
       startOfDay.setHours(0, 0, 0, 0);
@@ -94,13 +95,14 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
 
 export function TelemetryHeader({
   activeMode,
+  scope,
   updatedAt,
   onRefresh,
   isRefreshing,
   authorityUnverified = false,
 }: TelemetryHeaderProps) {
   const { data, refetch, isFetching, isError, isRefetchError, isPlaceholderData, isSuccess } =
-    usePaymentTelemetryCounters(updatedAt);
+    usePaymentTelemetryCounters(scope, updatedAt);
   const counters =
     isSuccess && !isError && !isRefetchError && !isFetching && !isPlaceholderData
       ? data

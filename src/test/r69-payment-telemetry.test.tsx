@@ -27,7 +27,7 @@ function mount() {
   qc = new QueryClient({ defaultOptions: { queries: { throwOnError: true, retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <TelemetryHeader activeMode="sandbox" authorityUnverified />
+      <TelemetryHeader activeMode="sandbox" scope="fixture:1" authorityUnverified />
     </QueryClientProvider>,
   );
 }

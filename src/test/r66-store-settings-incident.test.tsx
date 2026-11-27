@@ -3,7 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ legacy: vi.fn(), verified: vi.fn() }));
+const h = vi.hoisted(() => ({ legacy: vi.fn(), verified: vi.fn(), actor: "a", revision: 1 }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({
+    user: { id: h.actor },
+    session: { user: { id: h.actor } },
+    loading: false,
+    authConfirmed: true,
+    actorRevision: h.revision,
+  }),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/hitpay-settings.functions", () => ({ getPaymentOrchestrationSettings: h.legacy }));
 vi.mock("@/lib/store/payment-configuration.functions", () => ({
@@ -47,7 +56,7 @@ let qc: QueryClient;
 
 function mount() {
   qc = new QueryClient({ defaultOptions: { queries: { throwOnError: true, retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={qc}>
       <div>Store settings sentinel</div>
       <PaymentCommandCenter />
@@ -60,6 +69,8 @@ function writesAbsent() {
   }
 }
 beforeEach(() => {
+  h.actor = "a";
+  h.revision = 1;
   h.legacy.mockReset().mockResolvedValue(legacy);
   h.verified.mockReset().mockRejectedValue(unavailable);
 });
@@ -80,6 +91,37 @@ describe("R66 Store Settings incident recovery", () => {
     expect(screen.getByText("Transactions")).toBeTruthy();
     expect(screen.getByText("Configured payment overview")).toBeTruthy();
     expect(h.legacy).toHaveBeenCalledOnce();
+  });
+  it("does not reveal the previous actor settings across A to B to A switches", async () => {
+    const ui = mount();
+    await screen.findByText(/hitpay: legacy reported enabled/);
+    let finish: (value: unknown) => void = () => {};
+    h.legacy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    h.actor = "b";
+    h.revision = 2;
+    ui.rerender(
+      <QueryClientProvider client={qc}>
+        <PaymentCommandCenter />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText(/hitpay: legacy reported enabled/)).toBeNull();
+    await waitFor(() => expect(h.legacy).toHaveBeenCalledTimes(2));
+    h.legacy.mockRejectedValueOnce(new Error("forbidden"));
+    h.actor = "a";
+    h.revision = 3;
+    ui.rerender(
+      <QueryClientProvider client={qc}>
+        <PaymentCommandCenter />
+      </QueryClientProvider>,
+    );
+    finish(legacy);
+    expect(await screen.findByText("Failed to Load Payment Architecture")).toBeTruthy();
+    expect(screen.queryByText(/hitpay: legacy reported enabled/)).toBeNull();
   });
   it("keeps the incident freeze even after a successful verification retry", async () => {
     mount();
