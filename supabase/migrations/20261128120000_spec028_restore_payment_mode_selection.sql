@@ -136,7 +136,13 @@ BEGIN
  configured:=jsonb_build_object('hitpay',hp,'whatsapp',wa,'duitnow',dn);
  RETURN jsonb_build_object('control_plane_version','vault-control-v1','accepting_new_payments',false,'authority_version','payment-authority-v2','revision',rev,'mode',s.mode,'enabled',enabled,'configured',configured,'ready',jsonb_build_object('hitpay',s.hitpay_enabled AND hp,'whatsapp',s.whatsapp_enabled AND wa,'duitnow',s.duitnow_enabled AND dn),'domain_rules',rules,'hitpay_evidence',evidence);
 END $$;
--- CREATE OR REPLACE preserves existing owners and grants; verify no privilege widening.
+-- Reassert the reviewed ACL without broadening it.
+REVOKE ALL ON FUNCTION public.hitpay_admin_set_mode(text,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.hitpay_confirm_config_v1(uuid,text,text,jsonb,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.hitpay_confirm_config_v1(uuid,text,text,jsonb,text) TO service_role;
+REVOKE ALL ON FUNCTION public.admin_payment_configuration_authority_v2() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_payment_configuration_authority_v2() TO service_role;
+-- CREATE OR REPLACE preserves existing owners; verify no privilege widening.
 DO $acl$
 BEGIN
  IF has_function_privilege('service_role','public.hitpay_admin_set_mode(text,uuid,text)','EXECUTE')

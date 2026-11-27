@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { PostgrestClient } from "@supabase/postgrest-js";
+import { createClient } from "@supabase/supabase-js";
 import { readWelcomeEligibility } from "@/lib/store/welcome-eligibility.server";
 import { readFreeRewardQuote } from "@/lib/store/free-reward-quote.server";
 
@@ -100,7 +100,7 @@ describe("R100 body-bearing PostgREST schema discovery", () => {
       }
       throw new Error("Unexpected request " + path);
     });
-    return { fetch, db: new PostgrestClient("https://fixture.example/rest/v1", { fetch }) };
+    return { fetch, db: createClient("https://fixture.example", "fixture-key", { global: { fetch }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) };
   }
   it("recovers the original welcome calculation on a real client missing-view 404", async () => {
     const { db, fetch } = deployedSchema();
