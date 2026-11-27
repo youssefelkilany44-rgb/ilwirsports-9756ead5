@@ -6,6 +6,7 @@ import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 
 const h = vi.hoisted(() => ({
   load: vi.fn(),
+  adopt: vi.fn(),
   save: vi.fn(),
   legacySave: vi.fn(),
   actor: "a",
@@ -24,6 +25,8 @@ vi.mock("@/lib/auth-boot", () => ({
 }));
 vi.mock("@/lib/store/initial-sandbox-setup.functions", () => ({
   getInitialSandboxSetupStatus: h.load,
+  getInitialSandboxSetupAccess: h.load,
+  copyExistingSandboxCredentials: h.adopt,
   saveInitialSandboxCredentials: h.save,
 }));
 vi.mock("@/lib/hitpay-settings.functions", () => ({ saveHitpayCredentials: h.legacySave }));
@@ -61,9 +64,13 @@ function mount() {
 beforeEach(() => {
   h.actor = "a";
   h.revision = 1;
-  h.load.mockReset().mockResolvedValue(false);
+  h.load.mockReset().mockResolvedValue("not_eligible");
+  h.adopt.mockReset().mockImplementation(async () => {
+    h.load.mockResolvedValue("not_eligible");
+    return true;
+  });
   h.save.mockReset().mockImplementation(async () => {
-    h.load.mockResolvedValue(false);
+    h.load.mockResolvedValue("not_eligible");
     return true;
   });
   h.legacySave.mockReset();
@@ -76,7 +83,7 @@ describe("actual initial Sandbox recovery cards", () => {
   it("shows original fields but refuses all saves without exact setup access", async () => {
     mount();
     await screen.findByText(
-      /Initial Sandbox setup is unavailable or credentials are already recorded/,
+      /Initial Sandbox setup is unavailable for the current database configuration/,
     );
     expect(
       (screen.getByRole("button", { name: "Save Sandbox Credentials" }) as HTMLButtonElement)
@@ -95,8 +102,44 @@ describe("actual initial Sandbox recovery cards", () => {
     ).toBe(true);
     expect(h.save).not.toHaveBeenCalled();
   });
+  it("exposes a deliberate copy action for an existing environment pair, not manual replacement", async () => {
+    h.load.mockResolvedValue("existing_environment_pair");
+    mount();
+    await screen.findByText(/Existing Sandbox environment credentials detected/);
+    expect(screen.getByRole("button", { name: "Save Sandbox Credentials" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Copy existing Sandbox credentials" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Sandbox copy confirmation"), {
+      target: { value: "COPY EXISTING SANDBOX CREDENTIALS" },
+    });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(h.adopt).toHaveBeenCalledExactlyOnceWith({
+        data: { confirm_phrase: "COPY EXISTING SANDBOX CREDENTIALS" },
+      }),
+    );
+    await screen.findByText(
+      /Initial Sandbox setup is unavailable for the current database configuration/,
+    );
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.legacySave).not.toHaveBeenCalled();
+  });
+  it("distinguishes a conflict and a database error and retries without a page refresh", async () => {
+    h.load.mockResolvedValue("environment_conflict");
+    mount();
+    await screen.findByText(/Sandbox environment credentials are incomplete or ambiguous/);
+    expect(screen.queryByRole("button", { name: "Copy existing Sandbox credentials" })).toBeNull();
+    h.load.mockResolvedValue("database_unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry Sandbox setup" }));
+    await screen.findByText(/Sandbox setup database verification failed/);
+    h.load.mockResolvedValue("manual_ready");
+    fireEvent.click(screen.getByRole("button", { name: "Retry Sandbox setup" }));
+    await screen.findByText(/Enter both missing Sandbox credentials/);
+    expect(screen.getByRole("button", { name: "Save Sandbox Credentials" })).toBeEnabled();
+  });
   it("only saves the initial Sandbox pair and refreshes access; no live or legacy write", async () => {
-    h.load.mockResolvedValue(true);
+    h.load.mockResolvedValue("manual_ready");
     mount();
     await screen.findByText(/Enter both missing Sandbox credentials/);
     const button = screen.getByRole("button", { name: "Save Sandbox Credentials" });

@@ -877,6 +877,7 @@ function ProductsPage() {
                           </button>
                         )}
                       </div>
+                      {canEdit && <ProductRailControls productId={p.id} />}
                       {canEdit && (
                         <div role="group" aria-label="Secondary product actions" className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                           <button
@@ -968,7 +969,7 @@ function ProductsPage() {
                   </div>
                   {expanded === p.id && (
                     <div id={`product-details-${p.id}`}>
-                      {canEdit && <ProductRailControls productId={p.id}/>}{canEdit && <ProductMediaSlots productId={p.id} />}<ProductDetails product={p} />
+                      {canEdit && <ProductMediaSlots productId={p.id} />}<ProductDetails product={p} />
                     </div>
                   )}
                 </div>
