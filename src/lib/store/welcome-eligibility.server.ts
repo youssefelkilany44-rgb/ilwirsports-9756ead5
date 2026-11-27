@@ -3,7 +3,7 @@
  * SQL finalizers repeat the same history predicate under the existing ledger lock.
  */
 type WelcomeCountQuery = {
-  eq(column: "user_id", value: string): PromiseLike<{ count: number | null; error: unknown }>;
+  eq(column: "user_id", value: string): { limit(n: number): PromiseLike<{ count: number | null; error: unknown }> };
 };
 type WelcomeClaimQuery = {
   eq(
@@ -13,7 +13,7 @@ type WelcomeClaimQuery = {
 };
 type WelcomeEligibilityClient = {
   from(table: string): {
-    select(columns: "id", options: { count: "exact"; head: true }): WelcomeCountQuery;
+    select(columns: "id", options: { count: "exact"; head: false }): WelcomeCountQuery;
     select(columns: "order_id"): WelcomeClaimQuery;
   };
 };
@@ -29,10 +29,14 @@ export async function readWelcomeEligibility(
   client: WelcomeEligibilityClient,
   userId: string,
 ): Promise<boolean> {
+  // Use a bounded GET, not HEAD: PostgREST JS maps an empty 404 HEAD to
+  // 204 with null error/count, hiding PGRST205. A body-bearing request
+  // preserves the exact missing-schema code without fetching order history.
   const { count, error } = await client
     .from("commerce_welcome_blocking_orders_v1")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
+    .select("id", { count: "exact", head: false })
+    .eq("user_id", userId)
+    .limit(1);
   let qualifyingOrders = count;
   if (error) {
     if (!isMissingWelcomeView(error)) throw new Error("QUOTE_READ_FAILED:welcome_eligibility");
@@ -40,9 +44,10 @@ export async function readWelcomeEligibility(
     // prevents a new-account benefit, even a free claim (conservative).
     // When the reviewed 038 view is installed, it takes precedence again.
     const legacy = client.from("orders") as any;
-    const recovered = await legacy.select("id", { count: "exact", head: true })
+    const recovered = await legacy.select("id", { count: "exact", head: false })
       .eq("user_id", userId)
-      .in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"]);
+      .in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"])
+      .limit(1);
     if (recovered.error) throw new Error("QUOTE_READ_FAILED:welcome_eligibility");
     qualifyingOrders = recovered.count;
   }
