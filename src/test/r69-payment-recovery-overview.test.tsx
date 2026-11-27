@@ -11,7 +11,13 @@ const settings = {
   mode: "sandbox",
   slots: { sandbox_api_key: { set: true, last4: "TEST" } },
   rails: { hitpay: { enabled: true }, whatsapp: { enabled: false } },
-  domain_rules: { memberships: { hitpay: true, whatsapp: false, duitnow: false } },
+  domain_rules: {
+    memberships: { hitpay: true, whatsapp: false, duitnow: false },
+    store: { hitpay: true, whatsapp: true, duitnow: true },
+    boosts: { hitpay: true, whatsapp: false, duitnow: false },
+    flex_league: { hitpay: true, whatsapp: true, duitnow: true },
+    team_league: { hitpay: true, whatsapp: true, duitnow: true },
+  },
 } as unknown as HitpayAdminSettingsView;
 let qc: QueryClient;
 function mount() {
@@ -44,6 +50,8 @@ describe("incident payment overview", () => {
     for (const button of screen.getAllByRole("button"))
       expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText("HitPay-only policy", { exact: true })).toHaveLength(2);
+    for (const domain of ["Store", "Memberships", "Boost XP", "Flex League", "Team League"])
+      expect(screen.getByText(domain, { exact: true })).toBeTruthy();
   });
   it("drops previously loaded counts on a failed background refresh", async () => {
     h.kpis.mockResolvedValue({

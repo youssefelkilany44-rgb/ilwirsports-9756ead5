@@ -100,9 +100,7 @@ export function PaymentRecoveryOverview({ settings }: { settings: HitpayAdminSet
         </div>
         <h4 className="mt-4 font-semibold">Payment methods by domain</h4>
         <div className="mt-2 space-y-2">
-          {PAYMENT_DOMAINS.filter(
-            (domain) => domain !== "flex_league" && domain !== "team_league",
-          ).map((domain) => (
+          {PAYMENT_DOMAINS.map((domain) => (
             <div key={domain} className="rounded-lg border border-border p-3">
               <p className="font-medium">{domains[domain]}</p>
               {(HITPAY_ONLY_DOMAINS as readonly string[]).includes(domain) && (
