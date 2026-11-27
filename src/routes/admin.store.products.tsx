@@ -120,6 +120,7 @@ function ProductsPage() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-products"],
     queryFn: () => list(),
+    throwOnError: false,
   });
   const {
     data: draftIds,
@@ -129,9 +130,10 @@ function ProductsPage() {
   } = useQuery({
     queryKey: ["admin-product-draft-ids"],
     queryFn: () => listDrafts(),
+    throwOnError: false,
   });
-  const permsQ = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms() });
-  const canEdit = permsQ.data?.perms.edit === true;
+  const permsQ = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms(), throwOnError: false });
+  const canEdit = !permsQ.isError && permsQ.data?.perms.edit === true;
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [mediaFor, setMediaFor] = useState<{
@@ -451,6 +453,17 @@ function ProductsPage() {
         )}
       </div>
 
+      {permsQ.isError && (
+        <StoreAdminSurfaceState surfaceId="admin-product-permissions" surfaceName="Product permissions"
+          isLoading={false} error={permsQ.error} onRetry={() => void permsQ.refetch()} />
+      )}
+      {paymentMethods.isError && (
+        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <p>Payment configuration cannot be verified. Catalog management is separate; payment changes require a verified backend.</p>
+          <button type="button" className="min-h-11 rounded-lg border border-border px-3 font-semibold"
+            onClick={() => void paymentMethods.refetch()}>Retry payment status</button>
+        </div>
+      )}
       {canEdit && (
         <details className="mt-4 rounded-xl border border-border bg-card p-3">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">

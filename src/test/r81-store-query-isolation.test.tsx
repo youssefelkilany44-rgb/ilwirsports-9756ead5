@@ -1,0 +1,198 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProductRailView } from "@/lib/store/product-rail-policy";
+import type { PublicPaymentMethods } from "@/lib/hitpay-settings.types";
+
+const h = vi.hoisted(() => ({
+  payments: vi.fn(),
+  wishlist: vi.fn(),
+  product: vi.fn(),
+  command: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: unknown) => ({ options }),
+}));
+vi.mock("@/integrations/supabase/safe-channel", () => ({ createSafeChannel: () => () => {} }));
+vi.mock("@/lib/payment-methods.functions", () => ({ getPublicPaymentMethods: h.payments }));
+vi.mock("@/lib/wishlist-admin.functions", () => ({ getWishlistAlertStats: h.wishlist }));
+vi.mock("@/lib/store/product-rail-management.functions", () => ({
+  getProductRailManagement: h.product,
+  confirmProductRailManagement: h.command,
+}));
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
+import { Route } from "@/routes/admin.store.wishlist";
+import { ProductRailControls } from "@/routes/admin.store.products/-product-rail-controls";
+
+class Boundary extends React.Component<React.PropsWithChildren, { crashed: boolean }> {
+  state = { crashed: false };
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+  render() {
+    return this.state.crashed ? <div>Whole admin page crashed</div> : this.props.children;
+  }
+}
+const clients: QueryClient[] = [];
+function show(content: React.ReactNode) {
+  // The deployed query-client defaults to throwing non-auth query failures.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, throwOnError: true }, mutations: { retry: false } },
+  });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>
+      <Boundary>{content}</Boundary>
+    </QueryClientProvider>,
+  );
+}
+const flags = { hitpay: true, whatsapp: false, duitnow: false };
+const payment: PublicPaymentMethods = {
+  hitpayEnabled: true,
+  whatsappEnabled: false,
+  duitnowEnabled: false,
+  hitpayReady: true,
+  whatsappReady: false,
+  duitnowReady: false,
+  hitpay_ready: true,
+  whatsapp_ready: false,
+  duitnow_ready: false,
+  allowed_for_domain: ["hitpay"],
+  whatsappNumber: null,
+  duitnowQrImageUrl: null,
+  duitnowAccountName: null,
+  duitnowAccountNumber: null,
+  domainRules: {
+    store: flags,
+    memberships: flags,
+    boosts: flags,
+    flex_league: flags,
+    team_league: flags,
+  },
+  updatedAt: null,
+};
+const id = "11111111-1111-4111-8111-111111111111";
+const view: ProductRailView = {
+  product_id: id,
+  revision: "a".repeat(32),
+  configuration_revision: "b".repeat(32),
+  paid: true,
+  active: true,
+  boost: false,
+  saved: flags,
+  rails: [
+    {
+      rail: "hitpay",
+      saved: true,
+      global_enabled: true,
+      provider_configured: true,
+      domain_allowed: true,
+      effective: true,
+      reason: "available",
+    },
+    {
+      rail: "whatsapp",
+      saved: false,
+      global_enabled: false,
+      provider_configured: false,
+      domain_allowed: true,
+      effective: false,
+      reason: "global_disabled",
+    },
+    {
+      rail: "duitnow",
+      saved: false,
+      global_enabled: false,
+      provider_configured: false,
+      domain_allowed: true,
+      effective: false,
+      reason: "global_disabled",
+    },
+  ],
+};
+function CatalogueWithPaymentStatus() {
+  const state = useRealtimePaymentMethods("store");
+  return (
+    <>
+      <h1>Products</h1>
+      <button disabled={!state.hitpayReady}>Pay</button>
+      {state.isError && <button onClick={() => void state.refetch()}>Retry payment status</button>}
+    </>
+  );
+}
+beforeEach(() => {
+  onlineManager.setOnline(true);
+  h.payments
+    .mockReset()
+    .mockRejectedValue(new Error("[payment_unavailable] Verified payment authority unavailable."));
+  h.wishlist.mockReset().mockRejectedValue(new Error("wishlist_alert_health_unavailable"));
+  h.product.mockReset().mockRejectedValue(new Error("Configuration unavailable"));
+  h.command.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((c) => c.clear());
+});
+describe("Production query boundary regression", () => {
+  it("keeps the catalog mounted and payment actions unavailable during authority failure; retry restores verified status", async () => {
+    show(<CatalogueWithPaymentStatus />);
+    expect(await screen.findByRole("button", { name: "Retry payment status" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Products" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
+    h.payments.mockResolvedValue(payment);
+    fireEvent.click(screen.getByRole("button", { name: "Retry payment status" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled());
+    expect(screen.queryByText("Whole admin page crashed")).toBeNull();
+  });
+  it("shows an actionable wishlist outage, not a route crash or fabricated empty totals; retry reads real stats", async () => {
+    const Page = Route.options.component as React.ComponentType;
+    show(<Page />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/wishlist/i);
+    expect(screen.queryByText("Total saves")).toBeNull();
+    expect(screen.queryByText("Whole admin page crashed")).toBeNull();
+    h.wishlist.mockResolvedValue({
+      enabled: false,
+      totalSaves: 7,
+      guestEmails: 0,
+      confirmedItemPreferences: 2,
+      alertsByType: { back_in_stock: 0, price_drop: 0, low_stock: 0 },
+      legacySentUnverified: 0,
+      alertsFailed: 0,
+      alertsAmbiguous: 0,
+      stuckEvents: 0,
+      queueCounts: {},
+      topProducts: [],
+      recentEvents: [],
+      recentLogs: [],
+      basis: "provider_acceptance_not_inbox_delivery",
+      inbox_delivered: null,
+      activation: "disabled",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText("Total saves")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+  });
+  it("keeps per-product rail controls local and discards stale controls when a refresh fails", async () => {
+    show(
+      <>
+        <h1>Product catalog</h1>
+        <ProductRailControls productId={id} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Configuration unavailable");
+    expect(screen.getByRole("heading", { name: "Product catalog" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
+    h.product.mockResolvedValue(view);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("checkbox", { name: "HitPay preference" })).toBeChecked();
+    h.product.mockRejectedValue(new Error("authority unavailable"));
+    await clients[0].invalidateQueries({ queryKey: ["product-rail-management", id] });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Configuration unavailable");
+    expect(screen.queryByRole("button", { name: "Confirm change" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
+    expect(h.command).not.toHaveBeenCalled();
+  });
+});

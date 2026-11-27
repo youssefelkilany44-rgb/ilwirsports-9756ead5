@@ -412,6 +412,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     queryFn: () => resolveRails({ data: { domain: "store", items: [{ product_id: product!.id, quantity: 1 }] } }),
     enabled: Boolean(product?.id),
     retry: false,
+    throwOnError: false,
+    meta: { errorToastHandledLocally: true },
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     refetchInterval: rails.isLive ? false : 15_000,
