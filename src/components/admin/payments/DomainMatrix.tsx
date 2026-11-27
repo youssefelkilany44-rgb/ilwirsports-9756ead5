@@ -50,32 +50,39 @@ function Availability({
   enabled,
   ready,
   master,
+  unverified = false,
 }: {
   enabled: boolean;
   ready: boolean;
   master: boolean;
+  unverified?: boolean;
 }) {
-  const text = !enabled
-    ? "Off"
-    : !master
-      ? "Master switch off"
-      : ready
-        ? "Configured and enabled"
-        : "Enabled · Not ready";
+  const text = unverified
+    ? enabled
+      ? "Reported enabled; readiness unverified"
+      : "Reported disabled"
+    : !enabled
+      ? "Off"
+      : !master
+        ? "Master switch off"
+        : ready
+          ? "Configured and enabled"
+          : "Enabled · Not ready";
   return <span className="text-[11px] text-muted-foreground">{text}</span>;
 }
 
 type Props = {
-  view: PaymentConfigView;
+  view: Pick<PaymentConfigView, "enabled" | "ready" | "domain_rules" | "effective_domain_rails">;
   disabled: boolean;
   onPreview: (change: PaymentChange) => void;
+  unverified?: boolean;
 };
 
 /** Spec 028 T021: stored flags and effective rails come from the revision-bound authority.
  * A switch only requests a preview; it cannot mutate the legacy settings or optimistically
  * mark a rail ready. Confirm and read-back remain owned by PaymentConfigurationPanel.
  */
-export function DomainMatrix({ view, disabled, onPreview }: Props) {
+export function DomainMatrix({ view, disabled, onPreview, unverified = false }: Props) {
   return (
     <section
       aria-label="Domain Flexibility Matrix"
@@ -113,6 +120,7 @@ export function DomainMatrix({ view, disabled, onPreview }: Props) {
                         enabled={enabled}
                         master={view.enabled[rail]}
                         ready={available}
+                        unverified={unverified}
                       />
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -121,10 +129,10 @@ export function DomainMatrix({ view, disabled, onPreview }: Props) {
                       )}
                       <Switch
                         checked={enabled}
-                        disabled={disabled || locked}
+                        disabled={disabled || locked || unverified}
                         aria-label={meta.label + " " + RAIL_LABELS[rail]}
                         onCheckedChange={(next) => {
-                          if (!disabled && !locked)
+                          if (!disabled && !locked && !unverified)
                             onPreview({ kind: "domain", domain, rail, enabled: next });
                         }}
                       />
@@ -140,7 +148,7 @@ export function DomainMatrix({ view, disabled, onPreview }: Props) {
   );
 }
 
-export function GlobalRailMasterSwitches({ view, disabled, onPreview }: Props) {
+export function GlobalRailMasterSwitches({ view, disabled, onPreview, unverified = false }: Props) {
   return (
     <section
       aria-label="Global Rail Master Switches"
@@ -161,14 +169,19 @@ export function GlobalRailMasterSwitches({ view, disabled, onPreview }: Props) {
           >
             <div>
               <div className="text-sm font-semibold">{RAIL_LABELS[rail]}</div>
-              <Availability enabled={view.enabled[rail]} master={true} ready={view.ready[rail]} />
+              <Availability
+                enabled={view.enabled[rail]}
+                master={true}
+                ready={view.ready[rail]}
+                unverified={unverified}
+              />
             </div>
             <Switch
               checked={view.enabled[rail]}
-              disabled={disabled}
+              disabled={disabled || unverified}
               aria-label={"Global " + RAIL_LABELS[rail]}
               onCheckedChange={(next) => {
-                if (!disabled) onPreview({ kind: "rail", rail, enabled: next });
+                if (!disabled && !unverified) onPreview({ kind: "rail", rail, enabled: next });
               }}
             />
           </div>

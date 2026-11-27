@@ -2,28 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { adminMembershipKpis } from "@/lib/membership-admin.functions";
+import { DomainMatrix, GlobalRailMasterSwitches } from "./DomainMatrix";
 import {
   PAYMENT_DOMAINS,
   PAYMENT_RAILS,
-  HITPAY_ONLY_DOMAINS,
   type HitpayAdminSettingsView,
 } from "@/lib/hitpay-settings.types";
 
-const labels = { hitpay: "HitPay", whatsapp: "WhatsApp", duitnow: "DuitNow" };
-const domains = {
-  store: "Store",
-  memberships: "Memberships",
-  boosts: "Boost XP",
-  flex_league: "Flex League",
-  team_league: "Team League",
-};
-function flag(value: unknown) {
-  return value === true
-    ? "Configured enabled"
-    : value === false
-      ? "Configured disabled"
-      : "Unknown";
-}
 function count(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -57,8 +42,24 @@ export function PaymentRecoveryOverview({
       : undefined;
   const mode = settings.active_mode ?? settings.mode;
   const rules = settings.domain_rules ?? settings.domainRules;
+  const off = { hitpay: false, whatsapp: false, duitnow: false };
+  const reported = {
+    enabled: Object.fromEntries(
+      PAYMENT_RAILS.map((rail) => [rail, settings.rails?.[rail]?.enabled === true]),
+    ) as typeof off,
+    ready: off,
+    domain_rules: Object.fromEntries(
+      PAYMENT_DOMAINS.map((domain) => [
+        domain,
+        Object.fromEntries(
+          PAYMENT_RAILS.map((rail) => [rail, rules?.[domain]?.[rail] === true]),
+        ) as typeof off,
+      ]),
+    ),
+    effective_domain_rails: Object.fromEntries(PAYMENT_DOMAINS.map((domain) => [domain, off])),
+  };
   return (
-    <div className="space-y-5" aria-label="Read-only payment overview">
+    <div className="space-y-5" aria-label="Stored payment configuration (authority unverified)">
       <div>
         <h4 className="font-semibold">HitPay environment</h4>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -91,38 +92,8 @@ export function PaymentRecoveryOverview({
           displayed.
         </p>
       </div>
-      <div>
-        <h4 className="font-semibold">Payment methods</h4>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          {PAYMENT_RAILS.map((rail) => (
-            <div key={rail} className="rounded-lg border border-border p-3">
-              <p className="font-medium">{labels[rail]}</p>
-              <p className="text-xs">{flag(settings.rails?.[rail]?.enabled)}</p>
-              <Button type="button" variant="outline" size="sm" disabled className="mt-2">
-                Change setting
-              </Button>
-            </div>
-          ))}
-        </div>
-        <h4 className="mt-4 font-semibold">Payment methods by domain</h4>
-        <div className="mt-2 space-y-2">
-          {PAYMENT_DOMAINS.map((domain) => (
-            <div key={domain} className="rounded-lg border border-border p-3">
-              <p className="font-medium">{domains[domain]}</p>
-              {(HITPAY_ONLY_DOMAINS as readonly string[]).includes(domain) && (
-                <p className="text-xs text-muted-foreground">HitPay-only policy</p>
-              )}
-              <div className="mt-1 grid gap-1 text-xs sm:grid-cols-3">
-                {PAYMENT_RAILS.map((rail) => (
-                  <span key={rail}>
-                    {labels[rail]}: {flag(rules?.[domain]?.[rail])}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <GlobalRailMasterSwitches view={reported} disabled unverified onPreview={() => {}} />
+      <DomainMatrix view={reported} disabled unverified onPreview={() => {}} />
       <div>
         <h4 className="font-semibold">Membership activity</h4>
         <p className="text-xs text-muted-foreground">

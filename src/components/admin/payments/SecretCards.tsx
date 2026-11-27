@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { KeyRound, ShieldAlert, ShieldCheck, Eye, EyeOff, Copy, Check, Lock } from "lucide-react";
@@ -8,6 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { saveHitpayCredentials } from "@/lib/hitpay-settings.functions";
+import {
+  getInitialSandboxSetupStatus,
+  saveInitialSandboxCredentials,
+} from "@/lib/store/initial-sandbox-setup.functions";
+import { authBoot } from "@/lib/auth-boot";
 import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { AsyncButton } from "@/components/ui/async-button";
@@ -15,11 +20,37 @@ import { AsyncButton } from "@/components/ui/async-button";
 interface SecretCardsProps {
   settings: HitpayAdminSettingsView;
   scope: string;
+  recovery?: boolean;
 }
 
-export function SecretCards({ settings, scope }: SecretCardsProps) {
+export function SecretCards({ settings, scope, recovery = false }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
+  const loadSetup = useServerFn(getInitialSandboxSetupStatus);
+  const saveSetup = useServerFn(saveInitialSandboxCredentials);
+  const actorIsCurrent = () => {
+    const a = authBoot.getState();
+    return (
+      a.authConfirmed &&
+      !!a.user &&
+      a.session?.user.id === a.user.id &&
+      a.user.id + ":" + a.actorRevision === scope
+    );
+  };
+  const setup = useQuery({
+    queryKey: ["initial-sandbox-setup-v1", scope],
+    queryFn: () => loadSetup(),
+    enabled: recovery,
+    retry: false,
+    throwOnError: false,
+    placeholderData: undefined,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const canSaveSandbox =
+    !recovery ||
+    (setup.isSuccess && setup.data === true && !setup.isFetching && !setup.isPlaceholderData);
+  const canSaveLive = !recovery;
 
   // Form states - NEVER populated with saved secrets, cleared immediately on save
   const [sandboxApiKey, setSandboxApiKey] = useState("");
@@ -45,10 +76,29 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
       salt?: string;
       standby_salt?: string;
     }) => {
+      if (!actorIsCurrent()) throw Error("Payment administrator changed. Reopen settings.");
+      if (recovery) {
+        if (payload.mode !== "sandbox" || !canSaveSandbox || !payload.api_key || !payload.salt)
+          throw Error("Initial Sandbox setup requires both credentials and verified setup access.");
+        return saveSetup({
+          data: {
+            api_key: payload.api_key,
+            salt: payload.salt,
+            standby_salt: payload.standby_salt,
+          },
+        });
+      }
       return saveSecrets({ data: payload });
     },
+    retry: false,
+    gcTime: 0,
     onSuccess: (_, vars) => {
-      toast.success("Saved to encrypted vault");
+      if (!actorIsCurrent()) return;
+      toast.success(
+        recovery
+          ? "Initial Sandbox credentials saved to Vault; payments remain paused"
+          : "Saved to encrypted vault",
+      );
       if (vars.mode === "sandbox") {
         setSandboxApiKey("");
         setSandboxSalt("");
@@ -67,6 +117,7 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
       void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
       void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
       void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["initial-sandbox-setup-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to save credentials");
@@ -85,6 +136,7 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
   };
 
   const handleSaveSandbox = async () => {
+    if (!canSaveSandbox || !actorIsCurrent()) throw Error("Sandbox setup is unavailable.");
     const payload: { mode: "sandbox"; api_key?: string; salt?: string; standby_salt?: string } = {
       mode: "sandbox",
     };
@@ -92,14 +144,21 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
     if (sandboxSalt.trim()) payload.salt = sandboxSalt.trim();
     if (sandboxStandbySalt.trim()) payload.standby_salt = sandboxStandbySalt.trim();
 
+    if (recovery && (!payload.api_key || !payload.salt))
+      throw Error("Enter both the Sandbox API key and signing salt.");
     if (!payload.api_key && !payload.salt && !payload.standby_salt) {
       toast.error("Enter at least one field to save");
       throw new Error("Enter at least one field to save");
     }
-    await saveMutation.mutateAsync(payload);
+    try {
+      await saveMutation.mutateAsync(payload);
+    } finally {
+      saveMutation.reset();
+    }
   };
 
   const handleSaveLive = async () => {
+    if (!canSaveLive || !actorIsCurrent()) throw Error("Live credential changes are paused.");
     const payload: { mode: "live"; api_key?: string; salt?: string; standby_salt?: string } = {
       mode: "live",
     };
@@ -111,7 +170,11 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
       toast.error("Enter at least one field to save");
       throw new Error("Enter at least one field to save");
     }
-    await saveMutation.mutateAsync(payload);
+    try {
+      await saveMutation.mutateAsync(payload);
+    } finally {
+      saveMutation.reset();
+    }
   };
 
   const currentMode = settings.active_mode ?? settings.mode;
@@ -150,7 +213,9 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Use Verified payment configuration above for a revision-bound mode change.
+          {recovery
+            ? "Mode changes remain paused. Initial Sandbox setup does not activate payments."
+            : "Use Verified payment configuration above for a revision-bound mode change."}
         </p>
       </div>
 
@@ -191,10 +256,25 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
         </div>
       </div>
 
+      {recovery && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/30 p-3 text-xs text-muted-foreground"
+        >
+          {setup.isFetching
+            ? "Checking initial Sandbox setup access…"
+            : canSaveSandbox
+              ? "Enter both missing Sandbox credentials. They will be saved once, atomically, without changing the gateway mode or enabling payments."
+              : "Initial Sandbox setup is unavailable or credentials are already recorded. Live credentials and other changes remain protected."}
+        </div>
+      )}
       {/* Dual Cards Grid: Sandbox & Live */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Sandbox Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-amber-500/20 bg-card p-5 shadow-sm">
+        <fieldset
+          disabled={!canSaveSandbox || saveMutation.isPending}
+          className="min-w-0 flex flex-col justify-between rounded-2xl border border-amber-500/20 bg-card p-5 shadow-sm"
+        >
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div className="flex items-center gap-2">
@@ -208,12 +288,16 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  settings.sandboxReady
+                  !recovery && settings.sandboxReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-amber-500/30 bg-amber-500/10 text-amber-300"
                 }`}
               >
-                {settings.sandboxReady ? "Ready ✓" : "Needs Keys"}
+                {recovery
+                  ? "Provider unverified"
+                  : settings.sandboxReady
+                    ? "Ready ✓"
+                    : "Needs Keys"}
               </span>
             </div>
 
@@ -321,6 +405,7 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
             <AsyncButton
               variant="outline"
               size="sm"
+              disabled={!canSaveSandbox}
               onClick={handleSaveSandbox}
               loading={saveMutation.isPending && saveMutation.variables?.mode === "sandbox"}
               className="min-h-11 w-full border-amber-500/30 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
@@ -329,10 +414,13 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
               Save Sandbox Credentials
             </AsyncButton>
           </div>
-        </div>
+        </fieldset>
 
         {/* Live Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-card p-5 shadow-sm">
+        <fieldset
+          disabled={!canSaveLive || saveMutation.isPending}
+          className="min-w-0 flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-card p-5 shadow-sm"
+        >
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div className="flex items-center gap-2">
@@ -350,12 +438,16 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  settings.liveReady
+                  !recovery && settings.liveReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
                 }`}
               >
-                {settings.liveReady ? "Live Ready ✓" : "Incomplete"}
+                {recovery
+                  ? "Provider unverified"
+                  : settings.liveReady
+                    ? "Live Ready ✓"
+                    : "Incomplete"}
               </span>
             </div>
 
@@ -459,6 +551,7 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
             <AsyncButton
               variant="default"
               size="sm"
+              disabled={!canSaveLive}
               onClick={handleSaveLive}
               loading={saveMutation.isPending && saveMutation.variables?.mode === "live"}
               className="min-h-11 w-full bg-emerald-600/90 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600"
@@ -467,7 +560,7 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
               Save Live Production Credentials
             </AsyncButton>
           </div>
-        </div>
+        </fieldset>
       </div>
     </div>
   );

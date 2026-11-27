@@ -1,0 +1,132 @@
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
+
+const h = vi.hoisted(() => ({
+  load: vi.fn(),
+  save: vi.fn(),
+  legacySave: vi.fn(),
+  actor: "a",
+  revision: 1,
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/auth-boot", () => ({
+  authBoot: {
+    getState: () => ({
+      authConfirmed: true,
+      user: { id: h.actor },
+      session: { user: { id: h.actor } },
+      actorRevision: h.revision,
+    }),
+  },
+}));
+vi.mock("@/lib/store/initial-sandbox-setup.functions", () => ({
+  getInitialSandboxSetupStatus: h.load,
+  saveInitialSandboxCredentials: h.save,
+}));
+vi.mock("@/lib/hitpay-settings.functions", () => ({ saveHitpayCredentials: h.legacySave }));
+vi.mock("@/components/admin/HitpaySettingsPanel", () => ({
+  HITPAY_SETTINGS_QUERY_KEY: ["hitpay-settings"],
+}));
+vi.mock("@/lib/clipboard", () => ({ copyTextWithFallback: vi.fn() }));
+import { SecretCards } from "@/components/admin/payments/SecretCards";
+
+const view = {
+  active_mode: "sandbox",
+  mode: "sandbox",
+  liveReady: true,
+  sandboxReady: false,
+  secrets: {
+    sandbox: { key_last4: null, salt_last4: null },
+    live: { key_last4: "1234", salt_last4: "5678" },
+  },
+  webhook_urls: {
+    sandbox: "https://example.invalid/webhook",
+    live: "https://example.invalid/webhook",
+  },
+} as HitpayAdminSettingsView;
+let qc: QueryClient;
+function mount() {
+  qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <SecretCards settings={view} scope="a:1" recovery />
+    </QueryClientProvider>,
+  );
+}
+beforeEach(() => {
+  h.actor = "a";
+  h.revision = 1;
+  h.load.mockReset().mockResolvedValue(false);
+  h.save.mockReset().mockImplementation(async () => {
+    h.load.mockResolvedValue(false);
+    return true;
+  });
+  h.legacySave.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  qc?.clear();
+});
+describe("actual initial Sandbox recovery cards", () => {
+  it("shows original fields but refuses all saves without exact setup access", async () => {
+    mount();
+    await screen.findByText(
+      /Initial Sandbox setup is unavailable or credentials are already recorded/,
+    );
+    expect(
+      (screen.getByRole("button", { name: "Save Sandbox Credentials" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Save Live Production Credentials",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.getAllByText("Provider unverified")).toHaveLength(2);
+    expect(
+      (screen.getByLabelText("Update API Key") as HTMLInputElement).closest("fieldset")?.disabled,
+    ).toBe(true);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it("only saves the initial Sandbox pair and refreshes access; no live or legacy write", async () => {
+    h.load.mockResolvedValue(true);
+    mount();
+    await screen.findByText(/Enter both missing Sandbox credentials/);
+    const button = screen.getByRole("button", { name: "Save Sandbox Credentials" });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Update API Key"), {
+      target: { value: "fixture-sandbox-key" },
+    });
+    fireEvent.change(screen.getByLabelText("Update Webhook Salt"), {
+      target: { value: "fixture-sandbox-salt" },
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(h.save).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          api_key: "fixture-sandbox-key",
+          salt: "fixture-sandbox-salt",
+          standby_salt: undefined,
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText("Update API Key") as HTMLInputElement).value).toBe(""),
+    );
+    expect(h.legacySave).not.toHaveBeenCalled();
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Save Live Production Credentials",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+});

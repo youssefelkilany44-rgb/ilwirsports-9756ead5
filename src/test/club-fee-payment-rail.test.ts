@@ -38,6 +38,19 @@ describe("club-fee HitPay rail uses provider authority, not client claims", () =
     expect(src).toMatch(/reference_number/);
   });
 
+  it("checks the verified global HitPay rail before creating any club payment", () => {
+    const src = read(SRC);
+    const rail = src.indexOf("const rail = await resolvePaymentRailSettings()");
+    const runtime = src.indexOf("const { mode, apiKey } = await resolveHitpayRuntime()", rail);
+    const row = src.indexOf('.from("club_memberships")', runtime);
+    const provider = src.indexOf("fetch(hitpayPaymentRequestsUrl", runtime);
+    expect(rail).toBeGreaterThan(0);
+    expect(runtime).toBeGreaterThan(rail);
+    expect(row).toBeGreaterThan(runtime);
+    expect(provider).toBeGreaterThan(runtime);
+    expect(src.slice(rail, runtime)).toContain("!rail.hitpayEnabled || !rail.hitpayReady");
+  });
+
   it("activation requires provider GET + amount match (verify fn)", () => {
     const src = read(SRC);
     expect(src).toContain("verifyClubMembershipPayment");
