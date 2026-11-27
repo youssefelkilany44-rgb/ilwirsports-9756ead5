@@ -185,10 +185,10 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
       <PaymentConfigurationPanel view={verified} scope={scope} />
 
       {/* 4. Dual Secret Vault Cards (T022) */}
-      <SecretCards settings={data} />
+      <SecretCards settings={data} scope={scope} />
 
       {/* 5. WhatsApp & Store DuitNow QR Studio (T023, T106) */}
-      <ManualRailsCard settings={data} />
+      <ManualRailsCard settings={data} scope={scope} />
 
       {/* 6. Live Transaction Stream (T024) */}
       <TransactionStream activeMode={activeMode} />

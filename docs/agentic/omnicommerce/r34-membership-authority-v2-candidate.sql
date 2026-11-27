@@ -767,6 +767,17 @@ END $acl$;
 REVOKE INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER ON public.memberships,public.membership_billing_intents,
  public.membership_provider_subscriptions,public.membership_billing_events FROM PUBLIC,anon,authenticated;
 
+-- The target catalog has direct INSERT grants for sandbox_exec on all four
+-- billing tables, and the role bypasses RLS. Match the existing ACL postcheck
+-- by retiring those direct writer grants in the reviewed cutover.
+DO $sandbox_acl$ BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sandbox_exec') THEN
+   REVOKE INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+    ON public.memberships,public.membership_billing_intents,
+       public.membership_provider_subscriptions,public.membership_billing_events FROM sandbox_exec;
+ END IF;
+END $sandbox_acl$;
+
 REVOKE ALL ON FUNCTION public.claim_membership_checkout_slot_v2(uuid,public.membership_tier,text,integer,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_membership_checkout_slot_v2(uuid,public.membership_tier,text,integer,text,text) TO service_role;
 REVOKE ALL ON FUNCTION public.resolve_membership_checkout_slot_v2(uuid,uuid,text,text,text,text) FROM PUBLIC,anon,authenticated;

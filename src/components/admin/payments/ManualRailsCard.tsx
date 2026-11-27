@@ -37,11 +37,12 @@ import { AsyncButton } from "@/components/ui/async-button";
 
 interface ManualRailsCardProps {
   settings: HitpayAdminSettingsView;
+  scope: string;
 }
 
 const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export function ManualRailsCard({ settings }: ManualRailsCardProps) {
+export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   const qc = useQueryClient();
   const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
   const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
@@ -108,7 +109,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     onSuccess: () => {
       toast.success("WhatsApp and DuitNow details updated");
       setAccountNumberInput("");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to update contact settings");
@@ -130,7 +133,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     onSuccess: () => {
       toast.success("Store DuitNow QR verified and activated!");
       clearPreviewState();
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to confirm QR");
@@ -144,7 +149,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     },
     onSuccess: () => {
       toast.success("Historical DuitNow QR restored");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to restore QR");
@@ -158,7 +165,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     },
     onSuccess: () => {
       toast.success("Active DuitNow QR removed");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to remove QR");
@@ -231,8 +240,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
   const isDuitNowEnabled = settings.rails?.duitnow?.enabled ?? settings.duitnowEnabled;
 
   const activeMode = settings.active_mode ?? settings.mode;
-  const isHitPayConfigured =
-    activeMode === "live" ? settings.liveReady : settings.sandboxReady;
+  const isHitPayConfigured = activeMode === "live" ? settings.liveReady : settings.sandboxReady;
   const isHitPayEnabled = settings.rails?.hitpay?.enabled ?? settings.hitpayEnabled;
 
   const historyList: StoreDuitNowQrHistoryItem[] = settings.duitnow?.history ?? [];
@@ -339,11 +347,10 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
 
       {/* Readiness Checklist Card */}
       <div className="rounded-2xl border border-border/70 bg-surface-1 p-5 shadow-sm">
-        <h4 className="font-display text-sm font-bold text-foreground">
-          Rail Readiness Checklist
-        </h4>
+        <h4 className="font-display text-sm font-bold text-foreground">Rail Readiness Checklist</h4>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          System verification of credentials and assets required before customer orders can route to each rail.
+          System verification of credentials and assets required before customer orders can route to
+          each rail.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -481,7 +488,8 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                 Store DuitNow QR Studio
               </h3>
               <p className="text-xs text-muted-foreground">
-                Upload and verify bank-standard PayNet / DuitNow static QR codes with checksum verification.
+                Upload and verify bank-standard PayNet / DuitNow static QR codes with checksum
+                verification.
               </p>
             </div>
           </div>
@@ -519,7 +527,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
                     {activeMerchantName || "ILWIR SPORTS"}
                   </p>
                   <p className="font-mono text-[11px] text-muted-foreground">
-                    {isQrVerified ? "EMVCo Verified Merchant QR" : "Unverified QR — re-upload to verify"}
+                    {isQrVerified
+                      ? "EMVCo Verified Merchant QR"
+                      : "Unverified QR — re-upload to verify"}
                   </p>
                   <div className="pt-2">
                     <span
@@ -566,9 +576,7 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
               <p className="mt-2 text-xs font-semibold text-foreground">
                 {uploadingQr ? "Uploading & Decoding…" : "Select DuitNow QR image"}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                PNG, JPG, or WEBP up to 5 MB
-              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">PNG, JPG, or WEBP up to 5 MB</p>
             </button>
           </div>
         </div>

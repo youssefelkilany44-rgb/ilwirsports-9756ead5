@@ -1,3 +1,7 @@
+## 2026-11-27 MYT - R76 Spec 028 payment recovery
+
+- PR #212: corrected checkout SQL parser and membership sandbox writer ACL, isolated PG17.12 native dependency controls 36/36 and lifecycle assertions passed. Restored revision-bound global/domain UI and actor-scoped refresh; 30 focused and 6 preflight tests passed. Production catalog 4/36, so incident freeze, T085-T090 and real provider/target/full release gates remain open. No production DDL, secrets, money movement or publish. See specs/038-omnicommerce/r76-payment-command-center-recovery.md.
+
 ## 2026-11-24 MYT — Spec 037 Agent 4 merchant PDP sections and A31 extension
 
 - Existing draft PR #182 stacked on PR #177; working protected `/mcp` unchanged. Source audit for all 16 merchant families: `specs/037-store-commerce-reliability/agent4-merchant-16-family-source-audit-20261124.md`.
