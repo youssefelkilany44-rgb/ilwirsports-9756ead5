@@ -23,9 +23,11 @@ interface SecretCardsProps {
   settings: HitpayAdminSettingsView;
   scope: string;
   recovery?: boolean;
+  acceptancePaused?: boolean;
+  suspended?: boolean;
 }
 
-export function SecretCards({ settings, scope, recovery = false }: SecretCardsProps) {
+export function SecretCards({ settings, scope, recovery = false, acceptancePaused = false, suspended = false }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
   const loadSetup = useServerFn(getInitialSandboxSetupAccess);
@@ -54,9 +56,9 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
     meta: { errorToastHandledLocally: true },
   });
   const setupVerified = setup.isSuccess && setup.fetchStatus === "idle" && !setup.isPlaceholderData;
-  const canSaveSandbox = !recovery || (setupVerified && setup.data === "manual_ready");
-  const canCopySandbox = recovery && setupVerified && setup.data === "existing_environment_pair";
-  const canSaveLive = !recovery;
+  const canSaveSandbox = !suspended && (!recovery || (setupVerified && setup.data === "manual_ready"));
+  const canCopySandbox = !suspended && recovery && setupVerified && setup.data === "existing_environment_pair";
+  const canSaveLive = !suspended && !recovery;
   const [copyConfirmation, setCopyConfirmation] = useState("");
   const refreshSetup = () => {
     void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
@@ -120,7 +122,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
       salt?: string;
       standby_salt?: string;
     }) => {
-      if (!actorIsCurrent()) throw Error("Payment administrator changed. Reopen settings.");
+      if (suspended || !actorIsCurrent()) throw Error("Payment configuration changed. Reopen settings.");
       if (recovery) {
         if (payload.mode !== "sandbox" || !canSaveSandbox || !payload.api_key || !payload.salt)
           throw Error("Initial Sandbox setup requires both credentials and verified setup access.");
@@ -226,6 +228,10 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
 
   const sbSecrets = settings.secrets?.sandbox;
   const liveSecrets = settings.secrets?.live;
+  // Stored masks establish presence, not provider readiness.
+  const setupCompleted = setupVerified && setup.data === "not_eligible" &&
+    !!sbSecrets?.key_last4 && !!sbSecrets?.salt_last4;
+
 
   const formatLast4 = (val?: string | null) => (val ? `****${val}` : "Not configured");
 
@@ -304,7 +310,9 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
               ? "Checking initial Sandbox setup access..."
               : setup.isError || setup.data === "database_unavailable"
                 ? "Sandbox setup database verification failed. No credential change is allowed."
-                : setup.data === "manual_ready"
+                : setupCompleted
+                  ? "Sandbox credentials are already stored in the Vault. Provider acceptance is not verified; configuration recovery is still required."
+                  : setup.data === "manual_ready"
                   ? "Enter both missing Sandbox credentials. They will be saved once, atomically, without changing the gateway mode or enabling payments."
                   : setup.data === "existing_environment_pair"
                     ? "Existing Sandbox environment credentials detected. You may explicitly copy the same pair into the empty Vault; environment secrets and webhook endpoint salts stay unchanged."
@@ -343,7 +351,8 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
               </AsyncButton>
             </div>
           )}
-          <Button
+          {!setupCompleted && (
+              <Button
             type="button"
             variant="outline"
             size="sm"
@@ -353,6 +362,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
           >
             Retry Sandbox setup
           </Button>
+            )}
         </div>
       )}
       {/* Dual Cards Grid: Sandbox & Live */}
@@ -375,7 +385,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  !recovery && settings.sandboxReady
+                  !recovery && !acceptancePaused && settings.sandboxReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-amber-500/30 bg-amber-500/10 text-amber-300"
                 }`}
@@ -525,7 +535,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  !recovery && settings.liveReady
+                  !recovery && !acceptancePaused && settings.liveReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
                 }`}

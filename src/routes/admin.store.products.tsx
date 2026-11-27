@@ -148,6 +148,7 @@ function ProductsPage() {
     };
     return createSafeChannel("merchant:catalog-index", ch => {
       ch.on("postgres_changes", {event: "*", schema: "public", table: "products"}, refresh);
+      ch.on("postgres_changes", {event: "*", schema: "public", table: "public_payment_methods"}, refresh);
     }, status => { if (status === "SUBSCRIBED") refresh(); });
   }, [qc]);
   const draftSet = new Set(draftIds ?? []);

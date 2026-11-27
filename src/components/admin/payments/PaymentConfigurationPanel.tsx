@@ -46,7 +46,7 @@ export function PaymentConfigurationPanel({
     );
   };
   const canWrite =
-    !PAYMENT_SETTINGS_INCIDENT_FREEZE &&
+    (!PAYMENT_SETTINGS_INCIDENT_FREEZE || (view.data?.control_plane_version === "vault-control-v1" && view.data?.accepting_new_payments === false)) &&
     actorIsCurrent() &&
     view.isSuccess &&
     !!view.data &&
@@ -95,6 +95,7 @@ export function PaymentConfigurationPanel({
         Preview a change before confirming. Existing orders retain their recorded payment
         environment. No credentials are displayed here.
       </p>
+      {current?.accepting_new_payments === false && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Configuration editing is available. New customer payments remain paused until checkout and provider verification are complete.</p>}
       {view.isPending ? (
         <p role="status">Loading configuration...</p>
       ) : view.isError || !current || view.isPlaceholderData || view.isFetching ? (

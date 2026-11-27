@@ -168,7 +168,7 @@ const EmptyStrictSchema = z.object({}).strict();
 // Legacy credential and destination writers also require the new authority.
 async function requirePaymentSettingsWriteAuthority(actorId: string) {
   const { assertPaymentSettingsWriteAuthority } = await import("./store/payment-configuration.server");
-  await assertPaymentSettingsWriteAuthority(actorId);
+  return assertPaymentSettingsWriteAuthority(actorId);
 }
 
 export const getPaymentOrchestrationSettings = createServerFn({ method: "GET" })
@@ -313,44 +313,21 @@ export const saveHitpayCredentials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(SaveCredentialsSchema, input))
   .handler(async ({ context, data }) => {
-    await requirePaymentSettingsWriteAuthority(context.userId);
+    const revision = await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
-    await deps.assertAdmin(context.userId);
-
-    const updatedSlots: string[] = [];
-    const prefix = data.mode;
-    if (data.api_key !== undefined) {
-      await setHitpaySecret(deps, {
-        actorId: context.userId,
-        slot: `${prefix}_api_key`,
-        value: data.api_key,
-      });
-      updatedSlots.push(`${prefix}_api_key`);
+    const {mode: prefix, ...fields} = data;
+    const values = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==undefined).map(([k,v])=>[k,v!.trim()]));
+    if (!Object.keys(values).length || Object.values(values).some(v=>!/^\S{8,512}$/.test(v)) ||
+        new Set(Object.values(values)).size !== Object.keys(values).length) {
+      throw new Error("[invalid_input] Provide distinct valid credential values without spaces.");
     }
-    if (data.salt !== undefined) {
-      await setHitpaySecret(deps, {
-        actorId: context.userId,
-        slot: `${prefix}_salt`,
-        value: data.salt,
-      });
-      updatedSlots.push(`${prefix}_salt`);
-    }
-    if (data.standby_salt !== undefined) {
-      await setHitpaySecret(deps, {
-        actorId: context.userId,
-        slot: `${prefix}_standby_salt`,
-        value: data.standby_salt,
-      });
-      updatedSlots.push(`${prefix}_standby_salt`);
-    }
-    if (updatedSlots.length === 0) {
-      throw new Error("[invalid_input] Provide at least one credential field to save — enter API key, salt, or standby salt.");
-    }
-
-    await logAdminPaymentAudit(context.userId, "payment.hitpay_secrets_updated", prefix, {
-      mode: prefix,
-      slots: updatedSlots,
+    const expectedSlots = Object.keys(values).map(k=>prefix+"_"+k).sort();
+    const result = await deps.db.rpc("admin_save_hitpay_credentials_v2", {
+      p_actor: context.userId, p_revision: revision, p_mode: prefix, p_values: values,
     });
+    const receipt = z.object({ok:z.literal(true),slots:z.array(z.string())}).strict().safeParse(result.data);
+    if (result.error || !receipt.success || JSON.stringify(receipt.data.slots.slice().sort())!==JSON.stringify(expectedSlots))
+      throw new Error("Credential save could not be verified. Refresh stored status before retrying.");
     const settings = await getHitpayAdminView(deps, context.userId);
     return {
       mode: prefix,

@@ -14,7 +14,7 @@ type MockQuery = {
   insert(): Promise<{ error: null }>;
   maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
 };
-type MockRpcResult = { data: { ok: boolean } | null; error: { message: string } | null };
+type MockRpcResult = { data: { ok: boolean; slots?: string[] } | null; error: { message: string } | null };
 type TestServerFn = (args: {
   context: { userId: string };
   data: Record<string, unknown>;
@@ -23,7 +23,7 @@ type TestServerFn = (args: {
 const h = vi.hoisted(() => ({
   update: vi.fn(async (_deps: unknown, _data: unknown) => ({ ok: true })),
   admin: vi.fn(async (_user: string) => {}),
-  authority: vi.fn(async (_user: string) => {}),
+  authority: vi.fn(async (_user: string) => "a".repeat(32)),
   secret: vi.fn(),
   verify: vi.fn(async (_bytes: Uint8Array) => ({
     ok: true,
@@ -44,6 +44,7 @@ const h = vi.hoisted(() => ({
     }),
   ),
   view: {
+    secrets: { sandbox: { key_last4: "1234", salt_last4: "5678" }, live: {} },
     whatsapp_number: "+60123456789",
     duitnowAccountName: "Merchant",
     duitnowQrImageUrl: "verified-url",
@@ -86,7 +87,7 @@ vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
 }));
 vi.mock("@/lib/hitpay-runtime.server", () => ({
   probeHitpayLiveKey: vi.fn(),
-  supabaseRuntimeDb: () => ({}),
+  supabaseRuntimeDb: () => ({rpc:h.rpc}),
 }));
 vi.mock("@/lib/hitpay-settings.server", () => ({
   getHitpayAdminView: async () => h.view,
@@ -135,7 +136,7 @@ const historyId = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.authority.mockReset().mockResolvedValue(undefined);
+  h.authority.mockReset().mockResolvedValue("a".repeat(32));
   h.verify.mockReset().mockResolvedValue({
     ok: true,
     format: "png",
@@ -183,6 +184,21 @@ describe("direct manual settings and QR studio server functions", () => {
     expect(h.update).not.toHaveBeenCalled();
     expect(h.download).not.toHaveBeenCalled();
     expect(h.signed).not.toHaveBeenCalled();
+  });
+  it("submits multiple credential fields as one revision-bound atomic RPC, never independent slot updates", async () => {
+    h.rpc.mockResolvedValueOnce({data:{ok:true,slots:["sandbox_api_key","sandbox_salt"]},error:null});
+    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"fixture-salt-5678"}})).resolves.toMatchObject({mode:"sandbox"});
+    expect(h.rpc).toHaveBeenCalledExactlyOnceWith("admin_save_hitpay_credentials_v2",{p_actor:"staff",p_revision:"a".repeat(32),p_mode:"sandbox",p_values:{api_key:"fixture-key-1234",salt:"fixture-salt-5678"}});
+    expect(h.secret).not.toHaveBeenCalled();
+  });
+  it("rejects an invalid later field before any database mutation",async()=>{
+    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"contains spaces"}})).rejects.toThrow(/invalid/i);
+    expect(h.rpc).not.toHaveBeenCalled();expect(h.secret).not.toHaveBeenCalled();
+  });
+  it("does not claim success for malformed or partial atomic receipts",async()=>{
+    h.rpc.mockResolvedValueOnce({data:{ok:true,slots:["sandbox_api_key"]},error:null});
+    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"fixture-salt-5678"}})).rejects.toThrow(/verify|verified/i);
+    expect(h.secret).not.toHaveBeenCalled();
   });
   it("rejects arbitrary QR URLs through both generic endpoints without calling the update RPC", async () => {
     await expect(

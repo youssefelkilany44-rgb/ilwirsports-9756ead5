@@ -1,9 +1,10 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ legacy: vi.fn(), verified: vi.fn(), actor: "a", revision: 1 }));
+const h = vi.hoisted(() => ({ legacy: vi.fn(), verified: vi.fn(), actor: "a", revision: 1, events: {} as Record<string,()=>void> }));
+vi.mock("@/integrations/supabase/safe-channel",()=>({createSafeChannel:(_topic:string,setup:(ch:any)=>void)=>{const ch={on:(_event:string,filter:{table:string},cb:()=>void)=>{h.events[filter.table]=cb;return ch;}};setup(ch);return ()=>{};}}));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { id: h.actor },
@@ -28,9 +29,7 @@ vi.mock("@/components/admin/payments/PaymentConfigurationPanel", () => ({
   PaymentConfigurationPanel: () => <button>Confirm payment change</button>,
 }));
 vi.mock("@/components/admin/payments/SecretCards", () => ({
-  SecretCards: ({ recovery }: { recovery?: boolean }) => (
-    <button disabled={recovery}>Save credentials</button>
-  ),
+  SecretCards: ({ recovery }: { recovery?: boolean }) => {const [draft,setDraft]=React.useState("");return <><input aria-label="Credential draft" value={draft} onChange={e=>setDraft(e.target.value)} /><button disabled={recovery}>Save credentials</button></>;},
 }));
 vi.mock("@/components/admin/payments/ManualRailsCard", () => ({
   ManualRailsCard: ({ readOnly }: { readOnly?: boolean }) => (
@@ -74,6 +73,7 @@ function writesAbsent() {
   }
 }
 beforeEach(() => {
+  h.events={};
   h.actor = "a";
   h.revision = 1;
   h.legacy.mockReset().mockResolvedValue(legacy);
@@ -135,6 +135,34 @@ describe("R66 Store Settings incident recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry verification" }));
     expect(await screen.findByText(/Configuration read verified/)).toBeTruthy();
     writesAbsent();
+  });
+  it("unlocks the configuration editors only for an explicit control-plane receipt while customer acceptance is paused", async () => {
+    h.verified.mockResolvedValue({ ...verified, control_plane_version: "vault-control-v1", accepting_new_payments: false });
+    mount();
+    expect(await screen.findByRole("button", { name: "Confirm payment change" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save credentials" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save payment destination" })).toBeEnabled();
+    h.verified.mockRejectedValue(unavailable);
+    await qc.invalidateQueries({ queryKey: ["payment-config-v1"] });
+    await screen.findByText(/Payment configuration authority is unavailable/);
+    writesAbsent();
+  });
+  it("refreshes cross-tab projection changes while preserving typed credential draft and disabling writes",async()=>{
+    const control={...verified,control_plane_version:"vault-control-v1",accepting_new_payments:false};
+    h.verified.mockResolvedValue(control);
+    mount();
+    expect(await screen.findByRole("button",{name:"Save credentials"})).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Credential draft"),{target:{value:"fixture-draft"}});
+    let finish:(v:unknown)=>void=()=>{};
+    h.verified.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve}));
+    expect(h.events.public_payment_methods).toBeTypeOf("function");
+    act(()=>h.events.public_payment_methods());
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Save credentials"})).toBeDisabled());
+    expect(screen.getByLabelText("Credential draft")).toHaveValue("fixture-draft");
+    await act(async()=>finish({...control,revision:"b".repeat(32)}));
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Save credentials"})).toBeEnabled());
+    expect(screen.getByLabelText("Credential draft")).toHaveValue("fixture-draft");
+    expect(h.legacy.mock.calls.length).toBeGreaterThan(1);
   });
   it("removes cached writer controls when verification later fails", async () => {
     h.verified.mockResolvedValue(verified);

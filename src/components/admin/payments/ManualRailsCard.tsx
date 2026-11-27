@@ -39,11 +39,12 @@ interface ManualRailsCardProps {
   settings: HitpayAdminSettingsView;
   scope: string;
   readOnly?: boolean;
+  acceptancePaused?: boolean;
 }
 
 const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRailsCardProps) {
+export function ManualRailsCard({ settings, scope, readOnly = false, acceptancePaused = false }: ManualRailsCardProps) {
   const qc = useQueryClient();
   const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
   const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
@@ -377,7 +378,7 @@ export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRai
                   isHitPayConfigured && isHitPayEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {readOnly
+                {readOnly || acceptancePaused
                   ? "Unverified"
                   : isHitPayConfigured && isHitPayEnabled
                     ? "Active ✓"
@@ -421,7 +422,7 @@ export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRai
                   isDuitNowConfigured && isDuitNowEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {readOnly
+                {readOnly || acceptancePaused
                   ? "Unverified"
                   : isDuitNowConfigured && isDuitNowEnabled
                     ? "Active ✓"
@@ -465,7 +466,7 @@ export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRai
                   isWaPhoneConfigured && isWaEnabled ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
-                {readOnly
+                {readOnly || acceptancePaused
                   ? "Unverified"
                   : isWaPhoneConfigured && isWaEnabled
                     ? "Active ✓"
@@ -566,7 +567,7 @@ export function ManualRailsCard({ settings, scope, readOnly = false }: ManualRai
                       }`}
                     >
                       <ShieldCheck className="h-3 w-3" />
-                      {readOnly
+                      {readOnly || acceptancePaused
                         ? "Stored QR; availability unverified"
                         : isQrVerified
                           ? "Active On Storefront"

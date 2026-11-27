@@ -7,7 +7,7 @@ export const productRailViewSchema=z.object({
  product_id:z.string().uuid(),revision:z.string().regex(/^[a-f0-9]{32}$/),configuration_revision:z.string().regex(/^[a-f0-9]{32}$/),
  paid:z.boolean(),active:z.boolean(),boost:z.boolean(),saved:railFlagsSchema,
  rails:z.array(z.object({rail:z.enum(PAYMENT_RAILS),saved:z.boolean(),global_enabled:z.boolean(),provider_configured:z.boolean(),
- domain_allowed:z.boolean(),effective:z.boolean(),reason:z.enum(["available","free_claim","global_disabled","provider_not_configured","domain_restricted","product_disabled"])}))
+ domain_allowed:z.boolean(),effective:z.boolean(),configuration_effective:z.boolean().optional(),reason:z.enum(["available","free_claim","global_disabled","provider_not_configured","domain_restricted","product_disabled","acceptance_paused"])}))
 });
 export type ProductRailView=z.infer<typeof productRailViewSchema>;
 export const productRailReadSchema=z.object({product_id:z.string().uuid()}).strict();
@@ -24,20 +24,20 @@ export const productRailResultSchema=z.discriminatedUnion("state",[
 export type ProductRailResult=z.infer<typeof productRailResultSchema>;
 /** The same explicit intersection is used for checkout and staff diagnostics. */
 export function paymentRailAllowed(global:boolean,configured:boolean,domain:boolean,product=true){return global&&configured&&domain&&product;}
-export function productRailDiagnostics(args:{paid:boolean;boost:boolean;saved:RailFlags;enabled:RailFlags;configured:RailFlags;domainRules:PaymentDomainRules}):ProductRailView["rails"]{
+export function productRailDiagnostics(args:{paid:boolean;boost:boolean;saved:RailFlags;enabled:RailFlags;configured:RailFlags;domainRules:PaymentDomainRules;acceptancePaused?:boolean}):ProductRailView["rails"]{
  return PAYMENT_RAILS.map(rail=>{
   const saved=args.saved[rail],global_enabled=args.enabled[rail],provider_configured=args.configured[rail];
   // A paid boost is still part of the store cart, but its locked boost policy narrows store policy.
   const domain_allowed=args.domainRules.store[rail]&&(!args.boost||(rail==="hitpay"&&args.domainRules.boosts.hitpay));
   const effective=args.paid&&paymentRailAllowed(global_enabled,provider_configured,domain_allowed,saved);
   const reason=!args.paid?"free_claim":!global_enabled?"global_disabled":!provider_configured?"provider_not_configured":!domain_allowed?"domain_restricted":!saved?"product_disabled":"available";
-  return {rail,saved,global_enabled,provider_configured,domain_allowed,effective,reason};
+  return args.acceptancePaused ? {rail,saved,global_enabled,provider_configured,domain_allowed,configuration_effective:effective,effective:false,reason:effective?"acceptance_paused":reason} : {rail,saved,global_enabled,provider_configured,domain_allowed,effective,reason};
  });
 }
 export function productRailBlockers(view:ProductRailView,current?:ProductRailView):string[]{
  const blockers:string[]=[];
  if(view.boost&&(!view.saved.hitpay||view.saved.whatsapp||view.saved.duitnow))blockers.push("Boost XP permits HitPay only.");
- if(view.active&&view.paid&&!view.rails.some(r=>r.effective)&&!safeEmergencyRailRemoval(current,view))blockers.push("An active paid product requires a usable payment rail. Change global readiness or select another eligible rail.");
+ if(view.active&&view.paid&&!view.rails.some(r=>r.configuration_effective??r.effective)&&!safeEmergencyRailRemoval(current,view))blockers.push("An active paid product requires a usable payment rail. Change global readiness or select another eligible rail.");
  return blockers;
 }
 

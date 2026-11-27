@@ -51,13 +51,13 @@ const view = {
   },
 } as HitpayAdminSettingsView;
 let qc: QueryClient;
-function mount() {
+function mount(settings = view) {
   qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <SecretCards settings={view} scope="a:1" recovery />
+      <SecretCards settings={settings} scope="a:1" recovery />
     </QueryClientProvider>,
   );
 }
@@ -101,6 +101,13 @@ describe("actual initial Sandbox recovery cards", () => {
       (screen.getByLabelText("Update API Key") as HTMLInputElement).closest("fieldset")?.disabled,
     ).toBe(true);
     expect(h.save).not.toHaveBeenCalled();
+  });
+  it("reports completed one-time setup without suggesting a retry or provider verification", async () => {
+    mount({ ...view, secrets: { ...view.secrets, sandbox: { key_last4: "1234", salt_last4: "5678" } } } as HitpayAdminSettingsView);
+    await screen.findByText(/Sandbox credentials are already stored in the Vault/);
+    expect(screen.queryByRole("button", { name: "Retry Sandbox setup" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save Sandbox Credentials" })).toBeDisabled();
+    expect(screen.getAllByText("Provider unverified")).toHaveLength(2);
   });
   it("exposes a deliberate copy action for an existing environment pair, not manual replacement", async () => {
     h.load.mockResolvedValue("existing_environment_pair");

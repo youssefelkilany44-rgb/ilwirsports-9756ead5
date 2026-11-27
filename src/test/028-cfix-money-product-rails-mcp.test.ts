@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   productPrice: 1000,
   createDraft: vi.fn(async () => ({ id: "55555555-5555-4555-8555-555555555555", slug: "test-product" })),
   publish: vi.fn(async () => ({})),
+  previewPublication: vi.fn(async (_input:unknown,_ctx:unknown)=>({state:"preview",blockers:["payment_rail_unavailable"]})),
   setVariants: vi.fn(async () => ({})),
   redeem: vi.fn(async () => ({ ok: true })),
 }));
@@ -39,7 +40,7 @@ vi.mock("@/lib/hitpay-runtime.server",()=>({
 }));
 vi.mock("@/lib/mcp/tools/store-create-product-from-json", () => ({ slugifyProductTitle: () => "test-product" }));
 vi.mock("@/lib/store/product-authority.server", () => ({
-  createProductDraft: h.createDraft, publishProduct: h.publish, setVariants: h.setVariants,
+  createProductDraft: h.createDraft, publishProduct: h.publish, previewProductPublication:h.previewPublication, setVariants: h.setVariants,
 }));
 vi.mock("@/lib/mcp/tools/_admin", () => ({
   supabaseForUser: () => ({ rpc: h.roleRpc }),
@@ -81,9 +82,9 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","unit-test-only-not-a-production-credential");
   h.railActive=true;h.railRevision="a".repeat(32);h.railConfigRevision="b".repeat(32);h.railSaved={hitpay:true,whatsapp:true,duitnow:true};h.railError=null;
   h.railRpc.mockReset().mockImplementation(async(name,args)=>{
-    if(name==="admin_payment_readiness_v2"){
+    if(name==="admin_payment_readiness_v2"||name==="admin_payment_configuration_authority_v2"){
       const yes={hitpay:true,whatsapp:true,duitnow:true}, locked={hitpay:true,whatsapp:false,duitnow:false};
-      return {data:{authority_version:"payment-authority-v2",revision:h.railConfigRevision,mode:"sandbox",enabled:yes,configured:yes,ready:yes,domain_rules:{store:yes,memberships:locked,boosts:locked,flex_league:yes,team_league:yes},hitpay_evidence:{source:"vault",mode:"sandbox",revision:h.railConfigRevision}},error:null};
+      return {data:{...(name==="admin_payment_configuration_authority_v2"?{control_plane_version:"vault-control-v1",accepting_new_payments:false}:{}),authority_version:"payment-authority-v2",revision:h.railConfigRevision,mode:"sandbox",enabled:yes,configured:yes,ready:yes,domain_rules:{store:yes,memberships:locked,boosts:locked,flex_league:yes,team_league:yes},hitpay_evidence:{source:"vault",mode:"sandbox",revision:h.railConfigRevision}},error:null};
     }
     if(name==="admin_product_rail_snapshot_v1")return {data:{product_id:product,revision:h.railRevision,configuration_revision:h.railConfigRevision,paid:true,active:h.railActive,boost:false,saved:h.railSaved},error:null};
     if(name==="admin_confirm_product_payment_rails_v1"){
@@ -193,19 +194,20 @@ describe("MCP product rail audit boundary", () => {
     expect(h.publish).not.toHaveBeenCalled();
   });
 
-  it("can publish only after the requested draft rails were atomically saved", async () => {
+  it("requests separate publication preview only after the requested draft rails were atomically saved", async () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       payment_rails: rails, confirm_token: "token",
     }, staffContext());
     expect(result.isError).not.toBe(true);
-    expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails });
+    expect(result.structuredContent).toMatchObject({ product_id: product, payment_rails: rails,status:"draft",is_active:false,requires_publish_confirmation:true,publication_preview:{state:"preview",blockers:["payment_rail_unavailable"]} });
     expect(h.railRpc).toHaveBeenCalledWith("admin_confirm_product_payment_rails_v1",expect.objectContaining({p_actor:actor,p_product_id:product,p_rails:rails}));
     expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.publish).toHaveBeenCalledTimes(1);
+    expect(h.publish).not.toHaveBeenCalled();
+    expect(h.previewPublication).toHaveBeenCalledTimes(1);
     const writeIndex=h.railRpc.mock.calls.findIndex(c=>c[0]==="admin_confirm_product_payment_rails_v1");
     expect(writeIndex).toBeGreaterThanOrEqual(0);
-    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    expect(h.railRpc.mock.invocationCallOrder[writeIndex]).toBeLessThan(h.previewPublication.mock.invocationCallOrder[0]);
   });
 
   it("preserves the draft and refuses publication when variant save fails", async () => {
@@ -221,14 +223,15 @@ describe("MCP product rail audit boundary", () => {
     expect(h.publish).not.toHaveBeenCalled();
   });
 
-  it("can publish after the requested variants were saved", async () => {
+  it("requests separate publication preview after the requested variants were saved", async () => {
     const result = await (createTool as unknown as Tool).handler({
       title: "Test product", price_cents: 1000, product_type: "physical", is_published: true,
       inventory_count: 3, payment_rails: rails, confirm_token: "token",
     }, staffContext());
     expect(result.isError).not.toBe(true);
     expect(h.setVariants).toHaveBeenCalledTimes(1);
-    expect(h.publish).toHaveBeenCalledTimes(1);
-    expect(h.setVariants.mock.invocationCallOrder[0]).toBeLessThan(h.publish.mock.invocationCallOrder[0]);
+    expect(h.publish).not.toHaveBeenCalled();
+    expect(h.previewPublication).toHaveBeenCalledTimes(1);
+    expect(h.setVariants.mock.invocationCallOrder[0]).toBeLessThan(h.previewPublication.mock.invocationCallOrder[0]);
   });
 });
