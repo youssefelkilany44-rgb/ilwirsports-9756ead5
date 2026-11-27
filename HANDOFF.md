@@ -1,3 +1,7 @@
+## 2026-11-27 MYT - R81 production Store regression containment
+
+- Owner nine annotations and broader app audit tracked in issue #186 comment 7217655906; actual DB missing payment/wishlist authorities, 31/36 recent source versions lack history, 44 error occurrences in 72h. Reproduced route crashes (3/3 red), corrected isolated query failure, 25/25 focused tests green; no payment writer activation, production SQL, provider call or customer charge. Full guard and authenticated/live acceptance remain separate. See specs/038-omnicommerce/r81-production-store-regression.md.
+
 ## 2026-11-27 MYT - R80 initial Sandbox setup and original payment layout
 
 - R79 ACL and target rollback evidence plus R80 original master/domain, Vault and QR/contact layout, restricted initial Sandbox canonical Vault pair save, verified global club-fee rail gate. New migration 20261127112000 reserved and rollback-tested against target; 62 distinct focused tests passed across reruns, scoped lint clean. Prior immutable R78 validation lease archived after narrow chronology correction (8 controls, 2 clean censuses), original failure retained. Full ordinary writer freeze and R45/R34 review-only stops remain. No credentials entered, provider acceptance or full release claimed. See specs/038-omnicommerce/r80-initial-sandbox-setup.md.

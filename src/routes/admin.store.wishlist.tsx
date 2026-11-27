@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getWishlistAlertStats } from "@/lib/wishlist-admin.functions";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { Heart, Bell, Users, AlertTriangle, Clock, CheckCircle2, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/wishlist")({
@@ -15,10 +16,20 @@ function WishlistAdmin() {
     queryKey: ["admin-wishlist-stats"],
     queryFn: () => fn(),
     refetchInterval: 60_000,
+    throwOnError: false,
+    retry: false,
+    refetchOnWindowFocus: true,
+    meta: { errorToastHandledLocally: true },
   });
 
   if (isPending) return <div className="p-6 text-mist">Loading…</div>;
-  if (error) return <div className="p-6 text-red-300">{(error as Error).message}</div>;
+  if (error) return (
+    <div className="mx-auto max-w-5xl px-4 py-8 text-pearl">
+      <h1 className="mb-6 font-display text-2xl font-semibold">Wishlist alerts</h1>
+      <StoreAdminSurfaceState surfaceId="admin-store-wishlist" surfaceName="wishlist alerts"
+        isLoading={false} error={error} onRetry={() => void refetch()} />
+    </div>
+  );
   const d = data as any;
 
   return (

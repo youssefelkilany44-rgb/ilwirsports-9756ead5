@@ -108,6 +108,8 @@ export function useRealtimePaymentMethods(
   const query = useQuery<PublicPaymentMethods>({
     queryKey,
     queryFn: () => load({ data: { domain } }),
+    // Availability errors are local to payment controls, never a route crash.
+    throwOnError: false,
     // Shape only. `initialData` would mark the fallback as fresh server data and
     // hide the real rails for staleTime; placeholderData never claims freshness.
     placeholderData: FALLBACK,

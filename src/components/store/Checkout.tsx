@@ -1125,6 +1125,8 @@ function RealPaymentStep({
     },
     enabled: Boolean(actor && order?.id && order?.user_id === actor),
     retry: false,
+    throwOnError: false,
+    meta: { errorToastHandledLocally: true },
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     refetchInterval: methods.isLive ? false : 15_000,
