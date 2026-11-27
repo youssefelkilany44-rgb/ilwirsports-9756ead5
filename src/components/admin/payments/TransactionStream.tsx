@@ -185,6 +185,10 @@ function TransactionStreamForActor({
     return cleanup;
   }, [qc, scope]);
 
+  // A failed permission/data refresh invalidates any open detail selection.
+  useEffect(() => {
+    if (isError) setSelectedTx(null);
+  }, [isError]);
   const rows = isError ? [] : (data?.items ?? []);
   const totalCount = isError ? 0 : (data?.totalCount ?? 0);
   const hasMore = rows.length < totalCount;

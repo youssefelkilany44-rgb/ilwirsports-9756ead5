@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { authBoot } from "@/lib/auth-boot";
+import { PAYMENT_SETTINGS_INCIDENT_FREEZE } from "@/lib/store/payment-configuration";
 import { Button } from "@/components/ui/button";
 import {
   getPaymentConfigurationHistory,
@@ -34,30 +36,48 @@ export function PaymentConfigurationPanel({
   });
   const [preview, setPreview] = useState<Preview | null>(null),
     [message, setMessage] = useState("");
-  const canWrite = view.isSuccess && !!view.data && !view.isPlaceholderData && !view.isFetching;
+  const actorIsCurrent = () => {
+    const a = authBoot.getState();
+    return (
+      a.authConfirmed &&
+      !!a.user &&
+      a.session?.user.id === a.user.id &&
+      a.user.id + ":" + a.actorRevision === scope
+    );
+  };
+  const canWrite =
+    !PAYMENT_SETTINGS_INCIDENT_FREEZE &&
+    actorIsCurrent() &&
+    view.isSuccess &&
+    !!view.data &&
+    !view.isPlaceholderData &&
+    !view.isFetching;
   const mutate = useMutation({
     mutationFn: (data: PaymentConfigCommand) => {
-      if (!canWrite) throw Error("Payment configuration is unverified");
+      if (!canWrite || !actorIsCurrent()) throw Error("Payment configuration is unverified");
       return command({ data });
     },
     retry: false,
     throwOnError: false,
     onSuccess: (r) => {
+      if (!actorIsCurrent()) return;
       if (r.state === "preview") {
         setPreview(r);
         setMessage("");
       } else {
         setPreview(null);
         setMessage("Audit receipt " + r.receipt_id + "; read-back " + r.read_back + ".");
-        void qc.invalidateQueries({ queryKey: ["payment-config-v1"] });
-        void qc.invalidateQueries({ queryKey: ["payment-config-history-v1"] });
-        void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+        void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+        void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+        void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
       }
     },
-    onError: () =>
+    onError: () => {
+      if (!actorIsCurrent()) return;
       setMessage(
         "Configuration refused or outcome uncertain. Refresh and reconcile the audit history before retrying.",
-      ),
+      );
+    },
   });
   function start(change: PaymentChange) {
     if (!canWrite) return;
