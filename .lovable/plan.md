@@ -1,21 +1,33 @@
-# Release diagnostic: publish 46ca6e29 (SHA f8e2e97)
+# R84 diagnosis: "Initial Sandbox setup unavailable"
 
-## Finding: the publish finished
+## Evidence (read-only)
 
-- Live site checked at 11:33 UTC: `/`, `/padel-malaysia` and `/version.json` on https://ilwirsports.app all return HTTP 200 with `x-deployment-id: psr2.46ca6e29-1fe7-48b1-a934-25f36a7e3e54.*`. That ID matches request 46ca6e29.
-- The publish settings say the site was last published at 2026-11-21 11:32:01 UTC. They also say nothing saved is waiting to go live.
-- The project checkout's latest commit is `f8e2e97f7b59b7b073c85d47b4122dda9955c7d3`.
-- The auth guard (revision guard in the preview sign-in storage) is still in that checkout.
-- The old `psr2.8f7bc1f7` responses you saw came from before the switch finished at 11:32. The publish took longer than 4 minutes, but it did not fail.
+1. Code path at c0044c394 (`src/lib/store/initial-sandbox-setup.server.ts`):
+   `initialSandboxSetupStatus` runs `assertAdmin` first, then returns **false before calling the RPC** whenever `hasExistingSandboxEnvironment(process.env)` is true.
+   The pattern `^HITPAY_(SANDBOX_.*|API_KEY|SALT|WEBHOOK_SALT|STANDBY_SALT)` matches any non-empty variable with one of those names.
+2. Configured project secret names (names only, values never read):
+   - `HITPAY_API_KEY`: present (legacy/shared, matches the pattern)
+   - `HITPAY_SALT`: present (legacy/shared, matches the pattern)
+   - `HITPAY_SANDBOX_WEBHOOK_SALT`: present (matches the `SANDBOX_` prefix)
+   - `HITPAY_MODE`: present (does not match)
+   Any one of these, if non-empty in the hosted process, makes the status false. The RPC never runs, which explains why SQL returns true while the screen says unavailable.
+3. Database: `admin_initial_sandbox_setup_status_v1(uuid)` and `admin_initial_sandbox_setup_v1(...)` exist. service_role EXECUTE = true, authenticated = false (as intended).
+4. Admin actor: `assertAdmin` uses the admin client against `user_roles` (admin or super_admin). A failure here throws "Admin access required". It would not return false, so it is not consistent with the reported message.
 
-## Not proven
+## What I cannot verify
+- Whether those names actually hold non-empty values inside the deployed worker. I can see that the names are configured, not the runtime env.
+- Whether PostgREST's live schema cache lists the function. Only pg_catalog and the migration's `NOTIFY pgrst` were checked, and no RPC call was made. This does not matter while the env short-circuit fires.
+- Which user ID the UI request used, and that deployed bundle = c0044c394.
+- Any provider (HitPay) readiness. None is claimed.
 
-- `/version.json` still says `build: "unknown"`, with an old timestamp and an `edit/...` branch name. So it cannot prove which commit is live. The deployment ID proves this exact publish is serving, but not which commit was built.
-- I could not see any build or publish logs or error codes, and none are needed now.
+## Comparison and safe order (nothing executed)
+The Spec 028 mode switch, manual rails and per-item product requirements assumed the shared `HITPAY_API_KEY`/`HITPAY_SALT` env credentials. R80's initial setup deliberately refuses to shadow them. The R84 freeze, R45 cutover and R34/checkout review-only migrations must not be bypassed by deleting secrets.
 
-## Safe next steps (owner, no new publish)
+Suggested dependency order, each step owner-approved:
+1. Owner confirms which credential source is authoritative: the legacy env secrets, or vault slots via initial setup.
+2. If it is legacy env: initial setup is correctly unavailable. Proceed via the existing Spec 028 credential and readiness path instead, with no code change.
+3. If it is vault: remove or rename only the legacy HITPAY_* sandbox secrets after confirming that no checkout or webhook path still reads them (webhook verification uses `HITPAY_SANDBOX_WEBHOOK_SALT`, so check that first). Then re-check status, run initial setup, and keep the freeze in place.
+4. Only after that: R45 cutover, then the R34/checkout review migrations, then provider verification in sandbox.
 
-1. Check by behaviour: compare the copy on `/padel-malaysia` and `/` with the R244 text. If R244 copy shows, R244 is live.
-2. Run `node scripts/live-smoke.mjs` against the live site. Test the Android `/auth/callback` sign-in for the R240 fix.
-3. Don't publish again. Re-publishing the same commit adds risk and fixes nothing.
-4. Follow-up for later: make `/version.json` report the real commit, so future releases can be checked without guessing.
+## Technical details
+Optional, needs build approval: return a reason code (`env_present` vs `db_false` vs `rpc_error`) from the status function so the UI can tell these cases apart.
