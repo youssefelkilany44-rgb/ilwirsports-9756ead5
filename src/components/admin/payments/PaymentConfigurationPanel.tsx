@@ -164,11 +164,13 @@ export function PaymentConfigurationPanel({
                 Live
               </Button>
             </div>
-            <p id="payment-live-gate" className="text-xs text-muted-foreground">
-              Select Live to inspect its readiness blockers. This release cannot enable
-              real-money acceptance without independently verified provider evidence.
-              The mode does not change until an authorized confirmation succeeds.
-            </p>
+            <div id="payment-live-gate" className="space-y-1 text-xs text-muted-foreground">
+              <p><strong>Sandbox</strong> is for testing. <strong>Live</strong> would use real payment processing.</p>
+              <p>Live key and salt: {current.live.configured ? "saved, not provider-verified" : "not saved"}.
+                Provider acceptance: {current.live_probe === "passed" ? "check passed" : "not verified"}.
+                Customer checkout: {current.accepting_new_payments === false ? "paused" : "subject to final server authorization"}.</p>
+              <p>Tap Live to review the requirements. You remain in Sandbox unless the final confirmation is authorized.</p>
+            </div>
           </section>
           <GlobalRailMasterSwitches
             view={current}
@@ -194,11 +196,13 @@ export function PaymentConfigurationPanel({
           </p>
           {preview.blockers.map((b) => (
             <p key={b} className="text-sm text-rose-300">
-              {b}
+              {b.includes("outside this sandbox-reviewed")
+                ? "Live is not authorized in this release. A verified HitPay live-provider test and separately approved customer-checkout release are required. Saved credentials alone are not enough."
+                : b}
             </p>
           ))}
           {live && preview.blockers.length > 0 && (
-            <p role="status">Live stays in Sandbox until these requirements are satisfied.</p>
+            <p role="status" className="text-sm">Nothing changed. Sandbox stays active and no real payment is attempted by this preview.</p>
           )}
           {!previewMatchesCurrent && (
             <p role="alert">
@@ -223,7 +227,7 @@ export function PaymentConfigurationPanel({
                 })
               }
             >
-              Confirm exact change
+              {live && preview.blockers.length > 0 ? "Live activation unavailable" : "Confirm exact change"}
             </Button>
             <Button variant="outline" onClick={() => setPreview(null)}>
               Cancel

@@ -50,6 +50,7 @@ function show(content: React.ReactNode) {
 }
 const flags = { hitpay: true, whatsapp: false, duitnow: false };
 const payment: PublicPaymentMethods = {
+  acceptingNewPayments: true,
   hitpayEnabled: true,
   whatsappEnabled: false,
   duitnowEnabled: false,
@@ -207,7 +208,40 @@ describe("Production query boundary regression", () => {
     expect(screen.queryByRole("button", { name: "Preview change" })).toBeNull();
     expect(h.command).not.toHaveBeenCalled();
   });
-  it("keeps per-product rail controls local and discards stale controls when a refresh fails", async () => {
+  it("previews product-only method changes before an audited confirmation and refreshes storefront caches", async () => {
+    h.product.mockResolvedValue(view);
+    const proposedFlags = { hitpay: true, whatsapp: true, duitnow: false };
+    const preview = {
+      state: "preview" as const,
+      current: view,
+      proposed: { ...view, saved: proposedFlags },
+      blockers: [],
+      confirm_token: "fixture-confirmation-only",
+    };
+    h.command.mockResolvedValueOnce(preview).mockResolvedValueOnce({
+      state: "confirmed", audit_id: "22222222-2222-4222-8222-222222222222",
+      replayed: false, read_back: "verified",
+    });
+    show(<ProductRailControls productId={id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
+    const checkbox = await screen.findByRole("checkbox", { name: "WhatsApp preference" });
+    fireEvent.click(checkbox);
+    expect(screen.getByText(/Step 2: Preview the impact/)).toBeInTheDocument();
+    expect(h.command).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Preview change" }));
+    await screen.findByRole("button", { name: "Confirm change" });
+    expect(h.command).toHaveBeenCalledTimes(1);
+    expect(h.command.mock.calls[0][0].data).toEqual({ product_id: id, payment_rails: proposedFlags });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
+    await screen.findByText(/Saved and verified/);
+    expect(h.command).toHaveBeenCalledTimes(2);
+    expect(h.command.mock.calls[1][0].data).toMatchObject({
+      product_id: id, payment_rails: proposedFlags,
+      revision: view.revision, configuration_revision: view.configuration_revision,
+    });
+    expect(screen.getByText(/Open product pages will update automatically/)).toBeInTheDocument();
+  });
+  it("keeps per-product controls local and preserves unsaved choices while a refresh fails closed", async () => {
     show(
       <>
         <h1>Product catalog</h1>
@@ -215,17 +249,28 @@ describe("Production query boundary regression", () => {
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Configuration unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Latest payment settings could not be verified");
     expect(screen.getByRole("heading", { name: "Product catalog" })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
     h.product.mockResolvedValue(view);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("checkbox", { name: "HitPay preference" })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "WhatsApp preference" }));
+    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Preview change" })).toBeEnabled();
+
     h.product.mockRejectedValue(new Error("authority unavailable"));
     await clients[0].invalidateQueries({ queryKey: ["product-rail-management", id] });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Configuration unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Latest payment settings could not be verified");
+    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Preview change" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Confirm change" })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
     expect(h.command).not.toHaveBeenCalled();
+
+    h.product.mockResolvedValue(view);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Preview change" })).toBeEnabled());
+    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
   });
 });

@@ -142,6 +142,8 @@ export interface StoreDuitNowQrPreviewResult {
 }
 
 export interface PublicPaymentMethods {
+  /** Explicit runtime acceptance. Stored credentials and enabled switches are not approval. */
+  acceptingNewPayments: boolean;
   hitpayEnabled: boolean;
   whatsappEnabled: boolean;
   duitnowEnabled: boolean;

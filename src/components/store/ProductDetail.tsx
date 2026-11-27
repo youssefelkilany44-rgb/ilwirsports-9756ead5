@@ -306,42 +306,48 @@ const APPAREL_ORDER: Record<string, number> = {
   "4XL": 8, "5XL": 9, "6XL": 10,
 };
 
-function ProductPaymentChips({
+export function ProductPaymentChips({
   product,
   resolved,
   isChecking,
+  isPaused,
   isError,
   onRetry,
 }: {
   product: StorefrontProduct;
   resolved: { rails: Array<"hitpay" | "whatsapp" | "duitnow">; free: boolean } | undefined;
   isChecking: boolean;
+  isPaused: boolean;
   isError: boolean;
   onRetry: () => void;
 }) {
   const isPowerUp = product.product_kind === "power_up";
 
-  // Do not advertise a payment method while the server result is unavailable.
-  if (isChecking || (!resolved && !isError)) {
-    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 text-xs text-mist">Checking payment options</p>;
+  // Free claims are not paid checkout and must remain reachable during a hold.
+  if (resolved?.free) {
+    return <p role="status" data-testid="pdp-payment-chips" className="mt-3 text-xs font-semibold text-emerald-300">Free Instant Claim · No payment required</p>;
   }
-  if (isError || !resolved) {
+  if (isError) {
     return (
       <div role="alert" data-testid="pdp-payment-state" data-state="error" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-amber-200">
-        <span>Could not check payment options.</span>
+        <span>Payment status could not be verified. Checkout remains disabled until it recovers.</span>
         <button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-400/40 px-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">Retry payment options</button>
       </div>
     );
   }
 
-  if (resolved.free) {
+  if (isPaused) {
     return (
-      <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-emerald-400" data-testid="pdp-payment-chips">
-        <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1">
-          Free Instant Claim
-        </span>
+      <div role="status" data-testid="pdp-payment-state" data-state="paused"
+        className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/5 px-3 py-3 text-xs text-amber-100">
+        <p className="font-semibold">Checkout temporarily paused</p>
+        <p className="mt-1 text-mist">Payment methods are being verified by the store. You can explore this product, but no payment can be taken right now.</p>
       </div>
     );
+  }
+  // No stale payment method is advertised during the initial or background check.
+  if (isChecking || !resolved) {
+    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 text-xs text-mist">Checking current payment options…</p>;
   }
 
   if (isPowerUp && resolved.rails.includes("hitpay")) {
@@ -2085,9 +2091,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <ProductPaymentChips
               product={product}
               resolved={productRails}
-              isChecking={productRailsQuery.isFetching}
-              isError={productRailsQuery.isError}
-              onRetry={() => { void productRailsQuery.refetch(); }}
+              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
+              isPaused={rails.isPaused}
+              isError={productRailsQuery.isError || rails.isError}
+              onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
             />
 
             {/* Spec 028 T032 — Pillar guarantee card */}

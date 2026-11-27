@@ -43,6 +43,7 @@ function networkOnline() {
 }
 
 const FALLBACK: PublicPaymentMethods = {
+  acceptingNewPayments: false,
   hitpayEnabled: false,
   whatsappEnabled: false,
   duitnowEnabled: false,
@@ -83,6 +84,9 @@ export interface RealtimePaymentMethodsState extends PublicPaymentMethods {
   methods: PublicPaymentMethods;
   data: PublicPaymentMethods;
   isLoading: boolean;
+  isRefreshing: boolean;
+  /** Verified safety pause, distinct from a transport/authority failure. */
+  isPaused: boolean;
   isError: boolean;
   refetch: () => Promise<unknown>;
 }
@@ -124,8 +128,9 @@ export function useRealtimePaymentMethods(
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // Authority can expire without a projection-row event.
-    refetchInterval: 15_000,
+    // Realtime drives the fast path; fallback polling only when the channel is
+    // unavailable. Expiring evidence has an independent local deadline timer.
+    refetchInterval: isLive ? false : 15_000,
   });
 
   useEffect(() => {
@@ -295,7 +300,11 @@ export function useRealtimePaymentMethods(
     isOnline,
     methods: currentData,
     data: currentData,
-    isLoading: query.isLoading || query.isFetching,
+    // Realtime/polling reads are background work. Do not re-enter the initial
+    // loading state (and erase status copy) every fifteen seconds.
+    isLoading: query.isPlaceholderData || (query.isPending && !query.data),
+    isRefreshing: query.isFetching && !query.isPlaceholderData,
+    isPaused: isOnline && !query.isError && !query.isPlaceholderData && query.data?.acceptingNewPayments === false,
     isError: query.isError || !isOnline,
     refetch: query.refetch,
   };

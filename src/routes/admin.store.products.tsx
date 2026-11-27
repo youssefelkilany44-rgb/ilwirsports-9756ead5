@@ -474,13 +474,28 @@ function ProductsPage() {
         <StoreAdminSurfaceState surfaceId="admin-product-permissions" surfaceName="Product permissions"
           isLoading={false} error={permsQ.error} onRetry={() => void permsQ.refetch()} />
       )}
-      {paymentMethods.isError && (
+      {paymentMethods.isError ? (
         <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <p>Payment configuration cannot be verified. Catalog management is separate; payment changes require a verified backend.</p>
+          <div>
+            <p className="font-semibold">Payment status temporarily unavailable</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Product editing still works. Checkout and payment changes use verified server data, never this failed check.
+            </p>
+          </div>
           <button type="button" className="min-h-11 rounded-lg border border-border px-3 font-semibold"
-            onClick={() => void paymentMethods.refetch()}>Retry payment status</button>
+            onClick={() => void paymentMethods.refetch()}>Check payment status again</button>
         </div>
-      )}
+      ) : paymentMethods.isPaused ? (
+        <div role="status" className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+          <p className="font-semibold">Customer checkout is paused</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            You may choose and save methods for each product. They will sync across open pages, but customers cannot pay until the separate payment-provider approval is completed.
+            {paymentMethods.isRefreshing ? " Syncing current status…" : ""}
+          </p>
+        </div>
+      ) : paymentMethods.isLoading ? (
+        <p role="status" className="mt-4 text-xs text-muted-foreground">Checking live payment status…</p>
+      ) : null}
       {canEdit && (
         <details className="mt-4 rounded-xl border border-border bg-card p-3">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">

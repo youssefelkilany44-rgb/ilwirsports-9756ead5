@@ -9,7 +9,7 @@ import {normalizePublicPaymentMethods} from "@/lib/payment-methods.functions";
 import {DEFAULT_PAYMENT_DOMAIN_RULES} from "@/lib/hitpay-settings.types";
 const rev="a".repeat(32),enabled={hitpay:true,whatsapp:true,duitnow:true},configured={hitpay:true,whatsapp:false,duitnow:false};
 const v2={authority_version:"payment-authority-v2",mode:"sandbox",revision:rev,enabled,configured,ready:configured,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision:rev}};
-const pub={authority_version:"payment-authority-v2",hitpay_enabled:true,whatsapp_enabled:true,duitnow_enabled:true,hitpay_ready:true,whatsapp_ready:false,duitnow_ready:false,hitpay_ready_until:null,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,whatsapp_number:"+60123456789",duitnow_account_number:"1234567890"};
+const pub={authority_version:"payment-authority-v2",accepting_new_payments:true,hitpay_enabled:true,whatsapp_enabled:true,duitnow_enabled:true,hitpay_ready:true,whatsapp_ready:false,duitnow_ready:false,hitpay_ready_until:null,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,whatsapp_number:"+60123456789",duitnow_account_number:"1234567890"};
 function db(data:unknown){return {rpc:vi.fn(async()=>({data,error:null}))}}
 describe("R45 actual runtime and public normalization",()=>{
  it("requires installed authority for payment rail resolution, even with local env credentials",async()=>{await expect(resolvePaymentRailSettings({db:db({hitpay_ready:true}),env:{HITPAY_SANDBOX_API_KEY:"fixture",HITPAY_SANDBOX_SALT:"fixture"}})).rejects.toThrow(/authority/);});
