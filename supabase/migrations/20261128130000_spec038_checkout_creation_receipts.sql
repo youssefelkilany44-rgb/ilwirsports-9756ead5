@@ -1,3 +1,4 @@
+-- allow-truncate: privilege-name checks and an immutable-receipt denial trigger only; no TRUNCATE statement is executed.
 -- R101 / T067: target-pinned checkout creation and recovery.
 -- Derived from the prior reviewed R77 candidate; no provider call or payment activation.
 -- Actual target migration history and finalizers checked atomically before DDL.
