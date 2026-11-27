@@ -1,10 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  RefreshCw,
-  Eye,
-  CreditCard,
-} from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { RefreshCw, Eye, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -45,7 +42,13 @@ export interface TransactionStreamProps {
   activeMode?: "sandbox" | "live";
 }
 
-type StatusFilterOption = "all" | "pending" | "pending_review" | "succeeded" | "failed" | "refunded";
+type StatusFilterOption =
+  | "all"
+  | "pending"
+  | "pending_review"
+  | "succeeded"
+  | "failed"
+  | "refunded";
 
 const PAGE_SIZE = 50;
 
@@ -83,7 +86,17 @@ function resolveRowMode(row: TransactionRow): {
   };
 }
 
-export function TransactionStream({ activeMode }: TransactionStreamProps) {
+export function TransactionStream(props: TransactionStreamProps) {
+  const { user, session, authConfirmed, loading, actorRevision } = useAuth();
+  if (loading || !authConfirmed || !user || !session || session.user.id !== user.id)
+    return <p role="status">Confirming transaction viewer session...</p>;
+  const scope = user.id + ":" + actorRevision;
+  return <TransactionStreamForActor key={scope} {...props} scope={scope} />;
+}
+function TransactionStreamForActor({
+  activeMode,
+  scope,
+}: TransactionStreamProps & { scope: string }) {
   // Keep compatibility with existing callers; historical labels come from stored order data.
   void activeMode;
   const qc = useQueryClient();
@@ -92,7 +105,10 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
   const [flashedRowIds, setFlashedRowIds] = useState<Set<string>>(new Set());
   const [selectedTx, setSelectedTx] = useState<TransactionRow | null>(null);
 
-  const queryKey = useMemo(() => ["admin-payments-stream", limit, statusFilter], [limit, statusFilter]);
+  const queryKey = useMemo(
+    () => ["admin-payments-stream", scope, limit, statusFilter],
+    [scope, limit, statusFilter],
+  );
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey,
@@ -122,6 +138,11 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
       };
     },
     refetchInterval: 20_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    throwOnError: false,
+    retry: false,
+    placeholderData: undefined,
   });
 
   // Realtime subscription via createSafeChannel on channel `admin:payments` (T024)
@@ -148,28 +169,28 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
                 });
               }, 1400);
             }
-            void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
+            void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
           },
-        ).on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "payments" },
-          () => {
-            void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
-          },
-        );
+        ).on("postgres_changes", { event: "UPDATE", schema: "public", table: "payments" }, () => {
+          void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
+        });
       },
       (status) => {
         if (status === "SUBSCRIBED") {
-          void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
+          void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
         }
       },
     );
 
     return cleanup;
-  }, [qc]);
+  }, [qc, scope]);
 
-  const rows = data?.items ?? [];
-  const totalCount = data?.totalCount ?? 0;
+  // A failed permission/data refresh invalidates any open detail selection.
+  useEffect(() => {
+    if (isError) setSelectedTx(null);
+  }, [isError]);
+  const rows = isError ? [] : (data?.items ?? []);
+  const totalCount = isError ? 0 : (data?.totalCount ?? 0);
   const hasMore = rows.length < totalCount;
 
   const renderStatusChip = (status: TransactionRow["status"]) => {
@@ -261,10 +282,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
             className="min-h-11 gap-1 px-3 text-xs"
           >
             <RefreshCw
-              className={cn(
-                "h-3.5 w-3.5",
-                isFetching && "animate-spin motion-reduce:animate-none",
-              )}
+              className={cn("h-3.5 w-3.5", isFetching && "animate-spin motion-reduce:animate-none")}
             />
             <span>Refresh</span>
           </Button>
@@ -458,7 +476,10 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
       )}
 
       {/* Detail Dialog */}
-      <Dialog open={Boolean(selectedTx)} onOpenChange={(open) => !open && setSelectedTx(null)}>
+      <Dialog
+        open={!isError && Boolean(selectedTx)}
+        onOpenChange={(open) => !open && setSelectedTx(null)}
+      >
         <DialogContent className="max-w-lg border-border bg-[#11151D] text-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-bold">
@@ -470,7 +491,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
             </DialogDescription>
           </DialogHeader>
 
-          {selectedTx && (
+          {!isError && selectedTx && (
             <div className="mt-3 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.04] bg-surface-2 p-3 font-mono">
                 <div>

@@ -6,12 +6,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const streamState = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   selections: [] as string[],
+  actor: "fixture",
+  revision: 1,
 }));
 
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({
+    user: { id: streamState.actor },
+    session: { user: { id: streamState.actor } },
+    loading: false,
+    authConfirmed: true,
+    actorRevision: streamState.revision,
+  }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
-      const query: any = {
+      const query = {
         select: (columns: string) => {
           streamState.selections.push(columns);
           return query;
@@ -20,7 +31,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         range: () => query,
         eq: () => query,
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-          Promise.resolve({ data: streamState.rows, error: null, count: streamState.rows.length }).then(resolve, reject),
+          Promise.resolve({
+            data: streamState.rows,
+            error: null,
+            count: streamState.rows.length,
+          }).then(resolve, reject),
       };
       return query;
     },
@@ -37,9 +52,54 @@ afterEach(() => {
   cleanup();
   streamState.rows = [];
   streamState.selections = [];
+  streamState.actor = "fixture";
+  streamState.revision = 1;
 });
 
 describe("TransactionStream historical payment mode", () => {
+  it("does not render the old transaction cache after a direct actor switch", async () => {
+    streamState.rows = [
+      {
+        id: "private-a",
+        created_at: "2026-10-01T12:00:00.000Z",
+        amount_cents: 987654,
+        currency: "MYR",
+        provider: "hitpay",
+        status: "succeeded",
+        orders: null,
+      },
+    ];
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60000 } },
+    });
+    const ui = render(
+      <QueryClientProvider client={client}>
+        <TransactionStream />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(ui.container.querySelectorAll("tbody tr")).toHaveLength(1));
+    expect(ui.container.textContent).toContain("9876.54");
+    streamState.rows = [];
+    streamState.actor = "other";
+    streamState.revision = 2;
+    ui.rerender(
+      <QueryClientProvider client={client}>
+        <TransactionStream />
+      </QueryClientProvider>,
+    );
+    expect(ui.container.textContent).not.toContain("9876.54");
+    await waitFor(() => expect(ui.container.textContent).toContain("No payments found"));
+    streamState.actor = "fixture";
+    streamState.revision = 3;
+    ui.rerender(
+      <QueryClientProvider client={client}>
+        <TransactionStream />
+      </QueryClientProvider>,
+    );
+    expect(ui.container.textContent).not.toContain("9876.54");
+    await waitFor(() => expect(ui.container.textContent).toContain("No payments found"));
+    client.clear();
+  });
   it("uses the linked order's recorded HitPay mode and keeps missing modes honest", async () => {
     streamState.rows = [
       {
@@ -55,7 +115,13 @@ describe("TransactionStream historical payment mode", () => {
         receipt_confidence: null,
         receipt_status: null,
         user_id: null,
-        orders: { id: "order-sandbox", status: "paid", member_tier_snapshot: null, shipping_name: null, payment_mode: "sandbox" },
+        orders: {
+          id: "order-sandbox",
+          status: "paid",
+          member_tier_snapshot: null,
+          shipping_name: null,
+          payment_mode: "sandbox",
+        },
       },
       {
         id: "live-payment",
@@ -70,7 +136,13 @@ describe("TransactionStream historical payment mode", () => {
         receipt_confidence: null,
         receipt_status: null,
         user_id: null,
-        orders: { id: "order-live", status: "paid", member_tier_snapshot: null, shipping_name: null, payment_mode: "live" },
+        orders: {
+          id: "order-live",
+          status: "paid",
+          member_tier_snapshot: null,
+          shipping_name: null,
+          payment_mode: "live",
+        },
       },
       {
         id: "invalid-mode-payment",
@@ -85,7 +157,13 @@ describe("TransactionStream historical payment mode", () => {
         receipt_confidence: null,
         receipt_status: null,
         user_id: null,
-        orders: { id: "order-invalid-mode", status: "pending", member_tier_snapshot: null, shipping_name: null, payment_mode: "staging" },
+        orders: {
+          id: "order-invalid-mode",
+          status: "pending",
+          member_tier_snapshot: null,
+          shipping_name: null,
+          payment_mode: "staging",
+        },
       },
       {
         id: "missing-mode-payment",
@@ -100,7 +178,13 @@ describe("TransactionStream historical payment mode", () => {
         receipt_confidence: null,
         receipt_status: null,
         user_id: null,
-        orders: { id: "order-missing-mode", status: "pending", member_tier_snapshot: null, shipping_name: null, payment_mode: null },
+        orders: {
+          id: "order-missing-mode",
+          status: "pending",
+          member_tier_snapshot: null,
+          shipping_name: null,
+          payment_mode: null,
+        },
       },
       {
         id: "unknown-payment",

@@ -49,6 +49,15 @@ describe("P0-1/3/4: handled query errors are not reported", () => {
     expect(toasts).toEqual([]);
   });
 
+  it("local toast handling keeps incident logging", async () => {
+    const toasts = await failQuery({
+      meta: { errorToastHandledLocally: true },
+      error: new Error("Required migration unavailable"),
+    });
+    expect(logQueryError).toHaveBeenCalledTimes(1);
+    expect(toasts).toEqual([]);
+  });
+
   it("WITHOUT the flag: the same error IS logged and toasted", async () => {
     const toasts = await failQuery({ error: new Error("QUOTE_SIGN_IN_REQUIRED") });
     expect(logQueryError).toHaveBeenCalledTimes(1);
