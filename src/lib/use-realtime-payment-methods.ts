@@ -37,7 +37,9 @@ function subscribeToNetwork(onChange: () => void) {
 }
 
 function networkOnline() {
-  return onlineManager.isOnline() && (typeof navigator === "undefined" || navigator.onLine !== false);
+  return (
+    onlineManager.isOnline() && (typeof navigator === "undefined" || navigator.onLine !== false)
+  );
 }
 
 const FALLBACK: PublicPaymentMethods = {
@@ -64,6 +66,7 @@ export type RealtimePaymentMethodsOptions =
   | {
       domain?: PaymentDomain;
       productId?: string;
+      errorToastHandledLocally?: boolean;
     };
 
 export interface PaymentRailView {
@@ -91,13 +94,17 @@ export function useRealtimePaymentMethods(
   const load = useServerFn(getPublicPaymentMethods);
 
   const domain: PaymentDomain =
-    typeof options === "string"
-      ? options
-      : (options?.domain ?? "store");
-  const productId =
-    typeof options === "object" && options !== null ? options.productId : undefined;
+    typeof options === "string" ? options : (options?.domain ?? "store");
+  const productId = typeof options === "object" && options !== null ? options.productId : undefined;
 
-  const queryKey = useMemo(() => ["payment-methods", domain] as const, [domain]);
+  const localStatus = typeof options === "object" && options?.errorToastHandledLocally === true;
+  const queryKey = useMemo(
+    () =>
+      localStatus
+        ? (["payment-methods", domain, "local-status"] as const)
+        : (["payment-methods", domain] as const),
+    [domain, localStatus],
+  );
 
   const [isLive, setIsLive] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
@@ -110,6 +117,7 @@ export function useRealtimePaymentMethods(
     queryFn: () => load({ data: { domain } }),
     // Availability errors are local to payment controls, never a route crash.
     throwOnError: false,
+    ...(localStatus ? { meta: { errorToastHandledLocally: true }, retry: false } : {}),
     // Shape only. `initialData` would mark the fallback as fresh server data and
     // hide the real rails for staleTime; placeholderData never claims freshness.
     placeholderData: FALLBACK,
@@ -169,11 +177,7 @@ export function useRealtimePaymentMethods(
           setIsLive(true);
           setIsReconnecting(false);
           refresh();
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setIsLive(false);
           setIsReconnecting(true);
           refresh();
@@ -202,51 +206,78 @@ export function useRealtimePaymentMethods(
   }, [qc, domain, productId]);
 
   // A polling read can change authority without a realtime row event.
-  const lastAvailability=useRef<string|null>(null);
-  useEffect(()=>{
-    if(query.isPlaceholderData||query.isFetching||query.isError||!query.data)return;
-    const m=query.data;
-    const signature=JSON.stringify([domain,m.hitpayReady,m.whatsappReady,m.duitnowReady,m.domainRules,m.whatsappNumber,m.duitnowQrImageUrl,m.duitnowAccountName,m.duitnowAccountNumber,m.hitpayReadyUntil]);
-    if(lastAvailability.current!==null&&lastAvailability.current!==signature){
-      void qc.invalidateQueries({queryKey:["checkout-rails"]});
-      void qc.invalidateQueries({queryKey:["product-checkout-rails"]});
-      void qc.resetQueries({queryKey:["duitnow-qr"]});
-      void qc.invalidateQueries({queryKey:["store-whatsapp-number"]});
+  const lastAvailability = useRef<string | null>(null);
+  useEffect(() => {
+    if (query.isPlaceholderData || query.isFetching || query.isError || !query.data) return;
+    const m = query.data;
+    const signature = JSON.stringify([
+      domain,
+      m.hitpayReady,
+      m.whatsappReady,
+      m.duitnowReady,
+      m.domainRules,
+      m.whatsappNumber,
+      m.duitnowQrImageUrl,
+      m.duitnowAccountName,
+      m.duitnowAccountNumber,
+      m.hitpayReadyUntil,
+    ]);
+    if (lastAvailability.current !== null && lastAvailability.current !== signature) {
+      void qc.invalidateQueries({ queryKey: ["checkout-rails"] });
+      void qc.invalidateQueries({ queryKey: ["product-checkout-rails"] });
+      void qc.resetQueries({ queryKey: ["duitnow-qr"] });
+      void qc.invalidateQueries({ queryKey: ["store-whatsapp-number"] });
     }
-    lastAvailability.current=signature;
-  },[qc,domain,query.data,query.isPlaceholderData,query.isFetching,query.isError]);
-  const [expiredStamp,setExpiredStamp]=useState<string|null>(null);
-  const until=query.data?.hitpayReadyUntil??null;
-  useEffect(()=>{
-    if(!until)return;
-    const expire=()=>{setExpiredStamp(until);void qc.invalidateQueries({queryKey:["payment-methods"]});void qc.invalidateQueries({queryKey:["checkout-rails"]});void qc.invalidateQueries({queryKey:["product-checkout-rails"]});};
-    const ms=Date.parse(until)-Date.now();
-    if(!Number.isFinite(ms)||ms<=0){expire();return;}
-    const timer=setTimeout(expire,ms);return ()=>clearTimeout(timer);
-  },[qc,until]);
+    lastAvailability.current = signature;
+  }, [qc, domain, query.data, query.isPlaceholderData, query.isFetching, query.isError]);
+  const [expiredStamp, setExpiredStamp] = useState<string | null>(null);
+  const until = query.data?.hitpayReadyUntil ?? null;
+  useEffect(() => {
+    if (!until) return;
+    const expire = () => {
+      setExpiredStamp(until);
+      void qc.invalidateQueries({ queryKey: ["payment-methods"] });
+      void qc.invalidateQueries({ queryKey: ["checkout-rails"] });
+      void qc.invalidateQueries({ queryKey: ["product-checkout-rails"] });
+    };
+    const ms = Date.parse(until) - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) {
+      expire();
+      return;
+    }
+    const timer = setTimeout(expire, ms);
+    return () => clearTimeout(timer);
+  }, [qc, until]);
   const currentData =
     isOnline && !query.isError && !query.isFetching && !query.isPlaceholderData
-      ? (query.data && until && (expiredStamp===until||Date.parse(until)<=Date.now()) ? {...query.data,hitpayReady:false,hitpay_ready:false,allowed_for_domain:query.data.allowed_for_domain.filter(r=>r!=="hitpay")} : query.data ?? FALLBACK)
+      ? query.data && until && (expiredStamp === until || Date.parse(until) <= Date.now())
+        ? {
+            ...query.data,
+            hitpayReady: false,
+            hitpay_ready: false,
+            allowed_for_domain: query.data.allowed_for_domain.filter((r) => r !== "hitpay"),
+          }
+        : (query.data ?? FALLBACK)
       : FALLBACK;
 
   const rails = useMemo(() => {
     const methods = currentData;
     const hitpayReady = Boolean(
       methods.hitpayReady &&
-        methods.hitpayEnabled &&
-        (methods.domainRules?.[domain]?.hitpay ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.hitpay),
+      methods.hitpayEnabled &&
+      (methods.domainRules?.[domain]?.hitpay ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.hitpay),
     );
     const duitnowReady = Boolean(
       !isHitpayOnlyDomain(domain) &&
-        methods.duitnowReady &&
-        methods.duitnowEnabled &&
-        (methods.domainRules?.[domain]?.duitnow ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.duitnow),
+      methods.duitnowReady &&
+      methods.duitnowEnabled &&
+      (methods.domainRules?.[domain]?.duitnow ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.duitnow),
     );
     const whatsappReady = Boolean(
       !isHitpayOnlyDomain(domain) &&
-        methods.whatsappReady &&
-        methods.whatsappEnabled &&
-        (methods.domainRules?.[domain]?.whatsapp ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.whatsapp),
+      methods.whatsappReady &&
+      methods.whatsappEnabled &&
+      (methods.domainRules?.[domain]?.whatsapp ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.whatsapp),
     );
 
     return [
@@ -295,8 +326,6 @@ export function railAllowed(
         ? (methods.whatsappReady ?? methods.whatsapp_ready ?? false)
         : (methods.duitnowReady ?? methods.duitnow_ready ?? false);
   const domainRule =
-    methods.domainRules?.[domain]?.[rail] ??
-    DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.[rail] ??
-    false;
+    methods.domainRules?.[domain]?.[rail] ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.[rail] ?? false;
   return Boolean(global && ready && domainRule);
 }

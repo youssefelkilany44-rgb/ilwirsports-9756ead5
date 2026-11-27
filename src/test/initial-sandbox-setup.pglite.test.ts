@@ -143,4 +143,23 @@ describe("initial sandbox setup PostgreSQL function contract", () => {
       );
     }
   });
+  it("R87 keeps one-time onboarding available after revision installation, but not after v2 authority or any prior save", async () => {
+    await db.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261127154000_sandbox_setup_revision_compatibility.sql"),"utf8"));
+    await db.exec("CREATE FUNCTION public.hitpay_config_revision_v1() RETURNS text LANGUAGE sql AS $$ SELECT 'fixture'::text $$");
+    expect(await status()).toBe(true);
+    await db.exec("CREATE FUNCTION public.admin_payment_readiness_v2() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$");
+    expect(await status()).toBe(false);
+    await expect(save()).rejects.toThrow("SANDBOX_INITIAL_SETUP_UNAVAILABLE");
+    await db.exec("DROP FUNCTION public.admin_payment_readiness_v2()");
+    await db.exec("SET ROLE service_role");
+    await expect(save(member)).rejects.toThrow("PAYMENT_ADMIN_REQUIRED");
+    await save();
+    expect(await status()).toBe(false);
+    await expect(save()).rejects.toThrow("SANDBOX_INITIAL_SETUP_UNAVAILABLE");
+    await db.exec("RESET ROLE");
+    expect(await q("SELECT count(*)::int AS n FROM vault.secrets WHERE name LIKE 'hitpay_sandbox_%'")).toEqual([{n:3}]);
+    expect(await q("SELECT mode,hitpay_enabled FROM public.hitpay_settings")).toEqual([{mode:"sandbox",hitpay_enabled:true}]);
+    expect(await q("SELECT count(*)::int AS n FROM vault.secrets WHERE name LIKE 'hitpay_live_%'")).toEqual([{n:2}]);
+  });
+
 });

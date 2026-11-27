@@ -51,12 +51,13 @@ import { AdminProductMediaViewer } from "@/components/store/AdminProductMediaVie
 import { resolveAdminProductMedia } from "@/lib/store/admin-product-media";
 import { getMyStorePerms } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   filterMerchantProducts, formatListedProductPrice, merchantProductVisibility,
   merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts,
-  merchantBulkRailEligible,
+  merchantBulkRailEligible, merchantProductPaymentKind,
 } from "@/lib/store/merchant-product-index";
 import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/merchant-product-index";
 
@@ -121,6 +122,9 @@ function ProductsPage() {
     queryKey: ["admin-products"],
     queryFn: () => list(),
     throwOnError: false,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
   const {
     data: draftIds,
@@ -134,6 +138,18 @@ function ProductsPage() {
   });
   const permsQ = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms(), throwOnError: false });
   const canEdit = !permsQ.isError && permsQ.data?.perms.edit === true;
+  useEffect(() => {
+    // Use change events as hints; re-read the authenticated catalog, never use
+    // event payloads as payment or price authority. Polling covers child tables
+    // not in the realtime publication and reconnect gaps.
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: ["admin-products"] });
+      void qc.invalidateQueries({ queryKey: ["product-rail-management"] });
+    };
+    return createSafeChannel("merchant:catalog-index", ch => {
+      ch.on("postgres_changes", {event: "*", schema: "public", table: "products"}, refresh);
+    }, status => { if (status === "SUBSCRIBED") refresh(); });
+  }, [qc]);
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [mediaFor, setMediaFor] = useState<{
@@ -159,7 +175,7 @@ function ProductsPage() {
   const bulkUpdateRailsFn = useServerFn(manageBulkProductRailManagement);
   const [bulkPreview,setBulkPreview]=useState<BulkProductRailResult|null>(null);
   const [bulkReceipt,setBulkReceipt]=useState<BulkProductRailResult|null>(null);
-  const paymentMethods = useRealtimePaymentMethods();
+  const paymentMethods = useRealtimePaymentMethods({domain:"store", errorToastHandledLocally:true});
   const hitpayReady = paymentMethods.hitpayReady === true;
   const whatsappReady = paymentMethods.whatsappReady === true;
   const duitnowReady = paymentMethods.duitnowReady === true;
@@ -317,7 +333,7 @@ function ProductsPage() {
     productKind,
   ), productSort);
   const eligibleBulkIds = rawProducts
-    .filter((p) => selected.has(p.id) && merchantBulkRailEligible(p))
+    .filter((p) => selected.has(p.id) && (merchantBulkRailEligible(p) && merchantProductPaymentKind(p) === "paid"))
     .map((p) => p.id);
 
   function toggleSelected(id: string) {
@@ -713,7 +729,7 @@ function ProductsPage() {
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           {String(p.product_kind ?? "Not specified").replaceAll("_", " ")}
-                          {canEdit && <ProductRailControls productId={p.id}/>}
+                          {canEdit && <ProductRailControls productId={p.id} catalogPaymentKind={merchantProductPaymentKind(p)}/>}
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           <span>{p.product_variants?.length ?? 0} variants</span>
@@ -877,7 +893,7 @@ function ProductsPage() {
                           </button>
                         )}
                       </div>
-                      {canEdit && <ProductRailControls productId={p.id} />}
+                      {canEdit && <ProductRailControls productId={p.id} catalogPaymentKind={merchantProductPaymentKind(p)} />}
                       {canEdit && (
                         <div role="group" aria-label="Secondary product actions" className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                           <button

@@ -15,7 +15,31 @@ const reasons = {
   domain_restricted: "Domain restriction",
   product_disabled: "Product preference off",
 };
-export function ProductRailControls({ productId }: { productId: string }) {
+import type { MerchantProductPaymentKind } from "@/lib/store/merchant-product-index";
+
+export function ProductRailControls({
+  productId,
+  catalogPaymentKind,
+}: {
+  productId: string;
+  catalogPaymentKind?: MerchantProductPaymentKind;
+}) {
+  if (catalogPaymentKind === "free")
+    return (
+      <p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">
+        Free claim: no payment required.
+      </p>
+    );
+  if (catalogPaymentKind === "external")
+    return (
+      <p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">
+        External checkout: no ILWIR payment methods.
+      </p>
+    );
+  return <PaidProductRailControls key={productId} productId={productId} />;
+}
+
+function PaidProductRailControls({ productId }: { productId: string }) {
   const [open, setOpen] = useState(false),
     [edit, setEdit] = useState<RailFlags | null>(null),
     [preview, setPreview] = useState<Extract<ProductRailResult, { state: "preview" }> | null>(null),

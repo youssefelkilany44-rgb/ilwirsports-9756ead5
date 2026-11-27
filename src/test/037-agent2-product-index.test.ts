@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterMerchantProducts, formatListedProductPrice, merchantProductVisibility,
   merchantPhysicalInventory, merchantVariantLabel, sortMerchantProducts,
-  merchantBulkRailEligible,
+  merchantBulkRailEligible, merchantProductPaymentKind,
 } from "@/lib/store/merchant-product-index";
 
 const products = [
@@ -74,5 +74,33 @@ describe("Spec037 A07 product index", () => {
     const before = JSON.stringify(products);
     sortMerchantProducts(filterMerchantProducts(products, "hood", "draft"), "price-high");
     expect(JSON.stringify(products)).toBe(before);
+  });
+});
+
+describe("R87 payment classification from complete catalog prices", () => {
+  const free = {
+    product_kind: "digital_download", billing_model: "free", price_cents: 0,
+    product_variants: [{price_cents: 0}], product_packages: [],
+  };
+  it("classifies an explicit, fully verified zero-price product without gateway readiness", () => {
+    expect(merchantProductPaymentKind(free)).toBe("free");
+    expect(merchantProductPaymentKind({...free, product_kind:"physical"})).toBe("free");
+  });
+  it("does not infer free from a zero base price, partial prices or a contradictory billing model", () => {
+    for (const product of [
+      {...free, billing_model:"one_time"},
+      {...free, product_packages:undefined},
+      {...free, product_variants:[{price_cents:null}]},
+      {...free, product_packages:[{price_cents:100}]},
+      {...free, product_variants:[{price_cents:100}]},
+      {...free, product_kind:"power_up"},
+      {...free, delivery_method:"account_unlock"},
+    ]) expect(merchantProductPaymentKind(product)).toBe("unknown");
+  });
+  it("identifies paid prices in variants and packages, and external links separately", () => {
+    expect(merchantProductPaymentKind({...free,billing_model:"one_time",price_cents:100})).toBe("paid");
+    expect(merchantProductPaymentKind({...free,billing_model:"one_time",product_packages:[{price_cents:100}]})).toBe("paid");
+    expect(merchantProductPaymentKind({...free,billing_model:"one_time",product_variants:[{price_cents:100}]})).toBe("paid");
+    expect(merchantProductPaymentKind({...free,product_kind:"external_link"})).toBe("external");
   });
 });
