@@ -12678,6 +12678,282 @@ export type Database = {
           },
         ]
       }
+      store_media_assets: {
+        Row: {
+          actor: string
+          alt: string
+          archived: boolean
+          bytes: number
+          created_at: string
+          focal_x: number
+          focal_y: number
+          folder: string
+          id: string
+          mime: string
+          name: string
+          path: string
+          sha256: string
+          version: number
+        }
+        Insert: {
+          actor: string
+          alt?: string
+          archived?: boolean
+          bytes: number
+          created_at?: string
+          focal_x?: number
+          focal_y?: number
+          folder?: string
+          id?: string
+          mime: string
+          name: string
+          path: string
+          sha256: string
+          version?: number
+        }
+        Update: {
+          actor?: string
+          alt?: string
+          archived?: boolean
+          bytes?: number
+          created_at?: string
+          focal_x?: number
+          focal_y?: number
+          folder?: string
+          id?: string
+          mime?: string
+          name?: string
+          path?: string
+          sha256?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      store_media_reference_backfill_receipts: {
+        Row: {
+          actor: string
+          batch_limit: number
+          created_at: string
+          request_id: string
+          result: Json
+          source: string
+        }
+        Insert: {
+          actor: string
+          batch_limit: number
+          created_at?: string
+          request_id: string
+          result: Json
+          source: string
+        }
+        Update: {
+          actor?: string
+          batch_limit?: number
+          created_at?: string
+          request_id?: string
+          result?: Json
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_media_reference_backfill_receipts_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "store_media_reference_sources"
+            referencedColumns: ["source"]
+          },
+        ]
+      }
+      store_media_reference_gaps: {
+        Row: {
+          field: string
+          reason: string
+          record_id: string
+          record_revision: number
+          source: string
+        }
+        Insert: {
+          field: string
+          reason: string
+          record_id: string
+          record_revision: number
+          source: string
+        }
+        Update: {
+          field?: string
+          reason?: string
+          record_id?: string
+          record_revision?: number
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_media_reference_gaps_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "store_media_reference_sources"
+            referencedColumns: ["source"]
+          },
+        ]
+      }
+      store_media_reference_sources: {
+        Row: {
+          backfilled: boolean
+          cursor_id: string | null
+          cursor_revision: number
+          fields: string[]
+          id_column: string
+          revision_column: string | null
+          scanned: number
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          backfilled?: boolean
+          cursor_id?: string | null
+          cursor_revision?: number
+          fields: string[]
+          id_column: string
+          revision_column?: string | null
+          scanned?: number
+          source: string
+          updated_at?: string
+        }
+        Update: {
+          backfilled?: boolean
+          cursor_id?: string | null
+          cursor_revision?: number
+          fields?: string[]
+          id_column?: string
+          revision_column?: string | null
+          scanned?: number
+          source?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      store_media_references: {
+        Row: {
+          field: string
+          record_id: string
+          record_revision: number
+          sha256: string
+          source: string
+        }
+        Insert: {
+          field: string
+          record_id: string
+          record_revision: number
+          sha256: string
+          source: string
+        }
+        Update: {
+          field?: string
+          record_id?: string
+          record_revision?: number
+          sha256?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_media_references_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "store_media_reference_sources"
+            referencedColumns: ["source"]
+          },
+        ]
+      }
+      store_media_uploads: {
+        Row: {
+          actor: string
+          asset_id: string | null
+          attempts: number
+          bytes: number
+          created_at: string
+          expected_sha256: string | null
+          expires_at: string
+          failure: string | null
+          folder: string
+          id: string
+          lease: string | null
+          lease_until: string | null
+          mime: string
+          name: string
+          origin_kind: string
+          origin_source_id: string | null
+          origin_source_sha: string | null
+          origin_transform: Json | null
+          origin_url: string | null
+          output_height: number | null
+          output_width: number | null
+          state: string
+        }
+        Insert: {
+          actor: string
+          asset_id?: string | null
+          attempts?: number
+          bytes: number
+          created_at?: string
+          expected_sha256?: string | null
+          expires_at?: string
+          failure?: string | null
+          folder: string
+          id: string
+          lease?: string | null
+          lease_until?: string | null
+          mime: string
+          name: string
+          origin_kind?: string
+          origin_source_id?: string | null
+          origin_source_sha?: string | null
+          origin_transform?: Json | null
+          origin_url?: string | null
+          output_height?: number | null
+          output_width?: number | null
+          state?: string
+        }
+        Update: {
+          actor?: string
+          asset_id?: string | null
+          attempts?: number
+          bytes?: number
+          created_at?: string
+          expected_sha256?: string | null
+          expires_at?: string
+          failure?: string | null
+          folder?: string
+          id?: string
+          lease?: string | null
+          lease_until?: string | null
+          mime?: string
+          name?: string
+          origin_kind?: string
+          origin_source_id?: string | null
+          origin_source_sha?: string | null
+          origin_transform?: Json | null
+          origin_url?: string | null
+          output_height?: number | null
+          output_width?: number | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_media_uploads_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "store_media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_media_uploads_origin_source_id_fkey"
+            columns: ["origin_source_id"]
+            isOneToOne: false
+            referencedRelation: "store_media_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_offer_evaluations: {
         Row: {
           applied_tiers: Json
@@ -13012,6 +13288,134 @@ export type Database = {
           snapshot?: Json
         }
         Relationships: []
+      }
+      store_visual_page_receipts: {
+        Row: {
+          actor: string
+          created_at: string
+          page_id: string
+          request: Json
+          request_id: string
+          result: Json
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          page_id: string
+          request: Json
+          request_id: string
+          result: Json
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          page_id?: string
+          request?: Json
+          request_id?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_visual_page_receipts_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "store_visual_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_visual_page_revisions: {
+        Row: {
+          actor: string
+          created_at: string
+          document: Json
+          page_id: string
+          revision: number
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          document: Json
+          page_id: string
+          revision: number
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          document?: Json
+          page_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_visual_page_revisions_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "store_visual_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_visual_pages: {
+        Row: {
+          archived: boolean
+          draft_revision: number
+          id: string
+          kind: string
+          publish_at: string | null
+          published_revision: number | null
+          scheduled_revision: number | null
+          slug: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          archived?: boolean
+          draft_revision: number
+          id: string
+          kind: string
+          publish_at?: string | null
+          published_revision?: number | null
+          scheduled_revision?: number | null
+          slug: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          archived?: boolean
+          draft_revision?: number
+          id?: string
+          kind?: string
+          publish_at?: string | null
+          published_revision?: number | null
+          scheduled_revision?: number | null
+          slug?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visual_draft_revision_fk"
+            columns: ["id", "draft_revision"]
+            isOneToOne: false
+            referencedRelation: "store_visual_page_revisions"
+            referencedColumns: ["page_id", "revision"]
+          },
+          {
+            foreignKeyName: "visual_published_revision_fk"
+            columns: ["id", "published_revision"]
+            isOneToOne: false
+            referencedRelation: "store_visual_page_revisions"
+            referencedColumns: ["page_id", "revision"]
+          },
+          {
+            foreignKeyName: "visual_scheduled_revision_fk"
+            columns: ["id", "scheduled_revision"]
+            isOneToOne: false
+            referencedRelation: "store_visual_page_revisions"
+            referencedColumns: ["page_id", "revision"]
+          },
+        ]
       }
       store_volume_tiers: {
         Row: {
@@ -15912,11 +16316,33 @@ export type Database = {
         }
         Returns: undefined
       }
+      backfill_store_media_references: {
+        Args: {
+          p_actor: string
+          p_limit?: number
+          p_request: string
+          p_source: string
+        }
+        Returns: Json
+      }
       begin_store_payment_attempt: {
         Args: { _mode: string; _order_id: string; _quote_hash: string }
         Returns: Json
       }
       bind_legacy_team_currency: { Args: { _team_id: string }; Returns: string }
+      bounded_store_media_reference_value:
+        | {
+            Args: { p_value: Json }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.bounded_store_media_reference_value(p_value => text), public.bounded_store_media_reference_value(p_value => jsonb). Try renaming the parameters or the function itself in the database so function overloading can be resolved"[]
+          }
+        | {
+            Args: { p_value: string }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.bounded_store_media_reference_value(p_value => text), public.bounded_store_media_reference_value(p_value => jsonb). Try renaming the parameters or the function itself in the database so function overloading can be resolved"[]
+          }
       can_access_session_chat: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -16669,6 +17095,37 @@ export type Database = {
         Args: { _order_id: string; _quote: Json }
         Returns: Json
       }
+      finish_store_media_upload: {
+        Args: {
+          p_actor: string
+          p_job: string
+          p_lease: string
+          p_path: string
+          p_sha: string
+        }
+        Returns: {
+          actor: string
+          alt: string
+          archived: boolean
+          bytes: number
+          created_at: string
+          focal_x: number
+          focal_y: number
+          folder: string
+          id: string
+          mime: string
+          name: string
+          path: string
+          sha256: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "store_media_assets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       flex_apply_confirmed_result: {
         Args: { _result_id: string }
         Returns: undefined
@@ -16737,6 +17194,7 @@ export type Database = {
           phone_verified_at: string
         }[]
       }
+      get_my_reward_points_balance: { Args: never; Returns: number }
       get_my_total_xp: { Args: never; Returns: number }
       get_nearby_venues_with_sessions: {
         Args: { p_lat: number; p_lng: number; p_radius_km?: number }
@@ -16978,6 +17436,10 @@ export type Database = {
       ilwir_r166_emit_public_session_refresh: {
         Args: { _session_id: string }
         Returns: undefined
+      }
+      inspect_store_media_reference_index: {
+        Args: { p_actor: string; p_asset: string }
+        Returns: Json
       }
       is_club_admin: {
         Args: { _club_id: string; _user_id: string }
@@ -17276,6 +17738,21 @@ export type Database = {
         }
         Returns: boolean
       }
+      mutate_store_visual_page: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_document?: Json
+          p_expected: number
+          p_id: string
+          p_kind?: string
+          p_publish_at?: string
+          p_request_id: string
+          p_slug?: string
+          p_target_revision?: number
+        }
+        Returns: Json
+      }
       my_billing_history: {
         Args: { _limit?: number }
         Returns: {
@@ -17404,6 +17881,7 @@ export type Database = {
         Args: { p_host_id: string; p_session_id: string }
         Returns: Json
       }
+      read_store_visual_page: { Args: { p_slug: string }; Returns: Json }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       recompute_league_standings: {
         Args: { _season_id: string }
@@ -18029,6 +18507,17 @@ export type Database = {
       }
       sync_profile_display_tier: {
         Args: { _user_id: string }
+        Returns: undefined
+      }
+      sync_store_media_reference_row: {
+        Args: {
+          p_deleted?: boolean
+          p_fields: string[]
+          p_id: string
+          p_revision: number
+          p_row: unknown
+          p_source: string
+        }
         Returns: undefined
       }
       transfer_club_ownership: {
