@@ -1,21 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ShieldAlert,
-} from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  getPaymentOrchestrationSettings,
-} from "@/lib/hitpay-settings.functions";
-import {
-  type HitpayAdminSettingsView,
-} from "@/lib/hitpay-settings.types";
+import { getPaymentOrchestrationSettings } from "@/lib/hitpay-settings.functions";
+import { type HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { TelemetryHeader } from "@/components/admin/payments/TelemetryHeader";
 import { PaymentConfigurationPanel } from "@/components/admin/payments/PaymentConfigurationPanel";
 import { getPaymentConfiguration } from "@/lib/store/payment-configuration.functions";
 import { PAYMENT_SETTINGS_INCIDENT_FREEZE } from "@/lib/store/payment-configuration";
 import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
+import { PaymentRecoveryOverview } from "@/components/admin/payments/PaymentRecoveryOverview";
 import { SecretCards } from "@/components/admin/payments/SecretCards";
 import { ManualRailsCard } from "@/components/admin/payments/ManualRailsCard";
 import { TransactionStream } from "@/components/admin/payments/TransactionStream";
@@ -36,6 +31,8 @@ export function PaymentCommandCenter() {
     queryKey: ["payment-config-v1"],
     queryFn: () => loadVerified(),
     enabled: !!data && !isError,
+    // Still report the actual incident; avoid duplicating the visible inline alert.
+    meta: { errorToastHandledLocally: true },
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -78,28 +75,87 @@ export function PaymentCommandCenter() {
 
   // The existing authenticated settings view is a read-only incident fallback.
   // It is never treated as verified payment readiness or mutation authorization.
-  if (PAYMENT_SETTINGS_INCIDENT_FREEZE || !verified.isSuccess || !verified.data || verified.isPlaceholderData || verified.isFetching) {
+  if (
+    PAYMENT_SETTINGS_INCIDENT_FREEZE ||
+    !verified.isSuccess ||
+    !verified.data ||
+    verified.isPlaceholderData ||
+    verified.isFetching
+  ) {
     return (
-      <section className="space-y-4 rounded-xl border border-border bg-card p-4" aria-label="Payment configuration recovery">
-        <h3 className="font-semibold">Payment settings (read-only)</h3>
-        {verified.isFetching || verified.isPending ? (
-          <p role="status">Checking payment configuration authority...</p>
-        ) : verified.isSuccess && verified.data && !verified.isPlaceholderData ? (
-          <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
-            <p>Configuration read verified. Payment settings changes remain paused pending the full release verification.</p>
-            <Button type="button" variant="outline" onClick={() => { void verified.refetch({ throwOnError: false }); }}>Retry verification</Button>
-          </div>
-        ) : (
-          <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
-            <p>Payment configuration authority is unavailable. Required database migrations may be missing.</p>
-            <p className="text-sm">Changes to payment mode, rails, credentials and payment destinations are disabled pending full release verification. New payment availability is not verified.</p>
-            <Button type="button" variant="outline" onClick={() => { void verified.refetch({ throwOnError: false }); }}>Retry verification</Button>
-          </div>
-        )}
-        <p className="text-sm">Reported mode: <strong>{data.active_mode ?? data.mode ?? "unknown"}</strong> ({data.modeSource === "settings" ? "stored configuration" : "legacy effective mode"}; not readiness evidence)</p>
-        <ul className="space-y-1 text-sm">{PAYMENT_RAILS.map(rail => (
-          <li key={rail}>{rail}: {data.rails?.[rail]?.enabled === true ? "legacy reported enabled" : data.rails?.[rail]?.enabled === false ? "legacy reported disabled" : "unknown"}; readiness unverified</li>
-        ))}</ul>
+      <section className="space-y-6">
+        <TelemetryHeader
+          activeMode={data.active_mode ?? data.mode}
+          updatedAt={updatedAt}
+          onRefresh={() => refetch()}
+          isRefreshing={isFetching}
+          authorityUnverified
+        />
+        <section
+          className="space-y-4 rounded-xl border border-border bg-card p-4"
+          aria-label="Payment configuration recovery"
+        >
+          <h3 className="font-semibold">Payment settings (read-only)</h3>
+          {verified.isFetching || verified.isPending ? (
+            <p role="status">Checking payment configuration authority...</p>
+          ) : verified.isSuccess && verified.data && !verified.isPlaceholderData ? (
+            <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
+              <p>
+                Configuration read verified. Payment settings changes remain paused pending the full
+                release verification.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void verified.refetch({ throwOnError: false });
+                }}
+              >
+                Retry verification
+              </Button>
+            </div>
+          ) : (
+            <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
+              <p>
+                Payment configuration authority is unavailable. Required database migrations may be
+                missing.
+              </p>
+              <p className="text-sm">
+                Changes to payment mode, rails, credentials and payment destinations are disabled
+                pending full release verification. New payment availability is not verified.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void verified.refetch({ throwOnError: false });
+                }}
+              >
+                Retry verification
+              </Button>
+            </div>
+          )}
+          <p className="text-sm">
+            Reported mode: <strong>{data.active_mode ?? data.mode ?? "unknown"}</strong> (
+            {data.modeSource === "settings" ? "stored configuration" : "legacy effective mode"}; not
+            readiness evidence)
+          </p>
+          <ul className="space-y-1 text-sm">
+            {PAYMENT_RAILS.map((rail) => (
+              <li key={rail}>
+                {rail}:{" "}
+                {data.rails?.[rail]?.enabled === true
+                  ? "legacy reported enabled"
+                  : data.rails?.[rail]?.enabled === false
+                    ? "legacy reported disabled"
+                    : "unknown"}
+                ; readiness unverified
+              </li>
+            ))}
+          </ul>
+          <PaymentRecoveryOverview settings={data} />
+        </section>
+        <TransactionStream activeMode={data.active_mode ?? data.mode} />
       </section>
     );
   }

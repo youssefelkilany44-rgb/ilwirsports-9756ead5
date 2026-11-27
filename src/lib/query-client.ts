@@ -1,9 +1,21 @@
 import { QueryCache, QueryClient, MutationCache } from "@tanstack/react-query";
 import { isAuthLapsed, markAuthLapse } from "./auth-lapse";
 
+// Shape of the external error fields we inspect; never assume a valid HTTP response.
+type ErrorFields = {
+  status?: unknown;
+  statusCode?: unknown;
+  code?: unknown;
+  message?: unknown;
+  name?: unknown;
+  __isAuthError?: unknown;
+  response?: { status?: unknown };
+  cause?: { status?: unknown };
+};
+
 export function extractStatus(err: unknown): number | undefined {
   if (!err || typeof err !== "object") return undefined;
-  const e = err as any;
+  const e = err as ErrorFields;
   if (typeof Response !== "undefined" && e instanceof Response) return e.status;
   if (typeof e.status === "number") return e.status;
   if (typeof e.statusCode === "number") return e.statusCode;
@@ -45,7 +57,7 @@ export function isAuthError(err: unknown) {
   if (!err) return false;
   const s = extractStatus(err);
   if (s === 401 || s === 403) return true;
-  const e = err as any;
+  const e = err as ErrorFields;
 
   // Supabase AuthError / PostgrestError shapes.
   if (e?.__isAuthError === true) return true;
@@ -92,16 +104,21 @@ const TECHNICAL_MESSAGE =
   /environment variable|SUPABASE_|SERVICE_ROLE|PUBLISHABLE_KEY|Lovable Cloud|PGRST\d|relation "|schema cache|column "|permission denied for|row-level security|apikey|TypeError|ReferenceError|SyntaxError|Cannot read |fetch failed|NetworkError|edge function|upstream|timeout|read failed/i;
 
 export function userMessage(err: unknown, fallback: string) {
-  const msg = (err as any)?.message;
-  if (typeof msg === "string" && msg.trim().length > 0 && msg.length < 200 &&
-      !/^(\{.*\}|\[.*\])$/.test(msg.trim()) && !TECHNICAL_MESSAGE.test(msg))
+  const msg = (err as ErrorFields)?.message;
+  if (
+    typeof msg === "string" &&
+    msg.trim().length > 0 &&
+    msg.length < 200 &&
+    !/^(\{.*\}|\[.*\])$/.test(msg.trim()) &&
+    !TECHNICAL_MESSAGE.test(msg)
+  )
     return msg.trim();
   return fallback;
 }
 
 export function isServerHiccupError(err: unknown): boolean {
   const status = extractStatus(err);
-  const msg = (err as any)?.message?.toString().toLowerCase() ?? "";
+  const msg = (err as ErrorFields)?.message?.toString().toLowerCase() ?? "";
   return (
     status === 500 || msg.includes("server hiccup") || msg.includes("server function returned 500")
   );
@@ -120,7 +137,7 @@ export function isBackendUnavailableError(err: unknown): boolean {
   const status = extractStatus(err);
   if (status !== undefined && status >= 500 && status < 600) return true;
   if (status === 408) return true;
-  const e = err as any;
+  const e = err as ErrorFields;
   const name = typeof e?.name === "string" ? e.name : "";
   if (name === "TimeoutError" || name === "AbortError") return true;
   if (e?.code === "57014") return true; // Postgres query_canceled (statement timeout)
@@ -163,7 +180,7 @@ async function toastError(message: string) {
  * instead of throwing. The route's auth guard redirects to /login on its
  * own — this just keeps the UI rendering its safe empty state in the meantime.
  *
- * Three typed forms are provided so callers never need `as any`:
+ * Three typed forms are provided so callers never need `as ErrorFields`:
  *
  *   // 1. Explicit fallback — T is inferred from `fn`, fallback must match T.
  *   withAuthFallback(() => listClubs(), [])
@@ -205,7 +222,7 @@ export function withAuthFallback<T>(
   };
 }
 
-/** Convenience: typed empty-array fallback (no `as any` at call sites). */
+/** Convenience: typed empty-array fallback (no `as ErrorFields` at call sites). */
 export function withAuthFallbackArray<T>(
   fn: () => Promise<readonly T[] | T[] | null | undefined>,
 ): () => Promise<T[]> {
@@ -269,7 +286,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return;
         }
         if (query.state.data !== undefined) return;
-        if (handledLocally) return;
+        if (handledLocally || query.meta?.errorToastHandledLocally === true) return;
         notify(userMessage(error, "Couldn't load. Tap retry to try again."));
       },
     }),

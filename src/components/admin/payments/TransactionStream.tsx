@@ -1,10 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  RefreshCw,
-  Eye,
-  CreditCard,
-} from "lucide-react";
+import { RefreshCw, Eye, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -45,7 +41,13 @@ export interface TransactionStreamProps {
   activeMode?: "sandbox" | "live";
 }
 
-type StatusFilterOption = "all" | "pending" | "pending_review" | "succeeded" | "failed" | "refunded";
+type StatusFilterOption =
+  | "all"
+  | "pending"
+  | "pending_review"
+  | "succeeded"
+  | "failed"
+  | "refunded";
 
 const PAGE_SIZE = 50;
 
@@ -92,7 +94,10 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
   const [flashedRowIds, setFlashedRowIds] = useState<Set<string>>(new Set());
   const [selectedTx, setSelectedTx] = useState<TransactionRow | null>(null);
 
-  const queryKey = useMemo(() => ["admin-payments-stream", limit, statusFilter], [limit, statusFilter]);
+  const queryKey = useMemo(
+    () => ["admin-payments-stream", limit, statusFilter],
+    [limit, statusFilter],
+  );
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey,
@@ -122,6 +127,9 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
       };
     },
     refetchInterval: 20_000,
+    throwOnError: false,
+    retry: false,
+    placeholderData: undefined,
   });
 
   // Realtime subscription via createSafeChannel on channel `admin:payments` (T024)
@@ -150,13 +158,9 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
             }
             void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
           },
-        ).on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "payments" },
-          () => {
-            void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
-          },
-        );
+        ).on("postgres_changes", { event: "UPDATE", schema: "public", table: "payments" }, () => {
+          void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
+        });
       },
       (status) => {
         if (status === "SUBSCRIBED") {
@@ -261,10 +265,7 @@ export function TransactionStream({ activeMode }: TransactionStreamProps) {
             className="min-h-11 gap-1 px-3 text-xs"
           >
             <RefreshCw
-              className={cn(
-                "h-3.5 w-3.5",
-                isFetching && "animate-spin motion-reduce:animate-none",
-              )}
+              className={cn("h-3.5 w-3.5", isFetching && "animate-spin motion-reduce:animate-none")}
             />
             <span>Refresh</span>
           </Button>

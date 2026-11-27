@@ -9,6 +9,7 @@ export interface TelemetryHeaderProps {
   updatedAt?: string | null;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  authorityUnverified?: boolean;
 }
 
 export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
@@ -19,9 +20,9 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
       startOfDay.setHours(0, 0, 0, 0);
       const startIso = startOfDay.toISOString();
 
-      let paymentsToday = 0;
-      let pendingReview = 0;
-      let webhookFailures = 0;
+      let paymentsToday: number | null = null;
+      let pendingReview: number | null = null;
+      let webhookFailures: number | null = null;
 
       try {
         const { count, error } = await supabase
@@ -30,11 +31,14 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
           .gte("created_at", startIso);
         if (error) {
           console.warn("[TelemetryHeader] paymentsToday count query note", error.message);
-        } else if (typeof count === "number") {
+        } else if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
           paymentsToday = count;
         }
       } catch (err) {
-        console.warn("[TelemetryHeader] paymentsToday query error", err instanceof Error ? err.message : String(err));
+        console.warn(
+          "[TelemetryHeader] paymentsToday query error",
+          err instanceof Error ? err.message : String(err),
+        );
       }
 
       try {
@@ -44,11 +48,14 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
           .eq("status", "pending_review");
         if (error) {
           console.warn("[TelemetryHeader] pendingReview count query note", error.message);
-        } else if (typeof count === "number") {
+        } else if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
           pendingReview = count;
         }
       } catch (err) {
-        console.warn("[TelemetryHeader] pendingReview query error", err instanceof Error ? err.message : String(err));
+        console.warn(
+          "[TelemetryHeader] pendingReview query error",
+          err instanceof Error ? err.message : String(err),
+        );
       }
 
       try {
@@ -59,11 +66,14 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
           .or("signature_valid.eq.false,http_status.gte.400");
         if (error) {
           console.warn("[TelemetryHeader] webhookFailures count query note", error.message);
-        } else if (typeof count === "number") {
+        } else if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
           webhookFailures = count;
         }
       } catch (err) {
-        console.warn("[TelemetryHeader] webhookFailures query error", err instanceof Error ? err.message : String(err));
+        console.warn(
+          "[TelemetryHeader] webhookFailures query error",
+          err instanceof Error ? err.message : String(err),
+        );
       }
 
       return {
@@ -74,6 +84,9 @@ export function usePaymentTelemetryCounters(propUpdatedAt?: string | null) {
       };
     },
     refetchInterval: 30_000,
+    throwOnError: false,
+    retry: false,
+    placeholderData: undefined,
   });
 }
 
@@ -82,8 +95,10 @@ export function TelemetryHeader({
   updatedAt,
   onRefresh,
   isRefreshing,
+  authorityUnverified = false,
 }: TelemetryHeaderProps) {
-  const { data: counters, refetch, isFetching } = usePaymentTelemetryCounters(updatedAt);
+  const { data, refetch, isFetching, isError } = usePaymentTelemetryCounters(updatedAt);
+  const counters = isError ? undefined : data;
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
 
   const baseTime = useMemo(() => {
@@ -119,7 +134,11 @@ export function TelemetryHeader({
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-400">
               Payment Architecture
             </p>
-            {isLive ? (
+            {authorityUnverified ? (
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs text-amber-400">
+                Reported mode: {activeMode ?? "unknown"}; readiness unverified
+              </span>
+            ) : isLive ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
                 [ ACTIVE: LIVE (REAL MONEY) ]
@@ -136,7 +155,7 @@ export function TelemetryHeader({
           </h2>
           <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
             Multi-rail orchestrator for Store, Memberships, Flex League, and Team League. Live money
-            only when authorized.
+            only when authorized. Counts below cover all recorded payment modes; not revenue.
           </p>
         </div>
 
@@ -165,7 +184,7 @@ export function TelemetryHeader({
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">Today's Payments</p>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
-              {counters?.paymentsToday ?? 0}
+              {counters?.paymentsToday ?? "Unavailable"}
             </p>
           </div>
           <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-400">
@@ -181,7 +200,7 @@ export function TelemetryHeader({
                 (counters?.pendingReview ?? 0) > 0 ? "text-amber-400" : "text-foreground"
               }`}
             >
-              {counters?.pendingReview ?? 0}
+              {counters?.pendingReview ?? "Unavailable"}
             </p>
           </div>
           <div
@@ -203,7 +222,7 @@ export function TelemetryHeader({
                 (counters?.webhookFailures ?? 0) > 0 ? "text-rose-400" : "text-foreground"
               }`}
             >
-              {counters?.webhookFailures ?? 0}
+              {counters?.webhookFailures ?? "Unavailable"}
             </p>
           </div>
           <div
