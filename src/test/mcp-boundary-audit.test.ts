@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { readMcpRegistryEvidence } from "./support/mcp-registry-boundary";
 import {
   isProtectedStoreTable,
   STORE_CATALOG_GUARD_MESSAGE,
 } from "@/lib/mcp/tools/_store-catalog-guard";
 
 describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
-  const indexSrc = readFileSync("src/lib/mcp/index.ts", "utf8");
   // Spec 019 T103 removed the legacy publish_product_with_confirmation bypass; the single
   // publish path is store_publish_product_with_confirmation (preview then confirm token).
-  const publishSrc = readFileSync("src/lib/mcp/tools/store-publish-product-with-confirmation.ts", "utf8");
+  const publishSrc = readFileSync(
+    "src/lib/mcp/tools/store-publish-product-with-confirmation.ts",
+    "utf8",
+  );
   const attachSrc = readFileSync(
     "src/lib/mcp/tools/attach-product-media-with-confirmation.ts",
     "utf8",
@@ -19,15 +22,12 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
 
   // ---------------- S-M01: Inventory & Reachability ----------------
-  it("S-M01: 110 tools are registered in index.ts with strict helper isolation", () => {
-    const allFiles = readdirSync("src/lib/mcp/tools");
-    const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
-    expect(nonHelpers.length).toBe(150); // Phase C: playoff-size + guarded lifecycle tool; see all-mcp-tools-registered.test.ts
-
-    for (const file of nonHelpers) {
-      const stem = file.replace(/\.ts$/, "");
-      expect(indexSrc).toContain(`./tools/${stem}`);
-    }
+  it("S-M01: every exported tool is registered exactly once with strict helper isolation", () => {
+    const evidence = readMcpRegistryEvidence();
+    expect(evidence.moduleCount).toBeGreaterThanOrEqual(150);
+    expect(evidence.issues).toEqual([]);
+    expect([...evidence.registryNames].sort()).toEqual([...evidence.names].sort());
+    expect([...evidence.manifestNames].sort()).toEqual([...evidence.registryNames].sort());
   });
 
   // ---------------- S-M02 & S-M02a: Read-Only Tools Invariant & RPC Guard ----------------
@@ -39,6 +39,9 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
     "get_my_profile_sensitive_fields",
     "get_active_membership_tier",
     "admin_list_public_schema_metadata",
+    "get_my_reward_points_balance",
+    "commerce_my_free_reward_receipt_v1",
+    "get_session_occupancy",
   ]);
 
   function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
@@ -99,6 +102,35 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
       expect(result.violations, `Tool ${tool} violated read-only invariant`).toEqual([]);
       expect(result.ok).toBe(true);
     }
+    for (const module of ["session-guidance-read.server.ts", "session-options-read.server.ts"]) {
+      expect(verifyReadOnlyTool(readFileSync("src/lib/mcp/" + module, "utf8")).violations).toEqual([]);
+    }
+    const occupancySql = readFileSync("supabase/migrations/20260926120000_session_occupancy_aggregate.sql", "utf8");
+    expect(occupancySql).toMatch(/STABLE\s+SECURITY DEFINER/i);
+    const receipt = readFileSync("src/lib/store/free-reward-receipt.server.ts", "utf8");
+    expect(verifyReadOnlyTool(receipt).violations).toEqual([]);
+    const balanceSql = readFileSync(
+      "supabase/migrations/20261124224000_omnicommerce_reward_balance_reconcile.sql",
+      "utf8",
+    );
+    expect(balanceSql).toContain("RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER");
+    expect(balanceSql).toMatch(/WHERE user_id\s*=\s*\(SELECT auth\.uid\(\)\)/);
+    expect(balanceSql).toContain(
+      "REVOKE ALL ON FUNCTION public.get_my_reward_points_balance() FROM PUBLIC, anon",
+    );
+    const receiptSql = readFileSync(
+      "supabase/migrations/20261127100900_omnicommerce_free_reward_receipt.sql",
+      "utf8",
+    );
+    expect(receiptSql).toContain("RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER");
+    expect(receiptSql).toContain("actor uuid := auth.uid();");
+    expect(receiptSql).toContain("WHERE user_id = actor");
+    expect(receiptSql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.commerce_my_free_reward_receipt_v1\(uuid\)\s+FROM PUBLIC, anon, authenticated, service_role;/,
+    );
+    expect(receiptSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.commerce_my_free_reward_receipt_v1(uuid) TO authenticated;",
+    );
   });
 
   it("S-M02a negative control: verifyReadOnlyTool fails when a tool calls an unauthorized mutating RPC", () => {
@@ -124,21 +156,60 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   });
 
   // ---------------- S-M03: Confirmation Gating ----------------
-  it("S-M03: store_publish_product_with_confirmation requires explicit confirmation", () => {
-    // Confirmation is a second call carrying the token from the preview.
+  it("S-M03: publication requires signed confirmation through the single atomic authority", () => {
+    function ordered(source: string, needles: string[]) {
+      let previous = -1;
+      for (const needle of needles) {
+        const next = source.indexOf(needle, previous + 1);
+        expect(next, "Missing or out of order: " + needle).toBeGreaterThan(previous);
+        previous = next;
+      }
+    }
     expect(publishSrc).toContain("confirm_token: z.string()");
-    // Unconfirmed call returns a preview and does not publish.
-    expect(publishSrc).toContain("if (!confirm_token) {");
-    expect(publishSrc).toContain("product_publish_preview");
-    // The token is verified against fresh state before anything mutates.
-    expect(publishSrc).toContain("redeemConfirmTokens(");
-    expect(publishSrc).toContain("if (!redeemed.ok) {");
-    // Publish (the only mutation) happens after both gates.
-    const previewIdx = publishSrc.indexOf("if (!confirm_token) {");
-    const verifyIdx = publishSrc.indexOf("if (!redeemed.ok) {");
-    const publishIdx = publishSrc.indexOf("await publishProduct(");
-    expect(verifyIdx).toBeGreaterThan(previewIdx);
-    expect(publishIdx).toBeGreaterThan(verifyIdx);
+    ordered(publishSrc, [
+      "if (!confirm_token) {",
+      "await previewProductPublication(",
+      'return jsonResult({ ...preview, pending_field_patches }, "product_publish_preview")',
+      "await publishProduct(",
+      "{ productId: product_id, confirmToken: confirm_token }",
+    ]);
+    const fullAuthority = readFileSync("src/lib/store/product-authority.server.ts", "utf8");
+    const begin = fullAuthority.indexOf("export async function publishProduct(");
+    const end = fullAuthority.indexOf("export async function assertDuePublishReady(", begin);
+    expect(begin).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(begin);
+    const authority = fullAuthority.slice(begin, end);
+    ordered(authority, [
+      "await assertStaff(ctx)",
+      'if (!token) throw new PublicationConfirmationError("publication_confirmation_required")',
+      "verifyConfirmTokenEnvelope({",
+      "actorId: ctx.userId",
+      "target: input.productId",
+      "if (!envelope.ok) throw",
+      "await priorPublicationReceipt(",
+      "if (envelope.expired) throw",
+      "verifyConfirmToken({",
+      "fingerprint: publicationFingerprint(input.productId, proof)",
+      "if (!verified.ok) throw",
+      "if (reasons.length) throw",
+      "await supabaseAdmin.rpc(",
+      '"publish_product_atomic" as never',
+      "_confirmation: confirmation",
+    ]);
+    const migration = readFileSync(
+      "supabase/migrations/20261127101000_omnicommerce_confirmed_publication.sql",
+      "utf8",
+    );
+    ordered(migration, [
+      "BEGIN;",
+      "CREATE FUNCTION public.publish_product_atomic(",
+      "INSERT INTO public.mcp_confirm_token_uses(nonce, actor_id, tool)",
+      "IF NOT FOUND THEN RAISE EXCEPTION 'confirm_token_used'",
+      "UPDATE public.products SET is_active=true,status='published',catalog_visible=true",
+      "INSERT INTO public.store_audit_log(actor, action, entity, entity_id, before, after, idempotency_key, omni_product_request)",
+      "REVOKE ALL ON FUNCTION public.publish_product_atomic(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;",
+      "COMMIT;",
+    ]);
   });
 
   it("S-M03: attach-product-media-with-confirmation requires explicit confirmation", () => {

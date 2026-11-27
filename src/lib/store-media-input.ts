@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { safeThemeMedia } from "@/lib/store/homepage-theme";
 
 /**
  * 021 T041 / FR-025 — validated media inputs for the MCP store tool. Pure (no server clients) so the
@@ -32,19 +33,25 @@ export const mediaSpinFramesSchema = z.array(httpsUrl).min(1).max(MEDIA_SPIN_MAX
  */
 export const mediaPrimaryInputSchema = z.enum(["image", "video"]);
 
-export const MEDIA_PROTOCOL_ACTIONS = ["set_video", "set_spin", "set_primary_media"] as const;
+export const mediaArtworkInputSchema = httpsUrl.refine((url) => safeThemeMedia(url) !== null, "Use public licensed artwork").nullable();
+export const MEDIA_PROTOCOL_ACTIONS = ["set_video", "set_spin", "set_primary_media", "set_grid_thumbnail", "set_video_poster"] as const;
 
 /** Product column patch for a protocol media action. Validation already happened above. */
 export function mediaPatchFor(action: (typeof MEDIA_PROTOCOL_ACTIONS)[number], input: {
   video?: z.infer<typeof mediaVideoInputSchema>;
   spin_frames?: string[];
   primary_media?: "image" | "video";
+  artwork_url?: string | null;
 }): Record<string, unknown> | null {
+  if (action === "set_grid_thumbnail" || action === "set_video_poster") {
+    if (input.artwork_url === undefined) return null;
+    return { [action === "set_grid_thumbnail" ? "thumb_url" : "video_poster_url"]: input.artwork_url };
+  }
   if (action === "set_video") {
     if (!input.video) return null;
     return {
       video_url: input.video.url,
-      video_poster_url: input.video.poster_url ?? null,
+      ...(input.video.poster_url !== undefined ? { video_poster_url: input.video.poster_url } : {}),
       video_aspect: input.video.aspect,
       video_height: input.video.height ?? null,
     };

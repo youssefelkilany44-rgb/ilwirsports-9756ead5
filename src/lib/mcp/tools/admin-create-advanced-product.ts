@@ -23,21 +23,33 @@ const digitalTypeEnum = z.enum([
   "bundle",
 ]);
 
-const paymentRailsSchema = z.object({
-  hitpay: z.boolean(),
-  whatsapp: z.boolean(),
-  duitnow: z.boolean(),
-}).strict();
+const paymentRailsSchema = z
+  .object({
+    hitpay: z.boolean(),
+    whatsapp: z.boolean(),
+    duitnow: z.boolean(),
+  })
+  .strict();
 
 const rawInputShape = {
   title: z.string().trim().min(1).max(150),
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase-kebab-case").max(120).optional(),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase-kebab-case")
+    .max(120)
+    .optional(),
   product_type: z.enum(["physical", "digital", "free"]).default("physical"),
   price_cents: z.number().int().min(0),
   compare_at_price_cents: z.number().int().min(0).optional(),
   inventory_count: z.number().int().min(0).optional(),
   tier_restriction: z.enum(["none", "plus_only", "pro_only", "elite_only"]).default("none"),
-  digital_download_url: z.string().url().max(2048).refine((u) => /^https:\/\//i.test(u), "Digital download URL must be https://").optional(),
+  digital_download_url: z
+    .string()
+    .url()
+    .max(2048)
+    .refine((u) => /^https:\/\//i.test(u), "Digital download URL must be https://")
+    .optional(),
   is_published: z.boolean().default(false),
   payment_rails: paymentRailsSchema.optional(),
   digital_type: digitalTypeEnum.optional(),
@@ -50,9 +62,14 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: create advanced product (preview & confirm)",
   description:
-    "Staff only (admin/super_admin/store_manager). Two-step creation of an advanced store product (physical, digital, or free) with tier restriction, inventory, payment rails, and digital assets. First call returns a plan and a 15-minute confirm_token; second call executes and logs to store_audit_log.",
+    "Staff only (admin/super_admin/store_manager). Two-step creation of a private product draft with tier restriction, inventory, payment preferences, and digital assets. First call returns a plan and a 15-minute confirm_token; second call creates the draft. is_published requests a separate publication preview of the persisted product; creation approval never activates it.",
   inputSchema: rawInputShape,
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   handler: async (input: unknown, ctx) => {
     const strictValidator = z.object(rawInputShape).strict();
     const parsed = strictValidator.safeParse(input);
@@ -83,14 +100,6 @@ export default defineTool({
     const isFree = val.product_type === "free" || effectivePriceCents === 0;
     const defaultRails = { hitpay: true, whatsapp: true, duitnow: true };
     const rails = val.payment_rails ?? defaultRails;
-
-    // Enforce active paid product needs at least one payment rail
-    if (effectivePriceCents > 0 && val.is_published && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-      return errorResult(
-        "At least one payment rail must be enabled for active paid products — enable HitPay, WhatsApp, or DuitNow",
-        "product_needs_a_rail",
-      );
-    }
 
     // SSRF verification on digital_download_url if provided
     if (val.digital_download_url) {
@@ -138,7 +147,8 @@ export default defineTool({
           mode: "preview",
           plan: previewState,
           confirm_token,
-          next: `Review plan. Call ${TOOL_NAME} again with identical inputs and confirm_token to execute.`,
+          publishes_product: false,
+          next: `Review the draft-creation plan. Call ${TOOL_NAME} again with identical inputs and confirm_token to create it. Publication requires its own fresh preview and approval.`,
         },
         "advanced_product_plan",
       );
@@ -151,12 +161,14 @@ export default defineTool({
       entries: [{ token: val.confirm_token, target: slug, fingerprint }],
     });
     if (!redeemed.ok) {
-      return errorResult(`Token expired or used — request a new plan (${redeemed.code})`, redeemed.code);
+      return errorResult(
+        `Token expired or used — request a new plan (${redeemed.code})`,
+        redeemed.code,
+      );
     }
 
-    const { createProductDraft, publishProduct, setVariants } = await import(
-      "@/lib/store/product-authority.server"
-    );
+    const { createProductDraft, previewProductPublication, setVariants } =
+      await import("@/lib/store/product-authority.server");
     const metadata: Record<string, unknown> = {
       tier_restriction: val.tier_restriction,
     };
@@ -179,6 +191,9 @@ export default defineTool({
       currency: "MYR",
       product_kind: kind,
       billing_model: isFree ? "free" : "one_time",
+      ...(kind === "external_link" && val.digital_download_url
+        ? { external_url: val.digital_download_url }
+        : {}),
       metadata,
     };
     if (val.category) {
@@ -247,9 +262,14 @@ export default defineTool({
         if (buf.byteLength > MAX_DIGITAL_ASSET_BYTES) {
           throw new Error("File exceeds 200 MB limit");
         }
-        const filename = decodeURIComponent(new URL(val.digital_download_url).pathname.split("/").pop() || "asset");
+        const filename = decodeURIComponent(
+          new URL(val.digital_download_url).pathname.split("/").pop() || "asset",
+        );
         const ext = digitalAssetExt(filename);
-        const check = validateDigitalAssetFile({ filename: ext ? `file.${ext}` : filename, bytes: buf.byteLength });
+        const check = validateDigitalAssetFile({
+          filename: ext ? `file.${ext}` : filename,
+          bytes: buf.byteLength,
+        });
         if (!check.ok) throw new Error(check.message);
         const magicCheck = verifyDigitalAssetMagicBytes(ext, buf.subarray(0, 512));
         if (!magicCheck.ok) throw new Error(magicCheck.message);
@@ -272,24 +292,27 @@ export default defineTool({
           { supabase: sb as never, userId: guard.userId },
         )) as Record<string, unknown>;
       } catch (attachErr: any) {
-        console.warn("[admin_create_advanced_product] digital asset attach skipped:", attachErr?.message);
+        console.warn(
+          "[admin_create_advanced_product] digital asset attach skipped:",
+          attachErr?.message,
+        );
       }
     }
 
-    // Publish ONLY through publishProduct authority so catalog truth is never bypassed
-    let publishedNow = false;
+    // Fetched media and current payment settings were not part of creation approval.
+    // The persisted draft must receive a new publication-specific confirmation.
+    const publishedNow = false;
+    let publicationPreview: Awaited<ReturnType<typeof previewProductPublication>> | undefined;
     let publishBlockedReason: string | undefined;
     if (val.is_published) {
       try {
-        await publishProduct(
+        publicationPreview = await previewProductPublication(
           { productId: row.id },
           { supabase: sb as never, userId: guard.userId },
         );
-        publishedNow = true;
-      } catch (pubErr: any) {
+      } catch {
         publishBlockedReason =
-          pubErr?.message ||
-          "Complete catalog truth (e.g. primary product media) is required before publishing.";
+          "Draft created. Publication readiness is unavailable; request a fresh publication preview.";
       }
     }
 
@@ -323,6 +346,7 @@ export default defineTool({
         status: publishedNow ? "published" : "draft",
         is_active: publishedNow,
         requires_publish_confirmation: val.is_published && !publishedNow,
+        ...(publicationPreview ? { publication_preview: publicationPreview } : {}),
         ...(publishBlockedReason ? { publish_blocked_reason: publishBlockedReason } : {}),
         product_kind: kind,
         price_cents: effectivePriceCents,

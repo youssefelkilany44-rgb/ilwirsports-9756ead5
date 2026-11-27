@@ -1,72 +1,31 @@
-import { describe, it, expect } from "vitest";
-import { stampMembershipPaymentMode } from "@/lib/membership-billing.functions";
+import { describe, expect, it, vi } from "vitest";
+import { applyBoundMembershipCharge, type ChargeEvidence } from "@/lib/membership-charge.server";
 
-/**
- * Phase C review (Kim): stampMembershipPaymentMode used to console.warn and
- * return void on a failed UPDATE. The webhook wraps it in try/catch ->
- * reportNonFatal, but a function that never throws can never reach that catch,
- * so a failed stamp left memberships.payment_mode NULL with no record anywhere.
- * It now returns the failure so the caller can record it.
- */
-
-type Result = { error: { code?: string; message?: string } | null };
-
-/** Minimal chainable stand-in for supabaseAdmin.from("memberships").update(...).eq...is/eq */
-function fakeAdmin(results: Result[]) {
-  const calls: string[] = [];
-  let i = 0;
-  const builder = (): any => {
-    const res = results[i++] ?? { error: null };
-    const chain: any = {
-      eq: () => chain,
-      is: () => chain,
-      then: (resolve: (r: Result) => unknown) => resolve(res),
-    };
-    return chain;
-  };
-  return {
-    calls,
-    from: (table: string) => {
-      calls.push(table);
-      return { update: () => builder() };
-    },
-  };
-}
-
-describe("S-019 Phase C: membership payment_mode stamp failures are reportable", () => {
-  it("returns null when both updates succeed", async () => {
-    const admin = fakeAdmin([{ error: null }, { error: null }]);
-    const out = await stampMembershipPaymentMode(admin, "u1", "pro", "sandbox", "rb_1");
-    expect(out).toBeNull();
-    expect(admin.calls).toEqual(["memberships", "memberships"]);
+/** Preserve the original failure-reporting obligation after R4 replaces the
+ * unsafe post-activation stamp with one atomic, mode-bound charge authority. */
+const charge: ChargeEvidence = {
+  mode: "sandbox", subscriptionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  chargeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", reference: null,
+  amountCents: 5000, currency: "MYR", occurredAt: "2026-11-25T00:00:00Z", status: "succeeded",
+};
+const valid = {state:"applied",phase:"renewal",user_id:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",tier:"pro",event_id:"hitpay:membership-charge-v2:sandbox:"+charge.chargeId};
+describe("S-019 membership charge mode and reportable failures", () => {
+  it("uses one bound atomic authority and returns its receipt", async () => {
+    const rpc=vi.fn(async()=>({data:valid,error:null}));
+    expect(await applyBoundMembershipCharge(charge,rpc)).toEqual(valid);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("apply_membership_charge_v2",expect.objectContaining({p_mode:"sandbox",p_subscription_id:charge.subscriptionId,p_charge_id:charge.chargeId,p_amount_cents:5000}));
   });
-
-  it("returns null and skips the re-bind when no recurring id is given", async () => {
-    const admin = fakeAdmin([{ error: null }]);
-    const out = await stampMembershipPaymentMode(admin, "u1", "pro", "sandbox", null);
-    expect(out).toBeNull();
-    expect(admin.calls).toEqual(["memberships"]);
+  it("returns a held or recorded failure without claiming activation", async () => {
+    for(const state of ["held","failed_recorded"]){
+      const result={state,reason:"mode_unverified"};
+      expect(await applyBoundMembershipCharge(charge,async()=>({data:result,error:null}))).toEqual(result);
+    }
   });
-
-  describe("NEGATIVE CONTROL", () => {
-    it("MUST return the failure when the first stamp UPDATE fails (no recurring id)", async () => {
-      const admin = fakeAdmin([{ error: { code: "42501", message: "permission denied" } }]);
-      const out = await stampMembershipPaymentMode(admin, "u1", "pro", "sandbox", null);
-      expect(out).not.toBeNull();
-      expect(out).toContain("42501");
-    });
-
-    it("MUST return the failure when only the re-bind UPDATE fails", async () => {
-      const admin = fakeAdmin([{ error: null }, { error: { code: "42703", message: "column does not exist" } }]);
-      const out = await stampMembershipPaymentMode(admin, "u1", "pro", "live", "rb_9");
-      expect(out).not.toBeNull();
-      expect(out).toContain("re-bind");
-      expect(out).toContain("42703");
-    });
-
-    it("MUST NOT throw on failure (the return page must still send the receipt)", async () => {
-      const admin = fakeAdmin([{ error: { message: "boom" } }, { error: { message: "boom2" } }]);
-      await expect(stampMembershipPaymentMode(admin, "u1", "pro", "sandbox", "rb_1")).resolves.toBeTypeOf("string");
-    });
+  it.each(["42501","42703"])("reports unverified atomic write (%s) rather than succeeding",async(code)=>{
+    await expect(applyBoundMembershipCharge(charge,async()=>({data:null,error:{code}}))).rejects.toThrow("membership_charge_commit_unverified");
+  });
+  it("rejects an unrelated or malformed committed receipt",async()=>{
+    await expect(applyBoundMembershipCharge(charge,async()=>({data:{...valid,event_id:"hitpay:membership-charge-v2:live:"+charge.chargeId},error:null}))).rejects.toThrow("membership_charge_result_unverified");
   });
 });

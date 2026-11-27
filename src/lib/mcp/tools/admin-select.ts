@@ -31,7 +31,25 @@ const DENIED_TABLES = new Set([
  * an anchored prefix, so `user_deen_settings` or `duas` cannot slip through
  * by not starting with the word.
  */
-const WORSHIP_TABLE_TOKENS = ["deen", "dua", "mosque", "prayer", "quran", "salah", "qibla", "worship"];
+const WORSHIP_TABLE_TOKENS = [
+  "deen",
+  "dua",
+  "mosque",
+  "prayer",
+  "quran",
+  "salah",
+  "qibla",
+  "worship",
+  "dhikr",
+  "zikr",
+  "adhkar",
+  "azkar",
+  "weekly_plan",
+  "weekly_momentum",
+  "barakah_settings",
+  "barakah_preferences",
+  "barakah_fund_ledger",
+];
 
 /** JSON/JSONB columns are masked unless listed here after a privacy review. */
 const JSON_COLUMN_ALLOWLIST = new Set<string>();

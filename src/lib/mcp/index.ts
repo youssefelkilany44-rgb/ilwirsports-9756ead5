@@ -1,6 +1,65 @@
+import freeRewardReadTool from "./tools/admin-get-free-product-reward";
+import freeRewardScopeTool from "./tools/admin-resolve-free-product-reward-scope";
+import freeRewardWriteTool from "./tools/admin-set-free-product-reward";
+import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
+import storeWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
+import storeListEmailCampaignsTool from "./tools/store-list-email-campaigns";
+import storeManageEmailCampaignTool from "./tools/store-manage-email-campaign";
+import {getProductMediaSlotsTool,productMediaSlotTool,getProductMediaSlotReceiptTool} from "./tools/product-media-slots";
+import storeShareDiagnosticsTool from "./tools/store-share-diagnostics";
+import storeMediaLibraryGetTool from "./tools/store-media-library-get";
+import storeMediaLibraryEditTool from "./tools/store-media-library-edit";
+import storeMediaUploadCreateTool from "./tools/store-media-upload-create";
+import storeMediaUploadJobTool from "./tools/store-media-upload-job";
+import storeMediaCreateDerivativeTool from "./tools/store-media-create-derivative";
+import storeMediaImportArtworkTool from "./tools/store-media-import-artwork";
+import storeAdjustInventoryTool from "./tools/store-adjust-inventory";
+import storeAddOrderNoteTool from "./tools/store-add-order-note";
+import storeGetInventoryHistoryTool from "./tools/store-get-inventory-history";
+import storeListLocationsTool from "./tools/store-list-locations";
+import storeManageStockLocationsTool from "./tools/store-manage-stock-locations";
+import storeGetFreeClaimSummaryTool from "./tools/store-get-free-claim-summary";
+import storeMediaReferenceBackfillTool from "./tools/store-media-reference-backfill";
+import storeGetMediaUsageTool from "./tools/store-get-media-usage";
+import storeGetMediaLineageTool from "./tools/store-get-media-lineage";
+import storeMediaLibraryJobsTool from "./tools/store-media-library-jobs";
+import storeMediaLibraryListTool from "./tools/store-media-library-list";
+import { CANONICAL_MCP_RESOURCE } from "./domains/client-binding.server";
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import { wrapTools } from "./_telemetry";
+import omniDiscoverCapabilitiesTool from "./tools/omni-discover-capabilities";
+import omniGetWorkflowGuideTool from "./tools/omni-get-workflow-guide";
+import omniGetErrorPlaybookTool from "./tools/omni-get-error-playbook";
+import getToolHelpTool from "./tools/get-tool-help";
+import validateToolPayloadTool from "./tools/validate-tool-payload";
+import getMyPermissionsTool from "./tools/get-my-permissions";
+import getMcpHealthTool from "./tools/get-mcp-health";
+import learnIlwirApiTool from "./tools/learn-ilwir-api";
+import searchDocsChunksTool from "./tools/search-docs-chunks";
+import fetchFullDocsTool from "./tools/fetch-full-docs";
+import introspectStoreSchemaTool from "./tools/introspect-store-schema";
+import getApiVersionTool from "./tools/get-api-version";
+import getDeprecationsTool from "./tools/get-deprecations";
+import getToolExamplesTool from "./tools/get-tool-examples";
+import storeGetBrainInsightsTool from "./tools/store-get-brain-insights";
+import validateStoreSchemaTool from "./tools/validate-store-schema";
+import storeListPagesTool from "./tools/store-list-pages";
+import storeGetPageTool from "./tools/store-get-page";
+import storeGetVisualPageReceiptTool from "./tools/store-get-visual-page-receipt";
+import storeVisualPageMutateTool from "./tools/store-visual-page-mutate";
+import storeListSectionTypesTool from "./tools/store-list-section-types";
+import storeListWorkflowRunsTool from "./tools/store-list-workflow-runs";
+import storeManageWorkflowTool from "./tools/store-manage-workflow";
+import validateWorkflowTool from "./tools/validate-workflow";
+import validateThemeTool from "./tools/validate-theme";
+import validateComponentSchemaTool from "./tools/validate-component-schema";
+import validateThemeCodeblocksTool from "./tools/validate-theme-codeblocks";
 import echoTool from "./tools/echo";
+import storeListIntegrationsTool from "./tools/store-list-integrations";
+import storeGetIntegrationStatusTool from "./tools/store-get-integration-status";
+import storeValidateIntegrationTool from "./tools/store-validate-integration";
+import storeReconcileChannelPricesTool from "./tools/store-reconcile-channel-prices";
+import storePreviewTaxTool from "./tools/store-preview-tax";
 import storeRemoteHealthTool from "./tools/store-remote-health";
 import storeRemoteProductReceiptsTool from "./tools/store-remote-product-receipts";
 import storeRemoteImportFailuresTool from "./tools/store-remote-import-failures";
@@ -120,6 +179,11 @@ import adminGeneratePillarCopyTool from "./tools/admin-generate-pillar-copy";
 import adminBroadcastProductLaunchTool from "./tools/admin-broadcast-product-launch";
 import adminGetStoreAnalyticsTool from "./tools/admin-get-store-analytics";
 import adminSetProductPaymentRailsTool from "./tools/admin-set-product-payment-rails";
+import storeGetProductPaymentRailsTool from "./tools/store-get-product-payment-rails";
+import storeBulkProductPaymentRailsTool from "./tools/store-bulk-product-payment-rails";
+import storeGetPaymentSettingsTool from "./tools/store-get-payment-settings";
+import storeGetPaymentSettingsHistoryTool from "./tools/store-get-payment-settings-history";
+import storeManagePaymentConfigurationTool from "./tools/store-manage-payment-configuration";
 import adminSetStoreDuitnowQrTool from "./tools/admin-set-store-duitnow-qr";
 import adminRecentSignupsTool from "./tools/admin-recent-signups";
 import adminErrorsTool from "./tools/admin-errors";
@@ -128,6 +192,13 @@ import hostRemovePlayerTool from "./tools/host-remove-player";
 import hostDeleteSessionTool from "./tools/host-delete-session";
 import hostMarkRefundTool from "./tools/host-mark-refund";
 import storeListOrdersTool from "./tools/store-list-orders";
+import storeGetBrainFinanceTool from "./tools/store-get-brain-finance";
+import storeGetAuditLogTool from "./tools/store-get-audit-log";
+import storeGetWebhookDeliveriesTool from "./tools/store-get-webhook-deliveries";
+import storeGetReleaseStatusTool from "./tools/store-get-release-status";
+import storeGetInventoryLevelsTool from "./tools/store-get-inventory-levels";
+import storeListLowStockTool from "./tools/store-list-low-stock";
+import storeGetOrderTimelineTool from "./tools/store-get-order-timeline";
 import storeGetOrderTool from "./tools/store-get-order";
 import storeUpdateOrderStatusTool from "./tools/store-update-order-status";
 import storeRefundOrderTool from "./tools/store-refund-order";
@@ -191,7 +262,7 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 const oauthIssuer = `https://${projectRef}.supabase.co/auth/v1`;
 // Independent of redirects, Host headers, previews and Lovable deployment URLs.
 // MCP clients must bind refresh and re-authorization to ONE stable resource.
-const canonicalMcpResource = "https://ilwirsports.app/mcp";
+const canonicalMcpResource = CANONICAL_MCP_RESOURCE;
 
 /**
  * Spec 017 FR-017-28 — the playbook every connected assistant (ChatGPT,
@@ -227,7 +298,7 @@ export default defineMcp({
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
     resource: canonicalMcpResource,
-    acceptedAudiences: "authenticated",
+    acceptedAudiences: ["authenticated", canonicalMcpResource],
     // The official Supabase JWKS endpoint responds with ES256 signing keys.
     // Pinning it skips a live issuer-discovery dependency in token verification
     // while still fetching fresh signing keys on rotation. Never bypass JWKS.
@@ -236,6 +307,61 @@ export default defineMcp({
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeAdjustInventoryTool,
+    storeAddOrderNoteTool,
+    storeGetInventoryHistoryTool,
+    storeListLocationsTool,
+    storeManageStockLocationsTool,
+    storeGetFreeClaimSummaryTool,
+    freeRewardReadTool,
+    freeRewardScopeTool,
+    freeRewardWriteTool,
+    storeMediaReferenceBackfillTool,
+    storeGetMediaUsageTool,
+    storeGetMediaLineageTool,
+    storeMediaLibraryJobsTool,
+    storeMediaLibraryListTool,
+    storeShareDiagnosticsTool,
+    storeWishlistAlertHealthTool,
+    storeListEmailCampaignsTool,
+    storeManageEmailCampaignTool,
+    getProductMediaSlotsTool,
+    productMediaSlotTool,
+    getProductMediaSlotReceiptTool,
+    storeMediaLibraryGetTool,
+    storeMediaLibraryEditTool,
+    storeMediaUploadCreateTool,
+    storeMediaUploadJobTool,
+    storeMediaCreateDerivativeTool,
+    storeMediaImportArtworkTool,
+    storeListPagesTool,
+    storeGetPageTool,
+    storeGetVisualPageReceiptTool,
+    storeVisualPageMutateTool,
+    storeListSectionTypesTool,
+    storeGetArticleSkillsTool,
+    storeListWorkflowRunsTool,
+    storeManageWorkflowTool,
+    validateWorkflowTool,
+    validateThemeTool,
+    validateComponentSchemaTool,
+    validateThemeCodeblocksTool,
+    storeGetBrainInsightsTool,
+    validateStoreSchemaTool,
+    omniDiscoverCapabilitiesTool,
+    omniGetWorkflowGuideTool,
+    omniGetErrorPlaybookTool,
+    getToolHelpTool,
+    validateToolPayloadTool,
+    getMyPermissionsTool,
+    getMcpHealthTool,
+    learnIlwirApiTool,
+    searchDocsChunksTool,
+    fetchFullDocsTool,
+    introspectStoreSchemaTool,
+    getApiVersionTool,
+    getDeprecationsTool,
+    getToolExamplesTool,
     echoTool,
     storeRemoteHealthTool,
     storeRemoteProductReceiptsTool,
@@ -350,6 +476,11 @@ export default defineMcp({
     adminBroadcastProductLaunchTool,
     adminGetStoreAnalyticsTool,
     adminSetProductPaymentRailsTool,
+    storeGetProductPaymentRailsTool,
+    storeBulkProductPaymentRailsTool,
+    storeGetPaymentSettingsTool,
+    storeGetPaymentSettingsHistoryTool,
+    storeManagePaymentConfigurationTool,
     adminSetStoreDuitnowQrTool,
     adminRecentSignupsTool,
     adminErrorsTool,
@@ -357,6 +488,18 @@ export default defineMcp({
     hostDeleteSessionTool,
     hostMarkRefundTool,
     storeListOrdersTool,
+    storeGetBrainFinanceTool,
+    storeListIntegrationsTool,
+    storeGetIntegrationStatusTool,
+    storeValidateIntegrationTool,
+    storeReconcileChannelPricesTool,
+    storePreviewTaxTool,
+    storeGetAuditLogTool,
+    storeGetWebhookDeliveriesTool,
+    storeGetReleaseStatusTool,
+    storeGetInventoryLevelsTool,
+    storeListLowStockTool,
+    storeGetOrderTimelineTool,
     storeGetOrderTool,
     storeUpdateOrderStatusTool,
     storeRefundOrderTool,
@@ -409,4 +552,3 @@ export default defineMcp({
     pickMyLineupSpotTool,
   ]),
 });
-

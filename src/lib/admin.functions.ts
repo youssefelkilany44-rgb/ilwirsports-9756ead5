@@ -22,7 +22,6 @@ import {
   CANONICAL_PILLAR_KEYS,
   requireExistingProductRead,
   shouldValidateProductCatalogTruth,
-  validateProductCatalogTruth,
 } from "@/lib/store-product-truth";
 import { productSchema } from "@/lib/store-product-schema";
 import {
@@ -1421,85 +1420,59 @@ export const upsertProduct = createServerFn({ method: "POST" })
       if (!kindGate.ok) throw new Error(kindGate.message);
     }
 
-    // ── Poster guard + server-side fallback ────────────────────────────────
-    // When publishing a product whose cover is a video, the OG/Twitter share
-    // preview needs a poster image or the social card renders empty. If the
-    // client-side capture failed and the admin didn't upload one manually,
-    // fall back to the first product image; if that's also missing, block
-    // the publish with a clear error rather than shipping a broken preview.
-    const willHaveVideo = "video_url" in payload ? !!payload.video_url : !!before?.video_url;
-    const posterAfter =
-      "video_poster_url" in payload ? payload.video_poster_url : before?.video_poster_url;
+    // Saving fields requests publication review; only the signed authority may
+    // activate a product. Media uploads finish after this save, before preview.
     const willBeActive = ("is_active" in payload ? payload.is_active : before?.is_active) === true;
-    const isPublishing = shouldValidateProductCatalogTruth({
+    const publicationRequired = shouldValidateProductCatalogTruth({
       intent: validationIntent,
       existed: Boolean(beforeId),
       wasActive: before?.is_active === true,
       willBeActive,
     });
-    if (isPublishing) {
-      const truth = validateProductCatalogTruth({
-        ...(before ?? {}),
-        ...payload,
-        product_images: before?.product_images ?? [],
-        product_variants: before?.product_variants ?? [],
-      });
-      if (!truth.ok) {
-        // A brand-new product has no images/variants yet, so "Active" on first
-        // save can never pass. Tell the admin how to get there.
-        const hint = beforeId
-          ? ""
-          : " Save it as a draft first (untick Active), add images and variants, then publish.";
-        throw new Error(`Can't publish product: ${truth.errors.join(" ")}${hint}`);
-      }
+    if (
+      publicationRequired &&
+      (Object.hasOwn(payload, "faq") || Object.hasOwn(payload, "pillars"))
+    ) {
+      throw new Error(
+        "Save FAQ and pillar edits in the private content draft before publication review.",
+      );
     }
-    if (willHaveVideo && isPublishing && !posterAfter) {
-      // Server-side fallback: first product image (already same-origin CDN,
-      // no ffmpeg needed on the worker runtime).
+    const unpublishRequested =
+      !publicationRequired && payload.is_active === false && before?.is_active === true;
+    const willHaveVideo = "video_url" in payload ? !!payload.video_url : !!before?.video_url;
+    const posterAfter =
+      "video_poster_url" in payload ? payload.video_poster_url : before?.video_poster_url;
+    if (publicationRequired && willHaveVideo && !posterAfter) {
       const firstImage = ((before?.product_images ?? []) as any[])
         .slice()
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url as string | undefined;
-      if (firstImage) {
-        payload.video_poster_url = firstImage;
-      } else {
-        throw new Error(
-          "Can't publish: video cover has no poster frame. Upload a poster image (or add a product image) so social previews aren't empty.",
-        );
-      }
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url;
+      if (firstImage) payload.video_poster_url = firstImage;
     }
-
-    // AD-2/T012: the three visibility flags are owned by the product authority.
-    // When this save is a publish, write the row as a consistent non-visible
-    // draft first and let `publishProduct` set is_active/status/catalog_visible
-    // together, so a refused publish can never leave a half-set visibility row.
-    if (isPublishing) {
-      payload.is_active = false;
-      payload.status = "draft";
-      payload.catalog_visible = false;
+    // Existing visibility belongs exclusively to its authority. Omitting these
+    // fields preserves concurrent publication/withdrawal rather than restoring a
+    // stale pre-read while saving ordinary content.
+    if (before) {
+      delete payload.is_active;
+      delete payload.status;
+      delete payload.catalog_visible;
+      delete payload.id;
     }
-    // F-007: the column defaults are status='published' / catalog_visible=true,
-    // so a new unpublished product must say 'draft' explicitly.
     const draftPatch = newProductDraftVisibility({
       existed: Boolean(beforeId),
-      isPublishing,
+      isPublishing: false,
     });
     if (draftPatch) Object.assign(payload, draftPatch);
-    const { data: inserted, error } = await supabaseAdmin
-      .from("products")
-      .upsert(payload)
-      .select()
-      .single();
+    // UPDATE cannot recreate an identity deleted after the pre-read. Only a new
+    // product uses INSERT, with all three non-public flags explicitly supplied.
+    const write = beforeId
+      ? supabaseAdmin.from("products").update(payload).eq("id", beforeId)
+      : supabaseAdmin.from("products").insert(payload);
+    const { data: inserted, error } = await write.select().single();
     if (error) throw new Error(error.message);
     let row: any = inserted;
-    if (row?.id) {
-      const { publishProduct, unpublishProduct } = await import(
-        "@/lib/store/product-authority.server"
-      );
-      if (isPublishing) {
-        row = await publishProduct({ productId: row.id }, { supabase, userId });
-      } else if (payload.is_active === false && before?.is_active === true) {
-        row = await unpublishProduct({ productId: row.id }, { supabase, userId });
-      }
+    if (row?.id && unpublishRequested) {
+      const { unpublishProduct } = await import("@/lib/store/product-authority.server");
+      row = await unpublishProduct({ productId: row.id }, { supabase, userId });
     }
     const priceChanged = beforeId && before && before.price_cents !== row.price_cents;
     await auditSafe({
@@ -1514,16 +1487,8 @@ export const upsertProduct = createServerFn({ method: "POST" })
       before,
       after: row,
     });
-    // Best-effort "store markets itself": auto-draft an SEO article on publish.
-    // OFF unless ILWIR_AUTO_PRODUCT_ARTICLE=1; never throws, never blocks publish.
-    if (isPublishing && row?.id) {
-      try {
-        const { maybeAutoDraftProductArticle } = await import("@/lib/product-article.functions");
-        await maybeAutoDraftProductArticle(row.id);
-      } catch (e) {
-        console.warn("[store.auto_article] failed", e);
-      }
-    }
+    // Publication effects are owned by the signed product authority after the
+    // publication receipt. A staged save never announces a product as published.
     // Keep the product's marketing article in step with the product. An article
     // that stays published for an unbuyable product sends readers to a dead PDP;
     // one that stays drafted after a restock leaves the product unmarketed.
@@ -1539,7 +1504,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
         console.warn("[store.article_lifecycle] failed", e);
       }
     }
-    return row;
+    return { ...row, publication_required: publicationRequired };
   });
 
 /**
@@ -2214,7 +2179,7 @@ const variantSchema = z.object({
     .nullable()
     .optional(),
   mpn: z.string().min(1).max(70).nullable().optional(),
-  stock: z.number().int().min(0),
+  stock: z.number().int().min(0).optional(),
   price_cents: z.number().int().min(0).nullable().optional(),
   // Parcel overrides — null falls back to the product default.
   weight_g: z.number().int().positive().nullable().optional(),
@@ -2231,12 +2196,16 @@ export const upsertVariant = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     // D-01: blank SKU -> NULL (UNIQUE allows many NULLs; "" collides).
     const payload: any = normalizeVariantSku({ ...data });
-    if (!payload.id) delete payload.id;
-    const { data: row, error } = await supabaseAdmin
-      .from("product_variants")
-      .upsert(payload)
-      .select()
-      .single();
+    // Existing variant metadata must never overwrite a newer counted stock or checkout hold.
+    const id = payload.id;
+    delete payload.id;
+    const productId = payload.product_id;
+    const variants = supabaseAdmin.from("product_variants");
+    if (id) { delete payload.stock; delete payload.product_id; }
+    else if (payload.stock === undefined) throw new Error("Initial stock is required.");
+    const { data: row, error } = await (id
+      ? variants.update(payload).eq("id", id).eq("product_id", productId)
+      : variants.insert(payload)).select().single();
     if (error) {
       if (isSkuConflictError(error)) throw new Error(SKU_CONFLICT_MESSAGE);
       throw new Error(error.message);
@@ -2855,36 +2824,8 @@ export const retryPaidDeliveryJobAdmin = createServerFn({ method: "POST" })
 
 export const addOrderNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string; body: string; is_internal?: boolean }) =>
-    z
-      .object({
-        order_id: z.string().uuid(),
-        body: z.string().min(1).max(2000),
-        is_internal: z.boolean().optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
-
-    const { data: user } = await supabaseAdmin.auth.admin.getUserById(userId);
-    const authorName =
-      user?.user?.user_metadata?.display_name ??
-      user?.user?.user_metadata?.full_name ??
-      user?.user?.email ??
-      "Admin";
-
-    const { error } = await supabaseAdmin.from("order_notes" as any).insert({
-      order_id: data.order_id,
-      author_id: userId,
-      author_name: authorName,
-      body: data.body,
-      is_internal: data.is_internal ?? true,
-    } as any);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
+  .inputValidator((d: unknown) => z.object({order_id:z.string().uuid(),operation_id:z.string().uuid(),body:z.string().trim().min(1).max(2000),is_internal:z.boolean().optional()}).strict().parse(d))
+  .handler(async ({data,context}) => (await import("@/lib/store/order-note.server")).appendMerchantOrderNote(context.userId,{...data,is_internal: data.is_internal ?? true}));
 
 export const cancelOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -101,7 +101,7 @@ function product(kind: string, extra: Record<string, any> = {}) {
 function client(variants: any[]) {
   const results: Record<string, any> = {
     product_variants: { data: variants, error: null },
-    orders: { count: 1, error: null },
+    commerce_welcome_blocking_orders_v1: { count: 1, error: null },
     commerce_welcome_claims: { data: null, error: null },
     store_volume_tiers: { data: [], error: null },
     product_bundles: { data: [], error: null },
@@ -171,11 +171,21 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ history: { back: vi.fn() } }),
   useCanGoBack: () => false,
 }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "user-1", email: "a@b.test" } }) }));
+const actorState={user:{id:"11111111-1111-4111-8111-111111111111",email:"a@b.test"},authConfirmed:true,actorRevision:7,session:{user:{id:"11111111-1111-4111-8111-111111111111"},access_token:"fixture-only"}};
+vi.mock("@/lib/auth",()=>({useAuth:()=>actorState}));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>actorState}}));
+vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn()}));
+vi.mock("@/lib/store-offers.functions",()=>({getStoreOffersPublic:vi.fn(async()=>[])}));
+vi.mock("@/lib/payment-methods.functions",()=>({getOrderCheckoutRails:vi.fn(),getResolvedCheckoutRails:vi.fn()}));
+vi.mock("@/lib/use-realtime-payment-methods",()=>({useRealtimePaymentMethods:()=>({hitpayEnabled:true,hitpayReady:true,whatsappEnabled:false,whatsappReady:false,duitnowEnabled:false,duitnowReady:false,isOnline:true,isLive:true,refetch:vi.fn()}),railAllowed:()=>true}));
+vi.mock("@/lib/duitnow-ocr.functions",()=>({analyzeDuitNowReceipt:vi.fn()}));
+vi.mock("@/components/navigation/BackButton",()=>({BackButton:()=>null}));
+vi.mock("@/components/store/CommerceQuoteSummary",()=>({CommerceQuoteSummary:()=>null}));
+vi.mock("@/hooks/useCommerceQuote",()=>({useCommerceQuote:()=>mocks.quote,parseQuoteLineIssues:()=>[]}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/store-payment-settings", () => ({ usePaymentSettings: () => ({ duitnowEnabled: false }) }));
 vi.mock("@/lib/commerce-events", () => ({ trackBeginCheckout: vi.fn(), trackAddShippingInfo: vi.fn(), trackAddPaymentInfo: vi.fn() }));
-vi.mock("@/lib/external-open", () => ({ openWhatsAppShare: vi.fn() }));
+vi.mock("@/lib/external-open", () => ({ openWhatsAppShare: vi.fn(), openWhatsAppChat: vi.fn() }));
 vi.mock("@/components/payments/HitPayEmbed", () => ({ HitPayEmbed: () => null }));
 vi.mock("@/lib/cart.functions", () => ({ getCart: vi.fn() }));
 vi.mock("@/lib/store-preview.functions", () => ({
@@ -184,7 +194,7 @@ vi.mock("@/lib/store-preview.functions", () => ({
 }));
 vi.mock("@/lib/flex-order-state.functions", () => ({ markFlexOrderState: vi.fn() }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: vi.fn(), startHitpayCheckout: vi.fn(), submitDuitNowProof: vi.fn(),
+  createOrderFromCart: vi.fn(), recoverMemberCheckoutCreation:vi.fn(), replayMemberCheckoutCreation:vi.fn(), submitWhatsAppOrderClaim:vi.fn(), startHitpayCheckout: vi.fn(), submitStoreDuitNowProof: vi.fn(),
   getReceiptUploadUrl: vi.fn(), getDuitnowQrPublicUrl: vi.fn(), validateRewardCode: vi.fn(),
   STORE_CURRENCY: "MYR",
 }));
@@ -208,7 +218,7 @@ function cartQuery(allDigital: boolean) {
 }
 
 function quoteQuery(overrides: Record<string, any>) {
-  return { data: { quote_hash: "h", currency: "MYR", grand_total_cents: 7900, shipping_region: "MY",
+  return { data: { quote_hash: "a".repeat(64), lines:[{variant_id:"v1",product_id:"p1",quantity:1,unit_price_cents:7900}],membership_snapshot:{tier:"free"}, currency: "MYR", grand_total_cents: 7900, shipping_region: "MY",
     base_subtotal_cents: 7900, product_discounts: [], order_discounts: [], payable_shipping_cents: 0,
     tax_cents: 0, ...overrides },
     isLoading: false, isError: false, error: null, refetch: vi.fn(), isFetching: false };

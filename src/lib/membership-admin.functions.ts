@@ -5,8 +5,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { projectMembershipKpis } from "@/lib/membership-finance-read";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { reportNonFatalPaymentStep } from "@/lib/payment-audit.server";
 
 /**
  * Parse `input` against `schema`. On failure, log a structured line and throw
@@ -73,11 +73,11 @@ const STATUS = z.enum(["active", "past_due", "cancelled", "expired"]);
 
 async function assertAdmin(context: any) {
   const { supabase, userId } = context;
-  const { data } = await supabase.rpc("has_role", {
+  const { data, error } = await supabase.rpc("has_role", {
     _user_id: userId,
     _role: "admin",
   });
-  if (!data) throw new Error("Forbidden");
+  if (error || data !== true) throw new Error("Forbidden");
 }
 
 export const adminListMemberships = createServerFn({ method: "GET" })
@@ -119,14 +119,17 @@ export const adminListPendingIntents = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    const { data, error, count } = await supabaseAdmin
       .from("membership_billing_intents")
-      .select("id,user_id,tier,cycle,provider,amount_cents,currency,status,provider_ref,created_at")
+      .select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_ref,created_at", { count: "exact" })
       .eq("status", "pending")
       .eq("provider", "manual")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
+    if (!Array.isArray(data) || !Number.isSafeInteger(count) || count !== data.length) {
+      throw new Error("Pending membership billing intents unavailable: incomplete read");
+    }
     // hydrate username for display
     const ids = Array.from(new Set((data ?? []).map((r) => r.user_id)));
     const profileMap: Record<
@@ -150,7 +153,9 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
     const { supabase } = context as any;
     const { data, error } = await supabase.rpc("admin_membership_kpis");
     if (error) throw new Error(error.message);
-    return data as Record<string, number | string>;
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const {readMembershipChargeFinance}=await import("./membership-charge-finance.server");
+    return {...projectMembershipKpis(data),charge_receipts:await readMembershipChargeFinance(supabaseAdmin)};
   });
 
 /** Resolve an exact, stable player handle for admin membership grants.
@@ -315,6 +320,22 @@ export const adminGrantTimedMembership = createServerFn({ method: "POST" })
     return { ok: true, expires_at: expiresAt };
   });
 
+// Provider-first admin path. The SQL revoke/reset guard repeats the ledger
+// check under the same actor lock to close races with a new checkout.
+async function cancelActiveProviderForAdmin(userId:string,tier?:"plus"|"pro"|"elite"){
+  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+  const db=supabaseAdmin as any;
+  let query=db.from("membership_provider_subscriptions").select("user_id,tier,recurring_billing_id,status").eq("user_id",userId).eq("status","active");
+  if(tier)query=query.eq("tier",tier);
+  const {data:rows,error}=await query;
+  if(error||!Array.isArray(rows)||rows.length>1)throw Error("membership_admin_provider_unverified");
+  for(const row of rows){
+    if(row.user_id!==userId||row.status!=="active"||!["plus","pro","elite"].includes(row.tier)||typeof row.recurring_billing_id!=="string"||(tier&&row.tier!==tier))throw Error("membership_admin_provider_unverified");
+    const {cancelMembershipAtPeriodEnd}=await import("./membership-cancel.server");
+    await cancelMembershipAtPeriodEnd(userId,row.tier,{recurringId:row.recurring_billing_id});
+  }
+}
+
 export const adminRevokeMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -334,6 +355,7 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabase, userId } = context as any;
     const before = await snapshotMembership(data.user_id, data.tier);
+    await cancelActiveProviderForAdmin(data.user_id,data.tier);
     const { error } = await supabase.rpc("admin_revoke_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -341,28 +363,6 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
-    // Cancel any HitPay recurring billing so no further charges occur.
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: mem } = await supabaseAdmin
-        .from("memberships")
-        .select("recurring_billing_id, provider")
-        .eq("user_id", data.user_id)
-        .eq("tier", data.tier)
-        .maybeSingle();
-      if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
-        const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-        const cancelled = await hitpayCancelRecurring(mem.recurring_billing_id);
-        if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
-      }
-    } catch (e) {
-      // The membership flip stays authoritative — that part was right. But a
-      // provider cancel that did not happen means the customer is still being
-      // charged, and a console line is not somewhere anyone looks.
-      await reportNonFatalPaymentStep(
-        "membership_cancel_recurring", `user ${data.user_id} tier ${data.tier}`, e, userId,
-      );
-    }
     const after = await snapshotMembership(data.user_id, data.tier);
     await auditSafe({
       actorUserId: userId,
@@ -401,34 +401,12 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
         .eq("user_id", data.user_id);
       before = rows;
     } catch {}
+    await cancelActiveProviderForAdmin(data.user_id);
     const { error } = await supabase.rpc("admin_reset_test_membership", {
       _user_id: data.user_id,
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
-    // Cancel every HitPay recurring billing this user had so no future charge fires.
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: rows } = await supabaseAdmin
-        .from("memberships")
-        .select("recurring_billing_id, provider")
-        .eq("user_id", data.user_id);
-      const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-      for (const r of rows ?? []) {
-        if (r?.provider === "hitpay" && r.recurring_billing_id) {
-          try {
-            const cancelled = await hitpayCancelRecurring(r.recurring_billing_id);
-            if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
-          } catch (e) {
-            await reportNonFatalPaymentStep(
-              "membership_reset_cancel_recurring", `subscription ${r.recurring_billing_id}`, e, userId,
-            );
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("[membership-admin] reset hitpay cancel failed", (e as Error).message);
-    }
     await auditSafe({
       actorUserId: userId,
       action: "membership.reset",
@@ -469,41 +447,8 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
     parseOrFriendly("cancelMyAutoRenew", z.object({ tier: TIER }), d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    // 1. Flip cancel_at_period_end on the DB (perks remain until period_end).
-    const { error } = await supabase.rpc("cancel_membership_autorenew", { _tier: data.tier });
-    if (error) throw new Error(error.message);
-
-    // 2. Tell HitPay to stop the recurring subscription so no more charges
-    //    happen. Look up the recurring_billing_id via the admin client so
-    //    RLS can't hide it.
-    let providerCancel: "ok" | "skipped" | "failed" = "skipped";
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: mem } = await supabaseAdmin
-        .from("memberships")
-        .select("recurring_billing_id, provider")
-        .eq("user_id", userId)
-        .eq("tier", data.tier)
-        .maybeSingle();
-      if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
-        const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-        const cancelled = await hitpayCancelRecurring(mem.recurring_billing_id);
-        if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
-        providerCancel = "ok";
-      }
-    } catch (e) {
-      // This is the customer's own "turn off auto-renew". The DB flip (step 1)
-      // already succeeded, so access correctly ends at period_end — but if
-      // HitPay was never told, the charges continue. Never answer a bare
-      // {ok:true} here: surface providerCancel:"failed" so the UI warns the
-      // user to contact support, and leave the durable audit row.
-      providerCancel = "failed";
-      await reportNonFatalPaymentStep(
-        "member_self_cancel_recurring", `user ${userId} tier ${data.tier}`, e, userId,
-      );
-    }
-    return { ok: true, providerCancel };
+    const { cancelMembershipAtPeriodEnd } = await import("./membership-cancel.server");
+    return cancelMembershipAtPeriodEnd((context as any).userId, data.tier);
   });
 
 export const getMyMembershipDetail = createServerFn({ method: "GET" })

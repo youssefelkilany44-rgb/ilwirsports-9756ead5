@@ -8,7 +8,8 @@
  *   them even with confirm=true;
  * - ambiguity returns exactly one clarifying question — missing price is
  *   asked for, never guessed;
- * - confirm=false returns the central preview, never a mutation;
+ * - an unconfirmed or boolean-only publication request returns the shared
+ *   persisted-state preview; publication echoes its exact token separately;
  * - publish refusals carry every readiness reason.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -23,6 +24,7 @@ vi.mock("@/lib/store/product-authority.server", () => ({
   createProductDraft: vi.fn(),
   updateProductDraft: vi.fn(),
   setVariants: vi.fn(),
+  previewProductPublication: vi.fn(),
   publishProduct: vi.fn(),
 }));
 
@@ -30,12 +32,14 @@ import {
   createProductDraft,
   updateProductDraft,
   setVariants,
+  previewProductPublication,
   publishProduct,
 } from "@/lib/store/product-authority.server";
 
 const mockedCreate = vi.mocked(createProductDraft);
 const mockedUpdate = vi.mocked(updateProductDraft);
 const mockedSetVariants = vi.mocked(setVariants);
+const mockedPreview = vi.mocked(previewProductPublication);
 const mockedPublish = vi.mocked(publishProduct);
 
 const { tables, chainOf } = vi.hoisted(() => {
@@ -83,6 +87,35 @@ const ctxFor = (roles: Record<string, boolean>, userId: string | null = "staff-u
 const STAFF = { admin: true, super_admin: false, store_manager: false };
 const NOBODY = { admin: false, super_admin: false, store_manager: false };
 const PRODUCT = { id: "11111111-2222-4333-8444-555555555555", title: "Tee" };
+// Opaque adapter fixture; the authority suite validates the real signature/binding.
+const PUBLICATION_TOKEN = "opaque-signed-publication-preview-token";
+const AUDIT_ID = "99999999-9999-4999-8999-999999999999";
+const RECEIPT = {
+  id: PRODUCT.id, published: true, committed_published: true,
+  changed: true, committed_changed: true, replayed: false,
+  audit_id: AUDIT_ID, audit_failed: false, read_back: "verified",
+};
+
+function publicationPreview() {
+  return {
+    product_id: PRODUCT.id, title: PRODUCT.title, publishable: true, reasons: [] as string[],
+    publication_revision: "a".repeat(32), configuration_revision: "b".repeat(32),
+    effective_payment_rails: { hitpay: true, whatsapp: false, duitnow: false },
+    payment_rail_diagnostics: [], confirm_token: PUBLICATION_TOKEN,
+    next_action: "Approve this exact publication before confirming.",
+  };
+}
+
+async function requestPublicationApproval(ctx: ActionContext, input: Record<string, unknown> = { product_id: PRODUCT.id }) {
+  const result = await runAskAction("store_publish_product", input, ctx);
+  expect(result).toMatchObject({
+    ok: false, code: "confirmation_required",
+    data: { product_id: PRODUCT.id, confirm_token: PUBLICATION_TOKEN,
+      confirmation_input: { product_id: PRODUCT.id, confirm: true, confirm_token: PUBLICATION_TOKEN } },
+  });
+  expect(mockedPublish).not.toHaveBeenCalled();
+  return (result.data as { confirmation_input: { product_id: string; confirm: true; confirm_token: string } }).confirmation_input;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -95,7 +128,8 @@ beforeEach(() => {
   mockedCreate.mockResolvedValue({ id: PRODUCT.id } as never);
   mockedUpdate.mockResolvedValue({ id: PRODUCT.id } as never);
   mockedSetVariants.mockResolvedValue([] as never);
-  mockedPublish.mockResolvedValue({ id: PRODUCT.id } as never);
+  mockedPreview.mockReset().mockResolvedValue(publicationPreview() as never);
+  mockedPublish.mockReset().mockResolvedValue({ ...RECEIPT } as never);
 });
 
 describe("T043 staff actions are hidden from non-staff", () => {
@@ -121,15 +155,16 @@ describe("T043 staff actions are hidden from non-staff", () => {
     }
   });
 
-  it("refuses non-staff execute even with confirm=true", async () => {
+  it.each([undefined, PUBLICATION_TOKEN])("refuses non-staff confirmation with token=%s", async (token) => {
     const res = await runAskAction(
       "store_publish_product",
-      { product_id: PRODUCT.id, confirm: true },
+      { product_id: PRODUCT.id, confirm: true, ...(token ? { confirm_token: token } : {}) },
       ctxFor(NOBODY),
     );
     expect(res.ok).toBe(false);
     expect(res.code).toBe("forbidden");
     expect(mockedPublish).not.toHaveBeenCalled();
+    expect(mockedPreview).not.toHaveBeenCalled();
   });
 
   it("refuses unauthenticated callers", async () => {
@@ -201,6 +236,8 @@ describe("T043 confirmed staff calls reach the same authority", () => {
       expect.objectContaining({ userId: "staff-uid" }),
     );
     expect(res.deep_link).toContain("/admin/store/products");
+    expect(mockedPreview).not.toHaveBeenCalled();
+    expect(mockedPublish).not.toHaveBeenCalled();
   });
 
   it("updates price and single-variant stock through the authority", async () => {
@@ -222,13 +259,31 @@ describe("T043 confirmed staff calls reach the same authority", () => {
     expect(rows.find((r: any) => r.id === "v1").stock).toBe(9);
   });
 
-  it("publishes and surfaces every readiness reason on refusal", async () => {
-    const ok = await runAskAction(
-      "store_publish_product",
-      { slug: "tee", confirm: true },
-      ctxFor(STAFF),
+  it("publishes only after a shared preview and forwards its exact token and resolved product", async () => {
+    const ctx = ctxFor(STAFF);
+    const confirmation = await requestPublicationApproval(ctx, { slug: "tee" });
+    expect(mockedPreview).toHaveBeenCalledWith(
+      { productId: PRODUCT.id }, expect.objectContaining({ userId: "staff-uid", supabase: ctx.supabase }),
     );
+    const ok = await runAskAction("store_publish_product", confirmation, ctx);
     expect(ok.ok).toBe(true);
+    expect(ok.code).toBe("published");
+    expect(mockedPublish).toHaveBeenCalledTimes(1);
+    expect(mockedPublish).toHaveBeenCalledWith(
+      { productId: PRODUCT.id, confirmToken: PUBLICATION_TOKEN },
+      expect.objectContaining({ userId: "staff-uid", supabase: ctx.supabase }),
+    );
+    expect(ok.data).toMatchObject({
+      product_id: PRODUCT.id, published: true, committed_published: true,
+      changed: true, committed_changed: true, replayed: false, audit_id: AUDIT_ID, read_back: "verified",
+    });
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
+    expect(ok.deep_link).toContain("/admin/store/products");
+  });
+
+  it("surfaces every readiness reason when the saved state becomes unready before confirmation", async () => {
+    const ctx = ctxFor(STAFF);
+    const confirmation = await requestPublicationApproval(ctx);
     mockedPublish.mockRejectedValueOnce(
       Object.assign(new Error("Can't publish product: missing_price, missing_image"), {
         reasons: ["missing_price", "missing_image"],
@@ -236,13 +291,20 @@ describe("T043 confirmed staff calls reach the same authority", () => {
     );
     const refused = await runAskAction(
       "store_publish_product",
-      { product_id: PRODUCT.id, confirm: true },
-      ctxFor(STAFF),
+      confirmation,
+      ctx,
     );
     expect(refused.ok).toBe(false);
     expect(refused.code).toBe("PUBLISH_NOT_READY");
     expect(refused.message).toContain("missing_price");
     expect(refused.message).toContain("missing_image");
+    expect(refused.data).toMatchObject({ reasons: ["missing_price", "missing_image"] });
+    expect(mockedPublish).toHaveBeenCalledWith(
+      { productId: PRODUCT.id, confirmToken: PUBLICATION_TOKEN }, expect.objectContaining({ userId: "staff-uid" }),
+    );
+    expect(mockedCreate).not.toHaveBeenCalled();
+    expect(mockedUpdate).not.toHaveBeenCalled();
+    expect(mockedSetVariants).not.toHaveBeenCalled();
   });
 
   it("unconfirmed calls return the central preview, never a mutation", async () => {
@@ -254,6 +316,64 @@ describe("T043 confirmed staff calls reach the same authority", () => {
     expect(res.ok).toBe(false);
     expect(res.code).toBe("confirmation_required");
     expect(res.preview?.will_happen.length).toBeGreaterThan(0);
+    expect(mockedPreview).toHaveBeenCalledWith({ productId: PRODUCT.id }, expect.objectContaining({ userId: "staff-uid" }));
+    expect(res.data).toMatchObject({
+      product_id: PRODUCT.id, publishable: true, confirm_token: PUBLICATION_TOKEN,
+      effective_payment_rails: { hitpay: true, whatsapp: false, duitnow: false },
+    });
     expect(mockedPublish).not.toHaveBeenCalled();
+  });
+
+  it("confirm=true alone requests a preview instead of treating the boolean as publication approval", async () => {
+    const confirmation = await requestPublicationApproval(ctxFor(STAFF), { product_id: PRODUCT.id, confirm: true });
+    expect(confirmation.confirm_token).toBe(PUBLICATION_TOKEN);
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
+    expect(mockedPublish).not.toHaveBeenCalled();
+  });
+
+  it("a supplied token still requires an affirmative confirm flag", async () => {
+    const result = await runAskAction("store_publish_product", {
+      product_id: PRODUCT.id, confirm: false, confirm_token: PUBLICATION_TOKEN,
+    }, ctxFor(STAFF));
+    expect(result.code).toBe("confirmation_required");
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
+    expect(mockedPublish).not.toHaveBeenCalled();
+  });
+
+  it("returns all preview blockers without inventing confirmation input", async () => {
+    mockedPreview.mockResolvedValueOnce({
+      ...publicationPreview(), publishable: false,
+      reasons: ["missing_price", "missing_image"], confirm_token: undefined,
+    } as never);
+    const result = await runAskAction("store_publish_product", { product_id: PRODUCT.id }, ctxFor(STAFF));
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("PUBLISH_NOT_READY");
+    expect(result.message).toContain("missing_price");
+    expect(result.message).toContain("missing_image");
+    expect(result.data).toMatchObject({
+      publishable: false, reasons: ["missing_price", "missing_image"], confirmation_input: null,
+    });
+    expect(mockedPublish).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { read_back: "unavailable", published: null },
+    { read_back: "superseded", published: true },
+  ])("reports the committed receipt without claiming verified publication when read-back is $read_back", async ({ read_back, published }) => {
+    mockedPublish.mockResolvedValueOnce({ ...RECEIPT, read_back, published, replayed: true, changed: false } as never);
+    const ctx = ctxFor(STAFF);
+    const confirmation = await requestPublicationApproval(ctx);
+    const result = await runAskAction("store_publish_product", confirmation, ctx);
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe(`publication_committed_readback_${read_back}`);
+    expect(result.code).not.toBe("published");
+    expect(result.data).toMatchObject({
+      product_id: PRODUCT.id, published, committed_published: true,
+      read_back, audit_id: AUDIT_ID, replayed: true, changed: false, committed_changed: true,
+    });
+    expect(mockedPublish).toHaveBeenCalledWith(
+      { productId: PRODUCT.id, confirmToken: PUBLICATION_TOKEN }, expect.objectContaining({ userId: "staff-uid" }),
+    );
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
   });
 });

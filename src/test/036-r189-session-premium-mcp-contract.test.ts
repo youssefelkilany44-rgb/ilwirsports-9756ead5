@@ -14,7 +14,7 @@ describe("Spec036 R189 session identity / MCP parity guard", () => {
   });
 
   it("exposes the wizard recurrence values in MCP without claiming an unlimited series", () => {
-    const options = fromRoot("lib/mcp/tools/host-session-options.ts");
+    const options = fromRoot("lib/mcp/session-options-contracts.server.ts");
     const creator = fromRoot("lib/mcp/tools/host-create-session.ts");
     for (const rule of ["FREQ=DAILY", "FREQ=WEEKLY", "FREQ=WEEKLY;INTERVAL=2", "FREQ=MONTHLY"]) {
       expect(options).toContain(rule);

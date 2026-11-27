@@ -323,7 +323,7 @@ function order(
   status = "paid",
   payment_mode: string | null = "live",
 ): TestOrder {
-  return { id, status, total_cents, created_at, payment_mode, guest_email: null, user_id: "buyer" };
+  return { id, status, total_cents, currency: "MYR", created_at, payment_mode, guest_email: null, user_id: "buyer" };
 }
 
 function setRevenueFixture() {
@@ -345,6 +345,8 @@ function setRevenueFixture() {
         order_id: "current-paid",
         status: "succeeded",
         amount_cents: 10_000,
+
+        currency: "MYR",
         created_at: "2026-10-31T12:01:00.000Z",
       },
       {
@@ -352,6 +354,8 @@ function setRevenueFixture() {
         order_id: "current-full-refund",
         status: "refunded",
         amount_cents: 4_000,
+
+        currency: "MYR",
         created_at: "2026-11-01T12:01:00.000Z",
       },
       {
@@ -359,6 +363,8 @@ function setRevenueFixture() {
         order_id: "current-partial",
         status: "succeeded",
         amount_cents: 6_000,
+
+        currency: "MYR",
         created_at: "2026-10-30T12:01:00.000Z",
       },
       {
@@ -366,6 +372,8 @@ function setRevenueFixture() {
         order_id: "current-pending",
         status: "succeeded",
         amount_cents: 5_000,
+
+        currency: "MYR",
         created_at: "2026-10-29T12:01:00.000Z",
       },
       {
@@ -373,6 +381,8 @@ function setRevenueFixture() {
         order_id: "previous-paid",
         status: "succeeded",
         amount_cents: 8_000,
+
+        currency: "MYR",
         created_at: "2026-10-23T12:01:00.000Z",
       },
       {
@@ -380,6 +390,8 @@ function setRevenueFixture() {
         order_id: "previous-partial",
         status: "succeeded",
         amount_cents: 4_000,
+
+        currency: "MYR",
         created_at: "2026-10-22T12:01:00.000Z",
       },
       {
@@ -387,6 +399,8 @@ function setRevenueFixture() {
         order_id: "previous-full-refund",
         status: "refunded",
         amount_cents: 7_000,
+
+        currency: "MYR",
         created_at: "2026-10-20T12:01:00.000Z",
       },
     ] satisfies TestPayment[],
@@ -397,6 +411,7 @@ function setRevenueFixture() {
         amount_cents: 1_500,
         status: "refunded",
         provider_ref: "refund-current-full-part-1",
+        idempotency_key: "refund-current-full-part-1-key",
         created_at: "2026-11-01T13:00:00.000Z",
       },
       {
@@ -405,6 +420,7 @@ function setRevenueFixture() {
         amount_cents: 2_500,
         status: "refunded",
         provider_ref: "refund-current-full-part-2",
+        idempotency_key: "refund-current-full-part-2-key",
         created_at: "2026-11-01T13:00:00.000Z",
       },
       {
@@ -413,6 +429,7 @@ function setRevenueFixture() {
         amount_cents: 700,
         status: "refunded",
         provider_ref: "refund-current-partial-part-1",
+        idempotency_key: "refund-current-partial-part-1-key",
         created_at: "2026-10-30T13:00:00.000Z",
       },
       {
@@ -421,6 +438,7 @@ function setRevenueFixture() {
         amount_cents: 300,
         status: "refunded",
         provider_ref: "refund-current-partial-part-2",
+        idempotency_key: "refund-current-partial-part-2-key",
         created_at: "2026-10-30T13:00:00.000Z",
       },
       {
@@ -445,6 +463,7 @@ function setRevenueFixture() {
         amount_cents: 1_000,
         status: "refunded",
         provider_ref: "refund-previous-partial",
+        idempotency_key: "refund-previous-partial-key",
         created_at: "2026-11-02T11:00:00.000Z",
       },
       {
@@ -453,6 +472,7 @@ function setRevenueFixture() {
         amount_cents: 7_000,
         status: "refunded",
         provider_ref: "refund-previous-full",
+        idempotency_key: "refund-previous-full-key",
         created_at: "2026-10-21T13:00:00.000Z",
       },
     ] satisfies TestRefund[],
@@ -498,6 +518,8 @@ function setGuestConversionFixture() {
         order_id: "guest-order",
         status: "succeeded",
         amount_cents: 3_000,
+
+        currency: "MYR",
         created_at: "2026-11-01T12:01:00.000Z",
       },
     ],
@@ -549,6 +571,8 @@ describe("R028-15 store refund analytics", () => {
         order_id: item.id,
         status: "succeeded",
         amount_cents: 100,
+
+        currency: "MYR",
         created_at: "2026-11-01T12:01:00.000Z",
       })),
       refund_requests: [],
@@ -602,6 +626,8 @@ describe("R028-15 store refund analytics", () => {
         order_id: item.id,
         status: "succeeded",
         amount_cents: 100,
+
+        currency: "MYR",
         created_at: "2026-11-01T12:01:00.000Z",
       })),
       refund_requests: [],
@@ -642,6 +668,8 @@ describe("R028-15 store refund analytics", () => {
         order_id: "repeated-item-order",
         status: "succeeded",
         amount_cents: 100,
+
+        currency: "MYR",
         created_at: "2026-11-01T12:01:00.000Z",
       },
     ];
@@ -1117,6 +1145,8 @@ describe("R028-15 store refund analytics", () => {
         order_id: "legacy-payment-only",
         status: "refunded",
         amount_cents: 5_000,
+
+        currency: "MYR",
         created_at: "2026-11-01T11:01:00.000Z",
       },
     ];

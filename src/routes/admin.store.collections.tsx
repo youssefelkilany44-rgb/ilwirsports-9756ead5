@@ -1,3 +1,4 @@
+import { StoreShareDiagnostics } from "@/components/admin/StoreShareDiagnostics";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,6 +127,7 @@ function CollectionsPage() {
                       {c.status}
                     </span>
                   </div>
+                  {canEdit && c.status === "published" && c.slug && <div className="mt-3"><StoreShareDiagnostics key={c.id + ":" + c.updated_at} kind="collection" slug={c.slug}/></div>}
                   {c.subtitle && (
                     <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
                   )}

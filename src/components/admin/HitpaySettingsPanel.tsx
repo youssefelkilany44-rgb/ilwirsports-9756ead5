@@ -16,9 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   getHitpayAdminSettings,
-  HITPAY_GO_LIVE_CONFIRMATION,
   saveHitpayKeyOrSalt,
-  switchHitpayMode,
 } from "@/lib/hitpay-settings.functions";
 import type { HitpayAdminSlotView, HitpayAdminSettingsView, HitpaySettingsSlot } from "@/lib/hitpay-settings.types";
 
@@ -82,11 +80,8 @@ export function HitpaySettingsPanel() {
   const qc = useQueryClient();
   const load = useServerFn(getHitpayAdminSettings);
   const save = useServerFn(saveHitpayKeyOrSalt);
-  const switchMode = useServerFn(switchHitpayMode);
 
   const [drafts, setDrafts] = useState<Partial<Record<HitpaySettingsSlot, string>>>({});
-  const [goLiveOpen, setGoLiveOpen] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
 
   const { data, isLoading, isError, refetch } = useQuery<HitpayAdminSettingsView>({
     queryKey: HITPAY_SETTINGS_QUERY_KEY,
@@ -100,21 +95,6 @@ export function HitpaySettingsPanel() {
     onSuccess: (_result, vars) => {
       setDrafts((current) => ({ ...current, [vars.slot]: "" }));
       toast.success("Saved. The value is not shown again.");
-      refresh();
-    },
-    onError: (error) => toast.error(messageOf(error)),
-  });
-
-  const modeMut = useMutation({
-    mutationFn: (input: { mode: "sandbox" | "live"; confirmation: string }) => switchMode({ data: input }),
-    onSuccess: (result) => {
-      setGoLiveOpen(false);
-      setConfirmText("");
-      toast.success(
-        result.mode === "live"
-          ? "HitPay is now LIVE. Real payments will be taken."
-          : "HitPay is back in sandbox. No real payments will be taken.",
-      );
       refresh();
     },
     onError: (error) => toast.error(messageOf(error)),
@@ -142,8 +122,6 @@ export function HitpaySettingsPanel() {
   }
 
   const isLive = data.mode === "live";
-  const sandboxSwitchPending = modeMut.isPending && modeMut.variables?.mode === "sandbox";
-  const liveSwitchPending = modeMut.isPending && modeMut.variables?.mode === "live";
 
   return (
     <section aria-labelledby="hitpay-settings-title" className="space-y-4">
@@ -179,68 +157,7 @@ export function HitpaySettingsPanel() {
             : "Live key and salt are not both saved yet. Save both before switching to live."}
         </p>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-          {isLive ? (
-            <Button
-              type="button"
-              className="min-h-11"
-              onClick={() => modeMut.mutate({ mode: "sandbox", confirmation: "" })}
-              disabled={modeMut.isPending}
-            >
-              {sandboxSwitchPending ? "Switching…" : "Switch back to sandbox"}
-            </Button>
-          ) : goLiveOpen ? (
-            <div className="w-full space-y-3">
-              <p className="text-sm text-pearl">
-                Real payments will be taken once you switch. Type <strong>{HITPAY_GO_LIVE_CONFIRMATION}</strong> to
-                confirm.
-              </p>
-              <label className="block text-sm text-mist" htmlFor="hitpay-go-live-confirm">
-                Confirmation
-              </label>
-              <Input
-                id="hitpay-go-live-confirm"
-                value={confirmText}
-                onChange={(event) => setConfirmText(event.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                className="min-h-11"
-              />
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="min-h-11"
-                  disabled={confirmText !== HITPAY_GO_LIVE_CONFIRMATION || modeMut.isPending || !data.liveReady}
-                  onClick={() => modeMut.mutate({ mode: "live", confirmation: confirmText })}
-                >
-                  {liveSwitchPending ? "Checking the live key…" : "Switch to live"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    setGoLiveOpen(false);
-                    setConfirmText("");
-                  }}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setGoLiveOpen(true)}
-              disabled={!data.liveReady}
-            >
-              Switch to live…
-            </Button>
-          )}
-        </div>
+        <p className="mt-3 text-sm">Use the payment command center for revision-bound mode changes.</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4">

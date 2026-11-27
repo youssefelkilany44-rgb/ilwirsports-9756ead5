@@ -1,3 +1,4 @@
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. New store features land here once and appear in both modes.
 //
@@ -572,7 +573,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} />
+                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
               </Reveal>
             ))}
           </div>
@@ -581,7 +582,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
         <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
-              <StorefrontProductCard p={p} source={source} mode={mode} />
+              <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
             </Reveal>
           ))}
         </div>
@@ -637,7 +638,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
           <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5 lg:grid-cols-3">
             {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} mode={mode} />
+                <StorefrontProductCard p={p} source={source} mode={mode} searchResult={!!debouncedQuery.trim()} />
               </Reveal>
             ))}
           </div>
@@ -1098,10 +1099,12 @@ function ProductLink({
 }
 
 export function StorefrontProductCard({
+  searchResult = false,
   p,
   source,
   mode,
 }: {
+  searchResult?: boolean;
   p: StorefrontProduct;
   source: StorefrontSource;
   mode: StorefrontMode;
@@ -1113,7 +1116,8 @@ export function StorefrontProductCard({
   // (importer pipeline) when present — smaller bytes, same crop — and fall back to
   // the full hero image. Only the card's own thumbnail switches; the hero
   // (`firstImg`) still drives the cart-fly animation and the video poster below.
-  const cardThumb = firstImg || p.thumb_url;
+  const media = resolveProductMedia(p);
+  const cardThumb = (searchResult ? media.searchOverride : null) ?? (firstImg || p.thumb_url);
   const img = firstImg;
   const meta = p.metadata ?? {};
   // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
@@ -1149,7 +1153,7 @@ export function StorefrontProductCard({
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = p.price_cents > 0 && typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
-    p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
+    !(searchResult && media.searchOverride) && p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
@@ -1212,6 +1216,7 @@ export function StorefrontProductCard({
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
+        {media.hover && !videoCover && <img src={media.hover} alt="" aria-hidden="true" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-0 group-hover:opacity-100 transition-opacity motion-reduce:transition-none" />}
         {primary && (
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}

@@ -10,6 +10,7 @@
  *  - faq <= 12 entries, spin_frames <= 72 URLs.
  */
 import { z } from "zod";
+import { mediaArtworkInputSchema } from "@/lib/store-media-input";
 import { parseProductInputDraft } from "@/lib/product-personalization";
 import {
   BILLING_MODELS,
@@ -89,12 +90,13 @@ export const productSchema = z.object({
   length_cm: z.number().int().positive().nullable().optional(),
   width_cm: z.number().int().positive().nullable().optional(),
   height_cm: z.number().int().positive().nullable().optional(),
-  validation_intent: z.enum(["edit", "publish"]).optional(),
+  validation_intent: z.enum(["edit", "publish", "stage_publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),
   spin_frames: z.array(z.string().url()).max(72).nullable().optional(),
   video_url: z.string().url().nullable().optional(),
   video_poster_url: z.string().url().nullable().optional(),
+  thumb_url: mediaArtworkInputSchema.optional(),
   video_aspect: z.number().positive().max(10).nullable().optional(),
   video_width: z.number().int().positive().max(8192).nullable().optional(),
   video_height: z.number().int().positive().max(8192).nullable().optional(),

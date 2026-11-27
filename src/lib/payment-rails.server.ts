@@ -1,7 +1,7 @@
+import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  DEFAULT_PAYMENT_DOMAIN_RULES,
   PAYMENT_RAILS,
   HITPAY_ONLY_LOCKED_DOMAINS,
   type PaymentDomain,
@@ -11,45 +11,10 @@ import * as hitpayRuntime from "@/lib/hitpay-runtime.server";
 import { resolveCapabilities } from "@/lib/product-capabilities";
 import { lineDelivery } from "@/lib/store/order-fulfilment";
 
-function checkRailEnabled(
-  settings: Awaited<ReturnType<typeof hitpayRuntime.resolvePaymentRailSettings>>,
-  domain: PaymentDomain,
-  rail: PaymentRail,
-): boolean {
-  if (typeof hitpayRuntime.railEnabled === "function") {
-    return hitpayRuntime.railEnabled(settings, domain, rail);
-  }
-  if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
-    return rail === "hitpay" && settings.hitpayReady;
-  }
-  const rules = settings.domainRules?.[domain] ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain];
-  const ready =
-    rail === "hitpay"
-      ? settings.hitpayReady
-      : rail === "whatsapp"
-        ? settings.whatsappReady
-        : settings.duitnowReady;
-  return ready && rules[rail] === true;
+function checkRailEnabled(settings:Awaited<ReturnType<typeof hitpayRuntime.resolvePaymentRailSettings>>,domain:PaymentDomain,rail:PaymentRail):boolean {
+  return hitpayRuntime.railEnabled(settings,domain,rail);
 }
-
-async function loadRailSettings() {
-  if (typeof hitpayRuntime.resolvePaymentRailSettings === "function") {
-    return hitpayRuntime.resolvePaymentRailSettings();
-  }
-  return {
-    hitpayEnabled: true,
-    whatsappEnabled: false,
-    duitnowEnabled: false,
-    hitpayReady: true,
-    whatsappReady: false,
-    duitnowReady: false,
-    whatsappNumber: null,
-    duitnowQrImageUrl: null,
-    duitnowAccountName: null,
-    duitnowAccountNumber: null,
-    domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
-  };
-}
+async function loadRailSettings(){return hitpayRuntime.resolvePaymentRailSettings();}
 
 export const CheckoutDomainSchema = z.enum([
   "store",
@@ -97,10 +62,11 @@ function parseProductRails(
     throw new Error("[rail_resolution_failed] Product payment methods are unavailable — refresh checkout");
   }
   const rec = raw as Record<string, unknown>;
-  if (typeof rec.hitpay !== "boolean" || typeof rec.whatsapp !== "boolean" || typeof rec.duitnow !== "boolean") {
+  if (Object.keys(rec).length!==3 || typeof rec.hitpay !== "boolean" || typeof rec.whatsapp !== "boolean" || typeof rec.duitnow !== "boolean") {
     throw new Error("[rail_resolution_failed] Product payment methods are invalid — refresh checkout");
   }
-  if (boost) return { hitpay: rec.hitpay, whatsapp: false, duitnow: false };
+  // Preserve historical paid quote semantics; new locked writes are guarded in SQL.
+  if (boost) return { hitpay:rec.hitpay,whatsapp:false,duitnow:false };
   return {
     hitpay: rec.hitpay,
     whatsapp: rec.whatsapp,
@@ -134,7 +100,7 @@ async function resolveCheckoutRailsInternal(
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
     return {
-      rails: settings.hitpayReady ? ["hitpay"] : [],
+      rails: checkRailEnabled(settings,domain,"hitpay") ? ["hitpay"] : [],
       limited_by: [],
       free: false,
     };
@@ -260,7 +226,7 @@ async function resolveCheckoutRailsInternal(
         rails: itemAllowed,
       });
     }
-    intersection = intersection.filter((r) => flags[r]);
+    intersection = intersection.filter((r) => flags[r] && (!boost || (r==="hitpay" && checkRailEnabled(settings,"boosts",r))));
   }
 
   return {
@@ -312,7 +278,7 @@ export async function resolveOrderCheckoutRails(
   orderId: string,
 ): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
   const { data: order, error: orderError } = await supabaseAdmin.from("orders")
-    .select("id,user_id,status,total_cents,currency,guest_expires_at,reservation_expires_at,reservation_released,commerce_quote")
+    .select("id,user_id,status,total_cents,currency,guest_expires_at,reservation_expires_at,reservation_released,commerce_quote,payment_mode")
     .eq("id", orderId).maybeSingle();
   if (orderError || !order) throw new Error("[rail_resolution_failed] Order is unavailable — refresh checkout");
   if (!["pending", "pending_review"].includes(order.status)) {
@@ -415,7 +381,7 @@ export async function resolveOrderCheckoutRails(
     trusted.push({ unitPriceCents: item.unit_price_cents, boost: delivery === "account_unlock" });
   }
   const resolved = await resolveCheckoutRailsInternal({ domain: "store", items }, trusted);
-  return { domain: "store", resolved };
+  return { domain: "store", resolved: { ...resolved, rails: railsForQuotedOrderMode(order.payment_mode, resolved.rails) } };
 }
 
 export async function assertOrderRailAllowed(orderId: string, rail: PaymentRail): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {

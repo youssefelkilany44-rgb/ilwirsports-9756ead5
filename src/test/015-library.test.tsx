@@ -100,6 +100,7 @@ describe("T023 library page states", () => {
     queryState({ data: undefined, isLoading: true, isError: false });
     render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-loading")).toBeDefined();
+    expect(mockedQuery).toHaveBeenLastCalledWith(expect.objectContaining({queryKey:["my-library","u-1"],enabled:true}));
   });
 
   it("renders the failed state with a retry that refetches", () => {
@@ -112,7 +113,7 @@ describe("T023 library page states", () => {
   });
 
   it("renders the empty state with a store link", () => {
-    queryState({ data: { items: [] }, isLoading: false, isError: false });
+    queryState({ data: { viewerId: "u-1", items: [] }, isLoading: false, isError: false });
     render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-empty")).toBeDefined();
     const browse = screen.getByRole("link", { name: /browse the store/i });
@@ -122,7 +123,7 @@ describe("T023 library page states", () => {
   it("renders items with a 44 px download button and an exhausted label", () => {
     queryState({
       data: {
-        items: [
+        viewerId: "u-1", items: [
           {
             entitlementId: "e-1",
             product: { id: "p-1", title: "Guide PDF", slug: "guide", product_kind: "digital_download", download_limit: 3 },

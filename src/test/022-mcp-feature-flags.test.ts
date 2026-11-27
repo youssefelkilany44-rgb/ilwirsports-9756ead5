@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   supabaseServiceRole: vi.fn(),
   setFeatureFlags: vi.fn(),
   flagRows: [] as Array<Record<string, unknown>>,
+  flagCount:null as number|null,
+  policyError:false,
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
 }));
 
@@ -57,6 +59,7 @@ describe("T063 MCP admin_feature_flags", () => {
   beforeEach(() => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
+    state.flagCount=null;state.policyError=false;
     state.flagRows = [
       {
         key: "tournaments",
@@ -72,7 +75,7 @@ describe("T063 MCP admin_feature_flags", () => {
         title: "AI Confirm Calls",
         message: "Coming soon",
       },
-    ];
+    ].map(row=>({...row,updated_at:"2026-11-25T00:00:00Z",updated_by:null}));
 
     state.usedNonces = new Set();
     state.auditFails = false;
@@ -84,9 +87,9 @@ describe("T063 MCP admin_feature_flags", () => {
 
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
-        select: () => ({
-          order: () => Promise.resolve({ data: state.flagRows, error: null }),
-        }),
+        select: () => {
+          let limit=101,after="",key="";const q:any={order:()=>q,limit:(n:number)=>{limit=n;return q;},gt:(_:string,v:string)=>{after=v;return q;},eq:(_:string,v:string)=>{key=v;return q;},maybeSingle:async()=>({data:state.flagRows.filter(r=>r.key===key).map(r=>({key:r.key,enabled:r.enabled}))[0]??null,error:state.policyError?{message:"private"}:null}),then:(resolve:any)=>{const rows=state.flagRows.filter(r=>String(r.key)>after).sort((a,b)=>String(a.key).localeCompare(String(b.key)));return Promise.resolve({data:rows.slice(0,limit),error:null,count:state.flagCount??rows.length}).then(resolve);}};return q;
+        },
         insert: (row: Record<string, unknown>) => {
           if (table === "mcp_confirm_token_uses") {
             const nonce = String(row.nonce);
@@ -148,7 +151,32 @@ describe("T063 MCP admin_feature_flags", () => {
     const body = res.structuredContent as any;
     expect(body.ok).toBe(true);
     expect(body.count).toBe(2);
-    expect(body.flags[0].key).toBe("tournaments");
+    expect(body.flags[0].key).toBe("ai_calls");
+    expect(body.has_more).toBe(false);
+  });
+
+  it("preserves complete legacy lists beyond 100 and rejects silent truncation",async()=>{
+    state.flagRows=Array.from({length:125},(_,i)=>({key:"flag."+String(i).padStart(3,"0"),enabled:false,status:"coming_soon",title:null,message:null,updated_at:"2026-11-25T00:00:00Z",updated_by:null}));
+    const complete=await invokeFeatureFlagsTool({action:"list",reason:"Audit all current flags"});
+    expect(complete.structuredContent).toMatchObject({count:125,has_more:false,next_after_key:null});
+    state.flagRows=Array.from({length:1001},(_,i)=>({...state.flagRows[0],key:"flag."+String(i).padStart(4,"0")}));
+    const clipped=await invokeFeatureFlagsTool({action:"list",reason:"Audit all current flags"});
+    expect(clipped.structuredContent.error.code).toBe("complete_list_unavailable");
+    const explicit=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:100});
+    expect(explicit.structuredContent).toMatchObject({count:100,has_more:true,next_after_key:"flag.0099"});
+  });
+
+  it("pages flags without inferring policy from the page and refuses hidden clipping", async()=>{
+    state.flagRows.push({key:"store_early_access_promo",enabled:true,status:"coming_soon",title:null,message:null,updated_at:"2026-11-25T00:00:00Z",updated_by:null});
+    const first=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:1});
+    expect(first.structuredContent).toMatchObject({count:1,has_more:true,next_after_key:"ai_calls",available_policy_controls:[{configured:true,current_enabled:true}]});
+    const second=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:1,after_key:"ai_calls"});
+    expect(second.structuredContent).toMatchObject({flags:[{key:"store_early_access_promo"}],has_more:true});
+    state.flagCount=50;
+    expect((await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags",limit:10})).structuredContent.error.code).toBe("backend_contract_error");
+    state.flagCount=null;state.policyError=true;
+    const failed=await invokeFeatureFlagsTool({action:"list",reason:"Audit current flags"});
+    expect(failed.isError).toBe(true);expect(JSON.stringify(failed)).not.toContain("private");
   });
 
   it("requires preview -> confirm_token before calling setFeatureFlags and writes an audit row", async () => {

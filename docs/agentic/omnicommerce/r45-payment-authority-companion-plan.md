@@ -1,0 +1,7 @@
+# R45 companion review and test gates
+
+Base R39 8e56d7cd, R4 05f29cd7, frozen checkout 503aade8. R43/R44 and completed census reused. D01-D07 preparation/review approved. Single review SQL under docs; unconditional stop retained, no migration version assigned.
+
+C01: exact same-product/revision safe removal only. C02: nonsecret v2 admin/checkout authority, bounded sandbox issuer. C03: no admin live preview/probe/activation, explicit verified flags. C04: shared current-mode authority, strict shape, direct public RPC, browser expiry/poll invalidation. Historical provider credential resolver for settlement/cancellation/webhooks unchanged. Shared runtime and checkout paths require fresh independent replay. Actual issuer must attest the worker environment and invalidate before rotation.
+
+Planned order after catalog-read access and installed evidence: exact pending 20261124223400 -> 20261124223500 -> 20261124223700 (only if absent and approved original bytes), single forward authority successor version assigned after actual preimages/history/ACL; separate accepted membership R4 cutover version/order verified against installed history. If previous versions differ, never replay old altered SQL. Require exact role graph, issuer verification, independent source review, full TS/build/SDK/protected checks, native concurrency/rollback and 28 staging cases in sandbox. Preserve original R5 red and all test preimages. No push/publish until cleared.

@@ -35,22 +35,23 @@ function WishlistAdmin() {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Stat icon={<Heart className="h-4 w-4" />} label="Total saves" value={d.totalSaves} />
-        <Stat icon={<Users className="h-4 w-4" />} label="Guest emails" value={d.guestEmails} />
+        <Stat icon={<Users className="h-4 w-4" />} label="Guest saves (unverified)" value={d.guestEmails} />
         <Stat
           icon={<Bell className="h-4 w-4" />}
-          label="Alerts sent (30d)"
+          label="Provider accepted (30d)"
           value={
             d.alertsByType.back_in_stock + d.alertsByType.price_drop + d.alertsByType.low_stock
           }
         />
         <Stat
           icon={<AlertTriangle className="h-4 w-4" />}
-          label="Send failures (30d)"
-          value={d.alertsFailed}
+          label="Failed / uncertain (30d)"
+          value={d.alertsFailed+d.alertsAmbiguous}
           tone="warn"
         />
       </div>
 
+      <div className="mt-4 space-y-2 rounded-xl border border-border p-4 text-sm text-mist"><p>Dispatcher: <b>{d.activation}</b> · confirmed item preferences: {d.confirmedItemPreferences}</p><p>Provider acceptance is not inbox delivery. {d.legacySentUnverified} legacy sent rows lack provider receipts. Unverified guest delivery is disabled.</p><div className="flex flex-wrap gap-2">{Object.entries(d.queueCounts??{}).map(([state,count])=><span key={state} className="rounded-md border border-border px-2 py-1 text-xs">{state}: {String(count)}</span>)}</div></div>
       {d.stuckEvents > 0 && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
           <Clock className="h-4 w-4" />
@@ -119,7 +120,9 @@ function WishlistAdmin() {
                       {e.event_key}
                     </td>
                     <td className="py-1 pr-3">
-                      {e.processed_at ? (
+                      {e.delivery_state ? (
+                        <span className="text-mist">{e.delivery_state} · accepted {e.delivery_accepted} · skipped {e.delivery_skipped} · uncertain {e.delivery_ambiguous}</span>
+                      ) : e.processed_at ? (
                         <span className="inline-flex items-center gap-1 text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" /> processed
                         </span>
@@ -158,7 +161,7 @@ function WishlistAdmin() {
               <tr className="text-left">
                 <th className="py-1 pr-3">Time</th>
                 <th className="py-1 pr-3">Type</th>
-                <th className="py-1 pr-3">Recipient</th>
+                <th className="py-1 pr-3">Provider receipt</th>
                 <th className="py-1 pr-3">Event key</th>
                 <th className="py-1 pr-3">Status</th>
                 <th className="py-1 pr-3">Error</th>
@@ -172,7 +175,7 @@ function WishlistAdmin() {
                   </td>
                   <td className="py-1 pr-3 text-amber-300">{l.alert_type}</td>
                   <td className="py-1 pr-3 text-mist truncate max-w-[180px]">
-                    {l.recipient_email ?? "—"}
+                    {l.has_provider_receipt ? "Recorded" : "Unavailable"}
                   </td>
                   <td className="py-1 pr-3 font-mono text-mist truncate max-w-[200px]">
                     {l.event_key}
@@ -180,7 +183,7 @@ function WishlistAdmin() {
                   <td className="py-1 pr-3">
                     {l.status === "sent" ? (
                       <span className="inline-flex items-center gap-1 text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> sent
+                        <CheckCircle2 className="h-3 w-3" /> {l.has_provider_receipt?"accepted":"legacy unverified"}
                       </span>
                     ) : l.status === "failed" ? (
                       <span className="inline-flex items-center gap-1 text-red-300">
@@ -209,8 +212,7 @@ function WishlistAdmin() {
         </div>
         <p className="mt-1 text-right text-[10px] text-mist/80 sm:hidden">Swipe sideways →</p>
         <p className="mt-3 text-xs text-mist">
-          Failed rows are retried on the next dispatcher tick (idempotency via{" "}
-          <code>event_key</code> prevents duplicates).
+          Only pre-start failures receive bounded retries. Uncertain provider outcomes require review and are never automatically resent.
         </p>
       </div>
     </div>

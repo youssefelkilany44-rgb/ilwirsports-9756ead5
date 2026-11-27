@@ -1,0 +1,1 @@
+-- SUPERSEDED REVIEW ONLY. Do not apply R33; use r34-membership-authority-v2-candidate.sql after independent review, catalog preflight and staging authorization.

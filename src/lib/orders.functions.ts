@@ -1,3 +1,6 @@
+import {assertQuotedStoreManualPaymentMode} from "@/lib/store/order-effect-mode";
+import {parseMemberCheckoutCreation,parseMemberCheckoutReplay,type MemberCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
+export type {MemberCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
 import { createServerFn } from "@tanstack/react-start";
 
 /**
@@ -16,8 +19,6 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // — which is what lets the order-card test build its fixtures through the
 // same function the server applies, covering the server/client seam.
 import { cardOrderItems, quoteLinesForCard } from "@/lib/store/order-quote-lines";
-import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
-import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -61,10 +62,11 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: order } = await supabase
       .from("orders")
-      .select("id, user_id")
+      .select("id, user_id, payment_mode, commerce_quote")
       .eq("id", data.order_id)
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
+    if (order.commerce_quote != null) assertQuotedStoreManualPaymentMode(order.payment_mode);
 
     const path = `${userId}/${order.id}-${Date.now()}.${data.ext.toLowerCase()}`;
     const { data: signed, error } = await supabaseAdmin.storage
@@ -180,6 +182,7 @@ export async function resolveDiscountCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string }
 > {
   const code = rawCode.trim().toUpperCase();
+  if (code.startsWith("IFR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
   const { data: dc, error: discountReadError } = await supabaseAdmin
     .from("discount_codes")
     .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status, notes")
@@ -265,6 +268,7 @@ export async function resolveRewardCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: ResolvedReward }
 > {
   const code = rawCode.trim().toUpperCase();
+  if (code.startsWith("IFR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
   const def = REWARDS_CATALOG.find((r) => r.code === code);
   // Not an XP-level reward → try the admin-issued discount_codes table.
   // return resolveDiscountCode(rawCode, subtotalCents);
@@ -303,6 +307,15 @@ export const validateRewardCode = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const code = data.code.trim().toUpperCase();
+    if (code.startsWith("IFR-")) {
+      // Only the verified account's own grant may be accepted. This validation
+      // does not promise a discount: checkout re-quotes every line and margin.
+      const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+      const grant=await (await import("@/lib/store/free-reward-quote.server")).readFreeRewardQuote(supabaseAdmin as any,userId);
+      if(grant.status!=="available"||grant.code!==code)return {valid:false as const,reason:"locked" as const,message:"This account reward is not available.",code};
+      return {valid:true as const,code,percent:grant.percent,amountCents:0,freeShipping:false,label:"Account reward (subject to checkout eligibility)",level:0};
+    }
     const subtotal = await cartSubtotalCents(supabase, userId);
     const res = await resolveRewardCode(supabase, userId, data.code, subtotal);
     if (res.ok) {
@@ -328,33 +341,45 @@ export const validateRewardCode = createServerFn({ method: "POST" })
 // fields are OPTIONAL at the schema level so digital-only carts (XP Boost
 // Power-Ups) can check out with no address — physical orders re-require them in
 // the handler once the cart is known to contain a shippable item.
-const ShippingSchema = z.object({
-  expected_quote_hash: z.string().regex(/^[a-f0-9]{64}$/),
-  shipping_name: z.string().trim().min(2).max(120),
-  shipping_phone: z.string().trim().min(6).max(30),
-  shipping_address: z.string().trim().max(500).optional().nullable(),
-  shipping_city: z.string().trim().max(120).optional().nullable(),
-  shipping_postcode: z.string().trim().max(20).optional().nullable(),
-  shipping_country: z.string().trim().max(80).optional().nullable(),
-  notes: z.string().max(500).optional().nullable(),
-  reward_code: z.string().trim().min(2).max(40).optional().nullable(),
-  selected_gift_variant_id: z.string().uuid().nullable().optional(),
-});
+// Read-only recovery of the original attempt does not require the lost
+// form values or an existing cart. Authentication supplies the actor.
+const MemberCreationRecoverySchema=z.object({creation_request_id:z.string().uuid(),expected_quote_hash:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
+export const recoverMemberCheckoutCreation=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:z.infer<typeof MemberCreationRecoverySchema>)=>MemberCreationRecoverySchema.parse(d))
+ .handler(async({data,context})=>{
+   const {bindCheckoutRecovery}=await import("@/lib/store/checkout-creation-binding.server");
+   const {readCheckoutCreation}=await import("@/lib/commerce-order.server");
+   return readCheckoutCreation(bindCheckoutRecovery(data,(context as any).userId,data.expected_quote_hash));
+ });
+
+export const replayMemberCheckoutCreation=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:{order_id:string;checkout_request:MemberCheckoutCreationRequest})=>
+   parseMemberCheckoutReplay(d))
+ .handler(async({data,context})=>{
+   const {replayExistingCheckout}=await import("@/lib/commerce-order.server");
+   return replayExistingCheckout({actor:(context as any).userId,orderId:data.order_id,request:data.checkout_request});
+ });
 
 export const createOrderFromCart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof ShippingSchema>) => ShippingSchema.parse(d))
+  .inputValidator((d: MemberCheckoutCreationRequest) => parseMemberCheckoutCreation(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const {bindCheckoutCreation}=await import("@/lib/store/checkout-creation-binding.server");
+    const {createQuotedOrder,recoverQuotedOrder}=await import("@/lib/commerce-order.server");
+    const binding=bindCheckoutCreation(data,userId,data);
+    const existing=await recoverQuotedOrder(binding,data);
+    if(existing)return existing;
     const { data: cart, error: cartError } = await supabase.from("carts")
       .select("id").eq("user_id", userId).maybeSingle();
     if (cartError) throw new Error("Your cart could not be loaded.");
     if (!cart) throw new Error("Cart not found");
     const { data: items, error: itemsError } = await supabase.from("cart_items")
-      .select("variant_id, quantity, customer_input_snapshot").eq("cart_id", cart.id);
+      .select("id, variant_id, quantity, customer_input_snapshot").eq("cart_id", cart.id);
     if (itemsError) throw new Error("Your cart could not be loaded.");
     if (!items?.length) throw new Error("Your cart is empty");
-    const { createQuotedOrder } = await import("@/lib/commerce-order.server");
     const order = await createQuotedOrder({
       ...data, shipping_country: data.shipping_country ?? "MY", items: items.map((item: {
         variant_id: string; quantity: number; customer_input_snapshot: unknown;
@@ -368,9 +393,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
           },
         } : {}),
       })),
-    }, userId);
-    const { error: clearError } = await supabase.from("cart_items").delete().eq("cart_id", cart.id);
-    if (clearError) console.warn("[commerce] Purchased cart requires cleanup", cart.id);
+    }, userId, undefined, binding, data, {id:cart.id,items});
+    // The canonical RPC clears the locked, verified cart in the same transaction.
+    // No post-commit deletion or retry against a newly populated cart.
     return order;
   });
 
@@ -468,113 +493,104 @@ export const getOrderDetail = createServerFn({ method: "GET" })
     return order;
   });
 
+/** Existing competition callers keep their request shape; never a Store writer.
+ * Exact retries use the same locked receipt authority, even if the rail later closes. */
 export const submitDuitNowProof = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { order_id: string; receipt_path: string }) =>
-    z.object({ order_id: z.string().uuid(), receipt_path: z.string().min(3).max(500) }).parse(d),
-  )
+    z.object({ order_id: z.string().uuid(), receipt_path: z.string().min(3).max(500) }).strict().parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const { data: order } = await supabase
-      .from("orders")
-      .select("id, total_cents, currency, user_id")
-      .eq("id", data.order_id)
-      .maybeSingle();
-    if (!order || order.user_id !== userId) throw new Error("Order not found");
-
-    // Server-side enforcement of the admin rail matrix + per-product rails (superseding legacy payment.duitnow_enabled):
-    // the client hides DuitNow when disabled, but only this check stops direct calls.
-    {
-      const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
-      try {
-        await assertOrderRailAllowed(order.id, "duitnow");
-      } catch (railErr) {
-        const msg = (railErr as Error).message ?? "";
-        if (msg.includes("[rail_not_ready]") || msg.includes("disabled")) {
-          throw new Error(`${msg} (DuitNow payments are currently disabled)`);
-        }
-        throw railErr;
-      }
-    }
-
-    const { data: paymentRow, error: payErr } = await supabase
-      .from("payments")
-      .insert({
-        user_id: userId,
-        order_id: order.id,
-        provider: "duitnow",
-        amount_cents: order.total_cents,
-        currency: order.currency,
-        status: "pending_review",
-        provider_ref: data.receipt_path,
-      })
-      .select("id")
-      .single();
-    if (payErr) throw new Error(payErr.message);
-
-    const { error: oErr } = await supabase
-      .from("orders")
-      .update({ status: "pending_review" })
-      .eq("id", order.id);
-    if (oErr) throw new Error(oErr.message);
-
-    // Audit trail: receipt submission
-    await supabaseAdmin.from("payment_audit_logs").insert({
-      payment_id: paymentRow?.id ?? null,
-      actor_id: userId,
-      action: "receipt_submitted",
-      previous_status: "pending",
-      new_status: "pending_review",
-      reason: "duitnow receipt submitted",
-    } as any);
-
-    let receiptStatus: "pending" | "analyzed" | "ocr_failed" = "pending";
-    if (paymentRow?.id) {
-      try {
-        const { runDuitNowReceiptOcr } = await import("@/lib/duitnow-ocr.server");
-        const ocrRes = await runDuitNowReceiptOcr(paymentRow.id, userId);
-        receiptStatus = ocrRes.receipt_status;
-      } catch (ocrErr) {
-        console.warn("[orders.submitDuitNowProof] OCR scan failed", (ocrErr as Error).message);
-        receiptStatus = "ocr_failed";
-      }
-    }
-
-    // Notify the customer in-app
-    await supabaseAdmin.rpc("create_notification", {
-      _user_id: userId,
-      _type: "payment_submitted",
-      _title: "Receipt received — pending review",
-      _body: "We've received your DuitNow receipt. We'll confirm your order shortly.",
-      _link: `/orders`,
-    });
-
-    // Notify all admins
-    const { data: admins } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role")
-      .in("role", ADMIN_AUTHORITY_ROLES);
-    for (const adminUserId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: adminUserId,
-        _type: "payment_to_review",
-        _title: "New DuitNow receipt to review",
-        _body: `Order ${order.id.slice(0, 8)} is awaiting verification.`,
-        _link: `/admin/payments`,
-      });
-    }
-
-    const { data: dep } = await supabaseAdmin
-      .from("store_deployment")
-      .select("whatsapp_order_number")
-      .eq("id", true)
-      .maybeSingle();
-    return {
-      ok: true,
-      payment_id: paymentRow?.id ?? null,
-      receipt_status: receiptStatus,
-      whatsapp_number: dep?.whatsapp_order_number ?? null,
+    const { userId } = context as {userId:string};
+    const { isReceiptIdentifier } = await import("@/lib/store/digital-journey-evidence");
+    const prefix=userId+"/"+data.order_id+"-";
+    if(!isReceiptIdentifier(userId)||!data.receipt_path.startsWith(prefix)||!/^\d{1,20}\.(png|jpe?g|heic|heif)$/.test(data.receipt_path.slice(prefix.length)))throw Error("Invalid receipt path");
+    const {data:order,error:readError}=await supabaseAdmin.from("orders").select("id,user_id,commerce_quote").eq("id",data.order_id).eq("user_id",userId).maybeSingle();
+    if(readError||!order||order.user_id!==userId)throw Error("Order not found");
+    if(order.commerce_quote!=null)throw Error("CHECKOUT_CLIENT_UPDATE_REQUIRED: Refresh Store checkout to recover your original order.");
+    type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
+    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const lookup=async(allow:boolean)=>{
+      const {data:raw,error}=await rpc("submit_competition_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_allow_create:allow});
+      if(error||!raw||typeof raw!=="object")throw Error("Receipt confirmation unavailable. Check Orders before retrying.");
+      return raw as Record<string,unknown>;
     };
+    let receipt=await lookup(false);
+    const expected={actor:userId,order:order.id,path:data.receipt_path};
+    const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
+    assertManualProofReadOnly(receipt,expected);
+    if(receipt.state==="absent"){
+      // payment.duitnow_enabled alone is not authoritative; resolve the existing server rail matrix.
+      const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");
+      try {
+        const {domain}=await assertOrderRailAllowed(order.id,"duitnow");
+        if(domain!=="flex_league"&&domain!=="team_league")throw Error("CHECKOUT_CLIENT_UPDATE_REQUIRED: Refresh Store checkout to recover your original order.");
+      } catch(e) {
+        const message=(e as Error).message??"";
+        if(message.includes("[rail_not_ready]")||message.includes("disabled"))throw Error(message+" (DuitNow payments are currently disabled)");
+        throw e;
+      }
+      receipt=await lookup(true);
+    }
+    const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
+    if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
+    let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
+    let whatsappNumber:string|null=null;
+    if(verified.created){
+      try {const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server");receiptStatus=(await runDuitNowReceiptOcr(verified.payment_id,userId)).receipt_status;}catch{receiptStatus="ocr_failed";}
+      try {const {notifyAdmins}=await import("@/lib/notify-admins.server");await notifyAdmins({title:"New DuitNow receipt to review",body:"A competition order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+verified.payment_id,event:"payment_to_review",source:"orders.competition_duitnow_proof"});}catch{/* receipt already committed */}
+      try {await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"});}catch{/* receipt already committed */}
+      try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch{/* optional contact */}
+    }
+    return {ok:true as const,payment_id:verified.payment_id,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created};
+  });
+
+/** Store-only atomic receipt authority. No fallback to competition receipt creation. */
+export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { userId } = context as {userId:string};
+    const { isReceiptIdentifier } = await import("@/lib/store/digital-journey-evidence");
+    const prefix = userId + "/" + data.order_id + "-";
+    if (!isReceiptIdentifier(userId) || !data.receipt_path.startsWith(prefix) || !/^\d{1,20}\.(png|jpe?g|heic|heif)$/.test(data.receipt_path.slice(prefix.length))) throw new Error("Invalid receipt path");
+    const {data:order,error:readError}=await supabaseAdmin.from("orders").select("id,user_id,status,total_cents,currency,commerce_quote,payment_mode,reservation_expires_at,reservation_released,guest_expires_at").eq("id",data.order_id).eq("user_id",userId).maybeSingle();
+    if(readError||!order||order.user_id!==userId)throw new Error("Order not found");
+    const {hashCommerceQuote,COMMERCE_QUOTE_VERSION,PERSONALIZED_COMMERCE_QUOTE_VERSION}=await import("@/lib/commerce-quote");
+    const q=order.commerce_quote as any;
+    if(!q||![COMMERCE_QUOTE_VERSION,PERSONALIZED_COMMERCE_QUOTE_VERSION].includes(q.quote_version)||!/^[a-f0-9]{64}$/.test(q.quote_hash))throw new Error("Order quote unavailable");
+    const {quote_hash,...contents}=q;
+    if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
+    type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
+    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const lookup=async(allow:boolean)=>{const {data:raw,error}=await rpc("submit_store_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
+    let receipt=await lookup(false);
+    const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
+    const expected={actor:userId,order:order.id,path:data.receipt_path};
+    assertManualProofReadOnly(receipt,expected);
+    // A reconciliation request is a separate, terminal, lookup-only branch.
+    if(data.reconcile_only){
+      if(receipt.state==="absent"||receipt.created!==false)throw Error("Receipt not yet verified. No new payment was submitted.");
+      const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:true});
+      return {ok:true as const,payment_id:verified.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:verified.payment_status,order_status:verified.order_status};
+    }
+    if(receipt.state==="absent"&&receipt.order_id===order.id&&receipt.actor_id===userId){
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
+      const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");const {domain}=await assertOrderRailAllowed(order.id,"duitnow");if(domain!=="store")throw new Error("Manual receipt must use its own order authority");
+      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);receipt=await lookup(true);
+    }
+    const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
+    if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
+    const paymentId=verified.payment_id;
+    let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
+    if(verified.created){
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,userId)).receipt_status; } catch {receiptStatus="ocr_failed";}
+      try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
+      try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
+    }
+    let whatsappNumber:string|null=null;
+    if(!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
+    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
   });
 
 const WhatsAppOrderClaimSchema = z
@@ -614,7 +630,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
 
     const { data: order, error: orderErr } = await (supabaseAdmin as any)
       .from("orders")
-      .select("id, user_id, total_cents, currency, status, guest_token, guest_expires_at, reservation_expires_at, reservation_released, commerce_quote")
+      .select("id, user_id, total_cents, currency, status, guest_token, guest_expires_at, reservation_expires_at, reservation_released, commerce_quote, payment_mode")
       .eq("id", data.order_id)
       .maybeSingle();
     if (orderErr || !order) throw new Error("[order_not_found] Order not found — refresh and retry");
@@ -638,6 +654,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     const { domain } = await assertOrderRailAllowed(String(order.id), "whatsapp");
     let verifiedQuoteHash: string | null = null;
     if (domain === "store") {
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
       if (!["pending", "pending_review"].includes(order.status)) {
         throw new Error("[order_not_payable] This order can no longer be paid");
       }
@@ -683,7 +700,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
       throw new Error("[whatsapp_claim_failed] Claim result unavailable — check your order before retrying");
     }
 
-    try {
+    if (claim.created) try {
       const { notifyAdmins } = await import("@/lib/notify-admins.server");
       await notifyAdmins({
         title: "New WhatsApp order to review",
@@ -815,12 +832,12 @@ export const revealOrderLicenseCode = createServerFn({ method: "POST" })
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
+  .inputValidator((d: {order_id:string;checkout_request:MemberCheckoutCreationRequest}) =>
+    parseMemberCheckoutReplay(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context as any;
-    const { data: order, error } = await supabase.from("orders").select("*")
-      .eq("id", data.order_id).eq("user_id", userId).maybeSingle();
-    if (error || !order) throw new Error("Order not found");
+    const { userId, claims } = context as any;
+    const {authorizeCheckoutPaymentReplay}=await import("@/lib/commerce-order.server");
+    const order=await authorizeCheckoutPaymentReplay({actor:userId,orderId:data.order_id,request:data.checkout_request});
     const email = (claims?.email as string | undefined) ??
       (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ?? "";
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");

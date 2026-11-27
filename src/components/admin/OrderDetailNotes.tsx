@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Send } from "lucide-react";
 
 export function OrderNotes({
@@ -7,19 +7,35 @@ export function OrderNotes({
   pending,
 }: {
   notes: any[];
-  onAdd: (body: string, isInternal: boolean) => void;
+  onAdd: (body: string, isInternal: boolean, operationId: string) => Promise<unknown>;
   pending: boolean;
 }) {
   const [body, setBody] = useState("");
   const [isInternal, setIsInternal] = useState(true);
+  const [failed,setFailed]=useState(false);
+  const [submitting,setSubmitting]=useState(false);
+  const attempt=useRef<{body:string;internal:boolean;id:string}|null>(null);
+  const inFlight=useRef(false);
+  async function submit(){
+    if(inFlight.current||pending||!body.trim())return;
+    inFlight.current=true;setSubmitting(true);setFailed(false);
+    const value=body.trim();
+    if(!attempt.current||attempt.current.body!==value||attempt.current.internal!==isInternal)attempt.current={body:value,internal:isInternal,id:crypto.randomUUID()};
+    try{await onAdd(value,isInternal,attempt.current.id);setBody("");setIsInternal(true);attempt.current=null;}
+    catch{setFailed(true);}
+    finally{inFlight.current=false;setSubmitting(false);}
+  }
 
   return (
     <div className="space-y-3">
       <div className="space-y-2">
         <textarea
           value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="Add a note…"
+          onChange={(e) => {setBody(e.target.value);setFailed(false);}}
+          maxLength={2000}
+          disabled={pending||submitting||failed}
+          aria-label="Order note"
+          placeholder="Add a note..."
           rows={3}
           className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus:border-emerald-500/50"
         />
@@ -28,27 +44,26 @@ export function OrderNotes({
             <input
               type="checkbox"
               checked={isInternal}
-              onChange={(e) => setIsInternal(e.target.checked)}
+              onChange={(e) => {setIsInternal(e.target.checked);setFailed(false);}}
+              disabled={pending||submitting||failed}
               className="rounded border-border bg-card"
             />
             Internal only
           </label>
           <button
-            onClick={() => {
-              if (body.trim()) {
-                onAdd(body.trim(), isInternal);
-                setBody("");
-              }
-            }}
-            disabled={!body.trim() || pending}
+            type="button"
+            onClick={()=>void submit()}
+            disabled={!body.trim() || pending || submitting}
             className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
           >
             <Send className="h-3 w-3" />
-            Add Note
+            {isInternal?"Add internal note":"Add customer-visible note"}
           </button>
         </div>
       </div>
 
+      {failed&&<p role="alert" className="text-xs text-rose-300">Note outcome unverified. Your exact draft and operation ID are retained. Retry this note before creating another.</p>}
+      {!isInternal&&<p className="text-xs text-muted-foreground">The order owner can read this note. No notification is sent.</p>}
       {notes.length === 0 ? (
         <p className="text-xs text-muted-foreground">No notes yet.</p>
       ) : (

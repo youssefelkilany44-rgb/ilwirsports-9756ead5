@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleShopperRpc, SHOPPER_TOOLS, callShopperTool } from "@/lib/ucp/customer-mcp.server";
 import { getIlwirUcpProfile } from "@/lib/ucp/profile";
 
@@ -6,6 +6,8 @@ const s=vi.hoisted(()=>({
   cart:null as any,
   writes:[] as Array<{kind:string,table:string,payload:any}>,
   order:null as any,
+  duplicateWinner:null as any,
+  onQuote:null as null|(()=>void),
 }));
 const CART_ID="f42a014a-1735-4909-ad52-07027fa27765";
 const REQUEST_ID="45aee521-83b8-41bc-87a0-c45303aa5e64";
@@ -14,10 +16,12 @@ function dbQuery(table:string){
   let action:"read"|"insert"|"update"="read";
   let pending:any=null;
   const filters:Record<string,unknown>={};
+  const greater:Record<string,string>={};
   const q:any={};
-  for(const method of ["select","eq","order","limit"]){
+  for(const method of ["select","eq","gt","order","limit"]){
     q[method]=(...args:any[])=>{
       if(method==="eq")filters[args[0]]=args[1];
+      if(method==="gt")greater[args[0]]=args[1];
       return q;
     };
   }
@@ -32,11 +36,13 @@ function dbQuery(table:string){
         return {data:matched?{...row}:null,error:null};
       }
       if(action==="insert"){
-        s.cart={id:CART_ID,revision:1,status:"active",expires_at:"2026-11-30T00:00:00Z",...pending};
+        s.cart={id:CART_ID,revision:1,status:"active",expires_at:"2099-01-01T00:00:00Z",...pending};
+        if(s.duplicateWinner){s.cart={...s.cart,...s.duplicateWinner};return {data:null,error:{code:"23505"}};}
         return {data:{...s.cart},error:null};
       }
       if(action==="update"){
-        if(!s.cart||!Object.entries(filters).every(([k,v])=>s.cart[k]===v))
+        if(!s.cart||!Object.entries(filters).every(([k,v])=>s.cart[k]===v)||
+          !Object.entries(greater).every(([k,v])=>Date.parse(s.cart[k])>Date.parse(v)))
           return {data:null,error:null};
         s.cart={...s.cart,...pending};
         return {data:{...s.cart},error:null};
@@ -60,6 +66,7 @@ vi.mock("@/lib/commerce-quote.server",()=>({
   resolveCommerceQuote:async (_client:any,request:any,userId:any)=>{
     if(userId!==null)throw Error("Wrong customer scope");
     if(request.items.some((x:any)=>x.quantity>2))throw Error("No stock");
+    s.onQuote?.();
     return {quote_hash:"a".repeat(64),currency:"MYR",grand_total_cents:2700,
       shipping_region:"MY",lines:request.items};
   },
@@ -93,13 +100,15 @@ vi.mock("@/lib/store-public-catalogue.server",()=>({
   },
   hydratePublicProductChildren:async(_client:any,products:any[])=>products,
 }));
-const call=(name:string,args:any)=>handleShopperRpc({jsonrpc:"2.0",id:1,
-  method:"tools/call",params:{name,arguments:args}});
+const call=(name:string,args:any,requestUrl:string|undefined="https://stage.example/api/ucp/mcp")=>handleShopperRpc({jsonrpc:"2.0",id:1,
+  method:"tools/call",params:{name,arguments:args}},null,requestUrl);
 const line_items=[{variant_id:VARIANT_ID,quantity:1}];
 beforeEach(()=>{
-  s.cart=null;s.order=null;s.writes=[];
-  process.env.UCP_CART_TOKEN_SECRET="spec037-test-only-secret-32-characters-do-not-deploy";
+  s.cart=null;s.order=null;s.writes=[];s.duplicateWinner=null;s.onQuote=null;
+  vi.stubEnv("UCP_CART_TOKEN_SECRET","spec037-test-only-secret-32-characters-do-not-deploy");
+  vi.stubEnv("PUBLIC_APP_ORIGIN","https://stage.example");
 });
+afterEach(()=>vi.unstubAllEnvs());
 describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
   it("advertises the shopper endpoint, not the merchant /mcp or admin capabilities",()=>{
     const p=getIlwirUcpProfile();
@@ -136,7 +145,7 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     expect(s.writes).toHaveLength(0);
   });
   it("requires a deployed deterministic signing secret for carts",async()=>{
-    delete process.env.UCP_CART_TOKEN_SECRET;
+    vi.stubEnv("UCP_CART_TOKEN_SECRET","");
     const out:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
     expect(out.result.isError).toBe(true);
     expect(out.result.structuredContent.messages[0].code).toBe("cart_configuration_unavailable");
@@ -151,6 +160,8 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     expect(result.cart_token).toMatch(/^[0-9a-f-]{36}$/);
     expect(s.writes).toHaveLength(1);
     expect(s.cart.token_hash).not.toBe(result.cart_token);
+    expect(s.cart.id).not.toBe(result.cart_token);
+    expect(JSON.stringify(s.writes)).not.toContain(result.cart_token);
     expect(s.cart.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(s.cart)).not.toContain("card");
   });
@@ -159,6 +170,35 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     const two:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
     expect(two.result.structuredContent.cart_token).toBe(one.result.structuredContent.cart_token);
     expect(two.result.structuredContent.changed).toBe(false);
+    expect(s.writes).toHaveLength(1);
+  });
+  it("round-trips an opaque standard handle without treating the storage ID as a bearer",async()=>{
+    const meta={"ucp-agent":{profile:"https://agent.example/profile"},"idempotency-key":REQUEST_ID};
+    const created:any=await call("create_cart",{meta,cart:{line_items:[{item:{id:VARIANT_ID},quantity:1}]}});
+    expect(created.result.structuredContent.continue_url).toBe("https://stage.example/store");
+    const handle=created.result.structuredContent.id;
+    expect(handle.split(".")).toHaveLength(2);expect(handle.split(".")[0]).toBe(s.cart.id);
+    expect(handle.split(".")[1]).not.toBe(s.cart.id);
+    const denied:any=await call("get_cart",{meta,id:s.cart.id});
+    expect(denied.result.structuredContent.messages[0].code).toBe("cart_not_found");
+    const read:any=await call("get_cart",{meta,id:handle});expect(read.result.structuredContent.id).toBe(handle);
+    expect(read.result.structuredContent.continue_url).toBe("https://stage.example/store");
+    const other:any=await call("get_cart",{meta,id:handle},"https://ilwirsports.app/api/ucp/mcp");
+    expect(other.result.structuredContent.continue_url).toBeUndefined();
+    const changed:any=await call("update_cart",{meta:{...meta,"ilwir-version":1},id:handle,cart:{line_items:[{item:{id:VARIANT_ID},quantity:2}]}});
+    expect(changed.result.structuredContent.id).toBe(handle);expect(changed.result.structuredContent.version).toBe(2);
+    const checkout:any=await call("create_checkout",{meta,checkout:{cart_id:handle}});
+    expect(checkout.result.structuredContent.id).toBe(handle);
+    expect(new URL(checkout.result.structuredContent.continue_url).searchParams.get("ucp_token")).toBe(handle.split(".")[1]);
+    const cancelled:any=await call("cancel_cart",{meta,id:handle});expect(cancelled.result.structuredContent.id).toBe(handle);
+  });
+  it("retains existing legacy handles until their expiry without rewriting them",async()=>{
+    const created:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const token=created.result.structuredContent.cart_token;s.cart.id=token;
+    const meta={"ucp-agent":{profile:"https://agent.example/profile"}};
+    const read:any=await call("get_cart",{meta,id:token});expect(read.result.structuredContent.id).toBe(token);
+    const replay:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    expect(replay.result.structuredContent.cart.id).toBe(token);expect(replay.result.structuredContent.changed).toBe(false);
     expect(s.writes).toHaveLength(1);
   });
   it("refuses use of the same idempotency key for a changed basket",async()=>{
@@ -192,8 +232,49 @@ describe("Spec 037 isolated customer MCP and UCP discovery",()=>{
     const c=checkout.result.structuredContent.checkout;
     expect(c.status).toBe("requires_escalation");
     expect(c.payment_provider).toBe("HitPay");
+    expect(new URL(c.continue_url).origin).toBe("https://stage.example");
     expect(c.continue_url).toContain("/checkout/guest?ucp_cart=");
     expect(c.continue_url).not.toContain("stripe");
+  });
+  it.each(["invalid","2000-01-01T00:00:00Z",null])("refuses expired or unverifiable carts (%s) on read and replay",async(expires_at)=>{
+    const created:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const id={cart_id:created.result.structuredContent.cart.id,cart_token:created.result.structuredContent.cart_token};
+    s.cart.expires_at=expires_at;
+    for(const out of [await call("get_cart",id),await call("create_cart",{client_request_id:REQUEST_ID,line_items})] as any[]){
+      expect(out.result.structuredContent.messages[0].code).toBe("cart_expired");
+    }
+    expect(s.writes).toHaveLength(1);
+  });
+  it("quotes the persisted winner rather than the losing create request",async()=>{
+    s.duplicateWinner={revision:2,lines:[{variant_id:VARIANT_ID,quantity:2}]};
+    const out:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const c=out.result.structuredContent;
+    expect(c.changed).toBe(false);
+    expect(c.cart.version).toBe(2);
+    expect(c.cart.quote.lines).toEqual(c.cart.line_items);
+    expect(c.cart.line_items[0].quantity).toBe(2);
+  });
+  it("rejects a checkout quote superseded by a concurrent cart update",async()=>{
+    const created:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const id={cart_id:created.result.structuredContent.cart.id,cart_token:created.result.structuredContent.cart_token};
+    s.onQuote=()=>{s.cart.revision++};
+    const out:any=await call("create_checkout",{checkout:id});
+    expect(out.result.structuredContent.messages[0].code).toBe("cart_conflict");
+  });
+  it("rejects checkout handoffs to a different or unconfigured deployment",async()=>{
+    const created:any=await call("create_cart",{client_request_id:REQUEST_ID,line_items});
+    const id={cart_id:created.result.structuredContent.cart.id,cart_token:created.result.structuredContent.cart_token};
+    const out:any=await call("create_checkout",{checkout:id},"https://ilwirsports.app/api/ucp/mcp");
+    expect(out.result.structuredContent.messages[0].code).toBe("checkout_origin_unavailable");
+    vi.stubEnv("PUBLIC_APP_ORIGIN","");
+    const missing:any=await call("create_checkout",{checkout:id});
+    expect(missing.result.structuredContent.messages[0].code).toBe("checkout_origin_unavailable");
+  });
+  it("rejects malformed guest receipt expiration",async()=>{
+    const receipt="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    s.order={id:CART_ID,guest_token:receipt,guest_expires_at:"invalid",status:"paid"};
+    const out:any=await call("get_order",{order_id:CART_ID,receipt_token:receipt});
+    expect(out.result.structuredContent.messages[0].code).toBe("order_not_found");
   });
   it("requires a scoped receipt token and refuses order enumeration",async()=>{
     s.order={id:CART_ID,guest_token:"123",status:"paid",payment_mode:"sandbox",total_cents:3000,currency:"MYR",order_items:[]};

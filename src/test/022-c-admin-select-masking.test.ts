@@ -70,6 +70,22 @@ describe("worship tables are denied by substring", () => {
     expect(state.queried).toEqual([]);
   });
 
+  it.each([
+    "dhikr_logs",
+    "user_ZIKR_settings",
+    "adhkar_progress",
+    "azkar_bookmarks",
+    "weekly_plans",
+    "user_weekly_momentum",
+    "barakah_settings",
+    "BARAKAH_PREFERENCES",
+    "barakah_fund_ledger",
+    "BARAKAH_FUND_LEDGER",
+  ])("denies historical private table token %s before querying", async (table) => {
+    expect(await call({ table })).toMatchObject({ ok: false, code: "forbidden_table" });
+    expect(state.queried).toEqual([]);
+  });
+
   it("negative control: ordinary tables are still readable", async () => {
     state.rows = [{ id: "s1", title: "Futsal at RSX" }];
     const result: any = await call({ table: "sessions" });

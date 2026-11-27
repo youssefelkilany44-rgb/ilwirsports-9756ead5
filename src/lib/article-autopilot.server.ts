@@ -9,6 +9,9 @@
  * A failed gate leaves an auditable draft with reasons. Publishing a public
  * page does NOT assert that Google indexed it.
  */
+import { readArticleSourceBinding, matchesArticleSourceBinding, type ArticleSourceBinding } from "@/lib/article-source-binding.server";
+import { recordArticleSkills, reviewNextArticleSkill } from "@/lib/article-skill-runner.server";
+import { verifyNextArticlePublication } from "@/lib/article-public-evidence.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { maybeAutoDraftProductArticle, repairExistingProductArticle } from "@/lib/product-article.functions";
@@ -33,22 +36,39 @@ import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
 
-type Result = { checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
+type Result = { skillReview?: unknown; publicEvidence?: unknown; workflows?: unknown; productEvents?: unknown; checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
   db: Database,
   article: AutoArticle & { id: string; updated_at?: string | null; seo_title?: string | null; meta_description?: string | null; excerpt?: string | null },
   dryRun: boolean,
+  canonicalEvents = false,
+  skillReviewEnabled = false,
 ): Promise<{ published: string | null; reason: string | null }> {
   if (!article.product_id) return { published: null, reason: "missing_source_product_id" };
   const { data: row, error: sourceError } = await db
     .from("products")
-    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,product_images(url,position)")
+    .select("id,title,slug,description,thumb_url,primary_media,status,is_active,archived_at,catalog_visible,updated_at,product_images(url,position)")
     .eq("id", article.product_id)
     .maybeSingle();
   if (sourceError || !row) return { published: null, reason: "source_product_unavailable" };
   const product = row as AutoProduct;
+  const ownership = article.metadata && typeof article.metadata === 'object' && !Array.isArray(article.metadata) ? article.metadata as Record<string,unknown> : {};
+  if (ownership.auto !== true || ownership.article_agent !== 'product' || ownership.manual_lock === true) return {published:null,reason:'not_agent_owned'};
+  if (!article.updated_at || !product.updated_at) return {published:null,reason:'source_version_unavailable'};
+  if (canonicalEvents || skillReviewEnabled || ownership.source_binding_required === true) {
+    try {
+      const binding = await readArticleSourceBinding(product.id,db);
+      if (!binding || ownership.source_binding_required!==true || !matchesArticleSourceBinding(ownership.source_binding,binding)) {
+        if (!dryRun && ownership.autopilot_blockers !== 'article_bound_source_changed') {
+          const result=await db.from('articles').update({metadata:{...ownership,autopilot_status:'blocked',autopilot_blockers:'article_bound_source_changed'}}).eq('id',article.id).eq('status','draft').eq('updated_at',article.updated_at);
+          if(result.error)return {published:null,reason:'article_source_blocker_write_failed'};
+        }
+        return {published:null,reason:'article_bound_source_changed'};
+      }
+    } catch {return {published:null,reason:'article_source_binding_unavailable'};}
+  }
 
   // Safe deterministic correction of a known unsourced size-chart promise.
   // No fresh AI charges, no manual/locked content edits, no invented sizing
@@ -88,6 +108,10 @@ async function refreshProductDraft(
     }
   }
 
+  // A repair can return a missing revision. Never publish or record a review without a CAS version.
+  const reviewedVersion = article.updated_at;
+  if (!reviewedVersion) return { published: null, reason: "source_version_unavailable" };
+
   // The server readiness checks already consult original content and live links.
   // This read does not mutate or fabricate any fact.
   let score = 0;
@@ -121,11 +145,22 @@ async function refreshProductDraft(
       await db.from("articles").update({ metadata: {
         ...meta, autopilot_status: "blocked", autopilot_blockers: reason,
         autopilot_checked_at: new Date().toISOString(),
-      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
+      } }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id).eq("updated_at", reviewedVersion);
     }
     return { published: null, reason };
   }
   if (dryRun) return { published: null, reason: "dry_run_eligible" };
+  let skillReceiptId:string|undefined;
+  if (skillReviewEnabled || ownership.article_skill_review_required === true) {
+    if(!canonicalEvents)return {published:null,reason:"skill_requires_canonical_source"};
+    try {
+      const binding=await readArticleSourceBinding(product.id,db);
+      if(!binding||!matchesArticleSourceBinding(ownership.source_binding,binding))return {published:null,reason:"article_bound_source_changed"};
+      const receipt=await recordArticleSkills(db,{article,product,articleVersion:reviewedVersion,sourceFingerprint:binding.fingerprint});
+      if(receipt.state!=="passed"||!receipt.id)return {published:null,reason:"article_skill_"+receipt.state};
+      skillReceiptId=receipt.id;
+    } catch {return {published:null,reason:"article_skill_unavailable"};}
+  }
 
   const originalMeta = (article.metadata && typeof article.metadata === "object" &&
     !Array.isArray(article.metadata)) ? article.metadata as Record<string, unknown> : {};
@@ -149,7 +184,7 @@ async function refreshProductDraft(
   });
   // Compare-and-swap protects against racing editor changes. The agent can
   // auto-fix EMPTY metadata on its OWN content, never rewrite existing prose.
-  let update = db.from("articles").update({
+  const update = db.from("articles").update({
     status: "published",
     published_at: new Date().toISOString(),
     country_code: "MY",
@@ -163,9 +198,10 @@ async function refreshProductDraft(
       autopilot_status: "published",
       autopilot_checked_at: new Date().toISOString(),
       readiness_score: score,
+      product_source_updated_at: product.updated_at,
+      ...(skillReceiptId?{article_skill_review_required:true,article_skill_receipt_id:skillReceiptId}:{}),
     },
-  }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id);
-  if (article.updated_at) update = update.eq("updated_at", article.updated_at);
+  }).eq("id", article.id).eq("status", "draft").eq("product_id", product.id).eq("updated_at", reviewedVersion);
   const { data: saved, error } = await update.select("slug").maybeSingle();
   if (error) return { published: null, reason: "publish_write_failed" };
   return saved ? { published: saved.slug, reason: null } : { published: null, reason: "changed_during_review" };
@@ -177,6 +213,22 @@ export async function runAutopilotTick(
 ): Promise<Result> {
   const policy = autopilotPolicy(env);
   const out: Result = { checked: 0, published: [], blocked: [], generated: [], budget: "not_used", search: "not_checked", sitemap: "not_requested", hero: null, weekly: null, memory: { stored: 0, unavailable: 0 } };
+  // Local durable workflow processing is separately activated, never run during dry-run.
+  const { runGrowthWorkflowTick } = await import("@/lib/omni-workflow-runtime.server");
+  const workflow = await runGrowthWorkflowTick(db, env, policy.dryRun);
+  out.productEvents = workflow.events;
+  out.workflows = workflow.workflows;
+  const canonicalEvents=env.ILWIR_OMNI_CANONICAL_EVENTS_ENABLED==='1';
+  const skillReviewEnabled=env.ILWIR_ARTICLE_SKILL_REVIEW_ENABLED==='1';
+  if(skillReviewEnabled&&canonicalEvents&&!policy.dryRun){
+    try{const result=await reviewNextArticleSkill(db,env);out.skillReview=result;if(result.state==='review_attempted'||result.state==='receipt_unavailable'){out.budget='deferred_for_skill_review';return out;}}
+    catch{out.skillReview={state:'unavailable'};out.budget='deferred_for_skill_review';return out;}
+  }
+  let publicProbeAttempted=false;
+  if(canonicalEvents&&!policy.dryRun){
+    try{const result=await verifyNextArticlePublication(db,env);out.publicEvidence=result;publicProbeAttempted=result.state!=='idle'&&result.state!=='unavailable';}
+    catch{out.publicEvidence={state:'unavailable'};publicProbeAttempted=true;}
+  }
   // Run the weekly summary even if the article source queue is empty. It
   // only targets confirmed admins, never players, and uses weekly DB receipts
   // plus a stable email-provider idempotency key to prevent duplicate mail.
@@ -217,7 +269,7 @@ export async function runAutopilotTick(
   // durable one-per-day spending claim. Failures remain observable and do not
   // disable the rest of the autonomous publisher.
   try {
-    out.hero = await maintainArticleHeroAssets(db, env);
+    if(!publicProbeAttempted)out.hero = await maintainArticleHeroAssets(db, env);
   } catch (error) {
     out.hero = {
       checked: 0, restored: [], generated: [], failed: ["hero_maintenance_unavailable"], skipped: [],
@@ -237,7 +289,7 @@ export async function runAutopilotTick(
   }
   // Keep separate paid AI calls sequential across hourly ticks: do not add a
   // long-form guide request to a tick that already spent time generating a hero.
-  if (out.hero?.budget === "completed" || out.hero?.budget === "failed") {
+  if (publicProbeAttempted || out.hero?.budget === "completed" || out.hero?.budget === "failed") {
     out.editorial = { state: "deferred_for_hero", slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false };
   } else if (urgentProductId) {
     out.editorial = { state: "deferred_for_product", slug: null, readiness: null,
@@ -286,14 +338,20 @@ export async function runAutopilotTick(
   for (const article of liveAuto ?? []) {
     if (!article.product_id) continue;
     const { data: source, error } = await db.from("products")
-      .select("id,slug,status,is_active,catalog_visible,archived_at")
+      .select("id,slug,status,is_active,catalog_visible,archived_at,draft_of,early_access_until")
       .eq("id", article.product_id).maybeSingle();
     if (error) throw new Error("Agent product lifecycle check unavailable");
     const stillSellable = Boolean(source && source.status === "published" &&
-      source.is_active && source.catalog_visible && !source.archived_at);
+      source.is_active && source.catalog_visible && !source.archived_at && !source.draft_of && (!source.early_access_until || Date.parse(source.early_access_until)<=Date.now()) && !["qa-free-dua-card","qa-ramadan-training-plan"].includes(source.slug.trim().toLowerCase()));
     const meta = article.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
       ? article.metadata as Record<string, unknown> : {};
-    if (stillSellable) {
+    if(meta.auto!==true||meta.article_agent!=="product"||meta.manual_lock===true)continue;
+    let staleBound=false;
+    if(stillSellable&&meta.source_binding_required===true){
+      try{const current=await readArticleSourceBinding(article.product_id,db);staleBound=current!==null&&!matchesArticleSourceBinding(meta.source_binding,current);}
+      catch{out.blocked.push(article.slug+":source_binding_unavailable");continue;}
+    }
+    if (stillSellable&&!staleBound) {
       // Older successful publications may still carry a stale draft blocker
       // or lack an explicit reference to their LIVE catalog source. Repair
       // only unlocked agent-owned records; never synthesize outside citations.
@@ -326,11 +384,12 @@ export async function runAutopilotTick(
           ...meta,
           indexable: false,
           enriched: false,
-          autopilot_status: "withdrawn_source_unavailable",
+          autopilot_status: staleBound?"blocked":"withdrawn_source_unavailable",
+          ...(staleBound?{autopilot_blockers:"article_bound_source_changed"}:{}),
           autopilot_checked_at: new Date().toISOString(),
         },
       })
-      .eq("id", article.id).eq("status", "published").eq("product_id", article.product_id)
+      .eq("id", article.id).eq("status", "published").eq("product_id", article.product_id).eq("updated_at",article.updated_at)
       .select("id").maybeSingle();
     if (withdrawnError) throw new Error("Cannot withdraw orphaned article");
     if (withdrawn) {
@@ -353,7 +412,7 @@ export async function runAutopilotTick(
   if (pendingError) throw new Error("Agent could not inspect pending product articles");
   for (const row of pending ?? []) {
     out.checked++;
-    const action = await refreshProductDraft(db, row, policy.dryRun);
+    const action = await refreshProductDraft(db, row, policy.dryRun,canonicalEvents,skillReviewEnabled);
     if (action.published) {
       out.published.push(action.published);
       if (row.product_id) await remember("product", row.product_id, "published", "article_auto_published", null, action.published);
@@ -372,6 +431,7 @@ export async function runAutopilotTick(
     out.budget = "dry_run";
     return out;
   }
+  if(publicProbeAttempted){out.budget='product_generation_deferred_for_public_probe';return out;}
   if (!env.LOVABLE_API_KEY) {
     out.budget = "ai_gateway_not_configured";
     return out;
@@ -396,7 +456,7 @@ export async function runAutopilotTick(
   try {
     // Scan a bounded source window. Never select or publish private/draft products.
     const { data: products, error: sourceError } = await db.from("products")
-      .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,product_images(url,position)")
+      .select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,updated_at,product_images(url,position)")
       .eq("status", "published")
       .eq("is_active", true)
       .eq("catalog_visible", true)
@@ -404,6 +464,18 @@ export async function runAutopilotTick(
       .order("updated_at", { ascending: false })
       .limit(40);
     if (sourceError) throw new Error("Product source scan failed");
+    const catalog=new Map(((products??[]) as AutoProduct[]).map(p=>[p.id,p]));
+    if(canonicalEvents){
+      const {z}=await import("zod");
+      const backfill=await db.rpc("omni_article_backfill_candidates" as never,{p_limit:40} as never);
+      const ids=z.array(z.object({product_id:z.string().uuid()})).max(40).safeParse(backfill.data);
+      if(backfill.error||!ids.success){out.budget="backfill_authority_unavailable";return out;}
+      if(ids.data.length){
+        const rows=await db.from("products").select("id,title,slug,description,status,is_active,archived_at,catalog_visible,thumb_url,primary_media,updated_at,product_images(url,position)").in("id",ids.data.map(x=>x.product_id)).eq("status","published").eq("is_active",true).eq("catalog_visible",true).is("archived_at",null);
+        if(rows.error){out.budget="backfill_source_unavailable";return out;}
+        for(const p of (rows.data??[]) as AutoProduct[])catalog.set(p.id,p);
+      }
+    }
     // A protected admin MCP planning tool may prioritize a verified public
     // product on the next tick. This affects research order only, never the
     // source, quality, cost or CMS publish gates.
@@ -416,11 +488,13 @@ export async function runAutopilotTick(
       .map((v) => v.topic_key.startsWith("product:") ? v.topic_key.slice(8) : ""));
     let target: AutoProduct | null = null;
     let existingDraftId: string | null = null;
-    const candidates = [...((products ?? []) as AutoProduct[])].sort((a, b) =>
+    let targetBinding:ArticleSourceBinding|undefined;
+    const candidates = [...catalog.values()].sort((a, b) =>
       (Number(b.id === urgentProductId) - Number(a.id === urgentProductId)) * 2_000_000 +
       (Number(priority.has(b.id)) - Number(priority.has(a.id))) * 1_000_000 +
       priorityForProduct(b.title, searchSignals) - priorityForProduct(a.title, searchSignals));
     for (const product of candidates) {
+      existingDraftId=null;
       if (!productEvidenceReady(product).publish) continue;
       const existing = await db.from("articles")
         .select("id,status,metadata").eq("product_id", product.id).limit(1).maybeSingle();
@@ -437,6 +511,10 @@ export async function runAutopilotTick(
           m.autopilot_status === "blocked";
         if (!needsSourceRewrite) continue;
         existingDraftId = existing.data.id;
+      }
+      if(canonicalEvents||skillReviewEnabled){
+        try{const binding=await readArticleSourceBinding(product.id,db);if(!binding)continue;targetBinding=binding;}
+        catch{out.blocked.push(product.slug+':source_binding_unavailable');continue;}
       }
       target = product;
       break;
@@ -462,8 +540,8 @@ export async function runAutopilotTick(
         .eq("id", leaseId);
     };
     const draft = existingDraftId
-      ? await repairExistingProductArticle(target.id, existingDraftId, { fromAutopilot: true })
-      : await maybeAutoDraftProductArticle(target.id, { fromAutopilot: true });
+      ? await repairExistingProductArticle(target.id, existingDraftId, { fromAutopilot: true, sourceBinding:targetBinding })
+      : await maybeAutoDraftProductArticle(target.id, { fromAutopilot: true, sourceBinding:targetBinding });
     if (!draft.created) {
       out.budget = "generation_skipped";
       out.blocked.push(`${target.slug}:${draft.reason}`);
@@ -475,7 +553,7 @@ export async function runAutopilotTick(
       .select("id,status,title,slug,body_md,excerpt,seo_title,meta_description,hero_url,author_name,faq,metadata,product_id,updated_at")
       .eq("product_id", target.id).eq("slug", draft.slug).maybeSingle();
     if (created) {
-      const action = await refreshProductDraft(db, created, policy.dryRun);
+      const action = await refreshProductDraft(db, created, policy.dryRun,canonicalEvents,skillReviewEnabled);
       out.checked++;
       if (action.published) {
         out.published.push(action.published);

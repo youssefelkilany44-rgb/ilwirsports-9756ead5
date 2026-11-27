@@ -115,14 +115,14 @@ describe("T085 library — all five states", () => {
   });
 
   it("empty invites the shopper back to the store", async () => {
-    mocks.libraryResult = { items: [] };
+    mocks.libraryResult = { viewerId: "u-1", items: [] };
     renderWithClient(<LibraryPage />);
     expect(await screen.findByTestId("library-empty")).toBeDefined();
   });
 
   it("success lists entitlements with 44px download targets", async () => {
     mocks.libraryResult = {
-      items: [{ entitlementId: "e1", product: { title: "Guide" }, version: 2, downloadsLeft: 3 }],
+      viewerId: "u-1", items: [{ entitlementId: "e1", product: { title: "Guide" }, version: 2, downloadsLeft: 3 }],
     };
     const { container } = renderWithClient(<LibraryPage />);
     expect(await screen.findByTestId("library-list")).toBeDefined();

@@ -25,14 +25,17 @@ export interface DuitNowReceiptOcrFields {
 function classify(input: {
   parsedAmount: number | null;
   expectedAmount: number;
+  parsedCurrency: string | null;
+  expectedCurrency: string;
   receiver: string | null;
   txnId: string | null;
   modelConfidence: number | null;
 }): Confidence {
-  if (input.parsedAmount == null || !input.receiver) return "needs_review";
-  if (Math.abs(input.parsedAmount - input.expectedAmount) > 50) return "mismatch";
-  if (!input.txnId) return "needs_review";
-  return (input.modelConfidence ?? 0) >= 0.75 ? "high_confidence" : "needs_review";
+  if (input.parsedCurrency && input.parsedCurrency.toUpperCase() !== input.expectedCurrency.toUpperCase()) return "mismatch";
+  if (input.parsedAmount !== null && input.parsedAmount !== input.expectedAmount) return "mismatch";
+  if (input.parsedAmount === null || !input.parsedCurrency || !input.receiver || !input.txnId) return "needs_review";
+  const c=input.modelConfidence;
+  return typeof c==="number" && Number.isFinite(c) && c>=0.75 && c<=1 ? "high_confidence" : "needs_review";
 }
 
 export async function resolveOptionalRequestUserId(): Promise<string | null> {
@@ -123,32 +126,40 @@ export async function runDuitNowReceiptOcr(
 }> {
   const { data: payment, error: paymentError } = await supabaseAdmin
     .from("payments")
-    .select("id, order_id, user_id, provider, provider_ref, amount_cents, currency, orders:order_id(total_cents, currency)")
+    .select("id, order_id, user_id, provider, provider_ref, amount_cents, currency, status, orders:order_id(id,user_id,status,total_cents,currency,payment_mode,commerce_quote)")
     .eq("id", paymentId)
     .maybeSingle();
 
   if (paymentError || !payment) {
     throw new Error("[payment_not_found] Payment not found — refresh and retry");
   }
-  if (payment.provider !== "duitnow" || !payment.provider_ref) {
-    throw new Error("[invalid_receipt] This payment has no DuitNow receipt to scan — upload a receipt first");
+  const order = (payment as any).orders;
+  const path = typeof payment.provider_ref==="string" ? payment.provider_ref : "";
+  const prefix = payment.user_id+"/"+payment.order_id+"-";
+  if (payment.provider !== "duitnow" || payment.status !== "pending_review" ||
+      !payment.user_id || !payment.order_id || !order || order.id !== payment.order_id ||
+      order.user_id !== payment.user_id || order.status !== "pending_review" ||
+      order.payment_mode !== "live" || !Number.isSafeInteger(payment.amount_cents) ||
+      payment.amount_cents <= 0 || order.total_cents !== payment.amount_cents ||
+      typeof payment.currency !== "string" || order.currency !== payment.currency ||
+      !path.startsWith(prefix) || !/^\d{1,20}\.(png|jpe?g|heic|heif)$/.test(path.slice(prefix.length))) {
+    throw new Error("[invalid_receipt] Receipt is not bound to a pending DuitNow order");
   }
 
-  const order = (payment as any).orders ?? {};
-  const expectedAmount = Number(order.total_cents ?? payment.amount_cents ?? 0);
-  const expectedCurrency = String(order.currency ?? payment.currency ?? "MYR");
+  const expectedAmount = payment.amount_cents;
+  const expectedCurrency = payment.currency;
+  // OCR is advisory. A concurrent approval/rejection must not be overwritten.
+  const updatePendingReceipt = (fields: Record<string,unknown>) => supabaseAdmin.from("payments")
+    .update(fields as any).eq("id",payment.id).eq("provider","duitnow").eq("provider_ref",path)
+    .eq("status","pending_review").select("id").maybeSingle();
 
   const markOcrFailed = async (reason: string) => {
-    const { error: failUpdateErr } = await supabaseAdmin
-      .from("payments")
-      .update({
-        receipt_confidence: "needs_review",
-        receipt_analyzed_at: new Date().toISOString(),
-        receipt_status: "ocr_failed",
-      } as any)
-      .eq("id", payment.id);
-    if (failUpdateErr) {
-      console.warn("[duitnow-ocr] could not persist ocr_failed state", failUpdateErr.message);
+    const { data: updated, error: failUpdateErr } = await updatePendingReceipt({
+      receipt_confidence: "needs_review",
+      receipt_analyzed_at: new Date().toISOString(), receipt_status: "ocr_failed",
+    });
+    if (failUpdateErr || !updated) {
+      return { ok:false, receipt_status:"ocr_failed" as const, confidence:"needs_review" as const, reason:"ocr_state_not_persisted" };
     }
     const { error: auditErr } = await supabaseAdmin.from("payment_audit_logs").insert({
       payment_id: payment.id,
@@ -170,31 +181,13 @@ export async function runDuitNowReceiptOcr(
 
   const { data: signed, error: signedError } = await supabaseAdmin.storage
     .from("manual-payments")
-    .createSignedUrl(payment.provider_ref, 300);
+    .createSignedUrl(path, 300);
   if (signedError || !signed?.signedUrl) {
     return markOcrFailed("receipt_image_unavailable");
   }
 
   const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) {
-    const { error: noKeyErr } = await supabaseAdmin
-      .from("payments")
-      .update({
-        receipt_confidence: "needs_review",
-        receipt_analyzed_at: new Date().toISOString(),
-        receipt_status: "ocr_failed",
-      } as any)
-      .eq("id", payment.id);
-    if (noKeyErr) {
-      console.warn("[duitnow-ocr] could not record unconfigured OCR state", noKeyErr.message);
-    }
-    return {
-      ok: false,
-      receipt_status: "ocr_failed",
-      confidence: "needs_review",
-      reason: "ocr_not_configured",
-    };
-  }
+  if (!apiKey) return markOcrFailed("ocr_not_configured");
 
   const tool = {
     type: "function",
@@ -259,46 +252,46 @@ export async function runDuitNowReceiptOcr(
   try {
     const json = await res.json();
     const call = json?.choices?.[0]?.message?.tool_calls?.[0];
-    parsed = JSON.parse(call?.function?.arguments ?? "{}");
+    if (call?.function?.name !== "report_receipt" || typeof call?.function?.arguments !== "string") return markOcrFailed("ocr_malformed_json");
+    parsed = JSON.parse(call.function.arguments);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return markOcrFailed("ocr_malformed_json");
   } catch (parseErr) {
     console.warn("[duitnow-ocr] malformed OCR JSON response", (parseErr as Error).message);
     return markOcrFailed("ocr_malformed_json");
   }
 
-  const parsedAmount = typeof parsed.amount_cents === "number" ? parsed.amount_cents : null;
+  const stringField = (value:unknown):string|null => typeof value==="string" && value.trim() ? value.trim().slice(0,500) : null;
+  const parsedAmount = Number.isSafeInteger(parsed.amount_cents) && parsed.amount_cents>=0 ? parsed.amount_cents : null;
+  const parsedCurrency = stringField(parsed.currency);
+  const receiver = stringField(parsed.receiver_name);
+  const txnId = stringField(parsed.txn_id);
   const confidence = classify({
     parsedAmount,
     expectedAmount,
-    receiver: parsed.receiver_name ?? null,
-    txnId: parsed.txn_id ?? null,
+    parsedCurrency, expectedCurrency,
+    receiver,
+    txnId,
     modelConfidence: typeof parsed.confidence === "number" ? parsed.confidence : null,
   });
 
   const ocr = {
     amount_cents: parsedAmount,
-    currency: parsed.currency ?? null,
-    receiver_name: parsed.receiver_name ?? null,
-    receiver_account: parsed.receiver_account ?? null,
-    txn_id: parsed.txn_id ?? null,
-    paid_at: parsed.paid_at ?? null,
-    bank_or_app: parsed.bank_or_app ?? null,
-    notes: parsed.notes ?? null,
+    currency: parsedCurrency,
+    receiver_name: receiver,
+    receiver_account: stringField(parsed.receiver_account),
+    txn_id: txnId,
+    paid_at: stringField(parsed.paid_at),
+    bank_or_app: stringField(parsed.bank_or_app),
+    notes: stringField(parsed.notes),
     expected_amount_cents: expectedAmount,
     expected_currency: expectedCurrency,
   };
 
-  const { error: updateError } = await supabaseAdmin
-    .from("payments")
-    .update({
-      receipt_ocr: ocr,
-      receipt_confidence: confidence,
-      receipt_analyzed_at: new Date().toISOString(),
-      receipt_status: "analyzed",
-    } as any)
-    .eq("id", payment.id);
-  if (updateError) {
-    console.warn("[duitnow-ocr] could not save OCR analysis", updateError.message);
-    return markOcrFailed("ocr_persist_failed");
+  const { data: updated, error: updateError } = await updatePendingReceipt({
+    receipt_ocr: ocr, receipt_confidence: confidence, receipt_analyzed_at: new Date().toISOString(), receipt_status: "analyzed",
+  });
+  if (updateError || !updated) {
+    return { ok:false, receipt_status:"ocr_failed", confidence:"needs_review", reason:"ocr_state_not_persisted" };
   }
 
   const { error: auditErr } = await supabaseAdmin.from("payment_audit_logs").insert({

@@ -15,7 +15,6 @@
  */
 import { fulfilmentUrgency, AWAITING_DISPATCH } from "@/lib/order-fulfilment-sla";
 import { localDateInTz } from "@/lib/time-zone";
-import { isTestOrder } from "@/lib/payment-mode";
 
 /** The shop is in Malaysia. "Today" is Kuala Lumpur's today, not the server's. */
 export const STORE_TZ = "Asia/Kuala_Lumpur";
@@ -36,9 +35,10 @@ export type StoreToday = {
   /** Local calendar date the figures are for, YYYY-MM-DD in STORE_TZ. */
   date: string;
   currency: string;
-  /** Money that actually landed, today and over the trailing 7 local days. */
-  paidTodayCents: number;
-  paidWeekCents: number;
+  /** Recorded order values, not captured or net money. Null means unverified scope. */
+  paidTodayCents: number | null;
+  paidWeekCents: number | null;
+  moneyBasis: "explicit_live_order_status_value_not_capture";
   ordersPaidToday: number;
   /** Paid and waiting on us to dispatch. */
   awaitingDispatch: number;
@@ -60,7 +60,7 @@ const PAID_STATES = new Set(["paid", "packed", "shipped", "delivered"]);
  * counted as an order and excluded from every cash figure (FR-D02/T032).
  */
 function isFreeOrder(order: StoreOrderRow): boolean {
-  return String(order.payment_mode ?? "").trim().toLowerCase() === "free";
+  return order.payment_mode === "free";
 }
 
 /** When the money landed, falling back to the row's own timestamps. */
@@ -84,6 +84,7 @@ export function summariseStoreToday(
   const summary: StoreToday = {
     date: today,
     currency,
+    moneyBasis: "explicit_live_order_status_value_not_capture",
     paidTodayCents: 0,
     paidWeekCents: 0,
     ordersPaidToday: 0,
@@ -97,23 +98,30 @@ export function summariseStoreToday(
 
   for (const order of orders) {
     const status = (order.status ?? "").toLowerCase();
-    const cents = Number(order.total_cents ?? 0);
+    const cents = order.total_cents;
 
     // SF09: a sandbox order moved no money. It still shows in the operational
     // counts below (so it can be cleaned up), never in the cash figures.
     // T032: a free claim is a real paid order but NOT revenue — it is counted
     // in `ordersPaidToday` and never in `paidTodayCents`/`paidWeekCents`.
-    if (PAID_STATES.has(status) && !isTestOrder(order)) {
+    if (PAID_STATES.has(status) && order.payment_mode !== "sandbox") {
       const settledDate = localDateInTz(new Date(settledAt(order)), STORE_TZ);
       const age = daysBetweenLocalDates(settledDate, today);
       const free = isFreeOrder(order);
       // Only backwards. A row timestamped in the future is a data problem, not
       // revenue, and must not inflate a figure the owner reads as cash.
-      if (age === 0) {
-        if (!free) summary.paidTodayCents += cents;
-        summary.ordersPaidToday += 1;
+      if (age === 0 && (free || order.payment_mode === "live")) summary.ordersPaidToday += 1;
+      if (!free && age >= 0 && age < 7) {
+        const verified = order.payment_mode === "live" && order.currency === currency &&
+          typeof cents === "number" && Number.isSafeInteger(cents) && cents > 0;
+        const add = (current: number | null): number | null => {
+          if (!verified || current === null || cents === null) return null;
+          const total = current + cents;
+          return Number.isSafeInteger(total) ? total : null;
+        };
+        if (age === 0) summary.paidTodayCents = add(summary.paidTodayCents);
+        summary.paidWeekCents = add(summary.paidWeekCents);
       }
-      if (age >= 0 && age < 7 && !free) summary.paidWeekCents += cents;
     }
 
     if (AWAITING_DISPATCH.has(status)) {

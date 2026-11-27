@@ -46,6 +46,8 @@ function publicProduct(overrides: Record<string, unknown> = {}) {
     description: "A real product description.",
     price_cents: 9999,
     currency: "MYR",
+    product_kind: "physical",
+    billing_model: "one_time",
     metadata: {},
     preorder: false,
     video_poster_url: null,
@@ -58,6 +60,7 @@ function publicProduct(overrides: Record<string, unknown> = {}) {
         size: "M",
         color: "Obsidian",
         stock: 2,
+        available: 2,
         price_cents: 12345,
         product_packages: null,
       },
@@ -152,7 +155,7 @@ describe("Store feed catalog truth", () => {
     expect(xml).not.toContain("missing-variants");
   });
 
-  it("uses variant price and stock for exported price and availability", async () => {
+  it("uses variant price and verified sellable stock for exported price and availability", async () => {
     const product = publicProduct({
       price_cents: 999,
       product_variants: [
@@ -163,6 +166,7 @@ describe("Store feed catalog truth", () => {
           size: "M",
           color: "Obsidian",
           stock: 4,
+          available: 3,
           price_cents: 1250,
           product_packages: null,
         },
@@ -172,7 +176,8 @@ describe("Store feed catalog truth", () => {
           mpn: null,
           size: "L",
           color: "Obsidian",
-          stock: 0,
+          stock: 5,
+          available: 0,
           price_cents: 1575,
           product_packages: null,
         },
@@ -197,6 +202,23 @@ describe("Store feed catalog truth", () => {
         }),
       ]),
     );
+  });
+
+  it("does not advertise raw stock or unverified currency as sellable", async () => {
+    const unknown = publicProduct({id:"unknown-stock"});
+    const variants = unknown.product_variants.map(({available, ...row}) => row);
+    const products = [
+      {...unknown, product_variants: variants},
+      publicProduct({id:"unknown-currency", currency:null}),
+      publicProduct({id:"free-product", billing_model:"free"}),
+    ];
+    mocks.from.mockReturnValue(createQueryMock({data:products,error:null}));
+    const result = await loadFeedItems();
+    expect(result.error).toBe(false);
+    expect(result.items).toEqual([]);
+    expect(result.skipped.map(item=>item.reason)).toEqual(expect.arrayContaining([
+      "sellable availability unverified", "unverified currency", "free product excluded from commercial feed",
+    ]));
   });
 
   it("surfaces public child hydration errors instead of returning an empty success", async () => {

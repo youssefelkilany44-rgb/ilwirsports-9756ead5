@@ -44,13 +44,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-vi.mock("@/lib/hitpay-runtime.server", () => ({
-  railEnabled: undefined,
+vi.mock("@/lib/hitpay-runtime.server", async (original) => ({
+  ...await original<typeof import("@/lib/hitpay-runtime.server")>(),
   resolvePaymentRailSettings: async () => ({
-    hitpayReady: true,
-    whatsappReady: true,
-    duitnowReady: true,
-    domainRules: fixture.domainRules,
+    hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,
+    hitpayReady: true,whatsappReady: true,duitnowReady: true,
+    hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,
+    domainRules: {...fixture.domainRules,memberships:{hitpay:true,whatsapp:false,duitnow:false},boosts:{hitpay:true,whatsapp:false,duitnow:false}},
   }),
 }));
 
@@ -71,7 +71,7 @@ async function quoteFor(kind: "physical" | "power_up", price: number): Promise<H
 }
 
 function quotedOrder(quote: HashedCommerceQuote) {
-  return { id: ORDER, user_id: "44444444-4444-4444-8444-444444444444", status: "pending", total_cents: quote.grand_total_cents,
+  return { id: ORDER, user_id: "44444444-4444-4444-8444-444444444444", status: "pending", payment_mode:"live", total_cents: quote.grand_total_cents,
     currency: "MYR", guest_expires_at: null, reservation_expires_at: "2099-01-01T00:00:00Z", reservation_released: false, commerce_quote: quote };
 }
 

@@ -17,11 +17,15 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { issueConfirmToken, verifyConfirmToken, verifyConfirmTokenEnvelope } from "@/lib/mcp/tools/_confirm-token";
+import type { PublicationRailProof } from "./product-rail-management.server";
 import { mutationKey, canonicalJson } from "@/lib/store/mutation-protocol.server";
 import { normalizeVariantInput, type VariantInput } from "@/lib/store-variant-input";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   evaluatePublishReadiness,
+  validateProductCatalogTruth,
   type ProductCatalogTruth,
 } from "@/lib/store-product-truth";
 import { refuseKindChangeIfOrdered, restorePatch } from "@/lib/product-lifecycle";
@@ -53,6 +57,7 @@ const PROTECTED_KEYS = [
   "version_id",
   "draft_of",
   "archived_at",
+  "payment_rails",
 ] as const;
 
 export class StaffAccessError extends Error {
@@ -108,6 +113,7 @@ type MutationPreview = {
 
 async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityContext) {
   await assertStaff(ctx);
+  if (input.tool === "store_set_product_active" && (input.patch.is_active === true || input.patch.catalog_visible === true || input.patch.status === "published")) throw new Error("publication_confirmation_required");
   for (const key of Object.keys(input.patch)) {
     if ((PROTECTED_KEYS as readonly string[]).includes(key)
       || ((VISIBILITY_KEYS as readonly string[]).includes(key) && input.tool !== "store_set_product_active")) {
@@ -563,31 +569,6 @@ export async function attachDigitalAsset(
   return { ...row, ...audit };
 }
 
-async function readProductForReadiness(productId: string): Promise<ProductCatalogTruth> {
-  const { data, error } = await supabaseAdmin
-    .from("products")
-    .select("*, product_images(url, alt), product_variants(size, color, stock, price_cents)")
-    .eq("id", productId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Product not found");
-  const product = data as ProductCatalogTruth;
-
-  if ((product.product_kind ?? "") === "digital_download") {
-    // The table lands in T020; tolerate a not-yet-applied schema by treating
-    // it as "no asset" (which correctly refuses publish).
-    try {
-      const { data: assets, error: assetError } = await (supabaseAdmin as any)
-        .from("product_digital_assets")
-        .select("storage_path, is_current")
-        .eq("product_id", productId);
-      product.product_digital_assets = assetError ? [] : ((assets ?? []) as ProductCatalogTruth["product_digital_assets"]);
-    } catch {
-      product.product_digital_assets = [];
-    }
-  }
-  return product;
-}
 
 /**
  * Publish: run readiness, then set the three visibility flags atomically.
@@ -630,103 +611,257 @@ async function runPublishEffects(
 
 const PUBLISH_AUDIT_ACTION = "store.product_publish" as const;
 
-/** A duplicate-key write is the unique index telling us the operation already happened. */
-function isUniqueViolation(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  return error.code === "23505" || /duplicate key value|unique constraint/i.test(error.message ?? "");
+export const PRODUCT_PUBLICATION_TOOL = "store_publish_product_with_confirmation";
+const publicationReceiptSchema = z.object({
+  ok: z.literal(true),
+  audit_id: z.string().uuid(),
+  replayed: z.boolean(),
+  changed: z.boolean(),
+  committed_changed: z.boolean(),
+  revision: z.string().regex(/^[a-f0-9]{32}$/),
+});
+const publicationRefusalSchema = z.object({ ok: z.literal(false), reasons: z.array(z.string()) });
+type PublicationReceipt = z.infer<typeof publicationReceiptSchema>;
+export class PublicationConfirmationError extends Error {
+  constructor(public code: string) {
+    super(code);
+    this.name = "PublicationConfirmationError";
+  }
 }
 
-export async function publishProduct(
-  input: { productId: string; idempotencyKey?: string },
+function publicationFingerprint(productId: string, proof: PublicationRailProof) {
+  return createHash("sha256")
+    .update(
+      canonicalJson({
+        intent: "publish_product",
+        product_id: productId,
+        product_revision: proof.revision,
+        publication_revision: proof.publication_revision,
+        configuration_revision: proof.configuration_revision,
+        effective: proof.effective,
+      }),
+    )
+    .digest("hex");
+}
+async function publicationState(productId: string) {
+  try {
+    const { readPublicationState } = await import("./product-rail-management.server");
+    return await readPublicationState(productId);
+  } catch {
+    throw new PublishNotReadyError(["publication_state_unavailable"]);
+  }
+}
+function publicationBlockers(product: ProductCatalogTruth, proof: PublicationRailProof): string[] {
+  return [
+    ...new Set([
+      ...(isPrivateQaFixture(product) ? ["qa_fixture_private"] : []),
+      ...validateProductCatalogTruth(product).errors,
+      ...(product.video_url && !product.video_poster_url ? ["missing_video_poster"] : []),
+      ...evaluatePublishReadiness(product).reasons,
+      ...proof.blockers,
+    ]),
+  ];
+}
+
+/** All manual surfaces preview persisted product/media/payment state here. */
+export async function previewProductPublication(
+  input: { productId: string },
   ctx: ProductAuthorityContext,
 ) {
   await assertStaff(ctx);
-  const product = await readProductForReadiness(input.productId);
-  if (isPrivateQaFixture(product)) throw new PublishNotReadyError(["qa_fixture_private"]);
-  const readiness = evaluatePublishReadiness(product);
-  if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
-
-  // 022 T011 — one audit row per operation. Dedupe ONLY on a caller-supplied key (the MCP
-  // passes its confirm_token). A retried call with that key returns the first result; a call
-  // with no key is a new publish every time, so publish → unpublish → publish publishes again.
-  // The state-derived key the first draft used matched the prior publish's audit row and
-  // silently skipped the second publish.
-  const key = input.idempotencyKey
-    ? mutationKey(PUBLISH_AUDIT_ACTION, input.productId, input.idempotencyKey)
-    : null;
-  if (key) {
-    const { data: prior, error: priorError } = await supabaseAdmin
-      .from("store_audit_log")
-      .select("id,actor,action,entity_id")
-      .eq("idempotency_key" as never, key)
-      .maybeSingle();
-    if (priorError) throw new Error(priorError.message);
-    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
-        && prior.action === PUBLISH_AUDIT_ACTION) {
-      const { data: already, error: alreadyError } = await supabaseAdmin
-        .from("products").select("*").eq("id", input.productId).single();
-      if (alreadyError) throw new Error(alreadyError.message);
-      return already;
-    }
-  }
-
-  const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
-    "publish_product_atomic" as any,
-    { _product_id: input.productId, _actor: ctx.userId },
-  );
-  if (rpcError) throw new Error(rpcError.message);
-  if (!rpcResult?.ok) {
-    const reasons = Array.isArray(rpcResult?.reasons) ? rpcResult.reasons : ["product_not_found"];
-    throw new PublishNotReadyError(reasons);
-  }
-
-  const { data: row, error } = await supabaseAdmin
-    .from("products")
-    .select("*")
-    .eq("id", input.productId)
-    .single();
-  if (error) throw new Error(error.message);
-  // Claim the operation when a key was supplied. The partial unique index on `idempotency_key`
-  // is the dedupe: a concurrent identical keyed publish loses the insert and returns here
-  // without running the effects a second time. A keyless publish writes a NULL key, which the
-  // partial index ignores, so it never collides with an earlier publish.
-  const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
-    actor: ctx.userId,
-    action: PUBLISH_AUDIT_ACTION,
-    entity: "products",
-    entity_id: input.productId,
-    before: null,
-    after: row,
-    idempotency_key: key,
-  } as never);
-  if (auditError && key && isUniqueViolation(auditError)) return { ...row, audit_failed: false as const };
-  let audit: ProductAuditOutcome = { audit_failed: false };
-  if (auditError) {
-    // Audit must never block a mutation that already committed, and it is never silent (C2-06).
-    const trace_id = randomUUID();
-    console.error("[product-authority] audit_failed", {
-      trace_id,
-      action: PUBLISH_AUDIT_ACTION,
-      entity_id: input.productId,
-      reason: auditError.message,
-    });
-    audit = { audit_failed: true, trace_id };
-  }
-  // Best-effort: SEO, the linked article and the one-time launch announcement.
-  await runPublishEffects("onProductPublished", input.productId, ctx.userId ?? null);
-  return { ...row, ...audit };
+  const { product, proof } = await publicationState(input.productId);
+  const reasons = publicationBlockers(product, proof);
+  return {
+    product_id: input.productId,
+    title: product.title ?? null,
+    publishable: reasons.length === 0,
+    reasons,
+    publication_revision: proof.publication_revision,
+    configuration_revision: proof.configuration_revision,
+    effective_payment_rails: proof.effective,
+    payment_rail_diagnostics: proof.rails,
+    ...(reasons.length === 0
+      ? {
+          confirm_token: issueConfirmToken({
+            actorId: ctx.userId,
+            tool: PRODUCT_PUBLICATION_TOOL,
+            target: input.productId,
+            fingerprint: publicationFingerprint(input.productId, proof),
+          }),
+        }
+      : {}),
+    next_action: reasons.length
+      ? "Fix every reason, then request a fresh preview."
+      : "Approve this exact publication, then confirm with the returned token.",
+  };
 }
 
-/**
- * 021 T040 / FR-023 — a schedule instant that is already due must pass the same readiness gate as a manual
- * publish. A product that is not ready cannot be written with a due publish_at.
- */
-export async function assertDuePublishReady(productId: string, ctx: ProductAuthorityContext): Promise<void> {
+/** A durable commit and current readback are separate facts. */
+async function publicationReadback(productId: string, receipt: PublicationReceipt) {
+  let product: { id: string; title?: string | null; slug?: string | null; is_active?: boolean; catalog_visible?: boolean; status?: string } = { id: productId };
+  let read_back: "verified" | "superseded" | "unavailable" = "unavailable";
+  let published: boolean | null = null;
+  try {
+    const { readPublicationSnapshot } = await import("./product-rail-management.server");
+    const current = await readPublicationSnapshot(productId);
+    // Avoid returning private asset paths in publication receipts.
+    product = { id: current.product.id, title: current.product.title, slug: current.product.slug, is_active: current.product.is_active === true, catalog_visible: current.product.catalog_visible === true, status: typeof current.product.status === "string" ? current.product.status : undefined };
+    published =
+      product.is_active === true &&
+      product.catalog_visible === true &&
+      product.status === "published";
+    read_back =
+      current.publication_revision === receipt.revision && published ? "verified" : "superseded";
+  } catch {
+    console.warn("[product-authority] publication receipt committed; readback unavailable", {
+      productId,
+      audit_id: receipt.audit_id,
+    });
+  }
+  return {
+    ...product,
+    id: productId,
+    published,
+    committed_published: true as const,
+    changed: receipt.changed,
+    committed_changed: receipt.committed_changed,
+    replayed: receipt.replayed,
+    audit_id: receipt.audit_id,
+    audit_failed: false as const,
+    read_back,
+  };
+}
+
+async function priorPublicationReceipt(
+  productId: string,
+  actor: string,
+  key: string,
+  confirmation: { nonce: string; tool: string; fingerprint: string; expires_at: number },
+) {
+  const { data, error } = await supabaseAdmin
+    .from("store_audit_log")
+    .select("id,actor,action,entity,entity_id,omni_product_request")
+    .eq("idempotency_key" as never, key)
+    .maybeSingle();
+  if (error) throw new PublicationConfirmationError("publication_receipt_unavailable");
+  if (!data) return null;
+  const prior = data as unknown as Record<string, unknown>;
+  const record = prior.omni_product_request as {
+    request?: Record<string, unknown>;
+    after_revision?: unknown;
+    changed?: unknown;
+  } | null;
+  if (
+    prior.actor !== actor ||
+    prior.entity_id !== productId ||
+    prior.entity !== "products" ||
+    prior.action !== PUBLISH_AUDIT_ACTION ||
+    record?.request?.version !== 1 ||
+    record.request.intent !== "publish_product" ||
+    canonicalJson(record.request.confirmation) !== canonicalJson(confirmation)
+  ) {
+    throw new PublicationConfirmationError("operation_key_conflict");
+  }
+  const result = publicationReceiptSchema.safeParse({
+    ok: true,
+    audit_id: prior.id,
+    replayed: true,
+    changed: false,
+    committed_changed: record.changed,
+    revision: record.after_revision,
+  });
+  if (!result.success) throw new PublicationConfirmationError("publication_receipt_invalid");
+  return result.data;
+}
+
+/** Verify signed intent before reads; consume nonce and record receipt inside the existing SQL transaction. */
+export async function publishProduct(
+  input: {
+    productId: string;
+    confirmToken?: string;
+    idempotencyKey?: string;
+    expectedRailProof?: PublicationRailProof;
+  },
+  ctx: ProductAuthorityContext,
+) {
   await assertStaff(ctx);
-  const product = await readProductForReadiness(productId);
-  if (isPrivateQaFixture(product)) throw new PublishNotReadyError(["qa_fixture_private"]);
-  const readiness = evaluatePublishReadiness(product);
-  if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
+  // idempotencyKey retains the existing MCP caller name, but must be the signed token.
+  const token = input.confirmToken ?? input.idempotencyKey;
+  if (!token) throw new PublicationConfirmationError("publication_confirmation_required");
+  const envelope = verifyConfirmTokenEnvelope({
+    token,
+    actorId: ctx.userId,
+    tool: PRODUCT_PUBLICATION_TOOL,
+    target: input.productId,
+  });
+  if (!envelope.ok) throw new PublicationConfirmationError(envelope.code);
+  const confirmation = {
+    nonce: envelope.nonce,
+    tool: PRODUCT_PUBLICATION_TOOL,
+    fingerprint: envelope.fingerprint,
+    expires_at: Number(token.split(".")[2]),
+  };
+  const key = mutationKey(PUBLISH_AUDIT_ACTION, input.productId, token);
+  // Expired tokens can read their own committed receipt, never authorize new work.
+  const prior = await priorPublicationReceipt(input.productId, ctx.userId, key, confirmation);
+  if (prior) return publicationReadback(input.productId, prior);
+  if (envelope.expired) throw new PublicationConfirmationError("confirm_token_expired");
+  const { product, proof } = await publicationState(input.productId);
+  const verified = verifyConfirmToken({
+    token,
+    actorId: ctx.userId,
+    tool: PRODUCT_PUBLICATION_TOOL,
+    target: input.productId,
+    fingerprint: publicationFingerprint(input.productId, proof),
+  });
+  if (!verified.ok) throw new PublicationConfirmationError(verified.code);
+  const reasons = publicationBlockers(product, proof);
+  if (reasons.length) throw new PublishNotReadyError(reasons);
+  if (input.expectedRailProof && canonicalJson(input.expectedRailProof) !== canonicalJson(proof))
+    throw new PublishNotReadyError(["publication_preview_stale"]);
+  const { data, error } = await supabaseAdmin.rpc(
+    "publish_product_atomic" as never,
+    {
+      _product_id: input.productId,
+      _actor: ctx.userId,
+      _product_revision: proof.revision,
+      _configuration_revision: proof.configuration_revision,
+      _publication_revision: proof.publication_revision,
+      _effective: proof.effective,
+      _operation_key: key,
+      _confirmation: confirmation,
+    } as never,
+  );
+  if (error) {
+    if (error.message?.includes("PRODUCT_STAFF_REQUIRED")) throw new StaffAccessError();
+    if (error.message?.includes("confirm_token_expired"))
+      throw new PublicationConfirmationError("confirm_token_expired");
+    if (error.message?.includes("confirm_token_used"))
+      throw new PublicationConfirmationError("confirm_token_used");
+    if (error.code === "55P03") throw new PublicationConfirmationError("publication_busy");
+    throw new PublicationConfirmationError("publication_result_unavailable");
+  }
+  const refused = publicationRefusalSchema.safeParse(data);
+  if (refused.success) throw new PublishNotReadyError(refused.data.reasons);
+  const parsed = publicationReceiptSchema.safeParse(data);
+  if (!parsed.success) throw new PublicationConfirmationError("publication_result_invalid");
+  // Verify the committed snapshot before legacy SEO effects update product metadata.
+  const readback = await publicationReadback(input.productId, parsed.data);
+  // Canonical DB events already commit with the product; legacy effects run only for a new change.
+  if (parsed.data.changed && !parsed.data.replayed)
+    await runPublishEffects("onProductPublished", input.productId, ctx.userId);
+  return readback;
+}
+
+/** A due schedule uses the same current catalog, media and payment authority. */
+export async function assertDuePublishReady(
+  productId: string,
+  ctx: ProductAuthorityContext,
+): Promise<void> {
+  await assertStaff(ctx);
+  const { product, proof } = await publicationState(productId);
+  const reasons = publicationBlockers(product, proof);
+  if (reasons.length) throw new PublishNotReadyError(reasons);
 }
 
 /**
@@ -1157,12 +1292,8 @@ export type ScheduledPublishResult =
   | { ok: false; productId: string; reasons: string[]; audited: boolean };
 
 export async function publishScheduledProduct(productId: string): Promise<ScheduledPublishResult> {
-  const product = await readProductForReadiness(productId);
-  const readiness = evaluatePublishReadiness(product);
-  const blockedReasons = isPrivateQaFixture(product)
-    ? ["qa_fixture_private", ...readiness.reasons]
-    : readiness.reasons;
-
+  const { product, proof } = await publicationState(productId);
+  const blockedReasons = publicationBlockers(product, proof);
   if (blockedReasons.length > 0) {
     // Throttle: at most one blocked-audit row per product per 24 hours.
     const { data: recent, error: readError } = await supabaseAdmin
@@ -1174,7 +1305,9 @@ export async function publishScheduledProduct(productId: string): Promise<Schedu
       .limit(1)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
-    const due = isScheduledPublishBlockedAuditDue((recent as { created_at?: string } | null)?.created_at ?? null);
+    const due = isScheduledPublishBlockedAuditDue(
+      (recent as { created_at?: string } | null)?.created_at ?? null,
+    );
     if (due) {
       const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
         actor: null,
@@ -1188,26 +1321,41 @@ export async function publishScheduledProduct(productId: string): Promise<Schedu
     return { ok: false, productId, reasons: blockedReasons, audited: due };
   }
 
-  const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
-    "publish_product_atomic" as any,
-    { _product_id: productId, _actor: null },
+  const { data, error } = await supabaseAdmin.rpc(
+    "publish_product_atomic" as never,
+    {
+      _product_id: productId,
+      _actor: null,
+      _product_revision: proof.revision,
+      _configuration_revision: proof.configuration_revision,
+      _publication_revision: proof.publication_revision,
+      _effective: proof.effective,
+      _operation_key: mutationKey(
+        "scheduled.product_publish",
+        productId,
+        proof.publication_revision,
+      ),
+      _confirmation: null,
+    } as never,
   );
-  if (rpcError) throw new Error(rpcError.message);
-  if (!rpcResult?.ok) {
-    const reasons = Array.isArray(rpcResult?.reasons) ? rpcResult.reasons : ["product_not_found"];
-    return { ok: false, productId, reasons, audited: false };
-  }
-
-  // Cron has no user: the audit actor is NULL (store_audit_log.actor is nullable).
-  const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
-    actor: null,
-    action: "store.product_publish",
-    entity: "products",
-    entity_id: productId,
-    after: { via: "cron", scheduled: true, at: new Date().toISOString() },
-  });
-  if (auditError) throw new Error(auditError.message);
-  // Manual and scheduled publish must produce identical effects (T106).
-  await runPublishEffects("onProductPublished", productId, null);
+  if (error)
+    throw new PublicationConfirmationError(
+      error.code === "55P03" ? "publication_busy" : "publication_result_unavailable",
+    );
+  const refused = publicationRefusalSchema.safeParse(data);
+  if (refused.success)
+    return { ok: false, productId, reasons: refused.data.reasons, audited: false };
+  const parsed = publicationReceiptSchema.safeParse(data);
+  if (!parsed.success) throw new PublicationConfirmationError("publication_result_invalid");
+  const readback = await publicationReadback(productId, parsed.data);
+  if (parsed.data.changed && !parsed.data.replayed)
+    await runPublishEffects("onProductPublished", productId, null);
+  if (readback.read_back !== "verified")
+    return {
+      ok: false,
+      productId,
+      reasons: ["publication_readback_" + readback.read_back],
+      audited: true,
+    };
   return { ok: true, productId };
 }

@@ -213,6 +213,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
@@ -234,6 +235,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
 import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
@@ -309,6 +311,7 @@ import { Route as AdminStoreImportRouteImport } from './routes/admin.store.impor
 import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
 import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
 import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
+import { Route as AdminStoreMediaRouteImport } from './routes/admin.store.media'
 import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
 import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
@@ -1486,6 +1489,11 @@ const ClubsNewRoute = ClubsNewRouteImport.update({
   path: '/clubs/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/collections/$slug',
+  path: '/collections/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
   id: '/country/$code',
   path: '/country/$code',
@@ -1590,6 +1598,11 @@ const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
   id: '/phone',
   path: '/phone',
   getParentRoute: () => OnboardingRoute,
+} as any)
+const PagesSlugRoute = PagesSlugRouteImport.update({
+  id: '/pages/$slug',
+  path: '/pages/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
@@ -1976,6 +1989,11 @@ const AdminStoreMcpAuditRoute = AdminStoreMcpAuditRouteImport.update({
 const AdminStoreMcpControlRoute = AdminStoreMcpControlRouteImport.update({
   id: '/mcp-control',
   path: '/mcp-control',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreMediaRoute = AdminStoreMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
@@ -2891,6 +2909,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -2911,6 +2930,7 @@ export interface FileRoutesByFullPath {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2988,6 +3008,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
@@ -3318,6 +3339,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3338,6 +3360,7 @@ export interface FileRoutesByTo {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3415,6 +3438,7 @@ export interface FileRoutesByTo {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -3749,6 +3773,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
@@ -3769,6 +3794,7 @@ export interface FileRoutesById {
   '/og/$sportCity': typeof OgSportCityRoute
   '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
+  '/pages/$slug': typeof PagesSlugRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3847,6 +3873,7 @@ export interface FileRoutesById {
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
+  '/admin/store/media': typeof AdminStoreMediaRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
@@ -4182,6 +4209,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4202,6 +4230,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4279,6 +4308,7 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
@@ -4609,6 +4639,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -4629,6 +4660,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -4706,6 +4738,7 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/products'
@@ -5039,6 +5072,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/collections/$slug'
     | '/country/$code'
     | '/debug/dropouts'
     | '/debug/time-format-audit'
@@ -5059,6 +5093,7 @@ export interface FileRouteTypes {
     | '/og/$sportCity'
     | '/onboarding/gender'
     | '/onboarding/phone'
+    | '/pages/$slug'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -5137,6 +5172,7 @@ export interface FileRouteTypes {
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
+    | '/admin/store/media'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
@@ -5376,6 +5412,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
@@ -5390,6 +5427,7 @@ export interface RootRouteChildren {
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
   OgSportCityRoute: typeof OgSportCityRoute
+  PagesSlugRoute: typeof PagesSlugRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -6935,6 +6973,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/country/$code': {
       id: '/country/$code'
       path: '/country/$code'
@@ -7081,6 +7126,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding/phone'
       preLoaderRoute: typeof OnboardingPhoneRouteImport
       parentRoute: typeof OnboardingRoute
+    }
+    '/pages/$slug': {
+      id: '/pages/$slug'
+      path: '/pages/$slug'
+      fullPath: '/pages/$slug'
+      preLoaderRoute: typeof PagesSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/qa/ai-plan': {
       id: '/qa/ai-plan'
@@ -7605,6 +7657,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp-control'
       fullPath: '/admin/store/mcp-control'
       preLoaderRoute: typeof AdminStoreMcpControlRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/media': {
+      id: '/admin/store/media'
+      path: '/media'
+      fullPath: '/admin/store/media'
+      preLoaderRoute: typeof AdminStoreMediaRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/offers': {
@@ -8744,6 +8803,7 @@ interface AdminStoreRouteChildren {
   AdminStoreJsonldCheckRoute: typeof AdminStoreJsonldCheckRoute
   AdminStoreMcpAuditRoute: typeof AdminStoreMcpAuditRoute
   AdminStoreMcpControlRoute: typeof AdminStoreMcpControlRoute
+  AdminStoreMediaRoute: typeof AdminStoreMediaRoute
   AdminStoreOffersRoute: typeof AdminStoreOffersRoute
   AdminStorePdpCheckRoute: typeof AdminStorePdpCheckRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
@@ -8770,6 +8830,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreJsonldCheckRoute: AdminStoreJsonldCheckRoute,
   AdminStoreMcpAuditRoute: AdminStoreMcpAuditRoute,
   AdminStoreMcpControlRoute: AdminStoreMcpControlRoute,
+  AdminStoreMediaRoute: AdminStoreMediaRoute,
   AdminStoreOffersRoute: AdminStoreOffersRoute,
   AdminStorePdpCheckRoute: AdminStorePdpCheckRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
@@ -9317,6 +9378,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  CollectionsSlugRoute: CollectionsSlugRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
@@ -9331,6 +9393,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
   OgSportCityRoute: OgSportCityRoute,
+  PagesSlugRoute: PagesSlugRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,

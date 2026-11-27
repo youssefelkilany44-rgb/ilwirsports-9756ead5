@@ -88,6 +88,8 @@ export const listBroadcasts = createServerFn({ method: "GET" })
       .select(
         "id, title, body, link, audience, priority, scheduled_for, status, recipient_count, sent_count, skipped_count, error, started_at, finished_at, created_at",
       )
+      .neq("campaign_type","marketing_email")
+      .neq("category","promos")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
@@ -190,6 +192,8 @@ export const cancelBroadcast = createServerFn({ method: "POST" })
       .from("notification_campaigns")
       .update({ status: "cancelled", finished_at: new Date().toISOString() })
       .eq("id", data.id)
+      .neq("campaign_type","marketing_email")
+      .neq("category","promos")
       .in("status", ["draft", "queued"]);
     if (error) throw new Error(error.message);
     await recordAdminAudit({
@@ -215,10 +219,12 @@ export async function dispatchCampaign(id: string): Promise<{
     .update({ status: "sending", started_at: new Date().toISOString() })
     .eq("id", id)
     .eq("status", "queued")
+    .neq("campaign_type","marketing_email")
+    .neq("category","promos")
     .select("id, title, body, link, audience, priority")
     .maybeSingle();
   if (claimErr) throw new Error(claimErr.message);
-  if (!claim) return { sent: 0, skipped: 0, status: "sent" }; // already taken
+  if (!claim) return { sent: 0, skipped: 0, status: "failed" }; // no claim, never assert a delivery
 
   try {
     const audience = AudienceSchema.parse(claim.audience ?? {});
@@ -271,6 +277,8 @@ export const sendBroadcastNow = createServerFn({ method: "POST" })
       .from("notification_campaigns")
       .update({ status: "queued", scheduled_for: new Date().toISOString() })
       .eq("id", data.id)
+      .neq("campaign_type","marketing_email")
+      .neq("category","promos")
       .in("status", ["draft", "queued"]);
     await recordAdminAudit({
       actorId: userId,

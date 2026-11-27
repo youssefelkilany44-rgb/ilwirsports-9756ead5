@@ -1,3 +1,4 @@
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Public read of the LIVE storefront's admin-authored content:
 // homepage sections + collections. Mirrors the preview shape so the shared
 // <Storefront> renders identically in live and preview. Published content only.
@@ -89,9 +90,9 @@ export const getProductSeo = createServerFn({ method: "GET" })
     // shared card matches what the storefront actually shows. Fall back to
     // first product image, else null (route head substitutes /og-default.jpg).
     const shareImage =
-      primaryMedia === "video"
+      resolveProductMedia(publicProduct).socialOverride ?? (primaryMedia === "video"
         ? (videoPoster ?? imgs[0]?.url ?? null)
-        : (imgs[0]?.url ?? videoPoster ?? null);
+        : (imgs[0]?.url ?? videoPoster ?? null));
     const activeVariants = (publicProduct.product_variants ?? []) as any[];
     const fallbackPrice = Math.max(0, Number(publicProduct.price_cents) || 0);
     const variantPrices = activeVariants

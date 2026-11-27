@@ -32,10 +32,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-vi.mock("@/lib/hitpay-runtime.server", () => ({
-  railEnabled: undefined,
-  resolvePaymentRailSettings: async () => ({ hitpayReady: true, whatsappReady: true, duitnowReady: true,
-    domainRules: { store: { hitpay: true, whatsapp: true, duitnow: true } } }),
+vi.mock("@/lib/hitpay-runtime.server", async (original) => ({
+  ...await original<typeof import("@/lib/hitpay-runtime.server")>(),
+  resolvePaymentRailSettings: async () => ({ hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,hitpayReady: true, whatsappReady: true, duitnowReady: true,
+    hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,
+    domainRules: { store: { hitpay: true, whatsapp: true, duitnow: true }, boosts:{hitpay:true,whatsapp:false,duitnow:false},memberships:{hitpay:true,whatsapp:false,duitnow:false},flex_league:{hitpay:false,whatsapp:false,duitnow:false},team_league:{hitpay:false,whatsapp:false,duitnow:false} } }),
 }));
 
 import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
@@ -51,7 +52,7 @@ beforeEach(async () => {
   }));
   h.auth = OWNER; h.errors = {};
   h.rows = {
-    orders: { id: ORDER, user_id: OWNER, status: "pending", total_cents: 500, currency: "MYR",
+    orders: { id: ORDER, user_id: OWNER, status: "pending", payment_mode:"live", total_cents: 500, currency: "MYR",
       reservation_expires_at: "2099-01-01T00:00:00Z", reservation_released: false,
       guest_token: GUEST, guest_expires_at: "2099-01-01T00:00:00Z", commerce_quote: quote },
     order_entitlements: null,
@@ -65,6 +66,14 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("order-authoritative checkout rails", () => {
+  it("fails closed when the recorded payment mode is unknown", async () => {
+    delete h.rows.orders.payment_mode;
+    expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],free:false});
+  });
+  it("never exposes manual rails for a sandbox quote", async () => {
+    h.rows.orders.payment_mode="sandbox";
+    expect(await invoke({order_id:ORDER})).toMatchObject({rails:["hitpay"],free:false});
+  });
   it("keeps a quoted paid power-up HitPay-only even when the catalog is now free", async () => {
     const result = await invoke({ order_id: ORDER });
     expect(result).toMatchObject({ rails: ["hitpay"], free: false });

@@ -1,3 +1,4 @@
+import { FreeClaimSummary } from "@/components/admin/FreeClaimSummary";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -584,6 +585,8 @@ function OrdersPage() {
               <option value="competition">Competitions</option>
               <option value="mixed">Mixed baskets · review</option>
               <option value="unclassified">Unclassified history</option>
+              <option value="free_claim">Verified free claims</option>
+              <option value="review">Order source needs review</option>
             </select>
           </label>
           <label className="text-xs text-muted-foreground">
@@ -694,6 +697,8 @@ function OrdersPage() {
           className="min-h-11 w-full rounded-xl bg-card py-2 pl-9 pr-3 text-sm text-foreground ring-1 ring-emerald-900/50 placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
         />
       </div>
+
+      {category === "free_claim" && <div className="mt-4"><FreeClaimSummary /></div>}
 
       {!isLoading && shown.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm">

@@ -273,9 +273,10 @@ function makeClient(actor: string | null, service: boolean) {
     const filters: Array<(r: any) => boolean> = [];
     let order = null as { col: string; asc: boolean } | null;
     let limit = null as number | null;
+    let exactCount = false;
     let pending = null as { kind: "insert" | "update"; payload: any } | null;
 
-    const run = (): { data: any; error: any } => {
+    const run = (): { data: any; error: any; count?: number } => {
       const rows = (db()[table] ??= []);
       if (pending?.kind === "insert") {
         if (
@@ -302,12 +303,16 @@ function makeClient(actor: string | null, service: boolean) {
           (a, b) => (String(a[col] ?? "") < String(b[col] ?? "") ? -1 : 1) * (asc ? 1 : -1),
         );
       }
+      const count = matches.length;
       if (limit !== null) matches = matches.slice(0, limit);
-      return { data: matches, error: null };
+      return { data: matches, error: null, ...(exactCount ? { count } : {}) };
     };
 
     const api: any = {
-      select: () => api,
+      select: (_columns?: string, options?: { count?: string }) => {
+        exactCount = options?.count === "exact";
+        return api;
+      },
       eq: (col: string, value: unknown) => {
         filters.push((r) => r[col] === value);
         return api;

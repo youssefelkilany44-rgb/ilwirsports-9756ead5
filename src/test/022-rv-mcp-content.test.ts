@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
     { id: "review-public", session_id: "11111111-1111-4111-8111-111111111111", stars: 5, tags: ["organised"], review_text: "Great session", status: "visible", consent_public: true, reviewer_id: "private-user", host_reply: null, created_at: "2026-10-22T12:00:00Z" },
     { id: "review-hidden", session_id: "11111111-1111-4111-8111-111111111111", stars: 1, tags: [], review_text: "Private", status: "hidden", consent_public: true, reviewer_id: "private-user-2", host_reply: null, created_at: "2026-10-22T11:00:00Z" },
   ] as Array<Record<string, unknown>>,
-  article: { id: "article-1", slug: "real-match-report", title: "A Real Match Report", excerpt: "An actual recap", status: "published", published_at: "2026-10-22T12:00:00Z", hero_url: "/images/match.jpg" } as Record<string, unknown> | null,
+  article: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", slug: "real-match-report", title: "A Real Match Report", excerpt: "An actual recap", status: "published", published_at: "2026-10-22T12:00:00Z", hero_url: "/images/match.jpg" } as Record<string, unknown> | null,
   calls: [] as Array<Record<string, unknown>>,
   auditRows: [] as Array<Record<string, unknown>>,
   nudge: vi.fn(),
@@ -125,7 +125,7 @@ beforeEach(() => {
   h.calls = [];
   h.auditRows = [];
   h.nudge.mockReset().mockResolvedValue({ ok: true, notified: 1, capReached: false });
-  h.article = { id: "article-1", slug: "real-match-report", title: "A Real Match Report", excerpt: "An actual recap", status: "published", published_at: "2026-10-22T12:00:00Z", hero_url: "/images/match.jpg" };
+  h.article = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", slug: "real-match-report", title: "A Real Match Report", excerpt: "An actual recap", status: "published", published_at: "2026-10-22T12:00:00Z", hero_url: "/images/match.jpg" };
 });
 
 describe("T147 content MCP tools", () => {

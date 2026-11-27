@@ -101,7 +101,7 @@ function BillingPage() {
     onError: (e: any) =>
       toast.error(
         String(e?.message ?? "").includes("provider_cancel_failed")
-          ? "We could not confirm the cancellation with the payment provider. Auto-renew is still ON — nothing has changed. Please retry or contact support."
+          ? "We could not confirm cancellation with the payment provider. Check billing or contact support before starting another subscription."
           : e?.message ?? "Could not cancel",
       ),
   });

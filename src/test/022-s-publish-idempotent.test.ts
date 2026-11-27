@@ -1,161 +1,146 @@
 /**
- * 022 / lane S / T011 — PD D3-F1.
- *
- * `publishProduct` had no operation identity. Replaying the same publish (a
- * retried MCP call, a double click, a retry after a timeout) wrote a second
- * `store.product_publish` row and re-ran the side effects: the article template,
- * the SEO submission and the one-time launch announcement. The audit trail then
- * said the product was published twice.
- *
- * The contract is one `store_audit_log` row per idempotency key, and a replay
- * returns the current product without touching anything. The dedupe must be the
- * unique index (`store_audit_log_idem_uq`), not a read-then-write check.
+ * 022 / lane S — publication operation identity and effect ownership.
+ * The real authority signs approvals and consumes strict SQL receipts. The
+ * database fixture represents committed rows; native tests prove unique-index
+ * concurrency and rollback instead of simulating those locks here.
  */
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  rpc: vi.fn(),
-  from: vi.fn(),
-  published: vi.fn(),
-  unpublished: vi.fn(),
-  audits: [] as any[],
-  existingKey: null as string | null,
-  priorRow: null as any,
-  queriedKey: null as string | null,
-  productReads: 0,
+  rpc: vi.fn(), from: vi.fn(), published: vi.fn(), unpublished: vi.fn(),
+  audits: [] as any[], current: null as any, publicationRevision: "c".repeat(32), generation: 0,
 }));
 
+vi.mock("@/lib/store/product-rail-management.server",()=>({
+  readPublicationState:vi.fn(async()=>({product:structuredClone(state.current),proof:{
+    revision:"a".repeat(32),configuration_revision:"b".repeat(32),publication_revision:state.publicationRevision,
+    effective:{hitpay:true,whatsapp:false,duitnow:false},blockers:[],rails:[],
+  }})),
+  readPublicationSnapshot:vi.fn(async()=>({product:structuredClone(state.current),publication_revision:state.publicationRevision})),
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state }));
 vi.mock("@/lib/staff-guard.server", () => ({
   STORE_WRITE_ROLES: ["admin", "store_manager"],
-  assertStaff: vi.fn(async () => ({ roles: ["admin"] })),
+  assertStaff: vi.fn(async () => ["admin"]),
   StaffAccessError: class StaffAccessError extends Error {},
 }));
 vi.mock("@/lib/store/publish-effects.server", () => ({
-  onProductPublished: state.published,
-  onProductUnpublished: state.unpublished,
+  onProductPublished: state.published, onProductUnpublished: state.unpublished,
 }));
 
 const PRODUCT = {
-  id: "11111111-1111-4111-8111-111111111111",
-  title: "Home Kit 2026",
-  slug: "home-kit-2026",
-  description: "The 2026 home shirt.",
-  product_kind: "physical",
-  billing_model: "one_time",
-  price_cents: 19900,
-  inventory_policy: "track",
-  status: "draft",
-  is_active: false,
-  catalog_visible: false,
+  id: "11111111-1111-4111-8111-111111111111", title: "Home Kit 2026", slug: "home-kit-2026",
+  description: "The verified 2026 home shirt with its actual catalog details.",
+  product_kind: "physical", billing_model: "one_time", price_cents: 19900, inventory_policy: "finite",
+  status: "draft", is_active: false, catalog_visible: false, archived_at: null, draft_of: null,
   product_images: [{ url: "https://cdn.example.test/kit.jpg", alt: "Home kit" }],
   product_variants: [{ size: "M", color: "Red", stock: 4, price_cents: 19900 }],
 };
+const context = { userId: "admin-1", supabase: state as never };
+const publicationAudits=()=>state.audits.filter(row=>row.action==="store.product_publish");
+const publicationCalls=()=>state.rpc.mock.calls.filter(([name])=>name==="publish_product_atomic");
+const nextRevision=()=> (++state.generation).toString(16).padStart(32,"0");
 
 function install() {
   state.from.mockImplementation((table: string) => {
-    const query: any = { then: (resolve: any) => Promise.resolve(result()).then(resolve) };
-    const result = () => {
-      if (table === "products") {
-        state.productReads += 1;
-        // 1st read = readiness (joined shape), later reads = the saved row.
-        return { data: state.productReads === 1 ? PRODUCT : { ...PRODUCT, status: "active", is_active: true, catalog_visible: true }, error: null };
-      }
-      if (table === "store_audit_log") {
-        // Key-aware: only the operation whose key is already stored is a replay.
-        const hit = state.existingKey && state.queriedKey === state.existingKey ? state.priorRow ?? { id: "audit-1" } : null;
-        return { data: hit, error: null };
-      }
-      return { data: null, error: null };
-    };
-    for (const name of ["select", "in", "limit", "order"]) query[name] = () => query;
-    query.eq = (column: string, value: any) => {
-      if (column === "idempotency_key") state.queriedKey = value;
-      return query;
-    };
-    query.maybeSingle = async () => result();
-    query.single = async () => result();
-    query.insert = (payload: any) => {
-      state.audits.push(payload);
-      state.existingKey = payload?.idempotency_key ?? state.existingKey;
+    const filters=new Map<string,unknown>();
+    const result=()=>({data:table==="products"?state.current:table==="store_audit_log"
+      ?state.audits.find(row=>row.idempotency_key===filters.get("idempotency_key"))??null:null,error:null});
+    const query:any={then:(resolve:any,reject:any)=>Promise.resolve(result()).then(resolve,reject)};
+    for(const name of ["select","in","limit","order"])query[name]=()=>query;
+    query.eq=(column:string,value:unknown)=>{filters.set(column,value);return query;};
+    query.maybeSingle=async()=>result();query.single=async()=>result();
+    query.insert=(payload:any)=>{
+      if(table==="store_audit_log")state.audits.push(payload);
+      else if(table==="products")state.current={...payload,id:PRODUCT.id};
       return query;
     };
     return query;
   });
-  state.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+  state.rpc.mockImplementation(async(name:string,args:Record<string,any>)=>{
+    if(name==="unpublish_product_atomic"){
+      state.current={...state.current,status:"draft",is_active:false,catalog_visible:false};
+      state.publicationRevision=nextRevision();
+      return {data:{ok:true},error:null};
+    }
+    if(name!=="publish_product_atomic")throw new Error("Unexpected RPC: "+name);
+    const changed=!(state.current.is_active&&state.current.catalog_visible&&state.current.status==="published");
+    if(changed){
+      state.current={...state.current,status:"published",is_active:true,catalog_visible:true};
+      state.publicationRevision=nextRevision();
+    }
+    const id="55555555-5555-4555-8555-"+String(publicationAudits().length+1).padStart(12,"0");
+    state.audits.push({id,actor:args._actor,action:"store.product_publish",entity:"products",entity_id:args._product_id,
+      idempotency_key:args._operation_key,omni_product_request:{request:{version:1,intent:"publish_product",
+        product_revision:args._product_revision,configuration_revision:args._configuration_revision,
+        publication_revision:args._publication_revision,effective:args._effective,confirmation:args._confirmation},
+        changed,after_revision:state.publicationRevision}});
+    return {data:{ok:true,audit_id:id,changed,committed_changed:changed,replayed:false,revision:state.publicationRevision},error:null};
+  });
 }
 
-beforeEach(() => {
+async function confirmation(){
+  const {previewProductPublication}=await import("@/lib/store/product-authority.server");
+  const preview=await previewProductPublication({productId:PRODUCT.id},context);
+  expect(preview.publishable).toBe(true);
+  expect(typeof preview.confirm_token).toBe("string");
+  return preview.confirm_token!;
+}
+
+beforeEach(()=>{
   vi.clearAllMocks();
-  state.audits = [];
-  state.existingKey = null;
-  state.priorRow = null;
-  state.queriedKey = null;
-  state.productReads = 0;
-  state.published.mockResolvedValue(undefined);
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","022-idempotent-test-only-signing-key");
+  state.audits=[];state.current=structuredClone(PRODUCT);state.publicationRevision="c".repeat(32);state.generation=0;
+  state.published.mockResolvedValue(undefined);state.unpublished.mockResolvedValue(undefined);
   install();
 });
+afterEach(()=>vi.unstubAllEnvs());
 
-it("writes exactly one audit row and runs the effects once for one publish", async () => {
-  const { publishProduct } = await import("@/lib/store/product-authority.server");
-  await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-abc" }, { userId: "admin-1", supabase: state as never });
-
-  const auditRows = state.audits.filter((row) => row.action === "store.product_publish");
-  expect(auditRows).toHaveLength(1);
-  expect(auditRows[0].idempotency_key).toEqual(expect.any(String));
+it("uses exactly one committed audit receipt and runs effects once for one approved publication",async()=>{
+  const {publishProduct}=await import("@/lib/store/product-authority.server");
+  const token=await confirmation();
+  const result=await publishProduct({productId:PRODUCT.id,confirmToken:token},context);
+  expect(publicationAudits()).toHaveLength(1);
+  expect(result).toMatchObject({audit_id:publicationAudits()[0].id,changed:true,replayed:false,read_back:"verified"});
+  expect(publicationAudits()[0].idempotency_key).toEqual(expect.any(String));
+  expect(publicationCalls()).toHaveLength(1);
   expect(state.published).toHaveBeenCalledTimes(1);
 });
 
-it("treats a replayed publish as a no-op: no second audit row, no second effect run", async () => {
-  const { publishProduct } = await import("@/lib/store/product-authority.server");
-  await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-abc" }, { userId: "admin-1", supabase: state as never });
-  const firstKey = state.audits.find((row) => row.action === "store.product_publish")?.idempotency_key;
-  expect(firstKey).toBeTruthy();
-
-  // The unique index already holds this key: the replay must not write again.
-  const stored = state.audits.find((row) => row.action === "store.product_publish");
-  state.priorRow = { id: "audit-1", actor: stored.actor, action: stored.action, entity_id: stored.entity_id };
-  state.existingKey = firstKey!;
-  state.published.mockClear();
-  const replay = await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-abc" }, { userId: "admin-1", supabase: state as never });
-
-  expect(replay).toMatchObject({ id: PRODUCT.id });
-  expect(state.audits.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
-  expect(state.published).not.toHaveBeenCalled();
+it("returns the original receipt on retry without a second SQL mutation, audit row or effect",async()=>{
+  const {publishProduct}=await import("@/lib/store/product-authority.server");
+  const token=await confirmation();
+  const first=await publishProduct({productId:PRODUCT.id,confirmToken:token},context);
+  const replay=await publishProduct({productId:PRODUCT.id,idempotencyKey:token},context);
+  expect(replay).toMatchObject({id:PRODUCT.id,audit_id:first.audit_id,replayed:true,changed:false,committed_changed:true});
+  expect(publicationAudits()).toHaveLength(1);
+  expect(publicationCalls()).toHaveLength(1);
+  expect(state.published).toHaveBeenCalledTimes(1);
 });
 
-it("without a caller key, publish → unpublish → publish publishes again (no early return on a prior audit row)", async () => {
-  const { publishProduct, unpublishProduct } = await import("@/lib/store/product-authority.server");
-  const ctx = { userId: "admin-1", supabase: state as never };
-  await publishProduct({ productId: PRODUCT.id }, ctx);
-  // The stored audit row is what the old code matched on: same actor, action and product.
-  state.priorRow = { id: "audit-1", actor: "admin-1", action: "store.product_publish", entity_id: PRODUCT.id };
-  state.existingKey = state.audits.find((row) => row.action === "store.product_publish")?.idempotency_key ?? state.existingKey;
-  await unpublishProduct({ productId: PRODUCT.id }, ctx);
-  state.productReads = 0; // readiness reads the draft shape again
-  await publishProduct({ productId: PRODUCT.id }, ctx);
-
-  // Negative control: the old code derived a key from the starting state, found the first
-  // publish's audit row, and returned early, so the RPC ran once instead of twice.
-  const publishRpcCalls = state.rpc.mock.calls.filter(([name]) => name === "publish_product_atomic");
-  expect(publishRpcCalls).toHaveLength(2);
+it("a fresh approval after publish → unpublish → publish creates a new committed operation",async()=>{
+  const {publishProduct,unpublishProduct}=await import("@/lib/store/product-authority.server");
+  const first=await confirmation();
+  await publishProduct({productId:PRODUCT.id,confirmToken:first},context);
+  await unpublishProduct({productId:PRODUCT.id},context);
+  const second=await confirmation();
+  expect(second).not.toBe(first);
+  await publishProduct({productId:PRODUCT.id,confirmToken:second},context);
+  expect(publicationCalls()).toHaveLength(2);
   expect(state.published).toHaveBeenCalledTimes(2);
-  expect(state.audits.filter((row) => row.action === "store.product_publish")).toHaveLength(2);
+  expect(publicationAudits()).toHaveLength(2);
+  expect(new Set(publicationAudits().map(row=>row.idempotency_key)).size).toBe(2);
 });
 
-it("keys the operation by product and request, so a different request is a new publish", async () => {
-  const { publishProduct } = await import("@/lib/store/product-authority.server");
-  await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-abc" }, { userId: "admin-1", supabase: state as never });
-  const firstKey = state.audits.find((row) => row.action === "store.product_publish")?.idempotency_key;
-
-  state.productReads = 1; // readiness again, and the key does not exist yet
-  state.existingKey = null;
-  state.priorRow = null;
-  await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-xyz" }, { userId: "admin-1", supabase: state as never });
-  const keys = state.audits.filter((row) => row.action === "store.product_publish").map((row) => row.idempotency_key);
-  expect(keys).toHaveLength(2);
-  expect(new Set(keys).size).toBe(2);
-  expect(keys[1]).not.toBe(firstKey);
+it("a different approval of already published state gets a no-op receipt without another effect",async()=>{
+  const {publishProduct}=await import("@/lib/store/product-authority.server");
+  await publishProduct({productId:PRODUCT.id,confirmToken:await confirmation()},context);
+  const result=await publishProduct({productId:PRODUCT.id,confirmToken:await confirmation()},context);
+  expect(result).toMatchObject({changed:false,committed_changed:false,replayed:false,read_back:"verified"});
+  expect(publicationCalls()).toHaveLength(2);
+  expect(publicationAudits()).toHaveLength(2);
+  expect(new Set(publicationAudits().map(row=>row.idempotency_key)).size).toBe(2);
+  expect(state.published).toHaveBeenCalledTimes(1);
 });
 
 it("withdraws the product auto-article via unpublish effects when archiving a product", async () => {

@@ -107,7 +107,8 @@ describe("T061 MCP admin_membership_action", () => {
     ]);
     state.adminMembershipKpis.mockReset().mockResolvedValue({
       active_total: 12,
-      mrr_cents: 34800,
+      mrr_cents: null,
+      mrr_basis: "unavailable_no_reconciled_recurring_payment_ledger",
     });
     state.adminListPendingIntents.mockReset().mockResolvedValue([
       {
@@ -160,7 +161,7 @@ describe("T061 MCP admin_membership_action", () => {
     const body = res.structuredContent as any;
     expect(body.ok).toBe(true);
     expect(body.action).toBe("view");
-    expect(body.kpis).toEqual({ active_total: 12, mrr_cents: 34800 });
+    expect(body.kpis).toEqual({ active_total: 12, mrr_cents: null, mrr_basis: "unavailable_no_reconciled_recurring_payment_ledger" });
     expect(body.memberships).toHaveLength(1);
     expect(body.pending_intents).toHaveLength(1);
     expect(state.adminListMemberships).toHaveBeenCalled();

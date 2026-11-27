@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   calculateStoreAnalyticsRevenue,
   getStoreAnalyticsRefundUnknownMessage,
+  getStoreAnalyticsMoneyScopeError,
+  isLiveOrder,
   readStoreAnalyticsPages,
   readStoreAnalyticsRefundRows,
   type StoreAnalyticsBatchPageReader,
@@ -38,6 +40,7 @@ function paidOrder(overrides: Partial<StoreAnalyticsOrder> = {}): StoreAnalytics
     total_cents: 10_000,
     created_at: "2026-11-01T12:00:00.000Z",
     payment_mode: "live",
+    currency: "MYR",
     ...overrides,
   };
 }
@@ -47,6 +50,7 @@ function capture(overrides: Partial<StoreAnalyticsPayment> = {}): StoreAnalytics
     id: "payment-1",
     order_id: "order-1",
     status: "succeeded",
+    currency: "MYR",
     amount_cents: 10_000,
     created_at: "2026-11-01T12:01:00.000Z",
     ...overrides,
@@ -332,5 +336,39 @@ describe("store analytics captured payment reconciliation", () => {
     const unknownMessage = getStoreAnalyticsRefundUnknownMessage(result);
     expect(unknownMessage).not.toBeNull();
     expect(unknownMessage ?? "").toMatch(/captured amount.*order total/i);
+  });
+});
+
+describe("R53 financial scope and receipt identity", () => {
+  it("never treats missing, unknown or noncanonical modes as live", () => {
+    for (const payment_mode of [null, undefined, "LIVE", "live ", "sandbox", "free", "unknown"]) {
+      const row = paidOrder({ payment_mode });
+      expect(isLiveOrder(row)).toBe(false);
+      expect(calculateStoreAnalyticsRevenue([row], [], [], []).currentGmv).toBe(0);
+    }
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder({payment_mode:null})],[],[capture()])).toMatch(/mode is unverified/);
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder({payment_mode:"sandbox"})],[],[capture()])).toBeNull();
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder({status:"pending",payment_mode:null})],[],[])).toBeNull();
+  });
+  it("refuses unknown currency, foreign currency and mismatched capture currency in scalar RM reports", () => {
+    for (const currency of [null, undefined, "USD", "myr"]) {
+      expect(getStoreAnalyticsMoneyScopeError([paidOrder({currency})],[],[capture()])).toMatch(/explicit MYR/);
+    }
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder()],[],[capture({currency:"USD"})])).toMatch(/does not match/);
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder()],[],[capture()])).toBeNull();
+  });
+  it("rejects duplicate or absent refund receipt identity, but distinct partial receipts sharing a provider reference count once each", () => {
+    const a = {id:"r1",idempotency_key:"key1",order_id:"order-1",amount_cents:100,status:"refunded",provider_ref:"capture-ref"};
+    const b = {...a,id:"r2",idempotency_key:"key2"};
+    expect(getStoreAnalyticsMoneyScopeError([paidOrder()],[a,b],[capture()])).toBeNull();
+    const result = calculateStoreAnalyticsRevenue([paidOrder()],[],[a,b],[capture()]);
+    expect(result.currentRefundCents).toBe(200);
+    expect(getStoreAnalyticsRefundUnknownMessage(result)).toBeNull();
+    for (const duplicate of [a,{...b,idempotency_key:a.idempotency_key},{...b,idempotency_key:null}]) {
+      expect(getStoreAnalyticsMoneyScopeError([paidOrder()],[a,duplicate],[capture()])).toMatch(/receipt identity/);
+    }
+    const duplicateResult = calculateStoreAnalyticsRevenue([paidOrder()],[],[a,{...b,idempotency_key:a.idempotency_key}],[capture()]);
+    expect(duplicateResult.currentRefundCents).toBe(100);
+    expect(getStoreAnalyticsRefundUnknownMessage(duplicateResult)).not.toBeNull();
   });
 });

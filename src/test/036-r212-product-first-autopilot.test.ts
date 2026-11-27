@@ -87,7 +87,7 @@ describe("Spec036 R212 product-first SEO autopilot without editor adoption", () 
     // The publisher uses the policy gate; source-bound hero verification lives
     // in that shared gate rather than being duplicated in the worker.
     expect(productPolicy).toContain("verifiedProductHero(product)");
-    expect(engine).toContain("refreshProductDraft(db, created, policy.dryRun)");
+    expect(engine).toContain("refreshProductDraft(db, created, policy.dryRun,canonicalEvents,skillReviewEnabled)");
     expect(engine).toContain("await submitArticleSitemap(env)");
     expect(engine).not.toContain(".upsert(");
   });

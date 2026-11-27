@@ -24,11 +24,21 @@ function mockStoreClient(overrides: Record<string, unknown> = {}) {
       };
     }
     if (table === "xp_boosts") {
-      return { select: vi.fn(() => ({ gt: vi.fn().mockResolvedValue(response) })) };
+      return {
+        select: vi.fn(() => ({
+          gt: vi.fn().mockResolvedValue(response),
+          eq: vi.fn(() => ({ gt: vi.fn(() => ({ limit: vi.fn().mockResolvedValue(response) })) })),
+        })),
+      };
     }
     return { select: vi.fn(() => ({ limit: vi.fn().mockResolvedValue(response) })) };
   });
-  return { from: mockFrom } as any;
+  const rpc = vi.fn((name: string) => {
+    if (name === "get_my_reward_points_balance") return Promise.resolve(overrides[name] ?? { data: 0, error: null });
+    if (name === "commerce_my_free_reward_receipt_v1") return { abortSignal: vi.fn().mockResolvedValue({ data: null, error: { message: "fixture receipt unavailable" } }) };
+    throw new Error("Unexpected RPC: " + name);
+  });
+  return { from: mockFrom, rpc } as any;
 }
 
 describe("MCP customer store read contracts", () => {
@@ -44,12 +54,22 @@ describe("MCP customer store read contracts", () => {
     expect(response.structuredContent?.orders).toBeUndefined();
   });
 
+  it("keeps a verified balance when the independent reward receipt is unavailable", async () => {
+    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue(
+      mockStoreClient({ get_my_reward_points_balance: { data: 23, error: null } }),
+    );
+    const response: any = await getMyStoreRewardsTool.handler({ claim_order_id: undefined }, ctx);
+    expect(response.isError).not.toBe(true);
+    expect(response.structuredContent?.reward_points_balance).toBe(23);
+    expect(response.structuredContent?.free_product_reward).toEqual({ state: "unavailable", cart_eligibility: "not_evaluated" });
+  });
+
   it("does not turn a reward-ledger failure into a zero balance", async () => {
     vi.spyOn(adminModule, "supabaseForUser").mockReturnValue(
-      mockStoreClient({ reward_points_ledger: result([], { message: "ledger unavailable" }) }),
+      mockStoreClient({ get_my_reward_points_balance: { data: null, error: { message: "ledger unavailable" } } }),
     );
 
-    const response: any = await getMyStoreRewardsTool.handler({}, ctx);
+    const response: any = await getMyStoreRewardsTool.handler({ claim_order_id: undefined }, ctx);
 
     expect(response.isError).toBe(true);
     expect(response.structuredContent?.error?.code).toBe("store_read_failed");

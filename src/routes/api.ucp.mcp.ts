@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readShopperBody, ShopperBodyError } from "@/lib/ucp/request-boundary";
 
 /**
  * Buyer-only stateless MCP transport; cannot call a merchant /mcp handler.
@@ -7,15 +8,15 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/ucp/mcp")({
   server:{handlers:{
     POST:async({request})=>{
-      if(Number(request.headers.get("content-length")??0)>32768) {
-        return Response.json({jsonrpc:"2.0",id:null,error:{code:-32600,message:"Request too large"}},{status:413});
-      }
       let body:unknown;
-      try{
-        const raw=await request.text();
-        if(raw.length>32768)return Response.json({jsonrpc:"2.0",id:null,error:{code:-32600,message:"Request too large"}},{status:413});
-        body=JSON.parse(raw);
-      }catch{return Response.json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Invalid JSON"}},{status:400})}
+      try{body=await readShopperBody(request)}
+      catch(error){
+        const status=error instanceof ShopperBodyError?error.status:400;
+        return Response.json({jsonrpc:"2.0",id:null,error:{
+          code:status===400?-32700:-32600,
+          message:status===413?"Request too large":status===408?"Request body timed out":"Invalid JSON",
+        }},{status,headers:{"Cache-Control":"no-store"}});
+      }
       // Local per-isolate throttle; edge/WAF must enforce a distributed limit.
       const {checkRateLimit}=await import("@/lib/rate-limit.server");
       const claimedIp=request.headers.get("cf-connecting-ip")??"unknown";
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/ucp/mcp")({
           // Fail closed to guest scope, not to an asserted user identity.
         }
       }
-      const output=await handleShopperRpc(body,verifiedUserId);
+      const output=await handleShopperRpc(body,verifiedUserId,request.url);
       if(output===null)return new Response(null,{status:202,headers:{"Cache-Control":"no-store"}});
       return Response.json(output,{headers:{
         "Cache-Control":"no-store","X-Content-Type-Options":"nosniff",

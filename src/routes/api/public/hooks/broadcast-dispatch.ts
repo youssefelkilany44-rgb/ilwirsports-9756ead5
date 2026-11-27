@@ -27,6 +27,8 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
           .from("notification_campaigns")
           .select("id")
           .eq("status", "queued")
+          .neq("campaign_type","marketing_email")
+          .neq("category","promos")
           .lte("scheduled_for", nowIso)
           .order("scheduled_for", { ascending: true })
           .limit(20);
@@ -39,7 +41,26 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
           const r = await dispatchCampaign(row.id);
           results.push({ id: row.id, ...r });
         }
-        return Response.json({ processed: results.length, results });
+        // Marketing is a separate typed channel of the same scheduler. Never
+        // convert an approved email into an admin announcement.
+        const emailResults: Array<{id:string;state:string}>=[];
+        if(process.env.ILWIR_OMNI_EMAIL_CAMPAIGNS_ENABLED==="1"){
+          const {promotionRpc,emailDueSchema}=await import("@/lib/email/forward-promotion-db.server");
+          const {data:emailDue,error:emailErr}=await promotionRpc("omni_marketing_email_due_campaigns",{p_limit:3});
+          const parsedDue=emailDueSchema.safeParse(emailDue);
+          if(emailErr||!parsedDue.success)return Response.json({processed:results.length,results,email_state:"query_failed"},{status:503});
+          const {dispatchMarketingCampaign}=await import("@/lib/email/marketing-campaign-worker.server");
+          for(const id of parsedDue.data){
+            try{const r=await dispatchMarketingCampaign(id);emailResults.push({id,state:r.state});}
+            catch{emailResults.push({id,state:"receipt_unavailable"});}
+          }
+        }
+        // Existing five-minute cron is the bounded recovery path for lost
+        // event notifications, expired leases and pre-start retries.
+        const wishlistResult=process.env.ILWIR_OMNI_WISHLIST_ALERTS_ENABLED==="1"
+          ? await (await import("@/lib/wishlist-alerts.server")).drainWishlistAlerts(1)
+          : {state:"disabled"};
+        return Response.json({ processed: results.length, results, emailResults, wishlistResult });
       },
     },
   },

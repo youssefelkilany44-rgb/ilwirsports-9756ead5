@@ -19,11 +19,12 @@ import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from 
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
 import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
-import { sanitizeLikeValue } from "@/lib/postgrest-like";
+import { readOrderList } from "@/lib/mcp/order-list-read.server";
+import type { OrderListInput } from "@/lib/mcp/order-read-contracts.server";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
 import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { entitlementOnlyFulfilmentRefusal, isPhysicalFulfilmentAction } from "@/lib/store/order-entitlement-fulfilment.server";
-import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
+import { validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
 export type StoreOpResult = { ok: true; data: unknown } | StoreOpError;
@@ -75,72 +76,14 @@ function shipTo(o: Record<string, any>) {
 // ============================================================================
 // D. List orders
 // ============================================================================
-export async function storeListOrders(
-  ctx: ToolContext,
-  input: { status?: string; payment_status?: string; since?: string; q?: string; limit?: number },
-): Promise<StoreOpResult> {
-  const g = await guardStore(ctx);
-  if (!g.ok) return g;
-  const { sb } = g;
-  const limit = Math.min(50, Math.max(1, input.limit ?? 20));
-  const q = input.q?.trim() ?? "";
-  const idPrefix = /^[0-9a-f-]{4,36}$/i.test(q) && !q.includes("@") ? q.toLowerCase() : null;
-
-  let query = sb
-    .from("orders")
-    .select(
-      "id, created_at, status, total_cents, currency, guest_email, shipping_name, shipping_phone, shipping_city, shipping_postcode, shipping_country, carrier, tracking_number, tracking_url, payment_mode, user_id, order_items(quantity)",
-    )
-    .order("created_at", { ascending: false });
-  if (input.status) query = query.eq("status", input.status);
-  if (input.since) query = query.gte("created_at", input.since);
-  if (q && !idPrefix) query = query.ilike("guest_email", `%${sanitizeLikeValue(q)}%`);
-  // uuid columns can't be LIKE-filtered through PostgREST: a prefix search
-  // scans the most recent 500 orders and says so.
-  const scanLimit = idPrefix || input.payment_status ? 500 : limit;
-  const { data, error } = await query.limit(scanLimit);
-  if (error) return fail("read_failed", "Could not read orders.");
-  let rows = (data ?? []) as Array<Record<string, any>>;
-  if (idPrefix) rows = rows.filter((r) => String(r.id).toLowerCase().startsWith(idPrefix));
-
-  const ids = rows.map((r) => r.id);
-  const payByOrder: Record<string, { provider: string; status: string }> = {};
-  if (ids.length) {
-    const { data: pays } = await sb
-      .from("payments")
-      .select("order_id, provider, status, created_at")
-      .in("order_id", ids)
-      .order("created_at", { ascending: false });
-    for (const p of (pays ?? []) as Array<Record<string, any>>) {
-      if (!payByOrder[p.order_id]) payByOrder[p.order_id] = { provider: p.provider, status: p.status };
-    }
+export async function storeListOrders(ctx: ToolContext, input: OrderListInput): Promise<StoreOpResult> {
+  try {
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return fail(guard.code, guard.error);
+    return await readOrderList(guard, input);
+  } catch {
+    return fail("read_failed", "Could not verify the order list.");
   }
-  if (input.payment_status) rows = rows.filter((r) => payByOrder[r.id]?.status === input.payment_status);
-  rows = rows.slice(0, limit);
-
-  return ok({
-    count: rows.length,
-    scope: idPrefix || input.payment_status ? "searched the 500 most recent matching orders" : null,
-    search_note: q && !idPrefix ? "Email search covers guest-checkout emails only." : null,
-    orders: rows.map((r) => ({
-      id: r.id,
-      created_at: r.created_at,
-      status: r.status,
-      total_cents: r.total_cents,
-      currency: r.currency,
-      item_count: ((r.order_items ?? []) as Array<{ quantity: number }>).reduce((s, i) => s + (i.quantity ?? 0), 0),
-      customer: {
-        name: r.shipping_name ?? null,
-        email: maskEmail(r.guest_email),
-        phone: maskPhone(r.shipping_phone),
-        member: !!r.user_id,
-      },
-      ship_to: shipTo(r),
-      fulfilment: { carrier: r.carrier ?? null, tracking_number: r.tracking_number ?? null, tracking_url: r.tracking_url ?? null },
-      payment: payByOrder[r.id] ?? null,
-      payment_mode: r.payment_mode ?? null,
-    })),
-  });
 }
 
 // ============================================================================
@@ -565,7 +508,7 @@ export async function storeSalesReport(
   }
   // The snapshot includes payment captures and refund evidence in the SAME
   // SQL statement as orders/items/entitlements. Never call the legacy
-  // isLiveOrder(null)=true compatibility predicate for financial settlement.
+  // historical null-mode compatibility predicate for financial settlement.
   const reconciliation = reconcileStoreMerchandiseSnapshot(snapshot.rows);
   if (!reconciliation.ok) return fail(reconciliation.code, reconciliation.message);
   const {
@@ -694,14 +637,14 @@ function bulkPreimage(product: Record<string, any> | undefined, id: string): unk
 
 /** True when the row already holds every value this plan would write. */
 function bulkRowSatisfied(
-  plan: { columns: Record<string, unknown>; visibility: "publish" | "unpublish" | null },
+  plan: { columns: Record<string, unknown>; visibility: "unpublish" | null },
   product: Record<string, any> | undefined,
 ): boolean {
   if (!product) return false;
   for (const [key, value] of Object.entries(plan.columns)) {
     if (canonicalJson(product[key] ?? null) !== canonicalJson(value ?? null)) return false;
   }
-  if (plan.visibility === "publish") return product.is_active === true && product.status === "published";
+
   if (plan.visibility === "unpublish") return product.is_active !== true && product.status !== "published";
   return true;
 }
@@ -716,6 +659,7 @@ export async function storeBulkUpdateProducts(
   const ids = [...new Set(input.product_ids)];
   if (!ids.length || ids.length > 50) return fail("invalid_input", "Pass 1–50 product ids.");
   const set = input.set ?? {};
+  if (set.active === true) return fail("publication_confirmation_required", "Use independently signed publication previews; bulk plan hashes cannot activate products.");
   if (!Object.keys(set).length) return fail("invalid_input", "Nothing to change.");
 
   const { data, error } = await sb
@@ -727,7 +671,7 @@ export async function storeBulkUpdateProducts(
   if (error) return fail("read_failed", "Could not read the products.");
   const byId = new Map(((data ?? []) as Array<Record<string, any>>).map((p) => [p.id, p]));
 
-  type Plan = { product_id: string; title: string | null; columns: Record<string, unknown>; visibility: "publish" | "unpublish" | null; refused: string[] };
+  type Plan = { product_id: string; title: string | null; columns: Record<string, unknown>; visibility: "unpublish" | null; refused: string[] };
   const plans: Plan[] = ids.map((id) => {
     const p = byId.get(id);
     if (!p) return { product_id: id, title: null, columns: {}, visibility: null, refused: ["not_found"] };
@@ -747,15 +691,12 @@ export async function storeBulkUpdateProducts(
     const merged = { ...p, ...columns };
     const willBeActive = set.active ?? p.is_active === true;
     let visibility: Plan["visibility"] = null;
-    if (set.active === true && p.is_active !== true) visibility = "publish";
+
     if (set.active === false && (p.is_active === true || p.status === "published")) visibility = "unpublish";
     if (willBeActive) {
       const truth = validateProductCatalogTruth(merged);
       if (!truth.ok) refused.push(...truth.errors);
-      if (visibility === "publish") {
-        const ready = evaluatePublishReadiness(merged);
-        if (!ready.ok) refused.push(...ready.reasons);
-      }
+
     }
     return { product_id: id, title: p.title ?? null, columns, visibility, refused };
   });
@@ -824,7 +765,7 @@ export async function storeBulkUpdateProducts(
     }
     try {
       if (Object.keys(pl.columns).length) await authority.updateProductDraft({ id: pl.product_id, ...pl.columns }, actx);
-      if (pl.visibility === "publish") await authority.publishProduct({ productId: pl.product_id }, actx);
+
       if (pl.visibility === "unpublish") await authority.unpublishProduct({ productId: pl.product_id }, actx);
       results.push({ product_id: pl.product_id, applied: true });
     } catch (e) {

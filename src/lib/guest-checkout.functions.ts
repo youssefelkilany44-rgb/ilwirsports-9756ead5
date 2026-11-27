@@ -18,7 +18,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
+import {GuestCheckoutLineSchema,parseGuestCheckoutCreation,parseGuestCheckoutReplay,parseGuestCheckoutPayment,type GuestCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
+export type {GuestCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -45,26 +46,9 @@ function resolveAppOrigin(): string {
   return CANONICAL_APP_ORIGIN;
 }
 
-const LineSchema = CommerceLineRequestSchema.extend({ quantity: z.number().int().min(1).max(20) });
-
-const GuestOrderSchema = z.object({
-  expected_quote_hash: z.string().regex(/^[a-f0-9]{64}$/),
-  email: z.string().trim().toLowerCase().email().max(200),
-  shipping_name: z.string().trim().min(2).max(120),
-  shipping_phone: z.string().trim().min(6).max(30),
-  shipping_address: z.string().trim().max(500),
-  shipping_city: z.string().trim().max(120),
-  shipping_postcode: z.string().trim().max(20),
-  shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
-  notes: z.string().max(500).optional().nullable(),
-  reward_code: z.string().trim().min(2).max(40).optional().nullable(),
-  selected_gift_variant_id: z.string().uuid().nullable().optional(),
-  items: z.array(LineSchema).min(1).max(20),
-});
-
 const GuestRewardSchema = z.object({
   code: z.string().trim().min(2).max(40),
-  items: z.array(LineSchema).min(1).max(20),
+  items: z.array(GuestCheckoutLineSchema).min(1).max(20),
   currency: z.string().trim().max(10).optional().default("MYR"),
 });
 
@@ -129,34 +113,68 @@ export const validateGuestRewardCode = createServerFn({ method: "POST" })
   });
 
 export const createGuestOrder = createServerFn({ method: "POST" })
-  .inputValidator((d: z.infer<typeof GuestOrderSchema>) => GuestOrderSchema.parse(d))
+  .inputValidator((d: GuestCheckoutCreationRequest) => parseGuestCheckoutCreation(d))
   .handler(async ({ data }) => {
     const { checkRateLimit } = await import("@/lib/rate-limit.server");
     const rl = checkRateLimit(`guest-create:${data.email}`, { limit: 5, windowMs: 300_000 });
     if (!rl.ok) throw new Error("Too many orders from this address. Please wait and try again.");
 
     const { createQuotedOrder } = await import("@/lib/commerce-order.server");
-    const order = await createQuotedOrder(data, null, data.email);
+    const {bindCheckoutCreation}=await import("@/lib/store/checkout-creation-binding.server");
+    const order=await createQuotedOrder(data,null,data.email,bindCheckoutCreation(data,null,data),data,null);
     return {
-      id: order.id, guest_token: order.guest_token!,
+      id: order.id, guest_token: order.guest_token!, creation_request_id:order.creation_request_id,
       total_cents: order.commerce_quote.grand_total_cents,
       currency: order.commerce_quote.currency,
     };
   });
 
+const GuestCreationRecoverySchema=z.object({creation_request_id:z.string().uuid(),creation_secret:z.string().regex(/^[a-f0-9]{64}$/),expected_quote_hash:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
+export const recoverGuestCheckoutCreation=createServerFn({method:"POST"})
+ .inputValidator((d:z.infer<typeof GuestCreationRecoverySchema>)=>GuestCreationRecoverySchema.parse(d))
+ .handler(async({data})=>{
+   const {checkRateLimit}=await import("@/lib/rate-limit.server");
+   const {bindCheckoutRecovery}=await import("@/lib/store/checkout-creation-binding.server");
+   const {readCheckoutCreation}=await import("@/lib/commerce-order.server");
+   // Stable isolate-wide fence before allocating a per-proof limiter entry.
+   // The per-proof key is a server-side digest, never the raw capability.
+   if(!checkRateLimit("guest-creation-recovery:all",{limit:120,windowMs:60000}).ok)
+     return {state:"unavailable" as const,request_id:data.creation_request_id};
+   try{
+     const binding=bindCheckoutRecovery(data,null,data.expected_quote_hash);
+     if(!checkRateLimit("guest-creation-recovery:proof:"+binding.p_secret_hash,{limit:10,windowMs:60000}).ok)
+       return {state:"unavailable" as const,request_id:data.creation_request_id};
+     return await readCheckoutCreation(binding);
+   }
+   catch{return {state:"unavailable" as const,request_id:data.creation_request_id};}
+ });
+
+export const replayGuestCheckoutCreation=createServerFn({method:"POST"})
+ .inputValidator((d:{order_id:string;checkout_request:GuestCheckoutCreationRequest})=>
+   parseGuestCheckoutReplay(d))
+ .handler(async({data})=>{
+   const {checkRateLimit}=await import("@/lib/rate-limit.server");
+   const {bindCheckoutCreation}=await import("@/lib/store/checkout-creation-binding.server");
+   if(!checkRateLimit("guest-exact-replay:all",{limit:120,windowMs:60000}).ok)throw Error("Checkout recovery unavailable");
+   const binding=bindCheckoutCreation(data.checkout_request,null,data.checkout_request);
+   if(!checkRateLimit("guest-exact-replay:"+binding.p_secret_hash,{limit:10,windowMs:60000}).ok)throw Error("Checkout recovery unavailable");
+   const {replayExistingCheckout}=await import("@/lib/commerce-order.server");
+   const order=await replayExistingCheckout({actor:null,orderId:data.order_id,request:data.checkout_request});
+   return {id:order.id,creation_request_id:order.creation_request_id,guest_token:order.guest_token!,
+     total_cents:order.total_cents,currency:order.currency,status:order.status,commerce_quote:order.commerce_quote,payment_mode:order.payment_mode};
+ });
+
 export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
-  .inputValidator((d: { order_id: string; guest_token: string }) =>
-    z.object({ order_id: z.string().uuid(), guest_token: z.string().uuid() }).parse(d),
+  .inputValidator((d: {order_id:string;guest_token:string;checkout_request:GuestCheckoutCreationRequest}) =>
+    parseGuestCheckoutPayment(d),
   )
   .handler(async ({ data }) => {
     const { checkRateLimit } = await import("@/lib/rate-limit.server");
     const rl = checkRateLimit(`guest-pay:${data.order_id}`, { limit: 5, windowMs: 120_000 });
     if (!rl.ok) throw new Error("Too many payment attempts. Please wait and try again.");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: order, error } = await supabaseAdmin.from("orders").select("*")
-      .eq("id", data.order_id).eq("guest_token", data.guest_token).is("user_id", null).maybeSingle();
-    if (error || !order) throw new Error("Order not found");
+    const {authorizeCheckoutPaymentReplay}=await import("@/lib/commerce-order.server");
+    const order=await authorizeCheckoutPaymentReplay({actor:null,orderId:data.order_id,guestToken:data.guest_token,request:data.checkout_request});
     const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
     await assertOrderRailAllowed(String(order.id), "hitpay");
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");

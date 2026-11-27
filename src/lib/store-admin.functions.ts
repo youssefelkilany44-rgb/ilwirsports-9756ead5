@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 import {
   calculateStoreAnalyticsRevenue,
+  getStoreAnalyticsMoneyScopeError,
   getStoreAnalyticsRefundUnknownMessage,
   readStoreAnalyticsOrderItemRows,
   readStoreAnalyticsPaymentRows,
@@ -18,7 +19,6 @@ import { readStoreAnalyticsRegisteredEmails } from "@/lib/store-analytics-regist
 import { readStoreAnalyticsMoneyEvents } from "@/lib/store-analytics-money-events";
 import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 import { splitCatalogDrafts } from "@/lib/store/catalog-draft-classification";
-import { saveProductPaymentRails } from "@/lib/store/product-payment-rails.server";
 import { executeStaffCatalogRollback } from "@/lib/store/catalog-rollback.server";
 
 async function auditSafe(args: {
@@ -93,9 +93,9 @@ export const getStoreToday = createServerFn({ method: "GET" })
     const { summariseStoreToday } = await import("@/lib/store-today");
 
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    let { data, error } = await supabaseAdmin
+    let { data, error, count } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode")
+      .select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode", { count: "exact" })
       .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
       .order("created_at", { ascending: false })
       .limit(2000);
@@ -106,24 +106,24 @@ export const getStoreToday = createServerFn({ method: "GET" })
       if (isMissingPaidAt) {
         const retry = await supabaseAdmin
           .from("orders")
-          .select("id, status, total_cents, currency, created_at, updated_at, payment_mode")
+          .select("id, status, total_cents, currency, created_at, updated_at, payment_mode", { count: "exact" })
           .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
           .order("created_at", { ascending: false })
           .limit(2000);
         data = retry.data as any;
         error = retry.error as any;
+        count = retry.count;
       }
     }
     // No silent zero. A briefing that cannot read the orders table must say so,
     // not report a quiet morning.
     if (error) throw new Error(`STORE_TODAY_UNAVAILABLE:${error.message}`);
 
-    const rows = (data ?? []) as any[];
-    return summariseStoreToday(
-      rows,
-      new Date(),
-      (rows.find((row) => row.currency)?.currency ?? "MYR").toUpperCase(),
-    );
+    if (!Array.isArray(data) || !Number.isSafeInteger(count) || count !== data.length) {
+      throw new Error("STORE_TODAY_UNAVAILABLE:incomplete orders read");
+    }
+    // The overview is explicitly an MYR order-value report, not a currency conversion.
+    return summariseStoreToday(data, new Date(), "MYR");
   });
 
 /**
@@ -945,7 +945,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         (from, to) => {
           let query = supabaseAdmin
             .from("orders")
-            .select("id, status, total_cents, created_at, payment_mode, guest_email, user_id", {
+            .select("id, status, total_cents, currency, created_at, payment_mode, guest_email, user_id", {
               count: "exact",
             })
             .or("payment_mode.is.null,payment_mode.neq.sandbox");
@@ -973,10 +973,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     throwIfStoreReadFailed(liveVersionsRes, "Store versions read failed");
 
     const allLiveOrders = (allLiveOrdersRes.data ?? []) as StoreAnalyticsOrder[];
-    const currentOrders = allLiveOrders.filter(
+    let currentOrders = allLiveOrders.filter(
       (order) => new Date(order.created_at).getTime() >= currentSince.getTime(),
     );
-    const prevOrders =
+    let prevOrders =
       prevSince && prevUntil
         ? allLiveOrders.filter(
             (order) =>
@@ -996,14 +996,14 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const readRefundPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await supabaseAdmin
         .from("refund_requests")
-        .select("id, order_id, status, amount_cents, provider_ref", { count: "exact" })
+        .select("id, order_id, status, amount_cents, provider_ref, idempotency_key", { count: "exact" })
         .in("order_id", batch)
         .order("id", { ascending: true })
         .range(from, to);
     const readPaymentPage: StoreAnalyticsBatchPageReader = async (batch, from, to) =>
       await supabaseAdmin
         .from("payments")
-        .select("id, order_id, status, amount_cents, created_at", { count: "exact" })
+        .select("id, order_id, status, amount_cents, currency, created_at", { count: "exact" })
         .in("order_id", batch)
         .in("status", ["succeeded", "refunded"])
         .order("created_at", { ascending: false })
@@ -1016,6 +1016,14 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     throwIfStoreReadFailed(refundLedgerRes, "Store refund ledger read failed");
     throwIfStoreReadFailed(capturedPaymentsRes, "Store captured-payments read failed");
 
+    const moneyScopeError = getStoreAnalyticsMoneyScopeError(
+      [...currentOrders, ...prevOrders], refundLedgerRes.data ?? [], capturedPaymentsRes.data ?? [],
+    );
+    if (moneyScopeError) throw new Error(moneyScopeError);
+    const knownMode = (order: StoreAnalyticsOrder) => order.payment_mode === "live" || order.payment_mode === "free";
+    const excludedUnknownModeOrders = currentOrders.filter(order => !knownMode(order)).length;
+    currentOrders = currentOrders.filter(knownMode);
+    prevOrders = prevOrders.filter(knownMode);
     const revenue = calculateStoreAnalyticsRevenue(
       currentOrders,
       prevOrders,
@@ -1047,6 +1055,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       : 0;
 
     const live = {
+      currency: "MYR",
+      excluded_unknown_mode_orders: excludedUnknownModeOrders,
       orders: currentOrders.length,
       paid: currentRevenueOrders.length,
       revenue_cents: currentGmv,
@@ -2093,142 +2103,18 @@ export const transitionOrder = createServerFn({ method: "POST" })
     };
   });
 
-// ============ T107 PER-PRODUCT PAYMENT RAILS ============
-
-export const updateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_id: z.string().uuid(),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    let prodRes = await supabaseAdmin
-      .from("products")
-      .select("id, title, product_kind, price_cents, is_active, payment_rails")
-      .eq("id", data.product_id)
-      .maybeSingle();
-
-    if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-      throw new Error(
-        "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-      );
-    }
-    const prod = prodRes.data;
-    if (prodRes.error || !prod) {
-      throw new Error(`[product_not_found] Product ${data.product_id} was not found — refresh catalog`);
-    }
-
-    const rails = { ...data.payment_rails };
-    if (prod.product_kind === "power_up") {
-      if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-        throw new Error(
-          "[rail_not_allowed_for_domain] Boost XP (power_up) products allow HitPay only — keep HitPay enabled and manual rails off",
-        );
-      }
-    }
-
-    const priceCents = prod.price_cents ?? 0;
-    if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-      throw new Error(
-        "[product_needs_a_rail] Active paid products need at least one payment rail — enable HitPay, WhatsApp, or DuitNow",
-      );
-    }
-
-    await saveProductPaymentRails(supabaseAdmin, userId, data.product_id, rails);
-
-    return { ok: true, product_id: data.product_id, payment_rails: rails };
-  });
-
-export const bulkUpdateProductPaymentRails = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z
-      .object({
-        product_ids: z.array(z.string().uuid()).min(1).max(200),
-        payment_rails: z
-          .object({
-            hitpay: z.boolean(),
-            whatsapp: z.boolean(),
-            duitnow: z.boolean(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    await assertPerm(supabase, userId, "edit");
-
-    const results: { product_id: string; ok: boolean; error?: string }[] = [];
-
-    for (const pid of data.product_ids) {
-      try {
-        const prodRes = await supabaseAdmin
-          .from("products")
-          .select("id, product_kind, price_cents, is_active, payment_rails")
-          .eq("id", pid)
-          .maybeSingle();
-
-        if (prodRes.error && isMissingColumnError(prodRes.error, "payment_rails")) {
-          throw new Error(
-            "[feature_pending_migration] Per-product payment rails require migration M4 — apply 20261101093000 first",
-          );
-        }
-        const prod = prodRes.data;
-        if (!prod) {
-          results.push({ product_id: pid, ok: false, error: "[product_not_found]" });
-          continue;
-        }
-
-        let rails = { ...data.payment_rails };
-        if (prod.product_kind === "power_up") {
-          if (!rails.hitpay || rails.whatsapp || rails.duitnow) {
-            results.push({
-              product_id: pid,
-              ok: false,
-              error: "[rail_not_allowed_for_domain] Boost XP allows HitPay only",
-            });
-            continue;
-          }
-          rails = { hitpay: true, whatsapp: false, duitnow: false };
-        }
-
-        const priceCents = prod.price_cents ?? 0;
-        if (priceCents > 0 && prod.is_active && !rails.hitpay && !rails.whatsapp && !rails.duitnow) {
-          results.push({ product_id: pid, ok: false, error: "[product_needs_a_rail]" });
-          continue;
-        }
-
-        await saveProductPaymentRails(supabaseAdmin, userId, pid, rails);
-
-        results.push({ product_id: pid, ok: true });
-      } catch (err: any) {
-        if (String(err?.message ?? "").includes("[feature_pending_migration]")) {
-          throw err;
-        }
-        results.push({ product_id: pid, ok: false, error: err.message });
-      }
-    }
-
-    return {
-      ok: true,
-      updated_count: results.filter((r) => r.ok).length,
-      total_requested: data.product_ids.length,
-      results,
-    };
-  });
+// Legacy clients must not write unfenced product preferences.
+export const updateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_id:z.string().uuid(),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound Product Payment Methods.");
+ });
+export const bulkUpdateProductPaymentRails = createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:unknown)=>z.object({product_ids:z.array(z.string().uuid()).min(1).max(200),payment_rails:z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()}).strict()}).strict().parse(d))
+ .handler(async({context})=>{
+   await assertPerm(context.supabase,context.userId,"edit");
+   throw new Error("[preview_required] Use revision-bound bulk payment preview.");
+ });

@@ -25,6 +25,7 @@ export const STORE_NAV_GROUPS: MerchantNavGroup[] = [
   { group: "Catalog", to: "/admin/store/products", items: [
     { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
     { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
+    { to: "/admin/store/media", label: "Media library", icon: FileText },
     { to: "/admin/store/bundles", label: "Bundles", icon: Package },
     { to: "/admin/store/boosts", label: "Power-Ups", icon: Zap },
     { to: "/admin/store/import", label: "Imports", icon: Download },

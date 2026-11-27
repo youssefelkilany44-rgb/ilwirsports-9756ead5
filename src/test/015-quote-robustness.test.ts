@@ -149,3 +149,13 @@ it("maps a missing shipping rate to QUOTE_SHIPPING_UNAVAILABLE", async () => {
   ).then(() => null, (e: Error) => e);
   expect(error?.message).toBe("QUOTE_SHIPPING_UNAVAILABLE");
 });
+
+it("read-only tax quote suppresses operational notifications without changing price", async () => {
+  const bad = { store_volume_tiers: {data:[{id:"bad",product_id:null,min_qty:1,discount_pct:10}],error:null} };
+  const preview = await resolveCommerceQuote(client(bad), request, null, undefined, {suppressOfferAlerts:true});
+  expect(notifyAdmins).not.toHaveBeenCalled();
+  const checkout = await resolveCommerceQuote(client(bad), request, null);
+  expect(notifyAdmins).toHaveBeenCalledTimes(1);
+  expect(preview).toEqual(checkout);
+  expect(preview.tax_cents).toBe(0);
+});

@@ -1,3 +1,4 @@
+import { resolveProductMedia } from "@/lib/store/product-media-resolver";
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -796,14 +797,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const productPrimaryMedia = ((data?.product as any)?.primary_media ?? "image") as
     | "image"
     | "video";
-  const productImageUrls = useMemo(
-    () =>
-      ((data?.product?.product_images ?? []) as Array<{ url: string; position: number }>)
-        .slice()
-        .sort((a, b) => a.position - b.position)
-        .map((i) => i.url),
-    [data?.product],
-  );
+  const resolvedMedia = useMemo(() => resolveProductMedia(data?.product ?? {}, variantId ?? undefined), [data?.product, variantId]);
+  const productImageUrls = useMemo(() => resolvedMedia.displayGallery.map(i => i.url), [resolvedMedia]);
+  useEffect(() => {
+    if (resolvedMedia.variant) { setActiveImage(resolvedMedia.variant); setMediaFocus(null); }
+  }, [resolvedMedia.variant]);
   const hasProductVideo = typeof productVideoUrl === "string" && productVideoUrl.length > 0;
   useEffect(() => {
     if (mediaFocus === "video" && !hasProductVideo) {
@@ -916,7 +914,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     );
   }
 
-  const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  const images = resolvedMedia.displayGallery;
   // Single source of truth: `variants` is the sorted useMemo declared above the
   // early returns. `selected` shares its fallback (variants[0]) with
   // `quoteVariantId`, so quote and UI start on the same variant.
@@ -1419,7 +1417,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               videoThumb={
                 hasVideo
                   ? {
-                      poster: videoPoster ?? images[0]?.url ?? null,
+                      poster: withVer(resolvedMedia.videoThumbnail) ?? images[0]?.url ?? null,
                       active: showVideoHero,
                       playLabel: t("store.product.playVideo"),
                       onSelect: () => setMediaFocus("video"),

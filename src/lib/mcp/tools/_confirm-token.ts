@@ -149,6 +149,9 @@ export function verifyConfirmTokenEnvelope(args: {
     targetDigest,
     fingerprint,
   });
+  // Buffer.from(hex) silently truncates odd or non-hex suffixes. Accept only the
+  // canonical 32-byte lowercase signature issued by macFor, before decoding.
+  if (!/^[0-9a-f]{64}$/.test(sig)) return { ok: false, code: "confirm_token_invalid" };
   const sigBuf = Buffer.from(sig, "hex");
   const expectedBuf = Buffer.from(expected, "hex");
   if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {

@@ -164,7 +164,7 @@ vi.mock("@tanstack/react-start", () => {
 });
 vi.mock("@/lib/payment-debug.functions", () => ({ getOrderReceiptStatus: () => Promise.resolve({}) }));
 vi.mock("@/lib/store/library.functions", () => ({
-  listGuestOrderDownloads: () => Promise.resolve({ items: [] }),
+  listGuestOrderDownloads: () => Promise.resolve({ status: "empty", items: [] }),
 }));
 vi.mock("@/lib/guest-checkout.functions", () => ({
   getOrderByToken: () => Promise.resolve({}),
@@ -287,7 +287,7 @@ describe("the free claim's receipt screen", () => {
     const subtitle = screen.getByTestId("scene-subtitle").textContent ?? "";
     expect(subtitle).not.toMatch(/on its way|ship|tracking|Payment confirmed/i);
     expect(subtitle).toMatch(/No payment required/i);
-    expect(subtitle).toMatch(/download is ready in your library/i);
+    expect(subtitle).toMatch(/download availability in your library/i);
     expect(screen.getByTestId("receipt-download-now")).toBeTruthy();
   });
 
@@ -338,7 +338,7 @@ describe("the GUEST free claim's receipt screen", () => {
     const subtitle = screen.getByTestId("scene-subtitle").textContent ?? "";
     expect(subtitle).not.toMatch(/on its way|shipping to|tracking|Payment confirmed/i);
     expect(subtitle).toMatch(/No payment required/i);
-    expect(subtitle).toMatch(/download is ready/i);
+    expect(subtitle).toMatch(/download availability on this receipt/i);
   });
 
   it("offers the same rail, excluding the claimed MYR 0 item", () => {

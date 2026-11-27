@@ -7,6 +7,17 @@ import { z } from "zod";
 import { SHOPPER_TOOLS, UCP_VERSION } from "./customer-mcp.server";
 
 const UUID=z.string().uuid();
+// Standard UCP IDs are opaque strings. A compound handle carries the row ID
+// and bearer independently; the bare row ID is not a new-cart credential.
+const CartHandle=z.string().max(73).transform(value=>value.split(".")).pipe(z.array(UUID).min(1).max(2));
+function cartCredentials(value:unknown){
+  const [id,token]=CartHandle.parse(value);
+  return {cart_id:id,cart_token:token??id};
+}
+function privateHandle(id:unknown,token:unknown):string {
+  const row=UUID.parse(id),bearer=UUID.parse(token);
+  return row===bearer?row:row+"."+bearer;
+}
 const UcpItem=z.object({
   item:z.object({id:UUID}).passthrough(),
   quantity:z.number().int().min(1).max(20),
@@ -64,19 +75,17 @@ export function normalizeUcpToolArgs(name:string,raw:unknown){
     return {...rows(a.cart),client_request_id:requestId};
   }
   if(name==="get_cart"||name==="cancel_cart"){
-    if(a.id)return {cart_id:UUID.parse(a.id),cart_token:UUID.parse(a.id)};
+    if(a.id)return cartCredentials(a.id);
   }
   if(name==="update_cart"&&a.cart){
-    const id=UUID.parse(a.id);
-    return {...rows(a.cart),cart_id:id,cart_token:id,
+    return {...rows(a.cart),...cartCredentials(a.id),
       revision:z.number().int().positive().parse(a.meta?.["ilwir-version"])};
   }
   if(name==="create_checkout"&&a.checkout?.cart_id){
-    const id=UUID.parse(a.checkout.cart_id);
-    return {checkout:{cart_id:id,cart_token:id}};
+    return {checkout:cartCredentials(a.checkout.cart_id)};
   }
   if(name==="get_checkout"&&a.id){
-    const id=UUID.parse(a.id);return {checkout:{cart_id:id,cart_token:id}};
+    return {checkout:cartCredentials(a.id)};
   }
   if(name==="get_order"&&a.id){
     return {order_id:UUID.parse(a.id),
@@ -88,12 +97,13 @@ function totals(quote:any){
   return Number.isSafeInteger(quote?.grand_total_cents)
     ? [{type:"total",amount:quote.grand_total_cents}] : [];
 }
-export function projectUcpToolResponse(name:string,raw:Record<string,any>){
+export function projectUcpToolResponse(name:string,raw:Record<string,any>,normalized:unknown={},origin:string|null=null){
+  const input=obj(normalized);
   const version={version:UCP_VERSION};
   if(["create_cart","get_cart","update_cart"].includes(name)&&raw.cart){
     const c=raw.cart;
     return {
-      ucp:version,id:c.id,version:c.version,
+      ucp:version,id:privateHandle(c.id,raw.cart_token??input.cart_token),version:c.version,status:c.status,
       line_items:c.line_items.map((line:any)=>({
         item:{id:line.variant_id},quantity:line.quantity,
       })),
@@ -101,15 +111,15 @@ export function projectUcpToolResponse(name:string,raw:Record<string,any>){
       currency:c.quote?.currency??"MYR",
       totals:totals(c.quote),
       expires_at:c.expires_at,
-      continue_url:"https://ilwirsports.app/store",
+      ...(origin?{continue_url:origin+"/store"}:{}),
     };
   }
   if(name==="cancel_cart"&&raw.id){
-    return {ucp:version,id:raw.id,status:"cancelled",line_items:[],currency:"MYR",totals:[]};
+    return {ucp:version,id:privateHandle(raw.id,input.cart_token),status:"cancelled",line_items:[],totals:[]};
   }
   if(["create_checkout","get_checkout"].includes(name)&&raw.checkout){
     const c=raw.checkout;
-    return {ucp:version,id:c.id,status:"requires_escalation",
+    return {ucp:version,id:privateHandle(c.id,input.checkout?.cart_token),status:"requires_escalation",
       currency:c.quote?.currency??"MYR",totals:totals(c.quote),
       continue_url:c.continue_url,payment_handler:"hosted_hitpay",
       messages:[{type:"info",code:"buyer_handoff",content:c.note}]};

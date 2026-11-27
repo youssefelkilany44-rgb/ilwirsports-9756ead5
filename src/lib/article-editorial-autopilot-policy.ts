@@ -83,9 +83,13 @@ export function editorialTitleOverlap(a: string, b: string): number {
   const intersection = [...x].filter(v => y.has(v)).length;
   return intersection / Math.min(x.size, y.size);
 }
+/** Prefer football/futsal only in the finite fallback bank; verified GSC demand remains first. */
+const FALLBACK_FOCUS_SPORTS: ReadonlySet<EditorialSport> = new Set(["futsal", "football"]);
 export function pickEditorialTopic(rows: readonly { slug: string; title: string }[]): EditorialTopic | null {
   const slugs = new Set(rows.map(r => r.slug));
-  for (const candidate of EDITORIAL_TOPICS) {
+  const focus = EDITORIAL_TOPICS.filter((t) => FALLBACK_FOCUS_SPORTS.has(t.sport));
+  const others = EDITORIAL_TOPICS.filter((t) => !FALLBACK_FOCUS_SPORTS.has(t.sport));
+  for (const candidate of [...focus, ...others]) {
     if (slugs.has(candidate.slug)) continue;
     // Do not silently produce another guide answering essentially the same intent.
     if (rows.some(r => editorialTitleOverlap(r.title, candidate.title) >= 0.83)) continue;
@@ -96,6 +100,41 @@ export function pickEditorialTopic(rows: readonly { slug: string; title: string 
 export function guideWordCount(body: string): number {
   return body.trim().split(/\s+/).filter(Boolean).length;
 }
+/** R235: repair only the presentation of freshly generated AI metadata.
+ * Never fill absent fields or mutate article prose, FAQ, manual drafts or sources.
+ * Limits match the existing JS string-length quality gate. */
+export type EditorialSeoField = "excerpt" | "seo_title" | "meta_description";
+function fitSeoField(value: string, max: number): string {
+  const oneLine = value.replace(/\s+/g, " ").trim();
+  if (oneLine.length <= max) return oneLine;
+  const wordEnd = oneLine.slice(0, max + 1).lastIndexOf(" ");
+  // Do not split a token to satisfy a character limit. An empty result is
+  // deliberately rejected by the existing metadata quality gate.
+  if (wordEnd < 0) return "";
+  const cut = oneLine.slice(0, wordEnd);
+  return cut
+    .replace(/[\s,;:\u2013-]+$/g, "")
+    .replace(/[\uD800-\uDBFF]$/g, "")
+    .trim();
+}
+export function normalizeEditorialSeoMetadata(
+  topicData: Pick<EditorialTopic, "title">,
+  draft: GeneratedGuide,
+): { guide: GeneratedGuide; normalizedFields: EditorialSeoField[] } {
+  const curatedTitle = topicData.title.replace(/\s+/g, " ").trim();
+  const excerpt = fitSeoField(draft.excerpt, 280);
+  const seo_title =
+    draft.seo_title.trim().length > 65 && curatedTitle.length > 0 && curatedTitle.length <= 65
+      ? curatedTitle
+      : fitSeoField(draft.seo_title, 65);
+  const meta_description = fitSeoField(draft.meta_description, 165);
+  const normalizedFields: EditorialSeoField[] = [];
+  if (excerpt !== draft.excerpt) normalizedFields.push("excerpt");
+  if (seo_title !== draft.seo_title) normalizedFields.push("seo_title");
+  if (meta_description !== draft.meta_description) normalizedFields.push("meta_description");
+  return { guide: { ...draft, excerpt, seo_title, meta_description }, normalizedFields };
+}
+
 /** A preflight quality check, not a replacement for CMS SEO readiness. */
 export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGuide): string[] {
   const problems: string[] = [];

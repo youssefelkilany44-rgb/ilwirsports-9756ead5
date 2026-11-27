@@ -12,10 +12,9 @@
  * Fail closed. Live is never served by the shared HITPAY_API_KEY / HITPAY_SALT names or sandbox fallback.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {readPaymentAuthority} from "@/lib/store/payment-authority";
 import {
-  DEFAULT_PAYMENT_DOMAIN_RULES,
   isHitpayOnlyDomain,
-  PAYMENT_DOMAINS,
   PAYMENT_RAILS,
   type PaymentDomain,
   type PaymentDomainRules,
@@ -246,6 +245,32 @@ export async function resolveEventWebhookSaltCandidates(
   return dedupeSaltCandidates([...perEndpoint, ...apiKeys]);
 }
 
+/** Membership event signatures require a unique, explicit environment.
+ * Keep un-deduplicated candidates so a cross-mode or shared-salt collision
+ * cannot become authorization through the general Store resolver's dedupe.
+ */
+export async function membershipWebhookSaltEvidence(options: Pick<ResolveHitpayRuntimeOptions,"env"|"db"> = {}) {
+  const env=options.env??(process.env as HitpayEnv);
+  const db=options.db??supabaseRuntimeDb();
+  const out:{mode:HitpayMode|"unknown";value:string;endpoint:boolean}[]=[];
+  for(const mode of ["sandbox","live"] as const){
+    const prefix=mode==="sandbox"?"HITPAY_SANDBOX_":"HITPAY_LIVE_";
+    const values=env[prefix+"WEBHOOK_SALT" as keyof HitpayEnv];
+    for(const value of String(values??"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))
+      out.push({mode,value,endpoint:true});
+    for(const key of [prefix+"SALT",prefix+"STANDBY_SALT"]){
+      const value=String(env[key as keyof HitpayEnv]??"").trim();
+      if(value)out.push({mode,value,endpoint:false});
+    }
+    for(const candidate of await readVaultSaltCandidates(db,mode))out.push({mode,value:candidate.value,endpoint:false});
+  }
+  // A shared alias is not proof of environment, even if ambient mode is known.
+  for(const key of ["HITPAY_SALT","HITPAY_WEBHOOK_SALT"])
+    for(const value of String(env[key as keyof HitpayEnv]??"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))
+      out.push({mode:"unknown",value,endpoint:false});
+  return out;
+}
+
 export type HitpayLiveProbeResult = { ok: true } | { ok: false; reason: string };
 
 const HITPAY_PROBE_TIMEOUT_MS = 8_000;
@@ -257,108 +282,25 @@ export interface PaymentRailRuntime {
   hitpayReady: boolean;
   whatsappReady: boolean;
   duitnowReady: boolean;
+  /** Configuration presence is independent of the owner master switch. Not proof of provider settlement. */
+  hitpayConfigured: boolean;
+  whatsappConfigured: boolean;
+  duitnowConfigured: boolean;
   domainRules: PaymentDomainRules;
 }
 
-function parseDomainRules(raw: unknown): PaymentDomainRules {
-  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const out = {} as PaymentDomainRules;
-  for (const domain of PAYMENT_DOMAINS) {
-    if (isHitpayOnlyDomain(domain)) {
-      out[domain] = { hitpay: true, whatsapp: false, duitnow: false };
-      continue;
-    }
-    const row = source[domain];
-    const defaults = DEFAULT_PAYMENT_DOMAIN_RULES[domain];
-    const rails = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
-    out[domain] = {
-      hitpay: typeof rails.hitpay === "boolean" ? rails.hitpay : defaults.hitpay,
-      whatsapp: typeof rails.whatsapp === "boolean" ? rails.whatsapp : defaults.whatsapp,
-      duitnow: typeof rails.duitnow === "boolean" ? rails.duitnow : defaults.duitnow,
-    };
-  }
-  return out;
-}
-
-function computeWhatsAppReady(enabled: boolean, rawNumber: unknown): boolean {
-  if (!enabled || typeof rawNumber !== "string") return false;
-  const digits = rawNumber.replace(/\D/g, "");
-  return digits.length >= 10 && digits.length <= 15;
-}
-
-function computeDuitNowReady(
-  enabled: boolean,
-  qrImageUrl: unknown,
-  qrVerifiedAt: unknown,
-  accountName: unknown,
-  accountNumber: unknown,
-  hasVerifiedCol: boolean,
-): boolean {
-  if (!enabled) return false;
-  if (typeof qrImageUrl !== "string" || qrImageUrl.trim().length === 0) return false;
-  if (typeof accountName !== "string" || accountName.trim().length === 0) return false;
-  if (hasVerifiedCol) {
-    return typeof qrVerifiedAt === "string" && qrVerifiedAt.trim().length > 0;
-  }
-  return typeof accountNumber === "string" && accountNumber.trim().length > 0;
-}
-
+/** New payment availability only; historical credential resolution is unchanged. */
 export async function resolvePaymentRailSettings(
   options: Pick<ResolveHitpayRuntimeOptions, "db" | "env"> = {},
 ): Promise<PaymentRailRuntime> {
   const db = options.db ?? supabaseRuntimeDb();
+  let a:Awaited<ReturnType<typeof readPaymentAuthority>>;
+  try { a=await readPaymentAuthority(db); } catch { throw new HitpayNotReadyError("Verified payment authority is unavailable; checkout stopped before creating a payment."); }
   const env = options.env ?? (process.env as HitpayEnv);
-  const { data, error } = await db.rpc("hitpay_admin_settings_view");
-  if (error) {
-    if (isNotDeployedError(error)) {
-      const mode = resolveHitpayMode(env.HITPAY_MODE);
-      const envCreds = resolveHitpayCredentials(mode, env);
-      return {
-        hitpayEnabled: true,
-        whatsappEnabled: false,
-        duitnowEnabled: false,
-        hitpayReady: envCreds.ok,
-        whatsappReady: false,
-        duitnowReady: false,
-        domainRules: DEFAULT_PAYMENT_DOMAIN_RULES,
-      };
-    }
-    throw new HitpayNotReadyError(
-      "Payment rail settings could not be read, so checkout stopped before creating a payment.",
-    );
-  }
-  const row = (data ?? {}) as Record<string, unknown>;
-  const hitpayEnabled = row.hitpay_enabled !== false;
-  const whatsappEnabled = row.whatsapp_enabled === true;
-  const duitnowEnabled = row.duitnow_enabled !== false;
-  const mode: HitpayMode = row.mode === "live" ? "live" : "sandbox";
-  const slots = row.slots && typeof row.slots === "object" ? (row.slots as Record<string, unknown>) : {};
-  const hasLiveVault = Boolean(slots.live_api_key && slots.live_salt);
-  const hasSandboxVault = Boolean(slots.sandbox_api_key && slots.sandbox_salt);
-  const envCreds = resolveHitpayCredentials(mode, env);
-  const hitpayReady =
-    hitpayEnabled && (mode === "live" ? hasLiveVault || envCreds.ok : hasSandboxVault || envCreds.ok);
-
-  const hasVerifiedCol = "duitnow_qr_verified_at" in row;
-  const duitnowReady = computeDuitNowReady(
-    duitnowEnabled,
-    row.duitnow_qr_image_url,
-    row.duitnow_qr_verified_at,
-    row.duitnow_account_name,
-    row.duitnow_account_number,
-    hasVerifiedCol,
-  );
-  const whatsappReady = computeWhatsAppReady(whatsappEnabled, row.whatsapp_number);
-
-  return {
-    hitpayEnabled,
-    whatsappEnabled,
-    duitnowEnabled,
-    hitpayReady,
-    whatsappReady,
-    duitnowReady,
-    domainRules: parseDomainRules(row.domain_rules),
-  };
+  const hitpayConfigured=a.configured.hitpay&&(a.source!=="env"||resolveHitpayCredentials(a.mode,env).ok);
+  return {hitpayEnabled:a.enabled.hitpay,whatsappEnabled:a.enabled.whatsapp,duitnowEnabled:a.enabled.duitnow,
+    hitpayReady:a.ready.hitpay&&hitpayConfigured,whatsappReady:a.ready.whatsapp,duitnowReady:a.ready.duitnow,
+    hitpayConfigured,whatsappConfigured:a.configured.whatsapp,duitnowConfigured:a.configured.duitnow,domainRules:a.domainRules};
 }
 
 export function railEnabled(
@@ -367,14 +309,16 @@ export function railEnabled(
   rail: PaymentRail,
 ): boolean {
   if (isHitpayOnlyDomain(domain) && rail !== "hitpay") return false;
+  const enabled=rail==="hitpay"?settings.hitpayEnabled:rail==="whatsapp"?settings.whatsappEnabled:settings.duitnowEnabled;
+  if (enabled !== true) return false;
   const ready =
     rail === "hitpay"
       ? settings.hitpayReady
       : rail === "whatsapp"
         ? settings.whatsappReady
         : settings.duitnowReady;
-  if (isHitpayOnlyDomain(domain)) return ready;
-  return ready && settings.domainRules[domain]?.[rail] === true;
+  if (isHitpayOnlyDomain(domain)) return ready === true;
+  return ready === true && settings.domainRules[domain]?.[rail] === true;
 }
 
 export interface HitpayCredentialPresence {

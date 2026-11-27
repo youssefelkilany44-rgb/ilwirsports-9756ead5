@@ -71,7 +71,7 @@ vi.mock("@/lib/payment-debug.functions", () => ({
   getOrderReceiptStatus: () => Promise.resolve({}),
 }));
 vi.mock("@/lib/store/library.functions", () => ({
-  listGuestOrderDownloads: () => Promise.resolve({ items: [] }),
+  listGuestOrderDownloads: () => Promise.resolve({ status: "empty", items: [] }),
 }));
 vi.mock("@/lib/guest-checkout.functions", () => ({
   getOrderByToken: () => Promise.resolve({}),
@@ -289,7 +289,7 @@ describe("MINOR 3 — the paid clause is three-way on the screen too", () => {
     expect(unlock).not.toMatch(/on its way|ship|library/i);
     // A guest has no library yet; their files are listed on the receipt itself.
     expect(paidFulfilmentClause([{ product_kind: "power_up", delivery_method: "download" }], "receipt"))
-      .toMatch(/listed on this receipt/i);
+      .toMatch(/download availability on this receipt/i);
     // Pre-quote order keeps the parcel copy.
     expect(paidFulfilmentClause(null, "library")).toMatch(/on its way/i);
   });
@@ -336,7 +336,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
     const text = subtitle.textContent ?? "";
     expect(text).not.toMatch(/shipping to/i);
     expect(text).not.toMatch(/on its way/i);
-    expect(text).toMatch(/download is ready/i);
+    expect(text).toMatch(/download availability on this receipt/i);
     expect(text).toMatch(/Payment confirmed/i);
     expect(text).not.toMatch(/tracking/i);
   });
@@ -357,7 +357,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
     render(<LocaleStoreProvider initial="en"><SuccessPage /></LocaleStoreProvider>);
     const subtitle = await screen.findByTestId("scene-subtitle");
     const text = subtitle.textContent ?? "";
-    expect(text).toMatch(/listed on this receipt/i);
+    expect(text).toMatch(/download availability on this receipt/i);
     // A guest cannot reach /library without signing in, so never send them there.
     expect(text).not.toMatch(/in your library/i);
   });
