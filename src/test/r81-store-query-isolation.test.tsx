@@ -174,6 +174,15 @@ describe("Production query boundary regression", () => {
     expect(await screen.findByText("Total saves")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
   });
+  it("shows free claims without paid-method switches or mutations", async () => {
+    h.product.mockResolvedValue({ ...view, paid: false });
+    show(<ProductRailControls productId={id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
+    expect(await screen.findByText("Free claim: no payment required.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview change" })).toBeNull();
+    expect(h.command).not.toHaveBeenCalled();
+  });
   it("keeps per-product rail controls local and discards stale controls when a refresh fails", async () => {
     show(
       <>

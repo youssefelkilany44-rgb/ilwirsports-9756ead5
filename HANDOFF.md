@@ -1,3 +1,7 @@
+## 2026-11-27 MYT - R84 Sandbox credential handoff and product controls
+
+- R83 initial setup migration genuinely installed; full authority missing. Lovable diagnostic found legacy shared credential names, runtime values unverified; initial setup intentionally refuses silent shadowing. R84 explicit same-pair copy action with exact confirmation, nonsecret status/retry/polling, visible mobile product rail control, free paid switches hidden. 49/49 focused, scoped lint clean. No secret copy actually executed, no prod SQL or live activation. Preserve all annotations in issue #186 comment 7220675264 and T093. Full guard/merge/deploy and real admin acceptance separate. See specs/038-omnicommerce/r84-sandbox-credential-handoff.md.
+
 ## 2026-11-27 MYT - R81 production Store regression containment
 
 - Owner nine annotations and broader app audit tracked in issue #186 comment 7217655906; actual DB missing payment/wishlist authorities, 31/36 recent source versions lack history, 44 error occurrences in 72h. Reproduced route crashes (3/3 red), corrected isolated query failure, 25/25 focused tests green; no payment writer activation, production SQL, provider call or customer charge. Full guard and authenticated/live acceptance remain separate. See specs/038-omnicommerce/r81-production-store-regression.md.

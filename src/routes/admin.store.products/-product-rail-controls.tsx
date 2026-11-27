@@ -32,6 +32,8 @@ export function ProductRailControls({ productId }: { productId: string }) {
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: open ? 15_000 : false,
     meta: { errorToastHandledLocally: true },
   });
   const view = query.isSuccess && !query.isFetching ? query.data : undefined,
@@ -41,7 +43,7 @@ export function ProductRailControls({ productId }: { productId: string }) {
     setPreview(null);
   }, [productId, query.data?.revision, query.data?.configuration_revision, query.isError]);
   async function submit(confirm: boolean) {
-    if (!view || !saved || busy || query.isError || query.isFetching) return;
+    if (!view || !view.paid || !saved || busy || query.isError || query.isFetching) return;
     if (
       confirm &&
       (!preview ||
@@ -114,35 +116,37 @@ export function ProductRailControls({ productId }: { productId: string }) {
                   ? "Saved preferences are separate from effective checkout availability."
                   : "Free claim: no payment required."}
               </p>
-              <div className="space-y-2">
-                {(preview?.proposed.rails ?? view.rails).map((r) => (
-                  <div key={r.rail} className="border rounded p-2">
-                    <label className="flex items-center justify-between gap-2">
-                      <span>
-                        {labels[r.rail]} · saved {view.saved[r.rail] ? "on" : "off"}
-                      </span>
-                      <input
-                        aria-label={labels[r.rail] + " preference"}
-                        type="checkbox"
-                        checked={saved[r.rail]}
-                        disabled={busy || !!preview || view.boost || !view.paid}
-                        onChange={(e) => {
-                          setEdit({ ...saved, [r.rail]: e.target.checked });
-                          setPreview(null);
-                        }}
-                      />
-                    </label>
-                    <p>
-                      {preview ? "Proposed" : "Current"}: {reasons[r.reason]}
-                    </p>
-                    <p>
-                      Global {r.global_enabled ? "on" : "off"} · provider{" "}
-                      {r.provider_configured ? "configured" : "not verified"} · domain{" "}
-                      {r.domain_allowed ? "allowed" : "blocked"}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {view.paid && (
+                <div className="space-y-2">
+                  {(preview?.proposed.rails ?? view.rails).map((r) => (
+                    <div key={r.rail} className="border rounded p-2">
+                      <label className="flex items-center justify-between gap-2">
+                        <span>
+                          {labels[r.rail]} · saved {view.saved[r.rail] ? "on" : "off"}
+                        </span>
+                        <input
+                          aria-label={labels[r.rail] + " preference"}
+                          type="checkbox"
+                          checked={saved[r.rail]}
+                          disabled={busy || !!preview || view.boost || !view.paid}
+                          onChange={(e) => {
+                            setEdit({ ...saved, [r.rail]: e.target.checked });
+                            setPreview(null);
+                          }}
+                        />
+                      </label>
+                      <p>
+                        {preview ? "Proposed" : "Current"}: {reasons[r.reason]}
+                      </p>
+                      <p>
+                        Global {r.global_enabled ? "on" : "off"} · provider{" "}
+                        {r.provider_configured ? "configured" : "not verified"} · domain{" "}
+                        {r.domain_allowed ? "allowed" : "blocked"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
               {view.paid && (
                 <div className="flex flex-wrap gap-2">
                   {view.boost && (!saved.hitpay || saved.whatsapp || saved.duitnow) && !preview && (

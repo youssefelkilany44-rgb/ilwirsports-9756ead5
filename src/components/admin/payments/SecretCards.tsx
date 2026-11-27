@@ -9,10 +9,12 @@ import { Label } from "@/components/ui/label";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { saveHitpayCredentials } from "@/lib/hitpay-settings.functions";
 import {
-  getInitialSandboxSetupStatus,
+  getInitialSandboxSetupAccess,
+  copyExistingSandboxCredentials,
   saveInitialSandboxCredentials,
 } from "@/lib/store/initial-sandbox-setup.functions";
 import { authBoot } from "@/lib/auth-boot";
+import { SANDBOX_ADOPTION_PHRASE } from "@/lib/store/initial-sandbox-setup";
 import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { AsyncButton } from "@/components/ui/async-button";
@@ -26,7 +28,8 @@ interface SecretCardsProps {
 export function SecretCards({ settings, scope, recovery = false }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
-  const loadSetup = useServerFn(getInitialSandboxSetupStatus);
+  const loadSetup = useServerFn(getInitialSandboxSetupAccess);
+  const copySetup = useServerFn(copyExistingSandboxCredentials);
   const saveSetup = useServerFn(saveInitialSandboxCredentials);
   const actorIsCurrent = () => {
     const a = authBoot.getState();
@@ -38,7 +41,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
     );
   };
   const setup = useQuery({
-    queryKey: ["initial-sandbox-setup-v1", scope],
+    queryKey: ["initial-sandbox-setup-v2", scope],
     queryFn: () => loadSetup(),
     enabled: recovery,
     retry: false,
@@ -46,11 +49,52 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
     placeholderData: undefined,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: recovery ? 15_000 : false,
+    meta: { errorToastHandledLocally: true },
   });
-  const canSaveSandbox =
-    !recovery ||
-    (setup.isSuccess && setup.data === true && !setup.isFetching && !setup.isPlaceholderData);
+  const setupVerified = setup.isSuccess && setup.fetchStatus === "idle" && !setup.isPlaceholderData;
+  const canSaveSandbox = !recovery || (setupVerified && setup.data === "manual_ready");
+  const canCopySandbox = recovery && setupVerified && setup.data === "existing_environment_pair";
   const canSaveLive = !recovery;
+  const [copyConfirmation, setCopyConfirmation] = useState("");
+  const refreshSetup = () => {
+    void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+    void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+    void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+    void qc.invalidateQueries({ queryKey: ["initial-sandbox-setup-v1", scope] });
+    void qc.invalidateQueries({ queryKey: ["initial-sandbox-setup-v2", scope] });
+  };
+  const copyMutation = useMutation({
+    mutationFn: async () => {
+      if (!actorIsCurrent() || !canCopySandbox || copyConfirmation !== SANDBOX_ADOPTION_PHRASE)
+        throw Error("Sandbox copy access or confirmation changed. Retry verification.");
+      const saved = await copySetup({ data: { confirm_phrase: SANDBOX_ADOPTION_PHRASE } });
+      if (saved !== true) throw Error("Sandbox copy could not be verified. Check stored status.");
+      return saved;
+    },
+    retry: false,
+    gcTime: 0,
+    onSuccess: () => {
+      if (!actorIsCurrent()) return;
+      setCopyConfirmation("");
+      toast.success("Existing Sandbox credentials copied to Vault; payments remain paused");
+      refreshSetup();
+    },
+    onError: () => {
+      if (!actorIsCurrent()) return;
+      setCopyConfirmation("");
+      refreshSetup();
+      toast.error("Sandbox copy was not verified. Check stored status before retrying.");
+    },
+  });
+  const handleCopySandbox = async () => {
+    try {
+      await copyMutation.mutateAsync();
+    } finally {
+      copyMutation.reset();
+    }
+  };
 
   // Form states - NEVER populated with saved secrets, cleared immediately on save
   const [sandboxApiKey, setSandboxApiKey] = useState("");
@@ -114,10 +158,7 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
         setShowLiveSalt(false);
         setShowLiveStandby(false);
       }
-      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
-      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
-      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
-      void qc.invalidateQueries({ queryKey: ["initial-sandbox-setup-v1", scope] });
+      refreshSetup();
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to save credentials");
@@ -257,15 +298,61 @@ export function SecretCards({ settings, scope, recovery = false }: SecretCardsPr
       </div>
 
       {recovery && (
-        <div
-          role="status"
-          className="rounded-xl border border-amber-500/30 p-3 text-xs text-muted-foreground"
-        >
-          {setup.isFetching
-            ? "Checking initial Sandbox setup access…"
-            : canSaveSandbox
-              ? "Enter both missing Sandbox credentials. They will be saved once, atomically, without changing the gateway mode or enabling payments."
-              : "Initial Sandbox setup is unavailable or credentials are already recorded. Live credentials and other changes remain protected."}
+        <div className="space-y-3 rounded-xl border border-amber-500/30 p-4 text-sm">
+          <p role="status" className="text-foreground">
+            {setup.isFetching
+              ? "Checking initial Sandbox setup access..."
+              : setup.isError || setup.data === "database_unavailable"
+                ? "Sandbox setup database verification failed. No credential change is allowed."
+                : setup.data === "manual_ready"
+                  ? "Enter both missing Sandbox credentials. They will be saved once, atomically, without changing the gateway mode or enabling payments."
+                  : setup.data === "existing_environment_pair"
+                    ? "Existing Sandbox environment credentials detected. You may explicitly copy the same pair into the empty Vault; environment secrets and webhook endpoint salts stay unchanged."
+                    : setup.data === "environment_conflict"
+                      ? "Sandbox environment credentials are incomplete or ambiguous. Reconcile the configured Sandbox API pair before attempting setup. Do not delete webhook secrets."
+                      : "Initial Sandbox setup is unavailable for the current database configuration. Live credentials and other changes remain protected."}
+          </p>
+          {setup.data === "existing_environment_pair" && !setup.isError && (
+            <div className="space-y-2">
+              <Label htmlFor="sandbox-copy-confirmation">Sandbox copy confirmation</Label>
+              <p className="break-words text-xs text-muted-foreground">
+                Type {SANDBOX_ADOPTION_PHRASE} to copy the existing pair without changing its values
+                or activating payments.
+              </p>
+              <Input
+                id="sandbox-copy-confirmation"
+                value={copyConfirmation}
+                onChange={(e) => setCopyConfirmation(e.target.value)}
+                disabled={copyMutation.isPending}
+                autoComplete="off"
+                className="min-h-11"
+              />
+              <AsyncButton
+                type="button"
+                variant="outline"
+                disabled={
+                  !canCopySandbox ||
+                  copyConfirmation !== SANDBOX_ADOPTION_PHRASE ||
+                  saveMutation.isPending
+                }
+                loading={copyMutation.isPending}
+                onClick={handleCopySandbox}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                Copy existing Sandbox credentials
+              </AsyncButton>
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            disabled={setup.isFetching || copyMutation.isPending || saveMutation.isPending}
+            onClick={() => void setup.refetch()}
+          >
+            Retry Sandbox setup
+          </Button>
         </div>
       )}
       {/* Dual Cards Grid: Sandbox & Live */}
