@@ -61,8 +61,9 @@ export async function readFreeRewardQuote(
     if (code === "PGRST202" || code === "42883") {
       try {
         const table = (client as any).from("commerce_free_reward_grants");
-        const checked = await table.select("user_id", { count: "exact", head: true })
-          .eq("user_id", actor);
+        // A HEAD 404 loses the PostgREST schema-error body; fetch at most one row.
+        const checked = await table.select("user_id", { count: "exact", head: false })
+          .eq("user_id", actor).limit(1);
         const tableCode = checked.error?.code;
         if ((checked.error && (tableCode === "42P01" || tableCode === "PGRST205")) ||
             (!checked.error && checked.count === 0)) {
