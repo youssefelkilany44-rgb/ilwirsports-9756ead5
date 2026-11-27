@@ -1129,7 +1129,7 @@ function RealPaymentStep({
     meta: { errorToastHandledLocally: true },
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: methods.isLive ? false : 15_000,
+    refetchInterval: false,
   });
 
   // A fresh server result is required before a payment action can run. During a
@@ -1230,7 +1230,7 @@ function RealPaymentStep({
   const qr = useQuery({
     queryKey: ["duitnow-qr"], queryFn: () => getQr(), enabled: method === "duitnow",
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
-    refetchInterval: methods.isLive ? false : 15_000,
+    refetchInterval: false,
   });
   // A cached QR is only scannable after the latest read has succeeded. Keep a
   // fixed-size placeholder during revalidation so the checkout layout stays put.

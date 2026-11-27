@@ -3,7 +3,7 @@
  *
  * One query seeds from the public projection; one shared realtime channel keeps
  * it current. A dropped socket invalidates and refetches on reconnect or when
- * the tab becomes visible again. 15s polling fallback keeps state synced.
+ * the tab becomes visible again. No periodic configuration polling.
  * No screen flash, no full-page reload.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -128,9 +128,9 @@ export function useRealtimePaymentMethods(
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // Realtime drives the fast path; fallback polling only when the channel is
-    // unavailable. Expiring evidence has an independent local deadline timer.
-    refetchInterval: isLive ? false : 15_000,
+    // Realtime, reconnect and focus are the reconciliation paths.
+    // Expiring evidence retains its independent local deadline timer.
+    refetchInterval: false,
   });
 
   useEffect(() => {
@@ -189,8 +189,8 @@ export function useRealtimePaymentMethods(
         }
       },
     );
-    const unsubscribeNetwork = onlineManager.subscribe((online) => {
-      if (!online) refresh();
+    const unsubscribeNetwork = onlineManager.subscribe(() => {
+      refresh();
     });
 
     const onVisible = () => {
@@ -210,7 +210,7 @@ export function useRealtimePaymentMethods(
     };
   }, [qc, domain, productId]);
 
-  // A polling read can change authority without a realtime row event.
+  // A reconnect/focus read can change authority without a realtime row event.
   const lastAvailability = useRef<string | null>(null);
   useEffect(() => {
     if (query.isPlaceholderData || query.isFetching || query.isError || !query.data) return;
@@ -300,8 +300,8 @@ export function useRealtimePaymentMethods(
     isOnline,
     methods: currentData,
     data: currentData,
-    // Realtime/polling reads are background work. Do not re-enter the initial
-    // loading state (and erase status copy) every fifteen seconds.
+    // Realtime/reconnect reads are background work. Do not re-enter the initial
+    // loading state (and erase status copy).
     isLoading: query.isPlaceholderData || (query.isPending && !query.data),
     isRefreshing: query.isFetching && !query.isPlaceholderData,
     isPaused: isOnline && !query.isError && !query.isPlaceholderData && query.data?.acceptingNewPayments === false,

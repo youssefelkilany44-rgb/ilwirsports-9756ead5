@@ -128,14 +128,16 @@ describe("product payment rails", () => {
     });
   });
 
-  it("polls the product-specific rails when the realtime channel is not connected", async () => {
+  it("does not poll disconnected rails and reconciles immediately on reconnect", async () => {
     vi.useFakeTimers();
     try {
       show();
       await act(async () => { await vi.advanceTimersByTimeAsync(100); });
       expect(h.resolve).toHaveBeenCalledTimes(1);
       h.resolve.mockResolvedValue({ rails: ["whatsapp"], limited_by: [], free: false });
-      await act(async () => { await vi.advanceTimersByTimeAsync(15_100); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(45_100); });
+      expect(h.resolve).toHaveBeenCalledTimes(1);
+      await act(async () => { window.dispatchEvent(new Event("online")); await vi.advanceTimersByTimeAsync(100); });
       expect(h.resolve.mock.calls.length).toBeGreaterThanOrEqual(2);
       const chips = screen.getAllByTestId("pdp-payment-chips");
       expect(chips).toHaveLength(2);

@@ -47,7 +47,6 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     [edit, setEdit] = useState<RailFlags | null>(null),
     [preview, setPreview] = useState<Extract<ProductRailResult, { state: "preview" }> | null>(null),
     [busy, setBusy] = useState(false),
-    [channelLive, setChannelLive] = useState(false),
     [message, setMessage] = useState("");
   const read = useServerFn(getProductRailManagement),
     command = useServerFn(confirmProductRailManagement),
@@ -59,10 +58,10 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     throwOnError: false,
     retry: false,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: true,
-    // Spec 028 FR-028-111: 15-second recovery whenever Realtime drops.
-    refetchInterval: open && !channelLive ? 15_000 : false,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    // Owner R101: reconcile on Realtime events, reconnect and focus; no fixed poll.
+    refetchInterval: false,
     meta: { errorToastHandledLocally: true },
   });
   // Spec 028 FR-028-111: paid product switches live-sync between admin screens
@@ -87,10 +86,8 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       (status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") {
-          setChannelLive(true);
           refresh();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setChannelLive(false);
           refresh();
         }
       },

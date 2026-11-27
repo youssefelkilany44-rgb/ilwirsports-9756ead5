@@ -33,13 +33,13 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const { data, isLoading, isError, refetch, isFetching } = useQuery<HitpayAdminSettingsView>({
     queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope],
     queryFn: () => loadSettings(),
-    // Periodic verification must never unmount the editor or erase unsaved drafts.
+    // Background verification must never unmount the editor or erase unsaved drafts.
     // Realtime invalidation and explicit Refresh provide faster updates on writes.
     staleTime: 30_000,
     placeholderData: undefined,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    refetchInterval: 15_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: false,
     throwOnError: false,
     retry: false,
   });
@@ -54,9 +54,9 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     retry: false,
     placeholderData: undefined,
     staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    refetchInterval: 15_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: false,
   });
   useEffect(() => {
     const refresh = () => {
@@ -75,7 +75,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         );
       },
       (status) => {
-        if (status === "SUBSCRIBED") refresh();
+        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") refresh();
       },
     );
   }, [qc, scope]);
