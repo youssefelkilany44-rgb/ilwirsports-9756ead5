@@ -7,7 +7,7 @@ import { HITPAY_WEBHOOK_PATH,isHitpayOnlyDomain,PAYMENT_DOMAINS,PAYMENT_RAILS } 
 import { brandedUrl } from "@/lib/routes";
 import { issueConfirmToken,verifyConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
-import { configCommand,paymentConfigView,paymentConfigResult,paymentHistoryInput,paymentHistoryResult,paymentChange,revisionSchema,type PaymentChange } from "./payment-configuration";
+import { PAYMENT_SETTINGS_INCIDENT_FREEZE,configCommand,paymentConfigView,paymentConfigResult,paymentHistoryInput,paymentHistoryResult,paymentChange,revisionSchema,type PaymentChange } from "./payment-configuration";
 
 const TOOL="store_manage_payment_configuration";
 const db=supabaseRuntimeDb();
@@ -15,6 +15,12 @@ async function revision(){
  const r=await db.rpc("hitpay_config_revision_v1");
  if(r.error)throw new Error("Payment configuration revision unavailable; reload after the required migration.");
  return revisionSchema.parse(r.data);
+}
+export async function assertPaymentSettingsWriteAuthority(actorId:string){
+ await assertAdmin(actorId);
+ const rev=await revision();
+ await readPaymentAuthority(db,rev);
+ if(PAYMENT_SETTINGS_INCIDENT_FREEZE)throw Error("Payment settings changes are paused pending release verification.");
 }
 const digest=(value:unknown)=>createHash("sha256").update(canonicalJson(value)).digest("hex");
 function fingerprint(change:PaymentChange,rev:string){return digest({change,revision:rev});}

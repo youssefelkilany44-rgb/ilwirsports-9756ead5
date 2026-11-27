@@ -23,6 +23,8 @@ type TestServerFn = (args: {
 const h = vi.hoisted(() => ({
   update: vi.fn(async (_deps: unknown, _data: unknown) => ({ ok: true })),
   admin: vi.fn(async (_user: string) => {}),
+  authority: vi.fn(async (_user: string) => {}),
+  secret: vi.fn(),
   verify: vi.fn(async (_bytes: Uint8Array) => ({
     ok: true,
     format: "png" as const,
@@ -77,6 +79,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/require-admin.server", () => ({ assertAdmin: h.admin }));
+vi.mock("@/lib/store/payment-configuration.server", () => ({ assertPaymentSettingsWriteAuthority: h.authority }));
 vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payment-qr-verify.server")>()),
   verifyPaymentQrBytes: h.verify,
@@ -91,7 +94,7 @@ vi.mock("@/lib/hitpay-settings.server", () => ({
   HITPAY_SETTINGS_SLOTS: ["sandbox_api_key"],
   HitpayAdminError: class extends Error {},
   setHitpayMode: vi.fn(),
-  setHitpaySecret: vi.fn(),
+  setHitpaySecret: h.secret,
   updateDomainRule: vi.fn(),
   updatePaymentRail: vi.fn(),
   updateWhatsAppDuitNowSettings: h.update,
@@ -123,12 +126,16 @@ import {
   uploadStoreDuitNowQr,
   restoreStoreDuitNowQr,
   removeStoreDuitNowQr,
+  saveHitpayCredentials,
+  saveHitpayKeyOrSalt,
+  createStoreDuitNowQrUploadUrl,
 } from "@/lib/hitpay-settings.functions";
 const context = { userId: "staff" };
 const historyId = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.authority.mockReset().mockResolvedValue(undefined);
   h.verify.mockReset().mockResolvedValue({
     ok: true,
     format: "png",
@@ -156,6 +163,27 @@ beforeEach(() => {
 });
 
 describe("direct manual settings and QR studio server functions", () => {
+  it("refuses all nine payment settings write/QR endpoints before storage or RPC side effects when authority is unavailable", async () => {
+    h.authority.mockRejectedValue(Error("required migration unavailable"));
+    const calls: Array<[unknown, Record<string, unknown>]> = [
+      [updateWhatsAppAndDuitNowSettings,{whatsapp_number:"+60111111111"}],
+      [updateWhatsAppDuitNowFn,{whatsappNumber:null,duitnowAccountName:null,duitnowAccountNumber:null,duitnowQrImageUrl:null}],
+      [saveHitpayCredentials,{mode:"sandbox",api_key:"synthetic-fixture"}],
+      [saveHitpayKeyOrSalt,{slot:"sandbox_api_key",value:"synthetic-fixture"}],
+      [createStoreDuitNowQrUploadUrl,{}],
+      [uploadStoreDuitNowQr,{file_path:"store-duitnow-qr/new.png"}],
+      [confirmStoreDuitNowQr,{file_path:"store-duitnow-qr/new.png",diff_hash:"a".repeat(64)}],
+      [restoreStoreDuitNowQr,{history_id:historyId}],
+      [removeStoreDuitNowQr,{}],
+    ];
+    for (const [fn,data] of calls) await expect((fn as TestServerFn)({context,data})).rejects.toThrow("required migration unavailable");
+    expect(h.authority).toHaveBeenCalledTimes(9);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.secret).not.toHaveBeenCalled();
+    expect(h.update).not.toHaveBeenCalled();
+    expect(h.download).not.toHaveBeenCalled();
+    expect(h.signed).not.toHaveBeenCalled();
+  });
   it("rejects arbitrary QR URLs through both generic endpoints without calling the update RPC", async () => {
     await expect(
       (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
