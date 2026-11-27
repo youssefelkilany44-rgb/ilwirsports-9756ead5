@@ -1637,14 +1637,14 @@ BEGIN
 END $$;
 
 -- Exact installed role graph/owner/ACL review required. Narrow only payment-owned DML, preserve SELECT and unrelated audit operations.
-DO $acl$ DECLARE t text; r text; c record; role_sql text; v text; f record; BEGIN
+DO $acl$ DECLARE t text; r text; column_rec record; role_sql text; v text; f record; BEGIN
  FOREACH t IN ARRAY ARRAY['hitpay_settings','hitpay_secret_meta','public_payment_methods','store_duitnow_qr_history','payment_authority_epoch_v2','payment_fallback_evidence_v2','payment_authority_context_v2','payment_authority_receipts_v2'] LOOP
   FOR r IN SELECT 'PUBLIC' UNION ALL SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role','sandbox_exec','authenticator','ilwir_payment_readiness_issuer') LOOP
    role_sql:=CASE WHEN r='PUBLIC' THEN 'PUBLIC' ELSE quote_ident(r) END;
    EXECUTE format('REVOKE INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER ON TABLE public.%I FROM %s',t,role_sql);
    IF t LIKE 'payment_%_v2' THEN EXECUTE format('REVOKE ALL ON TABLE public.%I FROM %s',t,role_sql); END IF;
-   FOR c IN SELECT attname FROM pg_attribute WHERE attrelid=to_regclass('public.'||t) AND attnum>0 AND NOT attisdropped LOOP
-    EXECUTE format('REVOKE INSERT (%I), UPDATE (%I), REFERENCES (%I) ON TABLE public.%I FROM %s',c.attname,c.attname,c.attname,t,role_sql);
+   FOR column_rec IN SELECT attname FROM pg_attribute WHERE attrelid=to_regclass('public.'||t) AND attnum>0 AND NOT attisdropped LOOP
+    EXECUTE format('REVOKE INSERT (%I), UPDATE (%I), REFERENCES (%I) ON TABLE public.%I FROM %s',column_rec.attname,column_rec.attname,column_rec.attname,t,role_sql);
    END LOOP;
    IF r<>'PUBLIC' THEN
     FOREACH v IN ARRAY ARRAY['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] LOOP
