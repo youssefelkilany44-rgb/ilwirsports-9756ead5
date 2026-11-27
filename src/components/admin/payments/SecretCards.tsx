@@ -2,23 +2,12 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  KeyRound,
-  ShieldAlert,
-  ShieldCheck,
-  Eye,
-  EyeOff,
-  Copy,
-  Check,
-  Lock,
-} from "lucide-react";
+import { KeyRound, ShieldAlert, ShieldCheck, Eye, EyeOff, Copy, Check, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copyTextWithFallback } from "@/lib/clipboard";
-import {
-  saveHitpayCredentials,
-} from "@/lib/hitpay-settings.functions";
+import { saveHitpayCredentials } from "@/lib/hitpay-settings.functions";
 import type { HitpayAdminSettingsView } from "@/lib/hitpay-settings.types";
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { AsyncButton } from "@/components/ui/async-button";
@@ -160,7 +149,9 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
           </p>
         </div>
 
-        <p className="text-xs text-muted-foreground">Use Verified payment configuration above for a revision-bound mode change.</p>
+        <p className="text-xs text-muted-foreground">
+          Use Verified payment configuration above for a revision-bound mode change.
+        </p>
       </div>
 
       {/* Webhook Configuration Strip */}
@@ -315,7 +306,11 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
                     className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-label="Toggle sandbox standby salt visibility"
                   >
-                    {showSandboxStandby ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showSandboxStandby ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -348,7 +343,9 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
                   <h4 className="font-display text-sm font-bold text-foreground">
                     Live Production Vault
                   </h4>
-                  <p className="text-[10px] text-muted-foreground">Real Malaysian Ringgit settlements</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Real Malaysian Ringgit settlements
+                  </p>
                 </div>
               </div>
               <span
@@ -472,7 +469,6 @@ export function SecretCards({ settings, scope }: SecretCardsProps) {
           </div>
         </div>
       </div>
-
     </div>
   );
 }

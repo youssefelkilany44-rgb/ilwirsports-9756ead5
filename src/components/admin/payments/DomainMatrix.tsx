@@ -9,7 +9,7 @@ import {
 } from "@/lib/hitpay-settings.types";
 import type { PaymentChange, PaymentConfigView } from "@/lib/store/payment-configuration";
 
-export const DOMAIN_DISPLAY_META: Record<
+const DOMAIN_DISPLAY_META: Record<
   PaymentDomain,
   { label: string; description: string; tag: string }
 > = {
@@ -40,7 +40,7 @@ export const DOMAIN_DISPLAY_META: Record<
   },
 };
 
-export const RAIL_LABELS: Record<PaymentRail, string> = {
+const RAIL_LABELS: Record<PaymentRail, string> = {
   hitpay: "HitPay",
   whatsapp: "WhatsApp",
   duitnow: "DuitNow QR + OCR",
