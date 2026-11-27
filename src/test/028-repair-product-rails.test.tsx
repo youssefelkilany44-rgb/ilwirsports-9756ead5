@@ -104,7 +104,7 @@ describe("product payment rails", () => {
   it("reports unavailable when the server returns no enabled rails", async () => {
     h.resolve.mockResolvedValue({ rails: [], limited_by: [], free: false });
     show();
-    expect(await screen.findAllByText(/no payment methods are available/i)).toHaveLength(2);
+    expect(await screen.findAllByText(/no payment methods are selected/i)).toHaveLength(2);
     expect(screen.queryByTestId("pdp-payment-chips")).toBeNull();
   });
 

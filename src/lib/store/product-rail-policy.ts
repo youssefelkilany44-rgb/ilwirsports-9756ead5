@@ -6,6 +6,7 @@ export type RailFlags=z.infer<typeof railFlagsSchema>;
 export const productRailViewSchema=z.object({
  product_id:z.string().uuid(),revision:z.string().regex(/^[a-f0-9]{32}$/),configuration_revision:z.string().regex(/^[a-f0-9]{32}$/),
  paid:z.boolean(),active:z.boolean(),boost:z.boolean(),saved:railFlagsSchema,
+ mode:z.enum(["sandbox","live"]).optional(),
  rails:z.array(z.object({rail:z.enum(PAYMENT_RAILS),saved:z.boolean(),global_enabled:z.boolean(),provider_configured:z.boolean(),
  domain_allowed:z.boolean(),effective:z.boolean(),configuration_effective:z.boolean().optional(),reason:z.enum(["available","free_claim","global_disabled","provider_not_configured","domain_restricted","product_disabled","acceptance_paused"])}))
 });

@@ -49,7 +49,11 @@ export type CheckoutLimitingItem = {
 };
 
 export type ResolvedCheckoutRails = {
+  /** Rails that are authorized to initiate checkout right now (never display-only). */
   rails: PaymentRail[];
+  /** Product + global/domain selections, regardless of transaction readiness.
+   * Storefront informational UI only. NEVER use this for a payment decision. */
+  selected_rails?: PaymentRail[];
   limited_by: CheckoutLimitingItem[];
   free: boolean;
 };
@@ -116,6 +120,15 @@ async function resolveCheckoutRailsInternal(
 
   // Domain === "store"
   const storeBaseRails = PAYMENT_RAILS.filter((r) => checkRailEnabled(settings, "store", r));
+  // Merchant preferences are not transaction authorization. Preserve a separate,
+  // server-computed, read-only display intersection when checkout is not ready,
+  // so Sandbox/Live never erases the product's selected methods from its PDP.
+  // The checkout path below continues to use storeBaseRails exclusively.
+  const storeSelectedRails = PAYMENT_RAILS.filter((r) => {
+    const enabled = r === "hitpay" ? settings.hitpayEnabled
+      : r === "whatsapp" ? settings.whatsappEnabled : settings.duitnowEnabled;
+    return enabled === true && settings.domainRules.store?.[r] === true;
+  });
   if (items.length === 0) {
     return { rails: storeBaseRails, limited_by: [], free: false };
   }
@@ -205,6 +218,7 @@ async function resolveCheckoutRailsInternal(
   }
 
   let intersection = [...storeBaseRails];
+  let selectedIntersection = [...storeSelectedRails];
   const limited_by: CheckoutLimitingItem[] = [];
 
   for (const pid of paidProductIds) {
@@ -227,10 +241,12 @@ async function resolveCheckoutRailsInternal(
       });
     }
     intersection = intersection.filter((r) => flags[r] && (!boost || (r==="hitpay" && checkRailEnabled(settings,"boosts",r))));
+    selectedIntersection = selectedIntersection.filter((r) => flags[r] && (!boost || r === "hitpay"));
   }
 
   return {
     rails: intersection,
+    selected_rails: selectedIntersection,
     limited_by,
     free: false,
   };

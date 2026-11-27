@@ -94,6 +94,7 @@ const view: ProductRailView = {
   active: true,
   boost: false,
   saved: flags,
+  mode: "sandbox",
   rails: [
     {
       rail: "hitpay",
@@ -243,6 +244,17 @@ describe("Production query boundary regression", () => {
     expect(h.command).not.toHaveBeenCalled();
     mounted.unmount();
     expect(h.cleaned).toHaveBeenCalled();
+  });
+  it("updates Sandbox/Live labels and selected methods from the verified global event without a reload", async () => {
+    h.product.mockResolvedValue(view);
+    show(<ProductRailControls productId={id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
+    expect(await screen.findByTestId("product-rail-mode")).toHaveTextContent("Sandbox mode");
+    const changed = { ...view, configuration_revision: "d".repeat(32), mode: "live" as const };
+    h.product.mockResolvedValue(changed);
+    act(() => h.events.public_payment_methods());
+    await waitFor(() => expect(screen.getByTestId("product-rail-mode")).toHaveTextContent("Live mode"));
+    expect(h.command).not.toHaveBeenCalled();
   });
   it("previews product-only method changes before an audited confirmation and refreshes storefront caches", async () => {
     h.product.mockResolvedValue(view);

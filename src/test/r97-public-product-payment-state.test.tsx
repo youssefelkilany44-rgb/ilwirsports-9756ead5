@@ -10,12 +10,15 @@ const props = { product, resolved: { rails: [] as Array<"hitpay" | "whatsapp" | 
 
 afterEach(() => { cleanup(); retry.mockReset(); });
 describe("R97 public product payment truth", () => {
-  it("shows a checkout pause instead of claiming a configuration outage or no chosen methods", () => {
-    render(<ProductPaymentChips {...props} isPaused />);
-    expect(screen.getByTestId("pdp-payment-state")).toHaveAttribute("data-state", "paused");
-    expect(screen.getByText("Checkout temporarily paused")).toBeInTheDocument();
-    expect(screen.queryByText("No payment methods are available right now.")).toBeNull();
+  it("shows server-verified product selections without a payment-blocking banner", () => {
+    render(<ProductPaymentChips {...props}
+      resolved={{ rails: [], selected_rails: ["hitpay", "whatsapp"], free: false }} isPaused />);
+    expect(screen.getByTestId("pdp-payment-chips")).toHaveAttribute("data-state", "selected");
+    expect(screen.getByText("HitPay (Card/FPX)")).toBeInTheDocument();
+    expect(screen.getByText("WhatsApp Order")).toBeInTheDocument();
+    expect(screen.queryByText(/Checkout temporarily paused/)).toBeNull();
     expect(screen.queryByText(/Accepted:/)).toBeNull();
+    expect(screen.getByText(/Checkout verifies availability/)).toBeInTheDocument();
   });
   it("keeps failed authority reads separate from a deliberate pause and offers retry", () => {
     render(<ProductPaymentChips {...props} isError isPaused />);
