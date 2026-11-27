@@ -1963,6 +1963,24 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             </div>
           )}
 
+          {/* Spec 028 FR-028-111: product payment status must be visible on
+              mobile too. The original instance lives inside the desktop-only
+              inline CTA (hidden lg:block); this in-flow instance reuses the
+              same server-validated rails and Realtime query, never an
+              independently cached or client-invented payment preference. */}
+          {!isExternalLink && (
+          <div className="mt-3 lg:hidden" data-testid="pdp-payment-mobile">
+            <ProductPaymentChips
+              product={product}
+              resolved={productRails}
+              isChecking={productRailsQuery.isFetching || rails.isLoading || rails.isRefreshing}
+              isPaused={rails.isPaused}
+              isError={productRailsQuery.isError || rails.isError}
+              onRetry={() => { void productRailsQuery.refetch(); void rails.refetch(); }}
+            />
+          </div>
+          )}
+
           {/* CTA — desktop inline (only once the PDP goes 2-col at lg). An
               external_link has its own link-out CTA above and no bag controls. */}
           {!isExternalLink && (
