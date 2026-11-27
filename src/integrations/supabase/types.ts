@@ -6621,6 +6621,102 @@ export type Database = {
           },
         ]
       }
+      payment_authority_context_v2: {
+        Row: {
+          actor: string
+          operation_key: string
+          request: Json
+          scope: string
+          target: string | null
+          xid: number
+        }
+        Insert: {
+          actor: string
+          operation_key: string
+          request: Json
+          scope: string
+          target?: string | null
+          xid: number
+        }
+        Update: {
+          actor?: string
+          operation_key?: string
+          request?: Json
+          scope?: string
+          target?: string | null
+          xid?: number
+        }
+        Relationships: []
+      }
+      payment_authority_epoch_v2: {
+        Row: {
+          epoch: number
+          id: number
+        }
+        Insert: {
+          epoch: number
+          id: number
+        }
+        Update: {
+          epoch?: number
+          id?: number
+        }
+        Relationships: []
+      }
+      payment_authority_receipts_v2: {
+        Row: {
+          actor: string
+          operation_key: string
+          request: Json
+          result: Json
+          scope: string
+          target: string | null
+        }
+        Insert: {
+          actor: string
+          operation_key: string
+          request: Json
+          result: Json
+          scope: string
+          target?: string | null
+        }
+        Update: {
+          actor?: string
+          operation_key?: string
+          request?: Json
+          result?: Json
+          scope?: string
+          target?: string | null
+        }
+        Relationships: []
+      }
+      payment_fallback_evidence_v2: {
+        Row: {
+          evidence_sha256: string
+          expires_at: string
+          issued_at: string
+          issuer: string
+          mode: string
+          revision: string
+        }
+        Insert: {
+          evidence_sha256: string
+          expires_at: string
+          issued_at: string
+          issuer: string
+          mode: string
+          revision: string
+        }
+        Update: {
+          evidence_sha256?: string
+          expires_at?: string
+          issued_at?: string
+          issuer?: string
+          mode?: string
+          revision?: string
+        }
+        Relationships: []
+      }
       payment_message_reports: {
         Row: {
           created_at: string
@@ -12069,6 +12165,7 @@ export type Database = {
           entity_id: string | null
           id: string
           idempotency_key: string | null
+          omni_product_request: Json | null
         }
         Insert: {
           action: string
@@ -12080,6 +12177,7 @@ export type Database = {
           entity_id?: string | null
           id?: string
           idempotency_key?: string | null
+          omni_product_request?: Json | null
         }
         Update: {
           action?: string
@@ -12091,6 +12189,7 @@ export type Database = {
           entity_id?: string | null
           id?: string
           idempotency_key?: string | null
+          omni_product_request?: Json | null
         }
         Relationships: []
       }
@@ -15867,6 +15966,29 @@ export type Database = {
         }
         Returns: boolean
       }
+      _payment_admin_v2: { Args: { a: string }; Returns: boolean }
+      _payment_authority_lock_v2: { Args: never; Returns: undefined }
+      _payment_duitnow_ready_v2: {
+        Args: { s: Database["public"]["Tables"]["hitpay_settings"]["Row"] }
+        Returns: boolean
+      }
+      _payment_hitpay_ready_v2: { Args: { m: string }; Returns: boolean }
+      _payment_locked_v2: { Args: { d: string; k: string }; Returns: boolean }
+      _payment_product_ready_v2: {
+        Args: { d: string; k: string; r: Json }
+        Returns: boolean
+      }
+      _payment_rail_shape_v2: { Args: { r: Json }; Returns: boolean }
+      _payment_rails_reduction_v2: {
+        Args: { newr: Json; oldr: Json }
+        Returns: boolean
+      }
+      _payment_staff_v2: { Args: { a: string }; Returns: boolean }
+      _payment_vault_ready_v2: { Args: { m: string }; Returns: boolean }
+      _payment_whatsapp_ready_v2: {
+        Args: { s: Database["public"]["Tables"]["hitpay_settings"]["Row"] }
+        Returns: boolean
+      }
       _place_lineup_spot: {
         Args: {
           p_is_host_move: boolean
@@ -15962,6 +16084,18 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      admin_confirm_product_payment_rails_v1: {
+        Args: {
+          p_actor: string
+          p_configuration_revision: string
+          p_effective: Json
+          p_key: string
+          p_product_id: string
+          p_rails: Json
+          p_revision: string
+        }
+        Returns: Json
+      }
       admin_grant_membership: {
         Args: {
           _cycle?: string
@@ -15982,6 +16116,19 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      admin_initial_sandbox_setup_status_v1: {
+        Args: { p_actor: string }
+        Returns: boolean
+      }
+      admin_initial_sandbox_setup_v1: {
+        Args: {
+          p_actor: string
+          p_api_key: string
+          p_salt: string
+          p_standby_salt?: string
+        }
+        Returns: boolean
       }
       admin_list_memberships: {
         Args: {
@@ -16018,6 +16165,12 @@ export type Database = {
         }[]
       }
       admin_membership_kpis: { Args: never; Returns: Json }
+      admin_payment_configuration_authority_v2: { Args: never; Returns: Json }
+      admin_payment_readiness_v2: { Args: never; Returns: Json }
+      admin_product_rail_snapshot_v1: {
+        Args: { p_product_id: string }
+        Returns: Json
+      }
       admin_queue_product_launch_campaign: {
         Args: {
           p_actor_id: string
@@ -16055,6 +16208,15 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      admin_save_hitpay_credentials_v2: {
+        Args: {
+          p_actor: string
+          p_mode: string
+          p_revision: string
+          p_values: Json
+        }
+        Returns: Json
       }
       admin_set_order_production_lock:
         | {
@@ -16213,6 +16375,17 @@ export type Database = {
           p_duitnow_account_name: string
           p_duitnow_account_number: string
           p_duitnow_qr_image_url: string
+          p_whatsapp_number: string
+        }
+        Returns: Json
+      }
+      admin_update_whatsapp_duitnow_v2: {
+        Args: {
+          p_actor: string
+          p_duitnow_account_name: string
+          p_duitnow_account_number: string
+          p_duitnow_qr_image_url: string
+          p_revision: string
           p_whatsapp_number: string
         }
         Returns: Json
@@ -17355,6 +17528,17 @@ export type Database = {
         Returns: Json
       }
       hitpay_admin_settings_view: { Args: never; Returns: Json }
+      hitpay_config_revision_v1: { Args: never; Returns: string }
+      hitpay_confirm_config_v1: {
+        Args: {
+          p_actor: string
+          p_change: Json
+          p_live_check?: string
+          p_operation_key: string
+          p_revision: string
+        }
+        Returns: Json
+      }
       hitpay_runtime_credentials: { Args: { p_mode: string }; Returns: Json }
       hitpay_runtime_mode: { Args: never; Returns: string }
       host_confirm_venue_payment: {
