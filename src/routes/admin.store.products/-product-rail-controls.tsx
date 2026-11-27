@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   getProductRailManagement,
   confirmProductRailManagement,
@@ -41,6 +42,7 @@ export function ProductRailControls({
 }
 
 function PaidProductRailControls({ productId }: { productId: string }) {
+  const lastRevision = useRef<string | null>(null);
   const [open, setOpen] = useState(false),
     [edit, setEdit] = useState<RailFlags | null>(null),
     [preview, setPreview] = useState<Extract<ProductRailResult, { state: "preview" }> | null>(null),
@@ -55,18 +57,50 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     enabled: open,
     throwOnError: false,
     retry: false,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    refetchInterval: open ? 15_000 : false,
+    refetchInterval: open ? 60_000 : false,
     meta: { errorToastHandledLocally: true },
   });
-  const view = query.isSuccess && !query.isFetching ? query.data : undefined,
+  // Spec 028 FR-028-111: paid product switches live-sync between admin screens
+  // and with the customer PDP. Subscribe only while the card is expanded;
+  // closing/unmounting it releases the socket and all listeners.
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const refresh = () => {
+      if (active) void qc.invalidateQueries({ queryKey: ["product-rail-management", productId] });
+    };
+    const close = createSafeChannel(
+      `merchant:product-rails:${productId}`,
+      (channel) => {
+        channel.on("postgres_changes", {
+          event: "UPDATE", schema: "public", table: "products", filter: `id=eq.${productId}`,
+        }, refresh);
+        channel.on("postgres_changes", {
+          event: "*", schema: "public", table: "public_payment_methods",
+        }, refresh);
+      },
+      (status) => {
+        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") refresh();
+      },
+    );
+    return () => { active = false; close(); };
+  }, [open, productId, qc]);
+  // Keep a known snapshot visible while a background request runs or fails.
+  // The server still refuses every write until the new read succeeds.
+  const view = query.data,
     saved = edit ?? view?.saved;
   useEffect(() => {
-    setEdit(null);
-    setPreview(null);
-  }, [productId, query.data?.revision, query.data?.configuration_revision, query.isError]);
+    const revision = query.data ? `${query.data.revision}:${query.data.configuration_revision}` : null;
+    if (!revision) return;
+    if (lastRevision.current && lastRevision.current !== revision) {
+      setPreview(null);
+      if (edit) setMessage("Settings changed elsewhere. Your selections are preserved; review them and preview again.");
+    }
+    lastRevision.current = revision;
+  }, [productId, query.data?.revision, query.data?.configuration_revision, edit]);
   async function submit(confirm: boolean) {
     if (!view || !view.paid || !saved || busy || query.isError || query.isFetching) return;
     if (
@@ -97,10 +131,18 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       });
       if (result.state === "preview") setPreview(result);
       else {
-        setMessage("Audit receipt " + result.audit_id + " · Read-back: " + result.read_back);
+        setMessage(result.read_back === "verified"
+          ? "Saved and verified. Open product pages will update automatically."
+          : "Change recorded. The latest read-back is pending; check again before making another change.");
         setEdit(null);
         setPreview(null);
-        await qc.invalidateQueries({ queryKey: ["product-rail-management", productId] });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["product-rail-management", productId] }),
+          qc.invalidateQueries({ queryKey: ["admin-products"] }),
+          qc.invalidateQueries({ queryKey: ["storefront"] }),
+          qc.invalidateQueries({ queryKey: ["product-checkout-rails"] }),
+          qc.invalidateQueries({ queryKey: ["payment-methods"] }),
+        ]);
       }
     } catch (e) {
       setMessage(
@@ -123,12 +165,13 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       >
         Payment methods {open ? "−" : "+"}
       </button>
+      <p className="text-[11px] text-muted-foreground">Choose how customers may pay for this product after checkout is approved. Opening this panel does not change checkout.</p>
       {open && (
         <>
-          {query.isFetching && <p>Reading configuration…</p>}
+          {query.isFetching && <p role="status" className="text-xs text-muted-foreground">Syncing current settings… Your selections are preserved.</p>}
           {query.isError && (
             <p role="alert">
-              Configuration unavailable.{" "}
+              Latest payment settings could not be verified. Saved choices are shown for reference, but saving is paused.{" "}
               <button type="button" onClick={() => void query.refetch()}>
                 Retry
               </button>
@@ -138,7 +181,7 @@ function PaidProductRailControls({ productId }: { productId: string }) {
             <>
               <p>
                 {view.paid
-                  ? "Saved preferences are separate from effective checkout availability."
+                  ? "Step 1: Choose methods for this product. These are saved preferences; they do not activate customer payments."
                   : "Free claim: no payment required."}
               </p>
               {view.paid && (
@@ -147,13 +190,14 @@ function PaidProductRailControls({ productId }: { productId: string }) {
                     <div key={r.rail} className="border rounded p-2">
                       <label className="flex items-center justify-between gap-2">
                         <span>
-                          {labels[r.rail]} · saved {view.saved[r.rail] ? "on" : "off"}
+                          <span className="font-semibold">{labels[r.rail]}</span>
+                          <span className="ml-1 text-muted-foreground">· Saved {view.saved[r.rail] ? "on" : "off"}</span>
                         </span>
                         <input
                           aria-label={labels[r.rail] + " preference"}
                           type="checkbox"
                           checked={saved[r.rail]}
-                          disabled={busy || !!preview || view.boost || !view.paid}
+                          disabled={busy || query.isError || query.isFetching || !!preview || view.boost || !view.paid}
                           onChange={(e) => {
                             setEdit({ ...saved, [r.rail]: e.target.checked });
                             setPreview(null);
@@ -161,16 +205,20 @@ function PaidProductRailControls({ productId }: { productId: string }) {
                         />
                       </label>
                       <p>
-                        {preview ? "Proposed" : "Current"}: {reasons[r.reason]}
+                        {preview ? "After saving" : "Customer checkout"}: {reasons[r.reason]}
                       </p>
                       <p>
-                        Global {r.global_enabled ? "on" : "off"} · provider{" "}
-                        {r.provider_configured ? "configured" : "not verified"} · domain{" "}
-                        {r.domain_allowed ? "allowed" : "blocked"}
+                        Platform {r.global_enabled ? "allows" : "blocks"} · Setup {r.provider_configured ? "saved" : "missing"} · Store rule {r.domain_allowed ? "allows" : "blocks"}
                       </p>
                     </div>
                   ))}
                 </div>
+              )}
+              {view.paid && (
+                <p className="text-[11px] text-muted-foreground">
+                  Step 2: Preview the impact of your choices. Step 3: Confirm to save them for this product.
+                  Saving does not bypass global checkout approval.
+                </p>
               )}
               {view.paid && (
                 <div className="flex flex-wrap gap-2">
@@ -187,17 +235,18 @@ function PaidProductRailControls({ productId }: { productId: string }) {
                   <button
                     className="border rounded px-3 py-2"
                     type="button"
-                    disabled={busy || !edit || !!preview}
+                    disabled={busy || query.isError || query.isFetching || !edit || !!preview}
                     onClick={() => void submit(false)}
                   >
                     Preview change
                   </button>
                   {preview && (
                     <>
+                      <p role="status" className="w-full text-xs font-semibold">Step 3: Confirm this product's payment preferences. Open product pages update when the audited save is verified.</p>
                       <button
                         className="border rounded px-3 py-2"
                         type="button"
-                        disabled={busy || preview.blockers.length > 0}
+                        disabled={busy || query.isError || query.isFetching || preview.blockers.length > 0}
                         onClick={() => void submit(true)}
                       >
                         Confirm change
@@ -222,8 +271,7 @@ function PaidProductRailControls({ productId }: { productId: string }) {
                 !preview.proposed.rails.some((r) => r.effective) &&
                 preview.blockers.length === 0 && (
                   <p role="status">
-                    This reduction leaves the product visible, but without an available payment
-                    method.
+                    These choices can be saved now; customer checkout remains paused until the payment provider is approved.
                   </p>
                 )}
               {preview?.blockers.map((b) => (

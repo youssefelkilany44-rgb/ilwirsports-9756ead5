@@ -27,6 +27,7 @@ import { railAllowed, useRealtimePaymentMethods } from "@/lib/use-realtime-payme
 
 const available = {
   authority_version: "payment-authority-v2",
+  accepting_new_payments: true,
   hitpay_ready_until: null,
   hitpay_enabled: true,
   whatsapp_enabled: true,
@@ -53,6 +54,10 @@ describe("public payment availability", () => {
     expect(normalizePublicPaymentMethods({ hitpay_enabled: true }).hitpayReady).toBe(false);
     expect(normalizePublicPaymentMethods({ ...available, domain_rules: {} }).allowed_for_domain).toEqual([]);
     expect(normalizePublicPaymentMethods(available).allowed_for_domain).toEqual(["hitpay", "whatsapp"]);
+    expect(normalizePublicPaymentMethods({ ...available, accepting_new_payments: false }).allowed_for_domain).toEqual([]);
+    expect(normalizePublicPaymentMethods({ ...available, accepting_new_payments: false }).acceptingNewPayments).toBe(false);
+    expect(normalizePublicPaymentMethods({ ...available, accepting_new_payments: false }).hitpayEnabled).toBe(true);
+    expect(normalizePublicPaymentMethods({ ...available, accepting_new_payments: undefined }).allowed_for_domain).toEqual([]);
     expect(normalizePublicPaymentMethods({...available,authority_version:undefined}).allowed_for_domain).toEqual([]);
     expect(normalizePublicPaymentMethods({...available,hitpay_ready_until:undefined}).hitpayReady).toBe(false);
     expect(normalizePublicPaymentMethods({...available,hitpay_ready_until:new Date(Date.now()-1000).toISOString()}).hitpayReady).toBe(false);

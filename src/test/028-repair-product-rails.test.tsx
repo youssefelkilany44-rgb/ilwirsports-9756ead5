@@ -91,7 +91,7 @@ describe("product payment rails", () => {
     view.unmount();
     h.resolve.mockReset().mockRejectedValue(new Error("rails unavailable"));
     show();
-    expect(await screen.findByText(/could not check payment options/i)).toBeInTheDocument();
+    expect(await screen.findByText(/payment status could not be verified/i)).toBeInTheDocument();
     expect(screen.queryByText(/hitpay \(card\/fpx\)|whatsapp order|duitnow qr/i)).toBeNull();
     h.resolve.mockResolvedValue({ rails: ["hitpay"], limited_by: [], free: false });
     fireEvent.click(screen.getByRole("button", { name: /retry payment options/i }));

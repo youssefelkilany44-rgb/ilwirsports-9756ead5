@@ -48,7 +48,8 @@ export function normalizePublicPaymentMethods(
   domain: PaymentDomain = "store",
 ): PublicPaymentMethods {
   const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const verified = row.authority_version === "payment-authority-v2";
+  const verified = row.authority_version === "payment-authority-v2" && typeof row.accepting_new_payments === "boolean";
+  const acceptingNewPayments = verified && row.accepting_new_payments === true;
   const hitpayEnabled = verified && row.hitpay_enabled === true;
   const whatsappEnabled = verified && row.whatsapp_enabled === true;
   const duitnowEnabled = verified && row.duitnow_enabled === true;
@@ -64,9 +65,9 @@ export function normalizePublicPaymentMethods(
       : null;
 
   const expires = row.hitpay_ready_until;
-  const hitpayReady = hitpayEnabled && row.hitpay_ready === true && publicHitpayNotExpired(expires);
-  const whatsappReady = whatsappEnabled && row.whatsapp_ready === true;
-  const duitnowReady = duitnowEnabled && row.duitnow_ready === true;
+  const hitpayReady = acceptingNewPayments && hitpayEnabled && row.hitpay_ready === true && publicHitpayNotExpired(expires);
+  const whatsappReady = acceptingNewPayments && whatsappEnabled && row.whatsapp_ready === true;
+  const duitnowReady = acceptingNewPayments && duitnowEnabled && row.duitnow_ready === true;
 
   const domainRules = parseDomainRules(row.domain_rules);
   const allowedForDomain = computeAllowedForDomain(
@@ -76,6 +77,7 @@ export function normalizePublicPaymentMethods(
   );
 
   return {
+    acceptingNewPayments,
     hitpayEnabled,
     whatsappEnabled,
     duitnowEnabled,
@@ -124,7 +126,10 @@ export const getPublicPaymentMethods = createServerFn({ method: "GET" })
     if (error || !rpcData || typeof rpcData !== "object" || Array.isArray(rpcData)) {
       throw new Error("[payment_unavailable] Could not check payment methods. Please try again.");
     }
-    if ((rpcData as Record<string,unknown>).authority_version !== "payment-authority-v2") throw new Error("[payment_unavailable] Verified payment authority unavailable.");
+    const row = rpcData as Record<string, unknown>;
+    if (row.authority_version !== "payment-authority-v2" || typeof row.accepting_new_payments !== "boolean") {
+      throw new Error("[payment_unavailable] Verified payment authority unavailable.");
+    }
     return normalizePublicPaymentMethods(rpcData, domain);
   });
 
