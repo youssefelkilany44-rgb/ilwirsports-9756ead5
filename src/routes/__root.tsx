@@ -386,11 +386,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       navigator.onLine === false) {
       return { ...locale, adCountry: null, branding: FALLBACK_PUBLIC_BRANDING, adNetwork: DEFAULT_AD_PROVIDER_SETTINGS };
     }
+    // Both requests are independent public settings reads. Awaiting them in
+    // series added a full extra backend round trip to the SSR TTFB of every
+    // tab, including Home and Sessions. Start both reads before awaiting either.
+    // Keep the independent fail-safe defaults: a branding failure must not
+    // block a valid advertising policy, or vice versa.
+    const [branding, adNetwork] = await Promise.all([
+      getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
+      getPublicAdProviderSettings().catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
+    ]);
     return {
       ...locale,
       adCountry,
-      branding: await getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
-      adNetwork: await getPublicAdProviderSettings().catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
+      branding,
+      adNetwork,
     };
   },
   head: ({ matches, loaderData }) => {

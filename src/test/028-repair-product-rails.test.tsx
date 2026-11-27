@@ -77,9 +77,10 @@ function show() {
 describe("product payment rails", () => {
   it("renders only the product-specific server intersection", async () => {
     show();
-    const chips = await screen.findByTestId("pdp-payment-chips");
-    await waitFor(() => expect(chips).toHaveTextContent(/hitpay/i));
-    expect(chips).not.toHaveTextContent(/whatsapp|duitnow/i);
+    const chips = await screen.findAllByTestId("pdp-payment-chips");
+    expect(chips).toHaveLength(2); // mobile and desktop use the identical verified rails
+    await waitFor(() => chips.forEach((chip) => expect(chip).toHaveTextContent(/hitpay/i)));
+    chips.forEach((chip) => expect(chip).not.toHaveTextContent(/whatsapp|duitnow/i));
     expect(h.resolve).toHaveBeenCalledWith({ data: { domain: "store", items: [{ product_id: PRODUCT, quantity: 1 }] } });
   });
 
@@ -91,28 +92,40 @@ describe("product payment rails", () => {
     view.unmount();
     h.resolve.mockReset().mockRejectedValue(new Error("rails unavailable"));
     show();
-    expect(await screen.findByText(/payment status could not be verified/i)).toBeInTheDocument();
+    expect(await screen.findAllByText(/payment status could not be verified/i)).toHaveLength(2);
     expect(screen.queryByText(/hitpay \(card\/fpx\)|whatsapp order|duitnow qr/i)).toBeNull();
     h.resolve.mockResolvedValue({ rails: ["hitpay"], limited_by: [], free: false });
-    fireEvent.click(screen.getByRole("button", { name: /retry payment options/i }));
-    expect(await screen.findByTestId("pdp-payment-chips")).toHaveTextContent(/hitpay/i);
+    fireEvent.click(screen.getAllByRole("button", { name: /retry payment options/i })[0]);
+    const chips = await screen.findAllByTestId("pdp-payment-chips");
+    expect(chips).toHaveLength(2);
+    chips.forEach((chip) => expect(chip).toHaveTextContent(/hitpay/i));
   });
 
   it("reports unavailable when the server returns no enabled rails", async () => {
     h.resolve.mockResolvedValue({ rails: [], limited_by: [], free: false });
     show();
-    expect(await screen.findByText(/no payment methods are available/i)).toBeInTheDocument();
+    expect(await screen.findAllByText(/no payment methods are available/i)).toHaveLength(2);
     expect(screen.queryByTestId("pdp-payment-chips")).toBeNull();
   });
 
   it("updates the product-specific chips after a realtime product event", async () => {
     show();
-    await waitFor(() => expect(screen.getByTestId("pdp-payment-chips")).toHaveTextContent(/hitpay/i));
+    await waitFor(() => {
+      const chips = screen.getAllByTestId("pdp-payment-chips");
+      expect(chips).toHaveLength(2);
+      chips.forEach((chip) => expect(chip).toHaveTextContent(/hitpay/i));
+    });
     h.resolve.mockResolvedValue({ rails: ["whatsapp"], limited_by: [], free: false });
     expect(h.callbacks.products).toBeTypeOf("function");
     act(() => h.callbacks.products());
-    await waitFor(() => expect(screen.getByTestId("pdp-payment-chips")).toHaveTextContent(/whatsapp/i));
-    expect(screen.getByTestId("pdp-payment-chips")).not.toHaveTextContent(/hitpay/i);
+    await waitFor(() => {
+      const chips = screen.getAllByTestId("pdp-payment-chips");
+      expect(chips).toHaveLength(2);
+      chips.forEach((chip) => {
+        expect(chip).toHaveTextContent(/whatsapp/i);
+        expect(chip).not.toHaveTextContent(/hitpay/i);
+      });
+    });
   });
 
   it("polls the product-specific rails when the realtime channel is not connected", async () => {
@@ -124,7 +137,9 @@ describe("product payment rails", () => {
       h.resolve.mockResolvedValue({ rails: ["whatsapp"], limited_by: [], free: false });
       await act(async () => { await vi.advanceTimersByTimeAsync(15_100); });
       expect(h.resolve.mock.calls.length).toBeGreaterThanOrEqual(2);
-      expect(screen.getByTestId("pdp-payment-chips")).toHaveTextContent(/whatsapp/i);
+      const chips = screen.getAllByTestId("pdp-payment-chips");
+      expect(chips).toHaveLength(2);
+      chips.forEach((chip) => expect(chip).toHaveTextContent(/whatsapp/i));
     } finally { vi.useRealTimers(); }
   });
 });
