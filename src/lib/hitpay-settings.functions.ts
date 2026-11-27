@@ -44,18 +44,25 @@ function assertVerifiedQrAccountNameUnchanged(
   const currentName = current.duitnowAccountName?.trim() || null;
   const nextName = proposedName?.trim() || null;
   if (nextName !== currentName) {
-    throw new Error("[duitnow_qr_use_studio] Change the verified QR account name through QR Studio confirmation.");
+    throw new Error(
+      "[duitnow_qr_use_studio] Change the verified QR account name through QR Studio confirmation.",
+    );
   }
 }
 const qrMutations = supabaseAdmin as unknown as {
-  rpc(name: string, params: Record<string, unknown>): Promise<{ data: { ok?: boolean } | null; error: unknown }>;
+  rpc(
+    name: string,
+    params: Record<string, unknown>,
+  ): Promise<{ data: { ok?: boolean } | null; error: unknown }>;
 };
 
 function strictParse<T>(schema: z.ZodType<T>, input: unknown): T {
   const res = schema.safeParse(input ?? {});
   if (!res.success) {
     const issue = res.error.issues[0];
-    const detail = issue ? `${issue.path.join(".") || "input"}: ${issue.message}` : "invalid fields";
+    const detail = issue
+      ? `${issue.path.join(".") || "input"}: ${issue.message}`
+      : "invalid fields";
     throw new Error(`[invalid_input] Invalid request (${detail}) — check field names and values.`);
   }
   return res.data;
@@ -81,7 +88,7 @@ async function logAdminPaymentAudit(
 }
 
 async function loadDuitNowQrHistory(): Promise<StoreDuitNowQrHistoryItem[]> {
-  const { data, error } = await (supabaseAdmin as any)
+  const { data, error } = await supabaseAdmin
     .from("store_duitnow_qr_history")
     .select("id, image_path, merchant_name, uploaded_by, created_at, activated_at, deactivated_at")
     .order("created_at", { ascending: false })
@@ -100,7 +107,9 @@ async function loadDuitNowQrHistory(): Promise<StoreDuitNowQrHistoryItem[]> {
           .from(STORE_QR_BUCKET)
           .createSignedUrl(imagePath, 60 * 60);
         if (signError || !signed?.signedUrl) {
-          throw new Error("[qr_history_unavailable] A historical QR image could not be loaded — try again.");
+          throw new Error(
+            "[qr_history_unavailable] A historical QR image could not be loaded — try again.",
+          );
         }
         signedUrl = signed?.signedUrl ?? null;
       }
@@ -125,7 +134,9 @@ async function loadSettingsAfterQrChange(deps: HitpaySettingsDeps, actorId: stri
   try {
     return await getHitpayAdminView(deps, actorId);
   } catch {
-    throw new Error("[qr_saved_refresh_failed] QR change saved, but settings could not be reloaded — refresh to verify.");
+    throw new Error(
+      "[qr_saved_refresh_failed] QR change saved, but settings could not be reloaded — refresh to verify.",
+    );
   }
 }
 
@@ -150,7 +161,10 @@ function serverDeps(): HitpaySettingsDeps {
       return (data ?? []) as HitpayWebhookDeliveryRow[];
     },
     async resolveDisplayNames(ids) {
-      const { data, error } = await supabaseAdmin.from("profiles").select("id, display_name").in("id", ids);
+      const { data, error } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", ids);
       if (error) return {};
       return Object.fromEntries(
         (data ?? []).map((row) => [row.id, row.display_name?.trim() || "an admin"] as const),
@@ -167,13 +181,16 @@ const EmptyStrictSchema = z.object({}).strict();
 
 // Legacy credential and destination writers also require the new authority.
 async function requirePaymentSettingsWriteAuthority(actorId: string) {
-  const { assertPaymentSettingsWriteAuthority } = await import("./store/payment-configuration.server");
+  const { assertPaymentSettingsWriteAuthority } =
+    await import("./store/payment-configuration.server");
   return assertPaymentSettingsWriteAuthority(actorId);
 }
 
 export const getPaymentOrchestrationSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
+  .inputValidator((input: unknown) =>
+    input === undefined ? {} : strictParse(EmptyStrictSchema, input),
+  )
   .handler(async ({ context }) => getHitpayAdminView(serverDeps(), context.userId));
 
 export const getHitpayAdminSettings = getPaymentOrchestrationSettings;
@@ -192,7 +209,9 @@ export const updatePaymentRailMode = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => strictParse(UpdateRailModeSchema, input))
   .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
     await assertAdmin(context.userId);
-    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
+    throw new Error(
+      "Use Verified payment configuration: preview and confirm the revision-bound change.",
+    );
   });
 
 export const updatePaymentRailFn = updatePaymentRailMode;
@@ -212,7 +231,9 @@ export const updateDomainPaymentRules = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => strictParse(UpdateDomainRuleSchema, input))
   .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
     await assertAdmin(context.userId);
-    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
+    throw new Error(
+      "Use Verified payment configuration: preview and confirm the revision-bound change.",
+    );
   });
 
 export const updateDomainRuleFn = updateDomainPaymentRules;
@@ -221,6 +242,7 @@ export const updateDomainRuleFn = updateDomainPaymentRules;
 
 const UpdateManualRailsContractSchema = z
   .object({
+    expected_revision: z.string().regex(/^[a-f0-9]{32}$/),
     whatsapp_number: z.string().max(24).nullable().optional(),
     duitnow_account_name: z.string().max(120).nullable().optional(),
     duitnow_account_number: z.string().max(80).nullable().optional(),
@@ -230,6 +252,7 @@ const UpdateManualRailsContractSchema = z
 
 const UpdateManualRailsLegacySchema = z
   .object({
+    expected_revision: z.string().regex(/^[a-f0-9]{32}$/),
     whatsappNumber: z.string().max(24).nullable(),
     duitnowAccountName: z.string().max(120).nullable(),
     duitnowAccountNumber: z.string().max(80).nullable(),
@@ -241,11 +264,21 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateManualRailsContractSchema, input))
   .handler(async ({ context, data }) => {
-    await requirePaymentSettingsWriteAuthority(context.userId);
+    const currentRevision = await requirePaymentSettingsWriteAuthority(context.userId);
+    if (data.expected_revision !== currentRevision) {
+      throw new Error(
+        "[manual_rails_stale] Payment details changed in another session. Review the latest values.",
+      );
+    }
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
-    if (data.duitnow_qr_image_url !== undefined && data.duitnow_qr_image_url !== current.duitnowQrImageUrl) {
-      throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
+    if (
+      data.duitnow_qr_image_url !== undefined &&
+      data.duitnow_qr_image_url !== current.duitnowQrImageUrl
+    ) {
+      throw new Error(
+        "[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.",
+      );
     }
     assertVerifiedQrAccountNameUnchanged(current, data.duitnow_account_name);
     const { data: rawSettings, error: settingsError } = await supabaseAdmin
@@ -254,20 +287,29 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
       .eq("id", 1)
       .maybeSingle();
     if (settingsError || !rawSettings) {
-      throw new Error("[manual_rails_save_failed] Payment settings could not be loaded — try again.");
+      throw new Error(
+        "[manual_rails_save_failed] Payment settings could not be loaded — try again.",
+      );
     }
 
     await updateWhatsAppDuitNowSettings(deps, {
       actorId: context.userId,
-      whatsappNumber: data.whatsapp_number !== undefined ? data.whatsapp_number : current.whatsapp_number,
+      expectedRevision: data.expected_revision,
+      whatsappNumber:
+        data.whatsapp_number !== undefined ? data.whatsapp_number : current.whatsapp_number,
       duitnowAccountName:
-        data.duitnow_account_name !== undefined ? data.duitnow_account_name : current.duitnowAccountName,
+        data.duitnow_account_name !== undefined
+          ? data.duitnow_account_name
+          : current.duitnowAccountName,
       duitnowAccountNumber:
         data.duitnow_account_number !== undefined
           ? data.duitnow_account_number
-          : ((rawSettings as { duitnow_account_number?: string | null } | null)?.duitnow_account_number ?? null),
+          : ((rawSettings as { duitnow_account_number?: string | null } | null)
+              ?.duitnow_account_number ?? null),
       duitnowQrImageUrl:
-        data.duitnow_qr_image_url !== undefined ? data.duitnow_qr_image_url : current.duitnowQrImageUrl,
+        data.duitnow_qr_image_url !== undefined
+          ? data.duitnow_qr_image_url
+          : current.duitnowQrImageUrl,
     });
     await logAdminPaymentAudit(context.userId, "payment.manual_rails_updated", "1", {
       has_whatsapp: Boolean(data.whatsapp_number ?? current.whatsapp_number),
@@ -280,16 +322,25 @@ export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateManualRailsLegacySchema, input))
   .handler(async ({ context, data }) => {
-    await requirePaymentSettingsWriteAuthority(context.userId);
+    const currentRevision = await requirePaymentSettingsWriteAuthority(context.userId);
+    if (data.expected_revision !== currentRevision) {
+      throw new Error(
+        "[manual_rails_stale] Payment details changed in another session. Review the latest values.",
+      );
+    }
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
     if (data.duitnowQrImageUrl !== current.duitnowQrImageUrl) {
-      throw new Error("[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.");
+      throw new Error(
+        "[duitnow_qr_use_studio] Change the QR through the verified DuitNow QR studio.",
+      );
     }
     assertVerifiedQrAccountNameUnchanged(current, data.duitnowAccountName);
+    const { expected_revision, ...legacyFields } = data;
     const res = await updateWhatsAppDuitNowSettings(deps, {
       actorId: context.userId,
-      ...data,
+      expectedRevision: expected_revision,
+      ...legacyFields,
     });
     await logAdminPaymentAudit(context.userId, "payment.manual_rails_updated", "1", {
       has_whatsapp: Boolean(data.whatsappNumber),
@@ -315,19 +366,40 @@ export const saveHitpayCredentials = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const revision = await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
-    const {mode: prefix, ...fields} = data;
-    const values = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==undefined).map(([k,v])=>[k,v!.trim()]));
-    if (!Object.keys(values).length || Object.values(values).some(v=>!/^\S{8,512}$/.test(v)) ||
-        new Set(Object.values(values)).size !== Object.keys(values).length) {
+    const { mode: prefix, ...fields } = data;
+    const values = Object.fromEntries(
+      Object.entries(fields)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, v!.trim()]),
+    );
+    if (
+      !Object.keys(values).length ||
+      Object.values(values).some((v) => !/^\S{8,512}$/.test(v)) ||
+      new Set(Object.values(values)).size !== Object.keys(values).length
+    ) {
       throw new Error("[invalid_input] Provide distinct valid credential values without spaces.");
     }
-    const expectedSlots = Object.keys(values).map(k=>prefix+"_"+k).sort();
+    const expectedSlots = Object.keys(values)
+      .map((k) => prefix + "_" + k)
+      .sort();
     const result = await deps.db.rpc("admin_save_hitpay_credentials_v2", {
-      p_actor: context.userId, p_revision: revision, p_mode: prefix, p_values: values,
+      p_actor: context.userId,
+      p_revision: revision,
+      p_mode: prefix,
+      p_values: values,
     });
-    const receipt = z.object({ok:z.literal(true),slots:z.array(z.string())}).strict().safeParse(result.data);
-    if (result.error || !receipt.success || JSON.stringify(receipt.data.slots.slice().sort())!==JSON.stringify(expectedSlots))
-      throw new Error("Credential save could not be verified. Refresh stored status before retrying.");
+    const receipt = z
+      .object({ ok: z.literal(true), slots: z.array(z.string()) })
+      .strict()
+      .safeParse(result.data);
+    if (
+      result.error ||
+      !receipt.success ||
+      JSON.stringify(receipt.data.slots.slice().sort()) !== JSON.stringify(expectedSlots)
+    )
+      throw new Error(
+        "Credential save could not be verified. Refresh stored status before retrying.",
+      );
     const settings = await getHitpayAdminView(deps, context.userId);
     return {
       mode: prefix,
@@ -349,7 +421,11 @@ export const saveHitpayKeyOrSalt = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => strictParse(SaveSingleSlotSchema, input))
   .handler(async ({ context, data }) => {
     await requirePaymentSettingsWriteAuthority(context.userId);
-    return setHitpaySecret(serverDeps(), { actorId: context.userId, slot: data.slot, value: data.value });
+    return setHitpaySecret(serverDeps(), {
+      actorId: context.userId,
+      slot: data.slot,
+      value: data.value,
+    });
   });
 
 // ── 6. GO LIVE Mode Switch Gate (T016) ───────────────────────────────────────
@@ -379,7 +455,9 @@ export const switchHitpayMode = createServerFn({ method: "POST" })
   })
   .handler(async ({ context }): Promise<HitpayAdminSettingsView> => {
     await assertAdmin(context.userId);
-    throw new Error("Use Verified payment configuration: preview and confirm the revision-bound change.");
+    throw new Error(
+      "Use Verified payment configuration: preview and confirm the revision-bound change.",
+    );
   });
 
 export const HITPAY_GO_LIVE_CONFIRMATION = HITPAY_GO_LIVE_PHRASE;
@@ -388,14 +466,20 @@ export const HITPAY_GO_LIVE_CONFIRMATION = HITPAY_GO_LIVE_PHRASE;
 
 export const createStoreDuitNowQrUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
+  .inputValidator((input: unknown) =>
+    input === undefined ? {} : strictParse(EmptyStrictSchema, input),
+  )
   .handler(async ({ context }) => {
     await requirePaymentSettingsWriteAuthority(context.userId);
     await assertAdmin(context.userId);
     const filePath = `${STORE_QR_PREFIX}${crypto.randomUUID()}.png`;
-    const { data, error } = await supabaseAdmin.storage.from(STORE_QR_BUCKET).createSignedUploadUrl(filePath);
+    const { data, error } = await supabaseAdmin.storage
+      .from(STORE_QR_BUCKET)
+      .createSignedUploadUrl(filePath);
     if (error || !data) {
-      throw new Error("[storage_unavailable] Could not prepare secure QR upload — try again in a minute.");
+      throw new Error(
+        "[storage_unavailable] Could not prepare secure QR upload — try again in a minute.",
+      );
     }
     return {
       file_path: filePath,
@@ -437,31 +521,43 @@ export const confirmStoreDuitNowQr = createServerFn({ method: "POST" })
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
     const { decodeAndVerifyStoreDuitNowQr } = await import("@/lib/store-duitnow-qr.server");
-    const { preview, rawHash } = await decodeAndVerifyStoreDuitNowQr(context.userId, data.file_path);
+    const { preview, rawHash } = await decodeAndVerifyStoreDuitNowQr(
+      context.userId,
+      data.file_path,
+    );
     if (preview.diff_hash !== data.diff_hash) {
-      throw new Error("[confirm_token_stale] QR preview changed before confirmation — preview the QR again.");
+      throw new Error(
+        "[confirm_token_stale] QR preview changed before confirmation — preview the QR again.",
+      );
     }
 
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from(STORE_QR_BUCKET)
       .createSignedUrl(data.file_path, FIVE_YEARS_SECONDS);
     if (signErr || !signed?.signedUrl) {
-      throw new Error("[storage_unavailable] Could not sign verified DuitNow QR — try again in a minute.");
+      throw new Error(
+        "[storage_unavailable] Could not sign verified DuitNow QR — try again in a minute.",
+      );
     }
 
     const accountName = data.account_name_override?.trim() || preview.merchant_name;
     if (!accountName) {
-      throw new Error("[duitnow_account_name_required] Enter the account name before activating this QR.");
+      throw new Error(
+        "[duitnow_account_name_required] Enter the account name before activating this QR.",
+      );
     }
-    const { data: result, error: saveError } = await qrMutations.rpc("admin_activate_store_duitnow_qr", {
-      p_actor: context.userId,
-      p_url: signed.signedUrl,
-      p_file_path: data.file_path,
-      p_merchant_name: preview.merchant_name,
-      p_account_name: accountName,
-      p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
-      p_history_id: null,
-    });
+    const { data: result, error: saveError } = await qrMutations.rpc(
+      "admin_activate_store_duitnow_qr",
+      {
+        p_actor: context.userId,
+        p_url: signed.signedUrl,
+        p_file_path: data.file_path,
+        p_merchant_name: preview.merchant_name,
+        p_account_name: accountName,
+        p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
+        p_history_id: null,
+      },
+    );
     if (saveError || !result?.ok) {
       throw new Error("[qr_save_failed] Verified QR and history could not be saved — try again.");
     }
@@ -483,44 +579,59 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
 
-    const { data: row, error } = await (supabaseAdmin as any)
+    const { data: row, error } = await supabaseAdmin
       .from("store_duitnow_qr_history")
       .select("id, image_path, merchant_name, account_name, verify_result")
       .eq("id", data.history_id)
       .maybeSingle();
 
     if (error || !row) {
-      throw new Error("[qr_history_not_found] Historical QR entry was not found — refresh and choose another entry.");
+      throw new Error(
+        "[qr_history_not_found] Historical QR entry was not found — refresh and choose another entry.",
+      );
     }
 
     const imagePath = String(row.image_path);
     // Historical storage objects can disappear or change; verify the current
     // bytes again before making an old destination active.
     const { decodeAndVerifyStoreDuitNowQr } = await import("@/lib/store-duitnow-qr.server");
-    const { preview, rawHash } = await decodeAndVerifyStoreDuitNowQr(context.userId, imagePath, true);
+    const { preview, rawHash } = await decodeAndVerifyStoreDuitNowQr(
+      context.userId,
+      imagePath,
+      true,
+    );
     const oldVerification = row.verify_result as { emv_sha256?: unknown } | null;
     if (oldVerification?.emv_sha256 !== rawHash) {
-      throw new Error("[qr_history_changed] Historical QR no longer matches its verified record — upload it again.");
+      throw new Error(
+        "[qr_history_changed] Historical QR no longer matches its verified record — upload it again.",
+      );
     }
     if (typeof row.account_name !== "string" || !row.account_name.trim()) {
-      throw new Error("[qr_history_account_unknown] This QR has no confirmed account identity — upload and confirm it again.");
+      throw new Error(
+        "[qr_history_account_unknown] This QR has no confirmed account identity — upload and confirm it again.",
+      );
     }
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from(STORE_QR_BUCKET)
       .createSignedUrl(imagePath, FIVE_YEARS_SECONDS);
     if (signErr || !signed?.signedUrl) {
-      throw new Error("[storage_unavailable] Stored QR image could not be signed — upload a fresh QR.");
+      throw new Error(
+        "[storage_unavailable] Stored QR image could not be signed — upload a fresh QR.",
+      );
     }
 
-    const { data: result, error: saveError } = await qrMutations.rpc("admin_activate_store_duitnow_qr", {
-      p_actor: context.userId,
-      p_url: signed.signedUrl,
-      p_file_path: imagePath,
-      p_merchant_name: preview.merchant_name,
-      p_account_name: row.account_name,
-      p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
-      p_history_id: data.history_id,
-    });
+    const { data: result, error: saveError } = await qrMutations.rpc(
+      "admin_activate_store_duitnow_qr",
+      {
+        p_actor: context.userId,
+        p_url: signed.signedUrl,
+        p_file_path: imagePath,
+        p_merchant_name: preview.merchant_name,
+        p_account_name: row.account_name,
+        p_verify_result: { checks: preview.checks, emv_sha256: rawHash },
+        p_history_id: data.history_id,
+      },
+    );
     if (saveError || !result?.ok) {
       throw new Error("[qr_restore_failed] QR and history could not be restored — try again.");
     }
@@ -530,7 +641,9 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
 
 export const removeStoreDuitNowQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
+  .inputValidator((input: unknown) =>
+    input === undefined ? {} : strictParse(EmptyStrictSchema, input),
+  )
   .handler(async ({ context }) => {
     await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();

@@ -55,17 +55,27 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     refetchOnReconnect: true,
     refetchInterval: 15_000,
   });
-  useEffect(()=>{
-    const refresh=()=>{
-      void qc.invalidateQueries({queryKey:[...HITPAY_SETTINGS_QUERY_KEY,scope]});
-      void qc.invalidateQueries({queryKey:["payment-config-v1",scope]});
-      void qc.invalidateQueries({queryKey:["payment-config-history-v1",scope]});
-      void qc.invalidateQueries({queryKey:["product-rail-management"]});
+  useEffect(() => {
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["product-rail-management"] });
     };
-    return createSafeChannel("admin:payment-config",ch=>{
-      ch.on("postgres_changes",{event:"*",schema:"public",table:"public_payment_methods"},refresh);
-    },status=>{if(status==="SUBSCRIBED")refresh();});
-  },[qc,scope]);
+    return createSafeChannel(
+      "admin:payment-config",
+      (ch) => {
+        ch.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "public_payment_methods" },
+          refresh,
+        );
+      },
+      (status) => {
+        if (status === "SUBSCRIBED") refresh();
+      },
+    );
+  }, [qc, scope]);
 
   if (isLoading) {
     return (
@@ -103,17 +113,28 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
 
   // The existing authenticated settings view is a read-only incident fallback.
   // It is never treated as verified payment readiness or mutation authorization.
-  const restricted = (
-    (PAYMENT_SETTINGS_INCIDENT_FREEZE && (verified.data?.control_plane_version !== "vault-control-v1" || verified.data?.accepting_new_payments !== false)) ||
+  const restricted =
+    (PAYMENT_SETTINGS_INCIDENT_FREEZE &&
+      (verified.data?.control_plane_version !== "vault-control-v1" ||
+        verified.data?.accepting_new_payments !== false)) ||
     !verified.isSuccess ||
     !verified.data ||
     verified.isPlaceholderData ||
-    verified.isFetching
-  ) || isFetching;
+    verified.isFetching ||
+    isFetching;
   return (
     <section className="space-y-6">
-      <TelemetryHeader scope={scope} activeMode={activeMode} updatedAt={updatedAt}
-        onRefresh={()=>{void refetch();void verified.refetch();}} isRefreshing={isFetching||verified.isFetching} authorityUnverified={restricted} />
+      <TelemetryHeader
+        scope={scope}
+        activeMode={activeMode}
+        updatedAt={updatedAt}
+        onRefresh={() => {
+          void refetch();
+          void verified.refetch();
+        }}
+        isRefreshing={isFetching || verified.isFetching}
+        authorityUnverified={restricted}
+      />
       {restricted ? (
         <section
           className="space-y-4 rounded-xl border border-border bg-card p-4"
@@ -179,10 +200,23 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           </ul>
           <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
-      ) : <PaymentConfigurationPanel view={verified} scope={scope} />}
-      <SecretCards settings={data} scope={scope} recovery={restricted} acceptancePaused
-        suspended={isFetching||verified.isFetching} />
-      <ManualRailsCard settings={data} scope={scope} readOnly={restricted} acceptancePaused />
+      ) : (
+        <PaymentConfigurationPanel view={verified} scope={scope} />
+      )}
+      <SecretCards
+        settings={data}
+        scope={scope}
+        recovery={restricted}
+        acceptancePaused
+        suspended={isFetching || verified.isFetching}
+      />
+      <ManualRailsCard
+        settings={data}
+        scope={scope}
+        readOnly={restricted}
+        acceptancePaused
+        revision={verified.data?.revision ?? null}
+      />
       <TransactionStream activeMode={activeMode} />
     </section>
   );

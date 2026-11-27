@@ -9,8 +9,17 @@
  *  - Memberships and Boost XP are permanently locked to HitPay only (Amendment A2).
  */
 import { brandedUrl } from "@/lib/routes";
-import { resolveHitpayCredentials, resolveHitpayMode, type HitpayEnv, type HitpayMode } from "@/lib/hitpay-mode";
-import type { HitpayLiveProbeResult, HitpayRuntimeDb, HitpayRuntimeDbError } from "@/lib/hitpay-runtime.server";
+import {
+  resolveHitpayCredentials,
+  resolveHitpayMode,
+  type HitpayEnv,
+  type HitpayMode,
+} from "@/lib/hitpay-mode";
+import type {
+  HitpayLiveProbeResult,
+  HitpayRuntimeDb,
+  HitpayRuntimeDbError,
+} from "@/lib/hitpay-runtime.server";
 import {
   DEFAULT_PAYMENT_DOMAIN_RULES,
   HITPAY_GO_LIVE_LEGACY_PHRASE,
@@ -72,10 +81,14 @@ export class HitpayAdminError extends Error {
 }
 
 const DB_REFUSALS: Record<string, { code: string; message: string }> = {
-  HITPAY_SLOT_INVALID: { code: "SLOT_INVALID", message: "Choose one of the six HitPay credential slots." },
+  HITPAY_SLOT_INVALID: {
+    code: "SLOT_INVALID",
+    message: "Choose one of the six HitPay credential slots.",
+  },
   HITPAY_SECRET_INVALID: {
     code: "SECRET_INVALID",
-    message: "That does not look like a HitPay key or salt. Copy it again from the HitPay dashboard, with no spaces.",
+    message:
+      "That does not look like a HitPay key or salt. Copy it again from the HitPay dashboard, with no spaces.",
   },
   HITPAY_ACTOR_REQUIRED: { code: "ACTOR_REQUIRED", message: "Sign in again, then retry." },
   HITPAY_MODE_INVALID: { code: "MODE_INVALID", message: "Choose sandbox or live." },
@@ -83,21 +96,29 @@ const DB_REFUSALS: Record<string, { code: string; message: string }> = {
     code: "LIVE_CHECK_REQUIRED",
     message: "Run the live connectivity check before switching to live.",
   },
-  HITPAY_LIVE_KEYS_MISSING: { code: "LIVE_KEYS_MISSING", message: "Save both the live API key and the live salt first." },
+  HITPAY_LIVE_KEYS_MISSING: {
+    code: "LIVE_KEYS_MISSING",
+    message: "Save both the live API key and the live salt first.",
+  },
   rail_not_allowed_for_domain: {
     code: "rail_not_allowed_for_domain",
-    message: "[rail_not_allowed_for_domain] Memberships and Boost XP are paid online via HitPay only — manual rails cannot be enabled for this domain.",
+    message:
+      "[rail_not_allowed_for_domain] Memberships and Boost XP are paid online via HitPay only — manual rails cannot be enabled for this domain.",
   },
 };
 
-function mapDbRefusal(error: HitpayRuntimeDbError, fallback: { code: string; message: string }): HitpayAdminError {
+function mapDbRefusal(
+  error: HitpayRuntimeDbError,
+  fallback: { code: string; message: string },
+): HitpayAdminError {
   const known = Object.keys(DB_REFUSALS).find((token) => error.message.includes(token));
   if (known) return new HitpayAdminError(DB_REFUSALS[known].code, DB_REFUSALS[known].message);
   return new HitpayAdminError(fallback.code, fallback.message);
 }
 
 function parseSlot(slot: string): HitpaySettingsSlot {
-  if ((HITPAY_SETTINGS_SLOTS as readonly string[]).includes(slot)) return slot as HitpaySettingsSlot;
+  if ((HITPAY_SETTINGS_SLOTS as readonly string[]).includes(slot))
+    return slot as HitpaySettingsSlot;
   throw new HitpayAdminError("SLOT_INVALID", "Choose one of the six HitPay credential slots.");
 }
 
@@ -163,7 +184,10 @@ export function normalizeDomainRules(raw: unknown): PaymentDomainRules {
   return out;
 }
 
-function buildSlots(raw: Record<string, RawSlot>, names: Record<string, string>): Record<HitpaySettingsSlot, HitpayAdminSlotView> {
+function buildSlots(
+  raw: Record<string, RawSlot>,
+  names: Record<string, string>,
+): Record<HitpaySettingsSlot, HitpayAdminSlotView> {
   const out = {} as Record<HitpaySettingsSlot, HitpayAdminSlotView>;
   for (const slot of HITPAY_SETTINGS_SLOTS) {
     const row = raw[slot];
@@ -178,11 +202,17 @@ function buildSlots(raw: Record<string, RawSlot>, names: Record<string, string>)
   return out;
 }
 
-export async function getHitpayAdminView(deps: HitpaySettingsDeps, actorId: string): Promise<HitpayAdminSettingsView> {
+export async function getHitpayAdminView(
+  deps: HitpaySettingsDeps,
+  actorId: string,
+): Promise<HitpayAdminSettingsView> {
   await deps.assertAdmin(actorId);
   const { data, error } = await deps.db.rpc("hitpay_admin_settings_view");
   if (error) {
-    throw new HitpayAdminError("VIEW_UNAVAILABLE", "[settings_unavailable] HitPay settings could not be loaded — try again in a minute.");
+    throw new HitpayAdminError(
+      "VIEW_UNAVAILABLE",
+      "[settings_unavailable] HitPay settings could not be loaded — try again in a minute.",
+    );
   }
   const raw = (data ?? {}) as RawView;
   const rawSlots = raw.slots ?? {};
@@ -221,7 +251,8 @@ export async function getHitpayAdminView(deps: HitpaySettingsDeps, actorId: stri
 
   const hitpayReady = hitpayEnabled && (effectiveMode === "live" ? liveReady : sandboxReady);
   const whatsappDigits = (whatsappNumber ?? "").replace(/\D/g, "");
-  const whatsappReady = whatsappEnabled && whatsappDigits.length >= 10 && whatsappDigits.length <= 15;
+  const whatsappReady =
+    whatsappEnabled && whatsappDigits.length >= 10 && whatsappDigits.length <= 15;
   const duitnowReady =
     duitnowEnabled &&
     Boolean(duitnowQrImageUrl) &&
@@ -326,13 +357,18 @@ export async function setHitpaySecret(
     p_actor: input.actorId,
   });
   if (error) {
-    throw mapDbRefusal(error, { code: "SAVE_FAILED", message: "The key could not be saved. Try again in a minute." });
+    throw mapDbRefusal(error, {
+      code: "SAVE_FAILED",
+      message: "The key could not be saved. Try again in a minute.",
+    });
   }
   const row = (data ?? {}) as { last4?: unknown };
   return { slot, last4: asString(row.last4) };
 }
 
-export type SetHitpayModeResult = { mode: "sandbox"; liveCheck: "not_required" } | { mode: "live"; liveCheck: "ok" };
+export type SetHitpayModeResult =
+  | { mode: "sandbox"; liveCheck: "not_required" }
+  | { mode: "live"; liveCheck: "ok" };
 
 export async function updatePaymentRail(
   deps: HitpaySettingsDeps,
@@ -340,7 +376,10 @@ export async function updatePaymentRail(
 ): Promise<{ rail: PaymentRail; enabled: boolean }> {
   await deps.assertAdmin(input.actorId);
   if (!PAYMENT_RAILS.includes(input.rail)) {
-    throw new HitpayAdminError("RAIL_INVALID", "[invalid_input] Choose HitPay, WhatsApp or DuitNow — check the rail name.");
+    throw new HitpayAdminError(
+      "RAIL_INVALID",
+      "[invalid_input] Choose HitPay, WhatsApp or DuitNow — check the rail name.",
+    );
   }
   const { error } = await deps.db.rpc("admin_update_payment_rail", {
     p_actor: input.actorId,
@@ -348,7 +387,10 @@ export async function updatePaymentRail(
     p_enabled: input.enabled,
   });
   if (error) {
-    throw new HitpayAdminError("RAIL_SAVE_FAILED", "[rail_save_failed] The payment rail could not be changed — try again in a minute.");
+    throw new HitpayAdminError(
+      "RAIL_SAVE_FAILED",
+      "[rail_save_failed] The payment rail could not be changed — try again in a minute.",
+    );
   }
   return { rail: input.rail, enabled: input.enabled };
 }
@@ -365,9 +407,15 @@ export async function updateDomainRule(
     );
   }
   if (!PAYMENT_RAILS.includes(input.rail)) {
-    throw new HitpayAdminError("RAIL_INVALID", "[invalid_input] Choose HitPay, WhatsApp or DuitNow — check the rail name.");
+    throw new HitpayAdminError(
+      "RAIL_INVALID",
+      "[invalid_input] Choose HitPay, WhatsApp or DuitNow — check the rail name.",
+    );
   }
-  if (isHitpayOnlyDomain(input.domain) && ((input.rail !== "hitpay" && input.enabled) || (input.rail === "hitpay" && !input.enabled))) {
+  if (
+    isHitpayOnlyDomain(input.domain) &&
+    ((input.rail !== "hitpay" && input.enabled) || (input.rail === "hitpay" && !input.enabled))
+  ) {
     throw new HitpayAdminError(
       "rail_not_allowed_for_domain",
       "[rail_not_allowed_for_domain] Memberships and Boost XP are locked to HitPay only — manual rails cannot be enabled for this domain.",
@@ -382,7 +430,8 @@ export async function updateDomainRule(
   if (error) {
     throw mapDbRefusal(error, {
       code: "DOMAIN_SAVE_FAILED",
-      message: "[domain_rule_save_failed] The domain rail could not be changed — try again in a minute.",
+      message:
+        "[domain_rule_save_failed] The domain rail could not be changed — try again in a minute.",
     });
   }
   return { domain: input.domain, rail: input.rail, enabled: input.enabled };
@@ -396,6 +445,7 @@ export async function updateWhatsAppDuitNowSettings(
     duitnowAccountName: string | null;
     duitnowAccountNumber: string | null;
     duitnowQrImageUrl: string | null;
+    expectedRevision: string;
   },
 ): Promise<{ ok: true }> {
   await deps.assertAdmin(input.actorId);
@@ -405,7 +455,8 @@ export async function updateWhatsAppDuitNowSettings(
       "[invalid_whatsapp_number] Use an international WhatsApp number — for example +60179242617.",
     );
   }
-  const { error } = await deps.db.rpc("admin_update_whatsapp_duitnow", {
+  const { error } = await deps.db.rpc("admin_update_whatsapp_duitnow_v2", {
+    p_revision: input.expectedRevision,
     p_actor: input.actorId,
     p_whatsapp_number: input.whatsappNumber,
     p_duitnow_account_name: input.duitnowAccountName,
@@ -415,7 +466,9 @@ export async function updateWhatsAppDuitNowSettings(
   if (error) {
     throw new HitpayAdminError(
       "CONTACT_SAVE_FAILED",
-      "[manual_rails_save_failed] WhatsApp/DuitNow settings could not be saved — try again in a minute.",
+      error.message?.includes("PAYMENT_CONFIG_STALE")
+        ? "[manual_rails_stale] Payment details changed in another session. Review the latest values."
+        : "[manual_rails_save_failed] WhatsApp/DuitNow settings could not be saved — try again in a minute.",
     );
   }
   return { ok: true };
@@ -436,7 +489,10 @@ export async function setHitpayMode(
       p_live_check: null,
     });
     if (error) {
-      throw mapDbRefusal(error, { code: "MODE_SAVE_FAILED", message: "The mode could not be changed. Try again in a minute." });
+      throw mapDbRefusal(error, {
+        code: "MODE_SAVE_FAILED",
+        message: "The mode could not be changed. Try again in a minute.",
+      });
     }
     return { mode: "sandbox", liveCheck: "not_required" };
   }
@@ -452,11 +508,17 @@ export async function setHitpayMode(
 
   const creds = await deps.db.rpc("hitpay_runtime_credentials", { p_mode: "live" });
   if (creds.error) {
-    throw new HitpayAdminError("LIVE_KEYS_UNREADABLE", "The live keys could not be read. Try again in a minute.");
+    throw new HitpayAdminError(
+      "LIVE_KEYS_UNREADABLE",
+      "The live keys could not be read. Try again in a minute.",
+    );
   }
   const pair = (creds.data ?? null) as { api_key?: unknown } | null;
   if (!pair || typeof pair.api_key !== "string") {
-    throw new HitpayAdminError("LIVE_KEYS_MISSING", "Save both the live API key and the live salt first.");
+    throw new HitpayAdminError(
+      "LIVE_KEYS_MISSING",
+      "Save both the live API key and the live salt first.",
+    );
   }
 
   const probe = await deps.probeLiveKey(pair.api_key);
@@ -475,7 +537,10 @@ export async function setHitpayMode(
     p_live_check: "ok",
   });
   if (error) {
-    throw mapDbRefusal(error, { code: "MODE_SAVE_FAILED", message: "The mode could not be changed. Try again in a minute." });
+    throw mapDbRefusal(error, {
+      code: "MODE_SAVE_FAILED",
+      message: "The mode could not be changed. Try again in a minute.",
+    });
   }
   return { mode: "live", liveCheck: "ok" };
 }

@@ -14,7 +14,10 @@ type MockQuery = {
   insert(): Promise<{ error: null }>;
   maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
 };
-type MockRpcResult = { data: { ok: boolean; slots?: string[] } | null; error: { message: string } | null };
+type MockRpcResult = {
+  data: { ok: boolean; slots?: string[] } | null;
+  error: { message: string } | null;
+};
 type TestServerFn = (args: {
   context: { userId: string };
   data: Record<string, unknown>;
@@ -80,14 +83,16 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/require-admin.server", () => ({ assertAdmin: h.admin }));
-vi.mock("@/lib/store/payment-configuration.server", () => ({ assertPaymentSettingsWriteAuthority: h.authority }));
+vi.mock("@/lib/store/payment-configuration.server", () => ({
+  assertPaymentSettingsWriteAuthority: h.authority,
+}));
 vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payment-qr-verify.server")>()),
   verifyPaymentQrBytes: h.verify,
 }));
 vi.mock("@/lib/hitpay-runtime.server", () => ({
   probeHitpayLiveKey: vi.fn(),
-  supabaseRuntimeDb: () => ({rpc:h.rpc}),
+  supabaseRuntimeDb: () => ({ rpc: h.rpc }),
 }));
 vi.mock("@/lib/hitpay-settings.server", () => ({
   getHitpayAdminView: async () => h.view,
@@ -167,17 +172,32 @@ describe("direct manual settings and QR studio server functions", () => {
   it("refuses all nine payment settings write/QR endpoints before storage or RPC side effects when authority is unavailable", async () => {
     h.authority.mockRejectedValue(Error("required migration unavailable"));
     const calls: Array<[unknown, Record<string, unknown>]> = [
-      [updateWhatsAppAndDuitNowSettings,{whatsapp_number:"+60111111111"}],
-      [updateWhatsAppDuitNowFn,{whatsappNumber:null,duitnowAccountName:null,duitnowAccountNumber:null,duitnowQrImageUrl:null}],
-      [saveHitpayCredentials,{mode:"sandbox",api_key:"synthetic-fixture"}],
-      [saveHitpayKeyOrSalt,{slot:"sandbox_api_key",value:"synthetic-fixture"}],
-      [createStoreDuitNowQrUploadUrl,{}],
-      [uploadStoreDuitNowQr,{file_path:"store-duitnow-qr/new.png"}],
-      [confirmStoreDuitNowQr,{file_path:"store-duitnow-qr/new.png",diff_hash:"a".repeat(64)}],
-      [restoreStoreDuitNowQr,{history_id:historyId}],
-      [removeStoreDuitNowQr,{}],
+      [
+        updateWhatsAppAndDuitNowSettings,
+        { expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
+      ],
+      [
+        updateWhatsAppDuitNowFn,
+        {
+          expected_revision: "a".repeat(32),
+          whatsappNumber: null,
+          duitnowAccountName: null,
+          duitnowAccountNumber: null,
+          duitnowQrImageUrl: null,
+        },
+      ],
+      [saveHitpayCredentials, { mode: "sandbox", api_key: "synthetic-fixture" }],
+      [saveHitpayKeyOrSalt, { slot: "sandbox_api_key", value: "synthetic-fixture" }],
+      [createStoreDuitNowQrUploadUrl, {}],
+      [uploadStoreDuitNowQr, { file_path: "store-duitnow-qr/new.png" }],
+      [confirmStoreDuitNowQr, { file_path: "store-duitnow-qr/new.png", diff_hash: "a".repeat(64) }],
+      [restoreStoreDuitNowQr, { history_id: historyId }],
+      [removeStoreDuitNowQr, {}],
     ];
-    for (const [fn,data] of calls) await expect((fn as TestServerFn)({context,data})).rejects.toThrow("required migration unavailable");
+    for (const [fn, data] of calls)
+      await expect((fn as TestServerFn)({ context, data })).rejects.toThrow(
+        "required migration unavailable",
+      );
     expect(h.authority).toHaveBeenCalledTimes(9);
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.secret).not.toHaveBeenCalled();
@@ -186,31 +206,56 @@ describe("direct manual settings and QR studio server functions", () => {
     expect(h.signed).not.toHaveBeenCalled();
   });
   it("submits multiple credential fields as one revision-bound atomic RPC, never independent slot updates", async () => {
-    h.rpc.mockResolvedValueOnce({data:{ok:true,slots:["sandbox_api_key","sandbox_salt"]},error:null});
-    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"fixture-salt-5678"}})).resolves.toMatchObject({mode:"sandbox"});
-    expect(h.rpc).toHaveBeenCalledExactlyOnceWith("admin_save_hitpay_credentials_v2",{p_actor:"staff",p_revision:"a".repeat(32),p_mode:"sandbox",p_values:{api_key:"fixture-key-1234",salt:"fixture-salt-5678"}});
+    h.rpc.mockResolvedValueOnce({
+      data: { ok: true, slots: ["sandbox_api_key", "sandbox_salt"] },
+      error: null,
+    });
+    await expect(
+      (saveHitpayCredentials as unknown as TestServerFn)({
+        context,
+        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
+      }),
+    ).resolves.toMatchObject({ mode: "sandbox" });
+    expect(h.rpc).toHaveBeenCalledExactlyOnceWith("admin_save_hitpay_credentials_v2", {
+      p_actor: "staff",
+      p_revision: "a".repeat(32),
+      p_mode: "sandbox",
+      p_values: { api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
+    });
     expect(h.secret).not.toHaveBeenCalled();
   });
-  it("rejects an invalid later field before any database mutation",async()=>{
-    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"contains spaces"}})).rejects.toThrow(/invalid/i);
-    expect(h.rpc).not.toHaveBeenCalled();expect(h.secret).not.toHaveBeenCalled();
+  it("rejects an invalid later field before any database mutation", async () => {
+    await expect(
+      (saveHitpayCredentials as unknown as TestServerFn)({
+        context,
+        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "contains spaces" },
+      }),
+    ).rejects.toThrow(/invalid/i);
+    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.secret).not.toHaveBeenCalled();
   });
-  it("does not claim success for malformed or partial atomic receipts",async()=>{
-    h.rpc.mockResolvedValueOnce({data:{ok:true,slots:["sandbox_api_key"]},error:null});
-    await expect((saveHitpayCredentials as unknown as TestServerFn)({context,data:{mode:"sandbox",api_key:"fixture-key-1234",salt:"fixture-salt-5678"}})).rejects.toThrow(/verify|verified/i);
+  it("does not claim success for malformed or partial atomic receipts", async () => {
+    h.rpc.mockResolvedValueOnce({ data: { ok: true, slots: ["sandbox_api_key"] }, error: null });
+    await expect(
+      (saveHitpayCredentials as unknown as TestServerFn)({
+        context,
+        data: { mode: "sandbox", api_key: "fixture-key-1234", salt: "fixture-salt-5678" },
+      }),
+    ).rejects.toThrow(/verify|verified/i);
     expect(h.secret).not.toHaveBeenCalled();
   });
   it("rejects arbitrary QR URLs through both generic endpoints without calling the update RPC", async () => {
     await expect(
       (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
         context,
-        data: { duitnow_qr_image_url: "attacker-url" },
+        data: { expected_revision: "a".repeat(32), duitnow_qr_image_url: "attacker-url" },
       }),
     ).rejects.toThrow(/qr|verified|studio/i);
     await expect(
       (updateWhatsAppDuitNowFn as unknown as TestServerFn)({
         context,
         data: {
+          expected_revision: "a".repeat(32),
           whatsappNumber: "+60123456789",
           duitnowAccountName: "Merchant",
           duitnowAccountNumber: "1234",
@@ -221,10 +266,31 @@ describe("direct manual settings and QR studio server functions", () => {
     expect(h.update).not.toHaveBeenCalled();
   });
 
+  it("requires the revision observed by the editor before changing manual destinations", async () => {
+    expect(() =>
+      (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+        context,
+        data: { whatsapp_number: "+60111111111" },
+      }),
+    ).toThrow(/expected_revision/);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("passes the client-observed revision to the atomic manual-settings writer", async () => {
+    await (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
+      context,
+      data: { whatsapp_number: "+60111111111", expected_revision: "a".repeat(32) },
+    });
+    expect(h.update).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ expectedRevision: "a".repeat(32), whatsappNumber: "+60111111111" }),
+    );
+  });
+
   it("allows contact updates while preserving the exact current QR", async () => {
     await (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
       context,
-      data: { whatsapp_number: "+60111111111" },
+      data: { expected_revision: "a".repeat(32), whatsapp_number: "+60111111111" },
     });
     expect(h.update).toHaveBeenCalledWith(
       expect.anything(),
@@ -239,13 +305,14 @@ describe("direct manual settings and QR studio server functions", () => {
     await expect(
       (updateWhatsAppAndDuitNowSettings as unknown as TestServerFn)({
         context,
-        data: { duitnow_account_name: "Different Merchant" },
+        data: { expected_revision: "a".repeat(32), duitnow_account_name: "Different Merchant" },
       }),
     ).rejects.toThrow(/duitnow_qr_use_studio/i);
     await expect(
       (updateWhatsAppDuitNowFn as unknown as TestServerFn)({
         context,
         data: {
+          expected_revision: "a".repeat(32),
           whatsappNumber: "+60123456789",
           duitnowAccountName: "Different Merchant",
           duitnowAccountNumber: "1234",
@@ -302,27 +369,48 @@ describe("direct manual settings and QR studio server functions", () => {
     ).resolves.toMatchObject({ merchant_name: "Merchant" });
   });
 
-  it.each(["preview", "confirm", "restore"])("rejects a non-DuitNow Malaysian EMV QR before %s", async (operation) => {
-    h.verify.mockResolvedValue({
-      ok: true,
-      format: "png",
-      raw: "verified-payload",
-      parsed: { kind: "emvco", countryCode: "MY", currencyNumeric: "458", isDuitNow: false, merchantName: "Merchant" },
-    });
-    const path = "store-duitnow-qr/new.png";
-    const rawHash = createHash("sha256").update("verified-payload").digest("hex");
-    const diffHash = createHash("sha256")
-      .update(JSON.stringify({ actorId: "staff", filePath: path, merchantName: "Merchant", rawHash }))
-      .digest("hex");
-    const request = operation === "preview"
-      ? (uploadStoreDuitNowQr as unknown as TestServerFn)({ context, data: { file_path: path } })
-      : operation === "confirm"
-        ? (confirmStoreDuitNowQr as unknown as TestServerFn)({ context, data: { file_path: path, diff_hash: diffHash } })
-        : (restoreStoreDuitNowQr as unknown as TestServerFn)({ context, data: { history_id: historyId } });
-    await expect(request).rejects.toThrow(/duitnow_qr_invalid/i);
-    expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.signed).not.toHaveBeenCalled();
-  });
+  it.each(["preview", "confirm", "restore"])(
+    "rejects a non-DuitNow Malaysian EMV QR before %s",
+    async (operation) => {
+      h.verify.mockResolvedValue({
+        ok: true,
+        format: "png",
+        raw: "verified-payload",
+        parsed: {
+          kind: "emvco",
+          countryCode: "MY",
+          currencyNumeric: "458",
+          isDuitNow: false,
+          merchantName: "Merchant",
+        },
+      });
+      const path = "store-duitnow-qr/new.png";
+      const rawHash = createHash("sha256").update("verified-payload").digest("hex");
+      const diffHash = createHash("sha256")
+        .update(
+          JSON.stringify({ actorId: "staff", filePath: path, merchantName: "Merchant", rawHash }),
+        )
+        .digest("hex");
+      const request =
+        operation === "preview"
+          ? (uploadStoreDuitNowQr as unknown as TestServerFn)({
+              context,
+              data: { file_path: path },
+            })
+          : operation === "confirm"
+            ? (confirmStoreDuitNowQr as unknown as TestServerFn)({
+                context,
+                data: { file_path: path, diff_hash: diffHash },
+              })
+            : (restoreStoreDuitNowQr as unknown as TestServerFn)({
+                context,
+                data: { history_id: historyId },
+              });
+      await expect(request).rejects.toThrow(/duitnow_qr_invalid/i);
+      expect(h.rpc).not.toHaveBeenCalled();
+      expect(h.signed).not.toHaveBeenCalled();
+    },
+  );
 
   it("reverifies stored bytes and uses one atomic operation for restoration", async () => {
     await (restoreStoreDuitNowQr as unknown as TestServerFn)({

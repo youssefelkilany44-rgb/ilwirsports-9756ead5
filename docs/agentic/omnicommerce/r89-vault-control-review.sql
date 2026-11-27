@@ -382,6 +382,41 @@ BEGIN
 END;
 $$;
 
+-- R91 revision-bound manual destination updates. Never let a stale second tab
+-- overwrite a newer saved phone, payee, or verified QR association.
+CREATE FUNCTION public.admin_update_whatsapp_duitnow_v2(
+  p_actor uuid, p_revision text, p_whatsapp_number text,
+  p_duitnow_account_name text, p_duitnow_account_number text, p_duitnow_qr_image_url text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' SET lock_timeout='3s' AS $$
+BEGIN
+  IF public._payment_admin_v2(p_actor) IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'PAYMENT_ADMIN_REQUIRED' USING ERRCODE='42501';
+  END IF;
+  IF p_revision IS NULL OR p_revision !~ '^[a-f0-9]{32}$' THEN
+    RAISE EXCEPTION 'PAYMENT_CONFIG_REVISION_INVALID' USING ERRCODE='22023';
+  END IF;
+  PERFORM public._payment_authority_lock_v2();
+  PERFORM 1 FROM public.hitpay_settings WHERE id=1 FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN RAISE EXCEPTION 'PAYMENT_SETTINGS_MISSING'; END IF;
+  IF public.admin_payment_configuration_authority_v2()->>'control_plane_version' IS DISTINCT FROM 'vault-control-v1'
+    OR public.admin_payment_configuration_authority_v2()->'accepting_new_payments' IS DISTINCT FROM 'false'::jsonb THEN
+    RAISE EXCEPTION 'PAYMENT_CONTROL_UNAVAILABLE' USING ERRCODE='42501';
+  END IF;
+  IF public.hitpay_config_revision_v1() IS DISTINCT FROM p_revision THEN
+    RAISE EXCEPTION 'PAYMENT_CONFIG_STALE' USING ERRCODE='40001';
+  END IF;
+  RETURN public.admin_update_whatsapp_duitnow(
+    p_actor, p_whatsapp_number, p_duitnow_account_name,
+    p_duitnow_account_number, p_duitnow_qr_image_url
+  );
+END $$;
+REVOKE ALL ON FUNCTION public.admin_update_whatsapp_duitnow_v2(uuid,text,text,text,text,text)
+  FROM PUBLIC,anon,authenticated,service_role,authenticator,sandbox_exec;
+GRANT EXECUTE ON FUNCTION public.admin_update_whatsapp_duitnow_v2(uuid,text,text,text,text,text) TO service_role;
+-- The old unversioned RPC remains an internal helper, never a public writer.
+REVOKE ALL ON FUNCTION public.admin_update_whatsapp_duitnow(uuid,text,text,text,text)
+  FROM PUBLIC,anon,authenticated,service_role,authenticator,sandbox_exec;
+
 CREATE OR REPLACE FUNCTION public.admin_activate_store_duitnow_qr(
   p_actor uuid,
   p_url text,
@@ -1703,7 +1738,7 @@ DO $r89_assert$ DECLARE a jsonb; c jsonb; p jsonb; f regprocedure; r text; off c
  IF a->>'control_plane_version' IS DISTINCT FROM 'vault-control-v1' OR a->'accepting_new_payments' IS DISTINCT FROM 'false'::jsonb OR a->'configured'->'hitpay' IS DISTINCT FROM 'true'::jsonb OR a->'hitpay_evidence'->>'source' IS DISTINCT FROM 'vault' THEN RAISE EXCEPTION 'R89_CONTROL_READ'; END IF;
  IF c->'ready' IS DISTINCT FROM off OR c->'configured' IS DISTINCT FROM off OR c->'hitpay_evidence' IS DISTINCT FROM 'null'::jsonb OR p->'hitpay_ready' IS DISTINCT FROM 'false'::jsonb OR p->'whatsapp_ready' IS DISTINCT FROM 'false'::jsonb OR p->'duitnow_ready' IS DISTINCT FROM 'false'::jsonb OR p->'whatsapp_number' IS DISTINCT FROM 'null'::jsonb OR p->'duitnow_qr_image_url' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'R89_CUSTOMER_GATE'; END IF;
  IF a->'domain_rules'->'memberships' IS DISTINCT FROM '{"hitpay":true,"whatsapp":false,"duitnow":false}'::jsonb OR a->'domain_rules'->'boosts' IS DISTINCT FROM '{"hitpay":true,"whatsapp":false,"duitnow":false}'::jsonb THEN RAISE EXCEPTION 'R89_DOMAIN_LOCK'; END IF;
- FOREACH f IN ARRAY ARRAY['public.admin_save_hitpay_credentials_v2(uuid,text,text,jsonb)'::regprocedure,'public.admin_payment_configuration_authority_v2()'::regprocedure,'public.admin_payment_readiness_v2()'::regprocedure,'public.hitpay_confirm_config_v1(uuid,text,text,jsonb,text)'::regprocedure,'public.admin_confirm_product_payment_rails_v1(uuid,uuid,jsonb,text,text,text,jsonb)'::regprocedure] LOOP
+ FOREACH f IN ARRAY ARRAY['public.admin_save_hitpay_credentials_v2(uuid,text,text,jsonb)'::regprocedure,'public.admin_update_whatsapp_duitnow_v2(uuid,text,text,text,text,text)'::regprocedure,'public.admin_payment_configuration_authority_v2()'::regprocedure,'public.admin_payment_readiness_v2()'::regprocedure,'public.hitpay_confirm_config_v1(uuid,text,text,jsonb,text)'::regprocedure,'public.admin_confirm_product_payment_rails_v1(uuid,uuid,jsonb,text,text,text,jsonb)'::regprocedure] LOOP
  IF NOT has_function_privilege('service_role',f,'EXECUTE') OR NOT (SELECT prosecdef AND pg_get_userbyid(proowner)='postgres' FROM pg_proc WHERE oid=f) THEN RAISE EXCEPTION 'R89_WRAPPER_ACL %',f; END IF;
  FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','sandbox_exec','authenticator') LOOP IF has_function_privilege(r,f,'EXECUTE') THEN RAISE EXCEPTION 'R89_UNEXPECTED_EXECUTE % %',f,r; END IF; END LOOP;
  END LOOP;

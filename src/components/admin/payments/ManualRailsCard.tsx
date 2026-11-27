@@ -40,11 +40,18 @@ interface ManualRailsCardProps {
   scope: string;
   readOnly?: boolean;
   acceptancePaused?: boolean;
+  revision?: string | null;
 }
 
 const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export function ManualRailsCard({ settings, scope, readOnly = false, acceptancePaused = false }: ManualRailsCardProps) {
+export function ManualRailsCard({
+  settings,
+  scope,
+  readOnly = false,
+  acceptancePaused = false,
+  revision = null,
+}: ManualRailsCardProps) {
   const qc = useQueryClient();
   const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
   const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
@@ -61,13 +68,44 @@ export function ManualRailsCard({ settings, scope, readOnly = false, acceptanceP
     settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "",
   );
   const [accountNumberInput, setAccountNumberInput] = useState("");
+  const [contactRevision, setContactRevision] = useState<string | null>(revision);
+  const ownSaveAwaitingRefreshRef = useRef(false);
+
   const maskedAccountNumber =
     settings.duitnow?.account_number_masked ?? settings.duitnowAccountNumber ?? null;
 
+  const incomingWhatsapp = settings.whatsapp_number ?? settings.whatsappNumber ?? "";
+  const incomingAccountName = settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "";
+  const serverContactRef = useRef({ whatsapp: incomingWhatsapp, accountName: incomingAccountName });
+  const localContactRef = useRef({ whatsapp, accountName, accountNumberInput, contactRevision });
+  // Keep user drafts in a ref: server snapshots must not trigger an effect on every keystroke.
   useEffect(() => {
-    setWhatsapp(settings.whatsapp_number ?? settings.whatsappNumber ?? "");
-    setAccountName(settings.duitnow?.account_name ?? settings.duitnowAccountName ?? "");
-  }, [settings]);
+    localContactRef.current = { whatsapp, accountName, accountNumberInput, contactRevision };
+  }, [whatsapp, accountName, accountNumberInput, contactRevision]);
+  useEffect(() => {
+    // Realtime updates refresh untouched inputs, not unsaved local edits.
+    const previous = serverContactRef.current;
+    const local = localContactRef.current;
+    const wasDirty =
+      local.whatsapp !== previous.whatsapp ||
+      local.accountName !== previous.accountName ||
+      local.accountNumberInput.trim() !== "";
+    setWhatsapp((draft) => (draft === previous.whatsapp ? incomingWhatsapp : draft));
+    setAccountName((draft) => (draft === previous.accountName ? incomingAccountName : draft));
+    serverContactRef.current = { whatsapp: incomingWhatsapp, accountName: incomingAccountName };
+    if (!wasDirty || ownSaveAwaitingRefreshRef.current || local.contactRevision === null) {
+      setContactRevision(revision);
+      ownSaveAwaitingRefreshRef.current = false;
+    }
+  }, [incomingWhatsapp, incomingAccountName, revision]);
+  const contactConflict = Boolean(revision && contactRevision && revision !== contactRevision);
+  const useLatestContact = () => {
+    setWhatsapp(incomingWhatsapp);
+    setAccountName(incomingAccountName);
+    setAccountNumberInput("");
+    setContactRevision(revision);
+    ownSaveAwaitingRefreshRef.current = false;
+  };
 
   // QR Studio states
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -95,12 +133,19 @@ export function ManualRailsCard({ settings, scope, readOnly = false, acceptanceP
   const contactMutation = useMutation({
     mutationFn: async () => {
       if (readOnly) throw Error("Payment destinations are paused pending verification.");
+      if (!revision || !contactRevision || contactConflict) {
+        throw Error(
+          "Payment details changed in another admin session. Use latest details before saving.",
+        );
+      }
       const nextAccNum = accountNumberInput.trim();
       const payload: {
+        expected_revision: string;
         whatsapp_number?: string | null;
         duitnow_account_name?: string | null;
         duitnow_account_number?: string | null;
       } = {
+        expected_revision: contactRevision,
         whatsapp_number: whatsapp.trim() || null,
         duitnow_account_name: accountName.trim() || null,
       };
@@ -110,6 +155,8 @@ export function ManualRailsCard({ settings, scope, readOnly = false, acceptanceP
       return updateContact({ data: payload });
     },
     onSuccess: () => {
+      ownSaveAwaitingRefreshRef.current = true;
+      setContactRevision(null);
       toast.success("WhatsApp and DuitNow details updated");
       setAccountNumberInput("");
       void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
@@ -348,10 +395,22 @@ export function ManualRailsCard({ settings, scope, readOnly = false, acceptanceP
           </div>
         </div>
 
+        {contactConflict && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 p-3 text-xs"
+          >
+            Payment details changed in another admin session. Your unsaved draft was kept.
+            <Button type="button" variant="outline" size="sm" onClick={useLatestContact}>
+              Use latest details
+            </Button>
+          </div>
+        )}
         <div className="mt-4 flex justify-end">
           <AsyncButton
             size="sm"
             onClick={() => contactMutation.mutateAsync()}
+            disabled={readOnly || contactMutation.isPending || contactConflict || !contactRevision}
             loading={contactMutation.isPending}
             className="min-h-11 px-4 text-xs font-semibold"
           >
