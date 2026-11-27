@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductRailView } from "@/lib/store/product-rail-policy";
@@ -10,12 +10,23 @@ const h = vi.hoisted(() => ({
   wishlist: vi.fn(),
   product: vi.fn(),
   command: vi.fn(),
+  events: {} as Record<string, () => void>,
+  cleaned: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
 }));
-vi.mock("@/integrations/supabase/safe-channel", () => ({ createSafeChannel: () => () => {} }));
+vi.mock("@/integrations/supabase/safe-channel", () => ({
+  createSafeChannel: (_topic: string, setup: (ch: any) => void) => {
+    const channel = { on: (_event: string, filter: {table: string}, handler: () => void) => {
+      h.events[filter.table] = handler;
+      return channel;
+    } };
+    setup(channel);
+    return () => { h.cleaned(); };
+  },
+}));
 vi.mock("@/lib/payment-methods.functions", () => ({ getPublicPaymentMethods: h.payments }));
 vi.mock("@/lib/wishlist-admin.functions", () => ({ getWishlistAlertStats: h.wishlist }));
 vi.mock("@/lib/store/product-rail-management.functions", () => ({
@@ -125,6 +136,8 @@ function CatalogueWithPaymentStatus() {
 }
 beforeEach(() => {
   onlineManager.setOnline(true);
+  h.events = {};
+  h.cleaned.mockReset();
   h.payments
     .mockReset()
     .mockRejectedValue(new Error("[payment_unavailable] Verified payment authority unavailable."));
@@ -207,6 +220,29 @@ describe("Production query boundary regression", () => {
     expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Preview change" })).toBeNull();
     expect(h.command).not.toHaveBeenCalled();
+  });
+  it("synchronizes an externally saved product method without page reload and releases its socket", async () => {
+    h.product.mockResolvedValue(view);
+    const mounted = show(<ProductRailControls productId={id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
+    expect(await screen.findByRole("checkbox", { name: "WhatsApp preference" })).not.toBeChecked();
+    expect(h.events.products).toBeTypeOf("function");
+    const changed = {
+      ...view,
+      revision: "c".repeat(32),
+      saved: { ...view.saved, whatsapp: true },
+      rails: view.rails.map((r) =>
+        r.rail === "whatsapp" ? { ...r, saved: true } : r,
+      ),
+    };
+    h.product.mockResolvedValue(changed);
+    const started = Date.now();
+    act(() => h.events.products());
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked());
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(h.command).not.toHaveBeenCalled();
+    mounted.unmount();
+    expect(h.cleaned).toHaveBeenCalled();
   });
   it("previews product-only method changes before an audited confirmation and refreshes storefront caches", async () => {
     h.product.mockResolvedValue(view);

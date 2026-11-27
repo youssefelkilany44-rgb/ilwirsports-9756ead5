@@ -23,7 +23,7 @@ Owner requested A/B/C/D work and no Lovable AI messages. GitHub PR #199 is an au
 
 1. Append a new forward migration implementing a privacy-preserving public RPC bridge to verified R92 runtime authority; never replace the admin-only RPC/grants or change money acceptance. Return `authority_version`, `accepting_new_payments`, verified enabled/domain fields, and zero effective readiness while paused; null for unavailable/mismatched authority.
 2. Explicit client contract for paused vs unverified, recoverable failure, and free claim. Fail closed for checkout; distinguish safe display copy from transaction authority.
-3. React Query/realtime stabilization on PDP and product controls. Keep last valid admin editing draft visible; disable stale writes; invalidate current product/query caches on audited commits; avoid background-fetch unmounting.
+3. React Query/realtime stabilization on PDP and product controls. Keep last valid admin editing draft visible; disable stale writes; invalidate current product/query caches on audited commits; avoid background-fetch unmounting. Subscribe expanded admin product controls to verified `products` and `public_payment_methods` Realtime changes and release the channel on collapse/unmount.
 4. Clear UI: product rail selection, "saved for this product", "customer checkout currently paused", preview impact and confirm; Live mode checklist explains verification and why the server refuses activation.
 
 ## Phase C — verification

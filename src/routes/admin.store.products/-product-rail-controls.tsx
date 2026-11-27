@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   getProductRailManagement,
   confirmProductRailManagement,
@@ -62,6 +63,31 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     refetchInterval: open ? 60_000 : false,
     meta: { errorToastHandledLocally: true },
   });
+  // Spec 028 FR-028-111: paid product switches live-sync between admin screens
+  // and with the customer PDP. Subscribe only while the card is expanded;
+  // closing/unmounting it releases the socket and all listeners.
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const refresh = () => {
+      if (active) void qc.invalidateQueries({ queryKey: ["product-rail-management", productId] });
+    };
+    const close = createSafeChannel(
+      `merchant:product-rails:${productId}`,
+      (channel) => {
+        channel.on("postgres_changes", {
+          event: "UPDATE", schema: "public", table: "products", filter: `id=eq.${productId}`,
+        }, refresh);
+        channel.on("postgres_changes", {
+          event: "*", schema: "public", table: "public_payment_methods",
+        }, refresh);
+      },
+      (status) => {
+        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") refresh();
+      },
+    );
+    return () => { active = false; close(); };
+  }, [open, productId, qc]);
   // Keep a known snapshot visible while a background request runs or fails.
   // The server still refuses every write until the new read succeeds.
   const view = query.data,
