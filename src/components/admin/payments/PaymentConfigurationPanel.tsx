@@ -8,7 +8,7 @@ import {
   getPaymentConfigurationHistory,
   confirmPaymentConfiguration,
 } from "@/lib/store/payment-configuration.functions";
-import { PAYMENT_DOMAINS, PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
+import { DomainMatrix, GlobalRailMasterSwitches } from "./DomainMatrix";
 import type {
   PaymentChange,
   PaymentConfigResult,
@@ -80,12 +80,13 @@ export function PaymentConfigurationPanel({
     },
   });
   function start(change: PaymentChange) {
-    if (!canWrite) return;
+    if (!canWrite || mutate.isPending || !actorIsCurrent()) return;
     setPreview(null);
     setMessage("");
     mutate.mutate({ change });
   }
   const current = view.data;
+  const previewMatchesCurrent = !!current && preview?.revision === current.revision;
   const live = preview?.change.kind === "mode" && preview.change.target === "live";
   return (
     <section className="rounded-xl border border-border bg-card p-4 space-y-4">
@@ -96,7 +97,7 @@ export function PaymentConfigurationPanel({
       </p>
       {view.isPending ? (
         <p role="status">Loading configuration...</p>
-      ) : view.isError ? (
+      ) : view.isError || !current || view.isPlaceholderData || view.isFetching ? (
         <div role="alert">
           Configuration revision unavailable.{" "}
           <Button variant="outline" onClick={() => void view.refetch()}>
@@ -121,62 +122,38 @@ export function PaymentConfigurationPanel({
             {current!.webhook.live_order_deliveries} recent live-order receipts. Not provider
             acceptance.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              disabled={mutate.isPending}
-              onClick={() => start({ kind: "mode", target: "sandbox" })}
-            >
-              Preview sandbox
-            </Button>
-            <Button variant="outline" disabled>
-              Live activation outside release scope
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {PAYMENT_RAILS.map((rail) => (
+          <section
+            aria-label="Sandbox and Live environment"
+            className="rounded-2xl border border-border/80 bg-card p-4 space-y-3"
+          >
+            <h4 className="font-display font-bold">HitPay Gateway Mode</h4>
+            <div className="grid grid-cols-2 gap-3">
               <Button
-                key={rail}
-                variant="outline"
-                disabled={mutate.isPending}
-                onClick={() => start({ kind: "rail", rail, enabled: !current!.enabled[rail] })}
+                variant={current.mode === "sandbox" ? "default" : "outline"}
+                disabled={!canWrite || mutate.isPending || current.mode === "sandbox"}
+                onClick={() => start({ kind: "mode", target: "sandbox" })}
               >
-                {rail}: {current!.enabled[rail] ? "enabled" : "disabled"} /{" "}
-                {current!.ready[rail] ? "ready" : "not ready"}
+                Sandbox
               </Button>
-            ))}
-          </div>
-          <details>
-            <summary className="cursor-pointer text-sm">Domain rail changes</summary>
-            <div className="space-y-2 mt-2">
-              {PAYMENT_DOMAINS.map((domain) => (
-                <div key={domain} className="flex flex-wrap gap-2 items-center">
-                  <span className="text-sm w-28">{domain}</span>
-                  {PAYMENT_RAILS.map((rail) => (
-                    <Button
-                      key={rail}
-                      variant="outline"
-                      size="sm"
-                      disabled={mutate.isPending || domain === "memberships" || domain === "boosts"}
-                      onClick={() =>
-                        start({
-                          kind: "domain",
-                          domain,
-                          rail,
-                          enabled: !current!.domain_rules[domain]?.[rail],
-                        })
-                      }
-                    >
-                      {rail}: {current!.domain_rules[domain]?.[rail] ? "on" : "off"} /{" "}
-                      {current!.effective_domain_rails[domain]?.[rail]
-                        ? "available"
-                        : "unavailable"}
-                    </Button>
-                  ))}
-                </div>
-              ))}
+              <Button
+                variant={current.mode === "live" ? "default" : "outline"}
+                disabled
+                aria-describedby="payment-live-gate"
+              >
+                Live
+              </Button>
             </div>
-          </details>
+            <p id="payment-live-gate" className="text-xs text-muted-foreground">
+              Live activation requires independently verified credentials and owner confirmation.
+              Not available in this recovery release.
+            </p>
+          </section>
+          <GlobalRailMasterSwitches
+            view={current}
+            disabled={!canWrite || mutate.isPending}
+            onPreview={start}
+          />
+          <DomainMatrix view={current} disabled={!canWrite || mutate.isPending} onPreview={start} />
         </>
       )}
       {canWrite && preview && (
@@ -199,10 +176,21 @@ export function PaymentConfigurationPanel({
             </p>
           ))}
           {live && <p role="status">Live activation is not available in this release scope.</p>}
+          {!previewMatchesCurrent && (
+            <p role="alert">
+              Configuration changed. Select the switch again to preview its current revision.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               variant={live ? "destructive" : "default"}
-              disabled={!canWrite || mutate.isPending || preview.blockers.length > 0 || live}
+              disabled={
+                !canWrite ||
+                !previewMatchesCurrent ||
+                mutate.isPending ||
+                preview.blockers.length > 0 ||
+                live
+              }
               onClick={() =>
                 mutate.mutate({
                   change: preview.change,

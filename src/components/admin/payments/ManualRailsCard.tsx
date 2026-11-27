@@ -37,11 +37,12 @@ import { AsyncButton } from "@/components/ui/async-button";
 
 interface ManualRailsCardProps {
   settings: HitpayAdminSettingsView;
+  scope: string;
 }
 
 const MAX_QR_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export function ManualRailsCard({ settings }: ManualRailsCardProps) {
+export function ManualRailsCard({ settings, scope }: ManualRailsCardProps) {
   const qc = useQueryClient();
   const updateContact = useServerFn(updateWhatsAppAndDuitNowSettings);
   const getUploadUrl = useServerFn(createStoreDuitNowQrUploadUrl);
@@ -108,7 +109,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     onSuccess: () => {
       toast.success("WhatsApp and DuitNow details updated");
       setAccountNumberInput("");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to update contact settings");
@@ -130,7 +133,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     onSuccess: () => {
       toast.success("Store DuitNow QR verified and activated!");
       clearPreviewState();
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to confirm QR");
@@ -144,7 +149,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     },
     onSuccess: () => {
       toast.success("Historical DuitNow QR restored");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to restore QR");
@@ -158,7 +165,9 @@ export function ManualRailsCard({ settings }: ManualRailsCardProps) {
     },
     onSuccess: () => {
       toast.success("Active DuitNow QR removed");
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to remove QR");

@@ -25,9 +25,10 @@ import { AsyncButton } from "@/components/ui/async-button";
 
 interface SecretCardsProps {
   settings: HitpayAdminSettingsView;
+  scope: string;
 }
 
-export function SecretCards({ settings }: SecretCardsProps) {
+export function SecretCards({ settings, scope }: SecretCardsProps) {
   const qc = useQueryClient();
   const saveSecrets = useServerFn(saveHitpayCredentials);
 
@@ -74,7 +75,9 @@ export function SecretCards({ settings }: SecretCardsProps) {
         setShowLiveSalt(false);
         setShowLiveStandby(false);
       }
-      void qc.invalidateQueries({ queryKey: HITPAY_SETTINGS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
+      void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to save credentials");
