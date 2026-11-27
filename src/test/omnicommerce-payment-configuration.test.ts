@@ -22,7 +22,7 @@ beforeEach(()=>{
  h.rpc.mockImplementation(async(n:string,args:any)=>{
   if(n==="admin_payment_configuration_authority_v2")return {data:{control_plane_version:"vault-control-v1",accepting_new_payments:false,authority_version:"payment-authority-v2",revision:rev,mode,enabled:{hitpay:true,whatsapp:enabled,duitnow:true},configured:{hitpay:true,whatsapp:true,duitnow:false},ready:{hitpay:true,whatsapp:enabled,duitnow:false},domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode,revision:rev}},error:null};
   if(n==="hitpay_config_revision_v1")return {data:rev,error:null};
-  if(n==="hitpay_admin_settings_view")return {data:{mode,hitpay_enabled:true,whatsapp_enabled:enabled,duitnow_enabled:true,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,slots:{live_api_key:{set_at:"2020-01-01"},live_salt:{set_at:"2020-01-01"}}},error:null};
+  if(n==="hitpay_admin_settings_view")return {data:{mode,hitpay_enabled:true,whatsapp_enabled:enabled,duitnow_enabled:true,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,slots:{sandbox_api_key:{set_at:"2020-01-01"},sandbox_salt:{set_at:"2020-01-01"},live_api_key:{set_at:"2020-01-01"},live_salt:{set_at:"2020-01-01"}}},error:null};
   if(n==="hitpay_confirm_config_v1"){
    if(prior?.key===args.p_operation_key)return {data:{receipt_id:receipt,revision:r1,replayed:true},error:null};
    if(args.p_revision!==rev)return {data:null,error:{message:"PAYMENT_CONFIG_STALE"}};
@@ -50,6 +50,7 @@ describe("038 payment configuration authority",()=>{
   expect(view.effective_domain_rails.store).toEqual({hitpay:false,whatsapp:false,duitnow:false});
   expect(writes()).toHaveLength(0);
  });
+ it("keeps Sandbox and Live Vault credential-pair storage status independent of active mode",async()=>{const view=await readPaymentConfiguration(a);expect(view.mode).toBe("sandbox");expect(view.sandbox).toEqual({configured:true,source:"vault"});expect(view.live).toEqual({configured:true,source:"vault"});expect(view.accepting_new_payments).toBe(false);expect(view.ready).toEqual({hitpay:false,whatsapp:false,duitnow:false});});
  it("refuses a readiness-only response as write authority",async()=>{
   h.rpc.mockResolvedValueOnce({data:r0,error:null}).mockResolvedValueOnce({data:{authority_version:"payment-authority-v2",revision:r0},error:null});
   await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);

@@ -84,9 +84,9 @@ export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: strin
         fetchedAt: Date.now(),
       };
     },
-    refetchInterval: 30_000,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -101,12 +101,11 @@ export function TelemetryHeader({
   isRefreshing,
   authorityUnverified = false,
 }: TelemetryHeaderProps) {
-  const { data, refetch, isFetching, isError, isRefetchError, isPlaceholderData, isSuccess } =
+  const { data, refetch, isFetching, isPlaceholderData } =
     usePaymentTelemetryCounters(scope, updatedAt);
-  const counters =
-    isSuccess && !isError && !isRefetchError && !isFetching && !isPlaceholderData
-      ? data
-      : undefined;
+  // Preserve the last successful counters during a background request. An
+  // in-flight fetch is not a reason to flash zero/unavailable stats.
+  const counters = data && !isPlaceholderData ? data : undefined;
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
 
   const baseTime = useMemo(() => {
@@ -123,7 +122,7 @@ export function TelemetryHeader({
       setSecondsAgo(diff);
     };
     update();
-    const timer = setInterval(update, 1000);
+    const timer = setInterval(update, 10_000);
     return () => clearInterval(timer);
   }, [baseTime]);
 
@@ -187,7 +186,7 @@ export function TelemetryHeader({
         </div>
       </div>
 
-      {isFetching ? (
+      {isFetching && !counters ? (
         <p role="status" className="mt-3 text-xs">
           Refreshing payment counts...
         </p>

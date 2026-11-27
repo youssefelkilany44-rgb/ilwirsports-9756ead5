@@ -50,10 +50,10 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
     retry: false,
     throwOnError: false,
     placeholderData: undefined,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    refetchInterval: recovery ? 15_000 : false,
+    refetchInterval: recovery ? 60_000 : false,
     meta: { errorToastHandledLocally: true },
   });
   const setupVerified = setup.isSuccess && setup.fetchStatus === "idle" && !setup.isPlaceholderData;

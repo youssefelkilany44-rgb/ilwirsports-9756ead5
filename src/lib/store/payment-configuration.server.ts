@@ -33,14 +33,21 @@ export async function readPaymentConfiguration(actorId:string){
  const row=raw.data as Record<string,unknown>;
  const authority=await readPaymentControlAuthority(db,rev);
  if(row.mode!==authority.mode||PAYMENT_RAILS.some(r=>row[r+"_enabled"]!==authority.enabled[r]))throw Error("Payment configuration changed or is unavailable.");
- const current={configured:authority.configured.hitpay,source:authority.source};
- const unavailable={configured:false,source:null} as const;
- const sandbox=authority.mode==="sandbox"?current:unavailable,live=authority.mode==="live"?current:unavailable;
+ // The active-mode authority only describes one environment. Both environments
+ // have separate, non-secret Vault metadata. Read each pair independently so
+ // switching views never makes the inactive Vault appear to lose its credentials.
+ const slots=(row.slots??{}) as Record<string,{set_at?:unknown}>;
+ const available=(mode:"sandbox"|"live")=>{
+  const stored=Boolean(slots[mode+"_api_key"]?.set_at&&slots[mode+"_salt"]?.set_at);
+  return stored?{configured:true,source:"vault" as const}
+   :authority.mode===mode?{configured:authority.configured.hitpay,source:authority.source}
+   :{configured:false,source:null};
+ };
+ const sandbox=available("sandbox"),live=available("live");
  const webhook=await supabaseAdmin.from("webhook_events").select("order_id,created_at,signature_valid,http_status,event_type,payment_id,error")
   .eq("provider","hitpay").order("created_at",{ascending:false}).limit(100);
  const webhookRows=webhook.data??[];
  const valid=webhookRows.filter(r=>r.signature_valid===true&&r.http_status!==null&&r.http_status>=200&&r.http_status<300);
- const slots=(row.slots??{}) as Record<string,{set_at?:unknown}>;
  // A live readiness receipt must be newer than the latest live credential rotation.
  const liveKeyAt=Date.parse(String(slots.live_api_key?.set_at??""));
  const liveSaltAt=Date.parse(String(slots.live_salt?.set_at??""));
