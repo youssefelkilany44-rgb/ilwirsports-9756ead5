@@ -33,11 +33,13 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const { data, isLoading, isError, refetch, isFetching } = useQuery<HitpayAdminSettingsView>({
     queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope],
     queryFn: () => loadSettings(),
-    staleTime: 0,
+    // Periodic verification must never unmount the editor or erase unsaved drafts.
+    // Realtime invalidation and explicit Refresh provide faster updates on writes.
+    staleTime: 30_000,
     placeholderData: undefined,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
     throwOnError: false,
     retry: false,
   });
@@ -51,9 +53,10 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
-    staleTime: 0,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
   useEffect(() => {
     const refresh = () => {
@@ -86,7 +89,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     );
   }
 
-  if (isError || !data) {
+  if (!data) {
     return (
       <section className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 shadow-sm">
         <div className="flex items-center gap-2 text-rose-300">
@@ -113,15 +116,18 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
 
   // The existing authenticated settings view is a read-only incident fallback.
   // It is never treated as verified payment readiness or mutation authorization.
+  const verifiedSnapshotValid =
+    !!verified.data &&
+    !verified.isPlaceholderData &&
+    verified.data.control_plane_version === "vault-control-v1" &&
+    verified.data.accepting_new_payments === false;
   const restricted =
-    (PAYMENT_SETTINGS_INCIDENT_FREEZE &&
-      (verified.data?.control_plane_version !== "vault-control-v1" ||
-        verified.data?.accepting_new_payments !== false)) ||
+    (PAYMENT_SETTINGS_INCIDENT_FREEZE && !verifiedSnapshotValid) ||
     !verified.isSuccess ||
     !verified.data ||
     verified.isPlaceholderData ||
-    verified.isFetching ||
-    isFetching;
+    isError ||
+    verified.isError;
   return (
     <section className="space-y-6">
       <TelemetryHeader
@@ -135,13 +141,13 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         isRefreshing={isFetching || verified.isFetching}
         authorityUnverified={restricted}
       />
-      {restricted ? (
+      {restricted && !verifiedSnapshotValid ? (
         <section
           className="space-y-4 rounded-xl border border-border bg-card p-4"
           aria-label="Payment configuration recovery"
         >
           <h3 className="font-display font-bold">Payment Command Center — recovery</h3>
-          {verified.isFetching || verified.isPending ? (
+          {verified.isPending ? (
             <p role="status">Checking payment configuration authority...</p>
           ) : verified.isSuccess && verified.data && !verified.isPlaceholderData ? (
             <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
@@ -201,7 +207,13 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
       ) : (
-        <PaymentConfigurationPanel view={verified} scope={scope} />
+        <PaymentConfigurationPanel view={verified} scope={scope} readOnly={restricted || isFetching || verified.isFetching} />
+      )}
+      {isError && data && (
+        <p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">
+          A background settings refresh failed. Your visible values and unsaved drafts are preserved;
+          edits are paused until Refresh succeeds.
+        </p>
       )}
       <SecretCards
         settings={data}
@@ -209,12 +221,12 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         recovery={restricted}
         revision={verified.data?.revision ?? null}
         acceptancePaused
-        suspended={isFetching || verified.isFetching}
+        suspended={restricted || isFetching || verified.isFetching}
       />
       <ManualRailsCard
         settings={data}
         scope={scope}
-        readOnly={restricted}
+        readOnly={restricted || isFetching || verified.isFetching}
         acceptancePaused
         revision={verified.data?.revision ?? null}
       />

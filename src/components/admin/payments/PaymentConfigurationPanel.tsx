@@ -20,16 +20,22 @@ type Preview = Extract<PaymentConfigResult, { state: "preview" }>;
 export function PaymentConfigurationPanel({
   view,
   scope,
+  readOnly = false,
 }: {
   view: UseQueryResult<PaymentConfigView>;
   scope: string;
+  readOnly?: boolean;
 }) {
   const history = useServerFn(getPaymentConfigurationHistory),
     command = useServerFn(confirmPaymentConfiguration);
   const qc = useQueryClient();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const past = useQuery({
     queryKey: ["payment-config-history-v1", scope],
     queryFn: () => history({ data: { limit: 20 } }),
+    enabled: historyOpen,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -46,6 +52,7 @@ export function PaymentConfigurationPanel({
     );
   };
   const canWrite =
+    !readOnly &&
     (!PAYMENT_SETTINGS_INCIDENT_FREEZE || (view.data?.control_plane_version === "vault-control-v1" && view.data?.accepting_new_payments === false)) &&
     actorIsCurrent() &&
     view.isSuccess &&
@@ -95,10 +102,20 @@ export function PaymentConfigurationPanel({
         Preview a change before confirming. Existing orders retain their recorded payment
         environment. No credentials are displayed here.
       </p>
-      {current?.accepting_new_payments === false && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Configuration editing is available. New customer payments remain paused until checkout and provider verification are complete.</p>}
+      {readOnly ? (
+        <p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">
+          Latest payment configuration verification is unavailable. Displayed values are for reference;
+          editing is paused until the next successful refresh.
+        </p>
+      ) : current?.accepting_new_payments === false && (
+        <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">
+          Configuration editing is available. New customer payments remain paused until checkout and
+          provider verification are complete.
+        </p>
+      )}
       {view.isPending ? (
         <p role="status">Loading configuration...</p>
-      ) : view.isError || !current || view.isPlaceholderData || view.isFetching ? (
+      ) : !current || view.isPlaceholderData ? (
         <div role="alert">
           Configuration revision unavailable.{" "}
           <Button variant="outline" onClick={() => void view.refetch()}>
@@ -109,11 +126,12 @@ export function PaymentConfigurationPanel({
         <>
           <p>
             Effective mode: <strong>{current!.mode.toUpperCase()}</strong> ({current!.mode_source})
+            {view.isFetching && <span role="status" className="ml-2 text-xs text-muted-foreground">Refreshing in background…</span>}
           </p>
           <p className="text-sm">
-            Sandbox credentials: {current!.sandbox.configured ? "verified" : "not verified"}; live
-            credentials: {current!.live.configured ? "verified" : "not verified"}. Configuration
-            alone is not payment verification.
+            Credential availability: Sandbox {current!.sandbox.configured ? "stored" : "not stored"}; Live{" "}
+            {current!.live.configured ? "stored" : "not stored"}. Credentials being stored does
+            not mean the provider or customer checkout has been verified.
           </p>
           <p className="text-sm">
             Webhook diagnostics:{" "}
@@ -138,15 +156,18 @@ export function PaymentConfigurationPanel({
               </Button>
               <Button
                 variant={current.mode === "live" ? "default" : "outline"}
-                disabled
+                aria-pressed={current.mode === "live"}
+                disabled={!canWrite || mutate.isPending || current.mode === "live"}
+                onClick={() => start({ kind: "mode", target: "live" })}
                 aria-describedby="payment-live-gate"
               >
                 Live
               </Button>
             </div>
             <p id="payment-live-gate" className="text-xs text-muted-foreground">
-              Live activation requires independently verified credentials and owner confirmation.
-              Not available in this recovery release.
+              Select Live to inspect its readiness blockers. This release cannot enable
+              real-money acceptance without independently verified provider evidence.
+              The mode does not change until an authorized confirmation succeeds.
             </p>
           </section>
           <GlobalRailMasterSwitches
@@ -176,7 +197,9 @@ export function PaymentConfigurationPanel({
               {b}
             </p>
           ))}
-          {live && <p role="status">Live activation is not available in this release scope.</p>}
+          {live && preview.blockers.length > 0 && (
+            <p role="status">Live stays in Sandbox until these requirements are satisfied.</p>
+          )}
           {!previewMatchesCurrent && (
             <p role="alert">
               Configuration changed. Select the switch again to preview its current revision.
@@ -213,9 +236,11 @@ export function PaymentConfigurationPanel({
           {message}
         </p>
       )}
-      <details>
+      <details onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
         <summary className="cursor-pointer text-sm">Recent configuration history</summary>
-        {past.isPending ? (
+        {!historyOpen ? (
+          <p className="mt-2 text-xs text-muted-foreground">Open to load audit history.</p>
+        ) : past.isPending ? (
           <p>Loading...</p>
         ) : past.isError ? (
           <p role="alert">History unavailable.</p>

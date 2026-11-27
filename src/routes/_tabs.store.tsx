@@ -13,6 +13,18 @@ import { fetchLiveStorefrontHome } from "@/components/store/useStorefrontData";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 
 export const Route = createFileRoute("/_tabs/store")({
+  // The public Store loader fetches its own server projection (not just React Query).
+  // Reuse a recent intent preload on tap and the recent route payload on return;
+  // the Storefront query still revalidates published changes in the background.
+  preloadStaleTime: 30_000,
+  staleTime: 15_000,
+  pendingComponent: () => (
+    <main role="status" className="mx-auto max-w-6xl space-y-4 px-5 py-8">
+      <p className="text-sm font-semibold text-foreground">Opening Store…</p>
+      <div aria-hidden="true" className="h-32 animate-pulse rounded-2xl bg-muted/30 motion-reduce:animate-none" />
+      <div aria-hidden="true" className="h-28 animate-pulse rounded-2xl bg-muted/20 motion-reduce:animate-none" />
+    </main>
+  ),
   // R224: same RELEASED public product projection + normalization as the
   // browser storefront. No draft/import/supplier/private catalog rows.
   // Bound SSR cold reads; failures degrade to the original client query.

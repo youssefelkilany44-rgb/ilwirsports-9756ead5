@@ -26,10 +26,15 @@ vi.mock("@/components/admin/payments/TelemetryHeader", () => ({
   TelemetryHeader: () => <div>Telemetry</div>,
 }));
 vi.mock("@/components/admin/payments/PaymentConfigurationPanel", () => ({
-  PaymentConfigurationPanel: () => <button>Confirm payment change</button>,
+  PaymentConfigurationPanel: ({ readOnly }: {readOnly?: boolean}) => (
+    <>
+      <button disabled={readOnly}>Confirm payment change</button>
+      {readOnly && <p role="alert">Payment configuration authority is unavailable. Previous values are shown for reference.</p>}
+    </>
+  ),
 }));
 vi.mock("@/components/admin/payments/SecretCards", () => ({
-  SecretCards: ({ recovery }: { recovery?: boolean }) => {const [draft,setDraft]=React.useState("");return <><input aria-label="Credential draft" value={draft} onChange={e=>setDraft(e.target.value)} /><button disabled={recovery}>Save credentials</button></>;},
+  SecretCards: ({ recovery, suspended }: { recovery?: boolean; suspended?: boolean }) => {const [draft,setDraft]=React.useState("");return <><input aria-label="Credential draft" value={draft} onChange={e=>setDraft(e.target.value)} /><button disabled={recovery || suspended}>Save credentials</button></>;},
 }));
 vi.mock("@/components/admin/payments/ManualRailsCard", () => ({
   ManualRailsCard: ({ readOnly }: { readOnly?: boolean }) => (
