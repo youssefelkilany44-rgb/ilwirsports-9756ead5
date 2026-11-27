@@ -165,6 +165,12 @@ function serverDeps(): HitpaySettingsDeps {
 
 const EmptyStrictSchema = z.object({}).strict();
 
+// Legacy credential and destination writers also require the new authority.
+async function requirePaymentSettingsWriteAuthority(actorId: string) {
+  const { assertPaymentSettingsWriteAuthority } = await import("./store/payment-configuration.server");
+  await assertPaymentSettingsWriteAuthority(actorId);
+}
+
 export const getPaymentOrchestrationSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
@@ -235,6 +241,7 @@ export const updateWhatsAppAndDuitNowSettings = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateManualRailsContractSchema, input))
   .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
     if (data.duitnow_qr_image_url !== undefined && data.duitnow_qr_image_url !== current.duitnowQrImageUrl) {
@@ -273,6 +280,7 @@ export const updateWhatsAppDuitNowFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UpdateManualRailsLegacySchema, input))
   .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     const current = await getHitpayAdminView(deps, context.userId);
     if (data.duitnowQrImageUrl !== current.duitnowQrImageUrl) {
@@ -305,6 +313,7 @@ export const saveHitpayCredentials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(SaveCredentialsSchema, input))
   .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
 
@@ -361,9 +370,10 @@ const SaveSingleSlotSchema = z
 export const saveHitpayKeyOrSalt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(SaveSingleSlotSchema, input))
-  .handler(async ({ context, data }) =>
-    setHitpaySecret(serverDeps(), { actorId: context.userId, slot: data.slot, value: data.value }),
-  );
+  .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
+    return setHitpaySecret(serverDeps(), { actorId: context.userId, slot: data.slot, value: data.value });
+  });
 
 // ── 6. GO LIVE Mode Switch Gate (T016) ───────────────────────────────────────
 
@@ -403,6 +413,7 @@ export const createStoreDuitNowQrUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
   .handler(async ({ context }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     await assertAdmin(context.userId);
     const filePath = `${STORE_QR_PREFIX}${crypto.randomUUID()}.png`;
     const { data, error } = await supabaseAdmin.storage.from(STORE_QR_BUCKET).createSignedUploadUrl(filePath);
@@ -426,6 +437,7 @@ export const uploadStoreDuitNowQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(UploadStoreQrSchema, input))
   .handler(async ({ context, data }): Promise<StoreDuitNowQrPreviewResult> => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     await assertAdmin(context.userId);
     const { decodeAndVerifyStoreDuitNowQr } = await import("@/lib/store-duitnow-qr.server");
     const { preview } = await decodeAndVerifyStoreDuitNowQr(context.userId, data.file_path);
@@ -444,6 +456,7 @@ export const confirmStoreDuitNowQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(ConfirmStoreQrSchema, input))
   .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
     const { decodeAndVerifyStoreDuitNowQr } = await import("@/lib/store-duitnow-qr.server");
@@ -489,6 +502,7 @@ export const restoreStoreDuitNowQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => strictParse(RestoreStoreQrSchema, input))
   .handler(async ({ context, data }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
 
@@ -541,6 +555,7 @@ export const removeStoreDuitNowQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => (input === undefined ? {} : strictParse(EmptyStrictSchema, input)))
   .handler(async ({ context }) => {
+    await requirePaymentSettingsWriteAuthority(context.userId);
     const deps = serverDeps();
     await deps.assertAdmin(context.userId);
     const { data: result, error } = await qrMutations.rpc("admin_remove_store_duitnow_qr", {

@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:h.from
 vi.mock("@/lib/require-admin.server",()=>({assertAdmin:h.admin}));
 vi.mock("@/lib/hitpay-runtime.server",()=>({supabaseRuntimeDb:()=>({rpc:h.rpc}),resolveHitpayCurrentMode:h.mode,resolveHitpayRuntime:h.runtime,probeHitpayLiveKey:h.probe,resolvePaymentRailSettings:h.rails,railEnabled:(s:any,d:string,r:string)=>s.domainRules[d][r]&&s[r+"Ready"]}));
 vi.mock("@/lib/hitpay-settings.server",()=>({normalizeDomainRules:(r:unknown)=>r}));
-import {managePaymentConfiguration,readPaymentConfiguration,readPaymentConfigurationHistory} from "@/lib/store/payment-configuration.server";
+import {assertPaymentSettingsWriteAuthority,managePaymentConfiguration,readPaymentConfiguration,readPaymentConfigurationHistory} from "@/lib/store/payment-configuration.server";
 let rev:string, enabled:boolean, mode:"sandbox"|"live", deliveries:any[], history:any[], diagnosticsError:boolean;
 let prior:{key:string;change:unknown;revision:string}|undefined;
 function query(data:unknown,error:unknown=null){const result={data,error};const q:any={select:()=>q,eq:()=>q,order:()=>q,in:()=>q,limit:()=>q,then:(resolve:any)=>Promise.resolve(result).then(resolve)};return q;}
@@ -40,6 +40,10 @@ async function preview(){const p=await managePaymentConfiguration(a,{change});if
 const writes=()=>h.rpc.mock.calls.filter(([n])=>n==="hitpay_confirm_config_v1");
 describe("038 payment configuration authority",()=>{
  it("checks role before database access",async()=>{h.admin.mockRejectedValueOnce(Error("forbidden"));await expect(readPaymentConfiguration(a)).rejects.toThrow("forbidden");expect(h.rpc).not.toHaveBeenCalled();});
+ it("requires role before any legacy settings writer authority lookup",async()=>{h.admin.mockRejectedValueOnce(Error("forbidden"));await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow("forbidden");expect(h.rpc).not.toHaveBeenCalled();});
+ it("refuses legacy settings writes if revision RPC is absent",async()=>{h.rpc.mockResolvedValueOnce({data:null,error:{code:"PGRST202"}});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/revision unavailable/);expect(h.rpc).toHaveBeenCalledTimes(1);expect(writes()).toHaveLength(0);});
+ it("refuses legacy settings writes if readiness RPC is absent or revision mismatches",async()=>{h.rpc.mockResolvedValueOnce({data:r0,error:null}).mockResolvedValueOnce({data:null,error:{code:"PGRST202"}});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);h.rpc.mockResolvedValueOnce({data:r1,error:null});await expect(assertPaymentSettingsWriteAuthority(a)).rejects.toThrow(/authority unavailable/);expect(writes()).toHaveLength(0);});
+ it("accepts verified matching authority before legacy writers",async()=>{await expect(assertPaymentSettingsWriteAuthority(a)).resolves.toBeUndefined();expect(writes()).toHaveLength(0);});
  it("previews without mutation; no credentials returned",async()=>{const p=await managePaymentConfiguration(a,{change});expect(p.state).toBe("preview");expect(writes()).toHaveLength(0);expect(JSON.stringify(p)).not.toContain("fixture-private");});
  it("binds exact actor and payload, then returns verified audit readback and replay",async()=>{const p=await preview();await expect(managePaymentConfiguration(b,p)).rejects.toThrow();await expect(managePaymentConfiguration(a,{...p,change:{...change,enabled:false}})).rejects.toThrow();expect(writes()).toHaveLength(0);expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",read_back:"verified",replayed:false});expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",replayed:true});});
  it("rejects stale uncommitted revision",async()=>{const p=await preview();rev=r1;await expect(managePaymentConfiguration(a,p)).rejects.toThrow(/changed/);expect(prior).toBeUndefined();});

@@ -144,3 +144,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 - [ ] T082: R62 recovered R59 independent NO-GO, scoped order-list and Barakah privacy corrections implemented with 32/32 synthetic source controls; live catalog confirms checkout/membership/payment authorities absent. Exact-final runtime/review, target preimages, approved migration sequence and provider acceptance remain open. See r62-release-continuation.md.
 
 - [ ] T083: R63 PG17 stock location 34 groups, wishlist and free-reward events/receipt 31 groups passed isolated fixtures; preserve evidence and original fixture failure. New post-terminal boot disposition audit passed; independent review and actual archive required. Full target sequence and final validation open. See r63-release-continuation.md.
+
+- [ ] T085: R66 incident mitigation: recover Store Settings with authenticated legacy read and fail-closed write guard; 57 focused controls passed, independent review and live verification required. Finish exact schema/history rehearsal, dependency preflight, full release and Deen/Builder reconciliation; see r66-incident.md.

@@ -20,6 +20,7 @@ type FakeTool = {
 };
 
 const h = vi.hoisted(() => ({
+  authority: vi.fn(async (_user: string) => {}),
   country: "MY" as string | null,
   currency: "458" as string | null,
   isDuitNow: true,
@@ -77,6 +78,7 @@ vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
   redeemConfirmTokens: h.redeem,
 }));
 vi.mock("@/lib/ssrf-guard.server", () => ({ assertSafeUrl: h.assertSafeUrl }));
+vi.mock("@/lib/store/payment-configuration.server", () => ({ assertPaymentSettingsWriteAuthority: h.authority }));
 vi.mock("@/lib/payment-qr-verify.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payment-qr-verify.server")>()),
   verifyPaymentQrBytes: h.verify,
@@ -94,6 +96,7 @@ const invoke = (confirm = false) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.authority.mockReset().mockResolvedValue(undefined);
   h.country = "MY";
   h.currency = "458";
   h.isDuitNow = true;
@@ -134,6 +137,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("MCP verified QR writer", () => {
+  it("blocks preview and confirm before token redemption or network/storage when authority is absent", async () => {
+    h.authority.mockRejectedValue(Error("required migration unavailable"));
+    for(const confirm of [false,true]) expect((await invoke(confirm)).structuredContent.error.code).toBe("payment_authority_unavailable");
+    expect(h.issued).not.toHaveBeenCalled();
+    expect(h.redeem).not.toHaveBeenCalled();
+    expect(h.assertSafeUrl).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
   it("still previews without changing storage or settings", async () => {
     const result = await invoke();
     expect(result.structuredContent).toMatchObject({

@@ -13,17 +13,32 @@ import {
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { TelemetryHeader } from "@/components/admin/payments/TelemetryHeader";
 import { PaymentConfigurationPanel } from "@/components/admin/payments/PaymentConfigurationPanel";
+import { getPaymentConfiguration } from "@/lib/store/payment-configuration.functions";
+import { PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { SecretCards } from "@/components/admin/payments/SecretCards";
 import { ManualRailsCard } from "@/components/admin/payments/ManualRailsCard";
 import { TransactionStream } from "@/components/admin/payments/TransactionStream";
 
 export function PaymentCommandCenter() {
   const loadSettings = useServerFn(getPaymentOrchestrationSettings);
+  const loadVerified = useServerFn(getPaymentConfiguration);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery<HitpayAdminSettingsView>({
     queryKey: HITPAY_SETTINGS_QUERY_KEY,
     queryFn: () => loadSettings(),
     staleTime: 15_000,
+    throwOnError: false,
+    retry: false,
+  });
+
+  const verified = useQuery({
+    queryKey: ["payment-config-v1"],
+    queryFn: () => loadVerified(),
+    enabled: !!data && !isError,
+    throwOnError: false,
+    retry: false,
+    placeholderData: undefined,
+    staleTime: 0,
   });
 
   if (isLoading) {
@@ -60,6 +75,29 @@ export function PaymentCommandCenter() {
   const activeMode = data.active_mode ?? data.mode ?? "sandbox";
   const updatedAt = data.modeUpdatedAt;
 
+  // The existing authenticated settings view is a read-only incident fallback.
+  // It is never treated as verified payment readiness or mutation authorization.
+  if (!verified.isSuccess || !verified.data || verified.isPlaceholderData || verified.isFetching) {
+    return (
+      <section className="space-y-4 rounded-xl border border-border bg-card p-4" aria-label="Payment configuration recovery">
+        <h3 className="font-semibold">Payment settings (read-only)</h3>
+        {verified.isFetching || verified.isPending ? (
+          <p role="status">Checking payment configuration authority...</p>
+        ) : (
+          <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
+            <p>Payment configuration authority is unavailable. Required database migrations may be missing.</p>
+            <p className="text-sm">Changes to payment mode, rails, credentials and payment destinations are disabled until verification succeeds. New payment availability is not verified.</p>
+            <Button type="button" variant="outline" onClick={() => { void verified.refetch({ throwOnError: false }); }}>Retry verification</Button>
+          </div>
+        )}
+        <p className="text-sm">Reported mode: <strong>{data.active_mode ?? data.mode ?? "unknown"}</strong> ({data.modeSource === "settings" ? "stored configuration" : "legacy effective mode"}; not readiness evidence)</p>
+        <ul className="space-y-1 text-sm">{PAYMENT_RAILS.map(rail => (
+          <li key={rail}>{rail}: {data.rails?.[rail]?.enabled === true ? "legacy reported enabled" : data.rails?.[rail]?.enabled === false ? "legacy reported disabled" : "unknown"}; readiness unverified</li>
+        ))}</ul>
+      </section>
+    );
+  }
+
   return (
     <section className="space-y-6">
       {/* 1. Telemetry Header */}
@@ -70,7 +108,7 @@ export function PaymentCommandCenter() {
         isRefreshing={isFetching}
       />
 
-      <PaymentConfigurationPanel />
+      <PaymentConfigurationPanel view={verified} />
 
       {/* 4. Dual Secret Vault Cards (T022) */}
       <SecretCards settings={data} />

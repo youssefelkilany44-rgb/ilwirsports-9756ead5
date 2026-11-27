@@ -16,6 +16,11 @@ async function revision(){
  if(r.error)throw new Error("Payment configuration revision unavailable; reload after the required migration.");
  return revisionSchema.parse(r.data);
 }
+export async function assertPaymentSettingsWriteAuthority(actorId:string){
+ await assertAdmin(actorId);
+ const rev=await revision();
+ await readPaymentAuthority(db,rev);
+}
 const digest=(value:unknown)=>createHash("sha256").update(canonicalJson(value)).digest("hex");
 function fingerprint(change:PaymentChange,rev:string){return digest({change,revision:rev});}
 function target(change:PaymentChange){return change.kind==="mode"?"mode:"+change.target:change.kind==="rail"?"rail:"+change.rail:"domain:"+change.domain+":"+change.rail;}

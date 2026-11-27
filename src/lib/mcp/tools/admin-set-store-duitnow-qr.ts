@@ -43,6 +43,13 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
+    // Do not fetch, issue or redeem a token, upload or mutate settings without verified authority.
+    try {
+      const { assertPaymentSettingsWriteAuthority } = await import("@/lib/store/payment-configuration.server");
+      await assertPaymentSettingsWriteAuthority(guard.userId);
+    } catch {
+      return errorResult("Payment configuration authority is unavailable; changes are disabled until required migrations are verified.", "payment_authority_unavailable");
+    }
     const sb = supabaseServiceRole();
 
     // 1. SSRF check

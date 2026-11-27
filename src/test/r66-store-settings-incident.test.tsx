@@ -1,0 +1,80 @@
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ legacy: vi.fn(), verified: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/hitpay-settings.functions", () => ({ getPaymentOrchestrationSettings: h.legacy }));
+vi.mock("@/lib/store/payment-configuration.functions", () => ({ getPaymentConfiguration: h.verified }));
+vi.mock("@/components/admin/HitpaySettingsPanel", () => ({ HITPAY_SETTINGS_QUERY_KEY: ["legacy-payment-settings"] }));
+vi.mock("@/components/admin/payments/TelemetryHeader", () => ({ TelemetryHeader: () => <div>Telemetry</div> }));
+vi.mock("@/components/admin/payments/PaymentConfigurationPanel", () => ({
+  PaymentConfigurationPanel: () => <button>Confirm payment change</button>,
+}));
+vi.mock("@/components/admin/payments/SecretCards", () => ({ SecretCards: () => <button>Save credentials</button> }));
+vi.mock("@/components/admin/payments/ManualRailsCard", () => ({ ManualRailsCard: () => <button>Save payment destination</button> }));
+vi.mock("@/components/admin/payments/TransactionStream", () => ({ TransactionStream: () => <div>Transactions</div> }));
+
+import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
+
+const legacy = {
+  mode: "sandbox", active_mode: "sandbox", modeSource: "settings",
+  rails: { hitpay: { enabled: true }, whatsapp: { enabled: false }, duitnow: { enabled: false } },
+};
+const verified = { revision: "a".repeat(32), mode: "sandbox" };
+const unavailable = new Error("Payment configuration revision unavailable; reload after the required migration.");
+let qc: QueryClient;
+
+function mount() {
+  qc = new QueryClient({ defaultOptions: { queries: { throwOnError: true, retry: false } } });
+  render(<QueryClientProvider client={qc}><div>Store settings sentinel</div><PaymentCommandCenter /></QueryClientProvider>);
+}
+function writesAbsent() {
+  for (const name of ["Confirm payment change", "Save credentials", "Save payment destination"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+}
+beforeEach(() => {
+  h.legacy.mockReset().mockResolvedValue(legacy);
+  h.verified.mockReset().mockRejectedValue(unavailable);
+});
+afterEach(() => { cleanup(); qc?.clear(); });
+
+describe("R66 Store Settings incident recovery", () => {
+  it("keeps the page alive under the production global throwOnError default and uses only a read-only legacy view", async () => {
+    mount();
+    expect(await screen.findByText(/Payment configuration authority is unavailable/)).toBeTruthy();
+    expect(screen.getByText("Store settings sentinel")).toBeTruthy();
+    expect(screen.getByText("Payment settings (read-only)")).toBeTruthy();
+    expect(screen.getByText(/hitpay: legacy reported enabled; readiness unverified/)).toBeTruthy();
+    writesAbsent();
+    expect(h.legacy).toHaveBeenCalledOnce();
+  });
+  it("restores controls only after a successful verification retry", async () => {
+    mount();
+    await screen.findByRole("button", { name: "Retry verification" });
+    h.verified.mockResolvedValue(verified);
+    fireEvent.click(screen.getByRole("button", { name: "Retry verification" }));
+    expect(await screen.findByRole("button", { name: "Confirm payment change" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save credentials" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save payment destination" })).toBeTruthy();
+  });
+  it("removes cached writer controls when verification later fails", async () => {
+    h.verified.mockResolvedValue(verified);
+    mount();
+    await screen.findByRole("button", { name: "Confirm payment change" });
+    h.verified.mockRejectedValue(unavailable);
+    await qc.invalidateQueries({queryKey:["payment-config-v1"]});
+    await screen.findByText(/Payment configuration authority is unavailable/);
+    writesAbsent();
+  });
+  it("does not throw or request authority after the legacy read fails", async () => {
+    h.legacy.mockRejectedValue(new Error("Legacy view unavailable"));
+    mount();
+    expect(await screen.findByText("Failed to Load Payment Architecture")).toBeTruthy();
+    expect(screen.getByText("Store settings sentinel")).toBeTruthy();
+    expect(h.verified).not.toHaveBeenCalled();
+    writesAbsent();
+  });
+});
