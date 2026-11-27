@@ -1662,7 +1662,7 @@ DO $acl$ DECLARE t text; r text; column_rec record; role_sql text; v text; f rec
  IF EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a
    WHERE c.relnamespace='public'::regnamespace AND c.relname IN ('hitpay_settings','hitpay_secret_meta','public_payment_methods','store_duitnow_qr_history','payment_authority_epoch_v2','payment_fallback_evidence_v2','payment_authority_context_v2','payment_authority_receipts_v2')
    AND a.grantee<>c.relowner AND (c.relname LIKE 'payment_%_v2' OR a.privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'))) THEN RAISE EXCEPTION 'PAYMENT_UNREVIEWED_NAMED_TABLE_ACL'; END IF;
- IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_attribute at ON at.attrelid=c.oid CROSS JOIN LATERAL aclexplode(coalesce(at.attacl,'{}'::aclitem[])) a
+ IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_attribute at ON at.attrelid=c.oid CROSS JOIN LATERAL aclexplode(at.attacl) a
    WHERE c.relnamespace='public'::regnamespace AND c.relname IN ('hitpay_settings','hitpay_secret_meta','public_payment_methods','store_duitnow_qr_history','payment_authority_epoch_v2','payment_fallback_evidence_v2','payment_authority_context_v2','payment_authority_receipts_v2')
    AND at.attnum>0 AND NOT at.attisdropped AND a.grantee<>c.relowner AND (c.relname LIKE 'payment_%_v2' OR a.privilege_type IN ('INSERT','UPDATE','REFERENCES'))) THEN RAISE EXCEPTION 'PAYMENT_UNREVIEWED_NAMED_COLUMN_ACL'; END IF;
  -- Protect audit history from TRUNCATE without changing unrelated INSERT/UPDATE operations.
