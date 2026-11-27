@@ -1,0 +1,8 @@
+# R100 - Spec028 four owner annotations (2026-11-28)
+
+1. PDP price: reproduced actual production Standard printing + M selection. Server returned QUOTE_ELIGIBILITY_UNAVAILABLE (HTTP 200 transport); the previous smoke did not select printing. Installed postgrest-js maps empty HEAD 404 to 204, null error/count, hiding missing view/table codes. Bounded GET with count exact and limit 1 preserves the codes, including the reward-table absence check. Only identifiable missing schema falls back, not unknown/permission failures. Red-green tests use real PostgrestClient and mocked HTTP transport.
+2. Product administration: remove redundant checkout pause banner; retain actual payment authorization.
+3. Mode: single Sandbox/Live selector invokes same revision/actor-bound audited command as MCP. No fabricated provider acceptance. Live selection performs read-only mode-specific Vault credential probe; existing orders retain environment. New migration changes only three function bodies (preimage/owner/ACL verified). Actual active mode remains Sandbox unless an authorized operator selects another mode.
+4. Configuration banner removed; realtime remains subscribed, fallback 15 seconds and focus/reconnect.
+
+Evidence: 84/84 targeted tests across eight suites, both new regressions red before fix. Existing R100 rollback-only migration rehearsal succeeded. Production remains on staged runtime hold with missing checkout/membership dependencies; configuration restoration does not activate new customer payments. OAuth resource binding refused on the selected MCP connection. Do not claim hosted acceptance until exact new build, signed-in quote and server read-back are verified.

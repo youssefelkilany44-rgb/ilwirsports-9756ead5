@@ -37,9 +37,9 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     // Realtime invalidation and explicit Refresh provide faster updates on writes.
     staleTime: 30_000,
     placeholderData: undefined,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
     throwOnError: false,
     retry: false,
   });
@@ -54,9 +54,9 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     retry: false,
     placeholderData: undefined,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
   useEffect(() => {
     const refresh = () => {

@@ -59,9 +59,36 @@ describe("038 payment configuration authority",()=>{
  it("previews without mutation; no credentials returned",async()=>{const p=await managePaymentConfiguration(a,{change});expect(p.state).toBe("preview");expect(writes()).toHaveLength(0);expect(JSON.stringify(p)).not.toContain("fixture-private");});
  it("binds exact actor and payload, then returns verified audit readback and replay",async()=>{const p=await preview();await expect(managePaymentConfiguration(b,p)).rejects.toThrow();await expect(managePaymentConfiguration(a,{...p,change:{...change,enabled:false}})).rejects.toThrow();expect(writes()).toHaveLength(0);expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",read_back:"verified",replayed:false});expect(await managePaymentConfiguration(a,p)).toMatchObject({state:"confirmed",replayed:true});});
  it("rejects stale uncommitted revision",async()=>{const p=await preview();rev=r1;await expect(managePaymentConfiguration(a,p)).rejects.toThrow(/changed/);expect(prior).toBeUndefined();});
- it("blocks live without environment-specific receipt even if ordinary local rows look valid",async()=>{deliveries=[{order_id:b,payment_id:receipt,created_at:new Date().toISOString(),signature_valid:true,http_status:200,event_type:"completed",error:null}];const target={kind:"mode",target:"live"};const p=await managePaymentConfiguration(a,{change:target});if(p.state!=="preview")throw Error();expect(p.blockers.join(" ")).toMatch(/outside this sandbox-reviewed/);await expect(managePaymentConfiguration(a,{change:target,revision:p.revision,confirm_token:p.confirm_token,confirm_phrase:HITPAY_GO_LIVE_PHRASE})).rejects.toThrow(/outside this sandbox-reviewed/);expect(writes()).toHaveLength(0);});
- it("blocks live even with a prior receipt and exact phrase",async()=>{deliveries=[{order_id:b,payment_id:receipt,created_at:new Date().toISOString(),signature_valid:true,http_status:200,event_type:"ilwir_live_order_verified_v1",error:null}];const target={kind:"mode",target:"live"};const p=await managePaymentConfiguration(a,{change:target});if(p.state!=="preview")throw Error();expect(p.blockers.join(" ")).toMatch(/outside this sandbox-reviewed/);await expect(managePaymentConfiguration(a,{change:target,revision:p.revision,confirm_token:p.confirm_token,confirm_phrase:HITPAY_GO_LIVE_PHRASE})).rejects.toThrow(/outside this sandbox-reviewed/);expect(h.probe).not.toHaveBeenCalled();expect(h.runtime).not.toHaveBeenCalled();expect(writes()).toHaveLength(0);});
+ it("restores live mode through the same revision-bound MCP and UI command without requiring a prior paid order",async()=>{
+  const change={kind:"mode",target:"live"} as const;
+  const p=await managePaymentConfiguration(a,{change});
+  if(p.state!=="preview")throw Error("not preview");
+  expect(p.blockers).toEqual([]);
+  expect(h.probe).not.toHaveBeenCalled();
+  expect(writes()).toHaveLength(0);
+  await expect(managePaymentConfiguration(a,{change,revision:p.revision,confirm_token:p.confirm_token,confirm_phrase:HITPAY_GO_LIVE_PHRASE})).resolves.toMatchObject({state:"confirmed",read_back:"verified"});
+  expect(h.runtime).toHaveBeenCalledWith(expect.objectContaining({mode:"live"}));
+  expect(h.probe).toHaveBeenCalledTimes(1);
+  expect(writes()[0][1].p_live_check).toBe("ok");
+ });
+ it("does not commit live mode when the provider rejects the selected live credentials",async()=>{
+  h.probe.mockResolvedValueOnce({ok:false,reason:"Rejected key"});
+  const change={kind:"mode",target:"live"} as const;
+  const p=await managePaymentConfiguration(a,{change});
+  if(p.state!=="preview")throw Error("not preview");
+  await expect(managePaymentConfiguration(a,{change,revision:p.revision,confirm_token:p.confirm_token,confirm_phrase:HITPAY_GO_LIVE_PHRASE})).rejects.toThrow(/Rejected key/);
+  expect(writes()).toHaveLength(0);
+ });
+ it("does not use environment fallback for a live configuration switch",async()=>{
+  h.runtime.mockResolvedValueOnce({credentialSource:"env",apiKey:"fixture-private"});
+  const change={kind:"mode",target:"live"} as const;
+  const p=await managePaymentConfiguration(a,{change});
+  if(p.state!=="preview")throw Error("not preview");
+  await expect(managePaymentConfiguration(a,{change,revision:p.revision,confirm_token:p.confirm_token,confirm_phrase:HITPAY_GO_LIVE_PHRASE})).rejects.toThrow(/Vault/);
+  expect(h.probe).not.toHaveBeenCalled();
+  expect(writes()).toHaveLength(0);
+ });
  it("permits safety preview for sandbox despite webhook diagnostics outage",async()=>{diagnosticsError=true;const p=await managePaymentConfiguration(a,{change:{kind:"mode",target:"sandbox"}});expect(p).toMatchObject({state:"preview",blockers:[],checks:{webhook:{diagnostics_available:false}}});});
- it("blocks alternate live enable path and permanently locked domain rails",async()=>{mode="live";const p=await managePaymentConfiguration(a,{change:{kind:"rail",rail:"hitpay",enabled:true}});expect(p).toMatchObject({state:"preview",blockers:[expect.stringMatching(/sandbox/)]});const d=await managePaymentConfiguration(a,{change:{kind:"domain",domain:"memberships",rail:"duitnow",enabled:true}});expect(d).toMatchObject({state:"preview",blockers:[expect.stringMatching(/HitPay-only/)]});});
+ it("keeps the same rail controls in both modes and permanently locks membership rails",async()=>{mode="live";const p=await managePaymentConfiguration(a,{change:{kind:"rail",rail:"hitpay",enabled:true}});expect(p).toMatchObject({state:"preview",blockers:[]});const d=await managePaymentConfiguration(a,{change:{kind:"domain",domain:"memberships",rail:"duitnow",enabled:true}});expect(d).toMatchObject({state:"preview",blockers:[expect.stringMatching(/HitPay-only/)]});});
  it("history strips raw metadata",async()=>{history=[{id:receipt,created_at:"2026-01-01",action:"hitpay.config_confirmed_v1",metadata:{change,before_revision:r0,after_revision:r1,secret:"fixture-private"}}];const v=await readPaymentConfigurationHistory(a,{limit:10});expect(v.items[0].change).toEqual(change);expect(JSON.stringify(v)).not.toContain("fixture-private");});
 });

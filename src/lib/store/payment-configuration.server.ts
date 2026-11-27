@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
-import { supabaseRuntimeDb } from "@/lib/hitpay-runtime.server";
+import { supabaseRuntimeDb,resolveHitpayRuntime,probeHitpayLiveKey } from "@/lib/hitpay-runtime.server";
 import {readPaymentControlAuthority} from "./payment-authority";
-import { HITPAY_WEBHOOK_PATH,isHitpayOnlyDomain,PAYMENT_DOMAINS,PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
+import { HITPAY_WEBHOOK_PATH,HITPAY_GO_LIVE_PHRASE,isHitpayOnlyDomain,PAYMENT_DOMAINS,PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { brandedUrl } from "@/lib/routes";
 import { issueConfirmToken,verifyConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
@@ -70,8 +70,7 @@ export async function readPaymentConfiguration(actorId:string){
 }
 function blockersFor(change:PaymentChange,view:Awaited<ReturnType<typeof readPaymentConfiguration>>){
  const blockers:string[]=[];
- if(change.kind==="mode"&&change.target==="live")blockers.push("Live activation is outside this sandbox-reviewed payment authority release.");
- if(change.kind!=="mode"&&change.rail==="hitpay"&&change.enabled&&view.mode==="live")blockers.push("Live HitPay enablement is outside this sandbox-reviewed release.");
+ if(change.kind==="mode"&&change.target==="live"&&(!view.live.configured||view.live.source!=="vault"))blockers.push("Save the Live HitPay API key and salt first.");
  if(change.kind==="domain"&&isHitpayOnlyDomain(change.domain)&&((change.rail==="hitpay")!==change.enabled))
   blockers.push("Membership and Boost XP rails are permanently HitPay-only.");
  return blockers;
@@ -88,17 +87,27 @@ export async function managePaymentConfiguration(actorId:string,raw:unknown){
    confirm_token:issueConfirmToken({actorId,tool:TOOL,target:target(input.change),fingerprint:fingerprint(input.change,view.revision)})});
  }
  if(!input.revision)throw new Error("Preview revision required.");
- if(live)throw Error("Live activation is outside this sandbox-reviewed payment authority release.");
+ if(live&&input.confirm_phrase!==HITPAY_GO_LIVE_PHRASE)throw Error("Explicit Live mode confirmation required.");
  const auth=verifyConfirmToken({token:input.confirm_token,actorId,tool:TOOL,target:target(input.change),fingerprint:fingerprint(input.change,input.revision)});
  if(!auth.ok)throw new Error(auth.code);
  await readPaymentControlAuthority(db);
- const liveCheck=null;
+ let liveCheck:string|null=null;
  // On stale revision the RPC may return only an exact existing receipt, never a new write.
  if(await revision()===input.revision){
   const view=await readPaymentConfiguration(actorId);
   if(view.revision!==input.revision)throw new Error("Payment configuration changed; preview again.");
   const blockers=blockersFor(input.change,view);
   if(blockers.length)throw new Error(blockers.join(" "));
+  if(live){
+   // Read only, using the actual mode-specific Vault pair. Never expose a key or
+   // use sandbox/shared environment credentials as live evidence.
+   const runtime=await resolveHitpayRuntime({mode:"live",db});
+   if(runtime.credentialSource!=="vault")throw Error("Live credentials must be stored in Vault.");
+   const probe=await probeHitpayLiveKey(runtime.apiKey);
+   if(!probe.ok)throw Error(probe.reason);
+   if(await revision()!==input.revision)throw Error("Payment configuration changed; preview again.");
+   liveCheck="ok";
+  }
  }
  const result=await db.rpc("hitpay_confirm_config_v1",{p_actor:actorId,p_revision:input.revision,
   p_operation_key:digest({actorId,nonce:auth.nonce}),p_change:input.change,p_live_check:liveCheck});
