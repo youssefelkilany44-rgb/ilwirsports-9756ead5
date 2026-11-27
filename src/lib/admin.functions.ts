@@ -1384,7 +1384,7 @@ export const listProducts = createServerFn({ method: "GET" })
     await assertStaff(supabase, userId, ["admin", "store_manager", "moderator"]);
     const { data, error } = await supabaseAdmin
       .from("products")
-      .select("*, product_variants(*), product_images(*)")
+      .select("*, product_variants(*), product_images(*), product_packages(price_cents)")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];

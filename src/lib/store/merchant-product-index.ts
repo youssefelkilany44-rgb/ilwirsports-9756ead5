@@ -17,6 +17,7 @@ export interface MerchantVariantSummary {
   color?: string | null;
   stock?: number | null;
   reserved?: number | null;
+  price_cents?: number | null;
 }
 
 export interface MerchantProductSummary extends ProductCapabilityInput {
@@ -32,6 +33,28 @@ export interface MerchantProductSummary extends ProductCapabilityInput {
   price_cents?: number | null;
   created_at?: string | null;
   product_variants?: MerchantVariantSummary[] | null;
+  product_packages?: { price_cents?: number | null }[] | null;
+}
+
+export type MerchantProductPaymentKind = "free" | "paid" | "external" | "unknown";
+
+/** Catalog display only: never turns a customer checkout rail on. Require the
+ * complete price evidence before suppressing the paid editor for a free item.
+ * A zero listed price alone can be a draft, variant-priced or package-priced.
+ */
+export function merchantProductPaymentKind(product: MerchantProductSummary): MerchantProductPaymentKind {
+  if (product.product_kind === "external_link") return "external";
+  if (!Array.isArray(product.product_variants) || !Array.isArray(product.product_packages)) return "unknown";
+  const prices = [product.price_cents, ...product.product_variants.map(v => v.price_cents),
+    ...product.product_packages.map(p => p.price_cents)];
+  if (!prices.every(p => typeof p === "number" && Number.isSafeInteger(p) && p >= 0)) return "unknown";
+  const positive = prices.some(p => typeof p === "number" && p > 0);
+  if (product.billing_model === "free") {
+    const caps = resolveProductCapabilities(product);
+    return !positive && caps.supported && !caps.refused &&
+      product.product_kind !== "power_up" && product.delivery_method !== "account_unlock" ? "free" : "unknown";
+  }
+  return positive ? "paid" : "unknown";
 }
 
 export function merchantProductVisibility(product: MerchantProductSummary): Exclude<MerchantProductStatus, "all"> {

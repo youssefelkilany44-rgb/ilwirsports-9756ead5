@@ -174,6 +174,30 @@ describe("Production query boundary regression", () => {
     expect(await screen.findByText("Total saves")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
   });
+  it("shows catalog-confirmed free claims even while payment authority is unavailable", () => {
+    show(<ProductRailControls productId={id} catalogPaymentKind="free" />);
+    expect(screen.getByText("Free claim: no payment required.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payment methods/ })).toBeNull();
+    expect(h.product).not.toHaveBeenCalled();
+    expect(h.command).not.toHaveBeenCalled();
+  });
+  it("never offers ILWIR gateway settings for a catalog-confirmed external product", () => {
+    show(<ProductRailControls productId={id} catalogPaymentKind="external" />);
+    expect(screen.getByText("External checkout: no ILWIR payment methods.")).toBeInTheDocument();
+    expect(h.product).not.toHaveBeenCalled();
+  });
+  it("uses an independent locally handled status query for admin diagnostics", async () => {
+    function AdminStatus() {
+      const state = useRealtimePaymentMethods({ domain: "store", errorToastHandledLocally: true });
+      return <p>{state.isError ? "Payment status unavailable" : "Checking"}</p>;
+    }
+    show(<AdminStatus />);
+    await screen.findByText("Payment status unavailable");
+    const q = clients[clients.length - 1]
+      .getQueryCache()
+      .find({ queryKey: ["payment-methods", "store", "local-status"] });
+    expect(q?.meta?.errorToastHandledLocally).toBe(true);
+  });
   it("shows free claims without paid-method switches or mutations", async () => {
     h.product.mockResolvedValue({ ...view, paid: false });
     show(<ProductRailControls productId={id} />);
