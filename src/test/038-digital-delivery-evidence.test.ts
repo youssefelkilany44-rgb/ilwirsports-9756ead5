@@ -31,6 +31,16 @@ describe("Spec038 digital ticket origin and guest read evidence",()=>{
   it.each([undefined,"https://ilwirsports.app","http://staging.fixture.test","https://staging.fixture.test/path","https://user:pass@staging.fixture.test","https://staging.fixture.test/?a=1"])("does not consume an allowance if origin config is %s",async origin=>{
     vi.stubEnv("PUBLIC_APP_ORIGIN",origin);expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).not.toHaveBeenCalled();
   });
+  it.each([undefined,""])("R121 issues a canonical same-origin ticket without optional deployment config (%s)",async origin=>{
+    vi.stubEnv("PUBLIC_APP_ORIGIN",origin);
+    f.url="https://ilwirsports.app/_server/fixture";
+    expect(await ticket()).toMatchObject({ok:true,url:expect.stringMatching(/^https:\/\/ilwirsports\.app\/api\/store\/ticket\/[a-f0-9-]{36}$/),expiresIn:60,viewerId:"fixture-actor"});
+    expect(f.rpc).toHaveBeenCalledTimes(1);
+  });
+  it.each(["https://ilwirsports.app.evil.test/","https://evil.test/?next=https://ilwirsports.app","http://ilwirsports.app/","https://ilwirsports.app:444/","https://user:pass@ilwirsports.app/"])("R121 refuses untrusted fallback request %s",async url=>{
+    vi.stubEnv("PUBLIC_APP_ORIGIN",undefined);f.url=url;
+    expect(await ticket()).toEqual({ok:false,reason:"delivery_unavailable"});expect(f.rpc).not.toHaveBeenCalled();
+  });
   it("recovers the original persisted ticket after a malformed success without another issue",async()=>{
     f.rpc.mockImplementationOnce(async (_name:string,args:any)=>{
       const now=Date.now();

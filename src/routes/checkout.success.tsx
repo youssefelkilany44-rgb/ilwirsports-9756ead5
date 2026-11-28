@@ -502,7 +502,7 @@ function SuccessPage() {
   const successSubtitle = !order_id
     ? "Order started. If your payment completed, we'll confirm it here shortly."
     : receiptPending
-      ? "Confirming your payment… Please do not submit payment twice."
+      ? "Checking your order… Please wait before placing another order."
       : isPaid
       ? // Phase E: a download has nothing "on its way", and neither has a
         // Power-Up. Name the real destination.
@@ -515,8 +515,8 @@ function SuccessPage() {
   const scene = receiptPending
     ? {
         tone: "emerald" as const,
-        eyebrow: "Confirming payment",
-        title: "Confirming your payment…",
+        eyebrow: "Checking your order",
+        title: "Checking your order…",
       }
     : isPaid
     ? {

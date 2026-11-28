@@ -36,10 +36,10 @@ export function LibraryPage() {
   const { user, authConfirmed, actorRevision } = useAuth();
   const actor = authConfirmed && !authLapsed ? user?.id ?? null : null;
   const authPending = !authConfirmed && !authLapsed;
-  return <LibraryActorPage key={actor ? actor+":"+actorRevision : (authPending ? "pending" : "restricted")} actor={actor} revision={actorRevision} authPending={authPending} />;
+  return <LibraryActorPage key={actor ? actor+":"+actorRevision : (authPending ? "pending" : "restricted")} actor={actor} revision={actorRevision} authPending={authPending} authLapsed={authLapsed} />;
 }
 
-function LibraryActorPage({actor,revision,authPending}:{actor:string|null;revision:number;authPending:boolean}) {
+function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|null;revision:number;authPending:boolean;authLapsed:boolean}) {
   const { t } = useI18n();
   const fn = useServerFn(listMyLibrary);
   const lapsed = !actor && !authPending;
@@ -120,7 +120,15 @@ function LibraryActorPage({actor,revision,authPending}:{actor:string|null;revisi
       <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+3rem)]">
         {header}
         <div className="p-5" data-testid="library-restricted">
-          <AuthLapseEmpty />
+          {authLapsed || data === null ? <AuthLapseEmpty /> : (
+            <div className="rounded-2xl border border-border bg-card p-6 text-center">
+              <LibraryBig className="mx-auto h-10 w-10 text-gold/80" aria-hidden="true" />
+              <h2 className="mt-3 font-display text-lg font-semibold text-pearl">Sign in to access your library</h2>
+              <p className="mt-2 text-sm text-mist">Your purchased and claimed digital products are saved to your account.</p>
+              <Link to="/login" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-500 px-5 text-sm font-semibold text-black">Sign in</Link>
+              <Link to="/store" className="ml-2 inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm text-pearl">Browse store</Link>
+            </div>
+          )}
         </div>
       </div>
     );

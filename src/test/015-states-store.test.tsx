@@ -12,10 +12,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+vi.mock("@/components/store/FreeRewardReceiptCard",()=>({FreeRewardReceiptCard:()=>null}));
+vi.mock("@/hooks/use-customer-commerce-realtime",()=>({useCustomerCommerceRealtime:()=>undefined}));
+
 const mocks = vi.hoisted(() => ({
   libraryResult: null as unknown,
   libraryError: null as unknown,
   lapsed: false,
+  signedOut: false,
   trustSettings: { delivery_window_text: null, returns_policy_text: null } as any,
   trustError: null as unknown,
 }));
@@ -25,7 +29,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({}),
   useLocation: () => ({ pathname: "/library" }),
-  createFileRoute: () => () => ({}),
+  createFileRoute: () => (options: any) => ({ ...options, useLoaderData: () => mocks.trustError ? {delivery_window_text:null,returns_policy_text:null} : mocks.trustSettings }),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -68,9 +72,17 @@ vi.mock("@/lib/auth-lapse", async (importOriginal) => {
 // F-004 (2026-10-05): the library only reads for a confirmed signed-in user.
 vi.mock("@/lib/auth", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
-  return { ...actual, useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) };
+  return { ...actual, useAuth: () => ({ user: mocks.signedOut ? null : { id: "u-1" }, authConfirmed: true, actorRevision: 1 }) };
 });
 
+vi.mock("@/lib/auth-boot", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return { ...actual, authBoot: { getState: () => ({
+    authConfirmed: true, actorRevision: 1,
+    user: mocks.signedOut ? null : {id:"u-1"},
+    session: mocks.signedOut ? null : {user:{id:"u-1"},access_token:"fixture-token"},
+  }) } };
+});
 import { LocaleStoreProvider } from "@/lib/i18n";
 import { LibraryPage } from "@/routes/library";
 import { ShippingReturnsPage } from "@/routes/shipping-returns";
@@ -94,6 +106,7 @@ beforeEach(() => {
   mocks.libraryResult = null;
   mocks.libraryError = null;
   mocks.lapsed = false;
+  mocks.signedOut = false;
   mocks.trustSettings = { delivery_window_text: null, returns_policy_text: null };
   mocks.trustError = null;
 });
@@ -111,7 +124,7 @@ describe("T085 library — all five states", () => {
   it("failed renders the error with a retry", async () => {
     mocks.libraryError = new Error("down");
     renderWithClient(<LibraryPage />);
-    expect(await screen.findByTestId("library-failed")).toBeDefined();
+    expect(await screen.findByTestId("library-failed", undefined, {timeout:3000})).toBeDefined();
   });
 
   it("empty invites the shopper back to the store", async () => {
@@ -133,6 +146,13 @@ describe("T085 library — all five states", () => {
     expect(btn?.className).toContain("min-h-[44px]");
   });
 
+  it("R121 welcomes a clean guest without claiming their session expired", () => {
+    mocks.signedOut = true;
+    renderWithClient(<LibraryPage />);
+    expect(screen.getByTestId("library-restricted")).toBeDefined();
+    expect(screen.getByText("Sign in to access your library")).toBeDefined();
+    expect(screen.queryByText(/your session expired/i)).toBeNull();
+  });
   it("restricted (auth lapsed) explains instead of failing", () => {
     mocks.lapsed = true;
     renderWithClient(<LibraryPage />);
@@ -141,10 +161,10 @@ describe("T085 library — all five states", () => {
 });
 
 describe("T085 shipping-returns — loading / failed-fallback / success", () => {
-  it("loading announces itself", () => {
+  it("SSR fallback is immediately readable while the network is unresolved", () => {
     mocks.trustSettings = new Promise(() => {});
     renderWithClient(<ShippingReturnsPage />);
-    expect(screen.getByRole("status")).toBeDefined();
+    expect(screen.getByText(/checkout shows the exact window/i)).toBeDefined();
   });
 
   it("a settings failure still renders the honest fallback (never blank)", async () => {

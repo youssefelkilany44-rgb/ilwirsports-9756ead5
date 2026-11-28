@@ -1,3 +1,8 @@
+## 2026-11-29 MYT - R121 digital delivery corrective candidate
+
+- R120 PR #243 merged b204062d09c1fcbfd59d0cc975bc22913d772355; Lovable reports imported ready. Production service_role helper ACL verified installed, shopper denied.
+- Dot five-persona report preserved separately: specs/028-unified-commerce-sessions-release/evidence/r121-dot-five-persona-qa-20261129.md. Original 25 annotations remain intact.
+- Canonical-only origin fallback addresses reproduced absent PUBLIC_APP_ORIGIN ticket failure; rejects arbitrary host, mismatched configuration, HTTP, credentials and alternate ports before RPC. Guest Library sign-in state corrected; pending receipt neutral before authoritative payment state. Focused 67/67 green. Browser actual bytes, inline reader, post-issuance allowance handling and other open gates remain outstanding.
 ## 2026-11-29 MYT - R120 25 annotations / order-mode helper permission candidate
 
 - Owner added 11 numbered merchant order-detail annotations to prior 14; see specs/028-unified-commerce-sessions-release/evidence/r120-25-owner-annotations-20261129.md.
