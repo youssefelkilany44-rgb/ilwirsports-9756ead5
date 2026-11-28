@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("@/lib/auth",()=>({useAuth:()=>actorState}));
 vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>actorState}}));
-vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn()}));
+vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn(),getGuestCheckoutRecoveryJourney:vi.fn()}));
 vi.mock("@/lib/store-offers.functions",()=>({getStoreOffersPublic:vi.fn(async()=>[])}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/cart.functions", () => ({ getCart: async () => ({
@@ -38,7 +38,7 @@ vi.mock("@/lib/cart.functions", () => ({ getCart: async () => ({
   subtotal: 3000, shipping: 0, currency: "MYR", all_digital: true,
 }) }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: h.createOrder, recoverMemberCheckoutCreation:vi.fn(),replayMemberCheckoutCreation:vi.fn(),
+  createOrderFromCart: h.createOrder, recoverMemberCheckoutCreation:vi.fn(),getMemberCheckoutRecoveryJourney:vi.fn(),replayMemberCheckoutCreation:vi.fn(),
   submitWhatsAppOrderClaim: h.claim,
   startHitpayCheckout: h.startHitpay, submitStoreDuitNowProof: vi.fn(), getReceiptUploadUrl: vi.fn(),
   getDuitnowQrPublicUrl: vi.fn(async () => null), validateRewardCode: vi.fn(),
@@ -163,8 +163,10 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     });
     await waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching"));
 
-    expect(screen.queryByRole("button", { name: /checkout\.paysecurely/i })).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(/checking payment options/i);
+    expect(screen.getByRole("button", { name: /checkout\.paysecurely/i })).toBeDisabled();
+    expect(screen.queryByText(/checking payment options/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /checkout\.paysecurely/i }));
+    expect(h.startHitpay).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /checkout\.cardfpxwallet/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /continue on whatsapp/i })).toBeDisabled();
 

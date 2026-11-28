@@ -50,11 +50,13 @@ function Availability({
   enabled,
   ready,
   master,
+  configured,
   paused = false,
   unverified = false,
 }: {
   enabled: boolean;
   ready: boolean;
+  configured?: boolean;
   master: boolean;
   paused?: boolean;
   unverified?: boolean;
@@ -69,12 +71,16 @@ function Availability({
         ? "Master switch off"
         : ready
           ? "Configured and enabled"
-          : "Enabled · Not ready";
+          : configured === true
+            ? "Configured · release held"
+            : configured === false
+              ? "Enabled · Not configured"
+              : "Enabled · Not ready";
   return <span className="text-[11px] text-muted-foreground">{text}</span>;
 }
 
 type Props = {
-  view: Pick<PaymentConfigView, "enabled" | "ready" | "domain_rules" | "effective_domain_rails" | "accepting_new_payments">;
+  view: Pick<PaymentConfigView, "enabled" | "configured" | "ready" | "domain_rules" | "effective_domain_rails" | "accepting_new_payments">;
   disabled: boolean;
   onPreview: (change: PaymentChange) => void;
   unverified?: boolean;
@@ -122,6 +128,7 @@ export function DomainMatrix({ view, disabled, onPreview, unverified = false }: 
                         enabled={enabled}
                         master={view.enabled[rail]}
                         ready={available}
+                        configured={view.configured?.[rail]}
                         paused={view.accepting_new_payments === false}
                         unverified={unverified}
                       />
@@ -176,6 +183,7 @@ export function GlobalRailMasterSwitches({ view, disabled, onPreview, unverified
                 enabled={view.enabled[rail]}
                 master={true}
                 ready={view.ready[rail]}
+                configured={view.configured?.[rail]}
                 paused={view.accepting_new_payments === false}
                 unverified={unverified}
               />

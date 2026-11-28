@@ -1465,9 +1465,6 @@ function RealPaymentStep({
         </section>
       ) : (
       <fieldset disabled={whatsAppClaimMut.isPending} className="min-w-0 space-y-5">
-      {railsLoading && !railResolutionFailed && (
-        <p role="status" aria-live="polite" className="text-xs text-mist">Checking payment options…</p>
-      )}
       {!existingHitpayAttempt && !paymentInProgress && railResolutionFailed && (
         <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
           <p>Payment options could not be checked. Check your connection and try again, or view your order before starting another checkout.</p>
@@ -1581,15 +1578,16 @@ function RealPaymentStep({
         </div>
       )}
 
-      {!embed && (existingHitpayAttempt || (railsVerified && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
+      {!embed && (existingHitpayAttempt || (!railResolutionFailed && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
         <AsyncButton
           className="w-full"
           onClick={async () => {
-                          if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
+              if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
+              if (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay"))) return;
               paymentInFlight.current = true;
               await startHitpayMut.mutateAsync();
           }}
-          disabled={startHitpayMut.isPending || proofUncertain || submitProofMut.isPending || uploading}
+          disabled={(!existingHitpayAttempt && !railsVerified) || startHitpayMut.isPending || proofUncertain || submitProofMut.isPending || uploading}
         >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
@@ -1648,10 +1646,8 @@ function RealPaymentStep({
               <div className="mx-auto mt-3 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden rounded-2xl border border-border bg-card/50 p-4 text-center">
                 {railResolutionFailed ? (
                   <p className="text-sm text-mist" aria-hidden="true">Payment options need checking</p>
-                ) : railsLoading ? (
-                  <p className="text-sm text-mist" role="status" aria-live="polite">Checking payment options…</p>
-                ) : qrChecking ? (
-                  <p className="text-sm text-mist" role="status" aria-live="polite">Checking the payment QR…</p>
+                ) : railsLoading || qrChecking ? (
+                  <div aria-hidden="true" className="h-full w-full rounded-xl bg-card/70 animate-pulse motion-reduce:animate-none" />
                 ) : (
                   <p className="text-sm text-mist" aria-hidden="true">Payment QR unavailable</p>
                 )}
