@@ -67,6 +67,7 @@ export type RealtimePaymentMethodsOptions =
   | {
       domain?: PaymentDomain;
       productId?: string;
+      productIds?: readonly string[];
       errorToastHandledLocally?: boolean;
     };
 
@@ -101,6 +102,11 @@ export function useRealtimePaymentMethods(
     typeof options === "string" ? options : (options?.domain ?? "store");
   const productId = typeof options === "object" && options !== null ? options.productId : undefined;
 
+  // Order checkout subscribes to every product in its immutable quote, not
+  // the current cart. Canonical keys avoid reconnects on each render.
+  const productIdsKey=typeof options==="object"&&options!==null
+    ? [...new Set((options.productIds??[]).filter(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))].sort().join(",")
+    : "";
   const localStatus = typeof options === "object" && options?.errorToastHandledLocally === true;
   const queryKey = useMemo(
     () =>
@@ -157,14 +163,16 @@ export function useRealtimePaymentMethods(
           refresh,
         );
 
-        if (productId) {
+        const watchedIds=[...new Set([...(productId?[productId]:[]),...productIdsKey.split(",").filter(Boolean)])];
+        for(let offset=0;offset<watchedIds.length;offset+=100) {
+          const batch=watchedIds.slice(offset,offset+100);
           ch.on(
             "postgres_changes",
             {
               event: "UPDATE",
               schema: "public",
               table: "products",
-              filter: `id=eq.${productId}`,
+              filter: batch.length===1?"id=eq."+batch[0]:"id=in.("+batch.join(",")+")",
             },
             () => {
               refresh();
@@ -208,7 +216,7 @@ export function useRealtimePaymentMethods(
       unsubscribeNetwork();
       cleanup();
     };
-  }, [qc, domain, productId]);
+  }, [qc, domain, productId, productIdsKey]);
 
   // A reconnect/focus read can change authority without a realtime row event.
   const lastAvailability = useRef<string | null>(null);

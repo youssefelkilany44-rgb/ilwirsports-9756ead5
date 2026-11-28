@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { Switch } from "@/components/ui/switch";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   getProductRailManagement,
   confirmProductRailManagement,
 } from "@/lib/store/product-rail-management.functions";
-import type { RailFlags, ProductRailResult } from "@/lib/store/product-rail-policy";
+import type { RailFlags, ProductRailView } from "@/lib/store/product-rail-policy";
 const labels = { hitpay: "HitPay", whatsapp: "WhatsApp", duitnow: "DuitNow QR" };
 const reasons = {
   available: "Available",
   free_claim: "Free claim",
   global_disabled: "Global switch off",
-  acceptance_paused: "Selected; checkout approval is separate",
+  acceptance_paused: "Saved; currently unavailable",
   provider_not_configured: "Provider readiness not verified",
   domain_restricted: "Domain restriction",
   product_disabled: "Product preference off",
@@ -42,19 +45,23 @@ export function ProductRailControls({
 }
 
 function PaidProductRailControls({ productId }: { productId: string }) {
-  const lastRevision = useRef<string | null>(null);
+  const {user,session,authConfirmed,actorRevision}=useAuth();
+  const scope=authConfirmed&&user&&session?.user.id===user.id?user.id+":"+actorRevision:null;
+  const actorIsCurrent=()=>{
+    const a=authBoot.getState();
+    return !!scope&&a.authConfirmed&&!!a.user&&a.session?.user.id===a.user.id&&a.user.id+":"+a.actorRevision===scope;
+  };
+  const inFlight=useRef(false);
   const [open, setOpen] = useState(false),
-    [edit, setEdit] = useState<RailFlags | null>(null),
-    [preview, setPreview] = useState<Extract<ProductRailResult, { state: "preview" }> | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const read = useServerFn(getProductRailManagement),
     command = useServerFn(confirmProductRailManagement),
     qc = useQueryClient();
   const query = useQuery({
-    queryKey: ["product-rail-management", productId],
-    queryFn: () => read({ data: { product_id: productId } }),
-    enabled: open,
+    queryKey: ["product-rail-management", productId, scope],
+    queryFn: async()=>{if(!actorIsCurrent())throw Error("Admin session changed");const result=await read({data:{product_id:productId}});if(!actorIsCurrent())throw Error("Admin session changed");return result;},
+    enabled: open&&!!scope,
     throwOnError: false,
     retry: false,
     staleTime: 30_000,
@@ -94,67 +101,44 @@ function PaidProductRailControls({ productId }: { productId: string }) {
     );
     return () => { active = false; close(); };
   }, [open, productId, qc]);
-  // Keep a known snapshot visible while a background request runs or fails.
-  // The server still refuses every write until the new read succeeds.
-  const view = query.data,
-    saved = edit ?? view?.saved;
-  useEffect(() => {
-    const revision = query.data ? `${query.data.revision}:${query.data.configuration_revision}` : null;
-    if (!revision) return;
-    if (lastRevision.current && lastRevision.current !== revision) {
-      setPreview(null);
-      if (edit) setMessage("Settings changed elsewhere. Your selections are preserved; review them and preview again.");
-    }
-    lastRevision.current = revision;
-  }, [productId, query.data?.revision, query.data?.configuration_revision, edit]);
-  async function submit(confirm: boolean) {
-    if (!view || !view.paid || !saved || busy || query.isError || query.isFetching) return;
-    if (
-      confirm &&
-      (!preview ||
-        preview.current.revision !== view.revision ||
-        preview.current.configuration_revision !== view.configuration_revision)
-    ) {
-      setPreview(null);
-      setEdit(null);
-      setMessage("Configuration changed. Preview again.");
-      return;
-    }
+  // Only a successful read or confirmed server receipt changes the stored UI.
+  // A background refresh is not a failure, and the server CAS prevents stale writes.
+  const view=query.data;
+  const latest=useRef<ProductRailView|undefined>(view);
+  latest.current=view;
+  async function submit(next:RailFlags) {
+    if(!view?.paid||inFlight.current||query.isError||!actorIsCurrent())return;
+    if(view.active&&!Object.values(next).some(Boolean)){setMessage("Keep at least one payment method enabled for this paid product.");return;}
+    inFlight.current=true;
     setBusy(true);
     setMessage("");
     try {
-      const result = await command({
-        data:
-          confirm && preview
-            ? {
-                product_id: productId,
-                payment_rails: preview.proposed.saved,
-                revision: preview.current.revision,
-                configuration_revision: preview.current.configuration_revision,
-                confirm_token: preview.confirm_token,
-              }
-            : { product_id: productId, payment_rails: saved },
-      });
-      if (result.state === "preview") setPreview(result);
-      else {
-        setMessage(result.read_back === "verified"
-          ? "Saved and verified. Open product pages will update automatically."
-          : "Change recorded. The latest read-back is pending; check again before making another change.");
-        setEdit(null);
-        setPreview(null);
-        await Promise.all([
-          qc.invalidateQueries({ queryKey: ["product-rail-management", productId] }),
-          qc.invalidateQueries({ queryKey: ["admin-products"] }),
-          qc.invalidateQueries({ queryKey: ["storefront"] }),
-          qc.invalidateQueries({ queryKey: ["product-checkout-rails"] }),
-          qc.invalidateQueries({ queryKey: ["payment-methods"] }),
-        ]);
-      }
-    } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : "Unable to verify operation. Refresh and reconcile.",
-      );
+      const result=await command({data:{product_id:productId,payment_rails:next}});
+      if(!actorIsCurrent())return;
+      if(result.state!=="preview")throw Error("Unexpected payment settings response.");
+      const current=latest.current;
+      if(!current||result.current.product_id!==productId||
+        result.current.revision!==view.revision||result.current.configuration_revision!==view.configuration_revision||
+        current.revision!==view.revision||current.configuration_revision!==view.configuration_revision||
+        (["hitpay","whatsapp","duitnow"] as const).some(rail=>result.proposed.saved[rail]!==next[rail]))
+        throw Error("Payment settings changed elsewhere. Try the switch again.");
+      if(result.blockers.length)throw Error(result.blockers.join(" "));
+      const confirmed=await command({data:{product_id:productId,payment_rails:next,revision:result.current.revision,configuration_revision:result.current.configuration_revision,confirm_token:result.confirm_token}});
+      if(!actorIsCurrent())return;
+      if(confirmed.state!=="confirmed")throw Error("Payment settings save was not confirmed.");
+      setMessage(confirmed.read_back==="verified"?"Payment methods saved.":"Change recorded; checking the latest settings.");
+    } catch(e) {
+      if(actorIsCurrent())setMessage(e instanceof Error?e.message:"Unable to save payment methods. Try again.");
     } finally {
+      await Promise.all([
+        qc.invalidateQueries({queryKey:["product-rail-management",productId]}),
+        qc.invalidateQueries({queryKey:["admin-products"]}),
+        qc.invalidateQueries({queryKey:["storefront"]}),
+        qc.invalidateQueries({queryKey:["product-checkout-rails"]}),
+        qc.invalidateQueries({queryKey:["checkout-rails"]}),
+        qc.invalidateQueries({queryKey:["payment-methods"]}),
+      ]);
+      inFlight.current=false;
       setBusy(false);
     }
   }
@@ -171,124 +155,37 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       >
         Payment methods {open ? "−" : "+"}
       </button>
-      <p className="text-[11px] text-muted-foreground">Choose the payment methods for this product. Global Sandbox/Live settings and provider checks govern actual checkout.</p>
+      <p className="text-[11px] text-muted-foreground">Turn payment methods on or off for this product. Global settings still apply.</p>
       {open && (
         <>
-          {query.isFetching && <p role="status" className="text-xs text-muted-foreground">Syncing current settings… Your selections are preserved.</p>}
+          {query.isPending && <p role="status" className="text-muted-foreground">Loading payment methods…</p>}
           {query.isError && (
-            <p role="alert">
-              Latest payment settings could not be verified. Saved choices are shown for reference, but saving is paused.{" "}
-              <button type="button" onClick={() => void query.refetch()}>
-                Retry
-              </button>
+            <p role="alert" className="text-amber-300">
+              Latest payment settings could not be refreshed. Saved choices are unchanged.{" "}
+              <button type="button" className="underline" onClick={()=>void query.refetch()}>Retry</button>
             </p>
           )}
-          {view && saved && (
+          {view && (
             <>
-              <p role="status" data-testid="product-rail-mode" className="font-medium">
-                {view.mode === "sandbox" ? "Sandbox mode" : view.mode === "live" ? "Live mode" : "Checking store mode"}
-                {" · "}Selections sync with Store settings and every open product page.
+              <p data-testid="product-rail-mode" className="font-medium text-muted-foreground">
+                {view.mode==="sandbox"?"Sandbox mode":view.mode==="live"?"Live mode":"Payment environment"}
               </p>
-              <p>
-                {view.paid
-                  ? "Step 1: Choose methods for this product. Saved choices are shown to shoppers; only verified checkout readiness allows payment."
-                  : "Free claim: no payment required."}
-              </p>
-              {view.paid && (
+              {!view.paid?<p>Free claim: no payment required.</p>:(
                 <div className="space-y-2">
-                  {(preview?.proposed.rails ?? view.rails).map((r) => (
-                    <div key={r.rail} className="border rounded p-2">
-                      <label className="flex items-center justify-between gap-2">
-                        <span>
-                          <span className="font-semibold">{labels[r.rail]}</span>
-                          <span className="ml-1 text-muted-foreground">· Saved {view.saved[r.rail] ? "on" : "off"}</span>
-                        </span>
-                        <input
-                          aria-label={labels[r.rail] + " preference"}
-                          type="checkbox"
-                          checked={saved[r.rail]}
-                          disabled={busy || query.isError || query.isFetching || !!preview || view.boost || !view.paid}
-                          onChange={(e) => {
-                            setEdit({ ...saved, [r.rail]: e.target.checked });
-                            setPreview(null);
-                          }}
-                        />
-                      </label>
-                      <p>
-                        {preview ? "After saving" : "Customer checkout"}: {reasons[r.reason]}
-                      </p>
-                      <p>
-                        Platform {r.global_enabled ? "allows" : "blocks"} · Setup {r.provider_configured ? "saved" : "missing"} · Store rule {r.domain_allowed ? "allows" : "blocks"}
-                      </p>
+                  {view.rails.map(r=>(
+                    <div key={r.rail} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3">
+                      <div>
+                        <p className="font-semibold">{labels[r.rail]}</p>
+                        <p className="text-[11px] text-muted-foreground">{view.saved[r.rail]?reasons[r.reason]:"Off"}</p>
+                      </div>
+                      <Switch aria-label={labels[r.rail]+" preference"} checked={view.saved[r.rail]} disabled={busy||query.isError||!scope||view.boost}
+                        onCheckedChange={next=>void submit({...view.saved,[r.rail]:next})}/>
                     </div>
                   ))}
+                  {view.boost&&(!view.saved.hitpay||view.saved.whatsapp||view.saved.duitnow)&&
+                    <button type="button" className="underline" disabled={busy||query.isError||!scope} onClick={()=>void submit({hitpay:true,whatsapp:false,duitnow:false})}>Restore HitPay-only preference</button>}
                 </div>
               )}
-              {view.paid && (
-                <p className="text-[11px] text-muted-foreground">
-                  Step 2: Preview the impact of your choices. Step 3: Confirm to save them for this product.
-                  Saving does not bypass global checkout approval.
-                </p>
-              )}
-              {view.paid && (
-                <div className="flex flex-wrap gap-2">
-                  {view.boost && (!saved.hitpay || saved.whatsapp || saved.duitnow) && !preview && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="border rounded px-3 py-2"
-                      onClick={() => setEdit({ hitpay: true, whatsapp: false, duitnow: false })}
-                    >
-                      Restore HitPay-only preference
-                    </button>
-                  )}
-                  <button
-                    className="border rounded px-3 py-2"
-                    type="button"
-                    disabled={busy || query.isError || query.isFetching || !edit || !!preview}
-                    onClick={() => void submit(false)}
-                  >
-                    Preview change
-                  </button>
-                  {preview && (
-                    <>
-                      <p role="status" className="w-full text-xs font-semibold">Step 3: Confirm this product's payment preferences. Open product pages update when the audited save is verified.</p>
-                      <button
-                        className="border rounded px-3 py-2"
-                        type="button"
-                        disabled={busy || query.isError || query.isFetching || preview.blockers.length > 0}
-                        onClick={() => void submit(true)}
-                      >
-                        Confirm change
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setPreview(null);
-                          setEdit(null);
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-              {preview &&
-                preview.proposed.active &&
-                preview.proposed.paid &&
-                !preview.proposed.rails.some((r) => r.effective) &&
-                preview.blockers.length === 0 && (
-                  <p role="status">
-                    These choices can be saved now. Customer payments still require provider verification and global approval.
-                  </p>
-                )}
-              {preview?.blockers.map((b) => (
-                <p role="alert" key={b}>
-                  {b}
-                </p>
-              ))}
             </>
           )}
           {message && (
