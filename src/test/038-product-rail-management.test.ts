@@ -2,7 +2,7 @@
 import {beforeEach,afterEach,describe,it,expect,vi} from "vitest";
 import {DEFAULT_PAYMENT_DOMAIN_RULES} from "@/lib/hitpay-settings.types";
 import {merchantStockState} from "@/lib/store/merchant-product-index";
-const h=vi.hoisted(()=>({rpc:vi.fn(),staff:vi.fn(),getProduct:vi.fn(),settings:vi.fn()}));
+const h=vi.hoisted(()=>({rpc:vi.fn(),staff:vi.fn(),getProduct:vi.fn(),settings:vi.fn(),accepting:false}));
 vi.mock("@/lib/staff-guard.server",()=>({assertStaff:h.staff,STORE_WRITE_ROLES:["admin","store_manager"]}));
 vi.mock("@/lib/hitpay-runtime.server",()=>({supabaseRuntimeDb:()=>({rpc:h.rpc}),resolvePaymentRailSettings:h.settings}));
 vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{from:()=>({select:(columns:string)=>({eq:(_col:string,id:string)=>({maybeSingle:()=>h.getProduct(id,columns)})})})}}));
@@ -19,7 +19,7 @@ function exact(p:ProductRailResult){
 }
 beforeEach(()=>{
  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","local-fixture-not-a-real-key");
- snapshots.clear();receipts.clear();
+ snapshots.clear();receipts.clear();h.accepting=false;
  for(const id of [product,draft])snapshots.set(id,{product_id:id,revision:rev,configuration_revision:cfg,active:id===product,paid:true,boost:false,saved:all});
  h.staff.mockReset().mockResolvedValue(["admin"]);
  h.settings.mockReset().mockResolvedValue({hitpayEnabled:true,whatsappEnabled:false,duitnowEnabled:true,hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,domainRules:DEFAULT_PAYMENT_DOMAIN_RULES});
@@ -30,7 +30,7 @@ beforeEach(()=>{
  h.rpc.mockReset().mockImplementation(async(name:string,args:any)=>{
    if(name==="admin_payment_readiness_v2"||name==="admin_payment_configuration_authority_v2"){
     const revision=snapshots.get(product).configuration_revision,enabled={hitpay:true,whatsapp:false,duitnow:true};
-    return {data:{...(name==="admin_payment_configuration_authority_v2"?{control_plane_version:"vault-control-v1",accepting_new_payments:false}:{}),authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
+    return {data:{...(name==="admin_payment_configuration_authority_v2"?{control_plane_version:"vault-control-v1",accepting_new_payments:false}:{accepting_new_payments:h.accepting,accepting_domains:h.accepting?["store"]:[]}),authority_version:"payment-authority-v2",revision,mode:"sandbox",enabled,configured:all,ready:enabled,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode:"sandbox",revision}},error:null};
    }
    const s=snapshots.get(args.p_product_id);
    if(name==="admin_product_publication_snapshot_v1")return {data:{...structuredClone(s),publication_revision:s.publication_revision??rev,media_slots_valid:s.media_slots_valid??true,product:{id:s.product_id,title:"Product",billing_model:"one_time",price_cents:1000,status:"draft"}},error:null};
@@ -58,6 +58,14 @@ describe("revision-bound product rail management",()=>{
   expect(await manageProductRails(actor,c)).toMatchObject({state:"confirmed",replayed:true});
   expect(receipts.size).toBe(1);
   expect(mutations()[0][1]).toMatchObject({p_actor:actor,p_revision:rev,p_configuration_revision:cfg,p_rails:rails,p_effective:rails});
+ });
+ it("shows the real released Store methods rather than a hard-coded approval hold",async()=>{
+  h.accepting=true;
+  const p=await manageProductRails(actor,{product_id:product,payment_rails:all});
+  if(p.state!=="preview")throw Error("expected preview");
+  expect(p.current.rails.find(r=>r.rail==="hitpay")).toMatchObject({effective:true,configuration_effective:true,reason:"available"});
+  expect(p.current.rails.find(r=>r.rail==="duitnow")).toMatchObject({effective:true,reason:"available"});
+  expect(p.current.rails.find(r=>r.rail==="whatsapp")).toMatchObject({effective:false,reason:"global_disabled"});
  });
  it("rejects changed payload and cross-actor token before the mutation RPC",async()=>{
   const c=exact(await manageProductRails(actor,{product_id:product,payment_rails:rails}));

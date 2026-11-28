@@ -439,3 +439,10 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 
 - [x] T119a [P0] Native Store rail authorization and isolated manual claim/approval for both environments; guest and member checkout integration. NATIVE_ROLLBACK_PROVEN; migration 20261128161000 installed. See evidence/r105-store-payment-mode-parity-20261128.md.
 - [ ] T119b/T120/T123: Exact served R105 source, actual authenticated browser and provider acceptance, failed receipt retry and other-domain parity remain separately tracked. Never claim real provider settlement from synthetic rollback proof.
+
+
+## Phase 2: Convergence (R107 - payment product controls and synchronization)
+
+- [x] T124 [P1] FR-028-004/111: distinguish healthy background revalidation from real read failure; quiet admin control updates and preserve revision-bound authority. SOURCE_TESTED.
+- [x] T125 [P0] FR-028-101/103/111: one-click single-product rail control, exact audited confirmation, true runtime readiness and last-method UI protection; subscribe to all quoted product updates on guest/member checkout. SOURCE_TESTED (52 targeted tests). Evidence: evidence/r107-product-realtime-20261128.md.
+- [ ] T126 [P1] Confirm exact deployed R107 build and actual authenticated two-client on/off and checkout propagation; measure p95 against FR-028-111. Other-domain and provider acceptance remain T120/T123.

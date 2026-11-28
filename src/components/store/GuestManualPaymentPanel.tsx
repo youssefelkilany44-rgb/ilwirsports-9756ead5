@@ -11,10 +11,10 @@ import {openWhatsAppChat} from "@/lib/external-open";
 import type {GuestOrderResult} from "@/lib/store/guest-checkout-attempt";
 
 type Rail="hitpay"|"whatsapp"|"duitnow";
-type Props={order:GuestOrderResult;mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:()=>Promise<void>;hitpayBusy:boolean;onHitpay:()=>void;onReceipt:()=>void};
+type Props={order:GuestOrderResult;productIds?:readonly string[];mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:()=>Promise<void>;hitpayBusy:boolean;onHitpay:()=>void;onReceipt:()=>void};
 const labels:Record<Rail,string>={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
-export function GuestManualPaymentPanel({order,mode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
- const methods=useRealtimePaymentMethods({domain:"store",errorToastHandledLocally:true});
+export function GuestManualPaymentPanel({order,productIds,mode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
+ const methods=useRealtimePaymentMethods({domain:"store",productIds,errorToastHandledLocally:true});
  const resolve=useServerFn(getOrderCheckoutRails),getQr=useServerFn(getDuitnowQrPublicUrl),upload=useServerFn(getGuestStoreReceiptUploadUrl),proof=useServerFn(submitGuestStoreDuitNowProof),claim=useServerFn(submitWhatsAppOrderClaim);
  const data={order_id:order.id,guest_token:order.guest_token};
  const rails=useQuery({queryKey:["checkout-rails","guest",actorRevision,order.id,mode],queryFn:async()=>{assertCurrent();const result=await resolve({data});assertCurrent();return result;},retry:false,staleTime:0,refetchOnWindowFocus:"always",refetchOnReconnect:"always",refetchOnMount:"always"});

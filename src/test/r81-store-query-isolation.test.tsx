@@ -12,14 +12,19 @@ const h = vi.hoisted(() => ({
   command: vi.fn(),
   events: {} as Record<string, () => void>,
   cleaned: vi.fn(),
+  filters:[] as string[],
+  actorRevision:1,
 }));
+vi.mock("@/lib/auth",()=>({useAuth:()=>({user:{id:"owner"},session:{user:{id:"owner"}},authConfirmed:true,actorRevision:h.actorRevision})}));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>({user:{id:"owner"},session:{user:{id:"owner"}},authConfirmed:true,actorRevision:h.actorRevision})}}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
 }));
 vi.mock("@/integrations/supabase/safe-channel", () => ({
   createSafeChannel: (_topic: string, setup: (ch: any) => void) => {
-    const channel = { on: (_event: string, filter: {table: string}, handler: () => void) => {
+    const channel = { on: (_event: string, filter: {table: string;filter?:string}, handler: () => void) => {
+      if(filter.filter)h.filters.push(filter.filter);
       h.events[filter.table] = handler;
       return channel;
     } };
@@ -138,6 +143,7 @@ function CatalogueWithPaymentStatus() {
 beforeEach(() => {
   onlineManager.setOnline(true);
   h.events = {};
+  h.filters=[];
   h.cleaned.mockReset();
   h.payments
     .mockReset()
@@ -189,6 +195,19 @@ describe("Production query boundary regression", () => {
     expect(await screen.findByText("Total saves")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
   });
+  it("subscribes checkout to every quoted product and invalidates the order rail read on change",async()=>{
+    const other="22222222-2222-4222-8222-222222222222";
+    h.payments.mockResolvedValue(payment);
+    function CheckoutRailWatch(){useRealtimePaymentMethods({domain:"store",productIds:[other,id,id]});return <p>Checkout</p>;}
+    const mounted=show(<CheckoutRailWatch/>);
+    const client=clients[clients.length-1];
+    const key=["checkout-rails","guest","order"];
+    client.setQueryData(key,{rails:["hitpay","whatsapp"]});
+    expect(h.filters).toContain("id=in.("+id+","+other+")");
+    act(()=>h.events.products());
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    mounted.unmount();expect(h.cleaned).toHaveBeenCalled();
+  });
   it("shows catalog-confirmed free claims even while payment authority is unavailable", () => {
     show(<ProductRailControls productId={id} catalogPaymentKind="free" />);
     expect(screen.getByText("Free claim: no payment required.")).toBeInTheDocument();
@@ -218,7 +237,7 @@ describe("Production query boundary regression", () => {
     show(<ProductRailControls productId={id} />);
     fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
     expect(await screen.findByText("Free claim: no payment required.")).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "HitPay preference" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Preview change" })).toBeNull();
     expect(h.command).not.toHaveBeenCalled();
   });
@@ -226,7 +245,7 @@ describe("Production query boundary regression", () => {
     h.product.mockResolvedValue(view);
     const mounted = show(<ProductRailControls productId={id} />);
     fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
-    expect(await screen.findByRole("checkbox", { name: "WhatsApp preference" })).not.toBeChecked();
+    expect(await screen.findByRole("switch", { name: "WhatsApp preference" })).not.toBeChecked();
     expect(h.events.products).toBeTypeOf("function");
     const changed = {
       ...view,
@@ -239,7 +258,7 @@ describe("Production query boundary regression", () => {
     h.product.mockResolvedValue(changed);
     const started = Date.now();
     act(() => h.events.products());
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("switch", { name: "WhatsApp preference" })).toBeChecked());
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(h.command).not.toHaveBeenCalled();
     mounted.unmount();
@@ -256,69 +275,59 @@ describe("Production query boundary regression", () => {
     await waitFor(() => expect(screen.getByTestId("product-rail-mode")).toHaveTextContent("Live mode"));
     expect(h.command).not.toHaveBeenCalled();
   });
-  it("previews product-only method changes before an audited confirmation and refreshes storefront caches", async () => {
+  it("saves a product switch with one click and re-reads the committed flags",async()=>{
     h.product.mockResolvedValue(view);
-    const proposedFlags = { hitpay: true, whatsapp: true, duitnow: false };
-    const preview = {
-      state: "preview" as const,
-      current: view,
-      proposed: { ...view, saved: proposedFlags },
-      blockers: [],
-      confirm_token: "fixture-confirmation-only",
-    };
-    h.command.mockResolvedValueOnce(preview).mockResolvedValueOnce({
-      state: "confirmed", audit_id: "22222222-2222-4222-8222-222222222222",
-      replayed: false, read_back: "verified",
-    });
-    show(<ProductRailControls productId={id} />);
-    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
-    const checkbox = await screen.findByRole("checkbox", { name: "WhatsApp preference" });
-    fireEvent.click(checkbox);
-    expect(screen.getByText(/Step 2: Preview the impact/)).toBeInTheDocument();
-    expect(h.command).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    await screen.findByRole("button", { name: "Confirm change" });
-    expect(h.command).toHaveBeenCalledTimes(1);
-    expect(h.command.mock.calls[0][0].data).toEqual({ product_id: id, payment_rails: proposedFlags });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
-    await screen.findByText(/Saved and verified/);
+    const proposedFlags={...view.saved,whatsapp:true};
+    const changed={...view,revision:"c".repeat(32),saved:proposedFlags};
+    h.command.mockResolvedValueOnce({state:"preview",current:view,proposed:{...view,saved:proposedFlags},blockers:[],confirm_token:"fixture-confirmation-only"});
+    h.command.mockImplementationOnce(async()=>{h.product.mockResolvedValue(changed);return {state:"confirmed",audit_id:id,replayed:false,read_back:"verified"};});
+    show(<ProductRailControls productId={id}/>);
+    fireEvent.click(screen.getByRole("button",{name:/Payment methods/}));
+    fireEvent.click(await screen.findByRole("switch",{name:"WhatsApp preference"}));
+    await waitFor(()=>expect(screen.getByRole("switch",{name:"WhatsApp preference"})).toBeChecked());
     expect(h.command).toHaveBeenCalledTimes(2);
-    expect(h.command.mock.calls[1][0].data).toMatchObject({
-      product_id: id, payment_rails: proposedFlags,
-      revision: view.revision, configuration_revision: view.configuration_revision,
-    });
-    expect(screen.getByText(/Open product pages will update automatically/)).toBeInTheDocument();
+    expect(h.command.mock.calls[0][0].data).toEqual({product_id:id,payment_rails:proposedFlags});
+    expect(h.command.mock.calls[1][0].data).toEqual({product_id:id,payment_rails:proposedFlags,revision:view.revision,configuration_revision:view.configuration_revision,confirm_token:"fixture-confirmation-only"});
+    expect(screen.queryByRole("button",{name:"Preview change"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Confirm change"})).toBeNull();
   });
-  it("keeps per-product controls local and preserves unsaved choices while a refresh fails closed", async () => {
-    show(
-      <>
-        <h1>Product catalog</h1>
-        <ProductRailControls productId={id} />
-      </>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Payment methods/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Latest payment settings could not be verified");
-    expect(screen.getByRole("heading", { name: "Product catalog" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "HitPay preference" })).toBeNull();
+  it("rejects an outdated product snapshot before sending the confirmation",async()=>{
     h.product.mockResolvedValue(view);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("checkbox", { name: "HitPay preference" })).toBeChecked();
-    fireEvent.click(screen.getByRole("checkbox", { name: "WhatsApp preference" }));
-    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Preview change" })).toBeEnabled();
-
+    h.command.mockResolvedValueOnce({state:"preview",current:{...view,revision:"c".repeat(32)},proposed:{...view,saved:{...view.saved,whatsapp:true}},blockers:[],confirm_token:"fixture"});
+    show(<ProductRailControls productId={id}/>);
+    fireEvent.click(screen.getByRole("button",{name:/Payment methods/}));
+    fireEvent.click(await screen.findByRole("switch",{name:"WhatsApp preference"}));
+    await screen.findByText("Payment settings changed elsewhere. Try the switch again.");
+    expect(h.command).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("switch",{name:"WhatsApp preference"})).not.toBeChecked();
+  });
+  it("does not turn a background fetch into an error and handles a real refresh failure locally",async()=>{
+    h.product.mockResolvedValue(view);
+    show(<ProductRailControls productId={id}/>);
+    fireEvent.click(screen.getByRole("button",{name:/Payment methods/}));
+    await screen.findByRole("switch",{name:"HitPay preference"});
+    let resolve!:(v:ProductRailView)=>void;
+    h.product.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+    act(()=>{void clients[0].invalidateQueries({queryKey:["product-rail-management",id]});});
+    await waitFor(()=>expect(resolve).toBeTypeOf("function"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("switch",{name:"HitPay preference"})).toBeChecked();
+    await act(async()=>resolve(view));
     h.product.mockRejectedValue(new Error("authority unavailable"));
-    await clients[0].invalidateQueries({ queryKey: ["product-rail-management", id] });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Latest payment settings could not be verified");
-    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Preview change" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Confirm change" })).toBeNull();
-    expect(h.command).not.toHaveBeenCalled();
-
+    await clients[0].invalidateQueries({queryKey:["product-rail-management",id]});
+    expect(await screen.findByRole("alert")).toHaveTextContent("Latest payment settings could not be refreshed");
+    expect(screen.getByRole("switch",{name:"WhatsApp preference"})).toBeDisabled();
     h.product.mockResolvedValue(view);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Preview change" })).toBeEnabled());
-    expect(screen.getByRole("checkbox", { name: "WhatsApp preference" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button",{name:"Retry"}));
+    await waitFor(()=>expect(screen.getByRole("switch",{name:"WhatsApp preference"})).toBeEnabled());
+    expect(h.command).not.toHaveBeenCalled();
+  });
+  it("does not allow the last method to be switched off on an active paid product",async()=>{
+    h.product.mockResolvedValue(view);
+    show(<ProductRailControls productId={id}/>);
+    fireEvent.click(screen.getByRole("button",{name:/Payment methods/}));
+    fireEvent.click(await screen.findByRole("switch",{name:"HitPay preference"}));
+    await screen.findByText("Keep at least one payment method enabled for this paid product.");
+    expect(h.command).not.toHaveBeenCalled();
   });
 });

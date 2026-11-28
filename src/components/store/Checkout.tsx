@@ -1111,7 +1111,7 @@ function RealPaymentStep({
   const previousPaymentMode = useRef<"sandbox" | "live" | null>(null);
   const paymentInFlight = useRef(false);
   const navigate = useNavigate();
-  const methods = useRealtimePaymentMethods("store");
+  const methods = useRealtimePaymentMethods({domain:"store",productIds:Array.isArray(order?.commerce_quote?.lines)?order.commerce_quote.lines.map((line:{product_id:string})=>line.product_id):[]});
   const resolveRails = useServerFn(getOrderCheckoutRails);
 
   const resolvedQuery = useQuery({

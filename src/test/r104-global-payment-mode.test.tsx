@@ -17,9 +17,9 @@ const ready={hitpay:true,whatsapp:false,duitnow:false};
 const rev="a".repeat(32);
 const fixture={control_plane_version:"vault-control-v1",accepting_new_payments:true,accepting_domains:["store"],revision:rev,mode:"sandbox",mode_source:"settings",sandbox:{configured:true,source:"vault"},live:{configured:true,source:"vault"},enabled:flags,configured:flags,ready,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,effective_domain_rails:Object.fromEntries(Object.keys(DEFAULT_PAYMENT_DOMAIN_RULES).map(d=>[d,d==="store"?ready:{hitpay:false,whatsapp:false,duitnow:false}])),webhook:{diagnostics_available:true,configured_url_matches:true,recent_valid:0,recent_invalid:0,live_order_deliveries:0,scope:"recent_100_local_deliveries_not_provider_proof"},live_probe:"not_run"} as PaymentConfigView;
 let client:QueryClient;
-function mount(){
+function mount(fetching=false){
  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
- const view={data:fixture,isSuccess:true,isPending:false,isFetching:false,isPlaceholderData:false,refetch:vi.fn()} as any;
+ const view={data:fixture,isSuccess:true,isPending:false,isFetching:fetching,isPlaceholderData:false,refetch:vi.fn()} as any;
  return render(<QueryClientProvider client={client}><PaymentConfigurationPanel scope="owner:1" view={view}/></QueryClientProvider>);
 }
 beforeEach(()=>{h.revision=1;h.command.mockReset().mockImplementation(async({data})=>data.confirm_token?{state:"confirmed",receipt_id:"00000000-0000-4000-8000-000000000001",revision:rev,replayed:false,read_back:"verified"}:{state:"preview",change:data.change,revision:rev,confirm_token:"fixture",blockers:[],checks:fixture});});
@@ -42,6 +42,11 @@ describe("R104 Spec028 global mode owner confirmation",()=>{
   fireEvent.click(confirm);
   await waitFor(()=>expect(h.command).toHaveBeenCalledTimes(2));
   expect(h.command.mock.calls[1][0].data).toEqual({change:{kind:"mode",target:"live"},revision:rev,confirm_token:"fixture",confirm_phrase:HITPAY_GO_LIVE_PHRASE});
+ });
+ it("normal background fetching does not display a verification warning or disable current controls",()=>{
+  mount(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("switch",{name:"Global WhatsApp"})).toBeEnabled();
  });
  it("a master toggle commits the revision-bound request with one click and no dialog",async()=>{
   mount();

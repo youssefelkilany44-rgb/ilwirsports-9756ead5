@@ -601,7 +601,7 @@ function GuestCheckoutPage() {
       ) : orderAttempt && previousPaymentMode.current ? (
         <div className="mt-6 space-y-4">
           <CommerceQuoteSummary quote={orderAttempt.quote} />
-          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
+          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
             verifyOriginal={async()=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==previousPaymentMode.current)throw new GuestOrderCreationUncertain();}}
             hitpayBusy={submit.isPending} onHitpay={()=>{if(!isCurrent()||submitInFlight.current)return;submitInFlight.current=true;submit.mutate("hitpay");}}
             onReceipt={()=>nav({to:"/checkout/success",search:{order_id:orderAttempt.order.id,token:orderAttempt.order.guest_token}})} />

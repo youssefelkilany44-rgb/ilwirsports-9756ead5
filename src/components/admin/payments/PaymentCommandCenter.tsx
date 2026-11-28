@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,7 +27,6 @@ export function PaymentCommandCenter() {
 }
 function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const qc = useQueryClient();
-  const [connected,setConnected]=useState(false);
   const loadSettings = useServerFn(getPaymentOrchestrationSettings);
   const loadVerified = useServerFn(getPaymentConfiguration);
 
@@ -40,7 +39,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     placeholderData: undefined,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
-    refetchInterval: connected ? false : 15_000,
+    refetchInterval: false,
     throwOnError: false,
     retry: false,
   });
@@ -48,7 +47,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const verified = useQuery({
     queryKey: ["payment-config-v1", scope],
     queryFn: () => loadVerified(),
-    enabled: !!data && !isError,
+    enabled: !!data,
     // Still report the actual incident; avoid duplicating the visible inline alert.
     meta: { errorToastHandledLocally: true },
     throwOnError: false,
@@ -57,7 +56,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     staleTime: 30_000,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
-    refetchInterval: connected ? false : 15_000,
+    refetchInterval: false,
   });
   useEffect(() => {
     const refresh = () => {
@@ -77,7 +76,6 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         );
       },
       (status) => {
-        setConnected(status==="SUBSCRIBED");
         if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") refresh();
       },
     );
@@ -129,7 +127,6 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     !verified.isSuccess ||
     !verified.data ||
     verified.isPlaceholderData ||
-    isError ||
     verified.isError;
   return (
     <section className="space-y-6">
@@ -210,7 +207,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
           <PaymentRecoveryOverview settings={data} scope={scope} />
         </section>
       ) : (
-        <PaymentConfigurationPanel view={verified} scope={scope} readOnly={restricted || isFetching || verified.isFetching} />
+        <PaymentConfigurationPanel view={verified} scope={scope} readOnly={restricted} />
       )}
       {isError && data && (
         <p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">
@@ -221,17 +218,17 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
       <SecretCards
         settings={data}
         scope={scope}
-        recovery={restricted}
+        recovery={restricted || isError}
         revision={verified.data?.revision ?? null}
         acceptancePaused={verified.data?.accepting_new_payments!==true}
-        suspended={restricted || isFetching || verified.isFetching}
+        suspended={restricted || isError || isFetching || verified.isFetching}
       />
       <ManualRailsCard
         settings={data}
         scope={scope}
-        readOnly={restricted || isFetching || verified.isFetching}
+        readOnly={restricted || isError}
         acceptancePaused={verified.data?.accepting_new_payments!==true}
-        authority={!restricted?verified.data:undefined}
+        authority={!restricted&&!isError?verified.data:undefined}
         revision={verified.data?.revision ?? null}
       />
       <TransactionStream activeMode={activeMode} />

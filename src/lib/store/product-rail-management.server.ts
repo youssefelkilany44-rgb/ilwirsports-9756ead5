@@ -3,7 +3,7 @@ import {assertStaff,STORE_WRITE_ROLES} from "@/lib/staff-guard.server";
 import {supabaseRuntimeDb} from "@/lib/hitpay-runtime.server";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {merchantBulkRailEligible} from "./merchant-product-index";
-import {readPaymentAuthority,readPaymentControlAuthority} from "./payment-authority";
+import {readPaymentAuthority,readPaymentControlAuthority,authorityAllows,type PaymentAuthority} from "./payment-authority";
 import {canonicalJson} from "@/lib/store/mutation-protocol.server";
 import {issueConfirmToken,verifyConfirmToken} from "@/lib/mcp/tools/_confirm-token";
 import {z} from "zod";
@@ -23,11 +23,17 @@ async function snapshot(id:string){
 async function readView(id:string,saved?:RailFlags){
  const before=await snapshot(id);
  const settings=await readPaymentControlAuthority(db,before.configuration_revision);
+ let runtime:PaymentAuthority|null=null;
+ try { runtime=await readPaymentAuthority(db,before.configuration_revision); } catch { console.warn("Product runtime readiness unavailable; saved preferences remain authoritative."); }
  const after=await snapshot(id);
  if(before.revision!==after.revision||before.configuration_revision!==after.configuration_revision)throw new ProductRailError("stale_preview","Product or payment settings changed; refresh.");
  const preferences=saved??before.saved;
  const enabled=settings.enabled,configured=settings.configured;
- return productRailViewSchema.parse({...before,saved:preferences,mode:settings.mode,rails:productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules,acceptancePaused:true})});
+ const rails=productRailDiagnostics({...before,saved:preferences,enabled,configured,domainRules:settings.domainRules}).map(r=>{
+   const effective=r.effective&&!!runtime&&runtime.mode===settings.mode&&authorityAllows(runtime,"store",r.rail)&&(!before.boost||authorityAllows(runtime,"boosts",r.rail));
+   return {...r,configuration_effective:r.effective,effective,reason:r.effective&&!effective?"acceptance_paused" as const:r.reason};
+ });
+ return productRailViewSchema.parse({...before,saved:preferences,mode:settings.mode,rails});
 }
 export type PublicationRailProof = {
   revision: string;

@@ -68,7 +68,7 @@ export function PaymentConfigurationPanel({
     view.isSuccess &&
     !!view.data &&
     !view.isPlaceholderData &&
-    !view.isFetching;
+    !view.isError;
   const mutate = useMutation({
     mutationFn: async (data: PaymentConfigCommand) => {
       if (!canWrite || !actorIsCurrent()) throw Error("Payment configuration is unverified");
@@ -140,8 +140,8 @@ export function PaymentConfigurationPanel({
       </p>
       {readOnly ? (
         <p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">
-          Latest payment configuration verification is unavailable. Displayed values are for reference;
-          editing is paused until the next successful refresh.
+          Payment settings could not be refreshed. Showing the last available values.
+          <Button type="button" size="sm" variant="outline" className="ml-2" onClick={()=>void view.refetch()}>Retry</Button>
         </p>
       ) : null}
       {view.isPending ? (
@@ -197,7 +197,7 @@ export function PaymentConfigurationPanel({
               </Button>
             </div>
             <p id="payment-mode-description" className="text-xs text-muted-foreground">
-              Sandbox is for test transactions. Live selects the real-payment environment for new orders across the platform. Live requires an explicit confirmation and a credential check. Payment methods remain subject to server release, domain and product rules.
+              Sandbox is for test transactions. Live selects the real-payment environment for new orders across the platform. Live requires an explicit confirmation and a credential check. Enabled methods follow domain and product settings.
             </p>
           </section>
           <GlobalRailMasterSwitches
