@@ -1,0 +1,7 @@
+# R133 - actual payment instrument evidence (R120-02)
+
+Scope: separate payment method metadata from monetary settlement. HitPay method is accepted only from an authenticated, environment-specific completed payment_request event whose single succeeded charge matches the order/reference/amount/currency. Missing, unknown or conflicting evidence remains unverified. The service-only append RPC rechecks recorded payment and order bindings; it never modifies orders, payments or fulfilment. Manual receipt workflows do not imply a verified underlying instrument. Prior payments are not backfilled from guesses.
+
+Verification: 70 passed, 7 skipped (two native Docker-dependent suites unavailable), 0 failed, across 12 focused suites. Four new tests include isolated PostgreSQL grants/binding/replay controls. The exact migration was rehearsed against the designated existing Sandbox order inside a rollback-only transaction; correct binding/replay passed, wrong environment denied, table absent after rollback. No provider call, charge, email, permanent evidence, or Live activation. An existing source assertion was updated to pin the newly supplied authenticated replay context without removing the crash recovery invariant.
+
+Release: pending full protected guard, merge, exact migration installation and public build verification. End-to-end signed-provider acceptance and all other annotation acceptance remain outstanding.

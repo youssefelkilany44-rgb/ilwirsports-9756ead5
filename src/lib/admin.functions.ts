@@ -2697,7 +2697,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     if (oErr) throw new Error(oErr.message);
     if (!order) throw new Error("Order not found");
 
-    const [paymentsRes, notesRes, timelineRes, deliveryRes, operationalShipping, recoveryAvailability] = await Promise.all([
+    const [paymentsRes, notesRes, timelineRes, deliveryRes, operationalShipping, recoveryAvailability, instrumentRows] = await Promise.all([
       supabaseAdmin
         .from("payments")
         .select("*")
@@ -2722,14 +2722,17 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true }),
       import("@/lib/store/order-operational-shipping.server").then(m=>m.readOperationalShipping(data.order_id)),
       import("@/lib/store/order-recovery-availability.server").then(m=>m.readOrderRecoveryAvailability(order as any,staffRoles)),
+      import("@/lib/store/payment-instrument.server").then(m=>m.readPaymentInstrumentRows(data.order_id)),
     ]);
 
     // DuitNow manual payments store the receipt in the private `manual-payments`
     // bucket, with its object path kept in `provider_ref`. Mint a short-lived
     // signed URL so the store manager can eyeball the proof before confirming
     // payment. Fail-closed: any error just leaves receipt_url null (never throws).
+    const {selectVerifiedInstrument}=await import("@/lib/store/payment-instrument.server");
     const payments = await Promise.all(
-      (paymentsRes.data ?? []).map(async (p: any) => {
+      (paymentsRes.data ?? []).map(async (raw: any) => {
+        const p={...raw,verified_method_code:selectVerifiedInstrument(raw,order.payment_mode,instrumentRows)};
         if (p?.provider !== "duitnow" || !p?.provider_ref) return p;
         if (/^https?:\/\//i.test(p.provider_ref)) return { ...p, receipt_url: p.provider_ref };
         try {
