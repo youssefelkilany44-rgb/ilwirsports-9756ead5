@@ -23,8 +23,12 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { useAuth } from "@/lib/auth";
+import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { getCart, updateCartItem } from "@/lib/cart.functions";
+import { authBoot } from "@/lib/auth-boot";
+import { customerReadKey, readForCustomer } from "@/lib/store/customer-read-scope";
+import { requireCartRead, requireCartEdit, optimisticCartQuantity } from "@/lib/store/cart-edit-contract";
 import { getRewards } from "@/lib/profile.functions";
 import {
   getPreviewCart,
@@ -202,10 +206,19 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
 
   const qc = useQueryClient();
   const nav = useNavigate();
-  const { user } = useAuth();
+  const { user, authConfirmed, actorRevision } = useAuth();
   const lapsed = useIsAuthLapsed();
-
-  const queryKey = source === "live" ? ["cart"] : ["preview-cart"];
+  const actor = user?.id ?? null;
+  useCustomerCommerceRealtime(source === "live" && authConfirmed ? actor : null, actorRevision);
+  const isCurrent = () => {
+    if (source === "preview") return true;
+    const now = authBoot.getState();
+    return now.authConfirmed && now.user?.id === actor && now.actorRevision === actorRevision;
+  };
+  const scoped = <T,>(read: (transport: { signal?: AbortSignal; fetch: typeof globalThis.fetch }) => Promise<T>, signal?: AbortSignal) =>
+    readForCustomer({ actor, revision: actorRevision, signal, current: authBoot.getState, read });
+  const queryKey = source === "live" ? customerReadKey("cart", actor, actorRevision, "bag") : ["preview-cart"];
+  const cartFamily = source === "live" ? ["cart"] : ["preview-cart"];
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
   const storeHref = source === "live" ? "/store" : "/admin/store/preview";
   const goCheckout = useOnceAction(() => nav({ to: checkoutHref as any }), 900);
@@ -226,10 +239,11 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
     isFetching,
   } = useQuery<any>({
     queryKey,
+    enabled: source === "preview" || (!!actor && authConfirmed),
     refetchOnMount: "always", // the bag always shows server truth (money screen)
-    queryFn: async (): Promise<any> => {
+    queryFn: async ({ signal }): Promise<any> => {
       try {
-        return ((source === "preview" ? await previewGet() : await liveGet()) ?? {}) as any;
+        return requireCartRead(source === "preview" ? await previewGet() : await scoped(transport => liveGet(transport), signal));
       } catch (err) {
         if (source === "live") {
           const { logQueryError } = await import("@/lib/query-logger");
@@ -305,17 +319,32 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
   // sentence naming the winner. Stacking and competing upgrade teasers removed.
   const currency = data?.currency ?? "MYR";
 
+  const editLine = async (v: { id: string; quantity: number }) => {
+    const result = source === "preview"
+      ? await previewUpdate({ data: v })
+      : await scoped(transport => liveUpdate({ data: v, ...transport }));
+    return requireCartEdit(result, source === "live" ? v : undefined);
+  };
+  const editLock = useRef(false);
   const updateMut = useMutation({
-    mutationFn: async (v: { id: string; quantity: number }) => {
-      if (source === "preview") return previewUpdate({ data: v });
-      return liveUpdate({ data: v });
+    retry: false,
+    mutationFn: editLine,
+    onMutate: async (v) => {
+      if (!isCurrent()) throw new Error("Your bag changed. Please try again.");
+      await qc.cancelQueries({ queryKey: cartFamily });
+      if (!isCurrent()) throw new Error("Your bag changed. Please try again.");
+      const previous = qc.getQueryData<any>(queryKey);
+      if (previous) qc.setQueryData(queryKey, optimisticCartQuantity(previous, v, source));
+      return { previous };
     },
-    onSuccess: (_d, v) => {
-      qc.invalidateQueries({ queryKey });
+    onSuccess: (_d, v, snapshot) => {
+      if (!isCurrent()) return;
       if (v.quantity === 0) {
         toast.success(t("store.cart.removed"));
         // Canonical GA4 removal: the removed line's real identity.
-        const gone = (data?.items ?? []).find((it) => it.id === v.id);
+        const gone = (snapshot?.previous
+          ? (source === "preview" ? normalizePreview(snapshot.previous) : normalizeLive(snapshot.previous)).items
+          : data?.items ?? []).find((it) => it.id === v.id);
         if (gone && source === "live") {
           trackRemoveFromCart({
             item_id: gone.product.id ?? gone.id ?? "unknown",
@@ -327,19 +356,42 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
         }
       }
     },
-    onError: (e: any) => toast.error(e?.message ?? t("store.cart.updateFailed")),
+    onError: (e: any, _v, snapshot) => {
+      if (!isCurrent()) return;
+      if (snapshot?.previous) qc.setQueryData(queryKey, snapshot.previous);
+      toast.error(e?.message ?? t("store.cart.updateFailed"));
+    },
+    onSettled: async () => {
+      try { await qc.invalidateQueries({ queryKey: cartFamily }); }
+      finally { editLock.current = false; }
+    },
   });
 
   const clearMut = useMutation({
+    retry: false,
     mutationFn: async () => {
-      if (source === "preview") return previewClear();
-      // Live: removing items one at a time = no bulk clear endpoint.
-      const items = data?.items ?? [];
-      for (const it of items) await liveUpdate({ data: { id: it.id, quantity: 0 } });
+      if (source === "preview") return requireCartEdit(await previewClear());
+      // Clear precisely the lines the shopper saw. Never swallow a partial failure.
+      for (const it of data?.items ?? []) await editLine({ id: it.id, quantity: 0 });
       return { ok: true };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey }),
+    onError: (e: any) => { if (isCurrent()) toast.error(e?.message ?? t("store.cart.updateFailed")); },
+    onSettled: async () => {
+      try { await qc.invalidateQueries({ queryKey: cartFamily }); }
+      finally { editLock.current = false; }
+    },
   });
+  const editing = updateMut.isPending || clearMut.isPending;
+  const updateLine = (v: { id: string; quantity: number }) => {
+    if (editLock.current || editing) return;
+    editLock.current = true;
+    updateMut.mutate(v);
+  };
+  const clearBag = () => {
+    if (editLock.current || editing) return;
+    editLock.current = true;
+    clearMut.mutate();
+  };
 
   // Canonical GA4 view_cart: once per cart load, real lines only (live mode).
   const viewCartSent = useRef(false);
@@ -357,7 +409,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
     });
   }
 
-  if (isLoading) {
+  if (isLoading || (source === "live" && authConfirmed === false)) {
     return (
       <div
         data-testid="cart-loading"
@@ -446,8 +498,9 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
           )}
           {items.length > 0 && (
             <button
-              onClick={() => clearMut.mutate()}
-              disabled={clearMut.isPending}
+              type="button"
+              onClick={clearBag}
+              disabled={editing}
               className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-rose-400/40 hover:text-rose-400 disabled:opacity-50"
             >
               <Trash2 className="h-3 w-3" /> {t("store.cart.clearBag")}
@@ -517,8 +570,9 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
               </div>
               <div className="flex flex-col items-end gap-2">
                 <button
-                  onClick={() => updateMut.mutate({ id: it.id, quantity: 0 })}
-                  disabled={updateMut.isPending}
+                  type="button"
+                  onClick={() => updateLine({ id: it.id, quantity: 0 })}
+                  disabled={editing}
                   className="grid h-11 w-11 place-items-center rounded-full text-mist transition hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50"
                   aria-label={`${t("cart.remove")}: ${it.product.title}`}
                 >
@@ -527,19 +581,19 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                 <div className="flex items-center gap-2 rounded-full border border-border px-1">
                   <button
                     className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
-                    disabled={updateMut.isPending}
-                    onClick={() =>
-                      updateMut.mutate({ id: it.id, quantity: Math.max(1, it.quantity - 1) })
-                    }
+                    type="button"
+                    disabled={editing || it.quantity <= 1}
+                    onClick={() => updateLine({ id: it.id, quantity: it.quantity - 1 })}
                     aria-label={t("store.cart.decreaseQuantity", { item: it.product.title })}
                   >
                     <Minus className="h-3 w-3" />
                   </button>
-                  <span className="text-sm text-pearl">{it.quantity}</span>
+                  <span className="text-sm text-pearl tabular-nums" aria-live="polite">{it.quantity}</span>
                   <button
                     className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
-                    disabled={updateMut.isPending}
-                    onClick={() => updateMut.mutate({ id: it.id, quantity: it.quantity + 1 })}
+                    type="button"
+                    disabled={editing || it.quantity >= 20}
+                    onClick={() => updateLine({ id: it.id, quantity: it.quantity + 1 })}
                     aria-label={t("store.cart.increaseQuantity", { item: it.product.title })}
                   >
                     <Plus className="h-3 w-3" />
@@ -560,9 +614,9 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                     </Button>
                   )}
                   <Button type="button" size="sm" variant="outline" className="min-h-[44px]"
-                    disabled={updateMut.isPending}
+                    disabled={editing}
                     aria-label={`${t("commerce.lineIssue.remove")}: ${it.product.title}`}
-                    onClick={() => updateMut.mutate({ id: it.id, quantity: 0 })}>
+                    onClick={() => updateLine({ id: it.id, quantity: 0 })}>
                     {t("commerce.lineIssue.remove")}
                   </Button>
                 </div>
@@ -618,8 +672,8 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
 
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
-              onClick={goCheckout}
-              disabled={!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || updateMut.isPending}
+              onClick={() => { if (!editLock.current) goCheckout(); }}
+              disabled={!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || editing}
             >
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
@@ -637,7 +691,9 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
           {mode === "sandbox" && (
             <div className="flex items-center justify-between pt-2">
               <button
-                onClick={() => clearMut.mutate()}
+                type="button"
+                onClick={clearBag}
+                disabled={editing}
                 className="text-xs text-mist hover:text-rose-400"
               >
                 {t("store.cart.clearSandbox")}
