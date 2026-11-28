@@ -149,6 +149,21 @@ export const recoverGuestCheckoutCreation=createServerFn({method:"POST"})
    catch{return {state:"unavailable" as const,request_id:data.creation_request_id};}
  });
 
+export const getGuestCheckoutRecoveryJourney=createServerFn({method:"POST"})
+ .inputValidator((d:z.infer<typeof GuestCreationRecoverySchema>)=>GuestCreationRecoverySchema.parse(d))
+ .handler(async({data})=>{
+  const unavailable={receipt:{state:"unavailable" as const,request_id:data.creation_request_id},disposition:"recorded" as const,original_request:null};
+  const {checkRateLimit}=await import("@/lib/rate-limit.server");
+  const {bindCheckoutRecovery}=await import("@/lib/store/checkout-creation-binding.server");
+  const {readCheckoutJourney}=await import("@/lib/commerce-order.server");
+  if(!checkRateLimit("guest-creation-recovery:all",{limit:120,windowMs:60000}).ok)return unavailable;
+  try{
+   const binding=bindCheckoutRecovery(data,null,data.expected_quote_hash);
+   if(!checkRateLimit("guest-creation-recovery:proof:"+binding.p_secret_hash,{limit:10,windowMs:60000}).ok)return unavailable;
+   return await readCheckoutJourney(binding,data.creation_secret);
+  }catch{return unavailable;}
+ });
+
 export const replayGuestCheckoutCreation=createServerFn({method:"POST"})
  .inputValidator((d:{order_id:string;checkout_request:GuestCheckoutCreationRequest})=>
    parseGuestCheckoutReplay(d))

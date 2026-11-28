@@ -60,3 +60,14 @@ export function retireConfirmedCheckoutCreation(storage:StoragePort,actor:string
   if(!v||!isReceiptIdentifier(confirmedOrderId)||v.order_id!==confirmedOrderId)return false;
   storage.removeItem(key);return true;
 }
+
+/** Only retire the exact verified terminal attempt, never a replacement from another tab. */
+export function retireCheckoutJourney(storage:StoragePort,actor:string|null,guest:boolean,expected:StoredCheckoutCreation,reply:import("./checkout-recovery-contract").CheckoutJourneyReply):boolean {
+ if((reply.disposition!=="closed_unpaid"&&reply.disposition!=="settled")||reply.receipt.state!=="ready"||
+    reply.receipt.request_id!==expected.creation_request_id||reply.receipt.quote_hash!==expected.quote_hash||
+    (expected.order_id!==undefined&&expected.order_id!==reply.receipt.order_id))return false;
+ const current=readCheckoutCreationIdentity(storage,actor,guest);
+ if(!current||current.creation_request_id!==expected.creation_request_id||current.creation_secret!==expected.creation_secret||
+    current.quote_hash!==expected.quote_hash||current.order_id!==reply.receipt.order_id)return false;
+ return retireConfirmedCheckoutCreation(storage,actor,guest,reply.receipt.order_id);
+}

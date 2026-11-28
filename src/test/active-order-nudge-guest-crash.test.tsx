@@ -1,3 +1,4 @@
+vi.mock("@/hooks/use-customer-commerce-realtime", () => ({ useCustomerCommerceRealtime: () => undefined }));
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 
@@ -14,7 +15,8 @@ import { render, cleanup } from "@testing-library/react";
 let mockUser: unknown = null;
 let mockData: unknown;
 
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mockUser }) }));
+vi.mock("@/lib/auth-lapse",()=>({useIsAuthLapsed:()=>false}));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mockUser, authConfirmed: true, actorRevision: 1 }) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("@/lib/query-client", () => ({
   withAuthFallbackArray: (fn: any) => fn,

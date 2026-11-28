@@ -3,8 +3,8 @@
  *
  * Pins the client-side load reductions without changing rendered UI:
  *  - TopBar no longer recounts unread on pathname change / focus / visibility
- *  - ReceiptStatusIndicator polls at 30s, foreground only, and STOPS at a
- *    terminal status
+ *  - ReceiptStatusIndicator shares an actor-scoped receipt query and updates
+ *    from account change signals, not per-row polling
  *  - CinematicPaymentStage polling is a 60s safety net, off when hidden or
  *    terminal, sharing the realtime-invalidated my-payment key
  *  - BoostBanner + BoostDetailsCard share one 5-min, foreground-only query
@@ -22,7 +22,9 @@ const boostFn = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/payment-debug.functions", () => ({ getOrderReceiptStatus: receiptFn }));
 vi.mock("@/lib/store-boosts.functions", () => ({ getMyActiveBoost: boostFn }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u1" }, loading: false }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u1" }, loading: false, authConfirmed: true, actorRevision: 1 }) }));
+vi.mock("@/lib/auth-lapse",()=>({useIsAuthLapsed:()=>false}));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>({user:{id:"u1"},session:{user:{id:"u1"},access_token:"fixture"},authConfirmed:true,actorRevision:1})}}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 vi.mock("@/lib/payments-flow.functions", () => ({
   choosePayAtVenue: vi.fn(),
@@ -108,7 +110,7 @@ describe("ReceiptStatusIndicator polling", () => {
     expect(receiptPollInterval(row(null, "paid"))).toBe(false);
   });
 
-  it("polls every 30s while pending and stops at a terminal status", async () => {
+  it("never periodically polls and refetches when the owner-scoped key is invalidated", async () => {
     receiptFn
       .mockResolvedValueOnce(row("pending"))
       .mockResolvedValueOnce(row("succeeded", "paid"))
@@ -123,6 +125,9 @@ describe("ReceiptStatusIndicator polling", () => {
     expect(receiptFn).toHaveBeenCalledTimes(1);
 
     await advance(RECEIPT_POLL_MS);
+    expect(receiptFn).toHaveBeenCalledTimes(1);
+    await act(async()=>{await qc.invalidateQueries({queryKey:["purchase-receipt","u1",1,ORDER]});});
+    await advance(1);
     expect(receiptFn).toHaveBeenCalledTimes(2);
     expect(view.getByText("Payment received")).toBeTruthy();
 

@@ -22,7 +22,7 @@ describe("ReceiptStatusIndicator error state", () => {
   it("renders a retry control that invalidates the same query key", () => {
     expect(src).toMatch(/Retry/);
     expect(src).toMatch(/invalidateQueries/);
-    expect(src).toMatch(/order-receipt-status/);
+    expect(src).toMatch(/purchase-receipt/);
   });
   it("reassures the customer the order is safe on status-check failure", () => {
     expect(src).toMatch(/order is safe/i);

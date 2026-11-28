@@ -228,3 +228,19 @@ describe("own-account issued reward receipt", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("R103 optional reward subsystem", () => {
+  it("distinguishes proven absence from a failed receipt read", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+    const proof = vi.fn().mockResolvedValue(true);
+    expect(await readMyFreeRewardReceipt(receiptClient(rpc), {}, proof)).toEqual({
+      state: "none", claim_order_id: null, cart_eligibility: "not_evaluated"
+    });
+    proof.mockResolvedValue(false);
+    expect(await readMyFreeRewardReceipt(receiptClient(rpc), {}, proof)).toEqual(unavailable);
+    rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    proof.mockClear();
+    expect(await readMyFreeRewardReceipt(receiptClient(rpc), {}, proof)).toEqual(unavailable);
+    expect(proof).not.toHaveBeenCalled();
+  });
+});

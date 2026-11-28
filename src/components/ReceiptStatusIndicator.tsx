@@ -2,6 +2,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, AlertCircle, XCircle } from "lucide-react";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
+import {useAuth} from "@/lib/auth";
+import {useIsAuthLapsed} from "@/lib/auth-lapse";
+import {authBoot} from "@/lib/auth-boot";
+import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
 
 const STATUS_TONE: Record<string, { Icon: any; cls: string; label: string }> = {
   succeeded: { Icon: CheckCircle2, cls: "text-emerald-400", label: "Payment received" },
@@ -32,15 +36,23 @@ export function receiptPollInterval(
 export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
   const fn = useServerFn(getOrderReceiptStatus);
   const qc = useQueryClient();
+  const {user,authConfirmed,actorRevision}=useAuth();
+  const lapsed=useIsAuthLapsed();
+  const actor=authConfirmed&&!lapsed?user?.id??null:null;
+  const queryKey=customerReadKey("purchase-receipt",actor,actorRevision,orderId);
+  // Orders and the signed-in confirmation page own one account change signal.
+  // Share the confirmation query rather than periodically polling every card.
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["order-receipt-status", orderId],
-    queryFn: () => fn({ data: { order_id: orderId } }),
-    refetchInterval: (query) => receiptPollInterval(query.state.data),
+    queryKey,
+    queryFn:({signal})=>readForCustomer({actor,revision:actorRevision,signal,current:()=>authBoot.getState(),read:transport=>fn({data:{order_id:orderId},...transport})}),
+    refetchInterval: false,
     refetchIntervalInBackground: false,
-    enabled: !!orderId,
+    refetchOnWindowFocus:"always",refetchOnReconnect:"always",
+    enabled:!!orderId&&!!actor,meta:{errorHandledLocally:true},
   });
 
-  if (isError) {
+  if (!actor) return null;
+  if (isError && !data) {
     return (
       <div
         role="status"
@@ -55,7 +67,7 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
             type="button"
             onClick={() =>
               qc.invalidateQueries({
-                queryKey: ["order-receipt-status", orderId],
+                queryKey,
               })
             }
             className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-white/10"
@@ -124,7 +136,7 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
               type="button"
               onClick={() =>
                 qc.invalidateQueries({
-                  queryKey: ["order-receipt-status", orderId],
+                  queryKey,
                 })
               }
               className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-white/10"

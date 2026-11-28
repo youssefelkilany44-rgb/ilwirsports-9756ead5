@@ -1,4 +1,5 @@
 import {bindCheckoutCreation,assertCheckoutCreationReceipt,assertCheckoutTerminalReceipt,parseCheckoutRecovery,verifyCreationRequest,verifyCheckoutCart,type CreationBinding,type RecoveryBinding,type CheckoutRecoveryResult,type CheckoutCartSnapshot} from "@/lib/store/checkout-creation-binding.server";
+import {parseCheckoutJourneyReply,type CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
 import type {Database} from "@/integrations/supabase/types";
 import type {HashedCommerceQuote} from "@/lib/commerce-quote";
 import { resolveCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
@@ -57,6 +58,29 @@ export async function readCheckoutCreation(binding:RecoveryBinding):Promise<Chec
   const {data,error}=await rpc("recover_store_checkout_creation_v1",binding);
   if(error)return unavailable;
   return parseCheckoutRecovery(data,binding);
+ }catch{return unavailable;}
+}
+/** Resume the exact original request only after server-side proof; this read
+ * cannot create an order or initiate a payment. The original guest secret is
+ * already held by the caller and is never persisted in the resume body. */
+export async function readCheckoutJourney(binding:RecoveryBinding,creationSecret?:string):Promise<CheckoutJourneyReply>{
+ const unavailable:CheckoutJourneyReply={receipt:{state:"unavailable",request_id:binding.p_request_id},disposition:"recorded",original_request:null};
+ if(binding.p_request_hash!==null)return unavailable;
+ try{
+  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const {data,error}=await rpc("recover_store_checkout_journey_v1",binding);
+  if(error||!data||typeof data!=="object"||Array.isArray(data)||Object.keys(data).sort().join(",")!=="body_text,disposition,proof")return unavailable;
+  const row=data as Record<string,unknown>;
+  const receipt=parseCheckoutRecovery(row.proof,binding);
+  let original_request:unknown=null;
+  if(row.disposition==="resume"){
+   if(typeof row.body_text!=="string")return unavailable;
+   const body=JSON.parse(row.body_text);
+   if(!body||typeof body!=="object"||Array.isArray(body))return unavailable;
+   original_request={...body,creation_request_id:binding.p_request_id,...(binding.p_actor===null?{creation_secret:creationSecret}:{})};
+  }else if(row.body_text!==null)return unavailable;
+  return parseCheckoutJourneyReply({receipt,disposition:row.disposition,original_request},{requestId:binding.p_request_id,quoteHash:binding.p_quote_hash,guest:binding.p_actor===null,creationSecret});
  }catch{return unavailable;}
 }
 function rejectTerminal(raw:unknown,binding:CreationBinding){
@@ -187,7 +211,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
       };
     });
   const rpc=client.rpc.bind(client) as unknown as CreationRpc;
-  const {data:raw,error}=await rpc("create_store_checkout_once_v1",{
+  const {data:raw,error}=await rpc("create_store_checkout_once_v2",{
     ...binding,p_request_text:requestText,p_order:orderSnapshot,p_items:itemSnapshots,p_quote:quote,
     p_cart:cartSnapshot?.id??null,p_cart_items:cartSnapshot?.items??[],
   });

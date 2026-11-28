@@ -21,7 +21,7 @@ beforeEach(async () => {
   state.resolve.mockResolvedValue(state.quote); state.persist.mockResolvedValue(undefined); state.rpc.mockImplementation(async(name,args)=>{
     if(name==="recover_store_checkout_creation_v1")return {data:null,error:null};
     if(name==="hitpay_runtime_mode")return {data:"sandbox",error:null};
-    if(name==="create_store_checkout_once_v1"){
+    if(name==="create_store_checkout_once_v2"){
       if(state.itemError)return {data:null,error:{message:"transaction failed"}};
       return {error:null,data:{request_id:args.p_request_id,created:true,evidence_hash:"a".repeat(64),
         order:{id:order,user_id:args.p_actor,guest_token:args.p_actor?null:guestToken,guest_expires_at:args.p_actor?null:"2099-01-01T00:00:00Z",status:"pending",
@@ -43,7 +43,7 @@ beforeEach(async () => {
 });
 function input() { return { expected_quote_hash: state.quote.quote_hash, items: [{ variant_id: variant, quantity: 3 }], shipping_name: "QA", shipping_phone: "0123456789", shipping_address: "Test address", shipping_city: "KL", shipping_postcode: "50000" }; }
 function rpcNames() { return state.rpc.mock.calls.map((call) => call[0]); }
-function insertedOrder() { return state.rpc.mock.calls.find((call)=>call[0]==="create_store_checkout_once_v1")?.[1]; }
+function insertedOrder() { return state.rpc.mock.calls.find((call)=>call[0]==="create_store_checkout_once_v2")?.[1]; }
 function create(raw=input(),user:string|null=actor,email?:string){
  const request={...raw,...(email?{email}:{}),creation_request_id:attempt,...(!user?{creation_secret:"b".repeat(64)}:{})};
  return createQuotedOrder(raw,user,email,bindCheckoutCreation(request,user,request),request,
@@ -54,7 +54,7 @@ it.each(["member", "guest"])("writes the exact quote for %s with no independent 
   const saved = await create(input(),user,kind==="guest"?"qa@example.test":undefined);
   expect(saved.total_cents).toBe(21263);
   expect(state.persist).not.toHaveBeenCalled();
-  expect(rpcNames()).toEqual(["recover_store_checkout_creation_v1","hitpay_runtime_mode","create_store_checkout_once_v1"]);
+  expect(rpcNames()).toEqual(["recover_store_checkout_creation_v1","hitpay_runtime_mode","create_store_checkout_once_v2"]);
   expect(insertedOrder()).toMatchObject({p_actor:user,p_quote:state.quote,p_items:[{quantity:3,unit_price_cents:7900}],p_order:{user_id:user,payment_mode:"sandbox"}});
   expect(state.calls).toEqual([]);
 });
@@ -93,7 +93,7 @@ it.each(["item persistence failure","stock reservation failure","QUOTE_PERSISTEN
     .mockImplementationOnce(async()=>({data:"sandbox",error:null}))
     .mockImplementationOnce(async()=>({data:null,error:{message:reason}}));
   await expect(create()).rejects.toThrow("Recover the same attempt");
-  expect(rpcNames()).toEqual(["recover_store_checkout_creation_v1","hitpay_runtime_mode","create_store_checkout_once_v1"]);
+  expect(rpcNames()).toEqual(["recover_store_checkout_creation_v1","hitpay_runtime_mode","create_store_checkout_once_v2"]);
   expect(state.persist).not.toHaveBeenCalled();expect(state.calls).toEqual([]);
 });
 it("replays an exact committed order before quote or mode reads",async()=>{

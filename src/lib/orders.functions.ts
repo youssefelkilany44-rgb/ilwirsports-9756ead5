@@ -359,6 +359,15 @@ export const recoverMemberCheckoutCreation=createServerFn({method:"POST"})
    return readCheckoutCreation(bindCheckoutRecovery(data,(context as any).userId,data.expected_quote_hash));
  });
 
+export const getMemberCheckoutRecoveryJourney=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d:z.infer<typeof MemberCreationRecoverySchema>)=>MemberCreationRecoverySchema.parse(d))
+ .handler(async({data,context})=>{
+   const {bindCheckoutRecovery}=await import("@/lib/store/checkout-creation-binding.server");
+   const {readCheckoutJourney}=await import("@/lib/commerce-order.server");
+   return readCheckoutJourney(bindCheckoutRecovery(data,(context as any).userId,data.expected_quote_hash));
+ });
+
 export const replayMemberCheckoutCreation=createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
  .inputValidator((d:{order_id:string;checkout_request:MemberCheckoutCreationRequest})=>

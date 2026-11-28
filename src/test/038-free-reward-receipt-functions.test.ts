@@ -52,7 +52,7 @@ describe("authenticated receipt server function", () => {
     const data = fn.validate(undefined);
     await fn.handler({ data, context: { userId: "verified-user", supabase: client } });
     expect(h.read).toHaveBeenCalledTimes(1);
-    expect(h.read).toHaveBeenCalledWith(client, {});
+    expect(h.read).toHaveBeenCalledWith(client, {}, expect.any(Function));
   });
   it("allows only order context and preserves the existing quote/scope exports", () => {
     const fn = getMyFreeProductRewardReceipt as unknown as CapturedServerFunction;

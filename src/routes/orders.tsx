@@ -4,9 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { getMyOrders } from "@/lib/orders.functions";
+import {useCustomerOrderHistory} from "@/hooks/use-customer-order-history";
 import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
-import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { useAuth } from "@/lib/auth";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -73,23 +72,16 @@ function renderOrderLine(it: any, currency: string) {
 function OrdersPage() {
   const { t } = useI18n();
   const [historyView, setHistoryView] = useState<CustomerOrderView>("all");
-  const fn = useServerFn(getMyOrders);
   const authLapsed = useIsAuthLapsed();
-  const { user, authConfirmed } = useAuth();
+  const { user, authConfirmed, actorRevision } = useAuth();
   // D-055: a guest who never signed in is not "lapsed", so the auth fallback
   // returned [] and the page claimed "You don't have any orders yet". Treat a
   // confirmed signed-out visitor the same as a lapsed session (as /library does).
   const signedOut = authConfirmed && !user;
   const lapsed = authLapsed || signedOut;
   const { tier, isResolved } = useMembership();
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["my-orders"],
-    queryFn: withAuthFallbackArray<any>(() => fn() as any),
-    // If the user's session has lapsed, don't fire the query — we'll redirect
-    // them to /login from <AuthLapseEmpty />. Disabling here also prevents the
-    // skeleton from flashing before that empty/redirect state mounts.
-    enabled: !lapsed && authConfirmed && !!user,
-  });
+  const actor=authConfirmed&&!lapsed?user?.id??null:null;
+  const {data,isLoading,isError,refetch}=useCustomerOrderHistory(actor,actorRevision);
 
   /**
    * The store's WhatsApp order number. It has been editable at
@@ -170,7 +162,7 @@ function OrdersPage() {
   }
   if (isLoading || (data === undefined && !isError)) return <OrderListSkeleton />;
 
-  if (isError) {
+  if (isError && data === undefined) {
     return (
       <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
@@ -180,8 +172,7 @@ function OrdersPage() {
         <div role="alert" data-testid="orders-failed" className="mx-auto max-w-md p-8 text-center">
           <p className="font-display text-base font-bold text-pearl">{t("orders.loadFailed")}</p>
           <p className="mt-2 text-xs text-mist">
-            {(error as Error)?.message ||
-              "We couldn't load your order history. Please check your connection and try again."}
+            We couldn't load your order history. Please check your connection and try again.
           </p>
           <button
             type="button"

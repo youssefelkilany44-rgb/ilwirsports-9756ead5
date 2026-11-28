@@ -1,5 +1,7 @@
 import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
+import {parseMemberCheckoutCreation} from "@/lib/store/checkout-request-contract";
+import type {CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
 import {replayMemberCheckoutCreation} from "@/lib/orders.functions";
 import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import {resolveProductMedia,publicMediaUrl} from "@/lib/store/product-media-resolver";
@@ -407,6 +409,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
   const creationCart = useRef<NormalizedCart | null>(null);
   const [creationUncertain, setCreationUncertain] = useState(false);
   const recovery=useCheckoutCreationRecovery(source==="live"&&!!actor,{actor,revision:actorRevision,guest:false,isCurrent},creationUncertain);
+  useEffect(()=>{if(recovery.retired){creationHold.current=false;setCreationUncertain(false);}},[recovery.retired]);
   const liveOrderMut = useMutation({
     retry: false,
     mutationFn: async (data: any) => {
@@ -439,10 +442,10 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
     onSettled: () => { creationInFlight.current = false; },
   });
 
-  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields)=>{
+  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields,restored?:CheckoutJourneyReply["original_request"])=>{
     if(!isCurrent()||!saved.order_id)throw Error("checkout_scope_changed");
     requireOriginalCheckoutCreationIdentity(window.localStorage,actor,false,saved,saved.quote_hash);
-    const request=fields?freezeCheckoutRequest(memberReentryRequest(saved,fields)):
+    const request=restored?freezeCheckoutRequest(parseMemberCheckoutCreation(restored)):fields?freezeCheckoutRequest(memberReentryRequest(saved,fields)):
       matchesOriginalCheckoutRequest(saved,originalCreationRequest)?originalCreationRequest:null;
     if(!request)throw Error("checkout_replay_unavailable");
     const result=await readForCustomer({actor,revision:actorRevision,current:()=>({...authBoot.getState(),authConfirmed:isCurrent()}),
@@ -583,7 +586,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
   }
 
   if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery}
-    onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={saved=>replayOriginal(saved)}/>;
+    onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
   if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
     <h1 className="font-display text-2xl">Verified existing order</h1>
     <RealPaymentStep key={order.id} order={order} checkoutRequest={exactPaymentRequest.current} digital={order.commerce_quote.shipping_region===null}

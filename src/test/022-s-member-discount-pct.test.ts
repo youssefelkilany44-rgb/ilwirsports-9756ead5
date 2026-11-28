@@ -64,7 +64,7 @@ async function seed(tier: Tier) {
   state.rpc.mockImplementation(async(name,args)=>{
     if(name==="recover_store_checkout_creation_v1")return {data:null,error:null};
     if(name==="hitpay_runtime_mode")return {data:"sandbox",error:null};
-    if(name==="create_store_checkout_once_v1")return {error:null,data:{request_id:attempt,created:true,evidence_hash:"a".repeat(64),
+    if(name==="create_store_checkout_once_v2")return {error:null,data:{request_id:attempt,created:true,evidence_hash:"a".repeat(64),
       order:{id:order,user_id:actor,guest_token:null,status:"pending",commerce_quote:state.quote,total_cents:state.quote.grand_total_cents,
         currency:state.quote.currency,payment_mode:args.p_order.payment_mode}}};
     throw Error("Unexpected RPC "+name);
@@ -109,7 +109,7 @@ async function orderInsert(tier: Tier) {
   const raw=input(),request={...raw,creation_request_id:attempt};
   await createQuotedOrder(raw,actor,undefined,bindCheckoutCreation(request,actor,request),request,
     {id:id(7),items:[{id:id(8),variant_id:variant,quantity:1,customer_input_snapshot:null}]});
-  const call = state.rpc.mock.calls.find((entry) => entry[0]==="create_store_checkout_once_v1");
+  const call = state.rpc.mock.calls.find((entry) => entry[0]==="create_store_checkout_once_v2");
   expect(call, "the atomic writer must receive the order snapshot").toBeTruthy();
   expect(state.calls).toEqual([]);
   return call![1].p_order;
