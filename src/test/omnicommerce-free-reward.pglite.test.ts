@@ -90,6 +90,8 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     await db.exec(sandbox.slice(vs,ve));
     await db.exec(migration("20261128213500_spec038_reward_sandbox_convergence"));
     await db.exec(migration("20261128214500_spec038_canonical_event_scope"));
+    await db.exec("CREATE VIEW store_public_products AS SELECT id,billing_model,catalog_visible,price_cents,currency,product_kind,early_access_until,false AS preorder FROM products WHERE is_active AND status='published' AND archived_at IS NULL AND draft_of IS NULL AND catalog_visible; CREATE VIEW store_public_product_variants AS SELECT id,product_id,price_cents,greatest(coalesce(stock,0)-coalesce(reserved,0),0) AS available FROM product_variants;");
+    await db.exec(migration("20261128215500_spec038_public_free_reward_offer"));
     await db.query("insert into auth.users values ($1),($2),($3)", [user, admin, other]);
     await db.query("insert into user_roles values ($1,'admin')", [admin]);
     await db.query(
@@ -126,9 +128,35 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       scope: r.scope,
       targets: [{ variant_id: variant, unit_cost_cents: 500 }],
     };
+    await expect(rpc("store_public_free_reward_offer_v1",[source])).rejects.toThrow(/permission denied/i);
+    await db.exec("reset role; set role anon;");
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await service();
     const args = [admin, source, null, JSON.stringify(policy), "a".repeat(64)];
     expect(await rpc("configure_commerce_free_reward_v1", args)).toMatchObject({ replayed: false });
     expect(await rpc("configure_commerce_free_reward_v1", args)).toMatchObject({ replayed: true });
+    await db.exec("reset role; set role anon;");
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toEqual({percent:10,expiry_days:30});
+    expect(await rpc("store_public_free_reward_offer_v1",[product])).toBeNull();
+    await expect(db.exec("select * from commerce_free_reward_policies")).rejects.toThrow(/permission denied/i);
+    await db.exec("reset role;");
+    await db.query("update product_variants set price_cents=500 where id=$1",[variant]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await db.query("update product_variants set price_cents=1000 where id=$1",[variant]);
+    await db.query("update product_variants set stock=0 where id=$1",[variant]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await db.query("update product_variants set stock=100 where id=$1",[variant]);
+    await db.query("update commerce_free_reward_policies set enabled=false where source_product_id=$1",[source]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await db.query("update commerce_free_reward_policies set enabled=true where source_product_id=$1",[source]);
+    await db.query("update products set catalog_visible=false where id=$1",[source]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await db.query("update products set catalog_visible=true where id=$1",[source]);
+    await db.query("update products set catalog_visible=false where id=$1",[product]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toBeNull();
+    await db.query("update products set catalog_visible=true where id=$1",[product]);
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toEqual({percent:10,expiry_days:30});
+    await service();
     await expect(
       rpc("configure_commerce_free_reward_v1", [
         admin,
@@ -242,6 +270,9 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       JSON.stringify(changed),
       "c".repeat(64),
     ]);
+    await db.exec("reset role; set role authenticated;");
+    expect(await rpc("store_public_free_reward_offer_v1",[source])).toEqual({percent:5,expiry_days:30});
+    await service();
     expect(
       await rpc("commerce_free_reward_quote_v1", [user, JSON.stringify(lines), "MYR"]),
     ).toMatchObject({ status: "available", amount_cents: 100, percent: 10 });

@@ -1,3 +1,8 @@
+## 2026-11-29 MYT - R129 public free-claim offer
+
+- R128 PR #251 merged 245a5a626; six migrations committed, 0 Sandbox leaks, role fences verified. Lovable Ready exact import; publish requested. Actual Chrome success-to-owned Library at 390px verified.
+- R129 conditional pre-claim offer projection and PDP, four targeted tests passed; production rollback rehearsal passed. No policy or email campaign activated. See specs/038-omnicommerce/r129-public-free-reward-offer-20261129.md. Protected gate/merge/publish required. Preserve 25 annotations and 795 requirements.
+
 ## 2026-11-29 MYT - R128 canonical event scope
 
 - R127 main 7ed8d0ff; Lovable Ready, reward policy/grant tables installed, zero policy/grant rows. Public runtime digest 7131f932cdcf637141c38108ddd168f6a3beb7987b493e5fd6a0757db99cecfd.
