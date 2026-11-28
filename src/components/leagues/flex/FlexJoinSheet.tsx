@@ -144,6 +144,7 @@ export function FlexJoinSheet({
   }, [allowedRails, rail]);
 
   const qr = useQuery({
+    throwOnError: false, retry: false, meta: { errorToastHandledLocally: true },
     queryKey: ["duitnow-qr"],
     queryFn: () => getQr(),
     enabled: rail === "duitnow_receipt",

@@ -102,6 +102,7 @@ function RegisterSeason() {
     : (allowedRails[0] ?? "hitpay");
 
   const qr = useQuery({
+    throwOnError: false, retry: false, meta: { errorToastHandledLocally: true },
     queryKey: ["duitnow-qr"],
     queryFn: () => getQr(),
     enabled: activeRail === "duitnow",

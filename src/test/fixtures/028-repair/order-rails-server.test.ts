@@ -7,7 +7,7 @@ const PRODUCT = "11111111-1111-4111-8111-111111111111";
 const OWNER = "22222222-2222-4222-8222-222222222222";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 const GUEST = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const h = vi.hoisted(() => ({ auth: null as string | null, rows: {} as Record<string, any>, errors: {} as Record<string, any> }));
+const h = vi.hoisted(() => ({ auth: null as string | null, mode:"live" as "live"|"sandbox", rows: {} as Record<string, any>, errors: {} as Record<string, any> }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validate = (data: any) => data;
@@ -34,7 +34,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/hitpay-runtime.server", async (original) => ({
   ...await original<typeof import("@/lib/hitpay-runtime.server")>(),
-  resolvePaymentRailSettings: async () => ({ hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,hitpayReady: true, whatsappReady: true, duitnowReady: true,
+  resolvePaymentRailSettings: async () => ({ mode:h.mode, hitpayEnabled:true,whatsappEnabled:true,duitnowEnabled:true,hitpayReady: true, whatsappReady: true, duitnowReady: true,
     hitpayConfigured:true,whatsappConfigured:true,duitnowConfigured:true,
     domainRules: { store: { hitpay: true, whatsapp: true, duitnow: true }, boosts:{hitpay:true,whatsapp:false,duitnow:false},memberships:{hitpay:true,whatsapp:false,duitnow:false},flex_league:{hitpay:false,whatsapp:false,duitnow:false},team_league:{hitpay:false,whatsapp:false,duitnow:false} } }),
 }));
@@ -50,7 +50,7 @@ beforeEach(async () => {
       unit_price_cents: 500, currency: "MYR", preorder: false }],
     membership: { tier: "free", welcome_eligible: false }, product_rules: [], shipping: null, tax_cents: 0,
   }));
-  h.auth = OWNER; h.errors = {};
+  h.auth = OWNER; h.mode="live"; h.errors = {};
   h.rows = {
     orders: { id: ORDER, user_id: OWNER, status: "pending", payment_mode:"live", total_cents: 500, currency: "MYR",
       reservation_expires_at: "2099-01-01T00:00:00Z", reservation_released: false,
@@ -71,13 +71,14 @@ describe("order-authoritative checkout rails", () => {
     expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],free:false});
   });
   it("never exposes manual rails for a sandbox quote", async () => {
-    h.rows.orders.payment_mode="sandbox";
+    h.rows.orders.payment_mode="sandbox"; h.mode="sandbox";
     expect(await invoke({order_id:ORDER})).toMatchObject({rails:["hitpay"],free:false});
   });
   it("keeps a quoted paid power-up HitPay-only even when the catalog is now free", async () => {
     const result = await invoke({ order_id: ORDER });
     expect(result).toMatchObject({ rails: ["hitpay"], free: false });
-    expect(Object.keys(result).sort()).toEqual(["free", "limited_by", "rails"]);
+    expect(Object.keys(result).sort()).toEqual(["free", "limited_by", "rails", "selected_rails"]);
+    expect(result.selected_rails).toEqual(["hitpay"]);
   });
 
   it("does not mistake a digital download's power_up inventory projection for an XP boost", async () => {
@@ -127,4 +128,9 @@ describe("order-authoritative checkout rails", () => {
     h.rows.order_items = [];
     await expect(invoke({ order_id: ORDER })).rejects.toThrow();
   });
+});
+
+it.each([["sandbox","live"],["live","sandbox"]] as const)("returns a verified hold for %s order when global mode is %s",async(recorded,active)=>{
+ h.rows.orders.payment_mode=recorded;h.mode=active;
+ expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],free:false,hold_reason:"mode_changed"});
 });

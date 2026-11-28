@@ -467,3 +467,10 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T133 [P0] Cart and guest checkout retain confirmed pricing during same-request background refresh; show truthful provisional item subtotal during new quote, no mixed-currency sum. Shared MY/SG postal-format validation before member/guest creation identity and server write. SOURCE_TESTED.
 - [x] T134 [P1] Concurrent independent cart/quote reads; positive admin order acknowledgement and exact detail response; maintain authoritative final quote, entitlement guards, CAS and retry safety. SOURCE_TESTED.
 - [ ] T135 [P0] Close remaining membership/catalogue baseline failures; verify R110 served source, measure p75 INP/p95 request and synchronization, exercise all buyer types and admin on isolated Sandbox, verify Live provider credentials/rails without unauthorized real charges. Evidence: evidence/r110-quiet-commerce-20261128.md.
+
+
+## Phase 6: Convergence (R111 - mode transition, QR and OCR parity)
+
+- [x] T136 [P0] FR-028-004/101/102/111: reproduce production QR route error and implement order-bound mode-change hold with local retry/recovery, stale destination suppression, both direction and guest/member coverage; shared competition QR query containment. SOURCE_TESTED.
+- [x] T137 [P0] FR-028-005/106: exact verified configured merchant QR as separate authenticated administrator-only Sandbox preview; keep synthetic payment destination isolated. Shared receipt guidance, bounded OCR status/confidence, no automatic approval, exact settled receipt recovery. SOURCE_TESTED (225/225 selected tests; 25 files). Evidence: evidence/r111-payment-mode-ocr-recovery-20261128.md.
+- [ ] T138 [P0] Verify exact served R111 revision, authenticated owner/member/guest Sandbox checkout and two-client switch in both directions, configured QR replacement/revocation, real OCR provider acceptance, full domain matrix and p95 sync. Preserve R101 owner-selected realtime-only configuration and reconnect/focus reconciliation. Resolve T120/T123/T126/T129/T135 before full release certification.

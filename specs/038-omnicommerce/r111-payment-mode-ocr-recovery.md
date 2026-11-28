@@ -1,0 +1,3 @@
+# R111 — Spec038 cross-spec convergence
+
+Preserve the canonical requirements ledger and prior release holds. Cross-reference [Spec028 R111 evidence](../028-unified-commerce-sessions-release/evidence/r111-payment-mode-ocr-recovery-20261128.md) and T136–T138. This patch closes source-level regressions in local payment error containment, immutable-order environment recovery, owner QR inspection and guest/member receipt OCR guidance. Selected regression matrix 225/225 (25 files). Live provider acceptance, exact served build, authenticated two-client matrix, full baseline and release certification remain open. No production financial or configuration mutation was executed by the verification.
