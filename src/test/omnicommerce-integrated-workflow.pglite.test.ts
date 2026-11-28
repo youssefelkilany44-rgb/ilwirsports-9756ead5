@@ -45,6 +45,13 @@ describe("canonical commerce event workflow integration", () => {
     );
     for (const m of migrations)
       await db.exec(readFileSync("supabase/migrations/" + m + ".sql", "utf8"));
+    await db.exec("ALTER TABLE orders ADD COLUMN payment_mode text;");
+    const sandbox=readFileSync("supabase/migrations/20261128140000_spec028_sandbox_store_isolation.sql","utf8");
+    const start=sandbox.indexOf("CREATE TABLE public.store_sandbox_simulations_v1 (");
+    const grant=sandbox.indexOf("GRANT EXECUTE ON FUNCTION public.is_store_sandbox_simulation_v1",start);
+    if(start<0||grant<start)throw Error("Missing exact R102 simulation authority");
+    await db.exec(sandbox.slice(start,sandbox.indexOf(";",grant)+1));
+    await db.exec(readFileSync("supabase/migrations/20261128214500_spec038_canonical_event_scope.sql","utf8"));
   });
   afterAll(async () => {
     await db?.close();
@@ -111,6 +118,68 @@ describe("canonical commerce event workflow integration", () => {
     } finally {
       await db.exec("reset role");
     }
+  });
+  it("keeps recorded sandbox, free and ambiguous order events out of live workflows", async()=>{
+    const w=await control<{id:string}>("create",{name:"Live order events",trigger:"order.created",condition:"always",actions:["catalog_snapshot"]});
+    await control("activate",{id:w.id,version:1});
+    const rows=[
+      {id:"44444444-4444-4444-8444-444444444441",mode:"sandbox",total:1000,want:"record_only_non_live"},
+      {id:"44444444-4444-4444-8444-444444444442",mode:"free",total:0,want:"record_only_non_live"},
+      {id:"44444444-4444-4444-8444-444444444443",mode:null,total:1000,want:"record_only_non_live"},
+      {id:"44444444-4444-4444-8444-444444444444",mode:"live",total:1000,want:"dispatch_only_not_publication_or_provider_delivery"},
+      {id:"44444444-4444-4444-8444-444444444445",mode:"live",total:1000,want:"record_only_non_live"},
+      {id:"44444444-4444-4444-8444-444444444446",mode:"live",total:0,want:"unverified_source"},
+      {id:"44444444-4444-4444-8444-444444444447",mode:"live",total:1000,want:"dispatch_only_not_publication_or_provider_delivery"},
+    ];
+    for(const row of rows)await db.query("insert into orders(id,status,total_cents,currency,commerce_quote,payment_mode) values($1,'pending',$2,'MYR','{}',$3)",[row.id,row.total,row.mode]);
+    // Contradictory legacy row carrying a simulation marker must still fail closed.
+    await db.query("insert into store_sandbox_simulations_v1(order_id) values($1)",[rows[4].id]);
+    const events=(await db.query<{event_id:string;aggregate_id:string}>("select event_id,aggregate_id from store_omni_events_v1 where event_type='order.created'")).rows;
+    expect(events).toHaveLength(7);
+    const batch=await rpc<{claims:{event_id:string;lease_token:string}[]}>("omni_growth_claim_events",[20]);
+    for(const row of rows){
+      const event=events.find(e=>e.aggregate_id===row.id)!;
+      const claim=batch.claims.find(c=>c.event_id===event.event_id)!;
+      expect(claim).toBeDefined();
+      expect(await rpc("omni_growth_dispatch_event",[event.event_id,claim.lease_token])).toMatchObject({state:"completed",workflow_runs_enqueued:row.want.startsWith("dispatch_only")?1:0,evidence:row.want});
+      expect(await rpc("omni_growth_dispatch_event",[event.event_id,claim.lease_token])).toMatchObject({state:"lease_lost"});
+    }
+    expect((await db.query("select id from omni_workflow_runs where workflow_id=$1",[w.id])).rows).toHaveLength(2);
+    // Scope can change between enqueue and execution; no queued action may escape.
+    await db.query("insert into store_sandbox_simulations_v1(order_id) values($1)",[rows[6].id]);
+    expect(await rpc("omni_workflow_tick",[20,false,true])).toMatchObject({completed:1,skipped:1});
+    expect((await db.query("select state,last_error from omni_workflow_runs where workflow_id=$1 order by state",[w.id])).rows).toEqual([{state:"completed",last_error:null},{state:"skipped",last_error:"event_scope_not_dispatchable"}]);
+    await db.exec("set role authenticated");
+    try{await expect(rpc("omni_growth_event_scope_v1",["order",rows[3].id,"order.created",JSON.stringify({order_id:rows[3].id})])).rejects.toThrow(/permission denied/i);}
+    finally{await db.exec("reset role");}
+  });
+  it("uses the linked order for payment, refund and entitlement events",async()=>{
+    const types=["payment.updated","order.paid","refund.settled","entitlement.granted"];
+    for(const trigger of types){
+      const w=await control<{id:string}>("create",{name:trigger,trigger,condition:"always",actions:["catalog_snapshot"]});
+      await control("activate",{id:w.id,version:1});
+    }
+    const modes=["sandbox","free","live"] as const;
+    for(let i=0;i<modes.length;i++){
+      const mode=modes[i],oid="55555555-5555-4555-8555-55555555555"+i,total=mode==="free"?0:1000;
+      await db.query("insert into orders(id,status,total_cents,currency,commerce_quote,payment_mode) values($1,'pending',$2,'MYR','{}',$3)",[oid,total,mode]);
+      await db.query("insert into payments(id,order_id,status,amount_cents) values($1,$2,'succeeded',$3)",[crypto.randomUUID(),oid,total]);
+      await db.query("update orders set status='paid' where id=$1",[oid]);
+      await db.query("insert into refund_requests(id,order_id,status,provider_ref,settled_at,amount_cents) values($1,$2,'refunded','fixture-provider-receipt',now(),$3)",[crypto.randomUUID(),oid,total]);
+      await db.query("insert into product_entitlements(id,order_id,product_id,status) values($1,$2,$3,'active')",[crypto.randomUUID(),oid,pid]);
+    }
+    const all=(await db.query<{event_id:string;event_type:string;payload:{order_id:string}}>("select event_id,event_type,payload from store_omni_events_v1 where payload->>'order_id' like '55555555-%'")).rows;
+    expect(all).toHaveLength(15);
+    const batch=await rpc<{claims:{event_id:string;lease_token:string}[]}>("omni_growth_claim_events",[20]);
+    for(const event of all){
+      const c=batch.claims.find(x=>x.event_id===event.event_id);
+      expect(c).toBeDefined();
+      const live=event.payload.order_id.endsWith("2");
+      expect(await rpc("omni_growth_dispatch_event",[c!.event_id,c!.lease_token])).toMatchObject({state:"completed",workflow_runs_enqueued:live?1:0,evidence:live?"dispatch_only_not_publication_or_provider_delivery":"record_only_non_live"});
+    }
+    expect(await rpc("omni_growth_event_scope_v1",["payment",crypto.randomUUID(),"payment.updated",JSON.stringify({order_id:"invalid"})])).toBe("unverified_source");
+    expect(await rpc("omni_growth_event_scope_v1",["order",crypto.randomUUID(),"order.created",JSON.stringify({order_id:crypto.randomUUID()})])).toBe("unverified_source");
+    expect(await rpc("omni_growth_event_scope_v1",["entitlement",crypto.randomUUID(),"entitlement.granted",JSON.stringify({order_id:crypto.randomUUID()})])).toBe("unverified_source");
   });
 });
 describe("hosted worker flags", () => {
