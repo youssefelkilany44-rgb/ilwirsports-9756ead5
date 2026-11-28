@@ -1193,6 +1193,13 @@ export type Database = {
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "barakah_fund_ledger_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
         ]
       }
       branding_assets: {
@@ -2410,6 +2417,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: true
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commerce_welcome_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
         ]
@@ -3875,6 +3889,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
           {
@@ -5994,6 +6015,13 @@ export type Database = {
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "order_entitlements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
         ]
       }
       order_items: {
@@ -6060,6 +6088,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "order_items_variant_id_fkey"
             columns: ["variant_id"]
             isOneToOne: false
@@ -6109,6 +6144,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_notes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
         ]
@@ -6292,6 +6334,13 @@ export type Database = {
             columns: ["refund_of_order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_refund_of_order_id_fkey"
+            columns: ["refund_of_order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
         ]
@@ -6961,6 +7010,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "payments_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
@@ -7577,6 +7633,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_entitlements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
           {
@@ -9009,6 +9072,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refund_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
           {
@@ -12267,6 +12337,112 @@ export type Database = {
           },
         ]
       }
+      store_checkout_creation_receipts: {
+        Row: {
+          actor_id: string | null
+          checkout_evidence_hash: string
+          committed_currency: string
+          committed_payment_mode: string
+          committed_total_cents: number
+          created_at: string
+          guest_secret_hash: string | null
+          order_id: string
+          original_guest_expires_at: string | null
+          original_guest_token_hash: string | null
+          quote_hash: string
+          request_hash: string
+          request_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          checkout_evidence_hash: string
+          committed_currency: string
+          committed_payment_mode: string
+          committed_total_cents: number
+          created_at?: string
+          guest_secret_hash?: string | null
+          order_id: string
+          original_guest_expires_at?: string | null
+          original_guest_token_hash?: string | null
+          quote_hash: string
+          request_hash: string
+          request_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          checkout_evidence_hash?: string
+          committed_currency?: string
+          committed_payment_mode?: string
+          committed_total_cents?: number
+          created_at?: string
+          guest_secret_hash?: string | null
+          order_id?: string
+          original_guest_expires_at?: string | null
+          original_guest_token_hash?: string | null
+          quote_hash?: string
+          request_hash?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_checkout_creation_receipts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_checkout_creation_receipts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_checkout_resume_requests_v1: {
+        Row: {
+          body_text: string
+          expires_at: string
+          order_id: string
+          request_id: string
+        }
+        Insert: {
+          body_text: string
+          expires_at: string
+          order_id: string
+          request_id: string
+        }
+        Update: {
+          body_text?: string
+          expires_at?: string
+          order_id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_checkout_resume_requests_v1_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_checkout_resume_requests_v1_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_checkout_resume_requests_v1_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "store_checkout_creation_receipts"
+            referencedColumns: ["request_id"]
+          },
+        ]
+      }
       store_collections: {
         Row: {
           created_at: string
@@ -12322,6 +12498,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_customer_change_hints_v1: {
+        Row: {
+          revision: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          revision?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          revision?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       store_deployment: {
         Row: {
@@ -12523,6 +12717,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
         ]
@@ -13141,6 +13342,13 @@ export type Database = {
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "store_offer_evaluations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
         ]
       }
       store_paid_delivery_jobs: {
@@ -13191,6 +13399,13 @@ export type Database = {
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "store_paid_delivery_jobs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
         ]
       }
       store_payment_attempts: {
@@ -13236,6 +13451,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_payment_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
           {
@@ -13333,6 +13555,54 @@ export type Database = {
           variant?: string
         }
         Relationships: []
+      }
+      store_sandbox_release_v1: {
+        Row: {
+          enabled: boolean
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          id: number
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      store_sandbox_simulations_v1: {
+        Row: {
+          created_at: string
+          order_id: string
+        }
+        Insert: {
+          created_at?: string
+          order_id: string
+        }
+        Update: {
+          created_at?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_sandbox_simulations_v1_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_sandbox_simulations_v1_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       store_settings: {
         Row: {
@@ -15408,6 +15678,13 @@ export type Database = {
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "xp_boosts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
         ]
       }
       xp_events: {
@@ -15938,6 +16215,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_sandbox_welcome_blocking_orders_v1: {
+        Row: {
+          id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
       }
     }
     Functions: {
@@ -16516,6 +16808,10 @@ export type Database = {
               error: true
             } & "Could not choose the best candidate function between: public.bounded_store_media_reference_value(p_value => text), public.bounded_store_media_reference_value(p_value => jsonb). Try renaming the parameters or the function itself in the database so function overloading can be resolved"[]
           }
+      bump_store_customer_change_hint_v1: {
+        Args: { p_user: string }
+        Returns: undefined
+      }
       can_access_session_chat: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -17171,6 +17467,38 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_store_checkout_once_v1: {
+        Args: {
+          p_actor: string
+          p_cart: string
+          p_cart_items: Json
+          p_items: Json
+          p_order: Json
+          p_quote: Json
+          p_quote_hash: string
+          p_request_hash: string
+          p_request_id: string
+          p_request_text: string
+          p_secret_hash: string
+        }
+        Returns: Json
+      }
+      create_store_checkout_once_v2: {
+        Args: {
+          p_actor: string
+          p_cart: string
+          p_cart_items: Json
+          p_items: Json
+          p_order: Json
+          p_quote: Json
+          p_quote_hash: string
+          p_request_hash: string
+          p_request_id: string
+          p_request_text: string
+          p_secret_hash: string
+        }
+        Returns: Json
+      }
       decide_all_pending_session_access_requests_with_audit: {
         Args: { _decision: string; _session_id: string }
         Returns: Json
@@ -17676,6 +18004,10 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _uid: string }; Returns: boolean }
+      is_store_sandbox_simulation_v1: {
+        Args: { _order_id: string }
+        Returns: boolean
+      }
       is_suspended: { Args: { _uid: string }; Returns: boolean }
       issue_qr_nonce: {
         Args: { _session_id: string }
@@ -18148,6 +18480,26 @@ export type Database = {
         }
         Returns: Json
       }
+      recover_store_checkout_creation_v1: {
+        Args: {
+          p_actor: string
+          p_quote_hash: string
+          p_request_hash: string
+          p_request_id: string
+          p_secret_hash: string
+        }
+        Returns: Json
+      }
+      recover_store_checkout_journey_v1: {
+        Args: {
+          p_actor: string
+          p_quote_hash: string
+          p_request_hash: string
+          p_request_id: string
+          p_secret_hash: string
+        }
+        Returns: Json
+      }
       redeem_discount_code: { Args: { _code_id: string }; Returns: boolean }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       redeem_store_download_ticket: {
@@ -18584,6 +18936,10 @@ export type Database = {
       storage_mark_purged: {
         Args: { _error?: string; _id: string }
         Returns: undefined
+      }
+      store_checkout_evidence_hash_v1: {
+        Args: { p_order_id: string }
+        Returns: string
       }
       store_inputs_match_config: {
         Args: { _config: Json; _values: Json }
