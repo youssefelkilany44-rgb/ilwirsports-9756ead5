@@ -3,6 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { authBoot } from "@/lib/auth-boot";
+import { readForCustomer } from "@/lib/store/customer-read-scope";
+import { useAdminOrderDetailRealtime } from "@/hooks/use-admin-order-detail-realtime";
 import { toast } from "sonner";
 import {
   getOrderDetailAdmin,
@@ -108,6 +112,8 @@ function computeStageIndex(status: string, lockedAt: string | null | undefined):
 
 function OrderDetailPage() {
   const { id } = Route.useParams() as { id: string };
+  const { user, authConfirmed, actorRevision } = useAuth();
+  const actor = authConfirmed ? user?.id ?? null : null;
   // Owner decision 2026-09-30: admin and store_manager can refund (matches assertRefundAdmin).
   const canRefund = useHasAnyStaffRole(["admin", "store_manager"]) === true;
   const fetchDetail = useServerFn(getOrderDetailAdmin);
@@ -127,9 +133,19 @@ function OrderDetailPage() {
   const [blankConfirmed, setBlankConfirmed] = useState<Record<string, boolean>>({});
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["admin-order-detail", id],
-    queryFn: () => fetchDetail({ data: { order_id: id } }),
+    queryKey: ["admin-order-detail", id, actor, actorRevision],
+    queryFn: ({ signal }) => readForCustomer({
+      actor, revision: actorRevision, signal, current: authBoot.getState,
+      read: (transport) => fetchDetail({ ...transport, data: { order_id: id } }),
+    }),
+    enabled: !!actor,
+    placeholderData: undefined,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: (query) => query.state.data && !query.state.error ? 20000 : false,
+    refetchIntervalInBackground: false,
   });
+  useAdminOrderDetailRealtime(id, actor, actorRevision, !!data?.order && !error);
 
   const { data: rates } = useQuery({
     queryKey: ["admin-shipping-rates"],
@@ -303,7 +319,7 @@ function OrderDetailPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not refund order"),
   });
 
-  if (isLoading) {
+  if (!authConfirmed || isLoading) {
     return (
       <div data-testid="admin-order-detail-loading" className="p-10 text-muted-foreground flex items-center gap-2">
         <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
@@ -354,6 +370,7 @@ function OrderDetailPage() {
   const status = o.status as string;
   const presentationKind = merchantOrderPresentationKind(o);
   const physicalFulfilment = presentationKind === "physical";
+  const productionRows = physicalFulfilment ? manufacturingExportRows(o.id, o.order_items ?? []) : [];
   const competitionReview = presentationKind === "competition" || presentationKind === "competition_mixed";
 
   return (
@@ -496,12 +513,18 @@ function OrderDetailPage() {
             <Printer className="h-3.5 w-3.5" />
             Packing slip
           </Link>
-          <button type="button"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-gold/40"
-            onClick={() => downloadManufacturingWorkbook(`order-${o.id.slice(0, 8)}-manufacturing.xlsx`,
-              manufacturingExportRows(o.id, o.order_items ?? []))}>
-            Manufacturing workbook
-          </button>
+          {productionRows.length > 1 && (
+            <div className="w-full space-y-1.5 rounded-xl border border-border p-3">
+              <button type="button"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:border-gold/40"
+                onClick={() => downloadManufacturingWorkbook(`order-${o.id.slice(0, 8)}-manufacturing.xlsx`, productionRows)}>
+                <Download className="h-4 w-4" aria-hidden="true" /> Production worksheet (.xlsx)
+              </button>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                For printing staff: tracked items, quantities, personalised names and numbers, printing and restock status. Use the packing slip for the parcel.
+              </p>
+            </div>
+          )}
           {(() => {
             const shipment = summariseShipment(o);
             if (!shipment.hasShipment) return null;
@@ -534,7 +557,7 @@ function OrderDetailPage() {
             <div className="mt-5 rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-sm">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-display text-[10px] uppercase tracking-widest text-muted-foreground">
-                  Order Stepper (FR-031)
+                  Fulfillment progress
                 </span>
                 {o.production_locked_at && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
@@ -609,7 +632,7 @@ function OrderDetailPage() {
                   ) : currentStepIdx === 0 ? (
                     status === "pending_review" ? "DuitNow receipt awaiting verification." : "Awaiting verified payment settlement."
                   ) : currentStepIdx === 1 ? (
-                    "Order is paid. Lock for manufacturing/printing or advance to packed."
+                    "Payment confirmed. Pack items only when they are ready for dispatch; use production lock if printing is required."
                   ) : currentStepIdx === 2 ? (
                     "Production is locked. Mark packed when physical items are ready."
                   ) : currentStepIdx === 3 ? (
@@ -651,7 +674,7 @@ function OrderDetailPage() {
                         }
                         className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
                       >
-                        Skip to Packed →
+                        Mark packed
                       </button>
                     </>
                   )}

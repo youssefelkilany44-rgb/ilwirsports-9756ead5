@@ -23,7 +23,7 @@ import {useCartCount} from "@/hooks/use-cart-count";
 function Badge(){return <output data-testid="bag-count">{useCartCount()}</output>;}
 const id="11111111-1111-4111-8111-111111111111";
 function bag(quantity:number){return {cartId:"44444444-4444-4444-8444-444444444444",items:quantity?[{id,quantity,variant_id:"22222222-2222-4222-8222-222222222222",product_variants:{id:"22222222-2222-4222-8222-222222222222",price_cents:3500,products:{title:"Jersey",currency:"MYR",product_kind:"physical",product_images:[]}}}]:[],subtotal:quantity*3500,total:quantity*3500,shipping:0};}
-function page(mode:"real"|"sandbox"="real",badge=false){const qc=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});render(<QueryClientProvider client={qc}><Cart source="live" mode={mode}/>{badge&&<Badge/>}</QueryClientProvider>);return qc;}
+function page(mode:"real"|"sandbox"="real",badge=false,embedded=false){const qc=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});render(<QueryClientProvider client={qc}><Cart source="live" mode={mode} embedded={embedded}/>{badge&&<Badge/>}</QueryClientProvider>);return qc;}
 const plus=()=>screen.getByRole("button",{name:"store.cart.increaseQuantity"});
 const minus=()=>screen.getByRole("button",{name:"store.cart.decreaseQuantity"});
 const pay=()=>screen.getByRole("button",{name:/cart.checkout/});
@@ -110,3 +110,13 @@ describe("R110 quiet cart pricing",()=>{
   expect(screen.queryByTestId("cart-provisional-subtotal")).toBeNull();
   expect(pay()).toBeDisabled();
  });
+
+describe("R119 non-overlapping cart summary",()=>{
+ it.each([true,false])("keeps the summary in normal flow (embedded=%s)",async(embedded)=>{
+  page("real",false,embedded);await screen.findByText("Jersey");
+  const summary=screen.getByRole("region",{name:"Order summary"});
+  expect(summary.classList.contains("sticky")).toBe(false);
+  expect(summary.classList.contains("fixed")).toBe(false);
+  expect(plus()).toBeEnabled();expect(pay()).toBeEnabled();
+ });
+});

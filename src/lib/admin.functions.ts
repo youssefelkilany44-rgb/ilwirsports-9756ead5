@@ -2764,6 +2764,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       // Unknown kind falls back to physical: shipping something that did not
       // need shipping is recoverable, silently not shipping a jersey is not.
       product_kind: kindByVariant.get(i?.variant_id) ?? "physical",
+      product_kind_verified: kindByVariant.has(i?.variant_id),
     }));
 
     return {
