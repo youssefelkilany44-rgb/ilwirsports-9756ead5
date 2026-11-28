@@ -1,3 +1,9 @@
+## 2026-11-29 MYT - R130 shipping authority
+
+- R129 public runtime verified exact digest 2a19866c073173e39e7b6941dda20fe3007204a878ff835b7fe6e2f0b38a8fb2, 2640 files.
+- R130 replaces unsafe shipping total/currency recomputation with an audited operational shipping assignment and original quote display. 34/34 focused tests, actual production rollback rehearsal passed, legacy write rejected; no persistent order changes. See specs/028-unified-commerce-sessions-release/evidence/r130-operational-shipping-20261129.md. Guard, merge, install and public verification required. Retain 25 annotations and 795 requirements.
+
+
 ## 2026-11-29 MYT - R129 public free-claim offer
 
 - R128 PR #251 merged 245a5a626; six migrations committed, 0 Sandbox leaks, role fences verified. Lovable Ready exact import; publish requested. Actual Chrome success-to-owned Library at 390px verified.

@@ -7,16 +7,9 @@ import { OrderFulfilmentRecovery } from "@/components/admin/payments/OrderFulfil
 import { LicenseCodeRecovery } from "@/components/admin/payments/LicenseCodeRecovery";
 import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
-function money(c: number, cur = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
-    (c ?? 0) / 100,
-  );
-}
-
 export function OrderActions({
   status,
   order,
-  rates,
   onAction,
   pending,
   canRefund,
@@ -39,7 +32,6 @@ export function OrderActions({
   const [showCancel, setShowCancel] = useState(false);
   const [showRefund, setShowRefund] = useState(false);
   const [refundReason, setRefundReason] = useState("");
-  const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
   const isAdmin = useIsAdmin() === true;
 
   const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
@@ -52,32 +44,6 @@ export function OrderActions({
       {isAdmin && isPaidFulfillmentStatus(status) && (
         <LicenseCodeRecovery orderId={order.id} />
       )}
-      {/* Shipping method */}
-      {(status === "paid" || status === "pending" || status === "packed") && (
-        <div className="flex items-center gap-2">
-          <Truck className="h-3.5 w-3.5 text-emerald-300" />
-          <select
-            value={shippingRate}
-            onChange={(e) => {
-              setShippingRate(e.target.value);
-              onAction("ship", {
-                order_id: order.id,
-                shipping_rate_id: e.target.value || null,
-              });
-            }}
-            disabled={pending}
-            className="flex-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground"
-          >
-            <option value="">— no shipping method —</option>
-            {rates.map((r: any) => (
-              <option key={r.id} value={r.id}>
-                {r.label ?? r.region} — {money(r.rate_cents, r.currency)}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       {/* Fulfilment: courier, tracking number and the link the customer opens. */}
       {(status === "packed" || status === "paid" || status === "shipped") && (
         <div id="order-fulfilment-card" className="space-y-2 rounded-xl border border-border bg-card p-3">

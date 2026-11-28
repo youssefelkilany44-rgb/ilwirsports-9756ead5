@@ -54,6 +54,8 @@ import {
 import { setOrderProductionLock, transitionOrder } from "@/lib/store-admin.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
+import { OrderShippingAssignment } from "@/components/admin/OrderShippingAssignment";
+import type { ShippingAssignmentInput } from "@/lib/store/order-operational-shipping";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
 import { OrderEmailStatus } from "@/components/admin/OrderEmailStatus";
 import { useHasAnyStaffRole } from "@/lib/use-is-admin";
@@ -237,11 +239,10 @@ function OrderDetailPage() {
   });
 
   const shipMut = useMutation({
-    mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
-      assignShip({ data: v }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
-      toast.success("Shipping method updated");
+    mutationFn: (v: ShippingAssignmentInput) => assignShip({ data: v }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      toast.success("Operational shipping choice recorded. Checkout amounts unchanged.");
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update shipping"),
   });
@@ -819,13 +820,14 @@ function OrderDetailPage() {
               </div>
             </div>
           ) : (
+          <>
+          <OrderShippingAssignment key={id+":"+actor+":"+actorRevision} order={o} rates={rates??[]} pending={shipMut.isPending||statusMut.isPending||cancelMutation.isPending||refundMut.isPending} onSave={v=>shipMut.mutateAsync(v)}/>
           <OrderActions
             status={status}
             order={o}
             rates={rates ?? []}
             onAction={(action, payload) => {
               if (action === "status") statusMut.mutate(payload as any);
-              else if (action === "ship") shipMut.mutate(payload as any);
               else if (action === "cancel")
                 cancelMutation.mutate({ ...(payload as any), restock: restockOnReverse });
               else if (action === "refund")
@@ -834,6 +836,7 @@ function OrderDetailPage() {
             pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
             canRefund={canRefund}
           />
+          </>
           )}
         </Section>
 
