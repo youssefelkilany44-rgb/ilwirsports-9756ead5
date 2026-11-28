@@ -65,7 +65,7 @@ export async function readPaymentConfiguration(actorId:string){
  const expected=brandedUrl(HITPAY_WEBHOOK_PATH);
  const accepting=runtime.acceptingNewPayments===true;
  return paymentConfigView.parse({control_plane_version:"vault-control-v1",accepting_new_payments:accepting,revision:rev,mode:authority.mode,mode_source:"settings",sandbox,live,
-  enabled:authority.enabled,domain_rules:authority.domainRules,ready:accepting?runtime.ready:{hitpay:false,whatsapp:false,duitnow:false},
+  enabled:authority.enabled,configured:authority.configured,accepting_domains:runtime.acceptingDomains,domain_rules:authority.domainRules,ready:accepting?runtime.ready:{hitpay:false,whatsapp:false,duitnow:false},
   effective_domain_rails:Object.fromEntries(PAYMENT_DOMAINS.map(domain=>[domain,Object.fromEntries(PAYMENT_RAILS.map(rail=>[rail,accepting&&authorityAllows(runtime,domain,rail)]))])),
   webhook:{diagnostics_available:diagnosticsAvailable,configured_url_matches:row.live_webhook_url===expected,recent_valid:valid.length,
    recent_invalid:webhookRows.filter(r=>r.signature_valid===false).length,live_order_deliveries:liveCount,

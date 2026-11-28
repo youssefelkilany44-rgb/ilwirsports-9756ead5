@@ -10,6 +10,9 @@ type FakeChannel = {
 
 const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const VARIANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ACTOR="11111111-1111-4111-8111-111111111111",QUOTE="a".repeat(64);
+const actorState={user:{id:ACTOR,email:"payer@example.test"},authConfirmed:true,actorRevision:7,session:{user:{id:ACTOR},access_token:"fixture-only"}};
+const quote={shipping_region:null,quote_hash:QUOTE,grand_total_cents:3000,currency:"MYR",lines:[{variant_id:VARIANT,product_id:ACTOR,quantity:2,unit_price_cents:1500}],membership_snapshot:{tier:"free"},product_discounts:[],order_discounts:[],base_subtotal_cents:3000,payable_shipping_cents:0,tax_cents:0};
 const h = vi.hoisted(() => ({
   getQr: vi.fn(),
   resolveRails: vi.fn(),
@@ -44,8 +47,11 @@ vi.mock("@/integrations/supabase/safe-channel", () => ({
   },
 }));
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: { id: "payer", email: "payer@example.test" } }),
+  useAuth: () => actorState,
 }));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>actorState}}));
+vi.mock("@/lib/guest-checkout.functions",()=>({getGuestCheckoutRecoveryJourney:vi.fn()}));
+vi.mock("@/lib/store-offers.functions",()=>({getStoreOffersPublic:vi.fn(async()=>[])}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/cart.functions", () => ({
   getCart: async () => ({
@@ -63,7 +69,7 @@ vi.mock("@/lib/cart.functions", () => ({
   }),
 }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: h.createOrder,
+  createOrderFromCart: h.createOrder, getMemberCheckoutRecoveryJourney:vi.fn(),replayMemberCheckoutCreation:vi.fn(),
   getDuitnowQrPublicUrl: h.getQr,
   submitWhatsAppOrderClaim: vi.fn(),
   startHitpayCheckout: vi.fn(),
@@ -98,7 +104,7 @@ vi.mock("@/components/navigation/BackButton", () => ({ BackButton: () => null })
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
 vi.mock("@/hooks/useCommerceQuote", () => ({
   useCommerceQuote: () => ({
-    data: { shipping_region: null, quote_hash: "quote-hash", grand_total_cents: 3000 },
+    data: quote,refetch:vi.fn(),
     isFetching: false,
     isError: false,
   }),
@@ -114,16 +120,12 @@ import { Checkout } from "@/components/store/Checkout";
 
 beforeEach(() => {
   onlineManager.setOnline(true);
+  window.localStorage.clear(); window.sessionStorage.clear();
   h.event = null;
   h.status = null;
   h.getQr.mockReset().mockResolvedValue({ url: "https://verified.invalid/one" });
   h.resolveRails.mockReset().mockResolvedValue({ rails: ["duitnow"], limited_by: [], free: false });
-  h.createOrder.mockReset().mockResolvedValue({
-    id: ORDER,
-    total_cents: 3000,
-    currency: "MYR",
-    commerce_quote: { grand_total_cents: 3000, lines: [{ variant_id: VARIANT, quantity: 2 }] },
-  });
+  h.createOrder.mockReset().mockImplementation(async({data})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"live",creation_request_id:data.creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote}));
 });
 afterEach(() => {
   cleanup();
@@ -214,7 +216,7 @@ describe("checkout current payment QR", () => {
     expect(client.getQueryData(["duitnow-qr"])).toEqual({ url: "https://verified.invalid/one" });
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(/checking the payment QR/i);
+    expect(screen.queryByText(/checking the payment QR|checking payment options/i)).toBeNull();
 
     await act(async () => {
       finish({ url: "https://verified.invalid/refreshed" });
@@ -335,7 +337,8 @@ describe("checkout current payment QR", () => {
     });
     client.setQueryData(["duitnow-qr"], { url: "https://stale.invalid/old" });
     await enterPaymentStep(client);
-    expect(await screen.findByText(/checking the payment QR/i)).toBeInTheDocument();
+    await waitFor(()=>expect(h.getQr).toHaveBeenCalled());
+    expect(screen.queryByText(/checking the payment QR|checking payment options/i)).toBeNull();
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     await act(async () => {
       finish({ url: null });

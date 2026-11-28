@@ -23344,6 +23344,22 @@
                   ],
                   "additionalProperties": false
                 },
+                "configured": {
+                  "$ref": "#/properties/result/properties/enabled"
+                },
+                "accepting_domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "store",
+                      "memberships",
+                      "boosts",
+                      "flex_league",
+                      "team_league"
+                    ]
+                  }
+                },
                 "ready": {
                   "$ref": "#/properties/result/properties/enabled"
                 },
@@ -23926,6 +23942,22 @@
                             "duitnow"
                           ],
                           "additionalProperties": false
+                        },
+                        "configured": {
+                          "$ref": "#/properties/result/anyOf/0/properties/checks/properties/enabled"
+                        },
+                        "accepting_domains": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "store",
+                              "memberships",
+                              "boosts",
+                              "flex_league",
+                              "team_league"
+                            ]
+                          }
                         },
                         "ready": {
                           "$ref": "#/properties/result/anyOf/0/properties/checks/properties/enabled"

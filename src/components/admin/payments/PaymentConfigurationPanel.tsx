@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { authBoot } from "@/lib/auth-boot";
 import { PAYMENT_SETTINGS_INCIDENT_FREEZE } from "@/lib/store/payment-configuration";
 import { HITPAY_GO_LIVE_PHRASE } from "@/lib/hitpay-settings.types";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   getPaymentConfigurationHistory,
   confirmPaymentConfiguration,
@@ -43,6 +44,8 @@ export function PaymentConfigurationPanel({
   });
   const [preview, setPreview] = useState<Preview | null>(null),
     [message, setMessage] = useState("");
+  const [confirmPhrase,setConfirmPhrase]=useState("");
+  useEffect(()=>{setPreview(null);setConfirmPhrase("");},[scope,view.data?.revision]);
   const actorIsCurrent = () => {
     const a = authBoot.getState();
     return (
@@ -64,12 +67,11 @@ export function PaymentConfigurationPanel({
     mutationFn: async (data: PaymentConfigCommand) => {
       if (!canWrite || !actorIsCurrent()) throw Error("Payment configuration is unverified");
       const response=await command({ data });
-      // One mode selector, with the revision and actor bound confirmation still
-      // performed on the server. The Live button is an explicit real-mode choice.
-      if(data.change.kind==="mode" && !data.confirm_token && response.state==="preview" && response.blockers.length===0){
+      // Returning to test mode may be immediate. Real money always requires
+      // a separate, deliberate owner-entered phrase on this exact preview.
+      if(data.change.kind==="mode" && data.change.target==="sandbox" && !data.confirm_token && response.state==="preview" && response.blockers.length===0){
         if(!actorIsCurrent()||response.revision!==view.data?.revision)throw Error("Payment configuration changed");
-        return command({data:{change:data.change,revision:response.revision,confirm_token:response.confirm_token,
-          ...(data.change.target==="live"?{confirm_phrase:HITPAY_GO_LIVE_PHRASE}:{})}});
+        return command({data:{change:data.change,revision:response.revision,confirm_token:response.confirm_token}});
       }
       return response;
     },
@@ -79,12 +81,19 @@ export function PaymentConfigurationPanel({
       if (!actorIsCurrent()) return;
       if (r.state === "preview") {
         setPreview(r);
+        setConfirmPhrase("");
         setMessage("");
       } else {
         setPreview(null);
+        setConfirmPhrase("");
         setMessage("Audit receipt " + r.receipt_id + "; read-back " + r.read_back + ".");
         void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
         void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
+        void qc.invalidateQueries({queryKey:["payment-methods"]});
+        void qc.invalidateQueries({queryKey:["payment-methods-public"]});
+        void qc.invalidateQueries({queryKey:["checkout-rails"]});
+        void qc.invalidateQueries({queryKey:["product-checkout-rails"]});
+        void qc.resetQueries({queryKey:["duitnow-qr"]});
         void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
       }
     },
@@ -98,6 +107,7 @@ export function PaymentConfigurationPanel({
   function start(change: PaymentChange) {
     if (!canWrite || mutate.isPending || !actorIsCurrent()) return;
     setPreview(null);
+    setConfirmPhrase("");
     setMessage("");
     mutate.mutate({ change });
   }
@@ -108,7 +118,7 @@ export function PaymentConfigurationPanel({
     <section className="rounded-xl border border-border bg-card p-4 space-y-4">
       <h3 className="font-semibold">Verified payment configuration</h3>
       <p className="text-xs text-muted-foreground">
-        Choose the gateway environment. Existing orders retain their recorded payment environment.
+        One platform-wide payment environment for new orders. Existing orders keep their recorded environment.
       </p>
       {readOnly ? (
         <p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">
@@ -129,7 +139,7 @@ export function PaymentConfigurationPanel({
         <>
           <p>
             Effective mode: <strong>{current!.mode.toUpperCase()}</strong> ({current!.mode_source})
-            {view.isFetching && <span role="status" className="ml-2 text-xs text-muted-foreground">Refreshing in background…</span>}
+
           </p>
           <p className="text-sm">
             Credential availability: Sandbox {current!.sandbox.configured ? "stored" : "not stored"}; Live{" "}
@@ -146,9 +156,9 @@ export function PaymentConfigurationPanel({
           </p>
           <section
             aria-label="Sandbox and Live environment"
-            className="rounded-2xl border border-border/80 bg-card p-4 space-y-3"
+            className={`rounded-2xl border p-4 space-y-3 ${current.mode==="live"?"border-red-500/60 bg-red-950/30":"border-border/80 bg-card"}`}
           >
-            <h4 className="font-display font-bold">HitPay Gateway Mode</h4>
+            <h4 className="font-display font-bold">Global payment environment</h4>
             <div className="grid grid-cols-2 gap-3">
               <Button
                 variant={current.mode === "sandbox" ? "default" : "outline"}
@@ -159,7 +169,7 @@ export function PaymentConfigurationPanel({
                 Sandbox
               </Button>
               <Button
-                variant={current.mode === "live" ? "default" : "outline"}
+                variant="destructive"
                 aria-pressed={current.mode === "live"}
                 disabled={!canWrite || mutate.isPending || current.mode === "live"}
                 onClick={() => start({ kind: "mode", target: "live" })}
@@ -169,7 +179,7 @@ export function PaymentConfigurationPanel({
               </Button>
             </div>
             <p id="payment-mode-description" className="text-xs text-muted-foreground">
-              Sandbox uses test payments. Live selects the real-payment environment and checks the saved Live credentials before switching.
+              Sandbox is for test transactions. Live selects the real-payment environment for new orders across the platform. Live requires an explicit confirmation and a credential check. Payment methods remain subject to server release, domain and product rules.
             </p>
           </section>
           <GlobalRailMasterSwitches
@@ -181,7 +191,7 @@ export function PaymentConfigurationPanel({
         </>
       )}
       {canWrite && preview && (
-        <div className="rounded-lg border border-border p-3 space-y-2">
+        <div role={live?"region":undefined} aria-label={live?"Live real-money confirmation":undefined} className={`rounded-lg border p-3 space-y-2 ${live?"border-red-500/50 bg-red-950/20":"border-border"}`}>
           <p className="font-medium">
             Confirm{" "}
             {preview.change.kind === "mode"
@@ -207,6 +217,11 @@ export function PaymentConfigurationPanel({
               Configuration changed. Select the switch again to preview its current revision.
             </p>
           )}
+          {live && <div className="space-y-2">
+            <p className="text-sm text-red-200">Real-money mode affects all new payment journeys. Type <strong>{HITPAY_GO_LIVE_PHRASE}</strong> exactly to confirm. A provider credential check is not proof that all customer payment paths are released.</p>
+            <label htmlFor="payment-live-confirmation" className="block text-sm">Confirmation phrase</label>
+            <Input id="payment-live-confirmation" value={confirmPhrase} onChange={e=>setConfirmPhrase(e.target.value)} autoComplete="off" spellCheck={false} className="min-h-11 font-mono" />
+          </div>}
           <div className="flex flex-wrap gap-2">
             <Button
               variant={live ? "destructive" : "default"}
@@ -214,20 +229,22 @@ export function PaymentConfigurationPanel({
                 !canWrite ||
                 !previewMatchesCurrent ||
                 mutate.isPending ||
-                preview.blockers.length > 0
+                preview.blockers.length > 0 ||
+                (live && confirmPhrase !== HITPAY_GO_LIVE_PHRASE)
               }
-              onClick={() =>
+              onClick={() => {
+                if(live && confirmPhrase!==HITPAY_GO_LIVE_PHRASE)return;
                 mutate.mutate({
                   change: preview.change,
                   revision: preview.revision,
                   confirm_token: preview.confirm_token,
-                  ...(live ? {confirm_phrase:HITPAY_GO_LIVE_PHRASE} : {}),
-                })
-              }
+                  ...(live ? {confirm_phrase:confirmPhrase} : {}),
+                });
+              }}
             >
               Confirm exact change
             </Button>
-            <Button variant="outline" onClick={() => setPreview(null)}>
+            <Button variant="outline" onClick={() => {setPreview(null);setConfirmPhrase("");}}>
               Cancel
             </Button>
           </div>
