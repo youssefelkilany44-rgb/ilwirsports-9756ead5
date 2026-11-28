@@ -72,8 +72,8 @@ export async function updatePaymentStatusCore(
         try{
           const {recordStoreEvent}=await import("@/lib/store-events.server");
           await recordStoreEvent({event:"payment_success",order_id:priorPayment.order_id,user_id:priorPayment.user_id??null,amount_cents:priorPayment.amount_cents??null,currency:priorPayment.currency??null,mode:"live",event_id:priorPayment.order_id});
-        }catch{/* committed approval remains authoritative */}
-        try{await notifyCustomerBestEffort(supabaseAdmin as any,{userId:priorPayment.user_id??null,type:"payment_update",title:"Payment succeeded",body:"Your payment was marked as succeeded.",link:"/orders",logTag:"storeManualApproval"});}catch{/* best effort */}
+        }catch{console.warn("Store manual approval committed; analytics event unavailable.");}
+        try{await notifyCustomerBestEffort(supabaseAdmin as any,{userId:priorPayment.user_id??null,type:"payment_update",title:"Payment succeeded",body:"Your payment was marked as succeeded.",link:"/orders",logTag:"storeManualApproval"});}catch{console.warn("Store manual approval committed; customer notification unavailable.");}
       }
       return {ok:true};
     }
