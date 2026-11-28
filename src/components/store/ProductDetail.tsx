@@ -59,6 +59,7 @@ import { productSelectionAttention } from "@/lib/store-pdp-selection";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { BuyTrustStrip } from "./BuyTrustStrip";
+import { PublicFreeRewardOffer } from "./PublicFreeRewardOffer";
 import { TrustRow } from "./TrustRow";
 import { PillarGuaranteeCard } from "./PillarGuaranteeCard";
 
@@ -2019,6 +2020,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   </div>
                 </div>
               )}
+              {source==="live"&&mode==="real"&&isFreeLine&&isPurchasable&&priceReady&&!membershipRequired&&<PublicFreeRewardOffer key={product.id} productId={product.id} signedIn={authConfirmed&&!!user?.id}/>}
               <BuyTrustStrip kind={kind} />
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
