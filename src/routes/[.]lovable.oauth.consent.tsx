@@ -2,23 +2,24 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
-import { followOAuthRedirect } from "@/lib/oauth-consent-redirect";
+import { classifyOAuthCallback, followOAuthRedirect } from "@/lib/oauth-consent-redirect";
 
 type AuthOAuthNamespace = {
   getAuthorizationDetails: (id: string) => Promise<{
     data: {
-      client?: { name?: string; client_name?: string; redirect_uris?: string[] } | null;
+      authorization_id?: string;
+      client?: { id?: string; name?: string; client_name?: string; redirect_uris?: string[] } | null;
       redirect_url?: string;
       redirect_to?: string;
-      scopes?: string[];
+      scope?: string;
     } | null;
     error: { message: string } | null;
   }>;
-  approveAuthorization: (id: string) => Promise<{
+  approveAuthorization: (id: string, options: { skipBrowserRedirect: boolean }) => Promise<{
     data: { redirect_url?: string; redirect_to?: string } | null;
     error: { message: string } | null;
   }>;
-  denyAuthorization: (id: string) => Promise<{
+  denyAuthorization: (id: string, options: { skipBrowserRedirect: boolean }) => Promise<{
     data: { redirect_url?: string; redirect_to?: string } | null;
     error: { message: string } | null;
   }>;
@@ -45,20 +46,24 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
       throw redirect({ to: "/login", search: { redirect: next } });
     }
   },
-  loader: async ({ location }) => {
-    const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? "";
+  loaderDeps: ({ search }) => ({ authorizationId: search.authorization_id }),
+  loader: async ({ deps: { authorizationId } }) => {
     if (!authorizationId) return { __missing: "Missing authorization_id" as const };
     const { data, error } = await oauthNs().getAuthorizationDetails(authorizationId);
     if (error) throw new Error(error.message);
     const immediate = data?.redirect_url ?? data?.redirect_to;
-    if (immediate && !data?.client) {
+    if (immediate && !data?.authorization_id) {
       // Already consented: return to the MCP client. Its callback may use a custom
       // scheme (workbuddy-ai://…), which TanStack's redirect() blocks, so the browser
       // follows it directly (see src/lib/oauth-consent-redirect.ts).
-      if (!followOAuthRedirect(immediate)) {
+      const outcome = classifyOAuthCallback(immediate);
+      if (outcome === "invalid" || !followOAuthRedirect(immediate)) {
         throw new Error("This app sent an invalid return address. Please start the connection again.");
       }
-      return { ...data, redirecting: true as const };
+      return { ...data, redirecting: outcome };
+    }
+    if (!data?.client?.id || data.authorization_id !== authorizationId) {
+      throw new Error("This connection request is no longer valid. Open a new connection request from the app.");
     }
     return data;
   },
@@ -85,7 +90,7 @@ function Consent() {
   const { authorization_id } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [returning, setReturning] = useState(false);
+  const [returning, setReturning] = useState<"approved" | "denied" | null>(null);
 
   if (details && "__missing" in details) {
     return <ConsentFailure message={details.__missing ?? "Missing authorization_id"} />;
@@ -96,44 +101,39 @@ function Consent() {
   async function decide(approve: boolean) {
     setBusy(true);
     setError(null);
-    const ns = oauthNs();
-    const { data, error } = approve
-      ? await ns.approveAuthorization(authorization_id)
-      : await ns.denyAuthorization(authorization_id);
-    if (error) {
+    try {
+      const ns = oauthNs();
+      const { data, error } = approve
+        ? await ns.approveAuthorization(authorization_id, { skipBrowserRedirect: true })
+        : await ns.denyAuthorization(authorization_id, { skipBrowserRedirect: true });
+      if (error) throw new Error("The authorization server could not complete this request.");
+      const target = data?.redirect_url ?? data?.redirect_to;
+      const outcome = classifyOAuthCallback(target);
+      if (outcome === "invalid" || !followOAuthRedirect(target)) {
+        throw new Error("The authorization server returned an invalid callback.");
+      }
+      setReturning(outcome);
+    } catch {
       setBusy(false);
-      setError(error.message);
-      return;
+      setError("The connection request could not be completed. Return to the requesting app and check its connection status before retrying.");
     }
-    const target = data?.redirect_url ?? data?.redirect_to;
-    if (!target) {
-      setBusy(false);
-      setError("No redirect returned by the authorization server.");
-      return;
-    }
-    if (!followOAuthRedirect(target)) {
-      setBusy(false);
-      setError("This app sent an invalid return address. Please start the connection again.");
-      return;
-    }
-    setReturning(true);
   }
 
   if (details && "redirecting" in details && details.redirecting) {
-    return <ReturningToApp clientName={clientName} />;
+    return <ReturningToApp clientName={clientName} outcome={details.redirecting} />;
   }
-  if (returning) return <ReturningToApp clientName={clientName} />;
+  if (returning) return <ReturningToApp clientName={clientName} outcome={returning} />;
 
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
       <div className="max-w-md w-full rounded-2xl border border-border bg-card p-6 shadow-lg">
         <h1 className="text-xl font-semibold mb-1">Connect {clientName} to ILWIR</h1>
         <p className="text-sm text-muted-foreground mb-4">
-          {clientName} will be able to call ILWIR&apos;s enabled tools while you are signed in. This
+          {clientName} will be able to call ILWIR&apos;s enabled tools under this authorization until access is revoked or otherwise expires. This
           does not bypass ILWIR&apos;s permissions or backend policies.
         </p>
         <ul className="text-sm text-muted-foreground space-y-1 mb-6 list-disc list-inside">
-          <li>Share your basic profile</li>
+          <li>Requested scopes: {details?.scope || "Not specified by the authorization server"}</li>
           <li>Access ILWIR tools as your signed-in account</li>
         </ul>
         {error && (
@@ -163,7 +163,7 @@ function Consent() {
 }
 
 /** Shown while the browser hands the authorization back to the MCP client. */
-function ReturningToApp({ clientName }: { clientName: string }) {
+function ReturningToApp({ clientName, outcome }: { clientName: string; outcome: "approved" | "denied" }) {
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
       <div
@@ -173,8 +173,9 @@ function ReturningToApp({ clientName }: { clientName: string }) {
       >
         <h1 className="text-xl font-semibold mb-1">Returning to {clientName}…</h1>
         <p className="text-sm text-muted-foreground">
-          ILWIR is connected. If {clientName} does not open, switch back to it — the connection is
-          already approved. You can close this tab.
+          {outcome === "denied"
+            ? "Authorization was not granted. Return to the requesting app."
+            : "Consent has been granted. Return to the requesting app to finish authorization and verify the connection."}
         </p>
       </div>
     </main>

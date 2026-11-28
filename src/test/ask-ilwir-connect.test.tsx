@@ -89,7 +89,7 @@ describe("/ask-ilwir/connect — connection status UI", () => {
       activeClients: [{ client_id: "c1", granted_at: null }],
     });
     render(<ConnectPage />);
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Authorized")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /disconnect/i })).toBeInTheDocument();
   });
 });
@@ -139,7 +139,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
     expect(err).toHaveTextContent(/consent revocation error/i);
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
     // Still shows Connected since server state didn't change.
-    expect(screen.getByText("Connected")).toBeInTheDocument();
+    expect(screen.getByText("Authorized")).toBeInTheDocument();
 
     // Retry succeeds → error clears + UI flips.
     disconnectMock.mockResolvedValueOnce({ revoked: 1 });
@@ -205,7 +205,7 @@ describe("/ask-ilwir/connect — approval callback", () => {
       );
     });
     await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Authorized")).toBeInTheDocument());
   });
 
   it("ignores ilwir:mcp:approved from a cross-origin sender", async () => {

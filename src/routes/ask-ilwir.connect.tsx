@@ -232,7 +232,7 @@ export function ConnectPage() {
   async function handleDisconnect(opts: { retry?: boolean } = {}) {
     if (
       !opts.retry &&
-      !confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime.")
+      !confirm("Revoke all OAuth authorizations for your ILWIR account (including ChatGPT, Claude and other assistants)? You can authorize them again anytime.")
     )
       return;
     setDisconnecting(true);
@@ -315,7 +315,7 @@ export function ConnectPage() {
                     : authed === false
                       ? "Sign in to check status"
                       : connected
-                        ? "Connected"
+                        ? "Authorized"
                         : "Not connected"}
                 </div>
                 <div className="text-xs text-emerald-100/60">
