@@ -2697,7 +2697,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     if (oErr) throw new Error(oErr.message);
     if (!order) throw new Error("Order not found");
 
-    const [paymentsRes, notesRes, timelineRes, deliveryRes] = await Promise.all([
+    const [paymentsRes, notesRes, timelineRes, deliveryRes, operationalShipping] = await Promise.all([
       supabaseAdmin
         .from("payments")
         .select("*")
@@ -2720,6 +2720,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .select("id,kind,status,attempts,next_attempt_at,last_error,created_at")
         .eq("order_id", data.order_id)
         .order("created_at", { ascending: true }),
+      import("@/lib/store/order-operational-shipping.server").then(m=>m.readOperationalShipping(data.order_id)),
     ]);
 
     // DuitNow manual payments store the receipt in the private `manual-payments`
@@ -2771,6 +2772,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       order: {
         ...(order as any),
         order_items: itemsWithKind,
+        operational_shipping: operationalShipping,
         ...classifyOrderBusinessDomain({
           order_items: itemsWithKind,
           order_entitlements: (order as any).order_entitlements,
@@ -3527,60 +3529,11 @@ export const deleteShippingRate = createServerFn({ method: "POST" })
 
 export const assignOrderShipping = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string; shipping_rate_id: string | null }) =>
-    z
-      .object({
-        order_id: z.string().uuid(),
-        shipping_rate_id: z.string().uuid().nullable(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
-
-    const { data: order, error: oErr } = await supabaseAdmin
-      .from("orders")
-      .select("id, subtotal_cents, currency")
-      .eq("id", data.order_id)
-      .maybeSingle();
-    if (oErr) throw new Error(oErr.message);
-    if (!order) throw new Error("Order not found");
-
-    let shipping_cents = 0;
-    let currency = order.currency ?? "MYR";
-
-    if (data.shipping_rate_id) {
-      const { data: rate, error: rErr } = await supabaseAdmin
-        .from("shipping_rates")
-        .select("id, rate_cents, free_above_cents, currency")
-        .eq("id", data.shipping_rate_id)
-        .maybeSingle();
-      if (rErr) throw new Error(rErr.message);
-      if (!rate) throw new Error("Shipping rate not found");
-      currency = rate.currency ?? currency;
-      if (rate.free_above_cents != null && (order.subtotal_cents ?? 0) >= rate.free_above_cents) {
-        shipping_cents = 0;
-      } else {
-        shipping_cents = rate.rate_cents ?? 0;
-      }
-    }
-
-    const total_cents = (order.subtotal_cents ?? 0) + shipping_cents;
-    const { data: updated, error: uErr } = await supabaseAdmin
-      .from("orders")
-      .update({
-        shipping_rate_id: data.shipping_rate_id,
-        shipping_cents,
-        currency,
-        total_cents,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", data.order_id)
-      .select("*")
-      .single();
-    if (uErr) throw new Error(uErr.message);
-    return updated;
+  .inputValidator((d: {order_id:string;shipping_rate_id:string|null;expected_id:string|null;operation_id:string}) =>
+    z.object({order_id:z.string().uuid(),shipping_rate_id:z.string().uuid().nullable(),expected_id:z.string().uuid().nullable(),operation_id:z.string().uuid()}).strict().parse(d))
+  .handler(async ({data,context})=>{
+    await assertStaff(context.supabase,context.userId,["admin","store_manager"]);
+    return (await import("@/lib/store/order-operational-shipping.server")).writeOperationalShipping(context.userId,data);
   });
 
 // ============ PAYMENT STATUS ============
