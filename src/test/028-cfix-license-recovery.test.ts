@@ -103,7 +103,7 @@ vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
   },
 }));
 
-import { retryLicenseCodeFulfilmentForAdmin } from "@/lib/license-code-recovery.server";
+import { retryLicenseCodeFulfilmentForAdmin,readLicenseRecoverySummary } from "@/lib/license-code-recovery.server";
 
 function resetFixture() {
   h.order = { id: ORDER, status: "paid" };
@@ -131,6 +131,12 @@ function resetFixture() {
 beforeEach(resetFixture);
 
 describe("R028-33 targeted license allocation recovery", () => {
+  it("projects awaiting codes without issuing tokens, writing audit or allocating codes",async()=>{
+    expect(await readLicenseRecoverySummary(ORDER)).toMatchObject({eligible:true,waiting_count:1});
+    h.entitlements=[];
+    expect(await readLicenseRecoverySummary(ORDER)).toMatchObject({eligible:false,waiting_count:0});
+    expect(h.issued).toHaveLength(0);expect(h.redeemed).toHaveLength(0);expect(h.auditRows).toHaveLength(0);expect(h.rpcCalls).toHaveLength(0);
+  });
   it.each(["paid", "packed", "shipped", "delivered"])(
     "previews only one %s order and issues an actor- and target-bound confirmation",
     async (status) => {

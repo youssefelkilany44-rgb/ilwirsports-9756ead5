@@ -2,10 +2,6 @@ import React, { useState } from "react";
 import { Truck } from "lucide-react";
 import { toast } from "sonner";
 import { CARRIERS } from "@/lib/shipping-carriers";
-import { useIsAdmin } from "@/lib/use-is-admin";
-import { OrderFulfilmentRecovery } from "@/components/admin/payments/OrderFulfilmentRecovery";
-import { LicenseCodeRecovery } from "@/components/admin/payments/LicenseCodeRecovery";
-import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
 export function OrderActions({
   status,
@@ -32,18 +28,11 @@ export function OrderActions({
   const [showCancel, setShowCancel] = useState(false);
   const [showRefund, setShowRefund] = useState(false);
   const [refundReason, setRefundReason] = useState("");
-  const isAdmin = useIsAdmin() === true;
 
   const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
 
   return (
     <div className="space-y-3">
-      {isAdmin && status === "paid" && (
-        <OrderFulfilmentRecovery orderId={order.id} />
-      )}
-      {isAdmin && isPaidFulfillmentStatus(status) && (
-        <LicenseCodeRecovery orderId={order.id} />
-      )}
       {/* Fulfilment: courier, tracking number and the link the customer opens. */}
       {(status === "packed" || status === "paid" || status === "shipped") && (
         <div id="order-fulfilment-card" className="space-y-2 rounded-xl border border-border bg-card p-3">
@@ -278,7 +267,7 @@ export function ActionBtn({
     <button
       onClick={onClick}
       disabled={disabled || pending}
-      className={`rounded-lg px-3 py-1.5 text-[10px] uppercase tracking-widest ring-1 disabled:opacity-40 ${colors[color] ?? colors.green}`}
+      className={`min-h-11 rounded-lg px-3 py-2 text-xs font-semibold ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 disabled:opacity-40 ${colors[color] ?? colors.green}`}
     >
       {children}
     </button>

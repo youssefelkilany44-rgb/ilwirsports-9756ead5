@@ -47,6 +47,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/order-paid-fulfilment.server", () => ({ fulfilOrderCompetitionEntitlement: db.fulfil }));
 import { retryOrderCompetitionFulfilment } from "@/lib/payments-flow.functions";
+import { readCompetitionRecoverySummary } from "@/lib/order-recovery.server";
 
 const invoke = async (data: Record<string, unknown>, userId = ADMIN) =>
   (retryOrderCompetitionFulfilment as any)({ data, context: { userId } });
@@ -67,6 +68,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("public admin recovery server function", () => {
+  it("shares exact read-only eligibility, with no token redemption or fulfilment", async()=>{
+    expect(await readCompetitionRecoverySummary(ORDER)).toMatchObject({eligible:true,binding_kind:"tournament_entry"});
+    db.rows.tournament_registrations.status="confirmed"; db.rows.order_entitlements.state="fulfilled";
+    expect(await readCompetitionRecoverySummary(ORDER)).toMatchObject({eligible:false,reason:"Competition entry is already fulfilled."});
+    db.rows.tournament_registrations.status="pending_payment";
+    expect(await readCompetitionRecoverySummary(ORDER)).toMatchObject({eligible:true});
+    expect(db.used.size).toBe(0); expect(db.fulfil).not.toHaveBeenCalled();
+  });
   it("offers an eligible preview, confirms once, and refuses replay", async () => {
     const preview = await invoke(input);
     expect(preview).toMatchObject({ phase: "preview", order_id: ORDER, summary: { eligible: true, status: "paid", binding_kind: "tournament_entry" } });

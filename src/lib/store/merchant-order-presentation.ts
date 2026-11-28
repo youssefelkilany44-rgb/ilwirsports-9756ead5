@@ -16,9 +16,28 @@ export type MerchantOrderPresentation =
 
 export interface MerchantOrderPresentationInput {
   business_domain?: string | null;
-  order_items?: { product_kind?: string | null; variant_id?: string | null }[] | null;
+  order_items?: { product_kind?: string | null; product_kind_verified?: boolean; variant_id?: string | null }[] | null;
   commerce_quote?: unknown;
   order_entitlements?: { kind?: string | null; state?: string | null }[] | null;
+}
+
+const validKinds = new Set(["physical", "digital_download", "power_up", "external_link"]);
+/** A persisted quote is the historical source. Conflicting or missing
+ * identity cannot certify a parcel. No live catalog fallback for a broken quote. */
+export function resolveMerchantOrderLineKind(item:NonNullable<MerchantOrderPresentationInput["order_items"]>[number], quote:unknown):string|null {
+  if (item.product_kind_verified === false) return null;
+  const catalogKind = typeof item.product_kind === "string" && validKinds.has(item.product_kind)
+    ? item.product_kind : null;
+  if (quote == null) return catalogKind;
+  if (!quote || typeof quote !== "object" || !item.variant_id) return null;
+  const lines = (quote as {lines?:unknown}).lines;
+  if (!Array.isArray(lines)) return null;
+  const matches = lines.filter(line => line && typeof line === "object" && line.variant_id === item.variant_id);
+  if (!matches.length) return null;
+  const kind = matches[0]?.product_kind;
+  if (typeof kind !== "string" || !validKinds.has(kind) || matches.some(line=>line.product_kind!==kind)) return null;
+  if (catalogKind && catalogKind !== kind) return null;
+  return kind;
 }
 
 export function merchantOrderPresentationKind(
@@ -39,34 +58,7 @@ export function merchantOrderPresentationKind(
   // This is a display safety gate, not a payment/fulfilment transition rule.
   if (entitlements.length > 0) return items.length > 0 ? "competition_mixed" : "unclassified";
   if (order.business_domain !== "store_product" || items.length === 0) return "unclassified";
-  // Most persisted order_items do not contain product_kind. Only a matching
-  // immutable server quote line (same variant) can backfill that display
-  // classification. Never infer physical stock from a product title.
-  const quoteLines =
-    order.commerce_quote && typeof order.commerce_quote === "object"
-      ? (order.commerce_quote as { lines?: unknown }).lines
-      : null;
-  const quoteKind = new Map<string, string>();
-  if (Array.isArray(quoteLines)) {
-    for (const line of quoteLines) {
-      if (!line || typeof line !== "object") continue;
-      const raw = line as { variant_id?: unknown; product_kind?: unknown };
-      if (typeof raw.variant_id !== "string" || typeof raw.product_kind !== "string") continue;
-      if (quoteKind.has(raw.variant_id) && quoteKind.get(raw.variant_id) !== raw.product_kind) {
-        quoteKind.set(raw.variant_id, "unknown");
-      } else if (!quoteKind.has(raw.variant_id)) {
-        quoteKind.set(raw.variant_id, raw.product_kind);
-      }
-    }
-  }
-  const kinds = new Set(
-    items.map(
-      (item) =>
-        item.product_kind ??
-        (item.variant_id ? quoteKind.get(item.variant_id) : undefined) ??
-        "unknown",
-    ),
-  );
+  const kinds = new Set(items.map(item => resolveMerchantOrderLineKind(item, order.commerce_quote) ?? "unknown"));
   if (kinds.size !== 1) return "mixed_products";
   if (kinds.has("physical")) return "physical";
   if (kinds.has("digital_download")) return "digital";
