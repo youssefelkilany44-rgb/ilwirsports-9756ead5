@@ -11,6 +11,8 @@ const STAFF_ID = "22222222-2222-4222-8222-222222222222";
 type MockOpts = {
   roles?: string[];
   roleError?: string | null;
+  entitlements?: { id: string; kind: string }[];
+  entitlementError?: string;
   prev?: any;
   updateData?: any;
   updateError?: { message: string } | null;
@@ -42,6 +44,9 @@ function makeMockAdmin(opts: MockOpts = {}) {
             },
           }),
         };
+      }
+      if (table === "order_entitlements") {
+        return { select: () => ({ eq: async () => ({ data: opts.entitlementError ? null : (opts.entitlements ?? []), error: opts.entitlementError ? { message: opts.entitlementError } : null }) }) };
       }
       if (table === "orders") {
         return {
@@ -181,3 +186,11 @@ describe("PACKET-A1: Admin Order Status Transition CAS & Concurrency Guard", () 
     ).rejects.toThrow("Staff access required");
   });
 });
+
+ it("refuses parcel fulfillment for competition entitlements or unavailable classification", async () => {
+  for (const opts of [{entitlements:[{id:"x",kind:"league"}]},{entitlementError:"offline"}]) {
+   const db=makeMockAdmin({ ...opts, prev:{status:"paid"}, updateData:{status:"packed"}});
+   await expect(updateOrderStatusCore(db,{id:ORDER_ID,status:"packed"},{userId:STAFF_ID})).rejects.toThrow();
+   expect(db.__calls.updatePayload).toBeNull();
+  }
+ });

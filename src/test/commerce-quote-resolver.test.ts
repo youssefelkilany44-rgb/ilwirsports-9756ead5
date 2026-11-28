@@ -324,3 +324,25 @@ it("fails closed on unavailable reward verification",async()=>{
  const db=client();db.rpc.mockResolvedValue({data:null,error:{message:"unavailable"}});
  await expect(resolveCommerceQuote(db,request,"user-1")).rejects.toThrow("QUOTE_FREE_REWARD_UNAVAILABLE");
 });
+
+it("R110 loads independent offer rules together rather than waiting for the volume rule response",async()=>{
+ const db=client();
+ const original=db.from.getMockImplementation()!;
+ let release!:()=>void;
+ const waiting=new Promise<void>(resolve=>{release=resolve;});
+ db.from.mockImplementation((table:string)=>{
+   const q=original(table);
+   if(table==="store_volume_tiers"){
+     const then=q.then;
+     q.then=(yes:any,no:any)=>waiting.then(()=>then(yes,no));
+   }
+   return q;
+ });
+ const pending=resolveCommerceQuote(db,request,"user-1");
+ try{
+   await vi.waitFor(()=>expect(db.from).toHaveBeenCalledWith("product_bundles"),{timeout:500});
+   expect(db.from).toHaveBeenCalledWith("store_gwp_offers");
+ }finally{release();await pending;}
+ const result=await pending;
+ expect(result.grand_total_cents).toBe(21263);
+});

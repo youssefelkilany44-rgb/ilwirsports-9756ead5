@@ -2,7 +2,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 import { reconcilePersonalizationActor } from "@/lib/personalization-draft-session";
@@ -125,4 +125,23 @@ describe("guest checkout private draft recovery", () => {
     expect(screen.queryByRole("region", { name: "Your kit" })).toBeNull();
     expect(screen.getByRole("button", { name: "Continue to secure payment" })).toBeDisabled();
   });
+});
+
+describe("R110 guest postcode validation",()=>{
+ it("shows field-specific Malaysian postcode guidance and never creates an invalid order",async()=>{
+  mocks.quote.mockReturnValue({data:{shipping_region:"MY",grand_total_cents:8900,currency:"MYR",quote_hash:"a".repeat(64),lines:[]},isFetching:false,isError:false});
+  render(page(new QueryClient()));
+  for(const [id,value] of [["guest-email","buyer@example.test"],["guest-name","Test Buyer"],["guest-phone","0123456789"],["guest-address","Test address"],["guest-city","Kuala Lumpur"],["guest-postcode","123423"]]){
+    fireEvent.change(await waitFor(()=>{const el=document.getElementById(id);if(!el)throw Error(id);return el;}),{target:{value}});
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Continue to secure payment"}));
+  await waitFor(()=>expect(document.getElementById("guest-postcode")).toHaveAttribute("aria-invalid","true"));
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(Object.keys(sessionStorage).filter(k=>k.startsWith("ilwir:checkout-creation:"))).toHaveLength(0);
+ });
+ it("retains a confirmed guest quote while refreshing",()=>{
+  mocks.quote.mockReturnValue({data:{shipping_region:"MY",grand_total_cents:8900,currency:"MYR",lines:[]},isFetching:true,isError:false});
+  render(page(new QueryClient()));
+  expect(screen.getByText("Quoted total")).toBeInTheDocument();
+ });
 });

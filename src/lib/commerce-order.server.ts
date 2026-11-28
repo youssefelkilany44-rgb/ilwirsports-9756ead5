@@ -1,3 +1,4 @@
+import { postcodeValidationMessage } from "@/lib/store-shipping";
 import {bindCheckoutCreation,assertCheckoutCreationReceipt,assertCheckoutTerminalReceipt,parseCheckoutRecovery,verifyCreationRequest,verifyCheckoutCart,type CreationBinding,type RecoveryBinding,type CheckoutRecoveryResult,type CheckoutCartSnapshot} from "@/lib/store/checkout-creation-binding.server";
 import {isClosedIsolatedTestOrder} from "@/lib/store/checkout-closed-test";
 import {parseCheckoutJourneyReply,type CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
@@ -176,12 +177,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   // be wrong — refuse with a message that protects both sides, instead of
   // silently charging the cheaper lane on an undeliverable address.
   if (physical && quote.shipping_region) {
-    const digits = (input.shipping_postcode ?? "").replace(/\D/g, "");
-    const region = quote.shipping_region;
-    const ok =
-      (region === "MY" && /^\d{5}$/.test(digits)) ||
-      (region === "SG" && /^\d{6}$/.test(digits)) ||
-      (region !== "MY" && region !== "SG");
+    const ok = !postcodeValidationMessage(quote.shipping_region, input.shipping_postcode);
     if (!ok) {
       throw new Error(
         "Your postcode does not match the selected country. Check both — the parcel cannot deliver otherwise.",

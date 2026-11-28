@@ -460,3 +460,10 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T130 [P0] Owner cart quantity exact acknowledgement, optimistic update/rollback, mutation and quote fences, quantity limits, aligned bag badge. SOURCE_TESTED; native authenticated quantity rollback proof. Evidence: evidence/r109-cart-quantity-20261128.md.
 - [x] T131 [P1] Existing owner-only realtime change hint includes cart and shipping checkout; native trigger rehearsal rollback proven. SOURCE_TESTED; deployment and real two-client acceptance remain open.
 - [ ] T132 [P0] Verify R109 served fingerprint, installed trigger and real authenticated cart +/- and badge/checkout across all buyer types; resolve seven baseline failing suites before declaring full store readiness.
+
+
+## Phase 5: Convergence (R110 - quiet commerce and validation)
+
+- [x] T133 [P0] Cart and guest checkout retain confirmed pricing during same-request background refresh; show truthful provisional item subtotal during new quote, no mixed-currency sum. Shared MY/SG postal-format validation before member/guest creation identity and server write. SOURCE_TESTED.
+- [x] T134 [P1] Concurrent independent cart/quote reads; positive admin order acknowledgement and exact detail response; maintain authoritative final quote, entitlement guards, CAS and retry safety. SOURCE_TESTED.
+- [ ] T135 [P0] Close remaining membership/catalogue baseline failures; verify R110 served source, measure p75 INP/p95 request and synchronization, exercise all buyer types and admin on isolated Sandbox, verify Live provider credentials/rails without unauthorized real charges. Evidence: evidence/r110-quiet-commerce-20261128.md.

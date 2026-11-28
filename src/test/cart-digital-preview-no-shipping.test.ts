@@ -19,6 +19,7 @@ import { calculateCommerceQuote } from "@/lib/commerce-quote";
 const cartHarness = vi.hoisted(() => ({
   getCartHandler: null as null | ((args: { context: unknown }) => Promise<any>),
   adminQueries: [] as Array<{ table: string; fields: string }>,
+  holdItems:null as Promise<void>|null,
   rowsReturned: [] as Array<{ table: string; data: unknown }>,
   products: [] as Array<Record<string, unknown> | null>,
   omitProductField: null as string | null,
@@ -49,6 +50,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: async (name:string) => { if(name!=="commerce_free_reward_quote_v1") throw Error("unexpected RPC "+name); return {data:{status:"none",amount_cents:0},error:null}; },
     from: (table: string) => {
       const query: any = { fields: "" };
       query.select = (fields: string) => {
@@ -58,6 +60,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       };
       query.eq = () => query;
       query.order = () => query;
+      query.limit = () => query;
       query.then = (resolve: (value: unknown) => unknown) => {
         const nestedProjection = query.fields.match(/products:product_id\([^)]*\)/)?.[0] ?? "";
         const selected = nestedProjection.slice(nestedProjection.indexOf("(") + 1, -1).split(/,\s*/);
@@ -75,9 +78,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         const error = table === "shipping_rates" ? cartHarness.shippingReadError
           : table === "product_bundles" ? cartHarness.bundleReadError : null;
         cartHarness.rowsReturned.push({ table, data });
-        return Promise.resolve({ data, error: error ? { message: error } : null }).then(resolve);
+        if(table==="commerce_welcome_blocking_orders_v1") return Promise.resolve({count:cartHarness.paidCount,error:cartHarness.paidReadError?{message:cartHarness.paidReadError}:null}).then(resolve);
+        const reply={data,error:error?{message:error}:null};
+        return (table==="cart_items"&&cartHarness.holdItems?cartHarness.holdItems.then(()=>reply):Promise.resolve(reply)).then(resolve);
       };
-      query.maybeSingle = async () => ({ data: { id: "cart-a" }, error: null });
+      query.maybeSingle = async () => table==="commerce_welcome_claims"
+        ? {data:cartHarness.welcomeClaim,error:cartHarness.welcomeReadError?{message:cartHarness.welcomeReadError}:null}
+        : { data: { id: "cart-a" }, error: null };
       return query;
     },
   },
@@ -299,4 +306,15 @@ describe("getCart capability projections drive the real preview", () => {
     const restored = await preview([validOverride]);
     expect(restored.shipping).toBe(0);
   });
+});
+
+it("R110 reads shipping and bundle configuration concurrently with owned cart lines",async()=>{
+ let release!:()=>void;
+ cartHarness.holdItems=new Promise<void>(resolve=>{release=resolve;});
+ const pending=preview([product({product_kind:"physical"})]);
+ try{
+   await vi.waitFor(()=>expect(cartHarness.adminQueries.some(q=>q.table==="shipping_rates")).toBe(true),{timeout:500});
+   expect(cartHarness.adminQueries.some(q=>q.table==="product_bundles")).toBe(true);
+ }finally{release();await pending;cartHarness.holdItems=null;}
+ expect((await pending).shipping).toBe(1000);
 });

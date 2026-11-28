@@ -174,7 +174,8 @@ vi.mock("@tanstack/react-router", () => ({
 const actorState={user:{id:"11111111-1111-4111-8111-111111111111",email:"a@b.test"},authConfirmed:true,actorRevision:7,session:{user:{id:"11111111-1111-4111-8111-111111111111"},access_token:"fixture-only"}};
 vi.mock("@/lib/auth",()=>({useAuth:()=>actorState}));
 vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>actorState}}));
-vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn()}));
+vi.mock("@/hooks/use-customer-commerce-realtime",()=>({useCustomerCommerceRealtime:()=>undefined}));
+vi.mock("@/lib/guest-checkout.functions",()=>({recoverGuestCheckoutCreation:vi.fn(),getGuestCheckoutRecoveryJourney:vi.fn()}));
 vi.mock("@/lib/store-offers.functions",()=>({getStoreOffersPublic:vi.fn(async()=>[])}));
 vi.mock("@/lib/payment-methods.functions",()=>({getOrderCheckoutRails:vi.fn(),getResolvedCheckoutRails:vi.fn()}));
 vi.mock("@/lib/use-realtime-payment-methods",()=>({useRealtimePaymentMethods:()=>({hitpayEnabled:true,hitpayReady:true,whatsappEnabled:false,whatsappReady:false,duitnowEnabled:false,duitnowReady:false,isOnline:true,isLive:true,refetch:vi.fn()}),railAllowed:()=>true}));
@@ -194,7 +195,7 @@ vi.mock("@/lib/store-preview.functions", () => ({
 }));
 vi.mock("@/lib/flex-order-state.functions", () => ({ markFlexOrderState: vi.fn() }));
 vi.mock("@/lib/orders.functions", () => ({
-  createOrderFromCart: vi.fn(), recoverMemberCheckoutCreation:vi.fn(), replayMemberCheckoutCreation:vi.fn(), submitWhatsAppOrderClaim:vi.fn(), startHitpayCheckout: vi.fn(), submitStoreDuitNowProof: vi.fn(),
+  createOrderFromCart: vi.fn(), recoverMemberCheckoutCreation:vi.fn(),getMemberCheckoutRecoveryJourney:vi.fn(), replayMemberCheckoutCreation:vi.fn(), submitWhatsAppOrderClaim:vi.fn(), startHitpayCheckout: vi.fn(), submitStoreDuitNowProof: vi.fn(),
   getReceiptUploadUrl: vi.fn(), getDuitnowQrPublicUrl: vi.fn(), validateRewardCode: vi.fn(),
   STORE_CURRENCY: "MYR",
 }));

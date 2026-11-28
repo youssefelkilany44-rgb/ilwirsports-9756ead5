@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from "vitest";
 import {render,screen,fireEvent,waitFor,cleanup,act} from "@testing-library/react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-const h=vi.hoisted(()=>({read:vi.fn(),update:vi.fn(),clear:vi.fn(),error:vi.fn(),success:vi.fn(),nav:vi.fn()}));
+const h=vi.hoisted(()=>({read:vi.fn(),update:vi.fn(),clear:vi.fn(),error:vi.fn(),success:vi.fn(),nav:vi.fn(),quote:{data:{currency:"MYR"} as any,isError:false,isFetching:false}}));
 vi.mock("@tanstack/react-start",()=>({useServerFn:(f:unknown)=>f}));
 vi.mock("@tanstack/react-router",()=>({Link:({children}:any)=><a>{children}</a>,useNavigate:()=>h.nav,useLocation:()=>({pathname:"/cart"}),useRouter:()=>({history:{back:vi.fn()}}),useCanGoBack:()=>false}));
 vi.mock("@/lib/cart.functions",()=>({getCart:h.read,updateCartItem:h.update,clearCart:h.clear}));
@@ -12,8 +12,8 @@ vi.mock("@/lib/auth",()=>({useAuth:()=>({user:{id:"33333333-3333-4333-8333-33333
 vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>({user:{id:"33333333-3333-4333-8333-333333333333"},session:{user:{id:"33333333-3333-4333-8333-333333333333"},access_token:"fixture"},authConfirmed:true,actorRevision:1})}}));
 vi.mock("@/lib/auth-lapse",()=>({useIsAuthLapsed:()=>false}));
 vi.mock("@/hooks/use-customer-commerce-realtime",()=>({useCustomerCommerceRealtime:()=>undefined}));
-vi.mock("@/hooks/useCommerceQuote",()=>({useCommerceQuote:()=>({data:{currency:"MYR"},isError:false,isFetching:false}),parseQuoteLineIssues:()=>[]}));
-vi.mock("@/components/store/CommerceQuoteSummary",()=>({CommerceQuoteSummary:()=>null}));
+vi.mock("@/hooks/useCommerceQuote",()=>({useCommerceQuote:()=>h.quote,parseQuoteLineIssues:()=>[]}));
+vi.mock("@/components/store/CommerceQuoteSummary",()=>({CommerceQuoteSummary:()=> <p data-testid="confirmed-quote">Server total</p>}));
 vi.mock("@/components/store/TrustRow",()=>({TrustRow:()=>null}));
 vi.mock("@/lib/i18n",()=>({useI18n:()=>({t:(key:string)=>key})}));
 vi.mock("@/lib/commerce-events",()=>({trackRemoveFromCart:vi.fn(),trackViewCart:vi.fn()}));
@@ -27,7 +27,7 @@ function page(mode:"real"|"sandbox"="real",badge=false){const qc=new QueryClient
 const plus=()=>screen.getByRole("button",{name:"store.cart.increaseQuantity"});
 const minus=()=>screen.getByRole("button",{name:"store.cart.decreaseQuantity"});
 const pay=()=>screen.getByRole("button",{name:/cart.checkout/});
-beforeEach(()=>{vi.resetAllMocks();h.read.mockResolvedValue(bag(1));});
+beforeEach(()=>{vi.resetAllMocks();h.quote={data:{currency:"MYR"},isError:false,isFetching:false};h.read.mockResolvedValue(bag(1));});
 afterEach(cleanup);
 describe("R109 real cart controls",()=>{
  it("treats an HTTP-200 failure envelope as a failed edit, not a silent success",async()=>{
@@ -83,3 +83,30 @@ describe("R109 real cart controls",()=>{
   h.read.mockResolvedValue(bag(20));page();await screen.findByText("Jersey");expect(plus()).toBeDisabled();
  });
 });
+describe("R110 quiet cart pricing",()=>{
+ it("keeps a confirmed price summary mounted during a same-request background refresh",async()=>{
+  h.quote={data:{currency:"MYR"},isError:false,isFetching:true};
+  page();await screen.findByText("Jersey");
+  expect(screen.getByTestId("confirmed-quote")).toBeInTheDocument();
+  expect(screen.queryByText("commerce.quote.loading")).toBeNull();
+ });
+ it("shows the current item subtotal, not a blank order summary, during a new quantity quote",async()=>{
+  h.quote={data:undefined,isError:false,isFetching:true};
+  h.read.mockResolvedValue(bag(2));page();await screen.findByText("Jersey");
+  expect(screen.getByTestId("cart-provisional-subtotal")).toHaveTextContent("MYR 70.00");
+  expect(pay()).toBeDisabled();
+ });
+});
+
+ it("does not combine different currencies while obtaining a new quote",async()=>{
+  h.quote={data:undefined,isError:false,isFetching:true};
+  const mixed=bag(1);
+  const second=structuredClone(mixed.items[0]);
+  second.id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  second.product_variants.products.title="Other currency";
+  second.product_variants.products.currency="USD";
+  mixed.items.push(second);
+  h.read.mockResolvedValue(mixed);page();await screen.findByText("Other currency");
+  expect(screen.queryByTestId("cart-provisional-subtotal")).toBeNull();
+  expect(pay()).toBeDisabled();
+ });

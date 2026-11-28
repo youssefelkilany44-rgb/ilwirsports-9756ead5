@@ -7,6 +7,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "Promo discount",
     "commerce.quote.tax": "Tax",
     "commerce.quote.loading": "Confirming your price...",
+    "commerce.quote.pendingDetails": "Discounts, delivery and tax are calculated in your total.",
     "commerce.quote.error": "We couldn't confirm this price. Please try again.",
     "commerce.quote.wait": "Please wait until your price is confirmed.",
     "commerce.quote.signInRequired": "XP boosts are account-bound — sign in to activate them.",
@@ -47,6 +48,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "Diskaun promosi",
     "commerce.quote.tax": "Cukai",
     "commerce.quote.loading": "Mengesahkan harga anda...",
+    "commerce.quote.pendingDetails": "Diskaun, penghantaran dan cukai dikira dalam jumlah anda.",
     "commerce.quote.error": "Harga ini tidak dapat disahkan. Sila cuba lagi.",
     "commerce.quote.wait": "Sila tunggu sehingga harga anda disahkan.",
     "commerce.quote.signInRequired":
@@ -91,6 +93,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "خصم الرمز الترويجي",
     "commerce.quote.tax": "الضريبة",
     "commerce.quote.loading": "جارٍ تأكيد السعر...",
+    "commerce.quote.pendingDetails": "تُحتسب الخصومات والتوصيل والضرائب في إجمالي طلبك.",
     "commerce.quote.error": "تعذر تأكيد هذا السعر. يرجى المحاولة مرة أخرى.",
     "commerce.quote.wait": "يرجى الانتظار حتى يتم تأكيد السعر.",
     "commerce.quote.signInRequired": "تعزيزات XP مرتبطة بالحساب — سجّل الدخول لتفعيلها.",
@@ -129,6 +132,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "Diskon promo",
     "commerce.quote.tax": "Pajak",
     "commerce.quote.loading": "Mengonfirmasi harga Anda...",
+    "commerce.quote.pendingDetails": "Diskon, pengiriman, dan pajak dihitung dalam total Anda.",
     "commerce.quote.error": "Harga ini belum dapat dikonfirmasi. Silakan coba lagi.",
     "commerce.quote.wait": "Tunggu hingga harga Anda dikonfirmasi.",
     "commerce.quote.signInRequired": "Boost XP terikat akun — masuk untuk mengaktifkannya.",
@@ -172,6 +176,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "Promosyon indirimi",
     "commerce.quote.tax": "Vergi",
     "commerce.quote.loading": "Fiyatınız doğrulanıyor...",
+    "commerce.quote.pendingDetails": "İndirimler, teslimat ve vergi toplamınıza hesaplanır.",
     "commerce.quote.error": "Bu fiyat doğrulanamadı. Lütfen tekrar deneyin.",
     "commerce.quote.wait": "Lütfen fiyatınız doğrulanana kadar bekleyin.",
     "commerce.quote.signInRequired":
@@ -212,6 +217,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "پرومو رعایت",
     "commerce.quote.tax": "ٹیکس",
     "commerce.quote.loading": "آپ کی قیمت کی تصدیق ہو رہی ہے...",
+    "commerce.quote.pendingDetails": "رعایت، ترسیل اور ٹیکس آپ کے کل میں شمار ہوتے ہیں۔",
     "commerce.quote.error": "اس قیمت کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
     "commerce.quote.wait": "قیمت کی تصدیق ہونے تک انتظار کریں۔",
     "commerce.quote.signInRequired":
@@ -255,6 +261,7 @@ export const commerceCopy = {
     "commerce.quote.promo": "Remise promotionnelle",
     "commerce.quote.tax": "Taxe",
     "commerce.quote.loading": "Confirmation de votre prix...",
+    "commerce.quote.pendingDetails": "Les remises, la livraison et les taxes sont calculées dans votre total.",
     "commerce.quote.error": "Ce prix n'a pas pu être confirmé. Veuillez réessayer.",
     "commerce.quote.wait": "Veuillez attendre la confirmation du prix.",
     "commerce.quote.signInRequired":

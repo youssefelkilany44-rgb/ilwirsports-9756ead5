@@ -220,8 +220,16 @@ export async function resolveCommerceQuote(
   }
   if (lineIssues.length) throw new Error([...new Set(lineIssues)].join(";"));
   const lines: CommerceLineInput[] = [...linesByIdentity.values()];
-  const { data: tiers, error: tierError } = await client.from("store_volume_tiers")
-    .select("id, product_id, min_qty, discount_pct, active").eq("active", true);
+  // These catalogue offer reads are independent once the paid lines are
+  // verified. One parallel round trip, not three serial network waits.
+  const [tierRead,bundleRead,giftRead] = await Promise.all([
+    client.from("store_volume_tiers").select("id, product_id, min_qty, discount_pct, active").eq("active", true),
+    client.from("product_bundles").select("id, product_ids, discount_pct").eq("active", true),
+    client.from("store_gwp_offers")
+      .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, trigger_product_ids, trigger_collection_ids, min_quantity, gift_quantity, selection_mode, starts_at, ends_at, membership_tiers, per_customer_limit, campaign_limit, updated_at")
+      .eq("active", true).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const {data:tiers,error:tierError}=tierRead;
   requireRead(tierError, "product_rules");
   if (!tiers) throw new Error("QUOTE_RULES_UNAVAILABLE");
   // FR-E05 — a misconfigured or unscoped offer is skipped for THIS quote (the
@@ -238,8 +246,7 @@ export async function resolveCommerceQuote(
     });
     return valid;
   });
-  const { data: bundles, error: bundleError } = await client.from("product_bundles")
-    .select("id, product_ids, discount_pct").eq("active", true);
+  const { data: bundles, error: bundleError } = bundleRead;
   requireRead(bundleError, "bundles");
   if (!bundles) throw new Error("QUOTE_RULES_UNAVAILABLE");
   const usableBundles = (bundles as any[]).filter((bundle: any) => {
@@ -255,9 +262,7 @@ export async function resolveCommerceQuote(
     });
     return valid;
   });
-  const { data: giftOffer, error: giftError } = await client.from("store_gwp_offers")
-    .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, trigger_product_ids, trigger_collection_ids, min_quantity, gift_quantity, selection_mode, starts_at, ends_at, membership_tiers, per_customer_limit, campaign_limit, updated_at")
-    .eq("active", true).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const {data:giftOffer,error:giftError}=giftRead;
   requireRead(giftError, "gift_offer");
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
   const giftEligibility = giftOffer ? evaluateGiftPolicy(

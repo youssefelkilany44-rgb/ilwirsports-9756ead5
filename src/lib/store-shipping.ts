@@ -60,3 +60,14 @@ export function computeShippingFromRate(
   if (rate.free_above_cents != null && subtotalCents >= rate.free_above_cents) return 0;
   return rate.rate_cents ?? 0;
 }
+
+/** Same format check on the shopper form and the final server order writer.
+ * Other configured regions keep their existing free-form postal-code policy.
+ * A format match does not claim the address is deliverable. */
+export function postcodeValidationMessage(country: string | null | undefined, postcode: string | null | undefined): string | null {
+  const region = resolveShippingRegion(country);
+  const value = (postcode ?? "").trim();
+  if (region === "MY" && !/^\d{5}$/.test(value)) return "Enter a valid 5-digit Malaysian postcode.";
+  if (region === "SG" && !/^\d{6}$/.test(value)) return "Enter a valid 6-digit Singapore postcode.";
+  return null;
+}

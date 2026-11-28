@@ -1,3 +1,4 @@
+import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { checkOrderTransition } from "@/lib/order-transitions";
@@ -6,9 +7,11 @@ describe("S-A01 and S-A02: Admin Order Status Update (Mark Packed)", () => {
   describe("Static code contracts", () => {
     it("admin.orders.tsx mutation has an onError handler to prevent crashing to router defaultErrorComponent", () => {
       const src = readFileSync("src/routes/admin.orders.tsx", "utf8");
-      const mutMatch = src.match(/const\s+mutation\s*=\s*useMutation\(\{[\s\S]*?\}\);/);
-      expect(mutMatch).not.toBeNull();
-      const mutBody = mutMatch![0];
+      const start = src.indexOf("const mutation = useMutation(");
+      const end = src.indexOf("function advance(", start);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      const mutBody = src.slice(start, end);
       expect(mutBody).toContain("onError");
     });
 
@@ -71,3 +74,21 @@ describe("S-A01 and S-A02: Admin Order Status Update (Mark Packed)", () => {
     });
   });
 });
+
+ describe("R110 admin write acknowledgement",()=> {
+ it("both order views require a positive write acknowledgement before success",()=>{
+  const list=readFileSync("src/routes/admin.orders.tsx","utf8");
+  const detail=readFileSync("src/routes/admin.orders.$id.tsx","utf8");
+  expect(list).toMatch(/requireOrderWriteAck\(await update\(/);
+  expect(detail).toMatch(/requireOrderWriteAck\(await transitionFn\(/);
+ });
+ });
+
+ it("rejects failure envelopes and mismatched detail acknowledgements",()=>{
+  expect(()=>requireOrderWriteAck({fallback:true,error:"SERVER_FN_TRANSIENT_FAILURE"})).toThrow();
+  expect(()=>requireOrderWriteAck({ok:true,fallback:true})).toThrow();
+  expect(()=>requireOrderWriteAck({ok:true,order:{id:"other",status:"packed"}},{id:"expected",status:"packed"})).toThrow();
+  expect(()=>requireOrderWriteAck({ok:true,order:{id:"expected",status:"paid"}},{id:"expected",status:"packed"})).toThrow();
+  expect(requireOrderWriteAck({ok:true})).toEqual({ok:true});
+  expect(requireOrderWriteAck({ok:true,order:{id:"expected",status:"packed"}},{id:"expected",status:"packed"}).order.status).toBe("packed");
+ });

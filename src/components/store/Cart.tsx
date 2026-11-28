@@ -565,7 +565,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                   </p>
                 ) : null}
                 <p className="mt-auto text-sm font-bold text-pearl">
-                  {fmt(it.line_cents, currency)}
+                  {fmt(it.line_cents, it.product.currency)}
                 </p>
               </div>
               <div className="flex flex-col items-end gap-2">
@@ -653,7 +653,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
               </p>
             )}
             {lineIssues.length > 0 ? null : (
-              quoteQuery.data && !quoteQuery.isFetching ? <>
+              quoteQuery.data && !quoteQuery.isError ? <>
                 {quoteQuery.data.shipping_region && <FreeShipBar
                   subtotalCents={quoteQuery.data.shipping_qualifying_subtotal_cents}
                   freeAboveCents={data?.free_above_cents ?? null}
@@ -661,7 +661,10 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                 />}
                 <CommerceQuoteSummary quote={quoteQuery.data} />
               </> : <div role={quoteQuery.isError ? "alert" : "status"} data-testid={refusal ? `cart-quote-refusal-${refusal}` : undefined} className="space-y-2 py-2 text-center text-sm">
-                <p className="text-mist">{t(quoteQuery.isError ? quoteErrorKey : "commerce.quote.loading")}</p>
+                {items.every(it=>it.product.currency===currency) && <div className="flex items-center justify-between gap-4 text-left" data-testid="cart-provisional-subtotal">
+                  <span>{t("cart.subtotal")}</span><span className="font-semibold tabular-nums">{fmt(items.reduce((sum,it)=>sum+it.line_cents,0),currency)}</span>
+                </div>}
+                <p className="text-xs text-mist">{t(quoteQuery.isError ? quoteErrorKey : "commerce.quote.pendingDetails")}</p>
                 {quoteQuery.isError && (
                   <Button variant="outline" size="sm" onClick={() => quoteQuery.refetch()}>
                     <RefreshCw className="mr-2 h-4 w-4" />{t("common.retry")}
@@ -673,7 +676,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
               onClick={() => { if (!editLock.current) goCheckout(); }}
-              disabled={!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || editing}
+              disabled={!quoteQuery.data || quoteQuery.isError || editing}
             >
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
