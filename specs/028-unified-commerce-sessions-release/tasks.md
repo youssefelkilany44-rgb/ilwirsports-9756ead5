@@ -499,3 +499,7 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 ## Phase 6: R116 - payment authority regression convergence
 - [x] T152 [P0] Reproduce and repair obsolete baseline authority tests with stronger current contracts, exact saved-order reconciliation link. 48/48 focused, 465 passed/7 skipped broad, 42/42 final UI. SOURCE_TESTED.
 - [ ] T153 [P0] R116 exact protected gate/merge and served fingerprint; R115 pending publish confirmation; real provider/OCR, skipped native DB proofs, all five buyer and admin, two-client synchronization and cross-mode successor from evidence/r116-payment-authority-regressions-20261129.md. Keep T147/T150/T151 open.
+
+## Phase 6: R117 - merchant work-count parity and verified release continuation
+- [x] T154 [P1] R115-04/06/07: shared authorized global live/free store work count and consistent local physical action statuses; red-green selected source tests 40/40. SOURCE_TESTED.
+- [ ] T155 [P0] Exact compiler, protected merge and runtime proof for R117; R116 runtime fingerprint; remaining QA fixtures, full buyer/admin write and two-client test matrix, native DB, provider/OCR, cross-mode architecture. R115 fingerprint verified; no blanket acceptance. Evidence: evidence/r117-merchant-work-count-parity-20261129.md.

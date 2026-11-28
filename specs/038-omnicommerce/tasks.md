@@ -176,3 +176,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 - [ ] T100 [R115-MERCHANT-AND-CHECKOUT-UX] Spec028 T148-T151, seven annotations: source-tested recovery, scoped store footer, route preloading, merchant work count and order entry, truthful payment states and customer messaging. Full protected release, product/persona matrix, provider/OCR, started cross-mode orchestration, measured conversion/performance, and live realtime acceptance remain open. Preserve canonical 795 requirements.
 
 - [ ] T101 [R116-PAYMENT-AUTHORITY-REGRESSION] Spec028 T152-T153. Source-tested obsolete baseline contract repair, exact-order recovery, 465 passed/7 skipped selected broad and 42/42 final UI. Full protected release and native/provider acceptance open; no payment-group migration implemented. Preserve canonical 795 requirements.
+
+- [ ] T102 [R117-MERCHANT-WORK-COUNT-PARITY] Spec028 T154-T155. Source-tested consistent global live/free work count and local physical count, 40/40. Preserve exact release evidence and all 795 canonical requirements. Full production acceptance remains open.

@@ -1,7 +1,8 @@
 import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { FreeClaimSummary } from "@/components/admin/FreeClaimSummary";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { merchantOrderPrimaryAction } from "@/lib/store/merchant-work-queue";
+import { merchantOrderPrimaryAction, MERCHANT_ATTENTION_STATUSES } from "@/lib/store/merchant-work-queue";
+import { useMerchantStoreShortcut } from "@/hooks/use-merchant-store-shortcut";
 import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
@@ -90,7 +91,7 @@ const STATUS_COLORS: Record<string, string> = {
 // Statuses that sit in the owner's court — a paid order to fulfil, a review to
 // clear, or a refund to action. Surfaced as a "needs action" count so the most
 // important work leads the page (how Shopify/Woo foreground unfulfilled orders).
-const NEEDS_ACTION = new Set(["paid", "pending_review", "refund_requested"]);
+const NEEDS_ACTION = new Set<string>(MERCHANT_ATTENTION_STATUSES);
 
 // Customer contact is email-first (Shopify/Shopee standard): the shipping phone
 // stays visible as a delivery contact only, never a chat CTA. Member orders keep
@@ -146,6 +147,7 @@ type AdminOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
 const ORDERS_PAGE_SIZE = 50;
 
 function OrdersPage() {
+  const { merchantMode, count: storeWorkCount } = useMerchantStoreShortcut();
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [query, setQuery] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -505,6 +507,15 @@ function OrdersPage() {
         </button>
       </div>
 
+      {merchantMode && (
+        <p role="status" className="mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground" data-testid="merchant-global-work-count">
+          {storeWorkCount === null
+            ? "Live/free store work count unavailable"
+            : storeWorkCount === 1
+              ? "1 live/free store order needs attention across all pages"
+              : `${storeWorkCount} live/free store orders need attention across all pages`}
+        </p>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         {FILTERS.map((s) => (
           <button
@@ -724,7 +735,7 @@ function OrdersPage() {
           </span>
           {needsAction > 0 && (
             <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
-              {needsAction} need{needsAction === 1 ? "s" : ""} action on this page
+              {needsAction === 1 ? "1 physical order on this page needs action" : `${needsAction} physical orders on this page need action`}
             </span>
           )}
           {late > 0 && (
