@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,6 +27,7 @@ export function PaymentCommandCenter() {
 }
 function PaymentCommandCenterForActor({ scope }: { scope: string }) {
   const qc = useQueryClient();
+  const [connected,setConnected]=useState(false);
   const loadSettings = useServerFn(getPaymentOrchestrationSettings);
   const loadVerified = useServerFn(getPaymentConfiguration);
 
@@ -39,7 +40,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     placeholderData: undefined,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
-    refetchInterval: false,
+    refetchInterval: connected ? false : 15_000,
     throwOnError: false,
     retry: false,
   });
@@ -56,7 +57,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     staleTime: 30_000,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
-    refetchInterval: false,
+    refetchInterval: connected ? false : 15_000,
   });
   useEffect(() => {
     const refresh = () => {
@@ -76,6 +77,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         );
       },
       (status) => {
+        setConnected(status==="SUBSCRIBED");
         if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") refresh();
       },
     );
@@ -228,7 +230,8 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         settings={data}
         scope={scope}
         readOnly={restricted || isFetching || verified.isFetching}
-        acceptancePaused={verified.data?.mode!=="live"||verified.data?.accepting_new_payments!==true}
+        acceptancePaused={verified.data?.accepting_new_payments!==true}
+        authority={!restricted?verified.data:undefined}
         revision={verified.data?.revision ?? null}
       />
       <TransactionStream activeMode={activeMode} />

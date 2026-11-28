@@ -87,8 +87,8 @@ type Props = {
 };
 
 /** Spec 028 T021: stored flags and effective rails come from the revision-bound authority.
- * A switch only requests a preview; it cannot mutate the legacy settings or optimistically
- * mark a rail ready. Confirm and read-back remain owned by PaymentConfigurationPanel.
+ * One interaction saves the exact requested setting through the audited server command.
+ * The displayed checked state and readiness remain server-owned.
  */
 export function DomainMatrix({ view, disabled, onPreview, unverified = false }: Props) {
   return (
