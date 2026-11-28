@@ -12,7 +12,6 @@ import {
 import { webhookDeliveryMode } from "@/lib/hitpay-mode";
 import {
   resolveEventWebhookSaltCandidates,
-  resolveHitpayCurrentMode,
   resolveWebhookSaltCandidates,
 } from "@/lib/hitpay-runtime.server";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -363,6 +362,8 @@ async function reportNonFatal(step: string, orderId: string | null, error: unkno
 }
 
 async function deliverPaidStoreMessages(orderId: string, order: Record<string, any>, eventType: string | null, replay = false) {
+  // Sandbox charges are test results, not customer sales or delivery instructions.
+  if (orderPaymentMode(order) === "sandbox") return;
   let outboxOwnership = resolveStorePaidDeliveryOutboxOwnership({
     data: null,
     error: { code: "lookup_unavailable" },
@@ -1271,7 +1272,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // keeps today's behaviour and proceeds to the existing checks.
           const orderMode = orderPaymentMode(orderForCheck as { payment_mode?: string | null });
           const deliveryMode = deliveryModeFromSalt(verifiedWith);
-          if (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode) {
+          if ((orderMode === "sandbox" && deliveryMode !== "sandbox") || (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode)) {
             await logAudit({
               payment_id: providerRef,
               action: "webhook_mode_mismatch",
@@ -1387,7 +1388,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     user_id: (order as any)?.user_id ?? null,
                     amount_cents: capturedCents,
                     currency: String(priorPayment.currency ?? ""),
-                    mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+                    mode: orderPaymentMode(order) === "sandbox" ? "preview" : "live",
                     event_id: orderId,
                   });
                 } catch {
@@ -1602,7 +1603,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // still comes from the single helper source of truth.
             .eq("status", paidTransitionStatusPredicate() as "pending")
             .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status",
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status, payment_mode",
             )
             .maybeSingle();
 
@@ -1776,7 +1777,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               // no hardcoded site remains on the HitPay path. The two hardcoded
               // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
               // approvals — human-verified real money with no sandbox equivalent.)
-              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+              mode: orderPaymentMode(order) === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
@@ -1821,12 +1822,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType);
           try {
             const { checkAwaitingLicenseCodesAlert } = await import("@/lib/order-paid-fulfilment.server");
-            await checkAwaitingLicenseCodesAlert(orderId);
+            if (orderPaymentMode(order) !== "sandbox") await checkAwaitingLicenseCodesAlert(orderId);
           } catch (licErr) {
             await reportNonFatal("license_codes_alert", orderId, licErr, eventType);
           }
 
-          if (order?.user_id) {
+          if (order?.user_id && orderPaymentMode(order) !== "sandbox") {
             try {
               const { notifyUsers } = await import("@/lib/notify.server");
               await notifyUsers({
@@ -1855,14 +1856,14 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const { data: failedOrder } = declinedAttempt
             ? await supabaseAdmin
               .from("orders")
-              .select("user_id, total_cents, currency")
+              .select("user_id, total_cents, currency, payment_mode")
               .eq("id", orderId)
               .maybeSingle()
             : await supabaseAdmin
               .from("orders")
               .update({ status: "failed" as any })
               .eq("id", orderId)
-              .select("user_id, total_cents, currency")
+              .select("user_id, total_cents, currency, payment_mode")
               .maybeSingle();
           try {
             const { recordStoreEvent } = await import("@/lib/store-events.server");
@@ -1872,7 +1873,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               user_id: (failedOrder?.user_id as string) ?? null,
               amount_cents: (failedOrder as any)?.total_cents ?? null,
               currency: (failedOrder as any)?.currency ?? null,
-              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
+              mode: orderPaymentMode(failedOrder) === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {

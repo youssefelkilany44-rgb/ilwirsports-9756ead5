@@ -370,6 +370,7 @@ function SuccessPage() {
   const qc = useQueryClient();
   const confirmedStatus = String(purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "").toLowerCase();
   const confirmedPaid = !!order_id && (confirmedStatus === "paid" || confirmedStatus === "succeeded");
+  const isSandboxPayment = orderPaymentMode(purchaseOrder) === "sandbox" && Number(purchaseOrder?.total_cents ?? 0) > 0;
   // Phase E: `commerce_quote.lines[].product_kind` is the INVENTORY projection
   // (`physical | power_up`), so a PDF reads as `power_up` too. Fulfilment truth
   // lives on `delivery_method` — reading the kind here told a customer who
@@ -388,7 +389,7 @@ function SuccessPage() {
     if (confirmedPaid) void qc.invalidateQueries({ queryKey: ["cart"] });
   }, [confirmedPaid, order_id, qc]);
   const boostActivation = usePaidOrderBoostSync({
-    orderId: order_id, paid: confirmedPaid, hasBoost: orderHasBoost, signedIn: !isGuestView,
+    orderId: order_id, paid: confirmedPaid && !isSandboxPayment, hasBoost: orderHasBoost, signedIn: !isGuestView,
   });
 
   const ref = order_id ? order_id.slice(0, 8) : null;
@@ -494,7 +495,7 @@ function SuccessPage() {
       : isPaid
       ? // Phase E: a download has nothing "on its way", and neither has a
         // Power-Up. Name the real destination.
-        `${isFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref}. ${paidFulfilmentClause(quoteLines, "library")}`
+        `${isFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref}. ${isSandboxPayment ? "Sandbox test completed. No real goods, downloads, or account benefits are issued." : paidFulfilmentClause(quoteLines, "library")}`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : hasPaymentAttempt
@@ -550,14 +551,14 @@ function SuccessPage() {
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
-        {orderHasDownload && isPaid && (
+        {!isSandboxPayment && orderHasDownload && isPaid && (
           <DigitalAccessCard
             email={user?.email ?? purchaseOrder?.guest_email ?? null}
             onOpen={() => nav({ to: "/library" })}
           />
         )}
         {isFreeOrder && order_id && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+order_id} claimOrderId={order_id}/>}
-        {orderHasDownload && order_id && (
+        {!isSandboxPayment && orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
           // ids are never treated as entitlement ids.
           <DigitalDeliveryCard
@@ -592,7 +593,7 @@ function SuccessPage() {
           catalogue read returns, so anything below it would jump after first
           paint at 375px — the support link included.
         */}
-        <PostPurchaseRail enabled={orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
+        <PostPurchaseRail enabled={!isSandboxPayment && orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
       </div>
     </CompletionScene>
   );
@@ -703,6 +704,7 @@ function GuestReceiptView({
     .some((status) => status === "failed");
   const guestHasAttempt = o?.has_payment_attempt === true;
   const isGuestFreeOrder = isGuestPaid && o?.total_cents === 0;
+  const isSandboxPayment = orderPaymentMode(o) === "sandbox" && Number(o?.total_cents ?? 0) > 0;
   /**
    * Review finding IMPORTANT 1 — this view promised a parcel for every paid
    * order: "shipping to <city>. Your order is on its way.", so the guest who
@@ -714,7 +716,7 @@ function GuestReceiptView({
   const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
   const guestHasDownload = orderHasDownloadLine(guestQuoteLines);
   const linkedDownload = o?.accountLinked === true && guestHasDownload;
-  const guestPaidClause = linkedDownload
+  const guestPaidClause = isSandboxPayment ? "Sandbox test completed. No real goods or downloads are issued." : linkedDownload
     ? `${guestMayShipTalk ? "Your order is on its way. " : ""}Sign in to access your downloads in your library.`
     : paidFulfilmentClause(guestQuoteLines, "receipt");
   const guestStatusLine = !o
@@ -767,7 +769,7 @@ function GuestReceiptView({
       <div className="flex flex-col gap-3">
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
-        {guestHasDownload && (
+        {!isSandboxPayment && guestHasDownload && (
           <DigitalDeliveryCard
             orderId={orderId}
             guestToken={token}
@@ -780,10 +782,10 @@ function GuestReceiptView({
             whatsappNumber={o?.whatsapp_number ?? null}
           />
         )}
-        {isGuestPaid && guestHasDownload && !o?.accountLinked && (
+        {!isSandboxPayment && isGuestPaid && guestHasDownload && !o?.accountLinked && (
           <GuestDownloads orderId={orderId} token={token} />
         )}
-        {isGuestPaid && linkedDownload && (
+        {!isSandboxPayment && isGuestPaid && linkedDownload && (
           <PremiumButton
             variant="gold"
             onClick={() => nav({ to: "/login", search: { redirect: "/library" } })}
@@ -814,7 +816,7 @@ function GuestReceiptView({
             Retry loading receipt
           </PremiumButton>
         )}
-        <PremiumButton
+        {!isSandboxPayment && <PremiumButton
           variant="gold"
           onClick={() => m.mutate()}
           disabled={m.isPending || cooldown > 0 || !o}
@@ -826,13 +828,13 @@ function GuestReceiptView({
             : m.isPending
               ? "Sending…"
               : "Resend sign-in magic link"}
-        </PremiumButton>
+        </PremiumButton>}
         <PremiumButton variant="ghost" onClick={onStore} className="w-full">
           Continue shopping
         </PremiumButton>
         {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
         <PostPurchaseRail
-          enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
+          enabled={!isSandboxPayment && isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
           items={o?.order_items}
         />
       </div>

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { supabaseRuntimeDb,resolveHitpayRuntime,probeHitpayLiveKey } from "@/lib/hitpay-runtime.server";
-import {readPaymentControlAuthority} from "./payment-authority";
+import {readPaymentControlAuthority,readPaymentAuthority,authorityAllows} from "./payment-authority";
 import { HITPAY_WEBHOOK_PATH,HITPAY_GO_LIVE_PHRASE,isHitpayOnlyDomain,PAYMENT_DOMAINS,PAYMENT_RAILS } from "@/lib/hitpay-settings.types";
 import { brandedUrl } from "@/lib/routes";
 import { issueConfirmToken,verifyConfirmToken } from "@/lib/mcp/tools/_confirm-token";
@@ -32,6 +32,8 @@ export async function readPaymentConfiguration(actorId:string){
  if(raw.error||!raw.data||typeof raw.data!=="object")throw new Error("Payment configuration unavailable.");
  const row=raw.data as Record<string,unknown>;
  const authority=await readPaymentControlAuthority(db,rev);
+ const runtime=await readPaymentAuthority(db,rev);
+ if(runtime.mode!==authority.mode)throw Error("Payment runtime revision changed; refresh.");
  if(row.mode!==authority.mode||PAYMENT_RAILS.some(r=>row[r+"_enabled"]!==authority.enabled[r]))throw Error("Payment configuration changed or is unavailable.");
  // The active-mode authority only describes one environment. Both environments
  // have separate, non-secret Vault metadata. Read each pair independently so
@@ -61,9 +63,10 @@ export async function readPaymentConfiguration(actorId:string){
  const liveProbe="not_run" as const;
  if(await revision()!==rev)throw new Error("Payment configuration changed while reading; refresh.");
  const expected=brandedUrl(HITPAY_WEBHOOK_PATH);
- return paymentConfigView.parse({control_plane_version:"vault-control-v1",accepting_new_payments:false,revision:rev,mode:authority.mode,mode_source:"settings",sandbox,live,
-  enabled:authority.enabled,domain_rules:authority.domainRules,ready:{hitpay:false,whatsapp:false,duitnow:false},
-  effective_domain_rails:Object.fromEntries(PAYMENT_DOMAINS.map(domain=>[domain,Object.fromEntries(PAYMENT_RAILS.map(rail=>[rail,false]))])),
+ const accepting=runtime.acceptingNewPayments===true;
+ return paymentConfigView.parse({control_plane_version:"vault-control-v1",accepting_new_payments:accepting,revision:rev,mode:authority.mode,mode_source:"settings",sandbox,live,
+  enabled:authority.enabled,domain_rules:authority.domainRules,ready:accepting?runtime.ready:{hitpay:false,whatsapp:false,duitnow:false},
+  effective_domain_rails:Object.fromEntries(PAYMENT_DOMAINS.map(domain=>[domain,Object.fromEntries(PAYMENT_RAILS.map(rail=>[rail,accepting&&authorityAllows(runtime,domain,rail)]))])),
   webhook:{diagnostics_available:diagnosticsAvailable,configured_url_matches:row.live_webhook_url===expected,recent_valid:valid.length,
    recent_invalid:webhookRows.filter(r=>r.signature_valid===false).length,live_order_deliveries:liveCount,
    scope:"recent_100_local_deliveries_not_provider_proof"},live_probe:liveProbe});

@@ -1,4 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { adminMembershipKpis } from "@/lib/membership-admin.functions";
@@ -22,6 +24,14 @@ export function PaymentRecoveryOverview({
   scope: string;
 }) {
   const loadKpis = useServerFn(adminMembershipKpis);
+  const qc=useQueryClient();
+  useEffect(()=>{
+    const refresh=()=>{void qc.invalidateQueries({queryKey:["admin-mem-kpi-recovery",scope]});};
+    return createSafeChannel("admin:membership-recovery",ch=>{
+      ch.on("postgres_changes",{event:"*",schema:"public",table:"payments"},refresh);
+      ch.on("postgres_changes",{event:"*",schema:"public",table:"public_payment_methods"},refresh);
+    },status=>{if(status==="SUBSCRIBED")refresh();});
+  },[qc,scope]);
   const kpi = useQuery({
     queryKey: ["admin-mem-kpi-recovery", scope],
     queryFn: () => loadKpis(),
@@ -29,8 +39,9 @@ export function PaymentRecoveryOverview({
     retry: false,
     placeholderData: undefined,
     staleTime: 0,
-    refetchOnWindowFocus: true,
-    refetchInterval: 30_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: false,
   });
   const metrics: Record<string, unknown> | undefined =
     kpi.isSuccess &&

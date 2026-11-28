@@ -8,7 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import {strictAuthorityDomains,publicHitpayNotExpired} from "@/lib/store/payment-authority";
+import {strictAuthorityDomains,publicHitpayNotExpired,parseAcceptanceDomains} from "@/lib/store/payment-authority";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DEFAULT_PAYMENT_DOMAIN_RULES,
@@ -49,7 +49,11 @@ export function normalizePublicPaymentMethods(
 ): PublicPaymentMethods {
   const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const verified = row.authority_version === "payment-authority-v2" && typeof row.accepting_new_payments === "boolean";
-  const acceptingNewPayments = verified && row.accepting_new_payments === true;
+  let scopeValid=true;
+  let acceptingDomains:PaymentDomain[]|undefined;
+  try{acceptingDomains=parseAcceptanceDomains(row.accepting_domains);}catch{scopeValid=false;}
+  const acceptingNewPayments = verified && scopeValid && row.accepting_new_payments === true &&
+    (acceptingDomains===undefined||acceptingDomains.includes(domain));
   const hitpayEnabled = verified && row.hitpay_enabled === true;
   const whatsappEnabled = verified && row.whatsapp_enabled === true;
   const duitnowEnabled = verified && row.duitnow_enabled === true;
