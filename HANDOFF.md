@@ -1,3 +1,8 @@
+## 2026-11-29 MYT - R120 25 annotations / order-mode helper permission candidate
+
+- Owner added 11 numbered merchant order-detail annotations to prior 14; see specs/028-unified-commerce-sessions-release/evidence/r120-25-owner-annotations-20261129.md.
+- Production invoker trigger could not execute R112's restricted helper under service_role. Reproduced exact permission denial in isolated PostgreSQL under effective SET ROLE service_role. New narrowly scoped migration grants service_role only, preserves shopper denial and quote/mode immutability. 41/41 focused tests passed; target rehearsal/guard/merge/production installation/live QA separate.
+- Dot independent real-customer simulation scope: guest, newly registered free, three paid tiers, isolated Sandbox test orders, QA admin/customer two-context realtime, signup and mailbox verification. No live activation or genuine financial operations.
 ## 2026-11-28 MYT - R96 payment settings stability and seven-tab performance (owner annotations)
 
 - Three owner-marked production Store Settings annotations: switching Sandbox/Live must be predictable, verification/retry/status flicker must stop, Vault must show both stored environments without confusing storage with provider acceptance; user also requested fast navigation among seven tabs, Apple/Google/email auth and memory-leak checks. User explicitly prohibited messaging Lovable AI during its update.
