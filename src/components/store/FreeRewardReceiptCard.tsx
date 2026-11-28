@@ -65,7 +65,7 @@ const receiptDate = new Intl.DateTimeFormat("en-MY", {
 const formatDate = (timestamp: string) => `${receiptDate.format(new Date(timestamp))} MYT`;
 
 /** Own-account read only. Do not mount in the guest-token receipt branch. */
-export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string }) {
+export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOrderId?: string; quiet?: boolean }) {
   const { user, authConfirmed, actorRevision } = useAuth();
   const authLapsed = useIsAuthLapsed();
   const read = useServerFn(getMyFreeProductRewardReceipt);
@@ -102,8 +102,8 @@ export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string 
     },
     enabled: signedIn && request.success,
     retry: false,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: quiet ? 30_000 : 0,
+    gcTime: quiet ? 120_000 : 0,
     placeholderData: () => undefined,
     refetchOnWindowFocus: true,
     throwOnError: false,
@@ -115,7 +115,8 @@ export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string 
   const receipt = query.isError
     ? unavailableFreeRewardReceipt()
     : rewardReceiptForContext(query.data, claimOrderId);
-  const grant = !reading && receipt.state === "grant" ? receipt : null;
+  const grant = (!reading || quiet) && receipt.state === "grant" ? receipt : null;
+  if (quiet && !grant) return null;
   const copy = grant ? statusCopy[grant.status] : null;
   const heading =
     grant?.claim_relation === "source_claim"
@@ -142,7 +143,7 @@ export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string 
         </div>
       </div>
 
-      {reading ? (
+      {reading && !quiet ? (
         <p role="status" className="mt-4 text-sm text-mist">
           Checking your reward receipt…
         </p>
@@ -207,7 +208,7 @@ export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string 
         </div>
       )}
 
-      <button
+      {!quiet && <button
         type="button"
         aria-label="Refresh reward receipt"
         disabled={reading || !request.success}
@@ -221,7 +222,7 @@ export function FreeRewardReceiptCard({ claimOrderId }: { claimOrderId?: string 
           aria-hidden="true"
         />
         {reading ? "Checking receipt…" : "Refresh receipt"}
-      </button>
+      </button>}
     </section>
   );
 }

@@ -38,6 +38,10 @@ import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
 import { useAuth } from "@/lib/auth";
+import {useIsAuthLapsed} from "@/lib/auth-lapse";
+import {authBoot} from "@/lib/auth-boot";
+import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
+import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import { useI18n } from "@/lib/i18n";
 import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
@@ -278,7 +282,11 @@ function SuccessPage() {
     // only keep polling (for payment status) once a receipt actually loaded —
     // the old unconditional 6 s refetch kept resetting the query to pending,
     // so the page said "Loading your receipt…" forever.
-    refetchInterval: (q) => (isGuestView && q.state.data ? 6_000 : false),
+    refetchInterval: q => {
+      const receipt=q.state.data;
+      return isGuestView&&receipt?.has_payment_attempt&&["pending","pending_review"].includes(String(receipt.status))?6_000:false;
+    },
+    refetchIntervalInBackground:false,refetchOnWindowFocus:"always",refetchOnReconnect:"always",
     retry: (count, err) => !isTerminalReceiptError(err) && count < 1,
     throwOnError: false,
     // P0-1 (spec 021 §4): a forged or stale receipt link is a *user* condition,
@@ -290,13 +298,16 @@ function SuccessPage() {
   });
   // D-04: no token AND no session → the receipt read can only 401. Don't fire
   // it; show the "open your receipt link or sign in" state instead.
-  const { user, authConfirmed } = useAuth();
+  const {user,authConfirmed,actorRevision}=useAuth();
+  const lapsed=useIsAuthLapsed();
+  const actor=!isGuestView&&authConfirmed&&!lapsed?user?.id??null:null;
+  useCustomerCommerceRealtime(actor,actorRevision);
   const needsSignIn = !isGuestView && !!order_id && authConfirmed && !user;
   const signedInReceipt = useQuery({
-    queryKey: ["purchase-receipt", order_id],
-    enabled: !isGuestView && !!order_id && authConfirmed && !!user,
-    queryFn: () => getReceiptStatus({ data: { order_id: order_id! } }),
-    refetchInterval: 6_000,
+    queryKey: customerReadKey("purchase-receipt",actor,actorRevision,order_id??""),
+    enabled:!!order_id&&!!actor,
+    queryFn:({signal})=>readForCustomer({actor,revision:actorRevision,signal,current:()=>authBoot.getState(),read:transport=>getReceiptStatus({data:{order_id:order_id!},...transport})}),
+    refetchOnWindowFocus:"always",refetchOnReconnect:"always",
     retry: 1,
   });
 
@@ -557,7 +568,7 @@ function SuccessPage() {
             onOpen={() => nav({ to: "/library" })}
           />
         )}
-        {isFreeOrder && order_id && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+order_id} claimOrderId={order_id}/>}
+        {isFreeOrder && order_id && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+order_id} claimOrderId={order_id} quiet/>}
         {!isSandboxPayment && orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
           // ids are never treated as entitlement ids.

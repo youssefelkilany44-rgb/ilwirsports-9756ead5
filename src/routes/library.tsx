@@ -15,6 +15,9 @@ import {
   libraryTicketFailureCopy,
 } from "@/lib/store/library-presentation";
 import { withAuthFallback } from "@/lib/query-client";
+import {authBoot} from "@/lib/auth-boot";
+import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
+import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -30,27 +33,29 @@ export const Route = createFileRoute("/library")({
 
 export function LibraryPage() {
   const authLapsed = useIsAuthLapsed();
-  const { user, authConfirmed } = useAuth();
+  const { user, authConfirmed, actorRevision } = useAuth();
   const actor = authConfirmed && !authLapsed ? user?.id ?? null : null;
   const authPending = !authConfirmed && !authLapsed;
-  return <LibraryActorPage key={actor ?? (authPending ? "pending" : "restricted")} actor={actor} authPending={authPending} />;
+  return <LibraryActorPage key={actor ? actor+":"+actorRevision : (authPending ? "pending" : "restricted")} actor={actor} revision={actorRevision} authPending={authPending} />;
 }
 
-function LibraryActorPage({ actor, authPending }: { actor: string | null; authPending: boolean }) {
+function LibraryActorPage({actor,revision,authPending}:{actor:string|null;revision:number;authPending:boolean}) {
   const { t } = useI18n();
   const fn = useServerFn(listMyLibrary);
   const lapsed = !actor && !authPending;
+  useCustomerCommerceRealtime(actor,revision);
   const mounted = useRef(false);
   useLayoutEffect(() => { mounted.current=true; return () => { mounted.current=false; }; }, []);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["my-library", actor],
-    queryFn: withAuthFallback(async () => {
-      const result=await fn();
+    queryKey: customerReadKey("my-library",actor,revision),
+    queryFn: ({signal})=>withAuthFallback(async () => {
+      const result=await readForCustomer({actor,revision,signal,current:()=>authBoot.getState(),read:transport=>fn(transport)});
       if(!actor || result?.viewerId!==actor || !Array.isArray(result.items)) throw new Error("library_unavailable");
       return result;
-    }),
+    })(),
     enabled: !!actor,
     placeholderData: undefined,
+    staleTime:30_000,retry:1,refetchOnWindowFocus:"always",refetchOnReconnect:"always",
   });
   // An auth-fallback NULL is not an empty library. Treat it as restricted.
   const authUnavailable = lapsed || data === null;
@@ -125,7 +130,6 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
     <div className="mx-auto max-w-5xl pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom,0px)+3rem)]">
       {header}
       <main className="px-4 py-6 sm:px-6">
-        {actor && <FreeRewardReceiptCard key={actor}/>}
         <section
           className="mb-5 rounded-2xl border border-border bg-card/70 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
           aria-label="Digital library overview"
@@ -137,12 +141,11 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
             <div>
               <p className="font-display text-xl font-semibold text-pearl">Your digital locker</p>
               <p className="mt-1 text-sm text-mist">
-                Files you have permission to access. Download allowances and file readiness come
-                from your account.
+                Your purchased and claimed digital products, ready whenever you need them.
               </p>
             </div>
           </div>
-          {!isLoading && !isError && !scopeMismatch && (
+          {!isLoading && data !== undefined && !scopeMismatch && (
             <p role="status" className="mt-3 shrink-0 text-xs font-semibold text-mist sm:mt-0">
               {items.length} owned {items.length === 1 ? "item" : "items"}
             </p>
@@ -163,7 +166,7 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
               />
             ))}
           </div>
-        ) : (isError || scopeMismatch) ? (
+        ) : ((isError && data === undefined) || scopeMismatch) ? (
           <div
             className="rounded-2xl border border-rose-500/30 bg-card p-6 text-center"
             data-testid="library-failed"
@@ -171,7 +174,7 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
           >
             <p className="text-sm font-semibold text-pearl">{t("library.failed")}</p>
             <p className="mt-2 text-xs text-mist">
-              Your entitlements could not be verified. No download allowance has been assumed.
+              We could not load your digital products. Your access has not changed.
             </p>
             <button
               type="button"
@@ -292,6 +295,7 @@ function LibraryActorPage({ actor, authPending }: { actor: string | null; authPe
             })}
           </ul>
         )}
+        {actor && <FreeRewardReceiptCard key={actor} quiet />}
       </main>
     </div>
   );

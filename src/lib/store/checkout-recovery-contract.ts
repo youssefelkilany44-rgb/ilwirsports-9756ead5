@@ -35,3 +35,30 @@ export function parseCheckoutProofReply(value:unknown,scope:CheckoutRecoveryScop
 export function mayReenterOriginalCheckout(reply:CheckoutRecoveryResult|null,requestId:string):boolean {
  return !!reply&&reply.request_id===requestId&&(reply.state==="ready"||reply.state==="absent");
 }
+
+import { GuestOrderSchema, ShippingSchema, type GuestCheckoutCreationRequest, type MemberCheckoutCreationRequest } from "@/lib/store/checkout-request-contract";
+
+export type CheckoutJourneyDisposition = "recorded" | "resume" | "closed_unpaid" | "settled";
+export type CheckoutJourneyReply = {
+ receipt: CheckoutRecoveryResult;
+ disposition: CheckoutJourneyDisposition;
+ original_request: MemberCheckoutCreationRequest | GuestCheckoutCreationRequest | null;
+};
+/** Historical proof is still not payment authority. This separate envelope can
+ * restore a proven original request or retire a terminal local marker only. */
+export function parseCheckoutJourneyReply(raw:unknown,scope:CheckoutRecoveryScope & {creationSecret?:string}):CheckoutJourneyReply {
+ const refuse=()=>{throw Error("checkout_journey_unavailable");};
+ if(!object(raw)||Object.keys(raw).sort().join(",")!=="disposition,original_request,receipt")return refuse();
+ const receipt=parseCheckoutProofReply(raw.receipt,scope);
+ const disposition=raw.disposition;
+ if(disposition!=="recorded"&&disposition!=="resume"&&disposition!=="closed_unpaid"&&disposition!=="settled")return refuse();
+ if(disposition!=="recorded"&&receipt.state!=="ready")return refuse();
+ if(disposition!=="resume"){
+  if(raw.original_request!==null)return refuse();
+  return {receipt,disposition,original_request:null};
+ }
+ const parsed=scope.guest?GuestOrderSchema.strict().safeParse(raw.original_request):ShippingSchema.strict().safeParse(raw.original_request);
+ if(!parsed.success||parsed.data.creation_request_id!==scope.requestId||parsed.data.expected_quote_hash!==scope.quoteHash)return refuse();
+ if(scope.guest&&(!scope.creationSecret||!("creation_secret" in parsed.data)||parsed.data.creation_secret!==scope.creationSecret))return refuse();
+ return {receipt,disposition,original_request:parsed.data};
+}

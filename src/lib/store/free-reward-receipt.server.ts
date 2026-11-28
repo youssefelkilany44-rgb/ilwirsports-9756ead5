@@ -20,6 +20,7 @@ export const FREE_REWARD_RECEIPT_TIMEOUT_MS = 3_000;
 export async function readMyFreeRewardReceipt(
   client: FreeRewardReceiptRpcClient,
   raw: unknown = {},
+  verifyNoGrant?: () => Promise<boolean>,
 ): Promise<FreeRewardReceipt> {
   const input = freeRewardReceiptReadSchema.safeParse(raw);
   if (!input.success) throw new Error("FREE_REWARD_RECEIPT_INVALID_REQUEST");
@@ -32,7 +33,13 @@ export async function readMyFreeRewardReceipt(
           p_claim_order_id: claimOrder,
         })
         .abortSignal(controller.signal);
-      if (error) return unavailableFreeRewardReceipt();
+      if (error) {
+        const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+        if ((code === "PGRST202" || code === "42883") && verifyNoGrant && await verifyNoGrant() === true) {
+          return { state: "none", claim_order_id: claimOrder, cart_eligibility: "not_evaluated" };
+        }
+        return unavailableFreeRewardReceipt();
+      }
       const result = freeRewardReceiptSchema.safeParse(data);
       if (!result.success) return unavailableFreeRewardReceipt();
       if (result.data.state !== "unavailable" && result.data.claim_order_id !== claimOrder) {

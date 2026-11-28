@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import {useCustomerOrderHistory} from "@/hooks/use-customer-order-history";
+import {useIsAuthLapsed} from "@/lib/auth-lapse";
 import { Package, ArrowRight, X } from "lucide-react";
-import { getMyOrders } from "@/lib/orders.functions";
-import { withAuthFallbackArray } from "@/lib/query-client";
 import { useAuth } from "@/lib/auth";
 
 // Statuses worth nudging a shopper about — an order that's still in motion.
@@ -29,18 +27,12 @@ function readDismissed(): string | null {
  * stays out of the way once acknowledged, but returns for a new order.
  */
 export function ActiveOrderNudge() {
-  const { user } = useAuth();
-  const fn = useServerFn(getMyOrders);
+  const {user,authConfirmed,actorRevision}=useAuth();
+  const lapsed=useIsAuthLapsed();
+  const actor=authConfirmed&&!lapsed?user?.id??null:null;
   const [dismissed, setDismissed] = useState<string | null>(() => readDismissed());
 
-  const { data } = useQuery({
-    queryKey: ["my-orders", "store-nudge"],
-    queryFn: withAuthFallbackArray<any>(() => fn() as any),
-    // getMyOrders is auth-gated; guests never fire it (avoids a pointless
-    // 401 round-trip and the non-array error payload that came back with it).
-    enabled: Boolean(user),
-    staleTime: 60_000,
-  });
+  const {data}=useCustomerOrderHistory(actor,actorRevision);
 
   const active = useMemo(() => {
     // Defensive: getMyOrders can resolve to a non-array error payload for an
@@ -50,7 +42,7 @@ export function ActiveOrderNudge() {
     return data.find((o) => Boolean(o && typeof o === "object" && ACTIVE.has(o.status))) ?? null;
   }, [data]);
 
-  if (!active || dismissed === active.id) return null;
+  if (!actor || !active || dismissed === active.id) return null;
 
   const label = String(active.status ?? "").replace("_", " ");
 

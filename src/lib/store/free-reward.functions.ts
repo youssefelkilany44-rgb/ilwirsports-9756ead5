@@ -47,5 +47,10 @@ export const getMyFreeProductRewardReceipt = createServerFn({ method: "GET" })
     (await import("./free-reward-receipt.server")).readMyFreeRewardReceipt(
       context.supabase as unknown as FreeRewardReceiptRpcClient,
       data,
+      async () => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { readFreeRewardQuote } = await import("./free-reward-quote.server");
+        return (await readFreeRewardQuote(supabaseAdmin as any, context.userId)).status === "none";
+      },
     ),
   );

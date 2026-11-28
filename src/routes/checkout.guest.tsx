@@ -2,6 +2,8 @@ import {guestReentryRequest,guestOriginalInput,matchesOriginalCheckoutRequest,fr
 import {replayGuestCheckoutCreation} from "@/lib/guest-checkout.functions";
 import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import { readCheckoutCreationIdentity,rememberCheckoutCreation } from "@/lib/store/checkout-creation-identity";
+import {parseGuestCheckoutCreation} from "@/lib/store/checkout-request-contract";
+import type {CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
 import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "@/components/store/CheckoutCreationRecovery";
 /**
  * Guest checkout — public route. No auth wall, no create-account form.
@@ -168,6 +170,7 @@ function GuestCheckoutPage() {
   const creationHold = useRef(false);
   const [creationUncertain, setCreationUncertain] = useState(false);
   const recovery=useCheckoutCreationRecovery(true,{actor,revision:actorRevision,guest:true,isCurrent},creationUncertain);
+  useEffect(()=>{if(recovery.retired){creationHold.current=false;setCreationUncertain(false);}},[recovery.retired]);
   const [paymentStatus, setPaymentStatus] = useState<"idle" | "starting" | "ready" | "closed" | "error">("idle");
 
   const fetchProduct = useServerFn(getProduct);
@@ -365,10 +368,10 @@ function GuestCheckoutPage() {
     onSettled: () => { submitInFlight.current = false; },
   });
 
-  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields)=>{
+  const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields,restored?:CheckoutJourneyReply["original_request"])=>{
     assertCurrent();if(!saved.order_id)throw Error("checkout_replay_unavailable");
     requireOriginalCheckoutCreationIdentity(window.sessionStorage,actor,true,saved,saved.quote_hash);
-    const request=fields?(!missingKit&&items.length?freezeCheckoutRequest(guestReentryRequest(saved,fields,items)):null):
+    const request=restored?freezeCheckoutRequest(parseGuestCheckoutCreation(restored)):fields?(!missingKit&&items.length?freezeCheckoutRequest(guestReentryRequest(saved,fields,items)):null):
       matchesOriginalCheckoutRequest(saved,originalCreationRequest)?originalCreationRequest:null;
     if(!request)throw Error("checkout_replay_unavailable");
     const result=await verifyExactGuest(request,saved.order_id);
@@ -382,7 +385,7 @@ function GuestCheckoutPage() {
     setCart(request.items);
   };
   if(!orderAttempt&&!pay&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!missingKit&&items.length>0}
-    onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={saved=>replayOriginal(saved)} onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}}/>;
+    onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)} onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}}/>;
 
   if (!orderAttempt&&(ucp_cart || ucp_token)) {
     if (!ucp_cart || !ucp_token || agentCart.isError) return (

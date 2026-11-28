@@ -1,3 +1,5 @@
+vi.mock("@/hooks/use-customer-commerce-realtime", () => ({ useCustomerCommerceRealtime: () => undefined }));
+vi.mock("@/components/orders/CustomerOrderNotes",()=>({CustomerOrderNotes:()=>null}));
 /**
  * Spec 014 T-014-058 — customer order journey states (FR-228).
  *
@@ -36,7 +38,7 @@ vi.mock("@/lib/auth-lapse", () => ({
 // D-055 (2026-10-11): /orders now also shows the restricted state to a
 // confirmed signed-out visitor, so these signed-in states need a signed-in user.
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 1 }),
 }));
 
 vi.mock("@/components/AuthLapseEmpty", () => ({
@@ -162,7 +164,8 @@ describe("T-014-058 /orders — the five journey states render in the DOM", () =
     expect(failed).toBeTruthy();
     expect(failed.getAttribute("role")).toBe("alert");
     expect(screen.getByText(/couldn't load your orders/i)).toBeTruthy();
-    expect(screen.getByText(/network down/)).toBeTruthy();
+    expect(screen.queryByText(/network down/)).toBeNull();
+    expect(screen.getByText(/check your connection and try again/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
 
     // THE negative control for this task: an error must not read as "no orders".

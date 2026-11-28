@@ -445,3 +445,17 @@ describe("claim-success receipt presentation gate", () => {
     expect(confirmedFreeClaimOrderId(confirmed, "invalid-order")).toBeNull();
   });
 });
+
+describe("R103 quiet customer reward panel", () => {
+  it("does not render a technical error panel for an optional unavailable reward", async () => {
+    h.read.mockResolvedValue({ state: "unavailable", cart_eligibility: "not_evaluated" });
+    const { client } = mount({ quiet: true });
+    await act(async () => { await client.getQueryCache().findAll()[0]?.promise; });
+    expect(screen.queryByRole("region", { name: "Your free-claim reward receipt" })).toBeNull();
+  });
+  it("keeps verified rewards visible without a manual refresh button", async () => {
+    mount({ quiet: true });
+    await screen.findByText("Available on your account");
+    expect(screen.queryByRole("button", { name: "Refresh reward receipt" })).toBeNull();
+  });
+});

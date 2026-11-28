@@ -1,3 +1,5 @@
+vi.mock("@/hooks/use-customer-commerce-realtime", () => ({ useCustomerCommerceRealtime: () => undefined }));
+vi.mock("@/components/store/FreeRewardReceiptCard",()=>({FreeRewardReceiptCard:()=>null}));
 /**
  * Spec 015 T023 / FR-C04 — "My library" page, receipt link, admin resend/revoke.
  *
@@ -41,7 +43,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
 // F-004 (2026-10-05): the library only reads for a confirmed signed-in user.
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true, actorRevision: 1 }),
 }));
 vi.mock("@/lib/query-client", () => ({
   // T085: the page uses the nullable object form (listMyLibrary resolves
@@ -100,7 +102,7 @@ describe("T023 library page states", () => {
     queryState({ data: undefined, isLoading: true, isError: false });
     render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-loading")).toBeDefined();
-    expect(mockedQuery).toHaveBeenLastCalledWith(expect.objectContaining({queryKey:["my-library","u-1"],enabled:true}));
+    expect(mockedQuery).toHaveBeenLastCalledWith(expect.objectContaining({queryKey:["my-library","u-1",1],enabled:true}));
   });
 
   it("renders the failed state with a retry that refetches", () => {
