@@ -23,6 +23,7 @@ export type SlipItem = {
   unit_price_cents?: number | null;
   /** "physical" | "digital" | "power_up" — resolved by getOrderDetailAdmin. */
   product_kind?: string | null;
+  product_kind_verified?: boolean;
   customer_input_snapshot?: {
     values?: Record<string, string>;
     display?: Array<{ id: string; label: string; value: string }>;
@@ -49,7 +50,7 @@ export function manufacturingExportRows(
       "Printing",
       "Restock",
     ],
-    ...buildPackingSlip(items).physical.map((item) => {
+    ...items.filter((item) => item.product_kind === "physical" && item.product_kind_verified !== false && item.manufacturing_tracked === true).map((item) => {
       const values = item.customer_input_snapshot?.values;
       return [
         orderId,
