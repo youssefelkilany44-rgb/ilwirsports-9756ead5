@@ -24,6 +24,7 @@ import {
   resendOrderReceiptAdmin,
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
+import { presentAdminRefund } from "@/lib/refund/admin-refund-presentation";
 import { trackRefund } from "@/lib/commerce-events";
 import { downloadManufacturingWorkbook, manufacturingExportRows } from "@/lib/packing-slip";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
@@ -289,33 +290,33 @@ function OrderDetailPage() {
           restock: v.restock === true,
         },
       }),
-    onSuccess: (res: any) => {
-      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+    onSuccess: (res, v) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", v.orderId] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
-      if (res?.status === "UNVERIFIED") {
-        toast.warning("Refund recorded as UNVERIFIED (provider reference missing)");
-      } else {
-        toast.success("Order refunded successfully");
-        // Canonical GA4 refund: nets out the original purchase. Same
-        // transaction_id the purchase event used — never a new id.
-        const o: any = data?.order ?? data;
-        const refundItems = Array.isArray(o?.order_items)
-          ? o.order_items.map((it: any) => ({
-              item_id: String(it.product_id ?? it.variant_id ?? it.id ?? "unknown"),
-              item_name: String(it.title ?? it.product_title ?? "Item"),
-              price: Number(it.unit_price_cents ?? 0) / 100,
-              quantity: Number(it.quantity ?? 1),
-              currency: String(o?.currency ?? "MYR"),
-            }))
-          : [];
-        if (refundItems.length > 0) {
-          trackRefund({
-            transaction_id: String(o?.id ?? id),
-            items: refundItems,
-            value: Number(res?.amount_cents ?? o?.grand_total_cents ?? 0) / 100,
+      const o: any = data?.order ?? data;
+      const presentation = presentAdminRefund(res, o?.id === v.orderId ? o : null);
+      if (presentation.tone === "warning") toast.warning(presentation.message);
+      else if (presentation.tone === "error") toast.error(presentation.message);
+      else toast.success(presentation.message);
+      // Analytics is not the refund ledger. Never report an unconfirmed,
+      // replayed, Sandbox, unknown-environment or partial-line refund.
+      if (presentation.analyticsAmountCents === null || o?.id !== v.orderId) return;
+      const refundItems = Array.isArray(o?.order_items)
+        ? o.order_items.map((it: any) => ({
+            item_id: String(it.product_id ?? it.variant_id ?? it.id ?? "unknown"),
+            item_name: String(it.title ?? it.product_title ?? "Item"),
+            price: Number(it.unit_price_cents ?? 0) / 100,
+            quantity: Number(it.quantity ?? 1),
             currency: String(o?.currency ?? "MYR"),
-          });
-        }
+          }))
+        : [];
+      if (refundItems.length > 0) {
+        trackRefund({
+          transaction_id: String(o?.id ?? id),
+          items: refundItems,
+          value: presentation.analyticsAmountCents / 100,
+          currency: String(o?.currency ?? "MYR"),
+        });
       }
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not refund order"),
