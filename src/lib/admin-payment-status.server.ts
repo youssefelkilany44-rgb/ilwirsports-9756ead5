@@ -61,6 +61,23 @@ export async function updatePaymentStatusCore(
   if (priorError) throw new Error(priorError.message);
   if (!priorPayment) throw new Error("This payment could not be found.");
   const previousStatus = (priorPayment as any).status as typeof data.status;
+  if(data.status==="succeeded"&&priorPayment.order_id&&["duitnow","whatsapp"].includes(String(priorPayment.provider))){
+    const {data:bound,error:boundError}=await supabaseAdmin.from("orders").select("payment_mode,commerce_quote").eq("id",priorPayment.order_id).maybeSingle();
+    if(boundError)throw Error(boundError.message);
+    if(bound?.commerce_quote!=null){
+      if(data.provider_ref!==undefined)throw Error("Receipt reference cannot be replaced during approval");
+      const {data:approved,error}=await (supabaseAdmin.rpc as any)("approve_store_manual_payment_v1",{p_payment_id:data.id,p_actor:userId});
+      if(error||approved?.ok!==true||approved.mode!==bound.payment_mode)throw Error("Manual approval not confirmed; reconcile order before retrying");
+      if(approved.created===true&&approved.mode==="live"){
+        try{
+          const {recordStoreEvent}=await import("@/lib/store-events.server");
+          await recordStoreEvent({event:"payment_success",order_id:priorPayment.order_id,user_id:priorPayment.user_id??null,amount_cents:priorPayment.amount_cents??null,currency:priorPayment.currency??null,mode:"live",event_id:priorPayment.order_id});
+        }catch{console.warn("Store manual approval committed; analytics event unavailable.");}
+        try{await notifyCustomerBestEffort(supabaseAdmin as any,{userId:priorPayment.user_id??null,type:"payment_update",title:"Payment succeeded",body:"Your payment was marked as succeeded.",link:"/orders",logTag:"storeManualApproval"});}catch{console.warn("Store manual approval committed; customer notification unavailable.");}
+      }
+      return {ok:true};
+    }
+  }
   if (previousStatus === data.status) {
     // The payment CAS may have won while the subsequent order update failed.
     // Reconcile ONLY a receipt-bound manual payment; do not touch a closed

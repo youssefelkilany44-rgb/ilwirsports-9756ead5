@@ -14,17 +14,20 @@ const mocks = vi.hoisted(() => ({
   search: { variant: "11111111-1111-4111-8111-111111111111", qty: 2, slug: "alpha-jersey", draft: "22222222-2222-4222-8222-222222222222" },
   navigate: vi.fn(), quote: vi.fn(), create: vi.fn(),
 }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user, authConfirmed: mocks.confirmed, loading: mocks.loading }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user, authConfirmed: mocks.confirmed, loading: mocks.loading, actorRevision: 1 }) }));
+vi.mock("@/lib/auth-boot",()=>({authBoot:{getState:()=>({user:mocks.user,authConfirmed:mocks.confirmed,loading:mocks.loading,actorRevision:1,session:mocks.user?{user:mocks.user,access_token:"fixture-token"}:null})}}));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }), useNavigate: () => mocks.navigate,
+  createFileRoute: () => (options: unknown) => ({ options, useSearch: () => mocks.search }), useNavigate: () => mocks.navigate, Link: ({children}: {children:React.ReactNode}) => <a>{children}</a>,
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", async (importOriginal) => ({ ...await importOriginal<typeof import("@tanstack/react-start")>(), useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/store-offers.functions", () => ({ getStoreOffersPublic: vi.fn(async () => []) }));
 vi.mock("@/lib/ucp/guest-cart.functions", () => ({ readUcpGuestCart: vi.fn() }));
-vi.mock("@/lib/orders.functions", () => ({ STORE_CURRENCY: "MYR" }));
+vi.mock("@/lib/orders.functions", () => ({ STORE_CURRENCY: "MYR", getMemberCheckoutRecoveryJourney: vi.fn() }));
 vi.mock("@/lib/store.functions", () => ({ getProduct: vi.fn(async () => ({ product: { title: "Alpha Jersey" } })) }));
-vi.mock("@/lib/guest-checkout.functions", () => ({ createGuestOrder: mocks.create, startHitpayGuestCheckout: vi.fn(), validateGuestRewardCode: vi.fn() }));
+vi.mock("@/lib/guest-checkout.functions", () => ({ createGuestOrder: mocks.create, replayGuestCheckoutCreation:vi.fn(),getGuestCheckoutRecoveryJourney:vi.fn(), startHitpayGuestCheckout: vi.fn(), validateGuestRewardCode: vi.fn() }));
 vi.mock("@/hooks/useCommerceQuote", () => ({ useCommerceQuote: (...args: unknown[]) => mocks.quote(...args) }));
 vi.mock("@/components/navigation/BackButton", () => ({ BackButton: () => null }));
+vi.mock("@/components/store/GuestManualPaymentPanel", () => ({ GuestManualPaymentPanel: () => null }));
 vi.mock("@/components/payments/HitPayEmbed", () => ({ HitPayEmbed: () => null }));
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => <p>Quoted total</p> }));
 vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));
@@ -95,8 +98,8 @@ describe("guest checkout private draft recovery", () => {
     expect(screen.getByRole("region", { name: "Your kit" })).toHaveTextContent("Name + number · Name YUSUF · No. 07");
     const email = document.querySelector<HTMLInputElement>('input[type="email"]')!;
     fireEvent.change(email, { target: { value: "private@example.com" } });
-    reconcilePersonalizationActor("member-A", null);
-    mocks.user = { id: "member-A" };
+    reconcilePersonalizationActor("11111111-1111-4111-8111-111111111119", null);
+    mocks.user = { id: "11111111-1111-4111-8111-111111111119" };
     view.rerender(page(client));
     expect(screen.queryByText(/YUSUF/)).toBeNull();
     expect(document.querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe("");

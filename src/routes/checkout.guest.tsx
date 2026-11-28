@@ -10,8 +10,8 @@ import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "@/components
  *
  * Accepts a single variant via URL: `/checkout/guest?variant=<uuid>&qty=1`.
  * (Multi-item guest carts can be layered on later via a localStorage cart.)
- * Server computes all totals via `createGuestOrder`; on submit we mint the
- * order + open the HitPay embed in-app. After payment the webhook stealth-
+ * Server computes all totals via `createGuestOrder`; on submit we save the
+ * order, then offer its authorized rails. After Live HitPay payment the webhook stealth-
  * creates the account and emails the magic link + receipt.
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -30,6 +30,7 @@ import {
   startHitpayGuestCheckout,
   validateGuestRewardCode,
 } from "@/lib/guest-checkout.functions";
+import { GuestManualPaymentPanel } from "@/components/store/GuestManualPaymentPanel";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -44,7 +45,7 @@ import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { createFreeClaimScopedFetch } from "@/lib/store/free-claim-scoped-fetch";
-import { createOrResumeGuestPayment, GuestOrderCreationUncertain, type GuestOrderAttempt, type GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
+import { createOrResumeGuestOrder, createOrResumeGuestPayment, GuestOrderCreationUncertain, type GuestOrderAttempt, type GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
 export { assertGuestPaymentResponse, createOrResumeGuestPayment } from "@/lib/store/guest-checkout-attempt";
 export type { GuestOrderInput, GuestOrderResult, GuestOrderAttempt, GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
 import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
@@ -282,7 +283,7 @@ function GuestCheckoutPage() {
     // The order is created before payment startup. Automatic mutation retries
     // could create a second order after startup fails before state rerenders.
     retry: false,
-    mutationFn: async () => {
+    mutationFn: async (rail?: "hitpay") => {
       assertCurrent();
       const savedAttempt = orderAttemptRef.current ?? orderAttempt;
       if ((!savedAttempt&&recovery.held)||creationHold.current) throw new GuestOrderCreationUncertain();
@@ -300,7 +301,7 @@ function GuestCheckoutPage() {
         digital:digitalOnly,email,name:shippingName,phone,address,city,postcode,country,
         notes:"",reward:appliedReward?.code??"",gift:selectedGiftVariantId??"",
       },items);
-      return createOrResumeGuestPayment({
+      const options: Parameters<typeof createOrResumeGuestPayment>[0] = {
         attempt: savedAttempt,
         input,
         quote: quoteForSubmit,
@@ -342,7 +343,9 @@ function GuestCheckoutPage() {
         // A resumed attempt must come back in the same environment it started
         // in; a switch is stopped rather than silently charged.
         previousMode: previousPaymentMode.current,
-      });
+      };
+      if(rail==="hitpay")return createOrResumeGuestPayment(options);
+      return {attempt:await createOrResumeGuestOrder(options),payment:null};
     },
     onMutate: () => {
       setPaymentStatus("starting");
@@ -351,9 +354,9 @@ function GuestCheckoutPage() {
       if (!isCurrent()) return;
       orderAttemptRef.current = res.attempt;
       setOrderAttempt(res.attempt);
-      previousPaymentMode.current = res.payment.mode;
+      if(res.payment)previousPaymentMode.current = res.payment.mode;
       setPay(res.payment);
-      setPaymentStatus("ready");
+      setPaymentStatus(res.payment?"ready":"idle");
     },
     onError: (e: any) => {
       if (!isCurrent()) return;
@@ -542,7 +545,7 @@ function GuestCheckoutPage() {
           <button type="button" className="mt-3 block min-h-11 underline" onClick={() => nav({ to: "/settings/support/contact" })}>Contact support</button>
         </div>
       )}
-      {orderAttempt && !pay && (
+      {orderAttempt && !pay && paymentStatus!=="idle" && (
         <div
           role={paymentStatus === "error" ? "alert" : "status"}
           className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100/90"
@@ -595,6 +598,14 @@ function GuestCheckoutPage() {
             }}
           />
         </div>
+      ) : orderAttempt && previousPaymentMode.current ? (
+        <div className="mt-6 space-y-4">
+          <CommerceQuoteSummary quote={orderAttempt.quote} />
+          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
+            verifyOriginal={async()=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==previousPaymentMode.current)throw new GuestOrderCreationUncertain();}}
+            hitpayBusy={submit.isPending} onHitpay={()=>{if(!isCurrent()||submitInFlight.current)return;submitInFlight.current=true;submit.mutate("hitpay");}}
+            onReceipt={()=>nav({to:"/checkout/success",search:{order_id:orderAttempt.order.id,token:orderAttempt.order.guest_token}})} />
+        </div>
       ) : (
         <form
           className="mt-6 space-y-3"
@@ -602,7 +613,7 @@ function GuestCheckoutPage() {
             e.preventDefault();
             if (!isCurrent() || submitInFlight.current || creationHold.current) return;
             submitInFlight.current = true;
-            submit.mutate();
+            submit.mutate(undefined);
           }}
         >
           <GuestCheckoutField

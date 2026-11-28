@@ -9,7 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
  * the single source both the client caller and the server resolver read.
  */
 export const STORE_CURRENCY = "MYR";
-import { getRequest } from "@tanstack/react-start/server";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -66,7 +66,11 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
       .eq("id", data.order_id)
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
-    if (order.commerce_quote != null) assertQuotedStoreManualPaymentMode(order.payment_mode);
+    if (order.commerce_quote != null) {
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
+      const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
+      await assertOrderRailAllowed(order.id,"duitnow");
+    }
 
     const path = `${userId}/${order.id}-${Date.now()}.${data.ext.toLowerCase()}`;
     const { data: signed, error } = await supabaseAdmin.storage
@@ -76,13 +80,30 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     return { signedUrl: signed.signedUrl, path: signed.path, token: signed.token };
   });
 
-export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
+export const getDuitnowQrPublicUrl = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({order_id:z.string().uuid(),guest_token:z.string().uuid().optional()}).strict().optional().parse(input))
+  .handler(async (input) => {
+  const request=input?.data;
+  if(request)setResponseHeader("Cache-Control","no-store");
   try {
     // The legacy enabled flag alone is not authority to initiate a NEW payment.
+    if(request){
+      const {resolveOptionalRequestUserId,assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
+      await assertOrderBuyerAccess({orderId:request.order_id,callerUserId:request.guest_token?null:await resolveOptionalRequestUserId(),guestToken:request.guest_token??null});
+      const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");
+      const access=await assertOrderRailAllowed(request.order_id,"duitnow");
+      if(access.domain!=="store")throw Error("Store order required");
+      const {data:order,error}=await supabaseAdmin.from("orders").select("payment_mode").eq("id",request.order_id).single();
+      if(error||!order)throw Error("Order unavailable");
+      const {data:state,error:stateError}=await supabaseAdmin.rpc("admin_payment_readiness_v2");
+      if(stateError||!state||(state as any).mode!==order.payment_mode||(state as any).ready?.duitnow!==true)return {url:null};
+      if(order.payment_mode==="sandbox")return {url:"/sandbox-duitnow-test.svg"};
+      if(order.payment_mode!=="live")return {url:null};
+    }
     // This public, order-unbound endpoint must fail closed until the payment
     // acceptance plane is explicitly verified and enabled in a later release.
     const { data: readiness, error: readinessError } = await supabaseAdmin.rpc("admin_payment_readiness_v2");
-    if (readinessError || !readiness || (readiness as { ready?: { duitnow?: boolean } }).ready?.duitnow !== true)
+    if (readinessError || !readiness || (readiness as any).mode === "sandbox" || (readiness as { ready?: { duitnow?: boolean } }).ready?.duitnow !== true)
       return { url: null };
     const { data, error } = await supabaseAdmin
       .from("hitpay_settings")
@@ -600,11 +621,77 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,userId)).receipt_status; } catch {receiptStatus="ocr_failed";}
-      try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
-      try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
+      if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
+      if(order.payment_mode==="live")try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
     }
     let whatsappNumber:string|null=null;
-    if(!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
+    if(order.payment_mode==="live"&&!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
+    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
+  });
+
+export const getGuestStoreReceiptUploadUrl = createServerFn({method:"POST"})
+  .inputValidator((input:unknown)=>z.object({order_id:z.string().uuid(),guest_token:z.string().uuid(),ext:z.string().regex(/^(png|jpe?g|heic|heif)$/i).default("jpg")}).strict().parse(input))
+  .handler(async ({data})=>{
+    setResponseHeader("Cache-Control","no-store");
+    const {assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
+    await assertOrderBuyerAccess({orderId:data.order_id,callerUserId:null,guestToken:data.guest_token});
+    const {data:order,error}=await supabaseAdmin.from("orders").select("id,status,user_id,payment_mode,commerce_quote").eq("id",data.order_id).maybeSingle();
+    if(error||!order||order.user_id!==null||order.status!=="pending"||!order.commerce_quote)throw Error("Order unavailable");
+    assertQuotedStoreManualPaymentMode(order.payment_mode);
+    const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");
+    if((await assertOrderRailAllowed(order.id,"duitnow")).domain!=="store")throw Error("Store order required");
+    const path=order.id+"/"+order.id+"-"+Date.now()+"."+data.ext.toLowerCase();
+    const {data:signed,error:uploadError}=await supabaseAdmin.storage.from("manual-payments").createSignedUploadUrl(path);
+    if(uploadError||!signed)throw Error("Receipt upload unavailable");
+    return {signedUrl:signed.signedUrl,path:signed.path,token:signed.token};
+  });
+
+export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
+  .inputValidator((d: { order_id: string; guest_token:string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), guest_token:z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional() }).strict().parse(d))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control","no-store");
+    const {assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
+    await assertOrderBuyerAccess({orderId:data.order_id,callerUserId:null,guestToken:data.guest_token});
+    const userId=data.order_id;
+    const { isReceiptIdentifier } = await import("@/lib/store/digital-journey-evidence");
+    const prefix = userId + "/" + data.order_id + "-";
+    if (!isReceiptIdentifier(userId) || !data.receipt_path.startsWith(prefix) || !/^\d{1,20}\.(png|jpe?g|heic|heif)$/.test(data.receipt_path.slice(prefix.length))) throw new Error("Invalid receipt path");
+    const {data:order,error:readError}=await supabaseAdmin.from("orders").select("id,user_id,status,total_cents,currency,commerce_quote,payment_mode,reservation_expires_at,reservation_released,guest_expires_at").eq("id",data.order_id).is("user_id",null).maybeSingle();
+    if(readError||!order||order.user_id!==null)throw new Error("Order not found");
+    const {hashCommerceQuote,COMMERCE_QUOTE_VERSION,PERSONALIZED_COMMERCE_QUOTE_VERSION}=await import("@/lib/commerce-quote");
+    const q=order.commerce_quote as any;
+    if(!q||![COMMERCE_QUOTE_VERSION,PERSONALIZED_COMMERCE_QUOTE_VERSION].includes(q.quote_version)||!/^[a-f0-9]{64}$/.test(q.quote_hash))throw new Error("Order quote unavailable");
+    const {quote_hash,...contents}=q;
+    if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
+    type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
+    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const lookup=async(allow:boolean)=>{const {data:raw,error}=await rpc("claim_store_manual_payment_v1",{p_order_id:order.id,p_actor:null,p_guest_token:data.guest_token,p_rail:"duitnow",p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
+    let receipt=await lookup(false);
+    const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
+    const expected={actor:userId,order:order.id,path:data.receipt_path};
+    assertManualProofReadOnly(receipt,expected);
+    // A reconciliation request is a separate, terminal, lookup-only branch.
+    if(data.reconcile_only){
+      if(receipt.state==="absent"||receipt.created!==false)throw Error("Receipt not yet verified. No new payment was submitted.");
+      const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:true});
+      return {ok:true as const,payment_id:verified.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:verified.payment_status,order_status:verified.order_status};
+    }
+    if(receipt.state==="absent"&&receipt.order_id===order.id&&receipt.actor_id===userId){
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
+      const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");const {domain}=await assertOrderRailAllowed(order.id,"duitnow");if(domain!=="store")throw new Error("Manual receipt must use its own order authority");
+      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);receipt=await lookup(true);
+    }
+    const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
+    if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
+    const paymentId=verified.payment_id;
+    let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
+    if(verified.created){
+      assertQuotedStoreManualPaymentMode(order.payment_mode);
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,null)).receipt_status; } catch {receiptStatus="ocr_failed";}
+      if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
+    }
+    let whatsappNumber:string|null=null;
+    if(order.payment_mode==="live"&&!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
     return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
   });
 
@@ -681,23 +768,30 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
 
     // Resolve the contact before the transaction: a response must not claim a
     // usable WhatsApp checkout when its configured contact is unavailable.
-    const { data: ppm, error: contactError } = await supabaseAdmin
-      .from("public_payment_methods").select("whatsapp_number").eq("id", 1).maybeSingle();
-    const whatsappNumber = typeof ppm?.whatsapp_number === "string" ? ppm.whatsapp_number.trim() : "";
-    if (contactError || !whatsappNumber) {
-      throw new Error("[whatsapp_unavailable] WhatsApp contact could not be loaded — choose another payment method");
+    const simulation = domain==="store"&&order.payment_mode==="sandbox";
+    let whatsappNumber:string|null=null;
+    if(!simulation){
+      const { data: ppm, error: contactError } = await supabaseAdmin
+        .from("public_payment_methods").select("whatsapp_number").eq("id", 1).maybeSingle();
+      whatsappNumber = typeof ppm?.whatsapp_number === "string" ? ppm.whatsapp_number.trim() : null;
+      if (contactError || !whatsappNumber) throw new Error("[whatsapp_unavailable] WhatsApp contact could not be loaded — choose another payment method");
     }
 
     type ServiceRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{
       data: unknown; error: { code?: string; message: string } | null;
     }>;
     const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
-    const { data: claim, error: claimError } = await rpc("claim_whatsapp_order", {
-      _order_id: order.id,
-      _caller_user_id: callerUserId,
-      _guest_token: data.guest_token ?? null,
-      _verified_quote_hash: verifiedQuoteHash,
-    });
+    const { data: claim, error: claimError } = domain==="store"
+      ? await rpc("claim_store_manual_payment_v1",{
+          p_order_id:order.id,p_actor:isGuest?null:callerUserId,p_guest_token:isGuest?data.guest_token??null:null,
+          p_rail:"whatsapp",p_path:null,p_quote_hash:verifiedQuoteHash,p_allow_create:true,
+        })
+      : await rpc("claim_whatsapp_order", {
+          _order_id: order.id,
+          _caller_user_id: callerUserId,
+          _guest_token: data.guest_token ?? null,
+          _verified_quote_hash: verifiedQuoteHash,
+        });
     if (claimError) {
       if (["42883", "PGRST202"].includes(String(claimError.code ?? ""))) {
         throw new Error("[feature_pending_migration] WhatsApp checkout is not available yet");
@@ -715,7 +809,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
       throw new Error("[whatsapp_claim_failed] Claim result unavailable — check your order before retrying");
     }
 
-    if (claim.created) try {
+    if (claim.created&&!simulation) try {
       const { notifyAdmins } = await import("@/lib/notify-admins.server");
       await notifyAdmins({
         title: "New WhatsApp order to review",

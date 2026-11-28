@@ -276,6 +276,7 @@ export type HitpayLiveProbeResult = { ok: true } | { ok: false; reason: string }
 const HITPAY_PROBE_TIMEOUT_MS = 8_000;
 
 export interface PaymentRailRuntime {
+  mode?: HitpayMode;
   acceptingDomains?: PaymentDomain[];
   acceptingNewPayments?: boolean;
   hitpayEnabled: boolean;
@@ -300,7 +301,7 @@ export async function resolvePaymentRailSettings(
   try { a=await readPaymentAuthority(db); } catch { throw new HitpayNotReadyError("Verified payment authority is unavailable; checkout stopped before creating a payment."); }
   const env = options.env ?? (process.env as HitpayEnv);
   const hitpayConfigured=a.configured.hitpay&&(a.source!=="env"||resolveHitpayCredentials(a.mode,env).ok);
-  return {acceptingDomains:a.acceptingDomains,acceptingNewPayments:a.acceptingNewPayments,hitpayEnabled:a.enabled.hitpay,whatsappEnabled:a.enabled.whatsapp,duitnowEnabled:a.enabled.duitnow,
+  return {mode:a.mode,acceptingDomains:a.acceptingDomains,acceptingNewPayments:a.acceptingNewPayments,hitpayEnabled:a.enabled.hitpay,whatsappEnabled:a.enabled.whatsapp,duitnowEnabled:a.enabled.duitnow,
     hitpayReady:a.ready.hitpay&&hitpayConfigured,whatsappReady:a.ready.whatsapp,duitnowReady:a.ready.duitnow,
     hitpayConfigured,whatsappConfigured:a.configured.whatsapp,duitnowConfigured:a.configured.duitnow,domainRules:a.domainRules};
 }

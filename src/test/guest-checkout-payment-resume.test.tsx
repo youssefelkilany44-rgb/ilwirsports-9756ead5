@@ -1,3 +1,4 @@
+import {createOrResumeGuestOrder} from "@/lib/store/guest-checkout-attempt";
 import { describe, expect, it, vi } from "vitest";
 import {
   createOrResumeGuestPayment,
@@ -45,6 +46,15 @@ function payment(): Omit<GuestPaymentResult, "guest_token"> {
 }
 
 describe("guest checkout payment resume", () => {
+  it("saves the order for payment selection and later starts HitPay without creating a duplicate",async()=>{
+    const createOrder=vi.fn(async()=>order),startPayment=vi.fn(async()=>payment());
+    const saved=await createOrResumeGuestOrder({attempt:null,input,quote,createOrder});
+    expect(startPayment).not.toHaveBeenCalled();
+    expect(saved.order).toEqual(order);
+    await createOrResumeGuestPayment({attempt:saved,input,quote,createOrder,startPayment,previousMode:"sandbox"});
+    expect(createOrder).toHaveBeenCalledTimes(1);
+    expect(startPayment).toHaveBeenCalledTimes(1);
+  });
   it("freezes the exact printed kit through a failed payment startup and retry", async () => {
     const personalized: GuestOrderInput = { ...input, items: [{ ...input.items[0],
       customization: { config_revision: "44444444-4444-4444-4444-444444444444",

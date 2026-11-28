@@ -1,0 +1,55 @@
+import {useRef,useState,useEffect} from "react";
+import {useQuery} from "@tanstack/react-query";
+import {useServerFn} from "@tanstack/react-start";
+import {getOrderCheckoutRails} from "@/lib/payment-methods.functions";
+import {getDuitnowQrPublicUrl,getGuestStoreReceiptUploadUrl,submitGuestStoreDuitNowProof,submitWhatsAppOrderClaim} from "@/lib/orders.functions";
+import {useRealtimePaymentMethods} from "@/lib/use-realtime-payment-methods";
+import {configuredReceiptStorageOrigin} from "@/lib/store/receipt-upload-origin";
+import {verifyReceiptUpload,verifyManualProofReceipt,hasVerifiedManualPayment,readPendingManualProof,rememberPendingManualProof,clearPendingManualProof} from "@/lib/store/checkout-client-evidence";
+import {whatsappOrderInquiry} from "@/lib/store/order-contact";
+import {openWhatsAppChat} from "@/lib/external-open";
+import type {GuestOrderResult} from "@/lib/store/guest-checkout-attempt";
+
+type Rail="hitpay"|"whatsapp"|"duitnow";
+type Props={order:GuestOrderResult;mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:()=>Promise<void>;hitpayBusy:boolean;onHitpay:()=>void;onReceipt:()=>void};
+const labels:Record<Rail,string>={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
+export function GuestManualPaymentPanel({order,mode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
+ const methods=useRealtimePaymentMethods({domain:"store",errorToastHandledLocally:true});
+ const resolve=useServerFn(getOrderCheckoutRails),getQr=useServerFn(getDuitnowQrPublicUrl),upload=useServerFn(getGuestStoreReceiptUploadUrl),proof=useServerFn(submitGuestStoreDuitNowProof),claim=useServerFn(submitWhatsAppOrderClaim);
+ const data={order_id:order.id,guest_token:order.guest_token};
+ const rails=useQuery({queryKey:["checkout-rails","guest",actorRevision,order.id,mode],queryFn:async()=>{assertCurrent();const result=await resolve({data});assertCurrent();return result;},retry:false,staleTime:0,refetchOnWindowFocus:"always",refetchOnReconnect:"always",refetchOnMount:"always"});
+ const [selected,setSelected]=useState<Rail|null>(null);
+ const [path,setPath]=useState<string|null>(null),[hold,setHold]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [recorded,setRecorded]=useState(false),[inquiry,setInquiry]=useState<ReturnType<typeof whatsappOrderInquiry>>(null);
+ const active=useRef(false);
+ useEffect(()=>{try{const prior=readPendingManualProof(window.localStorage,order.id,order.id);if(prior){setPath(prior);setHold(true);setSelected("duitnow");}}catch{setHold(true);setError("Check your saved order before starting another payment.");}},[order.id]);
+ const available=(rails.data?.rails??[]) as Rail[];
+ const verified=methods.isOnline&&!methods.isRefreshing&&!methods.isError&&rails.isSuccess&&rails.fetchStatus==="idle";
+ const chosen=selected&&available.includes(selected)?selected:available[0]??null;
+ const qr=useQuery({queryKey:["duitnow-qr","guest",actorRevision,order.id,mode],queryFn:async()=>{assertCurrent();const res=await getQr({data});assertCurrent();return res;},enabled:chosen==="duitnow"&&verified&&!hold&&!recorded,staleTime:0,retry:false,refetchOnMount:"always",refetchOnWindowFocus:"always",refetchOnReconnect:"always"});
+ const qrUrl=verified&&qr.isSuccess&&qr.fetchStatus==="idle"&&qr.data?.url&&(mode==="sandbox"?qr.data.url==="/sandbox-duitnow-test.svg":qr.data.url!=="/sandbox-duitnow-test.svg")?qr.data.url:null;
+ const run=async(fn:()=>Promise<void>)=>{if(active.current||hitpayBusy)return;active.current=true;setBusy(true);setError("");try{assertCurrent();await fn();assertCurrent();}catch(e){try{assertCurrent();setError(e instanceof Error?e.message:"Unable to verify payment. Check the saved order.");}catch{console.debug("Guest payment scope ended; no stale UI update.");}}finally{active.current=false;try{assertCurrent();setBusy(false);}catch{console.debug("Guest payment scope ended; no stale UI update.");}}};
+ const ready=(rail:Rail)=>{assertCurrent();if(!verified||!available.includes(rail)||hold||recorded||readPendingManualProof(window.localStorage,order.id,order.id))throw Error("Check the saved order before continuing.");};
+ const uploadFile=(file:File)=>run(async()=>{ready("duitnow");if(!qrUrl)throw Error("Check the payment QR before uploading.");const ext=file.name.split(".").pop()?.toLowerCase()??"";if(!/^(png|jpe?g|heic|heif)$/.test(ext)||file.size>10*1024*1024||file.size<1)throw Error("Choose a receipt image up to 10 MB.");await verifyOriginal();const signed=verifyReceiptUpload(await upload({data:{...data,ext}}),order.id,order.id,configuredReceiptStorageOrigin());assertCurrent();if(!signed)throw Error("Receipt upload unavailable.");const response=await fetch(signed.url,{method:"PUT",body:file,headers:{"Content-Type":file.type||"application/octet-stream"},redirect:"error",credentials:"omit"});assertCurrent();if(!response.ok)throw Error("Receipt upload failed.");setPath(signed.path);});
+ const sendProof=(reconcile:boolean)=>run(async()=>{if(!path)throw Error("Select a receipt.");if(!reconcile){ready("duitnow");await verifyOriginal();rememberPendingManualProof(window.localStorage,order.id,order.id,path);setHold(true);}const response=await proof({data:{...data,receipt_path:path,reconcile_only:reconcile}});assertCurrent();verifyManualProofReceipt(response,{actor:order.id,order:order.id,path,reconcile});clearPendingManualProof(window.localStorage,order.id,order.id,path);setHold(false);setRecorded(true);});
+ const sendWhatsApp=()=>run(async()=>{ready("whatsapp");await verifyOriginal();const result=await claim({data});assertCurrent();if(!hasVerifiedManualPayment(result))throw Error("Check your saved order before trying again.");setRecorded(true);const target=mode==="live"?whatsappOrderInquiry(result.whatsapp_number,order.id):null;setInquiry(target);if(target)try{openWhatsAppChat(target,{context:"whatsapp_checkout"});}catch{console.warn("WhatsApp handoff unavailable; recorded order remains in review.");}});
+ const disabled=busy||hitpayBusy||!verified||hold||recorded;
+ return <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
+  <div className="flex items-center justify-between"><h2 className="font-semibold text-pearl">Payment method</h2><span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-mist">{mode==="sandbox"?"Sandbox":"Live"}</span></div>
+  {!recorded&&!hold&&<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{available.map(rail=><button key={rail} type="button" disabled={disabled} aria-pressed={chosen===rail} onClick={()=>{setSelected(rail);setError("");}} className={("rounded-xl border p-3 text-sm font-semibold disabled:opacity-50 "+(chosen===rail?"border-emerald-400 bg-emerald-500/10 text-emerald-300":"border-border text-pearl"))}>{labels[rail]}</button>)}</div>}
+  {!recorded&&!hold&&!available.length&&<p className="text-sm text-mist">{rails.isPending?"Checking payment options":rails.isError?"Payment options unavailable. Try again.":"No payment method is currently available for this order."}</p>}
+  {rails.isError&&!recorded&&!hold&&<button type="button" onClick={()=>void rails.refetch()} className="text-sm underline">Try again</button>}
+  {!recorded&&!hold&&chosen==="hitpay"&&<button type="button" disabled={disabled} className="min-h-12 w-full rounded-xl bg-emerald-500 p-3 font-semibold text-black disabled:opacity-50" onClick={()=>{try{ready("hitpay");onHitpay();}catch(e){setError(e instanceof Error?e.message:"Payment unavailable");}}}>{hitpayBusy?"Preparing payment":"Continue to secure payment"}</button>}
+  {!recorded&&!hold&&chosen==="whatsapp"&&<button type="button" disabled={disabled} onClick={()=>void sendWhatsApp()} className="min-h-12 w-full rounded-xl bg-emerald-500 p-3 font-semibold text-black disabled:opacity-50">Continue with WhatsApp</button>}
+  {!recorded&&!hold&&chosen==="duitnow"&&<div className="space-y-3">
+    <p className="text-center text-sm text-mist">{mode==="sandbox"?"Test QR - no real transfer":"Scan to pay "+(order.total_cents/100).toFixed(2)+" "+order.currency}</p>
+    <div className="mx-auto flex aspect-square max-w-[240px] items-center justify-center rounded-2xl bg-white p-3">{qrUrl?<img src={qrUrl} alt="DuitNow QR" className="w-full object-contain"/>:<span className="text-sm text-zinc-600">{qr.isError?"QR unavailable":"Checking QR"}</span>}</div>
+    <label className="block text-sm font-semibold text-pearl">Upload payment receipt<input type="file" accept="image/png,image/jpeg,image/heic,image/heif,.heic,.heif" disabled={disabled||!qrUrl} onChange={e=>{const f=e.target.files?.[0];if(f)void uploadFile(f);}} className="mt-2 block w-full text-sm"/></label>
+    <button type="button" disabled={disabled||!path} onClick={()=>void sendProof(false)} className="min-h-12 w-full rounded-xl bg-emerald-500 p-3 font-semibold text-black disabled:opacity-50">Submit receipt for review</button>
+  </div>}
+  {hold&&!recorded&&<div className="space-y-2"><p className="text-sm text-mist">Check whether the saved receipt has already been submitted.</p><button type="button" disabled={busy||!path} onClick={()=>void sendProof(true)} className="min-h-11 w-full rounded-xl border border-border p-2">Check receipt status</button></div>}
+  {recorded&&<div role="status" className="space-y-2"><p className="font-semibold">Payment request recorded - awaiting review</p><p className="text-sm text-mist">{mode==="sandbox"?"No real payment or external message was sent.":"Your order is saved for admin review."}</p>{inquiry&&<a href={inquiry.url} className="block text-sm underline">Open WhatsApp</a>}</div>}
+  {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
+  <button type="button" disabled={busy||hitpayBusy} onClick={()=>{assertCurrent();onReceipt();}} className="min-h-11 w-full text-sm underline text-mist">Check saved order status</button>
+ </section>;
+}

@@ -13,17 +13,16 @@ export function paidOrderEventMode(mode: unknown): "live" | "preview" | null {
   return mode === "live" ? "live" : mode === "sandbox" ? "preview" : null;
 }
 
-/** A manual bank transfer or WhatsApp payment is not a HitPay simulation. */
+/** Both recorded environments can initiate their own verified manual claim. Real effects remain Live-only. */
 export function assertQuotedStoreManualPaymentMode(mode: unknown): void {
-  if (!allowsRealPaidOrderEffect(mode)) {
-    throw new Error("MANUAL_STORE_PAYMENT_MODE_NOT_LIVE: This order cannot use real bank or WhatsApp payments. Reconcile historical receipts or start a sandbox HitPay checkout.");
+  if (mode !== "live" && mode !== "sandbox") {
+    throw new Error("MANUAL_STORE_PAYMENT_MODE_UNKNOWN: Verify the recorded order environment.");
   }
 }
 
 /** Keep saved rail preferences unchanged; intersect only the payable order. */
 export function railsForQuotedOrderMode<T extends string>(mode: unknown, rails: readonly T[]): T[] {
-  if (mode === "live") return [...rails];
-  if (mode === "sandbox") return rails.filter(rail => rail === "hitpay");
+  if (mode === "live" || mode === "sandbox") return [...rails];
   return [];
 }
 
