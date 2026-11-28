@@ -60,6 +60,7 @@ beforeAll(async()=>{
  await db.query("INSERT INTO public.product_variants VALUES($1,$2)",[variant,product]);
  await db.exec("CREATE TRIGGER quote_guard BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.guard_commerce_quote()");
  await db.exec("BEGIN;"+migration+"COMMIT;");
+ await db.exec(read("20261128210500_spec028_checkout_mode_helper_service_acl.sql"));
 },30000);
 afterAll(async()=>{await db?.close()});
 async function fixture(i:number,mode="sandbox",member=false){
@@ -125,5 +126,20 @@ describe("R112 native PostgreSQL checkout continuity",()=>{
  it("does not expose the binding RPC or tables to shoppers",async()=>{
   const acl=(await db.query<{a:boolean,b:boolean,c:boolean,d:boolean}>("SELECT has_function_privilege('anon','public.sync_store_checkout_live_mode_v1(uuid,uuid,uuid)','EXECUTE') a,has_function_privilege('authenticated','public.claim_store_manual_payment_v2(uuid,uuid,uuid,text,text,text,boolean,text,integer)','EXECUTE') b,has_table_privilege('authenticated','public.store_checkout_live_rebindings_v1','SELECT') c,has_function_privilege('service_role','public.sync_store_checkout_live_mode_v1(uuid,uuid,uuid)','EXECUTE') d")).rows[0];
   expect(acl).toEqual({a:false,b:false,c:false,d:true});
+ });
+ it.each(["sandbox","live"])("R120 effective service role can update fulfillment without changing %s mode or price",async(mode)=>{
+  const id=await fixture(mode==="sandbox"?120:121,mode);
+  await db.query("UPDATE public.orders SET status='paid' WHERE id=$1",[id]);
+  await db.exec("GRANT USAGE ON SCHEMA auth TO service_role; GRANT SELECT, UPDATE ON public.orders TO service_role; SET ROLE service_role");
+  try {
+   const result=await db.query("UPDATE public.orders SET status='packed' WHERE id=$1 RETURNING status,payment_mode,total_cents",[id]);
+   expect(result.rows).toEqual([{status:"packed",payment_mode:mode,total_cents:6650}]);
+   await expect(db.query("UPDATE public.orders SET total_cents=1 WHERE id=$1",[id])).rejects.toThrow("COMMERCE_QUOTE_IMMUTABLE");
+   await expect(db.query("UPDATE public.orders SET payment_mode=$2 WHERE id=$1",[id,mode==="sandbox"?"live":"sandbox"])).rejects.toThrow("COMMERCE_QUOTE_IMMUTABLE");
+  } finally { await db.exec("RESET ROLE"); }
+ });
+ it("R120 effective service role has the helper privilege but shoppers and sandbox_exec do not",async()=>{
+  const result=await db.query("SELECT has_function_privilege('service_role','public.store_checkout_mode_matches_v1(uuid,text,text)','EXECUTE') service,has_function_privilege('anon','public.store_checkout_mode_matches_v1(uuid,text,text)','EXECUTE') anon,has_function_privilege('authenticated','public.store_checkout_mode_matches_v1(uuid,text,text)','EXECUTE') shopper,has_function_privilege('sandbox_exec','public.store_checkout_mode_matches_v1(uuid,text,text)','EXECUTE') sandbox_exec");
+  expect(result.rows).toEqual([{service:true,anon:false,shopper:false,sandbox_exec:false}]);
  });
 });
