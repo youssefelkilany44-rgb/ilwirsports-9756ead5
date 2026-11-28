@@ -1,3 +1,10 @@
+## 2026-11-29 MYT - R123 inline reader and R121 actual delivery acceptance
+
+- R121 exact public fingerprint matched; real Chrome on Dot's designated QA entitlement downloaded 215025-byte valid PDF, 5 -> 4 allowance, one redeemed ticket/allowed event; guest clean sign-in CTA passed at 390px. One authorized QA download only.
+- R122 PR #245 merged 99896d243; production V2 migration/history and service-only permissions installed after one rolled-back lock timeout; Lovable exact import Ready, publishing requested. R122 public digest and new-protocol customer acceptance still required.
+- R123 reader candidate: private authenticated read intent, PDF-only bounded bytes, ownership/version rechecked after storage, actor-fenced fetch, PDF.js canvas/text controls, no quota use. 113/113 seven-suite regression passed. Browser and full gate pending.
+- Evidence: specs/028-unified-commerce-sessions-release/evidence/r123-private-reader-and-r121-live-retest-20261129.md. Keep 25 annotations and all five personas open until verified.
+
 ## 2026-11-29 MYT - R122 deferred digital-delivery candidate
 
 - R121 PR #244 merged a564150d4; Lovable imported ready, publish submitted. Public fingerprint still old on R122 start; verify exact runtime before acceptance.

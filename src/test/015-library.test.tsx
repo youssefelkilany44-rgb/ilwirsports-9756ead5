@@ -1,5 +1,6 @@
 vi.mock("@/hooks/use-customer-commerce-realtime", () => ({ useCustomerCommerceRealtime: () => undefined }));
 vi.mock("@/components/store/FreeRewardReceiptCard",()=>({FreeRewardReceiptCard:()=>null}));
+vi.mock("@/components/store/LibraryPdfReader",()=>({LibraryPdfReader:({title,onClose}:any)=><div role="dialog">{title}<button onClick={onClose}>Close reader</button></div>}));
 /**
  * Spec 015 T023 / FR-C04 — "My library" page, receipt link, admin resend/revoke.
  *
@@ -250,5 +251,21 @@ describe("T023 admin resend/revoke + orders link shape", () => {
     // Stale pin moved (022 C2-03): the label is the orders.myDownloads i18n entry,
     // whose English text is "My downloads". The behaviour check is the /library link.
     expect(orders).toContain('t("orders.myDownloads")');
+  });
+});
+
+describe("R123 separate Read action",()=>{
+  it("opens an owned PDF even when download allowance is exhausted, not for a ZIP",()=>{
+    queryState({data:{viewerId:"u-1",items:[
+      {entitlementId:"e1",product:{title:"Owned PDF"},version:1,assetReady:true,readablePdf:true,downloadsLeft:0,accessStatus:"active"},
+      {entitlementId:"e2",product:{title:"ZIP pack"},version:1,assetReady:true,readablePdf:false,downloadsLeft:2,accessStatus:"active"},
+    ]},isLoading:false,isError:false});
+    render(<LocaleStoreProvider initial="en"><LibraryPage/></LocaleStoreProvider>);
+    expect(screen.getAllByTestId("library-read")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button",{name:"Read Owned PDF"}));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Owned PDF");
+    expect(getLibraryDownloadUrl).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Close reader"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -33,6 +33,7 @@ export type LibraryItem = {
   downloadsLeft: number | null;
   /** Current asset row is attached; ticket issuance revalidates file and rights. */
   assetReady?: boolean;
+  readablePdf?: boolean;
   /** This read currently scopes active-only. Kept explicit for future status contracts. */
   accessStatus?: string;
   created_at: string | null;
@@ -70,7 +71,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
         .in("id", productIds),
       db
         .from("product_digital_assets")
-        .select("product_id, version, is_current")
+        .select("product_id, version, is_current, mime, bytes")
         .in("product_id", productIds)
         .eq("is_current", true),
     ]);
@@ -82,6 +83,8 @@ export const listMyLibrary = createServerFn({ method: "GET" })
     const productById = new Map<string, LibraryItem["product"]>(
       ((products ?? []) as Array<NonNullable<LibraryItem["product"]>>).map((p) => [p.id, p]),
     );
+    const {isReadablePdf}=await import("@/lib/store/library-reader");
+    const readableByProduct=new Map<string,boolean>((assets as Array<{product_id:string;mime?:unknown;bytes?:unknown}>).map(a=>[a.product_id,isReadablePdf(a)]));
     const versionByProduct = new Map<string, number>(
       ((assets ?? []) as Array<{ product_id: string; version: number | null }>).map((a) => [
         a.product_id,
@@ -101,6 +104,7 @@ export const listMyLibrary = createServerFn({ method: "GET" })
           ? Math.max(0, limit - used)
           : null,
         assetReady: versionByProduct.has(r.product_id),
+        readablePdf: readableByProduct.get(r.product_id) === true,
         accessStatus: "active",
         created_at: r.created_at,
       };

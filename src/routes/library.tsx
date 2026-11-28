@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Download, FileText, LibraryBig, LifeBuoy, RefreshCw, ShieldCheck } from "lucide-react";
+import { BookOpen, Download, FileText, LibraryBig, LifeBuoy, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   listMyLibrary,
@@ -25,6 +25,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { startSignedDownload } from "@/lib/store/library-download";
 import { verifiedLibraryTicket } from "@/lib/store/digital-journey-evidence";
+import { LibraryPdfReader } from "@/components/store/LibraryPdfReader";
 
 export const Route = createFileRoute("/library")({
   head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
@@ -62,6 +63,9 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
   const scopeMismatch = !!data && (data.viewerId !== actor || !Array.isArray(data.items));
   const items: LibraryItem[] = data && !scopeMismatch && data.viewerId === actor ? data.items : [];
   const downloadFn = useServerFn(getLibraryDownloadUrl);
+  const [readingId,setReadingId]=useState<string|null>(null);
+  const readerTrigger=useRef<HTMLButtonElement|null>(null);
+  const reading=items.find(item=>item.entitlementId===readingId&&item.readablePdf===true&&item.assetReady!==false&&item.accessStatus!=="revoked");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadFailure, setDownloadFailure] = useState<{ id: string; reason: string } | null>(
     null,
@@ -258,7 +262,10 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
                       </p>
                     </div>
                   </div>
-                  <div className="mt-auto pt-4">
+                  <div className="mt-auto space-y-2 pt-4">
+                    {it.readablePdf===true&&it.assetReady!==false&&it.accessStatus!=="revoked"&&(
+                      <button type="button" data-testid="library-read" aria-label={"Read "+title} onClick={event=>{readerTrigger.current=event.currentTarget;setReadingId(it.entitlementId);}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-4 text-sm font-semibold text-pearl hover:bg-gold/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"><BookOpen className="h-4 w-4" aria-hidden="true"/> Read</button>
+                    )}
                     {access.canDownload ? (
                       <button
                         type="button"
@@ -304,6 +311,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
           </ul>
         )}
         {actor && <FreeRewardReceiptCard key={actor} quiet />}
+        {actor&&reading&&!scopeMismatch&&<LibraryPdfReader key={actor+":"+revision+":"+reading.entitlementId} entitlementId={reading.entitlementId} actor={actor} revision={revision} title={reading.product?.title||"Digital product"} onClose={()=>{setReadingId(null);requestAnimationFrame(()=>readerTrigger.current?.focus());}}/>}
       </main>
     </div>
   );

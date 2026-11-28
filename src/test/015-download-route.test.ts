@@ -41,6 +41,7 @@ const state = vi.hoisted(() => ({
   alertsDelivered: 0,
   tickets: [] as Array<Record<string, unknown>>,
   storageDownloads: [] as string[],
+  storageBody: "sample-pdf-body",
 }));
 
 const SIGNED_URL = "https://proj.supabase.co/storage/v1/object/sign/store-digital/digital/p1/v2.pdf?token=xyz";
@@ -164,7 +165,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
         from: () => ({
           download: async (path: string) => {
             state.storageDownloads.push(path);
-            return { data: new Blob(["sample-pdf-body"], { type: "application/pdf" }), error: null };
+            return { data: new Blob([state.storageBody], { type: "application/pdf" }), error: null };
           },
           createSignedUrl: async (path: string, ttl: number, options?: unknown) => {
             state.signedPath = path;
@@ -293,6 +294,7 @@ beforeEach(() => {
   state.tokens = { "t-a": "user-a", "t-b": "user-b" };
   state.signResult = null;
   state.revokeDuringSign = false;
+  state.storageBody = "sample-pdf-body";
   state.signedPath = null;
   state.signedTtl = null;
   state.signedOptions = null;
@@ -587,5 +589,22 @@ describe("listMyLibrary", () => {
       serverFnMeta: {},
     });
     expect(result).toEqual({ viewerId: "user-nobody", items: [] });
+  });
+});
+
+describe("R123 reader route is separate from quota-consuming download",()=>{
+  it("only authenticated owner may read; actual PDF response leaves allowance and audit unchanged",async()=>{
+    seedProduct();
+    state.storageBody="%PDF-1.7\n%fixture";
+    seedAsset({id:"asset-1",bytes:state.storageBody.length});
+    seedEntitlement({downloads_used:5});
+    const good=await invokeDownload({bearer:"t-a",query:{intent:"read"}});
+    expect(good.status).toBe(200);
+    expect(await good.text()).toBe(state.storageBody);
+    expect(state.entitlements.get(ENT)?.downloads_used).toBe(5);
+    expect(state.events).toHaveLength(0);
+    expect(state.entitlementUpdates).toHaveLength(0);
+    expect((await invokeDownload({bearer:"t-b",query:{intent:"read"}})).status).toBe(404);
+    expect((await invokeDownload({query:{intent:"read",token:"guest-proof"}})).status).toBe(401);
   });
 });
