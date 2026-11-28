@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   getClaims: vi.fn(),
   authHeader: "",
   continueAfterResponse: vi.fn(),
+  readReward: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -48,6 +49,7 @@ vi.mock("@/lib/worker-request-context.server", () => ({
   continueAfterResponse: mocks.continueAfterResponse,
 }));
 vi.mock("@/lib/email/send.server", () => ({ sendTransactionalEmailServer: mocks.sendEmail }));
+vi.mock("@/lib/store/free-reward-receipt.server",()=>({readMyFreeRewardReceipt:mocks.readReward}));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { getClaims: mocks.getClaims }, rpc: mocks.rpc }),
 }));
@@ -81,6 +83,8 @@ function fakeDb() {
       return {
         data: {
           total_cents: 0,
+          payment_mode: "free",
+          status: "paid",
           currency: "MYR",
           shipping_name: "Yusuf",
           guest_token: "tok-1",
@@ -148,6 +152,7 @@ beforeEach(() => {
   ORDER_OWNER.guest_email = "guest@example.com";
   mocks.authHeader = "";
   mocks.sendEmail.mockReset().mockResolvedValue({ sent: true });
+  mocks.readReward.mockReset().mockResolvedValue({state:"unavailable",cart_eligibility:"not_evaluated"});
   mocks.continueAfterResponse.mockReset().mockReturnValue("registered");
   mocks.getClaims.mockReset().mockResolvedValue({ data: { claims: { sub: USER_ID } } });
   mocks.getUserById
@@ -202,6 +207,32 @@ describe("Phase E Task 3 — the free claim emails the claimer", () => {
     expect(JSON.stringify(sent)).not.toContain("attacker@example.com");
     // A member receipt must not carry the guest sign-in pitch.
     expect(sent.templateData.isGuest).toBe(false);
+  });
+
+  it("sends only the original committed account reward with a verified free claim",async()=>{
+    const grantId="55555555-5555-4555-8555-555555555555";
+    const code="IFR-"+grantId.replace(/-/g,"").toUpperCase();
+    mocks.authHeader="Bearer jwt-token";ORDER_OWNER.user_id=USER_ID;ORDER_OWNER.guest_email=null;
+    mocks.readReward.mockResolvedValue({
+      state:"grant",status:"available",grant_id:grantId,source_claim_id:VARIANT_ID,source_order_id:ORDER_ID,source_product_id:PRODUCT_ID,
+      issued_at:"2026-11-29T00:00:00Z",expires_at:"2026-12-29T00:00:00Z",percent:5,code,currency:"MYR",
+      policy_revision:USER_ID,claim_order_id:ORDER_ID,claim_relation:"source_claim",cart_eligibility:"not_evaluated",
+    });
+    await claim({product_id:PRODUCT_ID,variant_id:VARIANT_ID,email:"attacker@example.com"});
+    expect(mocks.readReward).toHaveBeenCalledExactlyOnceWith(expect.any(Object),{claim_order_id:ORDER_ID});
+    expect(mocks.sendEmail.mock.calls[0][0]).toMatchObject({recipientEmail:"owner@ilwirsports.app",idempotencyKey:"order-receipt:"+ORDER_ID,templateData:{freeClaim:true,freeClaimReward:{percent:5,code,expires_at:"2026-12-29T00:00:00Z"}}});
+  });
+  it("still sends the free receipt if reward verification is unavailable and never issues a guest code",async()=>{
+    mocks.authHeader="Bearer jwt-token";ORDER_OWNER.user_id=USER_ID;ORDER_OWNER.guest_email=null;
+    mocks.readReward.mockRejectedValueOnce(new Error("unavailable"));
+    await claim({product_id:PRODUCT_ID,variant_id:VARIANT_ID});
+    expect(mocks.sendEmail.mock.calls[0][0].templateData.freeClaim).toBe(true);
+    expect(mocks.sendEmail.mock.calls[0][0].templateData.freeClaimReward).toBeUndefined();
+    mocks.authHeader="";ORDER_OWNER.user_id=null;ORDER_OWNER.guest_email="guest@example.com";
+    mocks.readReward.mockClear();mocks.sendEmail.mockClear();
+    await claim({product_id:PRODUCT_ID,variant_id:VARIANT_ID,email:"guest@example.com"});
+    expect(mocks.readReward).not.toHaveBeenCalled();
+    expect(mocks.sendEmail.mock.calls[0][0].templateData.freeClaimReward).toBeUndefined();
   });
 
   it("a free PHYSICAL claim is still told about shipping (negative control)", async () => {

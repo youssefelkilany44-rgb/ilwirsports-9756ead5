@@ -22,7 +22,7 @@ vi.mock("@/lib/auth", () => ({ useAuth: () => h.auth }));
 vi.mock("@/lib/auth-boot", () => ({ authBoot: { getState: () => h.live ?? h.auth } }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => h.lapsed }));
 import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard";
-import { confirmedFreeClaimOrderId } from "@/lib/store/free-reward-receipt-presentation";
+import { confirmedFreeClaimOrderId, rewardDetailsForClaimEmail } from "@/lib/store/free-reward-receipt-presentation";
 import type { FreeRewardReceipt } from "@/lib/store/free-reward-receipt";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -457,5 +457,41 @@ describe("R103 quiet customer reward panel", () => {
     mount({ quiet: true });
     await screen.findByText("Available on your account");
     expect(screen.queryByRole("button", { name: "Refresh reward receipt" })).toBeNull();
+  });
+});
+
+describe("R125 customer reward actions",()=>{
+  it("shows the actual code openly, copies it only for the current actor, and links to the store",async()=>{
+    const writeText=vi.fn().mockResolvedValue(undefined);
+    const old=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
+    try{
+      mount({quiet:true});
+      const code=await screen.findByTestId("issued-free-reward-code");
+      expect(code.textContent).toBe(codeFor(GRANT));
+      expect(screen.getByText("Save 5% on your first eligible paid purchase")).toBeInTheDocument();
+      const button=screen.getByRole("button",{name:"Copy discount code"});
+      await click(button);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(codeFor(GRANT));
+      expect(await screen.findByText("Discount code copied.")).toBeInTheDocument();
+      expect(screen.getByRole("link",{name:"Explore the store"})).toHaveAttribute("href","/store");
+      h.live={user:{id:OTHER_USER},authConfirmed:true,actorRevision:2};
+      await click(button);
+      expect(writeText).toHaveBeenCalledTimes(1);
+    }finally{if(old)Object.defineProperty(navigator,"clipboard",old);else Reflect.deleteProperty(navigator,"clipboard");}
+  });
+  it("does not offer an expired code as available for shopping",async()=>{
+    h.read.mockResolvedValue(grant({status:"expired"}));mount({quiet:true});
+    await screen.findByText("Expired");
+    expect(screen.queryByRole("button",{name:"Copy discount code"})).toBeNull();
+    expect(screen.queryByRole("link",{name:"Explore the store"})).toBeNull();
+  });
+  it("keeps other claims, used codes and invalid payloads out of the transactional reward email",()=>{
+    const source=grant({claim_order_id:ORDER,claim_relation:"source_claim"});
+    expect(rewardDetailsForClaimEmail(source,ORDER)).toEqual({percent:5,code:codeFor(GRANT),expires_at:source.expires_at});
+    expect(rewardDetailsForClaimEmail({...source,status:"redeemed"},ORDER)).toBeUndefined();
+    expect(rewardDetailsForClaimEmail({...source,claim_order_id:OTHER_ORDER,claim_relation:"other_claim"},OTHER_ORDER)).toBeUndefined();
+    expect(rewardDetailsForClaimEmail({...source,code:"ILWIR10"},ORDER)).toBeUndefined();
+    expect(rewardDetailsForClaimEmail(source,OTHER_ORDER)).toBeUndefined();
   });
 });

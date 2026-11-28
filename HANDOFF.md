@@ -8544,3 +8544,6 @@ Branch fix/r112-checkout-continuity. See Spec028 T139-T141 and Spec038 T097; 49/
 
 ## R124 (29 Nov 2026 MYT)
 R122 exact public PDF acceptance passed, R123 merged and Lovable imported; see R124 evidence for precise digests and outstanding browser gate. R124 merchant order email/notes source 65/65 focused tests. Continue protected release guard, then merge and publish exact source. All 25 owner annotations remain tracked; full five-persona and real settlement acceptance not yet complete.
+
+## R125 (29 Nov 2026 MYT)
+Recovered owner free-claim reward instruction (27 Nov); R5-05/R5-06 evidence in specs/038-omnicommerce/r125-free-product-conversion-20261129.md. 113/113 focused tests for exact account code, copy/store CTA and verified claim receipt email. Reward SQL absent on target; no live activation, 25 original annotations preserved. Continue protected guard then merge/publish/verify exact revision.

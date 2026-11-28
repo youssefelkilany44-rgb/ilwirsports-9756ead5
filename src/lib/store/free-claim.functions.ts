@@ -232,11 +232,21 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
     // retry then hits FREE_CLAIM_LIMIT on a claim that actually succeeded.
     const send = (async () => {
       const { sendFreeClaimReceipt } = await import("@/lib/guest-account.server");
+      // Use the existing authenticated JWT receipt authority; never mint a
+      // coupon from client values, send another claim's code or use service role
+      // to impersonate the buyer. Missing optional reward cannot block delivery.
+      const rewardReceipt = userId && userClient
+        ? await (await import("./free-reward-receipt.server")).readMyFreeRewardReceipt(
+            userClient as unknown as import("./free-reward-receipt.server").FreeRewardReceiptRpcClient,
+            {claim_order_id:orderId},
+          ).catch(()=>undefined)
+        : undefined;
       await sendFreeClaimReceipt({
         orderId,
         userId,
         guestEmail: userId ? null : email,
         guestToken,
+        rewardReceipt,
       });
     })().catch((e: unknown) => {
       console.warn("[free-claim] order-receipt send failed", (e as Error)?.message);
