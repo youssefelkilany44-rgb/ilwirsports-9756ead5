@@ -39,7 +39,7 @@ function request(ticket = TICKET, purpose?: string) {
 }
 const GRANT = {
   allowed: true, filename: "Sport Guide.pdf",
-  storage_path: "digital/private/a.pdf", mime: "application/pdf", bytes: 15,
+  storage_path: "digital/private/a.pdf", mime: "application/pdf", bytes: 15, version: 1,
 };
 
 beforeEach(() => {
@@ -61,7 +61,9 @@ describe("R201 app-domain bearer ticket redemption", () => {
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await res.text()).toBe("sample-pdf-body");
-    expect(h.rpc).toHaveBeenCalledWith("redeem_store_download_ticket", { p_ticket: TICKET });
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+    expect(h.rpc).toHaveBeenNthCalledWith(1,"authorize_store_download_ticket_v2",{p_ticket:TICKET,p_commit_id:null,p_prepared:null});
+    expect(h.rpc).toHaveBeenNthCalledWith(2,"authorize_store_download_ticket_v2",{p_ticket:TICKET,p_commit_id:expect.any(String),p_prepared:GRANT});
     expect(h.download).toHaveBeenCalledWith("digital/private/a.pdf");
   });
 
@@ -100,7 +102,7 @@ describe("R201 app-domain bearer ticket redemption", () => {
   it("SQL RPC failure does not disclose path, fetch storage or reveal credentials", async () => {
     h.rpc.mockResolvedValueOnce({ data: null, error: { message: "db error" } });
     const res = await request();
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(503);
     expect(h.download).not.toHaveBeenCalled();
     expect(JSON.stringify(await res.json())).not.toContain("db error");
   });
@@ -115,7 +117,7 @@ describe("R201 app-domain bearer ticket redemption", () => {
   it("blocks unsafe MIME and header injection, while safely attaching content", async () => {
     const safe = safeAttachmentFilename('bad\r\n"filename=evil.html/../a.pdf');
     expect(safe).not.toMatch(/[\r\n"/\\]/);
-    h.rpc.mockResolvedValueOnce({
+    h.rpc.mockResolvedValue({
       data: { ...GRANT, filename: "evil.html", mime: "text/html" },
       error: null,
     });
@@ -135,5 +137,39 @@ describe("R201 app-domain bearer ticket redemption", () => {
       expect(res.status).toBe(404);
     }
     expect(h.download).not.toHaveBeenCalled();
+  });
+});
+
+describe("R122 prepare then commit private bytes",()=>{
+  it("does not finalize on a missing or short blob",async()=>{
+    h.download.mockResolvedValueOnce({data:null,error:{message:"missing"}});
+    expect((await request()).status).toBe(404);
+    h.download.mockResolvedValueOnce({data:new Blob(["short"]),error:null});
+    expect((await request()).status).toBe(404);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+    for(const [,args] of h.rpc.mock.calls) expect(args.p_commit_id).toBeNull();
+  });
+  it("does not finalize on storage exception",async()=>{
+    h.download.mockRejectedValueOnce(new Error("storage unavailable"));
+    expect((await request()).status).toBe(503);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+  });
+  it("does not return bytes if the final limit or entitlement check fails",async()=>{
+    h.rpc.mockResolvedValueOnce({data:GRANT,error:null}).mockResolvedValueOnce({data:{allowed:false,reason:"limit_reached"},error:null});
+    expect((await request()).status).toBe(429);
+    expect(h.download).toHaveBeenCalledTimes(1);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+  it("uses the same commit nonce for lost RPC response",async()=>{
+    h.rpc.mockResolvedValueOnce({data:GRANT,error:null}).mockRejectedValueOnce(new Error("transport interrupted")).mockResolvedValueOnce({data:GRANT,error:null});
+    expect((await request()).status).toBe(200);
+    expect(h.rpc).toHaveBeenCalledTimes(3);
+    expect(h.rpc.mock.calls[1][1]).toEqual(h.rpc.mock.calls[2][1]);
+    expect(h.download).toHaveBeenCalledTimes(1);
+  });
+  it("legacy fallback is allowed only for an explicit legacy ticket",async()=>{
+    h.rpc.mockResolvedValueOnce({data:{allowed:false,reason:"legacy_ticket"},error:null});
+    expect((await request()).status).toBe(200);
+    expect(h.rpc).toHaveBeenNthCalledWith(2,"redeem_store_download_ticket",{p_ticket:TICKET});
   });
 });

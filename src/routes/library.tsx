@@ -80,8 +80,8 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
         if (!ticket || !startSignedDownload(ticket)) {
           setDownloadFailure({ id: entitlementId, reason: "delivery_unavailable" });
         }
-        // The one-use ticket consumes the allowance atomically on issue, not
-        // when the browser's download finishes. Always refetch server truth.
+        // R122 charges only after private bytes are prepared by the server, not
+        // on ticket issuance. Realtime and refetch reconcile the allowance.
         void refetch();
         return;
       }

@@ -137,7 +137,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     supabaseAdmin: {
       from: (table: string) => builder(table),
       rpc: async (name: string, args: any) => {
-        if (name !== "issue_store_download_ticket") {
+        if (name !== "issue_store_download_ticket_v2") {
           return { data: null, error: { message: "unknown RPC" } };
         }
         const ent = state.entitlements.get(args.p_entitlement) as any;
@@ -157,8 +157,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
           return { data: { allowed: false, reason: "asset_missing" }, error: null };
         }
         state.tickets.push({ id: args.p_ticket, entitlement_id: ent.id, storage_path: asset.storage_path });
-        ent.downloads_used += 1;
-        state.events.push({ entitlement_id: ent.id, user_id: args.p_user, allowed: true, reason: "ok" });
+        // R122: issuer does not consume a download before the byte response.
         return { data: { allowed: true, expires_in: 60 }, error: null };
       },
       storage: {
@@ -528,7 +527,7 @@ describe("R201 signed-in library download ticket issuance", () => {
       entitlement_id: ENT,
       storage_path: "digital/prod-1/v2.pdf",
     });
-    expect(state.entitlements.get(ENT)?.downloads_used).toBe(1);
+    expect(state.entitlements.get(ENT)?.downloads_used).toBe(0);
   });
 });
 

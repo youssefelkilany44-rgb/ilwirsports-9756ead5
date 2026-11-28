@@ -44,7 +44,7 @@ describe("Spec038 digital ticket origin and guest read evidence",()=>{
   it("recovers the original persisted ticket after a malformed success without another issue",async()=>{
     f.rpc.mockImplementationOnce(async (_name:string,args:any)=>{
       const now=Date.now();
-      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,created_at:new Date(now).toISOString(),expires_at:new Date(now+60000).toISOString(),redeemed_at:null});
+      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,quota_deferred:true,issued_user_id:"fixture-actor",created_at:new Date(now).toISOString(),expires_at:new Date(now+60000).toISOString(),redeemed_at:null});
       results.product_entitlements=reply({...entitlement,user_id:"fixture-actor"});
       return reply({allowed:true,expires_in:999});
     });
@@ -54,7 +54,7 @@ describe("Spec038 digital ticket origin and guest read evidence",()=>{
   it.each(["expired","older","other-owner","redeemed"] as const)("refuses %s recovery without reissuing",async reason=>{
     f.rpc.mockImplementationOnce(async (_name:string,args:any)=>{
       const now=Date.now(),created=now-(reason==="expired"?61000:reason==="older"?10000:0);
-      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,created_at:new Date(created).toISOString(),expires_at:new Date(created+60000).toISOString(),redeemed_at:reason==="redeemed"?new Date(now).toISOString():null});
+      results.store_download_tickets=reply({id:args.p_ticket,entitlement_id:entId,quota_deferred:true,issued_user_id:"fixture-actor",created_at:new Date(created).toISOString(),expires_at:new Date(created+60000).toISOString(),redeemed_at:reason==="redeemed"?new Date(now).toISOString():null});
       results.product_entitlements=reply({...entitlement,user_id:reason==="other-owner"?"other":"fixture-actor"});
       return reply({allowed:true,expires_in:999});
     });
