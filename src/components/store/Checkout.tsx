@@ -117,6 +117,7 @@ const DigitalContactSchema = z.object({
 
 const CheckoutRailsResponseSchema = z.object({
   rails: z.array(z.enum(PAYMENT_RAILS)),
+  selected_rails: z.array(z.enum(PAYMENT_RAILS)).optional(),
   limited_by: z.array(z.object({
     product_id: z.string(),
     title: z.string(),
@@ -1173,10 +1174,11 @@ function RealPaymentStep({
   const railResolutionFailed = resolvedQuery.fetchStatus === "paused" ||
     (resolvedQuery.fetchStatus === "idle" &&
       (resolvedQuery.isError || (!resolvedQuery.data && !resolvedQuery.isPending)));
-  const railsVerified = !railsLoading && !railResolutionFailed;
-  const displayRails = order.status==="pending"?railsForQuotedOrderMode(paymentMode,resolvedQuery.data?.rails ?? rails):[];
+  const railsVerified = methods.isOnline && !methods.isRefreshing && !methods.isError && !railsLoading && !railResolutionFailed;
+  // Selected rails are display only. Every action below also requires a fresh authorized rail.
+  const displayRails = order.status==="pending"?railsForQuotedOrderMode(paymentMode,resolvedQuery.data?.selected_rails ?? resolvedQuery.data?.rails ?? rails):[];
   const noCommonRail = Boolean(
-    !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
+    !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.hold_reason !== "mode_changed" && (resolvedQuery.data.selected_rails ?? resolvedQuery.data.rails).length === 0 &&
       !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
   );
   const modeChanged = railsVerified && resolvedQuery.data?.hold_reason === "mode_changed";
@@ -1253,7 +1255,7 @@ function RealPaymentStep({
 
   const qr = useQuery({
     throwOnError: false, retry: false, meta: { errorToastHandledLocally: true },
-    queryKey: ["duitnow-qr",actor,actorRevision,order.id,paymentMode,...(paymentBinding.payment_revision===undefined?[]:[paymentBinding.payment_revision])], queryFn: ({signal}) => readForCustomer({actor,revision:actorRevision,signal,current:paymentScope,read:transport=>getQr({data:{order_id:order.id,...paymentBinding},...transport})}), enabled: method === "duitnow" && showDuitNow,
+    queryKey: ["duitnow-qr",actor,actorRevision,order.id,paymentMode,...(paymentBinding.payment_revision===undefined?[]:[paymentBinding.payment_revision])], queryFn: ({signal}) => readForCustomer({actor,revision:actorRevision,signal,current:paymentScope,read:transport=>getQr({data:{order_id:order.id,...paymentBinding},...transport})}), enabled: method === "duitnow" && railsVerified && rails.includes("duitnow"),
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
     refetchInterval: false,
   });
@@ -1263,8 +1265,6 @@ function RealPaymentStep({
     ? qr.data.url
     : null;
   const ownerQrUrl = paymentMode==="sandbox" && currentQrUrl ? qr.data?.owner_preview_url : null;
-  const [revealedOwnerQr,setRevealedOwnerQr]=useState<string|null>(null);
-  useEffect(()=>{setRevealedOwnerQr(null);},[ownerQrUrl,actor,actorRevision,order.id]);
   const qrChecking = railsVerified && methods.isOnline &&
     (qr.isPending || qr.isFetching || qr.fetchStatus === "paused");
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
@@ -1462,7 +1462,6 @@ function RealPaymentStep({
         </>}
       </div>
 
-      {paymentMode==="sandbox"&&!modeChanged&&railsVerified&&rails.length>0&&<p role="status" className="rounded-xl border border-border px-3 py-2 text-xs text-mist">Test checkout. No real payment will be collected.</p>}
       {receiptReview ? (
         <section className="space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4">
           <ReceiptReviewNotice outcome={receiptReview} mode={paymentMode} />
@@ -1535,14 +1534,9 @@ function RealPaymentStep({
       )}
 
       {modeChanged && !claim && (
-        <section role="status" className="space-y-3 rounded-2xl border border-amber-500/30 bg-card p-4 text-sm">
-          <p className="font-semibold text-pearl">Payment options temporarily unavailable</p>
-          <p className="text-mist">Your order is saved. To avoid a duplicate payment, check its current status before trying another payment.</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="outline" size="sm" onClick={() => void resolvedQuery.refetch()}>Check payment options</Button>
-            <Link to="/orders" className="inline-flex min-h-11 items-center underline underline-offset-4">View saved order</Link>
-          </div>
-        </section>
+        <p role="status" data-testid="checkout-payment-reconciliation" className="text-xs leading-relaxed text-mist">
+          An earlier payment is still linked to this order. <Link to="/orders" className="underline underline-offset-4">Check its status</Link> before making another payment.
+        </p>
       )}
       {!whatsAppClaimMut.isError && railsEmpty && (
         <div
@@ -1576,7 +1570,7 @@ function RealPaymentStep({
               active={method === "hitpay"}
               title={t("checkout.cardFpxWallet")}
               sub={t("checkout.poweredByHitPay")}
-              disabled={!railsVerified}
+              disabled={!railsVerified || !rails.includes("hitpay")}
               onClick={() => setMethod("hitpay")}
             />
           )}
@@ -1585,7 +1579,7 @@ function RealPaymentStep({
               active={method === "duitnow"}
               title={t("store.checkout.duitNowQr")}
               sub={t("checkout.manualTransfer")}
-              disabled={!railsVerified}
+              disabled={!railsVerified || !rails.includes("duitnow")}
               onClick={() => setMethod("duitnow")}
             />
           )}
@@ -1597,7 +1591,7 @@ function RealPaymentStep({
             type="button"
             variant="outline"
             className="min-h-11 w-full"
-            disabled={!railsVerified || proofUncertain || whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
+            disabled={!railsVerified || !rails.includes("whatsapp") || proofUncertain || whatsAppClaimMut.isPending || startHitpayMut.isPending || submitProofMut.isPending || uploading || Boolean(embed)}
             onClick={async () => {
               if (!isCurrentPayment() || claimInFlight.current || paymentInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
               claimInFlight.current = true;
@@ -1630,12 +1624,13 @@ function RealPaymentStep({
               paymentInFlight.current = true;
               await startHitpayMut.mutateAsync();
           }}
-          disabled={(!existingHitpayAttempt && !railsVerified) || startHitpayMut.isPending || proofUncertain || submitProofMut.isPending || uploading}
+          disabled={(!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay"))) || startHitpayMut.isPending || proofUncertain || submitProofMut.isPending || uploading}
         >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
       )}
 
+      {paymentMode==="sandbox" && !modeChanged && (showHitpay || showWhatsApp) && method!=="duitnow" && !embed && <p className="text-center text-[11px] text-mist">Test payment · no real charge</p>}
       {embed && (!whatsAppClaimMut.isError || existingHitpayAttempt) && (
         <div className="space-y-3">
           <p className="text-[11px] text-mist">{t("checkout.embeddedPaymentHelp")}</p>
@@ -1674,21 +1669,23 @@ function RealPaymentStep({
               <QrCode className="h-4 w-4" />
             </div>
             <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
-              {paymentMode==="sandbox"?"Scan test QR — no real transfer":t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
+              {ownerQrUrl?"Configured QR preview — do not scan or transfer":paymentMode==="sandbox"?"Test QR — no real transfer":t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
             </p>
             {currentQrUrl ? (
               <>
                 <div className="mx-auto mt-3 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden rounded-2xl bg-white p-3">
-                  <img src={currentQrUrl} alt={t("checkout.duitnowQrAlt")} className="block h-full w-full object-contain" />
+                  <img src={ownerQrUrl ?? currentQrUrl} alt={ownerQrUrl ? "Configured Live DuitNow QR (owner preview)" : t("checkout.duitnowQrAlt")} className="block h-full w-full object-contain" />
                 </div>
                 <a href={currentQrUrl} download="duitnow-qr.png" className="mt-3 inline-flex min-h-11 items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400">
-                  <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
+                  <Download className="h-3 w-3" /> {ownerQrUrl ? "Download test QR" : t("checkout.downloadQr")}
                 </a>
               </>
             ) : (
               <div className="mx-auto mt-3 flex aspect-square w-full max-w-[260px] items-center justify-center overflow-hidden rounded-2xl border border-border bg-card/50 p-4 text-center">
                 {railResolutionFailed ? (
                   <p className="text-sm text-mist" aria-hidden="true">Payment options need checking</p>
+                ) : modeChanged ? (
+                  <p className="text-sm text-mist">Check the earlier payment before transferring.</p>
                 ) : railsLoading || qrChecking ? (
                   <div aria-hidden="true" className="h-full w-full rounded-xl bg-card/70 animate-pulse motion-reduce:animate-none" />
                 ) : (
@@ -1696,22 +1693,13 @@ function RealPaymentStep({
                 )}
               </div>
             )}
-            {ownerQrUrl && (
-              <div className="mt-4 rounded-xl border border-amber-500/30 p-3 text-left">
-                <p className="text-xs font-semibold text-amber-400">Owner preview · configured Live QR</p>
-                <p className="mt-1 text-xs text-mist">For visual verification only. Scanning this real QR may transfer real money. Use the test QR above for Sandbox payments.</p>
-                <button type="button" className="mt-2 min-h-11 text-sm underline" onClick={()=>setRevealedOwnerQr(revealedOwnerQr===ownerQrUrl?null:ownerQrUrl)}>
-                  {revealedOwnerQr===ownerQrUrl?"Hide configured QR":"Show configured QR"}
-                </button>
-                {revealedOwnerQr===ownerQrUrl && <img src={ownerQrUrl} alt="Configured Live DuitNow QR (owner preview)" className="mx-auto mt-2 max-h-[260px] w-full object-contain rounded-lg bg-white" />}
-              </div>
-            )}
-            {!currentQrUrl && railsVerified && !qrChecking && (!methods.isOnline || qr.isError) ? (
+            {ownerQrUrl && <p className="mt-2 text-xs text-amber-300">Visual preview only. This configured QR can transfer real money. For testing, use the downloadable test QR.</p>}
+            {!modeChanged && !currentQrUrl && railsVerified && !qrChecking && (!methods.isOnline || qr.isError) ? (
               <div className="mt-3 text-sm text-mist" role="alert">
                 Payment QR is unavailable. We could not check the payment QR. Choose another payment method or
                 <button type="button" className="ms-2 inline-flex min-h-11 items-center underline" onClick={() => void qr.refetch()}>Retry</button>.
               </div>
-            ) : !currentQrUrl && railsVerified && !qrChecking ? (
+            ) : !modeChanged && !currentQrUrl && railsVerified && !qrChecking ? (
               <div className="mt-3 text-sm text-mist" role="alert">
                 Payment QR is unavailable. It is disabled or not configured. Choose another payment method.
                 <button type="button" className="ms-2 inline-flex min-h-11 items-center underline" onClick={() => void qr.refetch()}>Retry</button>
@@ -1729,7 +1717,9 @@ function RealPaymentStep({
             <Label id="duitnow-receipt-label" htmlFor="duitnow-receipt-file" className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
             <label className={`flex min-h-11 items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4 focus-within:outline focus-within:outline-2 focus-within:outline-gold ${railsVerified ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
               <div className="flex items-center gap-3">
-                {receiptPath ? (
+                {uploading ? (
+                  <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none text-emerald-400" />
+                ) : receiptPath ? (
                   <CheckCircle2 className="h-5 w-5 text-emerald-400" />
                 ) : (
                   <Upload className="h-5 w-5 text-mist" />
@@ -1759,10 +1749,11 @@ function RealPaymentStep({
 
           <Button
             className="w-full"
+            aria-busy={submitProofMut.isPending}
             disabled={!railsVerified || !rails.includes("duitnow") || !currentQrUrl || !receiptPath || uploading || proofUncertain || submitProofMut.isPending}
             onClick={onSubmitProof}
           >
-            {submitProofMut.isPending ? "Submitting and checking receipt…" : t("checkout.submitReview")}
+            {submitProofMut.isPending ? <><Loader2 aria-hidden="true" className="me-2 size-4 animate-spin motion-reduce:animate-none" /> Checking receipt…</> : t("checkout.submitReview")}
           </Button>
         </div>
       )}

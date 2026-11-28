@@ -479,3 +479,8 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T139 [P0] Source implement server-authorized Sandbox-to-Live draft rebinding and member/guest realtime rail UX; preserve original creation receipt and order identity. SOURCE_TESTED.
 - [x] T140 [P0] Rehearse migration rollback, verify binding/ACL/duplicate/receipt protections and selected component regressions (49/49). SOURCE_TESTED; native target behavior not certified.
 - [ ] T141 [P0] Obtain explicit migration approval, complete full protected gate and independent review, apply/verify migration before application deployment, certify authenticated two-client and all five customer journeys/admin sync, provider acceptance and p95 latency. Evidence: evidence/r112-checkout-mode-continuity-20261128.md.
+
+## Phase 6: R113 - six annotations, stable payment controls
+- [x] T142 [P0] Separate selected merchant rails from fresh authorized rails in member/guest checkout; product/global toggle invalidation, stable layout, compact hold, stale QR prevention, direct owner QR preview, receipt busy feedback. SOURCE_TESTED.
+- [x] T143 [P0] Membership stable labels and current v2 provider mode/lease tests, scoped order invalidation. 153/153 selected regression tests; no new migration.
+- [ ] T144 [P0] Finish provider-confirmed started-test-order reconciliation and safe Live re-entry, independent review, guarded merge/publish/fingerprint, all five buyer journeys plus admin/two-client switch/toggles, real OCR, provider parity and p95. Evidence: evidence/r113-stable-checkout-20261128.md.

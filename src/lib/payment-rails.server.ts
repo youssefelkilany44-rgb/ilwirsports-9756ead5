@@ -104,7 +104,7 @@ async function resolveCheckoutRailsInternal(
     throw new Error("[rail_resolution_failed] Order prices are unavailable — refresh checkout");
   }
   const settings = await loadRailSettings();
-  if (trustedOrderMode !== undefined && settings.mode !== undefined && trustedOrderMode !== settings.mode) return { rails: [], limited_by: [], free: false, hold_reason: "mode_changed" };
+  const modeChanged = trustedOrderMode !== undefined && settings.mode !== undefined && trustedOrderMode !== settings.mode;
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
     return {
@@ -249,7 +249,9 @@ async function resolveCheckoutRailsInternal(
   }
 
   return {
-    rails: intersection,
+    // A mode mismatch fences every new payment, not the merchant display preferences.
+    rails: modeChanged ? [] : intersection,
+    ...(modeChanged ? { hold_reason: "mode_changed" as const } : {}),
     selected_rails: selectedIntersection,
     limited_by,
     free: false,

@@ -400,10 +400,14 @@ describe("R111 production mode transition",()=>{
   h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});
   await enterPaymentStep();
   await screen.findByAltText("checkout.duitnowQrAlt");
-  h.resolveRails.mockResolvedValue({rails:[],limited_by:[],free:false,hold_reason:"mode_changed"});
+  h.resolveRails.mockResolvedValue({rails:[],selected_rails:["hitpay","duitnow","whatsapp"],limited_by:[],free:false,hold_reason:"mode_changed"});
   h.getQr.mockRejectedValue(new Error("[duitnow_qr_unavailable]"));
   act(()=>h.event!());
-  expect(await screen.findByText(/payment options temporarily unavailable/i)).toBeInTheDocument();
+  expect(await screen.findByTestId("checkout-payment-reconciliation")).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:/checkout.cardFpxWallet/})).toBeDisabled();
+  expect(screen.getByRole("button",{name:/store.checkout.duitNowQr/})).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Continue on WhatsApp"})).toBeDisabled();
+  expect(screen.queryByText(/payment options temporarily unavailable/i)).toBeNull();
   expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
   expect(screen.queryByText("Checkout is paused, please try again shortly.")).toBeNull();
   expect(h.createOrder).toHaveBeenCalledTimes(1);
@@ -414,21 +418,23 @@ describe("R111 production mode transition",()=>{
  });
 });
 
-describe("R111 owner QR parity",()=>{
- it("reveals only the separate configured QR and clears it on authority change",async()=>{
+describe("R113 owner QR parity",()=>{
+ it("shows one direct configured owner preview with only a safe test QR download",async()=>{
   h.createOrder.mockImplementation(async({data})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"sandbox",creation_request_id:data.creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote}));
   h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg",owner_preview_url:"https://verified.invalid/blue-qr"});
   await enterPaymentStep();
-  expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src","/sandbox-duitnow-test.svg");
-  expect(screen.queryByAltText("Configured Live DuitNow QR (owner preview)")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Show configured QR"}));
-  expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/blue-qr");
+  expect(await screen.findByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/blue-qr");
+  expect(screen.getByRole("link",{name:"Download test QR"})).toHaveAttribute("href","/sandbox-duitnow-test.svg");
+  expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+  expect(screen.queryByRole("button",{name:"Show configured QR"})).toBeNull();
+  expect(screen.getByText(/can transfer real money/i)).toBeInTheDocument();
   h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg",owner_preview_url:"https://verified.invalid/new-blue-qr"});
   act(()=>h.event!());
-  await screen.findByRole("button",{name:"Show configured QR"});
+  await waitFor(()=>expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/new-blue-qr"));
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});
+  act(()=>h.event!());
+  expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src","/sandbox-duitnow-test.svg");
   expect(screen.queryByAltText("Configured Live DuitNow QR (owner preview)")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Show configured QR"}));
-  expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/new-blue-qr");
  });
 });
 

@@ -8,9 +8,9 @@ describe("customer commerce change signals",()=>{
   const refresh=customerCommerceInvalidation("actor-a",4,()=>current,invalidate);
   refresh.notify();
   expect(invalidate.mock.calls.map(([key])=>key)).toEqual([
-   ["my-orders","actor-a",4],["my-library","actor-a",4],["my-free-reward-receipt","actor-a",4],["purchase-receipt","actor-a",4],["cart","actor-a",4]
+   ["my-orders","actor-a",4],["my-library","actor-a",4],["my-free-reward-receipt","actor-a",4],["purchase-receipt","actor-a",4],["cart","actor-a",4],["checkout-rails","actor-a",4]
   ]);
-  current=false;refresh.notify();expect(invalidate).toHaveBeenCalledTimes(5);
-  current=true;refresh.stop();refresh.notify();expect(invalidate).toHaveBeenCalledTimes(5);
+  current=false;refresh.notify();expect(invalidate).toHaveBeenCalledTimes(6);
+  current=true;refresh.stop();refresh.notify();expect(invalidate).toHaveBeenCalledTimes(6);
  });
 });

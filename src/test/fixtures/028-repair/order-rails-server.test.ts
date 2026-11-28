@@ -132,5 +132,19 @@ describe("order-authoritative checkout rails", () => {
 
 it.each([["sandbox","live"],["live","sandbox"]] as const)("returns a verified hold for %s order when global mode is %s",async(recorded,active)=>{
  h.rows.orders.payment_mode=recorded;h.mode=active;
- expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],free:false,hold_reason:"mode_changed"});
+ expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],selected_rails:["hitpay"],free:false,hold_reason:"mode_changed"});
+});
+
+it.each([["sandbox","live"],["live","sandbox"]] as const)("keeps all selected merchandise controls in %s -> %s while fencing every payment and applying product toggles",async(recorded,active)=>{
+ h.rows.orders.commerce_quote=await hashCommerceQuote(calculateCommerceQuote({
+  lines:[{variant_id:VARIANT,product_id:PRODUCT,product_kind:"power_up",delivery_method:"download",quantity:1,unit_price_cents:500,currency:"MYR",preorder:false}],
+  membership:{tier:"free",welcome_eligible:false},product_rules:[],shipping:null,tax_cents:0,
+ }));
+ h.rows.products[0].product_kind="digital_download";
+ h.rows.orders.payment_mode=recorded;h.mode=active;
+ expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],selected_rails:["hitpay","whatsapp","duitnow"],hold_reason:"mode_changed"});
+ h.rows.products[0].payment_rails.whatsapp=false;
+ expect(await invoke({order_id:ORDER})).toMatchObject({rails:[],selected_rails:["hitpay","duitnow"],hold_reason:"mode_changed"});
+ h.mode=recorded;
+ expect(await invoke({order_id:ORDER})).toMatchObject({rails:["hitpay","duitnow"],selected_rails:["hitpay","duitnow"]});
 });

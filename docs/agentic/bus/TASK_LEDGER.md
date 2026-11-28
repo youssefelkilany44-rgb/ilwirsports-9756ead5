@@ -158,3 +158,10 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R112-S2 [TEST] 49/49 final focused tests; target schema rollback rehearsal, no persistent mutation.
 - [ ] R112-C1 [RELEASE] Full typecheck/gate, independent review, explicit production migration authorization, migration verification, merge/publish and exact served fingerprint.
 - [ ] R112-D1 [QA] Authenticated two-client and five buyer journeys, admin order realtime, full payment domain/provider/OCR matrix and p95 synchronization.
+
+### R113 (28 Nov 2026) - six checkout annotations
+- [x] R113-S1 [SOURCE] Separate selected and authorized rails, stable checkout/member labels, QR destination fencing, owner-only direct preview, OCR loading and scoped realtime invalidation.
+- [x] R113-S2 [TEST] 153/153 selected tests; current v2 membership lease/mode fixture, PGlite prior migration regression.
+- [ ] R113-C1 [RELEASE] Protected merge, Lovable publish and served fingerprint.
+- [ ] R113-D1 [QA] Started Sandbox attempt reconciliation, safe Live re-entry, five buyer personas, admin/two-client toggles, provider/OCR and p95. No money action or mode change.
+R112-C1 partial closure: main c09cdf74f, migration applied, protected guard passed and exact served source verified; independent review and full QA still open.

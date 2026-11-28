@@ -415,9 +415,10 @@ function MembershipLanding() {
   // Memberships are HitPay-only (owner rule A2). If the rail is off or not
   // ready, say so instead of starting a checkout that cannot succeed.
   const hitpayAvailable = railAllowed(paymentMethods, "memberships", "hitpay");
+  const paymentChecking = paymentMethods.isLoading || paymentMethods.isRefreshing;
   const paymentStatus = paymentMethods.isError
     ? "Checkout unavailable"
-    : paymentMethods.isLoading
+    : paymentChecking
       ? "Checking payment options…"
       : "Checkout is paused";
 
@@ -798,7 +799,7 @@ function MembershipLanding() {
                           "bg-gradient-to-r from-amber-300 to-amber-500 text-black hover:opacity-90",
                       )}
                     >
-                      {!hitpayAvailable
+                      {!hitpayAvailable && !paymentChecking
                         ? paymentStatus
                         : busy === `${tier}-${cycle}`
                           ? "Redirecting…"
@@ -808,7 +809,7 @@ function MembershipLanding() {
                     {!isCurrent && (
                       <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{hitpayAvailable ? "Secure checkout by HitPay" : paymentStatus}</span>
+                        <span>{hitpayAvailable || paymentChecking ? "Secure checkout by HitPay" : paymentStatus}</span>
                       </div>
                     )}
                   </div>

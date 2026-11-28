@@ -27,10 +27,12 @@ it("contains a QR rejection with production query defaults",async()=>{
  expect(await screen.findByText("QR unavailable")).toBeInTheDocument();
  expect(screen.getByRole("button",{name:"Retry QR"})).toBeInTheDocument();
 });
-it("explains a mode change rather than presenting a generic empty payment panel",async()=>{
- h.resolve.mockResolvedValue({rails:[],limited_by:[],free:false,hold_reason:"mode_changed"});
- page("sandbox",true);
- expect(await screen.findByText(/payment options temporarily unavailable/i)).toBeInTheDocument();
+it("retains selected methods without authorizing payment on a mode hold",async()=>{
+ h.resolve.mockResolvedValue({rails:[],selected_rails:["hitpay","whatsapp","duitnow"],limited_by:[],free:false,hold_reason:"mode_changed"});
+ const {onHitpay}=page("sandbox",true);
+ expect(await screen.findByText(/earlier payment is still linked/i)).toBeInTheDocument();
+ for(const label of ["HitPay","WhatsApp","DuitNow QR","Continue to secure payment"])expect(screen.getByRole("button",{name:label})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Continue to secure payment"}));expect(onHitpay).not.toHaveBeenCalled();
  expect(screen.getByRole("button",{name:"Check saved order status"})).toBeInTheDocument();
  expect(h.qr).not.toHaveBeenCalled();
 });
@@ -68,6 +70,26 @@ it("opens the saved order when an exact receipt reconciliation is already settle
  fireEvent.click(button);
  await waitFor(()=>expect(onReceipt).toHaveBeenCalledOnce());
  expect(screen.queryByText(/payment is not confirmed/i)).toBeNull();
+});
+
+it("keeps selected controls on refresh, removes a disabled product rail, and never exposes an old QR",async()=>{
+ h.resolve.mockResolvedValue({rails:["hitpay","whatsapp","duitnow"],selected_rails:["hitpay","whatsapp","duitnow"],payment_mode:"sandbox",payment_revision:0});
+ const {client}=page();
+ fireEvent.click(await screen.findByRole("button",{name:"DuitNow QR"}));
+ await screen.findByRole("img",{name:"DuitNow QR"});
+ expect(screen.getByRole("link",{name:"Download QR"})).toHaveAttribute("href","/sandbox-duitnow-test.svg");
+ h.resolve.mockResolvedValue({rails:[],selected_rails:["hitpay","duitnow"],hold_reason:"mode_changed",payment_mode:"sandbox",payment_revision:0});
+ await client.invalidateQueries({queryKey:["checkout-rails"]});
+ await waitFor(()=>expect(screen.queryByRole("button",{name:"WhatsApp"})).toBeNull());
+ expect(screen.getByRole("button",{name:"DuitNow QR"})).toBeDisabled();
+ expect(screen.queryByRole("img",{name:"DuitNow QR"})).toBeNull();
+ expect(screen.queryByRole("link",{name:"Download QR"})).toBeNull();
+ h.resolve.mockResolvedValue({rails:["hitpay","duitnow"],selected_rails:["hitpay","duitnow"],payment_mode:"live",payment_revision:1});
+ h.qr.mockResolvedValue({url:"https://verified.invalid/live"});
+ await client.invalidateQueries({queryKey:["checkout-rails"]});
+ await waitFor(()=>expect(screen.getByRole("img",{name:"DuitNow QR"})).toHaveAttribute("src","https://verified.invalid/live"));
+ expect(screen.getByRole("button",{name:"DuitNow QR"})).toHaveAttribute("aria-pressed","true");
+ expect(screen.queryByText("Test checkout. No real payment will be collected.")).toBeNull();
 });
 
 it("uses refreshed server mode on the existing guest order",async()=>{

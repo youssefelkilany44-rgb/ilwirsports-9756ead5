@@ -168,3 +168,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 - [ ] T096 [R111-PAYMENT-MODE-QR-OCR-RECOVERY]: Spec028 T136–T138; source-tested local failure recovery across store/guest/competition QR reads, immutable mode hold, owner-only verified QR preview, receipt OCR guidance and settled-proof status. 225/225 selected tests; close only after exact served revision, authenticated two-client Sandbox/Live and full payment matrix, provider/OCR acceptance and previous T088/T090/T094/T095 gates. See r111-payment-mode-ocr-recovery.md. Preserve 795-item requirements ledger.
 
 - [ ] T097 [R112-CHECKOUT-CONTINUITY] Spec028 T139-T141. Source-tested 49/49; companion migration approval, full gate, independent review, deployment and authenticated end-to-end acceptance open. See r112-checkout-mode-continuity.md.
+
+- [ ] T098 [R113-STABLE-CHECKOUT] Spec028 T142-T144, six owner annotations. Source 153/153 selected tests; actual started-attempt recovery and full production acceptance remain open. See Spec028 evidence/r113-stable-checkout-20261128.md.
