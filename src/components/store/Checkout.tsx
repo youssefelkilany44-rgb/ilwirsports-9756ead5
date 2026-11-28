@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
+import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import {
   createOrderFromCart,
   type MemberCheckoutCreationRequest,
@@ -291,6 +292,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
       now.user?.id === actor && now.session?.user.id === actor && !!now.session.access_token;
   };
   const [step, setStep] = useState<"ship" | "pay">("ship");
+  useCustomerCommerceRealtime(source === "live" && step === "ship" ? actor : null, actorRevision);
   const [order, setOrder] = useState<any>(null);
   const exactPaymentRequest=useRef<MemberCheckoutCreationRequest|null>(null);
   const [originalCreationRequest,setOriginalCreationRequest]=useState<MemberCheckoutCreationRequest|null>(null);

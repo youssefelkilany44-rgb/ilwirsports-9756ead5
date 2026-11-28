@@ -453,3 +453,10 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T127 [P0] FR-028-014/101/102: distinguish closed isolated Sandbox test orders with historical pending provider records from active payable attempts; retire only the exact local identity and reopen normal checkout. Preserve historical ledger and unresolved live holds. SOURCE_TESTED.
 - [x] T128 [P1] Completed previous order: explicit new checkout path, no automatic redirect or duplicate payment, concise customer recovery wording. SOURCE_TESTED. Evidence: evidence/r108-checkout-recovery-20261128.md.
 - [ ] T129 [P0] Exact served R108 and authenticated real browser new-checkout/recovery/payment-option acceptance; live terminal provider reconciliation remains separate from Sandbox isolation.
+
+
+## Phase 4: Convergence (R109 - cart quantity and server synchronization)
+
+- [x] T130 [P0] Owner cart quantity exact acknowledgement, optimistic update/rollback, mutation and quote fences, quantity limits, aligned bag badge. SOURCE_TESTED; native authenticated quantity rollback proof. Evidence: evidence/r109-cart-quantity-20261128.md.
+- [x] T131 [P1] Existing owner-only realtime change hint includes cart and shipping checkout; native trigger rehearsal rollback proven. SOURCE_TESTED; deployment and real two-client acceptance remain open.
+- [ ] T132 [P0] Verify R109 served fingerprint, installed trigger and real authenticated cart +/- and badge/checkout across all buyer types; resolve seven baseline failing suites before declaring full store readiness.

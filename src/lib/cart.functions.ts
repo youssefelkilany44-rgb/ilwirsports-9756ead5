@@ -256,9 +256,15 @@ export const updateCartItem = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     if (data.quantity === 0) {
-      const { error } = await supabase.from("cart_items").delete().eq("id", data.id);
+      const { data: removed, error } = await supabase.from("cart_items").delete().eq("id", data.id).select("id").maybeSingle();
       if (error) throw new Error(error.message);
+      if (removed?.id !== data.id) throw new Error("Your bag changed. Please try again.");
     } else {
+      // Ownership is established with the customer's RLS-bound client before
+      // accessing the privileged catalogue join. A zero-row write is not success.
+      const { data: own, error: ownError } = await supabase.from("cart_items").select("id,cart_id").eq("id", data.id).maybeSingle();
+      if (ownError) throw new Error(ownError.message);
+      if (own?.id !== data.id || !own.cart_id) throw new Error("Your bag changed. Please try again.");
       // Stock gate on quantity bumps too (the +/- steppers in the cart).
       // Fail closed if the variant cannot be read: a missing join must not
       // skip the reservation check.
@@ -269,6 +275,7 @@ export const updateCartItem = createServerFn({ method: "POST" })
           `product_variants:variant_id(stock, reserved, products:product_id(${CART_VARIANT_PRODUCT_SELECT}))`,
         )
         .eq("id", data.id)
+        .eq("cart_id", own.cart_id)
         .maybeSingle();
       if (rowErr) throw new Error(rowErr.message);
       const variant = (row as any)?.product_variants;
@@ -278,13 +285,17 @@ export const updateCartItem = createServerFn({ method: "POST" })
         variant,
         product: asCartProduct(variant.products),
       });
-      const { error } = await supabase
+      const { data: changed, error } = await supabase
         .from("cart_items")
         .update({ quantity: data.quantity })
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .eq("cart_id", own.cart_id)
+        .select("id,quantity")
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (changed?.id !== data.id || changed.quantity !== data.quantity) throw new Error("Your bag changed. Please try again.");
     }
-    return { ok: true };
+    return { ok: true as const, id: data.id, quantity: data.quantity };
   });
 
 export const clearCart = createServerFn({ method: "POST" })
