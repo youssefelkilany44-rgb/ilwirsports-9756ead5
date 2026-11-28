@@ -179,3 +179,8 @@ R113-C1: protected main 41721b942, Lovable served runtime digest dd8935f348229c1
 - [x] R115-04/05 [T149] Source-tested staff-only actionable count and merchant entry, personal history preserved. Two-client/live role acceptance open.
 - [ ] R115-06/07 [T150] Source-tested existing merchant action entry, truthful status, guest email/member DM, mobile controls. Full state/product/role matrix, opt-in buyer WhatsApp and real two-client acceptance open.
 - [ ] R115-D [T151] Full release and acceptance; prior R114 runtime digest verified served, R114-D1/T147 still open. Source evidence: specs/028-unified-commerce-sessions-release/evidence/r115-seven-owner-annotations-20261128.md.
+
+R115-C1 partial: exact tsc exit 0, PR #238 merged main dcd70bf98; identical candidate tree. Lovable imported ready and publish c11f02a1-c096-46f5-a860-97299a1f6e48 submitted; last observed prior digest, release verification remains open.
+### R116 (29 Nov 2026 MYT)
+- [x] R116-S1 [T152] Actual old baseline failures reproduced and corrected against stronger authority, exact order recovery link red-green; 465 passed/7 skipped across 45 selected suites before final UI change, 42/42 final UI. 48/48 focused authority. No money or config mutation.
+- [ ] R116-D1 [T153] Exact compiler, protected merge/publish, R115 live fingerprint, Docker/native DB and genuine provider/OCR, cross-mode successor and full acceptance. Evidence: specs/028-unified-commerce-sessions-release/evidence/r116-payment-authority-regressions-20261129.md.
