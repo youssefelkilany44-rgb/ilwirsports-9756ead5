@@ -585,10 +585,10 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
     );
   }
 
-  if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery}
+  if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!!cart?.items.length}
     onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
   if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
-    <h1 className="font-display text-2xl">Verified existing order</h1>
+    <h1 className="font-display text-2xl">Checkout</h1>
     <RealPaymentStep key={order.id} order={order} checkoutRequest={exactPaymentRequest.current} digital={order.commerce_quote.shipping_region===null}
       method={method} setMethod={setMethod} onDuitNowComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}
       onHitpayComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}/>

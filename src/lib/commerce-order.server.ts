@@ -1,4 +1,5 @@
 import {bindCheckoutCreation,assertCheckoutCreationReceipt,assertCheckoutTerminalReceipt,parseCheckoutRecovery,verifyCreationRequest,verifyCheckoutCart,type CreationBinding,type RecoveryBinding,type CheckoutRecoveryResult,type CheckoutCartSnapshot} from "@/lib/store/checkout-creation-binding.server";
+import {isClosedIsolatedTestOrder} from "@/lib/store/checkout-closed-test";
 import {parseCheckoutJourneyReply,type CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
 import type {Database} from "@/integrations/supabase/types";
 import type {HashedCommerceQuote} from "@/lib/commerce-quote";
@@ -80,7 +81,21 @@ export async function readCheckoutJourney(binding:RecoveryBinding,creationSecret
    if(!body||typeof body!=="object"||Array.isArray(body))return unavailable;
    original_request={...body,creation_request_id:binding.p_request_id,...(binding.p_actor===null?{creation_secret:creationSecret}:{})};
   }else if(row.body_text!==null)return unavailable;
-  return parseCheckoutJourneyReply({receipt,disposition:row.disposition,original_request},{requestId:binding.p_request_id,quoteHash:binding.p_quote_hash,guest:binding.p_actor===null,creationSecret});
+  let disposition=row.disposition;
+  // The creation RPC deliberately retains historical proof when ANY payment
+  // row exists. A released, isolated Sandbox order is not a live payment
+  // obligation and must not pin the browser to a closed purchase forever.
+  // This read never cancels an attempt, marks a payment failed or grants access.
+  if(disposition==="recorded"&&receipt.state==="ready"&&receipt.payment_mode==="sandbox"){
+   const [order,mark,attempts]=await Promise.all([
+    supabaseAdmin.from("orders").select("id,user_id,status,payment_mode,reservation_released,total_cents,currency").eq("id",receipt.order_id).maybeSingle(),
+    rpc("is_store_sandbox_simulation_v1",{_order_id:receipt.order_id}),
+    supabaseAdmin.from("store_payment_attempts").select("mode").eq("order_id",receipt.order_id),
+   ]);
+   if(!order.error&&!mark.error&&!attempts.error&&isClosedIsolatedTestOrder(receipt,binding.p_actor,order.data,mark.data,attempts.data?.map(a=>a.mode)??null))
+    disposition="closed_test";
+  }
+  return parseCheckoutJourneyReply({receipt,disposition,original_request},{requestId:binding.p_request_id,quoteHash:binding.p_quote_hash,guest:binding.p_actor===null,creationSecret});
  }catch{return unavailable;}
 }
 function rejectTerminal(raw:unknown,binding:CreationBinding){

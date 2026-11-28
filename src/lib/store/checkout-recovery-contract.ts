@@ -38,7 +38,7 @@ export function mayReenterOriginalCheckout(reply:CheckoutRecoveryResult|null,req
 
 import { GuestOrderSchema, ShippingSchema, type GuestCheckoutCreationRequest, type MemberCheckoutCreationRequest } from "@/lib/store/checkout-request-contract";
 
-export type CheckoutJourneyDisposition = "recorded" | "resume" | "closed_unpaid" | "settled";
+export type CheckoutJourneyDisposition = "recorded" | "resume" | "closed_unpaid" | "closed_test" | "settled";
 export type CheckoutJourneyReply = {
  receipt: CheckoutRecoveryResult;
  disposition: CheckoutJourneyDisposition;
@@ -51,8 +51,9 @@ export function parseCheckoutJourneyReply(raw:unknown,scope:CheckoutRecoveryScop
  if(!object(raw)||Object.keys(raw).sort().join(",")!=="disposition,original_request,receipt")return refuse();
  const receipt=parseCheckoutProofReply(raw.receipt,scope);
  const disposition=raw.disposition;
- if(disposition!=="recorded"&&disposition!=="resume"&&disposition!=="closed_unpaid"&&disposition!=="settled")return refuse();
+ if(disposition!=="recorded"&&disposition!=="resume"&&disposition!=="closed_unpaid"&&disposition!=="closed_test"&&disposition!=="settled")return refuse();
  if(disposition!=="recorded"&&receipt.state!=="ready")return refuse();
+ if(disposition==="closed_test"&&(receipt.state!=="ready"||receipt.payment_mode!=="sandbox"))return refuse();
  if(disposition!=="resume"){
   if(raw.original_request!==null)return refuse();
   return {receipt,disposition,original_request:null};

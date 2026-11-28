@@ -446,3 +446,10 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T124 [P1] FR-028-004/111: distinguish healthy background revalidation from real read failure; quiet admin control updates and preserve revision-bound authority. SOURCE_TESTED.
 - [x] T125 [P0] FR-028-101/103/111: one-click single-product rail control, exact audited confirmation, true runtime readiness and last-method UI protection; subscribe to all quoted product updates on guest/member checkout. SOURCE_TESTED (52 targeted tests). Evidence: evidence/r107-product-realtime-20261128.md.
 - [ ] T126 [P1] Confirm exact deployed R107 build and actual authenticated two-client on/off and checkout propagation; measure p95 against FR-028-111. Other-domain and provider acceptance remain T120/T123.
+
+
+## Phase 3: Convergence (R108 - previous checkout lifecycle)
+
+- [x] T127 [P0] FR-028-014/101/102: distinguish closed isolated Sandbox test orders with historical pending provider records from active payable attempts; retire only the exact local identity and reopen normal checkout. Preserve historical ledger and unresolved live holds. SOURCE_TESTED.
+- [x] T128 [P1] Completed previous order: explicit new checkout path, no automatic redirect or duplicate payment, concise customer recovery wording. SOURCE_TESTED. Evidence: evidence/r108-checkout-recovery-20261128.md.
+- [ ] T129 [P0] Exact served R108 and authenticated real browser new-checkout/recovery/payment-option acceptance; live terminal provider reconciliation remains separate from Sandbox isolation.
