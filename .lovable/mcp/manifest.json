@@ -22625,6 +22625,13 @@
                           ],
                           "additionalProperties": false
                         },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "sandbox",
+                            "live"
+                          ]
+                        },
                         "rails": {
                           "type": "array",
                           "items": {
@@ -22826,6 +22833,13 @@
                     "duitnow"
                   ],
                   "additionalProperties": false
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "sandbox",
+                    "live"
+                  ]
                 },
                 "rails": {
                   "type": "array",
@@ -23069,6 +23083,13 @@
                                         ],
                                         "additionalProperties": false
                                       },
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sandbox",
+                                          "live"
+                                        ]
+                                      },
                                       "rails": {
                                         "type": "array",
                                         "items": {
@@ -23253,8 +23274,7 @@
                   "const": "vault-control-v1"
                 },
                 "accepting_new_payments": {
-                  "type": "boolean",
-                  "const": false
+                  "type": "boolean"
                 },
                 "revision": {
                   "type": "string",
@@ -23842,8 +23862,7 @@
                           "const": "vault-control-v1"
                         },
                         "accepting_new_payments": {
-                          "type": "boolean",
-                          "const": false
+                          "type": "boolean"
                         },
                         "revision": {
                           "$ref": "#/properties/result/anyOf/0/properties/revision"
