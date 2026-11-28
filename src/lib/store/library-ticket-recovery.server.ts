@@ -2,8 +2,8 @@
 export async function recoverIssuedLibraryTicket(db: any, ticketId: string, entitlementId: string, userId: string, issuanceStartedAt: number): Promise<number | null> {
   try {
     const {data:ticket,error:ticketError}=await db.from("store_download_tickets")
-      .select("id,entitlement_id,created_at,expires_at,redeemed_at").eq("id",ticketId).eq("entitlement_id",entitlementId).maybeSingle();
-    if(ticketError||!ticket||ticket.id!==ticketId||ticket.entitlement_id!==entitlementId||ticket.redeemed_at!==null) return null;
+      .select("id,entitlement_id,created_at,expires_at,redeemed_at,quota_deferred,issued_user_id").eq("id",ticketId).eq("entitlement_id",entitlementId).maybeSingle();
+    if(ticketError||!ticket||ticket.id!==ticketId||ticket.entitlement_id!==entitlementId||ticket.redeemed_at!==null||ticket.quota_deferred!==true||ticket.issued_user_id!==userId) return null;
     const created=typeof ticket.created_at==="string"?Date.parse(ticket.created_at):NaN;
     const expires=typeof ticket.expires_at==="string"?Date.parse(ticket.expires_at):NaN;
     // Ticket schema has no user_id: ownership is bound via its entitlement FK.

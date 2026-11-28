@@ -1,3 +1,10 @@
+## 2026-11-29 MYT - R122 deferred digital-delivery candidate
+
+- R121 PR #244 merged a564150d4; Lovable imported ready, publish submitted. Public fingerprint still old on R122 start; verify exact runtime before acceptance.
+- R122 new V2 private ticket protocol only consumes allowance after the server has prepared the verified attachment. Exact owner, revocation, asset version/metadata, limit and one-use nonce are rechecked atomically; legacy redeem denies V2 and remains compatible for V1.
+- 79/79 focused tests green, including real PostgreSQL. Exact production-schema transactional rollback rehearsal passed; both new RPCs absent afterward. Original 25 annotation ledger and five-persona QA remain open; reader and direct guest delivery remain separate.
+- Evidence: specs/028-unified-commerce-sessions-release/evidence/r122-deferred-digital-delivery-20261129.md.
+
 ## 2026-11-29 MYT - R121 digital delivery corrective candidate
 
 - R120 PR #243 merged b204062d09c1fcbfd59d0cc975bc22913d772355; Lovable reports imported ready. Production service_role helper ACL verified installed, shopper denied.

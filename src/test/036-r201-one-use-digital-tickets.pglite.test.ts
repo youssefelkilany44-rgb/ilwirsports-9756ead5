@@ -43,9 +43,10 @@ beforeAll(async () => {
     "user_id uuid,allowed boolean NOT NULL,reason text);" +
     "CREATE TABLE public.product_digital_assets (" +
     "product_id uuid NOT NULL,storage_path text NOT NULL,is_current boolean NOT NULL," +
-    "filename text NOT NULL,mime text,bytes bigint);",
+    "filename text NOT NULL,mime text,bytes bigint,version integer NOT NULL DEFAULT 1);",
   );
   await db.exec(SQL);
+  await db.exec(V2SQL);
 });
 beforeEach(async () => {
   await db.exec(
@@ -252,5 +253,100 @@ describe("R201 transactional ticket issuance + download count + audit", () => {
     expect(rows[0]).toMatchObject({
       anonymous: false, user_role: false, service_role: true,
     });
+  });
+});
+
+const V2SQL = readFileSync("supabase/migrations/20261128212500_spec028_deferred_digital_delivery.sql","utf8");
+const COMMIT="77777777-7777-4777-8777-777777777777";
+const OTHER_COMMIT="88888888-8888-4888-8888-888888888888";
+async function issueV2(id=TICKET,user=USER) {
+  const result=await db.query<{value:any}>("SELECT public.issue_store_download_ticket_v2($1::uuid,$2::uuid,$3::uuid) AS value",[id,ENT,user]);
+  return result.rows[0].value;
+}
+async function authorizeV2(id=TICKET,nonce:string|null=null,grant:any=null) {
+  const result=await db.query<{value:any}>("SELECT public.authorize_store_download_ticket_v2($1::uuid,$2::uuid,$3::jsonb) AS value",[id,nonce,grant===null?null:JSON.stringify(grant)]);
+  return result.rows[0].value;
+}
+describe("R122 deferred consumption protocol (real PostgreSQL)",()=>{
+  it("issues and prepares without consuming; only an actual finalization counts and audits",async()=>{
+    expect(await issueV2()).toMatchObject({allowed:true,expires_in:60});
+    expect(await countUsage()).toBe(0);
+    const grant=await authorizeV2();
+    expect(grant).toMatchObject({allowed:true,version:1,bytes:15});
+    expect(await countUsage()).toBe(0);
+    expect((await redeem()).allowed).toBe(false); // old app cannot redeem deferred ticket
+    expect(await authorizeV2(TICKET,COMMIT,grant)).toEqual(grant);
+    expect(await countUsage()).toBe(1);
+    expect(await authorizeV2(TICKET,COMMIT,grant)).toEqual(grant); // exact lost reply recovery
+    expect((await authorizeV2(TICKET,OTHER_COMMIT,grant)).allowed).toBe(false);
+    expect((await authorizeV2()).allowed).toBe(false);
+    expect(await countUsage()).toBe(1);
+    const {rows}=await db.query<{n:number}>("SELECT count(*)::integer n FROM public.product_download_events WHERE allowed");
+    expect(rows[0].n).toBe(1);
+  });
+  it("unredeemed, expired and missing-byte preparation do not spend allowance",async()=>{
+    await issueV2();
+    expect((await authorizeV2()).allowed).toBe(true);
+    expect(await countUsage()).toBe(0);
+    await db.exec("UPDATE public.store_download_tickets SET created_at=now()-interval '80 seconds',expires_at=now()-interval '20 seconds'");
+    expect((await authorizeV2()).allowed).toBe(false);
+    expect(await countUsage()).toBe(0);
+    await db.exec("UPDATE public.product_digital_assets SET bytes=0");
+    expect(await issueV2(OTHER)).toMatchObject({allowed:false,reason:"asset_missing"});
+    expect(await countUsage()).toBe(0);
+  });
+  it("rechecks asset metadata and version before finalization",async()=>{
+    await issueV2();
+    const grant=await authorizeV2();
+    await db.exec("UPDATE public.product_digital_assets SET bytes=16");
+    expect(await authorizeV2(TICKET,COMMIT,grant)).toMatchObject({allowed:false,reason:"asset_changed"});
+    expect(await countUsage()).toBe(0);
+    await db.exec("UPDATE public.product_digital_assets SET version=2");
+    expect(await authorizeV2()).toMatchObject({allowed:false,reason:"asset_changed"});
+    expect(await countUsage()).toBe(0);
+  });
+  it("wrong owner, changed owner and revocation do not grant",async()=>{
+    expect(await issueV2(TICKET,WRONG_USER)).toMatchObject({allowed:false,reason:"not_found"});
+    await issueV2();
+    const grant=await authorizeV2();
+    await db.query("UPDATE public.product_entitlements SET user_id=$1::uuid",[WRONG_USER]);
+    expect(await authorizeV2(TICKET,COMMIT,grant)).toMatchObject({allowed:false,reason:"revoked"});
+    await db.query("UPDATE public.product_entitlements SET user_id=$1::uuid,status='revoked'",[USER]);
+    expect(await authorizeV2()).toMatchObject({allowed:false,reason:"revoked"});
+    expect(await countUsage()).toBe(0);
+  });
+  it("two concurrent finalizations of distinct tickets at limit one cannot overspend",async()=>{
+    await db.exec("UPDATE public.products SET download_limit=1");
+    await issueV2();await issueV2(OTHER);
+    const first=await authorizeV2(), second=await authorizeV2(OTHER);
+    const out=await Promise.all([authorizeV2(TICKET,COMMIT,first),authorizeV2(OTHER,OTHER_COMMIT,second)]);
+    expect(out.filter(x=>x.allowed)).toHaveLength(1);
+    expect(out.filter(x=>!x.allowed)).toHaveLength(1);
+    expect(await countUsage()).toBe(1);
+  });
+  it("two different commit nonces cannot finalize one ticket twice",async()=>{
+    await issueV2();
+    const grant=await authorizeV2();
+    const out=await Promise.all([authorizeV2(TICKET,COMMIT,grant),authorizeV2(TICKET,OTHER_COMMIT,grant)]);
+    expect(out.filter(x=>x.allowed)).toHaveLength(1);
+    expect(await countUsage()).toBe(1);
+  });
+  it("bounds pending tickets and does not charge for refusing issuance",async()=>{
+    for(let i=1;i<=8;i++) expect((await issueV2("99999999-9999-4999-8999-"+String(i).padStart(12,"0"))).allowed).toBe(true);
+    expect(await issueV2()).toMatchObject({allowed:false,reason:"delivery_unavailable"});
+    expect(await countUsage()).toBe(0);
+  });
+  it("legacy issue and redeem remain compatible; V2 explicitly distinguishes legacy",async()=>{
+    await issue();
+    expect(await countUsage()).toBe(1);
+    expect(await authorizeV2()).toMatchObject({allowed:false,reason:"legacy_ticket"});
+    expect((await redeem()).allowed).toBe(true);
+    expect(await countUsage()).toBe(1);
+  });
+  it("both V2 RPCs remain service-only",async()=>{
+    for(const name of ["public.issue_store_download_ticket_v2(uuid,uuid,uuid)","public.authorize_store_download_ticket_v2(uuid,uuid,jsonb)"]){
+      const {rows}=await db.query<{anon_ok:boolean;user_ok:boolean;service_ok:boolean}>("SELECT has_function_privilege('anon',$1,'EXECUTE') anon_ok, has_function_privilege('authenticated',$1,'EXECUTE') user_ok, has_function_privilege('service_role',$1,'EXECUTE') service_ok",[name]);
+      expect(rows[0]).toEqual({anon_ok:false,user_ok:false,service_ok:true});
+    }
   });
 });

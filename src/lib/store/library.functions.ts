@@ -141,8 +141,8 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<LibraryDownloadResult> => {
     const userId = (context as { userId?: string }).userId ?? null;
     if (!userId) return { ok: false, reason: "unauthenticated" };
-    // R201 atomic SQL transaction: owner check + download-limit consume +
-    // private ticket insert + audit. No signed URL is created or leaked, and
+    // R122 atomic SQL transaction: owner check + allowance precheck +
+    // private ticket insert, without consuming allowance. No storage URL is leaked, and
     // a failed ticket insertion cannot accidentally consume a download.
     // Validate the destination BEFORE consuming an allowance or creating a ticket.
     const { libraryTicketOrigin } = await import("@/lib/store/library-ticket-origin.server");
@@ -158,7 +158,7 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
     let uncertain = true;
     try {
       const { data: claimed, error } = await supabaseAdmin.rpc(
-        "issue_store_download_ticket" as any,
+        "issue_store_download_ticket_v2" as any,
         { p_ticket: ticketId, p_entitlement: data.entitlementId, p_user: userId },
       );
       if (!error && claimed && typeof claimed === "object") {
@@ -167,7 +167,7 @@ export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
       }
     } catch { /* same-ticket readback below */ }
     if (!uncertain && result?.allowed === false) {
-      if (result.reason === "revoked" || result.reason === "limit_reached" || result.reason === "asset_missing")
+      if (result.reason === "revoked" || result.reason === "limit_reached" || result.reason === "asset_missing" || result.reason === "delivery_unavailable")
         return { ok: false, reason: result.reason };
       return { ok: false, reason: "not_found" };
     }
