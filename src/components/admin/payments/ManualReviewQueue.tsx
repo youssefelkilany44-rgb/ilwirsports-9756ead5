@@ -104,7 +104,9 @@ export function ManualReviewQueue() {
       const items = await listQueue();
       return (items ?? []) as ManualPaymentItem[];
     },
-    refetchInterval: 30_000,
+    refetchInterval: false,
+    refetchOnReconnect: "always",
+    refetchOnWindowFocus: "always",
   });
 
   useEffect(() => {

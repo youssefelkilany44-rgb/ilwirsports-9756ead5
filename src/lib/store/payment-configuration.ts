@@ -16,7 +16,7 @@ export type PaymentConfigCommand=z.infer<typeof configCommand>;
 const flags=z.object({hitpay:z.boolean(),whatsapp:z.boolean(),duitnow:z.boolean()});
 const health=z.object({configured:z.boolean(),source:z.enum(["vault","env"]).nullable()});
 export const paymentConfigView=z.object({
- control_plane_version:z.literal("vault-control-v1").optional(),accepting_new_payments:z.literal(false).optional(),
+ control_plane_version:z.literal("vault-control-v1").optional(),accepting_new_payments:z.boolean().optional(),
  revision:revisionSchema,mode,mode_source:z.enum(["settings","env"]),
  sandbox:health,live:health,enabled:flags,ready:flags,domain_rules:z.record(flags),effective_domain_rails:z.record(flags),
  webhook:z.object({diagnostics_available:z.boolean(),configured_url_matches:z.boolean(),recent_valid:z.number().int().nonnegative(),

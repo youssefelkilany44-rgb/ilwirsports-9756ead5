@@ -54,7 +54,7 @@ export function PaymentConfigurationPanel({
   };
   const canWrite =
     !readOnly &&
-    (!PAYMENT_SETTINGS_INCIDENT_FREEZE || (view.data?.control_plane_version === "vault-control-v1" && view.data?.accepting_new_payments === false)) &&
+    (!PAYMENT_SETTINGS_INCIDENT_FREEZE || (view.data?.control_plane_version === "vault-control-v1" && typeof view.data?.accepting_new_payments === "boolean")) &&
     actorIsCurrent() &&
     view.isSuccess &&
     !!view.data &&

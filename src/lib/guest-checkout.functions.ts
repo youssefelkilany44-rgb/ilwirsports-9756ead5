@@ -259,11 +259,12 @@ export const resendGuestSignInLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, guest_email, guest_expires_at, shipping_name, status")
+      .select("id, guest_email, guest_expires_at, shipping_name, status, payment_mode, total_cents")
       .eq("id", data.order_id)
       .eq("guest_token", data.token)
       .maybeSingle();
     if (!order || !(order as any).guest_email) throw new Error("Order not found");
+    if (order.payment_mode === "sandbox" && order.total_cents > 0) throw new Error("Sandbox test orders do not send account links.");
     if (
       (order as any).guest_expires_at &&
       new Date((order as any).guest_expires_at).getTime() < Date.now()

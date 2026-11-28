@@ -21,6 +21,7 @@ beforeEach(()=>{
  h.from.mockImplementation((t:string)=>t==="webhook_events"?query(deliveries,diagnosticsError?{message:"offline"}:null):t==="orders"?query([{id:b,payment_mode:"live"}]):query(history));
  h.rpc.mockImplementation(async(n:string,args:any)=>{
   if(n==="admin_payment_configuration_authority_v2")return {data:{control_plane_version:"vault-control-v1",accepting_new_payments:false,authority_version:"payment-authority-v2",revision:rev,mode,enabled:{hitpay:true,whatsapp:enabled,duitnow:true},configured:{hitpay:true,whatsapp:true,duitnow:false},ready:{hitpay:true,whatsapp:enabled,duitnow:false},domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:{source:"vault",mode,revision:rev}},error:null};
+  if(n==="admin_payment_readiness_v2")return {data:{authority_version:"payment-authority-v2",accepting_new_payments:false,revision:rev,mode,enabled:{hitpay:true,whatsapp:enabled,duitnow:true},configured:{hitpay:false,whatsapp:false,duitnow:false},ready:{hitpay:false,whatsapp:false,duitnow:false},domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,hitpay_evidence:null},error:null};
   if(n==="hitpay_config_revision_v1")return {data:rev,error:null};
   if(n==="hitpay_admin_settings_view")return {data:{mode,hitpay_enabled:true,whatsapp_enabled:enabled,duitnow_enabled:true,domain_rules:DEFAULT_PAYMENT_DOMAIN_RULES,slots:{sandbox_api_key:{set_at:"2020-01-01"},sandbox_salt:{set_at:"2020-01-01"},live_api_key:{set_at:"2020-01-01"},live_salt:{set_at:"2020-01-01"}}},error:null};
   if(n==="hitpay_confirm_config_v1"){

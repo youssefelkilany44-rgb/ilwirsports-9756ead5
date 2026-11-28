@@ -137,9 +137,10 @@ function TransactionStreamForActor({
         totalCount: count ?? 0,
       };
     },
-    refetchInterval: 20_000,
+    refetchInterval: false,
     staleTime: 0,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -172,6 +173,8 @@ function TransactionStreamForActor({
             void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
           },
         ).on("postgres_changes", { event: "UPDATE", schema: "public", table: "payments" }, () => {
+          void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
+        }).on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
           void qc.invalidateQueries({ queryKey: ["admin-payments-stream", scope] });
         });
       },

@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { RefreshCw, Activity, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,14 @@ export interface TelemetryHeaderProps {
 }
 
 export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: string | null) {
+  const qc=useQueryClient();
+  useEffect(()=>{
+    const refresh=()=>{void qc.invalidateQueries({queryKey:["payment-telemetry-counters",scope]});};
+    return createSafeChannel("admin:payment-telemetry",ch=>{
+      ch.on("postgres_changes",{event:"*",schema:"public",table:"payments"},refresh);
+      ch.on("postgres_changes",{event:"*",schema:"public",table:"orders"},refresh);
+    },status=>{if(status==="SUBSCRIBED")refresh();});
+  },[qc,scope]);
   return useQuery({
     queryKey: ["payment-telemetry-counters", scope, propUpdatedAt],
     queryFn: async () => {
@@ -84,9 +93,10 @@ export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: strin
         fetchedAt: Date.now(),
       };
     },
-    refetchInterval: 60_000,
+    refetchInterval: false,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
     throwOnError: false,
     retry: false,
     placeholderData: undefined,
@@ -106,25 +116,7 @@ export function TelemetryHeader({
   // Preserve the last successful counters during a background request. An
   // in-flight fetch is not a reason to flash zero/unavailable stats.
   const counters = data && !isPlaceholderData ? data : undefined;
-  const [secondsAgo, setSecondsAgo] = useState<number>(0);
-
-  const baseTime = useMemo(() => {
-    if (updatedAt) {
-      const parsed = new Date(updatedAt).getTime();
-      if (!Number.isNaN(parsed)) return parsed;
-    }
-    return counters?.fetchedAt ?? Date.now();
-  }, [updatedAt, counters?.fetchedAt]);
-
-  useEffect(() => {
-    const update = () => {
-      const diff = Math.max(0, Math.floor((Date.now() - baseTime) / 1000));
-      setSecondsAgo(diff);
-    };
-    update();
-    const timer = setInterval(update, 10_000);
-    return () => clearInterval(timer);
-  }, [baseTime]);
+  const lastUpdated = updatedAt ?? (counters?.fetchedAt ? new Date(counters.fetchedAt).toISOString() : null);
 
   const handleRefresh = () => {
     refetch();
@@ -169,7 +161,7 @@ export function TelemetryHeader({
         <div className="flex items-center gap-3 self-start sm:self-auto">
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Clock className="h-3.5 w-3.5 text-muted-foreground/70" />
-            <span>updated {secondsAgo} s ago</span>
+            <span>{lastUpdated ? "Updated " + new Date(lastUpdated).toLocaleTimeString() : "Awaiting update"}</span>
           </div>
           <Button
             variant="outline"

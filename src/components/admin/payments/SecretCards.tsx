@@ -51,9 +51,9 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
     throwOnError: false,
     placeholderData: undefined,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
     refetchOnReconnect: true,
-    refetchInterval: recovery ? 60_000 : false,
+    refetchInterval: false,
     meta: { errorToastHandledLocally: true },
   });
   const setupVerified = setup.isSuccess && setup.fetchStatus === "idle" && !setup.isPlaceholderData;
@@ -392,7 +392,7 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  !recovery && !acceptancePaused && settings.sandboxReady
+                  !recovery && !acceptancePaused && settings.mode === "sandbox" && settings.sandboxReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-amber-500/30 bg-amber-500/10 text-amber-300"
                 }`}
@@ -400,7 +400,7 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
                 {recovery
                   ? "Provider unverified"
                   : settings.sandboxReady
-                    ? "Ready ✓"
+                    ? (!acceptancePaused && settings.mode === "sandbox" ? "Sandbox enabled" : "Credentials stored")
                     : "Needs Keys"}
               </span>
             </div>
@@ -542,7 +542,7 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                  !recovery && !acceptancePaused && settings.liveReady
+                  !recovery && !acceptancePaused && settings.mode === "live" && settings.liveReady
                     ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
                 }`}
@@ -550,7 +550,7 @@ export function SecretCards({ settings, scope, recovery = false, acceptancePause
                 {recovery
                   ? "Provider unverified"
                   : settings.liveReady
-                    ? "Live Ready ✓"
+                    ? (!acceptancePaused && settings.mode === "live" ? "Live enabled" : "Credentials stored")
                     : "Incomplete"}
               </span>
             </div>

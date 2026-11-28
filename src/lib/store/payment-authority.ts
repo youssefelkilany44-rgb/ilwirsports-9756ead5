@@ -11,7 +11,13 @@ export function exactAuthorityFlags(x:unknown):x is AuthorityFlags{return obj(x)
 export function strictAuthorityDomains(raw:unknown):AuthorityDomainRules{
  const row=obj(raw)?raw:{};return Object.fromEntries(authorityDomains.map(d=>{const f=row[d];return [d,d==="memberships"||d==="boosts"?locked():exactAuthorityFlags(f)?{...f}:off()];})) as AuthorityDomainRules;
 }
-export interface PaymentAuthority{revision:string;mode:"sandbox"|"live";enabled:AuthorityFlags;configured:AuthorityFlags;ready:AuthorityFlags;domainRules:AuthorityDomainRules;source:"vault"|"env"|null;expiresAt:string|null;}
+/** Undefined preserves the legacy v2 contract; an explicit scoped release must be exact. */
+export function parseAcceptanceDomains(value:unknown):Domain[]|undefined{
+ if(value===undefined)return undefined;
+ if(!Array.isArray(value)||value.some(v=>typeof v!=="string"||!authorityDomains.includes(v as Domain))||new Set(value).size!==value.length)throw Error("Verified payment authority domain scope unavailable");
+ return [...value] as Domain[];
+}
+export interface PaymentAuthority{acceptingDomains?:Domain[];acceptingNewPayments?:boolean;revision:string;mode:"sandbox"|"live";enabled:AuthorityFlags;configured:AuthorityFlags;ready:AuthorityFlags;domainRules:AuthorityDomainRules;source:"vault"|"env"|null;expiresAt:string|null;}
 const revOk=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{32}$/.test(x);
 const time=(x:unknown)=>typeof x==="string"?Date.parse(x):NaN;
 export function parsePaymentAuthority(raw:unknown,now=Date.now(),expectedRevision?:string):PaymentAuthority{
@@ -27,7 +33,9 @@ export function parsePaymentAuthority(raw:unknown,now=Date.now(),expectedRevisio
   else if(e.source==="env"){const i=time(e.issued_at),t=time(e.expires_at);if(raw.mode!=="sandbox"||e.issuer!=="ilwir_payment_readiness_issuer"||typeof e.expires_at!=="string"||!Number.isFinite(i)||!Number.isFinite(t)||!(i<=now&&now<t&&t<=i+86400000))return fail();source="env";expiresAt=e.expires_at;}
   else return fail();
  }else if(raw.hitpay_evidence!==null)return fail();
- return {revision:raw.revision,mode:raw.mode,enabled:{...enabled},configured:{...configured},ready:{...ready},domainRules,source,expiresAt};
+ const acceptingDomains=parseAcceptanceDomains(raw.accepting_domains);
+ if(acceptingDomains!==undefined&&(typeof raw.accepting_new_payments!=="boolean"||(raw.accepting_new_payments!==true&&acceptingDomains.length>0)))return fail();
+ return {acceptingDomains,acceptingNewPayments:typeof raw.accepting_new_payments==="boolean"?raw.accepting_new_payments:undefined,revision:raw.revision,mode:raw.mode,enabled:{...enabled},configured:{...configured},ready:{...ready},domainRules,source,expiresAt};
 }
 export interface AuthorityReader{rpc(name:string,args?:Record<string,unknown>):Promise<{data:unknown;error:unknown}>;}
 export async function readPaymentAuthority(db:AuthorityReader,expectedRevision?:string){const {data,error}=await db.rpc("admin_payment_readiness_v2");if(error)throw Error("Verified payment authority unavailable; refresh after the required migration.");return parsePaymentAuthority(data,Date.now(),expectedRevision);}
@@ -46,5 +54,5 @@ export function safeEmergencyRailRemoval(current:TransitionView|undefined,propos
  const x=current.saved,y=proposed.saved;if(!exactAuthorityFlags(x)||!exactAuthorityFlags(y))return false;
  return authorityRails.every(r=>!y[r]||x[r])&&authorityRails.some(r=>x[r]&&!y[r]);
 }
-export function authorityAllows(a:PaymentAuthority,d:Domain,r:Rail){return a.ready[r]===true&&a.domainRules[d][r]===true;}
+export function authorityAllows(a:PaymentAuthority,d:Domain,r:Rail){return a.acceptingNewPayments!==false&&(a.acceptingDomains===undefined||a.acceptingDomains.includes(d))&&a.ready[r]===true&&a.domainRules[d][r]===true;}
 export function publicHitpayNotExpired(expires:unknown,now=Date.now()){return expires===null?true:typeof expires==="string"&&Number.isFinite(Date.parse(expires))&&Date.parse(expires)>now;}

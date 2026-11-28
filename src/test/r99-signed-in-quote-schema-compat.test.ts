@@ -8,6 +8,7 @@ const actor = "11111111-1111-4111-8111-111111111111";
 
 function welcomeDb(opts: {
   viewError?: { code: string };
+  isolatedOrders?: number;
   legacyOrders?: number;
   claims?: unknown;
   legacyError?: { code: string };
@@ -24,7 +25,7 @@ function welcomeDb(opts: {
       maybeSingle: async () => ({ data: opts.claims ?? null, error: null }),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve(table === "commerce_welcome_blocking_orders_v1"
         ? { count: opts.viewError ? null : 0, error: opts.viewError ?? null }
-        : { count: opts.legacyOrders ?? 0, error: opts.legacyError ?? null }).then(resolve),
+        : table === "store_sandbox_welcome_blocking_orders_v1" ? { count: opts.isolatedOrders ?? null, error: opts.isolatedOrders === undefined ? {code:"PGRST205"} : null } : { count: opts.legacyOrders ?? 0, error: opts.legacyError ?? null }).then(resolve),
     };
     return q;
   });
@@ -45,12 +46,17 @@ describe("R99 Spec028/038 mixed-schema signed-in quote compatibility", () => {
     const { db, reads } = welcomeDb({ viewError: { code: "PGRST205" }, legacyOrders: 0 });
     expect(await readWelcomeEligibility(db as any, actor)).toBe(true);
     expect(reads.map(x => x.table)).toEqual([
-      "commerce_welcome_blocking_orders_v1", "orders", "commerce_welcome_claims",
+      "commerce_welcome_blocking_orders_v1", "store_sandbox_welcome_blocking_orders_v1", "orders", "commerce_welcome_claims",
     ]);
-    expect(reads[1].filters).toEqual(expect.arrayContaining([
+    expect(reads[2].filters).toEqual(expect.arrayContaining([
       "user_id:"+actor,
       "status:paid,packed,shipped,delivered,refund_requested,refunded",
     ]));
+  });
+  it("uses isolated sandbox history rather than counting simulated purchases as real", async () => {
+    const {db,reads}=welcomeDb({viewError:{code:"PGRST205"},isolatedOrders:0,legacyOrders:1});
+    expect(await readWelcomeEligibility(db as any,actor)).toBe(true);
+    expect(reads.some(r=>r.table==="orders")).toBe(false);
   });
   it("never treats an old purchase or used welcome claim as first-purchase eligibility", async () => {
     expect(await readWelcomeEligibility(welcomeDb({ viewError: { code: "42P01" }, legacyOrders: 1 }).db as any, actor)).toBe(false);
@@ -88,7 +94,7 @@ describe("R100 body-bearing PostgREST schema discovery", () => {
   function deployedSchema() {
     const fetch = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {
       const path = new URL(String(url)).pathname;
-      const missing = path.includes("commerce_welcome_blocking_orders_v1") ||
+      const missing = path.includes("commerce_welcome_blocking_orders_v1") || path.includes("store_sandbox_welcome_blocking_orders_v1") ||
         path.includes("commerce_free_reward_grants") || path.includes("/rpc/commerce_free_reward_quote_v1");
       if (missing) {
         const code = path.includes("/rpc/") ? "PGRST202" : "PGRST205";

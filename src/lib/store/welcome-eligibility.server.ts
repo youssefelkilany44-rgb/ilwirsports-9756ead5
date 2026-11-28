@@ -43,13 +43,20 @@ export async function readWelcomeEligibility(
     // This was the installed pre-Spec038 source: every paid/refunded order
     // prevents a new-account benefit, even a free claim (conservative).
     // When the reviewed 038 view is installed, it takes precedence again.
-    const legacy = client.from("orders") as any;
-    const recovered = await legacy.select("id", { count: "exact", head: false })
-      .eq("user_id", userId)
-      .in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"])
-      .limit(1);
-    if (recovered.error) throw new Error("QUOTE_READ_FAILED:welcome_eligibility");
-    qualifyingOrders = recovered.count;
+    const isolated = await client.from("store_sandbox_welcome_blocking_orders_v1")
+      .select("id", { count: "exact", head: false }).eq("user_id", userId).limit(1);
+    if (!isolated.error) {
+      qualifyingOrders = isolated.count;
+    } else {
+      if (!isMissingWelcomeView(isolated.error)) throw new Error("QUOTE_READ_FAILED:welcome_eligibility");
+      const legacy = client.from("orders") as any;
+      const recovered = await legacy.select("id", { count: "exact", head: false })
+        .eq("user_id", userId)
+        .in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"])
+        .limit(1);
+      if (recovered.error) throw new Error("QUOTE_READ_FAILED:welcome_eligibility");
+      qualifyingOrders = recovered.count;
+    }
   }
   if (typeof qualifyingOrders !== "number" || !Number.isSafeInteger(qualifyingOrders) || qualifyingOrders < 0)
     throw new Error("QUOTE_ELIGIBILITY_UNAVAILABLE");

@@ -24,7 +24,7 @@ Reading: Flex League + Team League = all 3 rails, each with its own standalone t
   - DB: one write via RPC → `sync_public_payment_methods()` refreshes projection rows per domain (`public_payment_methods` gets `domain` + `rails` jsonb, or a per-domain view; verify in T100) in the same transaction.
   - Realtime: `public_payment_methods` and `products` (payment_rails) in `supabase_realtime` publication; channel `rails:public` → TanStack `invalidateQueries(['payment-methods', domain])` + product query.
   - Admin: optimistic switch, rollback + toast on error, Realtime echo confirms ("Live ✓").
-  - Fallback (owner amendment R101, 2026-11-28): no fixed 15 s payment-configuration polling. Refetch on channel error/rejoin, online and window focus; preserve server authorization on every mutation. An offline/disconnected client cannot guarantee instant delivery until reconnect. Unrelated session roster/telemetry polling is unchanged.
+  - Fallback (owner amendment R101, 2026-11-28): no fixed 15 s payment-configuration polling. Refetch on channel error/rejoin, online and window focus; preserve server authorization on every mutation. An offline/disconnected client cannot guarantee instant delivery until reconnect. R102 extends this to payment administration telemetry, recovery and transaction queries; unrelated session polling is unchanged.
   - No stale cache: payment-methods server fn/route `Cache-Control: no-store`; no SSR cache of rails.
   - Server is final truth: create-payment re-resolves rails; stale UI → `[rail_not_ready]` toast + auto refresh of tiles.
 

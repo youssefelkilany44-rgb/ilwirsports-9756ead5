@@ -64,6 +64,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
       void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
       void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
       void qc.invalidateQueries({ queryKey: ["product-rail-management"] });
+      void qc.invalidateQueries({ queryKey: ["initial-sandbox-setup-v2",scope] });
     };
     return createSafeChannel(
       "admin:payment-config",
@@ -120,7 +121,7 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
     !!verified.data &&
     !verified.isPlaceholderData &&
     verified.data.control_plane_version === "vault-control-v1" &&
-    verified.data.accepting_new_payments === false;
+    typeof verified.data.accepting_new_payments === "boolean";
   const restricted =
     (PAYMENT_SETTINGS_INCIDENT_FREEZE && !verifiedSnapshotValid) ||
     !verified.isSuccess ||
@@ -220,14 +221,14 @@ function PaymentCommandCenterForActor({ scope }: { scope: string }) {
         scope={scope}
         recovery={restricted}
         revision={verified.data?.revision ?? null}
-        acceptancePaused
+        acceptancePaused={verified.data?.accepting_new_payments!==true}
         suspended={restricted || isFetching || verified.isFetching}
       />
       <ManualRailsCard
         settings={data}
         scope={scope}
         readOnly={restricted || isFetching || verified.isFetching}
-        acceptancePaused
+        acceptancePaused={verified.data?.mode!=="live"||verified.data?.accepting_new_payments!==true}
         revision={verified.data?.revision ?? null}
       />
       <TransactionStream activeMode={activeMode} />
