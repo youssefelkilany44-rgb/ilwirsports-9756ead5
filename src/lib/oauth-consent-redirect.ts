@@ -35,3 +35,17 @@ export function followOAuthRedirect(target: unknown): boolean {
   window.location.assign(target);
   return true;
 }
+
+/** Never equate a consent callback with an authenticated MCP tool call.
+ * The client still needs to exchange the code and verify the resource binding.
+ * Error callbacks must also return to the client, but must not claim success.
+ */
+export function classifyOAuthCallback(target: unknown): "approved" | "denied" | "invalid" {
+  if (!isFollowableOAuthRedirect(target)) return "invalid";
+  const query = new URL(target).searchParams;
+  const codes = query.getAll("code");
+  const errors = query.getAll("error");
+  if (codes.length === 1 && codes[0] && errors.length === 0) return "approved";
+  if (errors.length === 1 && errors[0] && codes.length === 0) return "denied";
+  return "invalid";
+}

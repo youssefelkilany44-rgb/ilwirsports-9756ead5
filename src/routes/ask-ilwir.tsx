@@ -432,7 +432,7 @@ function ConnectionStatusBadge() {
         : q.isError && !effective
           ? "Connection status unavailable"
           : connected
-            ? `Connected · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
+            ? `Authorized · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
             : "Disconnected";
   const Icon = connected ? CheckCircle2 : XCircle;
   const tone = connected
@@ -452,7 +452,7 @@ function ConnectionStatusBadge() {
         description: "Please try again, or open Connect to reconnect your assistant.",
       });
     } else if (result.data?.connected) {
-      toast.success("Assistant connection is active");
+      toast.success("Assistant authorization exists; test the connector to verify access");
     } else {
       toast.message("No assistant connected yet", {
         description: "Open Connect and paste the MCP URL into ChatGPT or Claude.",
