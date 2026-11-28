@@ -8,7 +8,7 @@ import {readForCustomer} from "@/lib/store/customer-read-scope";
 import {createFreeClaimScopedFetch} from "@/lib/store/free-claim-scoped-fetch";
 import {getMemberCheckoutRecoveryJourney} from "@/lib/orders.functions";
 import {getGuestCheckoutRecoveryJourney} from "@/lib/guest-checkout.functions";
-import {readCheckoutCreationIdentity,rememberCheckoutCreation,requireOriginalCheckoutCreationIdentity,ensureCheckoutCreationIdentity,retireCheckoutJourney,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
+import {readCheckoutCreationIdentity,rememberCheckoutCreation,requireOriginalCheckoutCreationIdentity,ensureCheckoutCreationIdentity,retireCheckoutJourney,parkCheckoutForDifferentQuote,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import {parseCheckoutJourneyReply,mayReenterOriginalCheckout,type CheckoutJourneyReply,type CheckoutRecoveryResult} from "@/lib/store/checkout-recovery-contract";
 import {formatPriceCents} from "@/lib/store-pricing";
 
@@ -116,12 +116,19 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
   if(!retireCheckoutJourney(storage(),actor,guest,stored,settled))return false;
   resumed.current=null;setStored(null);setSettled(null);setHeld(false);setRetired(true);return true;
  };
- return {held,stored,storageFailed,result,busy,check,retrySame,identityForSubmit,guest,retired,originalRequest,settled,continueShopping};
+ const startDifferentPurchase=(nextQuoteHash:string)=>{
+  if(running.current||!stored||!isCurrent())return false;
+  try{
+   if(!parkCheckoutForDifferentQuote(storage(),actor,guest,stored,result,nextQuoteHash))return false;
+   resumed.current=null;setStored(null);setResult(null);setOriginalRequest(null);setSettled(null);setHeld(false);setRetired(true);return true;
+  }catch{return false;}
+ };
+ return {held,stored,storageFailed,result,busy,check,retrySame,identityForSubmit,guest,retired,originalRequest,settled,continueShopping,startDifferentPurchase};
 }
 
 type Recovery=ReturnType<typeof useCheckoutCreationRecovery>;
-export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnown,canReplayKnown=false,itemsReady=true}:{
- recovery:Recovery;onRetry:()=>void;itemsReady?:boolean;
+export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnown,canReplayKnown=false,itemsReady=true,currentQuoteHash}:{
+ recovery:Recovery;onRetry:()=>void;itemsReady?:boolean;currentQuoteHash?:string|null;
  onReplay:(stored:StoredCheckoutCreation,fields:CheckoutReentryFields)=>Promise<void>;
  onReplayKnown?:(stored:StoredCheckoutCreation,originalRequest?:CheckoutJourneyReply["original_request"])=>Promise<void>;canReplayKnown?:boolean;
 }){
@@ -131,6 +138,8 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
  const [manualOverride,setManualOverride]=useState(false);
  const {stored,storageFailed,result,busy}=recovery;
  const ready=!!stored&&result?.state==="ready"&&result.request_id===stored.creation_request_id&&result.order_id===stored.order_id&&result.quote_hash===stored.quote_hash;
+ const differentQuote=!!(ready&&itemsReady&&currentQuoteHash&&/^[a-f0-9]{64}$/.test(currentQuoteHash)&&currentQuoteHash!==stored?.quote_hash);
+ const waitForQuote=currentQuoteHash===null;
  const known=ready&&(canReplayKnown||!!recovery.originalRequest)&&!!onReplayKnown;
  // Preserve a deliberate manual fallback after a failed known lookup. If the
  // known body arrives after a render, prefer it over an unsubmitted form.
@@ -143,10 +152,10 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
  useEffect(()=>{
   if(recovery.settled||busy||replayBusy||!stored||!result)return;
   if(result.state==="absent"){if(recovery.retrySame())onRetry();return;}
-  if(!known||!onReplayKnown||automaticReplay.current===stored.creation_request_id)return;
+  if(differentQuote||waitForQuote||!known||!onReplayKnown||automaticReplay.current===stored.creation_request_id)return;
   automaticReplay.current=stored.creation_request_id;
   void runReplay(()=>onReplayKnown(stored,recovery.originalRequest)).catch(()=>setKnownFailed(true));
- },[known,stored?.creation_request_id,result?.state,busy,replayBusy]);
+ },[known,stored?.creation_request_id,result?.state,busy,replayBusy,differentQuote,waitForQuote]);
  if(recovery.settled)return <section className="mx-auto max-w-lg space-y-4 px-5 py-12">
   <h1 className="font-display text-2xl font-bold text-pearl">Order already completed</h1>
   <p className="text-sm text-mist">Your previous order is complete. No additional payment is needed for that order.</p>
@@ -167,7 +176,7 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
       :"We are checking your saved order so you can continue safely."}
    </p>
    {stored&&(storageFailed||result?.state==="unavailable"||result?.state==="expired")&&<details className="text-xs text-mist"><summary>Support reference</summary><p className="break-all font-mono">{stored.creation_request_id}</p></details>}
-   {result&&"order_id" in result&&(!known||knownFailed)&&<div className="rounded-xl border border-border p-4 text-sm">
+   {result&&"order_id" in result&&(!known||knownFailed||differentQuote||waitForQuote)&&<div className="rounded-xl border border-border p-4 text-sm">
     <p className="font-semibold">Previous order</p>
     <p className="break-all text-xs">Order: {result.order_id}</p>
     <p>{formatPriceCents(result.total_cents,result.currency)}{result.payment_mode==="sandbox"?" (sandbox)":""}</p>
@@ -176,10 +185,14 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
     {!recovery.guest&&result.state==="ready"&&<Link className="mt-3 inline-flex min-h-11 items-center underline" to="/checkout/success"
       search={{order_id:result.order_id} as any}>View order details</Link>}
    </div>}
+   {differentQuote&&currentQuoteHash&&<div className="space-y-2 rounded-xl border border-gold/30 p-4">
+    <p className="text-sm text-pearl">Your current cart has a different quote. Start a separate purchase without changing your previous order or payment.</p>
+    <button type="button" disabled={busy||replayBusy} className="min-h-11 w-full rounded-xl bg-gold px-4 font-semibold text-black" onClick={()=>{if(recovery.startDifferentPurchase(currentQuoteHash))onRetry();else setKnownFailed(true);}}>Checkout new items</button>
+   </div>}
    {stored&&result?.state==="unavailable"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{
      if(replayRunning.current)return;setReenter(false);setKnownFailed(false);setManualOverride(false);void recovery.check();
    }}>{busy?"Checking receipt…":"Try again"}</button>}
-   {known&&stored&&onReplayKnown&&!showManual&&knownFailed&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={async()=>{
+   {known&&stored&&onReplayKnown&&!showManual&&(knownFailed||differentQuote||waitForQuote)&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={async()=>{
      if(replayRunning.current)return;setKnownFailed(false);setManualOverride(false);
      try{await runReplay(()=>onReplayKnown(stored,recovery.originalRequest));}catch{setKnownFailed(true);}
    }}>{replayBusy?"Verifying original request...":"Verify saved original request"}</button>}

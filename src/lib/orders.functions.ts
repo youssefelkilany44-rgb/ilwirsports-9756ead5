@@ -628,10 +628,18 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
       const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:true});
       return {ok:true as const,payment_id:verified.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:verified.payment_status,order_status:verified.order_status};
     }
+    let preparedScan:Awaited<ReturnType<typeof import("@/lib/duitnow-ocr.server").inspectStoreReceiptBeforeClaim>>|undefined;
     if(receipt.state==="absent"&&receipt.order_id===order.id&&receipt.actor_id===userId){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");const {domain}=await assertOrderRailAllowed(order.id,"duitnow");if(domain!=="store")throw new Error("Manual receipt must use its own order authority");
-      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);receipt=await lookup(true);
+      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);
+      const {inspectStoreReceiptBeforeClaim}=await import("@/lib/duitnow-ocr.server");
+      preparedScan=await inspectStoreReceiptBeforeClaim(data.receipt_path,order.total_cents,order.currency,order.payment_mode);
+      if(!preparedScan.ok){
+        receipt=await lookup(false);
+        assertManualProofReadOnly(receipt,expected);
+        if(receipt.state==="absent")return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+      }else receipt=await lookup(true);
     }
     const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
     if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
@@ -640,7 +648,7 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     let receiptConfidence:"high_confidence"|"needs_review"|"mismatch"="needs_review";
     if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
-      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,userId);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,userId,preparedScan?.ok?preparedScan.scan:undefined);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
       if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
       if(order.payment_mode==="live")try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
     }
@@ -697,10 +705,18 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
       const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:true});
       return {ok:true as const,payment_id:verified.payment_id,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:"pending" as const,whatsapp_number:null,created:false as const,payment_status:verified.payment_status,order_status:verified.order_status};
     }
+    let preparedScan:Awaited<ReturnType<typeof import("@/lib/duitnow-ocr.server").inspectStoreReceiptBeforeClaim>>|undefined;
     if(receipt.state==="absent"&&receipt.order_id===order.id&&receipt.actor_id===userId){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");const {domain}=await assertOrderRailAllowed(order.id,"duitnow");if(domain!=="store")throw new Error("Manual receipt must use its own order authority");
-      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);receipt=await lookup(true);
+      const {requirePayableQuote}=await import("@/lib/commerce-payment.server");await requirePayableQuote(order);
+      const {inspectStoreReceiptBeforeClaim}=await import("@/lib/duitnow-ocr.server");
+      preparedScan=await inspectStoreReceiptBeforeClaim(data.receipt_path,order.total_cents,order.currency,order.payment_mode);
+      if(!preparedScan.ok){
+        receipt=await lookup(false);
+        assertManualProofReadOnly(receipt,expected);
+        if(receipt.state==="absent")return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+      }else receipt=await lookup(true);
     }
     const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
     if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
@@ -709,7 +725,7 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
     let receiptConfidence:"high_confidence"|"needs_review"|"mismatch"="needs_review";
     if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
-      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,null);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,null,preparedScan?.ok?preparedScan.scan:undefined);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
       if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
     }
     let whatsappNumber:string|null=null;

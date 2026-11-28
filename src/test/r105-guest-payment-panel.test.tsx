@@ -103,3 +103,21 @@ it("uses refreshed server mode on the existing guest order",async()=>{
  expect(onHitpay).toHaveBeenCalledWith("live",1);
  expect(screen.queryByText("Sandbox",{exact:true})).toBeNull();
 });
+
+it("rejects a verified non-receipt response without a payment hold, and permits a fresh upload",async()=>{
+ const path=order.id+"/"+order.id+"-1700000000000.png",token="fixture";
+ h.upload.mockResolvedValue({path,token,signedUrl:"https://storage.example.test/storage/v1/object/upload/sign/manual-payments/"+path+"?token="+token});
+ vi.stubGlobal("fetch",vi.fn(async()=>new Response("",{status:200})));
+ h.proof.mockResolvedValue({ok:false,created:false,order_id:order.id,actor_id:order.id,receipt_path:path,receipt_rejection:"not_completed_transfer"});
+ page();fireEvent.click(await screen.findByRole("button",{name:"DuitNow QR"}));
+ await screen.findByRole("img",{name:"DuitNow QR"});
+ fireEvent.change(screen.getByLabelText("Upload payment receipt"),{target:{files:[new File(["portrait"],"photo.png",{type:"image/png"})]}});
+ const button=await screen.findByRole("button",{name:"Submit receipt for review"});
+ await waitFor(()=>expect(button).toBeEnabled());
+ fireEvent.click(button);
+ expect(await screen.findByRole("alert")).toHaveTextContent(/does not show a completed bank transfer/i);
+ expect(screen.queryByText(/awaiting review/i)).toBeNull();
+ expect(screen.queryByRole("button",{name:"Check receipt status"})).toBeNull();
+ expect(screen.getByLabelText("Upload payment receipt")).toBeEnabled();
+ expect(button).toBeDisabled();
+});

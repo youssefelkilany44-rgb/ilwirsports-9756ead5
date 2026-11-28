@@ -87,6 +87,20 @@ export function clearPendingManualProof(storage:ProofStorage,actor:string,order:
  if(readPendingManualProof(storage,actor,order)!==path)throw Error("manual_proof_unresolved");storage.removeItem(proofKey(actor,order));
  if(readPendingManualProof(storage,actor,order)!==null)throw Error("manual_proof_unresolved");
 }
+const receiptRejectionMessages={
+ not_completed_transfer:"This image does not show a completed bank transfer. Upload the payment receipt from your bank or e-wallet.",
+ missing_receipt_fields:"We could not read the amount, recipient, bank and transaction reference. Upload a clearer receipt.",
+ receipt_amount_mismatch:"The amount or currency does not match this order. Check the transfer and upload the correct receipt.",
+ receipt_recipient_mismatch:"The recipient does not match the configured payment account. Check your transfer details and contact support if needed.",
+ receipt_needs_review:"This image could not be reliably verified as a receipt. Upload a clearer original screenshot, or contact support.",
+ receipt_scan_unavailable:"Receipt checking is temporarily unavailable. No payment was submitted. Try again shortly.",
+} as const;
+export function readReceiptRejection(value:unknown,expected:{actor:string;order:string;path:string}):string|null{
+ const r=value as Record<string,unknown>|null;
+ if(!r||r.ok!==false||r.created!==false||r.actor_id!==expected.actor||r.order_id!==expected.order||r.receipt_path!==expected.path||
+ !validProofPath(r.receipt_path,expected.actor,expected.order)||typeof r.receipt_rejection!=="string"||!Object.prototype.hasOwnProperty.call(receiptRejectionMessages,r.receipt_rejection))return null;
+ return receiptRejectionMessages[r.receipt_rejection as keyof typeof receiptRejectionMessages];
+}
 export function verifyManualProofReceipt(value:unknown,expected:{actor:string;order:string;path:string;reconcile:boolean}){
  const r=value as Record<string,unknown>|null;
  if(!r||r.ok!==true||!isReceiptIdentifier(r.payment_id)||r.actor_id!==expected.actor||r.order_id!==expected.order||r.receipt_path!==expected.path||

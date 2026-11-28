@@ -11,9 +11,9 @@ vi.mock("@/components/store/CheckoutExactReplayForm",()=>({CheckoutExactReplayFo
 import {CheckoutCreationRecovery,useCheckoutCreationRecovery} from "@/components/store/CheckoutCreationRecovery";
 const requestId="11111111-1111-4111-8111-111111111111",orderId="22222222-2222-4222-8222-222222222222",quoteHash="a".repeat(64);
 const receipt={state:"ready",request_id:requestId,order_id:orderId,quote_hash:quoteHash,total_cents:3325,currency:"MYR",payment_mode:"sandbox",receipt_at:"2026-11-28T07:40:04Z"};
-function Page(){
+function Page({currentQuoteHash,canReplayKnown=false}:{currentQuoteHash?:string|null;canReplayKnown?:boolean}={}){
  const recovery=useCheckoutCreationRecovery(true,{actor:h.actor,revision:1,guest:false,isCurrent:()=>true},false);
- return recovery.held?<CheckoutCreationRecovery recovery={recovery} onRetry={h.retry} onReplay={h.replay} onReplayKnown={h.replay}/>:<p>Shipping and payment selection</p>;
+ return recovery.held?<CheckoutCreationRecovery recovery={recovery} currentQuoteHash={currentQuoteHash} canReplayKnown={canReplayKnown} onRetry={h.retry} onReplay={h.replay} onReplayKnown={h.replay}/>:<p>Shipping and payment selection</p>;
 }
 beforeEach(()=>{localStorage.clear();vi.resetAllMocks();ensureCheckoutCreationIdentity(localStorage,h.actor,false,quoteHash,()=>requestId);rememberCheckoutCreation(localStorage,h.actor,false,{creation_request_id:requestId},orderId);});
 afterEach(cleanup);
@@ -47,5 +47,34 @@ describe("R108 normal checkout reentry",()=>{
   await screen.findByRole("button",{name:"Try again"});
   expect(readCheckoutCreationIdentity(localStorage,h.actor,false)?.order_id).toBe(orderId);
   expect(h.replay).not.toHaveBeenCalled();
+ });
+});
+describe("R114 verified separate purchase",()=>{
+ it("does not auto-replay a different cart, keeps the earlier attempt and allows a new identity",async()=>{
+  h.read.mockResolvedValue({receipt:{...receipt,payment_mode:"live"},disposition:"recorded",original_request:null});
+  const nextQuote="b".repeat(64),nextId="44444444-4444-4444-8444-444444444444";
+  render(<Page currentQuoteHash={nextQuote} canReplayKnown/>);
+  const start=await screen.findByRole("button",{name:"Checkout new items"});
+  expect(h.replay).not.toHaveBeenCalled();
+  fireEvent.click(start);
+  await screen.findByText("Shipping and payment selection");
+  expect(readCheckoutCreationIdentity(localStorage,h.actor,false)).toBeNull();
+  expect(ensureCheckoutCreationIdentity(localStorage,h.actor,false,nextQuote,()=>nextId).creation_request_id).toBe(nextId);
+  const archived=JSON.parse(localStorage.getItem("ilwir:checkout-creation:v1:member:"+h.actor+":saved:"+quoteHash)!);
+  expect(archived).toMatchObject({creation_request_id:requestId,order_id:orderId,quote_hash:quoteHash});
+ });
+ it("does not auto-replay while the current cart quote is still loading",async()=>{
+  h.read.mockResolvedValue({receipt,disposition:"recorded",original_request:null});
+  render(<Page currentQuoteHash={null} canReplayKnown/>);
+  await screen.findByText("Previous order");
+  expect(h.replay).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button",{name:"Checkout new items"})).toBeNull();
+ });
+ it("cannot discard an unverified earlier attempt even when a new quote is available",async()=>{
+  h.read.mockRejectedValue(Error("offline"));
+  render(<Page currentQuoteHash={"b".repeat(64)} canReplayKnown/>);
+  await screen.findByRole("button",{name:"Try again"});
+  expect(screen.queryByRole("button",{name:"Checkout new items"})).toBeNull();
+  expect(readCheckoutCreationIdentity(localStorage,h.actor,false)?.order_id).toBe(orderId);
  });
 });

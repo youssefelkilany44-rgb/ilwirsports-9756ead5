@@ -3,6 +3,7 @@ import { isReceiptIdentifier } from "@/lib/store/digital-journey-evidence";
 export type CreationIdentity = {creation_request_id:string;creation_secret?:string};
 export type StoredCheckoutCreation = CreationIdentity & {quote_hash:string;order_id?:string};
 type Stored=StoredCheckoutCreation;
+const same=(a:Stored|null,b:Stored)=>!!a&&a.creation_request_id===b.creation_request_id&&a.creation_secret===b.creation_secret&&a.quote_hash===b.quote_hash&&a.order_id===b.order_id;
 type StoragePort = Pick<Storage,"getItem"|"setItem"|"removeItem">;
 const hash=(s:unknown):s is string=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);
 export function checkoutCreationKey(actor:string|null,guest:boolean):string {
@@ -34,6 +35,13 @@ export function ensureCheckoutCreationIdentity(storage:StoragePort,actor:string|
     if(existing.quote_hash!==quoteHash)throw new Error("checkout_creation_unresolved");
     return {creation_request_id:existing.creation_request_id,...(guest?{creation_secret:existing.creation_secret}:{})};
   }
+  const archived=parse(storage.getItem(key+":saved:"+quoteHash),guest);
+  if(archived){
+    if(archived.quote_hash!==quoteHash||!archived.order_id)throw Error("checkout_creation_unresolved");
+    storage.setItem(key,JSON.stringify(archived));
+    if(!same(parse(storage.getItem(key),guest),archived))throw Error("checkout_creation_unresolved");
+    return {creation_request_id:archived.creation_request_id,...(guest?{creation_secret:archived.creation_secret}:{})};
+  }
   const v:Stored={creation_request_id:generateId(),quote_hash:quoteHash,...(guest?{creation_secret:generateSecret()}:{})};
   if(!isReceiptIdentifier(v.creation_request_id)||(guest&&!hash(v.creation_secret)))throw new Error("checkout_creation_unavailable");
   storage.setItem(key,JSON.stringify(v));
@@ -58,6 +66,9 @@ export function rememberCheckoutCreation(storage:StoragePort,actor:string|null,g
 export function retireConfirmedCheckoutCreation(storage:StoragePort,actor:string|null,guest:boolean,confirmedOrderId:string):boolean{
   const key=checkoutCreationKey(actor,guest),v=parse(storage.getItem(key),guest);
   if(!v||!isReceiptIdentifier(confirmedOrderId)||v.order_id!==confirmedOrderId)return false;
+  const archiveKey=key+":saved:"+v.quote_hash;
+  if(same(parse(storage.getItem(archiveKey),guest),v))storage.removeItem(archiveKey);
+  if(!same(parse(storage.getItem(key),guest),v))return false;
   storage.removeItem(key);return true;
 }
 
@@ -70,4 +81,22 @@ export function retireCheckoutJourney(storage:StoragePort,actor:string|null,gues
  if(!current||current.creation_request_id!==expected.creation_request_id||current.creation_secret!==expected.creation_secret||
     current.quote_hash!==expected.quote_hash||current.order_id!==reply.receipt.order_id)return false;
  return retireConfirmedCheckoutCreation(storage,actor,guest,reply.receipt.order_id);
+}
+
+/** A deliberately different purchase may park a verified creation identity,
+ * never discard it or change its order/payment state. Returning to the same
+ * quote restores the parked identity instead of generating a duplicate. */
+export function parkCheckoutForDifferentQuote(storage:StoragePort,actor:string|null,guest:boolean,expected:StoredCheckoutCreation,receipt:import("./checkout-recovery-contract").CheckoutRecoveryResult|null,nextQuoteHash:string):boolean {
+ if(!hash(nextQuoteHash)||nextQuoteHash===expected.quote_hash||receipt?.state!=="ready"||
+   receipt.request_id!==expected.creation_request_id||receipt.quote_hash!==expected.quote_hash||
+   !expected.order_id||receipt.order_id!==expected.order_id)return false;
+ const key=checkoutCreationKey(actor,guest);
+ if(!same(parse(storage.getItem(key),guest),expected))return false;
+ const archiveKey=key+":saved:"+expected.quote_hash;
+ const previous=parse(storage.getItem(archiveKey),guest);
+ if(previous&&!same(previous,expected))return false;
+ storage.setItem(archiveKey,JSON.stringify(expected));
+ if(!same(parse(storage.getItem(archiveKey),guest),expected)||!same(parse(storage.getItem(key),guest),expected))return false;
+ storage.removeItem(key);
+ return storage.getItem(key)===null;
 }

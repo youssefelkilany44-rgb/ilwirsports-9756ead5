@@ -1,3 +1,4 @@
+import { PaymentProviderBranding } from "./PaymentProviderBranding";
 import {readCheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";
 import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
@@ -68,7 +69,7 @@ import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { readForCustomer, customerReadKey } from "@/lib/store/customer-read-scope";
 import { assertMemberPaymentResponse } from "@/lib/store/guest-checkout-attempt";
-import { hasVerifiedManualPayment, verifyReceiptUpload,verifyManualProofReceipt,rememberPendingManualProof,readPendingManualProof,clearPendingManualProof } from "@/lib/store/checkout-client-evidence";
+import { hasVerifiedManualPayment, verifyReceiptUpload,verifyManualProofReceipt,readReceiptRejection,rememberPendingManualProof,readPendingManualProof,clearPendingManualProof } from "@/lib/store/checkout-client-evidence";
 import { configuredReceiptStorageOrigin } from "@/lib/store/receipt-upload-origin";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { getOrderCheckoutRails } from "@/lib/payment-methods.functions";
@@ -603,6 +604,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
   }
 
   if(source==="live"&&step==="ship"&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!!cart?.items.length}
+    currentQuoteHash={cartQuery.isLoading||cartQuery.isFetching||((cart?.items.length??0)>0&&(!quoteQuery.data||quoteQuery.isFetching||quoteQuery.isError))?null:cart?.items.length?quoteQuery.data?.quote_hash:undefined}
     onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
   if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
     <h1 className="font-display text-2xl">Checkout</h1>
@@ -1349,7 +1351,7 @@ function RealPaymentStep({
       if (!isCurrentPayment() || controller.signal.aborted) return;
       if (!res.ok) throw new Error("receipt_upload_failed");
       setReceiptPath(ticket.path);
-      toast.success(t("checkout.receiptUploaded"));
+      toast.success("Image attached. Check receipt before submitting.");
     } catch {
       if (isCurrentPayment() && !controller.signal.aborted) toast.error(t("checkout.error.uploadFailed"));
     } finally {
@@ -1367,12 +1369,18 @@ function RealPaymentStep({
       else{if(retained!==null)throw Error("manual_proof_unresolved");rememberPendingManualProof(window.localStorage,actor,order.id,path);setPendingProofPath(path);}
       const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
         read: transport => submitProof({ data: { order_id: order.id, receipt_path: path,...paymentBinding,...(reconcile?{reconcile_only:true}:{}) }, ...transport }) });
-      return {...verifyManualProofReceipt(result,{actor,order:order.id,path,reconcile}),ocr:readReceiptOcrOutcome(result)};
+      const rejection=!reconcile?readReceiptRejection(result,{actor,order:order.id,path}):null;
+      if(rejection)return {rejection};
+      return {...verifyManualProofReceipt(result,{actor,order:order.id,path,reconcile}),ocr:readReceiptOcrOutcome(result),rejection:null};
     },
     onSuccess: (res,request) => {
       if (!isCurrentPayment()||!actor) return;
       try{clearPendingManualProof(window.localStorage,actor,order.id,request.path);}catch{proofHold.current=true;setProofUncertain(true);return;}
-      setPendingProofPath(null);proofHold.current=true;setProofUncertain(false);
+      setPendingProofPath(null);setProofUncertain(false);
+      if(res.rejection!==null){
+        proofHold.current=false;setReceiptPath(null);toast.error(res.rejection);return;
+      }
+      proofHold.current=true;
       // The canonical server already performs best-effort OCR. Never share on read-only recovery or replay.
       if (res.created&&!request.reconcile&&res.payment_status==="pending_review"&&res.whatsapp_number) {
         const msg = t("store.checkout.duitNowWhatsAppMsg", { orderId: order.id.slice(0, 8), amount: fmt(order.total_cents, order.currency) });
@@ -1585,6 +1593,7 @@ function RealPaymentStep({
           )}
         </div>
       ))}
+      {showHitpay && !embed && !startHitpayMut.isPending && <PaymentProviderBranding />}
       {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
         <div className="space-y-2">
           <Button
@@ -1728,7 +1737,7 @@ function RealPaymentStep({
                   {uploading
                     ? t("checkout.uploading")
                     : receiptPath
-                      ? t("checkout.receiptAttached")
+                      ? "Image attached — not yet checked"
                       : t("checkout.chooseScreenshot")}
                 </span>
               </div>
@@ -1742,6 +1751,7 @@ function RealPaymentStep({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) onReceiptFile(f);
+                  e.currentTarget.value="";
                 }}
               />
             </label>
@@ -1753,7 +1763,7 @@ function RealPaymentStep({
             disabled={!railsVerified || !rails.includes("duitnow") || !currentQrUrl || !receiptPath || uploading || proofUncertain || submitProofMut.isPending}
             onClick={onSubmitProof}
           >
-            {submitProofMut.isPending ? <><Loader2 aria-hidden="true" className="me-2 size-4 animate-spin motion-reduce:animate-none" /> Checking receipt…</> : t("checkout.submitReview")}
+            {submitProofMut.isPending ? <><Loader2 aria-hidden="true" className="me-2 size-4 animate-spin motion-reduce:animate-none" /> Checking receipt…</> : "Check receipt & submit"}
           </Button>
         </div>
       )}

@@ -391,6 +391,7 @@ function GuestCheckoutPage() {
     setCart(request.items);
   };
   if(!orderAttempt&&!pay&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!missingKit&&items.length>0}
+    currentQuoteHash={items.length>0?(!missingKit&&quoteQuery.data&&!quoteQuery.isFetching&&!quoteQuery.isError?quoteQuery.data.quote_hash:null):undefined}
     onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)} onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}}/>;
 
   if (!orderAttempt&&(ucp_cart || ucp_token)) {

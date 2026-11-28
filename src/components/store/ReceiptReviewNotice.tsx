@@ -10,7 +10,7 @@ export function ReceiptUploadGuidance({mode,attached}:{mode:string;attached:bool
   return <div className="mb-3 space-y-1 text-xs text-mist">
     <p className="font-semibold text-pearl">{mode==="sandbox"?"Use a test receipt image. Do not transfer real money.":"Upload a clear screenshot of your completed bank transfer."}</p>
     <p>Include the amount, currency, recipient and transaction reference. Accepted: PNG, JPG or HEIC, up to 10 MB.</p>
-    {attached&&<p role="status">Receipt attached. Submit to check its details automatically and send it for review.</p>}
+    {attached&&<p role="status">Image attached, not yet verified. We will check the transfer details before submitting it for review.</p>}
   </div>;
 }
 export function ReceiptReviewNotice({outcome,mode}:{outcome:ReceiptOcrOutcome;mode:string}) {

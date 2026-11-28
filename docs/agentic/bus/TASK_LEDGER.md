@@ -165,3 +165,11 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [ ] R113-C1 [RELEASE] Protected merge, Lovable publish and served fingerprint.
 - [ ] R113-D1 [QA] Started Sandbox attempt reconciliation, safe Live re-entry, five buyer personas, admin/two-client toggles, provider/OCR and p95. No money action or mode change.
 R112-C1 partial closure: main c09cdf74f, migration applied, protected guard passed and exact served source verified; independent review and full QA still open.
+
+R113-C1: protected main 41721b942, Lovable served runtime digest dd8935f348229c19c360e9a25a8685e194d326b552ffbc4fd96f4ea1b1aa4eba verified. R113-D1 remains open.
+
+### R114 (28 Nov 2026) - seven annotations
+- [x] R114-S1 [SOURCE] Official provider marks, partner disclosure, receipt-content preclaim gate and definite rejection retry, separate new quote with preserved old identity.
+- [x] R114-S2 [TEST] 69/69 final focused; 11 baseline failures reproduced, CRLF assertion normalized. Real OCR/provider acceptance open.
+- [ ] R114-C1 [RELEASE] Protected gate, merge, Lovable publish, served fingerprint + assets.
+- [ ] R114-D1 [QA] Active cross-mode payment-group architecture, webhook/settlement, full buyer/admin and membership matrix, baseline repair, real OCR and p95. No actual money action or mode switch.

@@ -484,3 +484,8 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T142 [P0] Separate selected merchant rails from fresh authorized rails in member/guest checkout; product/global toggle invalidation, stable layout, compact hold, stale QR prevention, direct owner QR preview, receipt busy feedback. SOURCE_TESTED.
 - [x] T143 [P0] Membership stable labels and current v2 provider mode/lease tests, scoped order invalidation. 153/153 selected regression tests; no new migration.
 - [ ] T144 [P0] Finish provider-confirmed started-test-order reconciliation and safe Live re-entry, independent review, guarded merge/publish/fingerprint, all five buyer journeys plus admin/two-client switch/toggles, real OCR, provider parity and p95. Evidence: evidence/r113-stable-checkout-20261128.md.
+
+## Phase 6: R114 - receipt content, official branding and repeat purchase
+- [x] T145 [P0] Server-validated store receipt before review claim, rejection/re-upload for guest/member and official provider payment logos/merchant partner disclosure. SOURCE_TESTED.
+- [x] T146 [P0] Different-quote repeat purchase with preserved prior checkout and original identity recovery; 69/69 final focused tests, broad baseline failures separately reproduced. SOURCE_TESTED.
+- [ ] T147 [P0] Finish environment-scoped started payment group, webhook/settlement fences, genuine OCR and provider acceptance, baseline fixes, protected release and exact deployed proof, all buyer and admin journeys incl membership and two-client synchronization. Evidence: evidence/r114-receipt-branding-repeat-checkout-20261128.md.

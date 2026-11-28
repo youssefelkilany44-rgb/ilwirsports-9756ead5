@@ -17,7 +17,7 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
   const SALT = "test_hitpay_salt_secret_xyz123";
   const API_KEY = "test_hitpay_api_key_456";
 
-  const webhookRouteSrc = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
+  const webhookRouteSrc = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8").replace(/\r\n/g, "\n");
 
   describe("T001 & T002: Dual Verification Path & Negative Controls", () => {
     // Helper function mirroring verifyHmac in api.public.webhooks.hitpay.ts
