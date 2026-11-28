@@ -135,17 +135,21 @@ export async function runDuitNowReceiptOcr(
   }
   const order = (payment as any).orders;
   const path = typeof payment.provider_ref==="string" ? payment.provider_ref : "";
-  const prefix = payment.user_id+"/"+payment.order_id+"-";
+  const prefix = (payment.user_id??payment.order_id)+"/"+payment.order_id+"-";
   if (payment.provider !== "duitnow" || payment.status !== "pending_review" ||
-      !payment.user_id || !payment.order_id || !order || order.id !== payment.order_id ||
+      !payment.order_id || !order || order.id !== payment.order_id ||
       order.user_id !== payment.user_id || order.status !== "pending_review" ||
-      order.payment_mode !== "live" || !Number.isSafeInteger(payment.amount_cents) ||
+      !["sandbox","live"].includes(order.payment_mode) || !Number.isSafeInteger(payment.amount_cents) ||
       payment.amount_cents <= 0 || order.total_cents !== payment.amount_cents ||
       typeof payment.currency !== "string" || order.currency !== payment.currency ||
       !path.startsWith(prefix) || !/^\d{1,20}\.(png|jpe?g|heic|heif)$/.test(path.slice(prefix.length))) {
     throw new Error("[invalid_receipt] Receipt is not bound to a pending DuitNow order");
   }
 
+  if(order.payment_mode==="sandbox"){
+    const {data:marked,error}=await (supabaseAdmin.rpc as any)("is_store_sandbox_simulation_v1",{_order_id:payment.order_id});
+    if(error||marked!==true||!order.commerce_quote)throw Error("[invalid_receipt] Sandbox receipt is not bound to an isolated test order");
+  }
   const expectedAmount = payment.amount_cents;
   const expectedCurrency = payment.currency;
   // OCR is advisory. A concurrent approval/rejection must not be overwritten.

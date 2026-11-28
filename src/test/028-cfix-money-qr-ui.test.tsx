@@ -211,9 +211,9 @@ describe("checkout current payment QR", () => {
     let finish!: (value: { url: string }) => void;
     h.getQr.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const refresh = client.refetchQueries({ queryKey: ["duitnow-qr"], type: "active" });
-    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr",ACTOR,7,ORDER,"live"])?.fetchStatus).toBe("fetching"));
 
-    expect(client.getQueryData(["duitnow-qr"])).toEqual({ url: "https://verified.invalid/one" });
+    expect(client.getQueryData(["duitnow-qr",ACTOR,7,ORDER,"live"])).toEqual({ url: "https://verified.invalid/one" });
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
     expect(screen.queryByText(/checking the payment QR|checking payment options/i)).toBeNull();
@@ -237,7 +237,7 @@ describe("checkout current payment QR", () => {
       await client.refetchQueries({ queryKey: ["duitnow-qr"], type: "active" });
     });
     expect(await screen.findByText(/could not check.*payment QR/i)).toBeInTheDocument();
-    expect(client.getQueryData(["duitnow-qr"])).toEqual({ url: "https://verified.invalid/one" });
+    expect(client.getQueryData(["duitnow-qr",ACTOR,7,ORDER,"live"])).toEqual({ url: "https://verified.invalid/one" });
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     expect(screen.queryByRole("link", { name: /checkout.downloadQr/i })).toBeNull();
 
@@ -257,8 +257,8 @@ describe("checkout current payment QR", () => {
     let finish!: (value: { url: string }) => void;
     h.getQr.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     act(() => h.status!("CHANNEL_ERROR"));
-    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
-    expect(client.getQueryData(["duitnow-qr"])).toBeUndefined();
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr",ACTOR,7,ORDER,"live"])?.fetchStatus).toBe("fetching"));
+    expect(client.getQueryData(["duitnow-qr",ACTOR,7,ORDER,"live"])).toBeUndefined();
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     await act(async () => finish({ url: "https://verified.invalid/while-reconnecting" }));
     await waitFor(() => expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src", "https://verified.invalid/while-reconnecting"));
@@ -303,7 +303,7 @@ describe("checkout current payment QR", () => {
       onlineManager.setOnline(false);
       h.status!("CHANNEL_ERROR");
     });
-    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("paused"));
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr",ACTOR,7,ORDER,"live"])?.fetchStatus).toBe("paused"));
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     let complete!: (result: { url: string }) => void;
     h.getQr.mockImplementation(
@@ -313,7 +313,7 @@ describe("checkout current payment QR", () => {
         }),
     );
     act(() => onlineManager.setOnline(true));
-    await waitFor(() => expect(client.getQueryState(["duitnow-qr"])?.fetchStatus).toBe("fetching"));
+    await waitFor(() => expect(client.getQueryState(["duitnow-qr",ACTOR,7,ORDER,"live"])?.fetchStatus).toBe("fetching"));
     expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
     await act(async () => complete({ url: "https://verified.invalid/after-reconnect" }));
     await waitFor(() =>
@@ -335,7 +335,7 @@ describe("checkout current payment QR", () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    client.setQueryData(["duitnow-qr"], { url: "https://stale.invalid/old" });
+    client.setQueryData(["duitnow-qr",ACTOR,7,ORDER,"live"], { url: "https://stale.invalid/old" });
     await enterPaymentStep(client);
     await waitFor(()=>expect(h.getQr).toHaveBeenCalled());
     expect(screen.queryByText(/checking the payment QR|checking payment options/i)).toBeNull();

@@ -58,6 +58,7 @@ export interface ManualPaymentItem {
     id: string;
     status: string;
     member_tier_snapshot: string | null;
+    payment_mode?: string | null;
     shipping_name: string | null;
     shipping_phone: string | null;
     shipping_address: string | null;
@@ -149,8 +150,8 @@ export function ManualReviewQueue() {
         },
       });
     },
-    onSuccess: () => {
-      toast.success("Payment approved and order fulfilled!");
+    onSuccess: (_result,item) => {
+      toast.success(item.orders?.payment_mode==="sandbox"?"Sandbox payment approved — no real fulfilment.":"Payment approved and order recorded.");
       setApproveItem(null);
       void qc.invalidateQueries({ queryKey: REVIEW_QUEUE_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
@@ -345,7 +346,7 @@ export function ManualReviewQueue() {
                         {formatCurrency(item.amount_cents, item.currency)}
                       </span>
                       <span className="text-[11px] font-semibold uppercase text-muted-foreground">
-                        Via {item.provider}
+                        Via {item.provider} {item.orders?.payment_mode === "sandbox" ? "· Sandbox" : item.orders?.payment_mode === "live" ? "· Live" : ""}
                       </span>
                     </div>
 
@@ -475,7 +476,7 @@ export function ManualReviewQueue() {
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               {approveItem
-                ? `Mark ${formatCurrency(approveItem.amount_cents, approveItem.currency)} (${approveItem.provider.toUpperCase()}) for Order #${approveItem.order_id?.slice(0, 8) ?? "N/A"} as PAID and immediately trigger fulfilment / entitlements?`
+                ? approveItem.orders?.payment_mode==="sandbox" ? "Approve this Sandbox test payment? No real stock, delivery or entitlement will be affected." : `Mark ${formatCurrency(approveItem.amount_cents, approveItem.currency)} (${approveItem.provider.toUpperCase()}) for Order #${approveItem.order_id?.slice(0, 8) ?? "N/A"} as PAID and immediately trigger fulfilment / entitlements?`
                 : "Approve manual payment and fulfil order?"}
             </DialogDescription>
           </DialogHeader>

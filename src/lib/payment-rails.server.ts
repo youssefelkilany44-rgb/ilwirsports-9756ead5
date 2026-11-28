@@ -89,6 +89,7 @@ function parseProductRails(
 async function resolveCheckoutRailsInternal(
   rawInput: ResolveCheckoutRailsInput,
   trustedOrderLines?: readonly { unitPriceCents: number; boost: boolean }[],
+  trustedOrderMode?: unknown,
 ): Promise<ResolvedCheckoutRails> {
   const parsed = ResolveCheckoutRailsInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -101,6 +102,7 @@ async function resolveCheckoutRailsInternal(
     throw new Error("[rail_resolution_failed] Order prices are unavailable — refresh checkout");
   }
   const settings = await loadRailSettings();
+  if (trustedOrderMode !== undefined && settings.mode !== undefined && trustedOrderMode !== settings.mode) return { rails: [], limited_by: [], free: false };
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
     return {
@@ -396,7 +398,7 @@ export async function resolveOrderCheckoutRails(
     items.push({ product_id: line.product_id, variant_id: item.variant_id, quantity: item.quantity });
     trusted.push({ unitPriceCents: item.unit_price_cents, boost: delivery === "account_unlock" });
   }
-  const resolved = await resolveCheckoutRailsInternal({ domain: "store", items }, trusted);
+  const resolved = await resolveCheckoutRailsInternal({ domain: "store", items }, trusted, order.payment_mode);
   return { domain: "store", resolved: { ...resolved, rails: railsForQuotedOrderMode(order.payment_mode, resolved.rails) } };
 }
 

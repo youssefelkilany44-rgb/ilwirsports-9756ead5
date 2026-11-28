@@ -433,3 +433,9 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T121 [P1] FR-028-111 / T116: retain verified checkout controls during background revalidation, silently disable stale actions, keep initial skeleton and actionable failure/retry, immediately clear stale bank QR when authority changes. SOURCE_TESTED; two-client browser and reconnect proof open.
 - [x] T122 [P1] Expose control-plane configuration and effective readiness separately in the admin and shared MCP read model; never misreport an existing configured rail as missing configuration or claim it is transactable while held. SOURCE_TESTED; native production config/readiness comparison recorded.
 - [ ] T123 [P0] Verify exact served fingerprint and perform authenticated two-client checkout/admin/MCP sync, mode switch and manual review in a properly isolated rehearsal; close only on real evidence. Preserve historical orders and existing R103 recovery behavior.
+
+
+## R105 - Store payment parity continuation
+
+- [x] T119a [P0] Native Store rail authorization and isolated manual claim/approval for both environments; guest and member checkout integration. NATIVE_ROLLBACK_PROVEN; migration 20261128161000 installed. See evidence/r105-store-payment-mode-parity-20261128.md.
+- [ ] T119b/T120/T123: Exact served R105 source, actual authenticated browser and provider acceptance, failed receipt retry and other-domain parity remain separately tracked. Never claim real provider settlement from synthetic rollback proof.

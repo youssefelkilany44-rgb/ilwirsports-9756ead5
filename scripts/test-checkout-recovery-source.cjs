@@ -17,6 +17,13 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
  const full=()=>({created:false,request_id:entry.binding.p_request_id,evidence_hash:q,order:entry.order});
  const supabaseAdmin={rpc:async(n,b)=>{
    rpcs.push([n,{...b}]);
+   if(n==="recover_store_checkout_journey_v1"){
+     proofReads.push(b);
+     if(!entry)return {data:{proof:null,disposition:"recorded",body_text:null},error:null};
+     for(const k of ["p_request_id","p_actor","p_secret_hash","p_quote_hash"])if(b[k]!==entry.binding[k])return {data:null,error:{message:"scope mismatch"}};
+     const state=forceState??"ready";
+     return {data:{proof:historical(state),disposition:state==="ready"?"resume":"recorded",body_text:state==="ready"?entry.body_text:null},error:null};
+   }
    if(n==="recover_store_checkout_creation_v1"){
     if(b.p_request_hash===null)proofReads.push(b);else replays.push(b);
     if(delayReplay&&entry&&b.p_request_hash!==null){const d=delayReplay;delayReplay=null;await d;}
@@ -26,14 +33,14 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
     if(b.p_request_hash!==entry.binding.p_request_hash)return {data:null,error:{message:"exact digest mismatch"}};
     return {data:forceState&&forceState!=="ready"?historical(forceState):full(),error:null};
    }
-   if(n==="create_store_checkout_once_v1"){
+   if(n==="create_store_checkout_once_v1"||n==="create_store_checkout_once_v2"){
     creates.push(b);
     if(entry){
      for(const k of ["p_request_id","p_actor","p_secret_hash","p_request_hash","p_quote_hash"])if(b[k]!==entry.binding[k])return {data:null,error:{message:"scope mismatch"}};
      return {data:full(),error:null};
     }
     const binding=Object.fromEntries(["p_request_id","p_actor","p_secret_hash","p_request_hash","p_quote_hash"].map(k=>[k,b[k]]));
-    entry={binding,order:{...b.p_order,id,user_id:b.p_actor,guest_token:b.p_actor?null:token,guest_expires_at:b.p_actor?null:"2099-01-01T00:00:00Z",status:"pending",total_cents:b.p_quote.grand_total_cents,currency:b.p_quote.currency,payment_mode:"sandbox",commerce_quote:b.p_quote,guest_email:b.p_order.guest_email??"fixture@example.invalid"}};
+    entry={binding,body_text:b.p_request_text,order:{...b.p_order,id,user_id:b.p_actor,guest_token:b.p_actor?null:token,guest_expires_at:b.p_actor?null:"2099-01-01T00:00:00Z",status:"pending",total_cents:b.p_quote.grand_total_cents,currency:b.p_quote.currency,payment_mode:"sandbox",commerce_quote:b.p_quote,guest_email:b.p_order.guest_email??"fixture@example.invalid"}};
     if(loseCreate)return {data:null,error:{message:"synthetic committed response lost"}};
     return {data:{...full(),created:true},error:null};
    }
@@ -127,7 +134,7 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
  "@/lib/store-preview.functions":{getPreviewCart:async()=>({}),createPreviewCheckout:async()=>{},simulatePreviewPayment:async()=>{}},
  "@/lib/external-open":{openWhatsAppChat:()=>{notifications.push("chat");return{ok:true}},openWhatsAppShare:()=>{notifications.push("share");return{ok:true}}},
  "@/lib/store/receipt-upload-origin":{configuredReceiptStorageOrigin:()=>"https://fixture.invalid"},
- "@/lib/use-realtime-payment-methods":{useRealtimePaymentMethods:()=>({isLive:true,isOnline:true,refetch:async()=>{},hitpayReady:true,hitpayEnabled:true})},
+ "@/lib/use-realtime-payment-methods":{useRealtimePaymentMethods:()=>({isLive:true,isOnline:true,isRefreshing:false,isError:false,refetch:async()=>{},hitpayReady:true,hitpayEnabled:true})},
  "@/lib/payment-methods.functions":{getOrderCheckoutRails:async()=>({rails:["hitpay","duitnow","whatsapp"],limited_by:[],free:false})},
  "@/lib/commerce-events":{trackBeginCheckout:()=>{},trackAddShippingInfo:()=>{},trackAddPaymentInfo:()=>{}},
  "@/lib/store-catalog-event-id":{catalogItemIdFromQuote:()=>null},
@@ -207,9 +214,9 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    await checkReady();assert.equal(stored().order_id,id);
    assert.equal(screen.queryByLabelText("Original email"),null);
    await press("Verify saved original request");
-   await screen.findByRole("button",{name:"Resume secure payment"});assert.equal(creates.length,1);assert.equal(payCalls.length,0);
+   await screen.findByRole("button",{name:"Continue to secure payment"});assert.equal(creates.length,1);assert.equal(payCalls.length,0);
    assert.equal(replays.at(-1).p_request_hash,entry.binding.p_request_hash);
-   await submitForm("Resume secure payment");await screen.findByTestId("fixture-embed");
+   await press("Continue to secure payment");await screen.findByTestId("fixture-embed");
    assert.equal(creates.length,1);assert.equal(payCalls.length,1);assert.equal(payCalls[0].o.id,id);assert.equal(embed.mode,"sandbox");
  });
  test("actual guest reload: restored original multi-item personalized basket and old quote; changed input refused then exact input accepted",async()=>{
@@ -218,9 +225,9 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    assert.equal(screen.queryByRole("button",{name:"Verify saved original request"}),null);
    await reenter("9999999");await submitForm("Verify original request");await screen.findByText(/original request could not be verified/i);
    assert.equal(creates.length,1);assert.equal(payCalls.length,0);assert.equal(stored().creation_request_id,old.creation_request_id);
-   await fill("Original phone","0123456789");await submitForm("Verify original request");await screen.findByRole("button",{name:"Resume secure payment"});
+   await fill("Original phone","0123456789");await submitForm("Verify original request");await screen.findByRole("button",{name:"Continue to secure payment"});
    assert.equal(replays.at(-1).p_request_hash,entry.binding.p_request_hash);assert.equal(replays.at(-1).p_quote_hash,q);
-   assert.equal(payCalls.length,0);await submitForm("Resume secure payment");await screen.findByTestId("fixture-embed");
+   assert.equal(payCalls.length,0);await press("Continue to secure payment");await screen.findByTestId("fixture-embed");
    assert.equal(creates.length,1);assert.equal(payCalls.length,1);assert.equal(payCalls[0].o.commerce_quote.quote_hash,q);
  });
  test("reload missing original basket holds manual form, cannot create or pay",async()=>{
@@ -255,7 +262,7 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    await press("Verify saved original request");await waitFor(()=>assert.equal(screen.getByRole("button",{name:"Check saved checkout"}).disabled,true));
    window.sessionStorage.setItem(key,JSON.stringify({...stored(),creation_request_id:draft}));
    await act(async()=>release());await screen.findByText(/saved original request could not be verified/i);
-   assert.equal(screen.queryByRole("button",{name:"Resume secure payment"}),null);assert.equal(payCalls.length,0);assert.equal(creates.length,1);
+   assert.equal(screen.queryByRole("button",{name:"Continue to secure payment"}),null);assert.equal(payCalls.length,0);assert.equal(creates.length,1);
  });
  test("older-client payloads fail before RPC or provider at real endpoint validators",async()=>{
    for(const [fn,data] of [[guest.startHitpayGuestCheckout,{order_id:id,guest_token:token}],[guest.replayGuestCheckoutCreation,{order_id:id}],[guest.createGuestOrder,{email:"old@example.invalid"}],[member.startHitpayCheckout,{order_id:id}],[member.replayMemberCheckoutCreation,{order_id:id}],[member.createOrderFromCart,{expected_quote_hash:q,shipping_name:"Legacy"}]]){
@@ -306,14 +313,14 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    signedIn();const q=await realQuote();entry={order:{id,user_id:actor,guest_token:null,guest_expires_at:null,status,payment_mode:paymentMode,total_cents:q.grand_total_cents,currency:q.currency,commerce_quote:q,reservation_released:false,reservation_expires_at:"2099-01-01T00:00:00Z"}};
    return q;
  }
- test("manual Store absent sandbox/free/unknown receipts cannot write, notify, upload or use old generic endpoint",async()=>{
-   for(const m of ["sandbox","free",null,"unknown"]){
+ test("manual Store absent free/unknown receipts cannot write, notify, upload or use old generic endpoint",async()=>{
+   for(const m of ["free",null,"unknown"]){
      await seedManual(m);
-     await assert.rejects(()=>member.submitStoreDuitNowProof({data:{order_id:id,receipt_path:manualPath}}),/MANUAL_STORE_PAYMENT_MODE_NOT_LIVE/);
-     await assert.rejects(()=>member.getReceiptUploadUrl({data:{order_id:id,ext:"png"}}),/MANUAL_STORE_PAYMENT_MODE_NOT_LIVE/);
+     await assert.rejects(()=>member.submitStoreDuitNowProof({data:{order_id:id,receipt_path:manualPath}}),/MANUAL_STORE_PAYMENT_MODE_UNKNOWN/);
+     await assert.rejects(()=>member.getReceiptUploadUrl({data:{order_id:id,ext:"png"}}),/MANUAL_STORE_PAYMENT_MODE_UNKNOWN/);
      await assert.rejects(()=>member.submitDuitNowProof({data:{order_id:id,receipt_path:manualPath}}),/CHECKOUT_CLIENT_UPDATE_REQUIRED/);
    }
-   assert.deepEqual(manualReads,[false,false,false,false]);assert.equal(railCalls.length,0);assert.equal(uploadCalls.length,0);assert.equal(notifications.length,0);
+   assert.deepEqual(manualReads,[false,false,false]);assert.equal(railCalls.length,0);assert.equal(uploadCalls.length,0);assert.equal(notifications.length,0);
  });
  test("Store receipt-only historical replay is allowed in sandbox without creation or side effects; absent stays read-only",async()=>{
    await seedManual("sandbox","pending_review");
@@ -420,10 +427,10 @@ const root=path.resolve(__dirname,".."),depRoot=path.resolve(process.env.CHECKOU
    await assert.rejects(()=>actualPayment.startQuotedStorePayment(entry.order,"fixture@example.invalid","https://fixture.invalid/receipt"),/already being prepared/);
    assert.equal(providerCalls.length,1);assert.equal(attemptState,"creating");
  });
- test("recorded mode helper retains sandbox HitPay only; SQL guard follows no-create branch and precedes payment insert",()=>{
+ test("recorded mode helper retains all authorized rails in both environments; SQL guard follows no-create branch and precedes payment insert",()=>{
    const {railsForQuotedOrderMode,assertQuotedStoreManualPaymentMode}=loadSrc("@/lib/store/order-effect-mode"),rails=["hitpay","duitnow","whatsapp"];
-   assert.deepEqual(railsForQuotedOrderMode("sandbox",rails),["hitpay"]);assert.deepEqual(railsForQuotedOrderMode(null,rails),[]);assert.deepEqual(railsForQuotedOrderMode("live",rails),rails);
-   for(const m of ["sandbox","free",null,"unknown"])assert.throws(()=>assertQuotedStoreManualPaymentMode(m));
+   assert.deepEqual(railsForQuotedOrderMode("sandbox",rails),rails);assert.deepEqual(railsForQuotedOrderMode(null,rails),[]);assert.deepEqual(railsForQuotedOrderMode("live",rails),rails);
+   for(const m of ["free",null,"unknown"])assert.throws(()=>assertQuotedStoreManualPaymentMode(m));
    const sql=fs.readFileSync(path.join(root,"docs/agentic/omnicommerce/r24-duitnow-proof-only-candidate.sql"),"utf8");
    assert.ok(sql.indexOf("IF NOT p_allow_create")<sql.indexOf("IF o.payment_mode IS DISTINCT FROM 'live'"));
    assert.ok(sql.indexOf("IF o.payment_mode IS DISTINCT FROM 'live'")<sql.indexOf("INSERT INTO public.payments"));

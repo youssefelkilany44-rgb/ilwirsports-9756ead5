@@ -122,25 +122,21 @@ function assertOrderEvidence(order: GuestOrderResult, quote: HashedCommerceQuote
   }
 }
 
-export async function createOrResumeGuestPayment({
+export async function createOrResumeGuestOrder({
   attempt,
   input,
   quote,
   createOrder,
-  startPayment,
   onOrderCreated,
-  previousMode = null,
   assertCurrent = () => {},
 }: {
   attempt: GuestOrderAttempt | null;
   input: GuestOrderInput;
   quote: HashedCommerceQuote;
   createOrder: GuestOrderCreator;
-  startPayment: GuestPaymentStarter;
   onOrderCreated?: (attempt: GuestOrderAttempt) => void;
-  previousMode?: "sandbox" | "live" | null;
   assertCurrent?: () => void;
-}): Promise<{ attempt: GuestOrderAttempt; payment: GuestPaymentResult }> {
+}): Promise<GuestOrderAttempt> {
   assertCurrent();
   let current = attempt;
   if (!current) {
@@ -168,6 +164,29 @@ export async function createOrResumeGuestPayment({
   }
   assertOrderEvidence(current.order, current.quote);
   assertCurrent();
+  return current;
+}
+
+export async function createOrResumeGuestPayment({
+  attempt,
+  input,
+  quote,
+  createOrder,
+  startPayment,
+  onOrderCreated,
+  previousMode = null,
+  assertCurrent = () => {},
+}: {
+  attempt: GuestOrderAttempt | null;
+  input: GuestOrderInput;
+  quote: HashedCommerceQuote;
+  createOrder: GuestOrderCreator;
+  startPayment: GuestPaymentStarter;
+  onOrderCreated?: (attempt: GuestOrderAttempt) => void;
+  previousMode?: "sandbox" | "live" | null;
+  assertCurrent?: () => void;
+}): Promise<{ attempt: GuestOrderAttempt; payment: GuestPaymentResult }> {
+  const current=await createOrResumeGuestOrder({attempt,input,quote,createOrder,onOrderCreated,assertCurrent});
   const payment = assertGuestPaymentResponse(
     await startPayment({
       data: { order_id: current.order.id, guest_token: current.order.guest_token },

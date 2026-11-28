@@ -1205,7 +1205,7 @@ function RealPaymentStep({
   const whatsAppClaimMut = useMutation({
     retry: false,
     mutationFn: async () => {
-      if (!isCurrentPayment() || order.status!=="pending" || order.payment_mode!=="live" || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || !railsVerified || !rails.includes("whatsapp")) throw new Error("checkout_scope_changed");
+      if (!isCurrentPayment() || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || !railsVerified || !rails.includes("whatsapp")) throw new Error("checkout_scope_changed");
       const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
         read: transport => submitWhatsAppClaim({ data: { order_id: order.id }, ...transport }) });
       if (!hasVerifiedManualPayment(result)) throw new Error("whatsapp_confirmation_unavailable");
@@ -1213,7 +1213,7 @@ function RealPaymentStep({
     },
     onSuccess: (result) => {
       if (!isCurrentPayment()) return;
-      const inquiry = whatsappOrderInquiry(result.whatsapp_number, order.id);
+      const inquiry = order.payment_mode==="sandbox" ? null : whatsappOrderInquiry(result.whatsapp_number, order.id);
       setWhatsAppClaim({ orderId: order.id, inquiry });
       // A blocked device handoff does not undo the server-confirmed claim.
       if (inquiry) { try { openWhatsAppChat(inquiry, { context: "whatsapp_checkout" }); } catch { console.warn("WhatsApp checkout handoff unavailable; confirmed claim retained."); toast.warning("Your order is recorded. Open WhatsApp using the contact shown below."); } }
@@ -1231,13 +1231,13 @@ function RealPaymentStep({
   const paymentInProgress = whatsAppClaimMut.isError && claimFailureCode === "in_progress";
 
   const qr = useQuery({
-    queryKey: ["duitnow-qr"], queryFn: () => getQr(), enabled: method === "duitnow",
+    queryKey: ["duitnow-qr",actor,actorRevision,order.id,order.payment_mode], queryFn: ({signal}) => readForCustomer({actor,revision:actorRevision,signal,current:paymentScope,read:transport=>getQr({data:{order_id:order.id},...transport})}), enabled: method === "duitnow" && showDuitNow,
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
     refetchInterval: false,
   });
   // A cached QR is only scannable after the latest read has succeeded. Keep a
   // fixed-size placeholder during revalidation so the checkout layout stays put.
-  const currentQrUrl = railsVerified && rails.includes("duitnow") && methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" && qr.data?.url
+  const currentQrUrl = railsVerified && rails.includes("duitnow") && methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" && qr.data?.url && (order.payment_mode==="sandbox" ? qr.data.url==="/sandbox-duitnow-test.svg" : qr.data.url!=="/sandbox-duitnow-test.svg")
     ? qr.data.url
     : null;
   const qrChecking = railsVerified && methods.isOnline &&
@@ -1291,7 +1291,7 @@ function RealPaymentStep({
   });
 
   const onReceiptFile = async (file: File) => {
-    if (!isCurrentPayment() || !order || order.status!=="pending" || order.payment_mode!=="live" || !railsVerified || !rails.includes("duitnow") || uploadInFlight.current || proofInFlight.current || proofHold.current || paymentInFlight.current || claimInFlight.current) return;
+    if (!isCurrentPayment() || !order || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || !railsVerified || !rails.includes("duitnow") || uploadInFlight.current || proofInFlight.current || proofHold.current || paymentInFlight.current || claimInFlight.current) return;
     const lower = file.name.toLowerCase();
     const looksImage =
       file.type === "image/png" ||
@@ -1335,7 +1335,7 @@ function RealPaymentStep({
   const submitProofMut = useMutation({
     retry: false,
     mutationFn: async ({path,reconcile}:{path:string;reconcile:boolean}) => {
-      if (!isCurrentPayment() || !actor || (!reconcile&&(order.status!=="pending"||order.payment_mode!=="live"||!railsVerified||!rails.includes("duitnow")))) throw new Error("checkout_scope_changed");
+      if (!isCurrentPayment() || !actor || (!reconcile&&(order.status!=="pending"||!(order.payment_mode==="live"||order.payment_mode==="sandbox")||!railsVerified||!rails.includes("duitnow")))) throw new Error("checkout_scope_changed");
       const retained=readPendingManualProof(window.localStorage,actor,order.id);
       if(reconcile){if(retained!==path)throw Error("manual_proof_scope_changed");}
       else{if(retained!==null)throw Error("manual_proof_unresolved");rememberPendingManualProof(window.localStorage,actor,order.id,path);setPendingProofPath(path);}
@@ -1368,7 +1368,7 @@ function RealPaymentStep({
     onSettled: () => { proofInFlight.current = false; },
   });
   const onSubmitProof = () => {
-    if (!isCurrentPayment() || order.status!=="pending" || order.payment_mode!=="live" || proofHold.current || !receiptPath || proofInFlight.current || uploadInFlight.current || paymentInFlight.current || claimInFlight.current) return;
+    if (!isCurrentPayment() || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || proofHold.current || !receiptPath || proofInFlight.current || uploadInFlight.current || paymentInFlight.current || claimInFlight.current) return;
     proofInFlight.current = true;
     submitProofMut.mutate({path:receiptPath,reconcile:false});
   };
@@ -1436,10 +1436,12 @@ function RealPaymentStep({
         </>}
       </div>
 
+      <div className="flex justify-end"><span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-mist">{order.payment_mode==="sandbox"?"Sandbox":"Live"}</span></div>
       {claim ? (
         <section role="status" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-pearl">
           <p className="font-semibold">WhatsApp request awaiting review</p>
-          <p className="text-xs text-mist">Your payment is not confirmed. Contact the store to complete your request; the team will review it.</p>
+          {order.payment_mode==="sandbox"&&<p className="text-xs text-mist">Sandbox test request recorded. No external WhatsApp message or real payment was sent.</p>}
+          <p className="text-xs text-mist">{order.payment_mode==="sandbox"?"The test payment is awaiting admin review.":"Your payment is not confirmed. Contact the store to complete your request; the team will review it."}</p>
           {claim.inquiry ? (
             <div className="space-y-2">
               <a href={claim.inquiry.url} onClick={e=>{if(!isCurrentPayment())e.preventDefault();}} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 text-xs font-semibold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
@@ -1458,9 +1460,9 @@ function RealPaymentStep({
                 }
               }}>Copy message</Button>
             </div>
-          ) : (
+          ) : order.payment_mode==="live" ? (
             <p className="text-xs text-mist">The store contact is unavailable. Open your orders and contact support with this order reference.</p>
-          )}
+          ) : null}
           <Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-amber-200 underline underline-offset-4">View orders</Link>
         </section>
       ) : (
@@ -1631,7 +1633,7 @@ function RealPaymentStep({
               <QrCode className="h-4 w-4" />
             </div>
             <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
-              {t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
+              {order.payment_mode==="sandbox"?"Scan test QR — no real transfer":t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
             </p>
             {currentQrUrl ? (
               <>

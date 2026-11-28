@@ -1919,7 +1919,7 @@ export const listManualReviewQueue = createServerFn({ method: "GET" })
     const { data: payments, error } = await (supabaseAdmin as any)
       .from("payments")
       .select(
-        "id, order_id, user_id, provider, amount_cents, currency, provider_ref, status, created_at, receipt_ocr, receipt_confidence, receipt_analyzed_at, receipt_status, orders:order_id(id, status, member_tier_snapshot, shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode, shipping_country, total_cents, currency, notes, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents))",
+        "id, order_id, user_id, provider, amount_cents, currency, provider_ref, status, created_at, receipt_ocr, receipt_confidence, receipt_analyzed_at, receipt_status, orders:order_id(id, status, payment_mode, member_tier_snapshot, shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode, shipping_country, total_cents, currency, notes, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents))",
       )
       .in("provider", ["duitnow", "whatsapp"])
       .eq("status", "pending_review")
@@ -2247,7 +2247,7 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
       console.warn("[rejectManualPayment] admin_audit_log warning", aAuditErr.message);
     }
 
-    if (payment.user_id) {
+    if (payment.user_id && existingOrder.payment_mode!=="sandbox") {
       const rejectBody = `Your payment proof could not be verified: ${data.note}. Your order remains open so you can upload a new receipt.`;
       const { error: bellErr } = await supabaseAdmin.rpc("create_notification", {
         _user_id: payment.user_id,

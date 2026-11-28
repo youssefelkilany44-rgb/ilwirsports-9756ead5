@@ -38,6 +38,7 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
     },
   }),
 }));
+vi.mock("@/lib/store/payment-configuration.server", () => ({ assertPaymentSettingsWriteAuthority: async () => ({}) }));
 vi.mock("@/lib/ssrf-guard.server", () => ({ assertSafeUrl: async () => {} }));
 vi.mock("@/lib/payment-qr-verify.server", () => ({
   isMalaysiaMyrEmvQr: () => true,
