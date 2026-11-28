@@ -12,7 +12,7 @@ const ORDER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const VARIANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ACTOR="11111111-1111-4111-8111-111111111111",QUOTE="a".repeat(64);
 const actorState={user:{id:ACTOR,email:"payer@example.test"},authConfirmed:true,actorRevision:7,session:{user:{id:ACTOR},access_token:"fixture-only"}};
-const quote={shipping_region:null,quote_hash:QUOTE,grand_total_cents:3000,currency:"MYR",lines:[{variant_id:VARIANT,product_id:ACTOR,quantity:2,unit_price_cents:1500}],membership_snapshot:{tier:"free"},product_discounts:[],order_discounts:[],base_subtotal_cents:3000,payable_shipping_cents:0,tax_cents:0};
+const quote={shipping_region:null as null|string,quote_hash:QUOTE,grand_total_cents:3000,currency:"MYR",lines:[{variant_id:VARIANT,product_id:ACTOR,quantity:2,unit_price_cents:1500}],membership_snapshot:{tier:"free"},product_discounts:[],order_discounts:[],base_subtotal_cents:3000,payable_shipping_cents:0,tax_cents:0};
 const h = vi.hoisted(() => ({
   getQr: vi.fn(),
   resolveRails: vi.fn(),
@@ -120,6 +120,7 @@ import { Checkout } from "@/components/store/Checkout";
 
 beforeEach(() => {
   onlineManager.setOnline(true);
+  quote.shipping_region=null;
   window.localStorage.clear(); window.sessionStorage.clear();
   h.event = null;
   h.status = null;
@@ -363,4 +364,23 @@ describe("checkout current payment QR", () => {
     }
     expect(readFileSync("src/lib/use-realtime-payment-methods.ts", "utf8")).toContain('resetQueries({ queryKey: ["duitnow-qr"] })');
   });
+});
+
+describe("R110 member postcode validation",()=>{
+ it("keeps invalid Malaysian postcode in the shipping form without creating an order identity",async()=>{
+  quote.shipping_region="MY";
+  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
+  render(<QueryClientProvider client={client}><Checkout source="live" mode="real"/></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("checkout.fullName"),{target:{value:"Test Customer"}});
+  fireEvent.change(screen.getByLabelText("checkout.phone"),{target:{value:"0123456789"}});
+  for(const [id,value] of [["addr","Test address"],["city","Kuala Lumpur"],["post","123423"]]){
+   fireEvent.change(document.getElementById(id)!,{target:{value}});
+  }
+  fireEvent.click(screen.getByRole("button",{name:"checkout.continue"}));
+  await waitFor(()=>expect(document.getElementById("post")).toHaveAttribute("aria-invalid","true"));
+  expect(h.createOrder).not.toHaveBeenCalled();
+  expect(Object.keys(localStorage).filter(k=>k.startsWith("ilwir:checkout-creation:"))).toHaveLength(0);
+  fireEvent.change(document.getElementById("post")!,{target:{value:"50000"}});
+  expect(document.getElementById("post")).not.toHaveAttribute("aria-invalid","true");
+ });
 });

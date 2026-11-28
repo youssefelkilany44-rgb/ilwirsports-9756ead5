@@ -39,6 +39,7 @@ import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
+import { postcodeValidationMessage } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
@@ -129,6 +130,7 @@ function GuestCheckoutPage() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
+  const [postcodeError, setPostcodeError] = useState<string|null>(null);
   const [country, setCountry] = useState("Malaysia");
   const [cart, setCart] = useState<CartLine[]>(() => {
     if (ucp_cart || ucp_token) return [];
@@ -612,6 +614,11 @@ function GuestCheckoutPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!isCurrent() || submitInFlight.current || creationHold.current) return;
+            if (!orderAttempt && !digitalOnly) {
+              const issue=postcodeValidationMessage(country,postcode);
+              if(issue){setPostcodeError(issue);document.getElementById("guest-postcode")?.focus();return;}
+            }
+            setPostcodeError(null);
             submitInFlight.current = true;
             submit.mutate(undefined);
           }}
@@ -677,7 +684,8 @@ function GuestCheckoutPage() {
               autoComplete="shipping postal-code"
               inputMode="numeric"
               value={postcode}
-              onChange={setPostcode}
+              onChange={(v)=>{setPostcode(v);setPostcodeError(null);}}
+              error={postcodeError ?? undefined}
               required
               disabled={!!orderAttempt || creationUncertain || submit.isPending}
             />
@@ -688,7 +696,7 @@ function GuestCheckoutPage() {
             label="Country"
             autoComplete="shipping country"
             value={country}
-            onChange={setCountry}
+            onChange={(v)=>{setCountry(v);setPostcodeError(null);}}
             required
             disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
@@ -768,7 +776,7 @@ function GuestCheckoutPage() {
           selectedId={selectedGiftVariantId}
           onChange={setSelectedGiftVariantId}
         />}
-        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
+        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
@@ -803,6 +811,7 @@ export function GuestCheckoutField({
   type = "text",
   required,
   disabled,
+  error,
 }: {
   id: string;
   name: string;
@@ -814,6 +823,7 @@ export function GuestCheckoutField({
   type?: string;
   required?: boolean;
   disabled?: boolean;
+  error?: string;
 }) {
   return (
     <label htmlFor={id} className="block">
@@ -827,9 +837,12 @@ export function GuestCheckoutField({
         value={value}
         required={required}
         disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? id+"-error" : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-pearl outline-none focus:border-amber-400/40"
+        className="min-h-11 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-pearl outline-none focus:border-amber-400/40 aria-invalid:border-rose-400"
       />
+      {error && <span id={id+"-error"} role="alert" className="mt-1 block text-xs text-rose-300">{error}</span>}
     </label>
   );
 }

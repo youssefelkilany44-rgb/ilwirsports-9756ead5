@@ -1,3 +1,4 @@
+import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { FreeClaimSummary } from "@/components/admin/FreeClaimSummary";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
@@ -375,8 +376,8 @@ function OrdersPage() {
   const [courier, setCourier] = useState("");
   const [tracking, setTracking] = useState("");
   const mutation = useMutation({
-    mutationFn: (vars: { id: string; status: string; tracking_number?: string; notes?: string }) =>
-      update({ data: vars }),
+    mutationFn: async (vars: { id: string; status: string; tracking_number?: string; notes?: string }) =>
+      requireOrderWriteAck(await update({ data: vars })),
     onSuccess: (_result, variables) => {
       void qc.invalidateQueries({ queryKey: ["admin-orders"] });
       if (variables.status === "shipped") {

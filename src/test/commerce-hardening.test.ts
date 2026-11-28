@@ -18,8 +18,10 @@ describe("commerce hardening", () => {
   it("order creation refuses postcode↔region mismatch", () => {
     const src = read("src/lib/commerce-order.server.ts");
     expect(src).toMatch(/postcode does not match the selected country/);
-    expect(src).toMatch(/region === "MY" &&/);
-    expect(src).toMatch(/region === "SG" &&/);
+    expect(src).toContain("postcodeValidationMessage(quote.shipping_region, input.shipping_postcode)");
+    const shared = read("src/lib/store-shipping.ts");
+    expect(shared).toMatch(/region === "MY" &&/);
+    expect(shared).toMatch(/region === "SG" &&/);
   });
 
   it("DuitNow proof submission enforces the server-side flag", () => {

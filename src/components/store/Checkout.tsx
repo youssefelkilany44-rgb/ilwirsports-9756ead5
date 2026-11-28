@@ -59,6 +59,7 @@ import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { formatPriceCents } from "@/lib/store-pricing";
 import {
   SUPPORTED_SHIPPING_COUNTRIES,
+  postcodeValidationMessage,
   type ShippingRate,
 } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
@@ -512,6 +513,14 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
       }
       return;
     }
+    if (!digital) {
+      const issue = postcodeValidationMessage(form.shipping_country, form.shipping_postcode);
+      if (issue) {
+        setFieldErrors({shipping_postcode: issue});
+        document.getElementById(FIELD_EL_ID.shipping_postcode)?.focus();
+        return;
+      }
+    }
     setFieldErrors({});
     if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) {
         toast.error(t("commerce.quote.wait"));
@@ -772,6 +781,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
                 onChange={(v) => {
                   setForm({ ...form, shipping_country: v });
                   clearFieldErr("shipping_country");
+                  clearFieldErr("shipping_postcode");
                 }}
               />
               <div>

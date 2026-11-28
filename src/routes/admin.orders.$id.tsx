@@ -1,3 +1,4 @@
+import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -149,7 +150,7 @@ function OrderDetailPage() {
     ?.whatsapp_number ?? null;
 
   const statusMut = useMutation({
-    mutationFn: (v: {
+    mutationFn: async (v: {
       id: string;
       status: string;
       from_status?: string;
@@ -157,7 +158,7 @@ function OrderDetailPage() {
       carrier?: string;
       tracking_url?: string;
     }) =>
-      transitionFn({
+      requireOrderWriteAck(await transitionFn({
         data: {
           order_id: v.id,
           to: v.status,
@@ -166,7 +167,7 @@ function OrderDetailPage() {
           tracking_number: v.tracking_number,
           tracking_url: v.tracking_url,
         },
-      }),
+      }), { id: v.id, status: v.status }),
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });

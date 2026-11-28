@@ -70,21 +70,26 @@ export const getCart = createServerFn({ method: "GET" })
     //
     // The rows are still the user's own: cart_id came from the query above.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: items, error } = await supabaseAdmin
+    // Independent, read-only configuration queries start alongside the
+    // owner-scoped cart read. All validation below remains fail-closed.
+    const [cartRead,ratesRead,bundleRead]=await Promise.all([
+      supabaseAdmin
       .from("cart_items")
       .select(
         "id, quantity, variant_id, line_key, customer_input_snapshot, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }),
+      supabaseAdmin.from("shipping_rates").select("*"),
+      supabaseAdmin.from("product_bundles").select("id, product_ids, discount_pct, active").eq("active", true),
+    ]);
+    const {data:items,error}=cartRead;
     if (error) throw new Error(error.message);
 
     // shipping_rates is not granted to anon and is the same row the quote
     // engine reads. A failed read here used to fall through to `?? 0` and quote
     // free delivery on a physical basket.
-    const { data: rates, error: ratesError } = await supabaseAdmin
-      .from("shipping_rates")
-      .select("*");
+    const {data:rates,error:ratesError}=ratesRead;
     if (ratesError) throw new Error(`CART_SHIPPING_UNAVAILABLE:${ratesError.message}`);
     const my = (rates ?? []).find((r: any) => r.region === "MY");
     const subtotal = (items ?? []).reduce(
@@ -133,10 +138,7 @@ export const getCart = createServerFn({ method: "GET" })
     }
     // Read the same service-scoped offer rows as the authoritative quote.
     // Do not silently show an undiscounted cart if an RLS/connection read fails.
-    const { data: bundles, error: bundleError } = await supabaseAdmin
-      .from("product_bundles")
-      .select("id, product_ids, discount_pct, active")
-      .eq("active", true);
+    const {data:bundles,error:bundleError}=bundleRead;
     if (bundleError || !bundles) throw new Error("CART_BUNDLE_UNAVAILABLE");
     for (const b of bundles as any[]) {
       const ids: string[] = Array.isArray(b.product_ids) ? b.product_ids : [];

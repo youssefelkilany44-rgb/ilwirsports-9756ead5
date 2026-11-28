@@ -36,7 +36,8 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,
 }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user, authConfirmed: true, actorRevision: 1 }) }));
+vi.mock("@/lib/auth-boot", () => ({ authBoot: { getState: () => ({ user: mocks.user, authConfirmed: true, actorRevision: 1, session: mocks.user ? { user: mocks.user, access_token: "test-only" } : null }) } }));
 vi.mock("@/lib/analytics", () => ({ track: mocks.track }));
 vi.mock("@/hooks/use-motion-preference", () => ({ useMotionPreference: () => ({ reduced: true }) }));
 vi.mock("@/lib/i18n", () => ({
