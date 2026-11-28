@@ -2717,7 +2717,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true }),
       supabaseAdmin
         .from("store_paid_delivery_jobs" as any)
-        .select("id,kind,status,attempts,next_attempt_at,last_error")
+        .select("id,kind,status,attempts,next_attempt_at,last_error,created_at")
         .eq("order_id", data.order_id)
         .order("created_at", { ascending: true }),
     ]);
@@ -2778,7 +2778,8 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       },
       payments,
       notes: (notesRes as any)?.data ?? [],
-      delivery: deliveryRes.error
+      notesState: (notesRes as any)?.error || !Array.isArray((notesRes as any)?.data) ? "unavailable" : "ready",
+      delivery: deliveryRes.error || !Array.isArray(deliveryRes.data)
         ? { state: "unavailable", jobs: [] }
         : { state: "ready", jobs: deliveryRes.data ?? [] },
       timeline: (timelineRes.data ?? []).map((r: any) => ({

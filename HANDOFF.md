@@ -8541,3 +8541,6 @@ R63: actual PG17.12 disposable stock-location 34 groups, wishlist PASS, correcte
 
 ## R112 checkpoint (28 Nov 2026)
 Branch fix/r112-checkout-continuity. See Spec028 T139-T141 and Spec038 T097; 49/49 final focused tests. No production DDL persisted, no payment initiated, no deploy. Full tsc OOM (4GB). Resume at release gate/independent review and explicit migration approval, not another cosmetic mode-hold patch.
+
+## R124 (29 Nov 2026 MYT)
+R122 exact public PDF acceptance passed, R123 merged and Lovable imported; see R124 evidence for precise digests and outstanding browser gate. R124 merchant order email/notes source 65/65 focused tests. Continue protected release guard, then merge and publish exact source. All 25 owner annotations remain tracked; full five-persona and real settlement acceptance not yet complete.
