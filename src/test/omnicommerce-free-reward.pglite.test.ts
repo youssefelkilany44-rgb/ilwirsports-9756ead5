@@ -78,6 +78,17 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     await db.exec(migration("20261127100700_omnicommerce_free_reward_scope"));
     await db.exec(migration("20261127100800_omnicommerce_free_reward_canonical_events"));
     await db.exec(migration("20261127100900_omnicommerce_free_reward_receipt"));
+    // Use the exact R102 table, private simulation predicate and compatibility view.
+    const sandbox=migration("20261128140000_spec028_sandbox_store_isolation");
+    const start=sandbox.indexOf("CREATE TABLE public.store_sandbox_simulations_v1 (");
+    const grantStart=sandbox.indexOf("GRANT EXECUTE ON FUNCTION public.is_store_sandbox_simulation_v1",start);
+    const end=sandbox.indexOf(";",grantStart)+1;
+    if(start<0||end<=start)throw Error("Missing R102 simulation authority");
+    await db.exec(sandbox.slice(start,end));
+    const vs=sandbox.indexOf("CREATE VIEW public.store_sandbox_welcome_blocking_orders_v1");
+    const ve=sandbox.indexOf("CREATE FUNCTION",vs);
+    await db.exec(sandbox.slice(vs,ve));
+    await db.exec(migration("20261128213500_spec038_reward_sandbox_convergence"));
     await db.query("insert into auth.users values ($1),($2),($3)", [user, admin, other]);
     await db.query("insert into user_roles values ($1,'admin')", [admin]);
     await db.query(
@@ -138,6 +149,24 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       await rpc("claim_free_product", [source, sourceVariant, null, "{}", "reward-test-claim"]),
     ).toEqual(claim);
     const receipt = await rpc("commerce_my_free_reward_receipt_v1", [claim.order_id]);
+    await db.exec("reset role;");
+    // Genuine RM0 claim remains non-blocking; explicit sandbox simulation is also exempt.
+    const historical = "00000000-0000-4000-8000-000000000008";
+    await db.query("insert into orders(id,user_id,status,payment_mode,total_cents) values ($1,$2,'paid','sandbox',1000)",[historical,user]);
+    await db.query("insert into store_sandbox_simulations_v1(order_id) values ($1)",[historical]);
+    const blocking=async()=> (await db.query<{n:number}>("select count(*)::int n from commerce_welcome_blocking_orders_v1 where user_id=$1",[user])).rows[0].n;
+    expect(await blocking()).toBe(0);
+    expect((await db.query<{n:number}>("select count(*)::int n from store_sandbox_welcome_blocking_orders_v1 where user_id=$1",[user])).rows[0].n).toBe(0);
+    // A contradictory monetary record is not treated as a legitimate free claim.
+    await db.query("update orders set reward_amount_cents=1 where id=$1",[claim.order_id]);
+    expect(await blocking()).toBe(1);
+    await db.query("update orders set reward_amount_cents=0 where id=$1",[claim.order_id]);
+    // Merely setting a payment mode to sandbox is not a simulation exemption.
+    await db.query("delete from store_sandbox_simulations_v1 where order_id=$1",[historical]);
+    expect(await blocking()).toBe(1);
+    await db.query("insert into store_sandbox_simulations_v1(order_id) values ($1)",[historical]);
+    expect(await blocking()).toBe(0);
+    await account(user);
     expect(receipt).toMatchObject({
       state: "grant",
       status: "available",
@@ -219,5 +248,61 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       (await db.query<{ n: number }>("select count(*)::int as n from commerce_free_reward_grants"))
         .rows[0].n,
     ).toBe(1);
+    // Exercise the actual two finalizers, not just a string/quote comparison.
+    await service();
+    const reward=await rpc<Record<string,any>>("commerce_free_reward_quote_v1",[user,JSON.stringify(lines),"MYR"]);
+    expect(reward).toMatchObject({status:"available",percent:10,amount_cents:100});
+    const normalLine={...lines[0],product_kind:"physical",preorder:false,inventory_policy:"stock",base_line_cents:1000,product_discount_cents:0,eligible_line_cents:1000};
+    const normal={quote_version:"2026-09-06.1",quote_hash:"a".repeat(64),currency:"MYR",lines:[normalLine],
+      order_discounts:[{rule_id:"welcome:free-claim:"+reward.grant_id,source:"welcome",amount_cents:100}],
+      product_discounts:[],shipping_discounts:[],base_subtotal_cents:1000,eligible_order_subtotal_cents:1000,
+      shipping_cents:0,shipping_discount_cents:0,tax_cents:0,grand_total_cents:900,payable_shipping_cents:0,merchandise_total_cents:900,
+      membership_snapshot:{tier:"free",welcome_eligible:false},free_reward:{grant_id:reward.grant_id,policy_revision:reward.policy_revision,effective_policy_revision:reward.effective_policy_revision,percent:reward.percent,code:reward.code}};
+    const personal={...normal,quote_version:"2026-09-27.2",quote_hash:"b".repeat(64),lines:[{...normalLine,line_key:"b".repeat(64),customization:{schema_version:1,restock_policy:"blank_only_v1"}}]};
+    const first="00000000-0000-4000-8000-000000000009",second="00000000-0000-4000-8000-000000000010";
+    await db.exec("reset role;");
+    for(const [id,quote] of [[first,normal],[second,personal]] as const){
+      await db.query("insert into orders(id,user_id,payment_mode,total_cents) values ($1,$2,'sandbox',900)",[id,user]);
+      const line=quote.lines[0] as {line_key?:string;customization?:unknown};
+      await db.query("insert into order_items(order_id,variant_id,quantity,unit_price_cents,line_key,customer_input_snapshot) values ($1,$2,1,1000,$3,$4::jsonb)",[id,variant,line.line_key??"",line.customization?JSON.stringify(line.customization):null]);
+    }
+    await service();
+    expect(await rpc("finalize_commerce_quote",[first,JSON.stringify(normal)])).toEqual(normal);
+    expect(await rpc("finalize_commerce_quote",[first,JSON.stringify(normal)])).toEqual(normal);
+    await expect(rpc("finalize_personalized_commerce_quote",[second,JSON.stringify(personal)])).rejects.toThrow(/COMMERCE_FREE_REWARD_UNAVAILABLE|COMMERCE_WELCOME_ALREADY_USED/);
+    await db.exec("reset role;");
+    expect((await db.query<{n:number}>("select count(*)::int n from commerce_welcome_claims where user_id=$1",[user])).rows[0].n).toBe(1);
+    expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(1);
+    expect((await db.query<{signup_discount_pct:number}>("select signup_discount_pct from orders where id=$1",[first])).rows[0].signup_discount_pct).toBe(10);
+    await db.query("update orders set status='cancelled' where id=$1",[first]);
+    await service();
+    // The approved reward policy explicitly excludes customized lines: cancellation
+    // releases the grant, but must NOT make an ineligible personalized cart eligible.
+    expect(await rpc("commerce_free_reward_quote_v1",[user,JSON.stringify(lines),"MYR"])).toMatchObject({status:"available",amount_cents:100});
+    await expect(rpc("finalize_personalized_commerce_quote",[second,JSON.stringify(personal)])).rejects.toThrow("COMMERCE_FREE_REWARD_UNAVAILABLE");
+    await db.exec("reset role;");
+    expect((await db.query<{n:number}>("select count(*)::int n from commerce_welcome_claims where user_id=$1",[user])).rows[0].n).toBe(0);
+    expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(0);
+    // A no-grant customer's original first-purchase rule remains valid for the
+    // personalized finalizer, including an exact replay and common ledger fence.
+    const third="00000000-0000-4000-8000-000000000011";
+    const fourth="00000000-0000-4000-8000-000000000012";
+    const {free_reward:_ignored,...legacy}=personal;
+    const legacyPersonal={...legacy,order_discounts:[{rule_id:"welcome:first-purchase",source:"welcome",amount_cents:100}]};
+    const {free_reward:_unused,...legacyNormalBase}=normal;
+    const legacyNormal={...legacyNormalBase,order_discounts:legacyPersonal.order_discounts};
+    for(const [id,quote] of [[third,legacyPersonal],[fourth,legacyNormal]] as const){
+      await db.query("insert into orders(id,user_id,payment_mode,total_cents) values ($1,$2,'sandbox',900)",[id,other]);
+      const line=quote.lines[0] as {line_key?:string;customization?:unknown};
+      await db.query("insert into order_items(order_id,variant_id,quantity,unit_price_cents,line_key,customer_input_snapshot) values ($1,$2,1,1000,$3,$4::jsonb)",[id,variant,line.line_key??"",line.customization?JSON.stringify(line.customization):null]);
+    }
+    await service();
+    expect(await rpc("finalize_personalized_commerce_quote",[third,JSON.stringify(legacyPersonal)])).toEqual(legacyPersonal);
+    expect(await rpc("finalize_personalized_commerce_quote",[third,JSON.stringify(legacyPersonal)])).toEqual(legacyPersonal);
+    await expect(rpc("finalize_commerce_quote",[fourth,JSON.stringify(legacyNormal)])).rejects.toThrow("COMMERCE_WELCOME_ALREADY_USED");
+    await db.exec("reset role;");
+    expect((await db.query<{order_id:string}>("select order_id from commerce_welcome_claims where user_id=$1",[other])).rows[0].order_id).toBe(third);
+    expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(1);
+    expect((await db.query<{signup_discount_pct:number}>("select signup_discount_pct from orders where id=$1",[third])).rows[0].signup_discount_pct).toBe(10);
   });
 });
