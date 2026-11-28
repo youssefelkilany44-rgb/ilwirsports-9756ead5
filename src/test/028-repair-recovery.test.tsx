@@ -8,12 +8,13 @@ const h = vi.hoisted(() => ({ isAdmin: true, retry: vi.fn() }));
 vi.mock("@/lib/use-is-admin", () => ({ useIsAdmin: () => h.isAdmin }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/payments-flow.functions", () => ({ retryOrderCompetitionFulfilment: h.retry }));
+vi.mock("@/lib/license-code-recovery.functions", () => ({ retryOrderLicenseCodeFulfilment: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-import { OrderActions } from "@/components/admin/OrderDetailActions";
+import { OrderRecoveryActions } from "@/components/admin/OrderRecoveryActions";
 
 function show(status = "paid") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><OrderActions status={status} order={{ id: ORDER }} rates={[]} onAction={vi.fn()} pending={false} canRefund={false} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><OrderRecoveryActions orderId={ORDER} availability={{competition:h.isAdmin && status==="paid"?"eligible":"none",license:"none"}} /></QueryClientProvider>);
 }
 beforeEach(() => {
   h.isAdmin = true;

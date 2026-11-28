@@ -1,3 +1,9 @@
+## 2026-11-29 MYT - R132 recovery eligibility
+
+- R130 public digest matched a905e8dfaaed3eab6c71df7763bcdb7aefc6baed0fc88f7de32c82377f60c49b; actual order-detail read-only browser checks at 320/390/560/1280 showed shipping assignment and no overflow or errors. R131 merged and exact publication still separately verified.
+- R132 moves competition/license recovery outside parcel controls, uses same read-only server eligibility as preview/confirm, removes unknown physical fallback and limits inspection to tracked verified physical lines. 121/121 focused tests in 12 suites. No production mutations or schema change. See specs/028-unified-commerce-sessions-release/evidence/r132-recovery-routing-20261129.md. Retain all 25 annotations and 795 requirements.
+
+
 ## 2026-11-29 MYT - R131 refund receipt truth
 
 - R130 #253 merged d70d50f7; production migration/history/guard trigger and ACL independently verified, no assignments persisted. Lovable exact import Ready, publication requested. R130 expected digest a905e8dfaaed3eab6c71df7763bcdb7aefc6baed0fc88f7de32c82377f60c49b.

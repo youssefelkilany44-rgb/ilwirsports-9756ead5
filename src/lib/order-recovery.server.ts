@@ -35,11 +35,52 @@ export async function retryCompetitionFulfilmentForAdmin(
   if (roleError || !hasAdminAuthority((roles ?? []).map((row) => row.role)))
     throw new Error("[forbidden] Admin access required");
 
+  const { order, binding, payments, target, additional, summary } = await loadCompetitionRecoveryState(input.order_id);
+
+  const fingerprint = fingerprintConfirmState({
+    order,
+    binding,
+    payments,
+    target,
+    additional,
+    reason: input.reason,
+  });
+  const tool = "retryOrderCompetitionFulfilment";
+  if (!input.confirm_token) {
+    const confirm_token = summary.eligible
+      ? issueConfirmToken({ actorId, tool, target: input.order_id, fingerprint })
+      : null;
+    return { phase: "preview", order_id: input.order_id, confirm_token, summary };
+  }
+  if (!summary.eligible) throw new Error(`[recovery_not_eligible] ${summary.reason}`);
+  const redeemed = await redeemConfirmTokens(supabaseAdmin, {
+    actorId,
+    tool,
+    entries: [{ token: input.confirm_token, target: input.order_id, fingerprint }],
+  });
+  if (!redeemed.ok) throw new Error(`[${redeemed.code}] Request a fresh recovery preview`);
+
+  // Persist the intent and reason before attempting the transactional effect.
+  // The RPC separately records the completed effect in store_audit_log.
+  const { error: auditError } = await supabaseAdmin.from("admin_audit_log").insert({
+    actor_id: actorId,
+    action: "payment.competition_fulfilment_requested",
+    resource_type: "orders",
+    resource_id: input.order_id,
+    metadata: { reason: input.reason, fingerprint },
+  });
+  if (auditError) throw new Error("[audit_unavailable] Recovery was not attempted");
+  const result = await fulfilOrderCompetitionEntitlement(input.order_id, null, null, actorId);
+  return { phase: "completed", order_id: input.order_id, ...result };
+}
+
+/** Same state used by preview/confirm; no token, audit or effect is produced. */
+async function loadCompetitionRecoveryState(orderId: string) {
   const db = supabaseAdmin;
   const orderResult = await db
     .from("orders")
     .select("id,status,user_id,total_cents,currency")
-    .eq("id", input.order_id)
+    .eq("id", orderId)
     .maybeSingle();
   if (orderResult.error) throw new Error("[recovery_unavailable] Could not load order");
   const order = orderResult.data;
@@ -49,7 +90,7 @@ export async function retryCompetitionFulfilmentForAdmin(
     .select(
       "id,order_id,kind,target_id,user_id,amount_cents,currency,state,division_code,competition_season_id,competition_league_id",
     )
-    .eq("order_id", input.order_id)
+    .eq("order_id", orderId)
     .maybeSingle();
   if (bindingResult.error)
     throw new Error("[recovery_unavailable] Could not load competition binding");
@@ -57,7 +98,7 @@ export async function retryCompetitionFulfilmentForAdmin(
   const paymentsResult = await db
     .from("payments")
     .select("id,order_id,user_id,status,provider,provider_ref,amount_cents,currency")
-    .eq("order_id", input.order_id)
+    .eq("order_id", orderId)
     .order("id");
   if (paymentsResult.error)
     throw new Error("[recovery_unavailable] Could not load payment evidence");
@@ -222,39 +263,8 @@ export async function retryCompetitionFulfilmentForAdmin(
     }
   }
 
-  const fingerprint = fingerprintConfirmState({
-    order,
-    binding,
-    payments,
-    target,
-    additional,
-    reason: input.reason,
-  });
-  const tool = "retryOrderCompetitionFulfilment";
-  if (!input.confirm_token) {
-    const confirm_token = summary.eligible
-      ? issueConfirmToken({ actorId, tool, target: input.order_id, fingerprint })
-      : null;
-    return { phase: "preview", order_id: input.order_id, confirm_token, summary };
-  }
-  if (!summary.eligible) throw new Error(`[recovery_not_eligible] ${summary.reason}`);
-  const redeemed = await redeemConfirmTokens(supabaseAdmin, {
-    actorId,
-    tool,
-    entries: [{ token: input.confirm_token, target: input.order_id, fingerprint }],
-  });
-  if (!redeemed.ok) throw new Error(`[${redeemed.code}] Request a fresh recovery preview`);
-
-  // Persist the intent and reason before attempting the transactional effect.
-  // The RPC separately records the completed effect in store_audit_log.
-  const { error: auditError } = await db.from("admin_audit_log").insert({
-    actor_id: actorId,
-    action: "payment.competition_fulfilment_requested",
-    resource_type: "orders",
-    resource_id: input.order_id,
-    metadata: { reason: input.reason, fingerprint },
-  });
-  if (auditError) throw new Error("[audit_unavailable] Recovery was not attempted");
-  const result = await fulfilOrderCompetitionEntitlement(input.order_id, null, null, actorId);
-  return { phase: "completed", order_id: input.order_id, ...result };
+  return { order, binding, payments, target, additional, summary };
+}
+export async function readCompetitionRecoverySummary(orderId: string): Promise<Summary> {
+  return (await loadCompetitionRecoveryState(orderId)).summary;
 }

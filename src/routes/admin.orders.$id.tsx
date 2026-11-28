@@ -55,6 +55,7 @@ import {
 import { setOrderProductionLock, transitionOrder } from "@/lib/store-admin.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
+import { OrderRecoveryActions } from "@/components/admin/OrderRecoveryActions";
 import { OrderShippingAssignment } from "@/components/admin/OrderShippingAssignment";
 import type { ShippingAssignmentInput } from "@/lib/store/order-operational-shipping";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
@@ -774,6 +775,7 @@ function OrderDetailPage() {
 
         {/* Actions */}
         <Section icon={<CheckCircle2 className="h-4 w-4" />} title="Actions">
+          <OrderRecoveryActions key={id+":"+actor+":"+actorRevision} orderId={o.id} availability={o.recovery_availability}/>
           {physicalFulfilment && ["paid", "packed"].includes(status) && (
             <label className="mb-4 flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
               <input type="checkbox" checked={restockOnReverse}
@@ -903,12 +905,14 @@ function OrderDetailPage() {
                       {part.label}: {part.value}
                     </span>
                   ))}
-                  {it.product_kind === "physical" && (
+                  {it.product_kind_verified !== true && <p className="mt-1 text-xs text-amber-200">Item type is not verified. Review the recorded order before performing physical fulfilment.</p>}
+                  {it.product_kind === "physical" && it.product_kind_verified === true && it.manufacturing_tracked !== true && <p className="mt-1 text-xs text-muted-foreground">No tracked manufacturing record. Inspection and restock actions require verified stock history.</p>}
+                  {it.product_kind === "physical" && it.product_kind_verified === true && it.manufacturing_tracked === true && (
                     <div className="mt-2 space-y-2 text-xs">
                       <p className="text-muted-foreground">
                         {it.printing_started_at ? "Printing started - never restock" :
                           it.blank_inspected_at ? "Unprinted blank inspected" :
-                          it.manufacturing_tracked ? "Printing not started" : "Manufacturing history unknown - review required"}
+                          "Printing not started"}
                         {it.restock_disposition ? ` · Restock: ${String(it.restock_disposition).replaceAll("_", " ")}` : ""}
                       </p>
                       {it.manufacturing_tracked && !it.printing_started_at && !it.blank_inspected_at &&

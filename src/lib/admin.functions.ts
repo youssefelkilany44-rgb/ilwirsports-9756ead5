@@ -2687,7 +2687,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const staffRoles = await assertStaff(supabase, userId, ["admin", "store_manager"]);
 
     const { data: order, error: oErr } = await supabaseAdmin
       .from("orders")
@@ -2697,7 +2697,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     if (oErr) throw new Error(oErr.message);
     if (!order) throw new Error("Order not found");
 
-    const [paymentsRes, notesRes, timelineRes, deliveryRes, operationalShipping] = await Promise.all([
+    const [paymentsRes, notesRes, timelineRes, deliveryRes, operationalShipping, recoveryAvailability] = await Promise.all([
       supabaseAdmin
         .from("payments")
         .select("*")
@@ -2721,6 +2721,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .eq("order_id", data.order_id)
         .order("created_at", { ascending: true }),
       import("@/lib/store/order-operational-shipping.server").then(m=>m.readOperationalShipping(data.order_id)),
+      import("@/lib/store/order-recovery-availability.server").then(m=>m.readOrderRecoveryAvailability(order as any,staffRoles)),
     ]);
 
     // DuitNow manual payments store the receipt in the private `manual-payments`
@@ -2742,37 +2743,16 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       }),
     );
 
-    // order_items records only variant_id, so nothing downstream could tell a
-    // jersey from an XP boost. A packing slip that lists a digital Power-Up is
-    // asking a human to put a database row in a box; resolve the kind once here
-    // rather than in every consumer.
-    const variantIds = Array.from(
-      new Set(((order as any).order_items ?? []).map((i: any) => i?.variant_id).filter(Boolean)),
-    );
-    const kindByVariant = new Map<string, string>();
-    if (variantIds.length) {
-      const { data: variants } = await supabaseAdmin
-        .from("product_variants")
-        .select("id, products:product_id(product_kind)")
-        .in("id", variantIds as string[]);
-      for (const v of (variants ?? []) as any[]) {
-        const kind = v?.products?.product_kind;
-        if (v?.id && typeof kind === "string") kindByVariant.set(v.id, kind);
-      }
-    }
-    const itemsWithKind = ((order as any).order_items ?? []).map((i: any) => ({
-      ...i,
-      // Unknown kind falls back to physical: shipping something that did not
-      // need shipping is recoverable, silently not shipping a jersey is not.
-      product_kind: kindByVariant.get(i?.variant_id) ?? "physical",
-      product_kind_verified: kindByVariant.has(i?.variant_id),
-    }));
+    // Use the same server-projected line identity as merchant order lists.
+    await attachVerifiedOrderItemKinds([order as any],supabaseAdmin as unknown as VariantClient);
+    const itemsWithKind = (order as any).order_items ?? [];
 
     return {
       order: {
         ...(order as any),
         order_items: itemsWithKind,
         operational_shipping: operationalShipping,
+        recovery_availability: recoveryAvailability,
         ...classifyOrderBusinessDomain({
           order_items: itemsWithKind,
           order_entitlements: (order as any).order_entitlements,

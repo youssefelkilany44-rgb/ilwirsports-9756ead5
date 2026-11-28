@@ -77,6 +77,11 @@ function summarize(order: { status?: string }, waiting: Array<{ id: string; prod
   };
 }
 
+export async function readLicenseRecoverySummary(orderId: string): Promise<Summary> {
+  const { order, waiting } = await loadRetryState(orderId);
+  return summarize(order, waiting);
+}
+
 /** Two-step, actor-bound admin recovery for exactly one paid fulfillment order. */
 export async function retryLicenseCodeFulfilmentForAdmin(raw: Input, actorId: string): Promise<Result> {
   const input = RetryOrderLicenseCodeInput.parse(raw);

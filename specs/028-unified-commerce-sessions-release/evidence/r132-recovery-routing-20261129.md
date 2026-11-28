@@ -1,0 +1,15 @@
+# R132 - Recovery eligibility and verified item presentation (29 November 2026 MYT)
+
+Base main: 3f8af326004dc33b62b73cf0c65f971779765afa (R131).
+R130 exact public source integrity matched a905e8dfaaed3eab6c71df7763bcdb7aefc6baed0fc88f7de32c82377f60c49b (2643 runtime files); real authorized Chrome read-only order-detail retest at 320/390/560/1280px showed new shipping assignment, email status and Mark Packed without overflow or page errors. No order write, shipment, payment or email initiated. R131 publication separately pending verification.
+
+## Changes and acceptance limits
+- R120-07/08: recovery panels removed from physical parcel action container and mounted separately in order detail. Staff role from authenticated server projection, paid status and real entitlement/registration evidence gate visibility. Read-only summaries share exact existing retry eligibility functions; no token issuance, audit or allocation/registration effect merely to decide visibility. A failed eligibility read shows unavailable, never an inferred action. Existing actor-bound confirmation, server role checks, effect and idempotency are retained. Competition binding may be fulfilled but target effect absent; shared summary checks both. License checks awaiting_code rows of verified license products, including paid/delivered states.
+- R120-01/R115-07: use common verified item-kind projection in order list and detail. No unknown->physical fallback. Persisted quote variant identity and kind must agree with any available authoritative catalog kind; malformed, missing or conflicting identity does not offer parcel actions. For historical unquoted rows use verified catalog kind only. If catalog read fails, an exact persisted quote line can still establish type. Explicit unverified rows never become physical through a secondary client fallback. Tracked, verified physical manufacturing lines only show inspection controls; other lines show appropriate plain review copy.
+- R120-09: primary action touch targets and focus treatment improved; no claim of full redesign.
+- No migration, provider call, production mutation, new send, or effect change. Both recovery functions still check authority at preview/confirm and execution. Mixed physical fulfilment and backend transition guard review are separate work.
+
+## Tests
+121/121 focused tests across 12 suites, including actual existing mocked server recovery authority, fresh token and replay checks, read-only eligibility with no token consumption or effect, unknown/conflicting identity, order-list parity, packing worksheet, and UI scope. Initial collection failure from an incomplete test-only TanStack mock was fixed by mocking the unrelated license endpoint in the competition UI fixture. Replaced an old UI test that required recovery actions on every physical order with the new owner-required evidence scope. Full compiler/guard and public R132 acceptance remain separate.
+
+Retain the original 25 annotation IDs and all 795 canonical requirements. Do not conflate source regressions with five-persona provider/browser acceptance.
