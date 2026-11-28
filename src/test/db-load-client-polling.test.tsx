@@ -110,6 +110,21 @@ describe("ReceiptStatusIndicator polling", () => {
     expect(receiptPollInterval(row(null, "paid"))).toBe(false);
   });
 
+  it("does not imply bank confirmation for an unpaid order with no payment attempt", async () => {
+    receiptFn.mockResolvedValue({...row(null),payment_provider:null,provider_ref:null});
+    const view=render(<ReceiptStatusIndicator orderId={ORDER}/>,{wrapper:Wrapper});
+    await advance(1);
+    expect(view.getByText("Your order is awaiting payment.")).toBeTruthy();
+    expect(view.queryByText(/being confirmed by your bank/i)).toBeNull();
+  });
+  it("shows receipt review as review, not bank confirmation", async () => {
+    receiptFn.mockResolvedValue({...row("pending_review","pending_review"),payment_provider:"duitnow"});
+    const view=render(<ReceiptStatusIndicator orderId={ORDER}/>,{wrapper:Wrapper});
+    await advance(1);
+    expect(view.getByText(/Your receipt is awaiting review/)).toBeTruthy();
+    expect(view.queryByText(/being confirmed by your bank/i)).toBeNull();
+  });
+
   it("never periodically polls and refetches when the owner-scoped key is invalidated", async () => {
     receiptFn
       .mockResolvedValueOnce(row("pending"))

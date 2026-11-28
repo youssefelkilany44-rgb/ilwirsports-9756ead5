@@ -1,4 +1,5 @@
 import { PaymentProviderBranding } from "./PaymentProviderBranding";
+import { CheckoutLoadingShell } from "./CheckoutLoadingShell";
 import {readCheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";
 import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
@@ -574,7 +575,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
     });
   }, [cart, total, source, quoteQuery.data]);
 
-  if (source === "live" && !authConfirmed) return <div role="status" className="p-8 text-center text-mist">{t("checkout.loading")}</div>;
+  if (source === "live" && !authConfirmed) return <CheckoutLoadingShell />;
   if (source === "live" && !actor) {
     return (
       <div data-testid="checkout-restricted" className="mx-auto max-w-md p-8 text-center">
@@ -615,9 +616,7 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
 
   if (step === "ship" && cartQuery.isLoading) {
     return (
-      <div data-testid="checkout-loading" className="p-8 text-center text-mist">
-        {t("checkout.loading")}
-      </div>
+      <div data-testid="checkout-loading"><CheckoutLoadingShell /></div>
     );
   }
 

@@ -173,3 +173,9 @@ R113-C1: protected main 41721b942, Lovable served runtime digest dd8935f348229c1
 - [x] R114-S2 [TEST] 69/69 final focused; 11 baseline failures reproduced, CRLF assertion normalized. Real OCR/provider acceptance open.
 - [ ] R114-C1 [RELEASE] Protected gate, merge, Lovable publish, served fingerprint + assets.
 - [ ] R114-D1 [QA] Active cross-mode payment-group architecture, webhook/settlement, full buyer/admin and membership matrix, baseline repair, real OCR and p95. No actual money action or mode switch.
+
+### R115 (28 Nov 2026 MYT) - seven owner annotations
+- [x] R115-01/02/03 [T148] Source-tested checkout recovery, scoped footer, preload and accessible skeleton. Production acceptance open.
+- [x] R115-04/05 [T149] Source-tested staff-only actionable count and merchant entry, personal history preserved. Two-client/live role acceptance open.
+- [ ] R115-06/07 [T150] Source-tested existing merchant action entry, truthful status, guest email/member DM, mobile controls. Full state/product/role matrix, opt-in buyer WhatsApp and real two-client acceptance open.
+- [ ] R115-D [T151] Full release and acceptance; prior R114 runtime digest verified served, R114-D1/T147 still open. Source evidence: specs/028-unified-commerce-sessions-release/evidence/r115-seven-owner-annotations-20261128.md.

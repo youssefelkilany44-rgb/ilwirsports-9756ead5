@@ -1,8 +1,8 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -206,6 +206,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
 
   const qc = useQueryClient();
   const nav = useNavigate();
+  const router = useRouter();
   const { user, authConfirmed, actorRevision } = useAuth();
   const lapsed = useIsAuthLapsed();
   const actor = user?.id ?? null;
@@ -222,6 +223,11 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
   const storeHref = source === "live" ? "/store" : "/admin/store/preview";
   const goCheckout = useOnceAction(() => nav({ to: checkoutHref as any }), 900);
+  // Warm route code only: no order creation, price or payment authority is cached.
+  useEffect(() => {
+    if (source !== "live" || !actor || !authConfirmed) return;
+    void router.preloadRoute({ to: checkoutHref as any }).catch(() => {});
+  }, [router, checkoutHref, source, actor, authConfirmed]);
 
   // Store the RAW server response and normalize at READ time (below). This is
   // the same pattern Checkout uses, and it is the fix for the "/cart crash":

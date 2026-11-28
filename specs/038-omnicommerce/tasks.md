@@ -172,3 +172,5 @@ Agent04:R21:T067 is a provisional lane alias for canonical T071. Canonical T067 
 - [ ] T098 [R113-STABLE-CHECKOUT] Spec028 T142-T144, six owner annotations. Source 153/153 selected tests; actual started-attempt recovery and full production acceptance remain open. See Spec028 evidence/r113-stable-checkout-20261128.md.
 
 - [ ] T099 [R114-RECEIPT-BRANDING-REPEAT-PURCHASE] Spec028 T145-T147; 69/69 final focused tests, 11 baseline failures remain. Started payment-group mode continuity, real provider/OCR, membership and production acceptance open. Preserve 795-item canonical ledger.
+
+- [ ] T100 [R115-MERCHANT-AND-CHECKOUT-UX] Spec028 T148-T151, seven annotations: source-tested recovery, scoped store footer, route preloading, merchant work count and order entry, truthful payment states and customer messaging. Full protected release, product/persona matrix, provider/OCR, started cross-mode orchestration, measured conversion/performance, and live realtime acceptance remain open. Preserve canonical 795 requirements.

@@ -1,3 +1,4 @@
+vi.mock("@/hooks/use-merchant-store-shortcut",()=>({useMerchantStoreShortcut:()=>({merchantMode:false,count:null})}));
 import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";

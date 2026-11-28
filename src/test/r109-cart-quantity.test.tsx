@@ -3,7 +3,7 @@ import {render,screen,fireEvent,waitFor,cleanup,act} from "@testing-library/reac
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 const h=vi.hoisted(()=>({read:vi.fn(),update:vi.fn(),clear:vi.fn(),error:vi.fn(),success:vi.fn(),nav:vi.fn(),quote:{data:{currency:"MYR"} as any,isError:false,isFetching:false}}));
 vi.mock("@tanstack/react-start",()=>({useServerFn:(f:unknown)=>f}));
-vi.mock("@tanstack/react-router",()=>({Link:({children}:any)=><a>{children}</a>,useNavigate:()=>h.nav,useLocation:()=>({pathname:"/cart"}),useRouter:()=>({history:{back:vi.fn()}}),useCanGoBack:()=>false}));
+vi.mock("@tanstack/react-router",()=>({Link:({children}:any)=><a>{children}</a>,useNavigate:()=>h.nav,useLocation:()=>({pathname:"/cart"}),useRouter:()=>({history:{back:vi.fn()},preloadRoute:async()=>undefined}),useCanGoBack:()=>false}));
 vi.mock("@/lib/cart.functions",()=>({getCart:h.read,updateCartItem:h.update,clearCart:h.clear}));
 vi.mock("@/lib/store-preview.functions",()=>({getPreviewCart:vi.fn(),updatePreviewCartItem:vi.fn(),clearPreviewCart:vi.fn()}));
 vi.mock("@/lib/profile.functions",()=>({getRewards:async()=>({rewards:[]})}));

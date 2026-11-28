@@ -17,8 +17,8 @@ describe("Spec036 R178 fullscreen private chat chrome isolation",()=>{
   ])("retains public navigation outside private transcript %s",path=>expect(isChatSurface(path)).toBe(false));
   it("keeps crawlable public SEO footer while excluding private chat viewport",()=>{
     expect(root).toContain('import { isChatSurface } from "@/lib/chat-surface-routes"');
-    expect(root).toContain('!isChatSurface(pathname) && <SiteFooterLinks />');
-    expect(root).toContain('!isStoreSurface && !isAdminSurface && !isChatSurface(pathname) && <PlaybookPill />');
+    expect(root).toContain('!isChatSurface(pathname) && (isCommerceSurface ? <CommerceSupportFooter');
+    expect(root).toContain('!isStoreSurface && !isCommerceSurface && !isAdminSurface && !isChatSurface(pathname) && <PlaybookPill />');
     expect(root).toContain('aria-label="Explore the network"');
     expect(playbook).toContain('isChatSurface(pathname)');
     const dm=readFileSync("src/routes/dm.$userId.tsx","utf8");

@@ -35,7 +35,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: "/cart", state: {} }),
-  useRouter: () => ({ history: { back: vi.fn() } }),
+  useRouter: () => ({ history: { back: vi.fn() }, preloadRoute: async () => undefined }),
   useCanGoBack: () => false,
 }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "user-1" } }) }));
