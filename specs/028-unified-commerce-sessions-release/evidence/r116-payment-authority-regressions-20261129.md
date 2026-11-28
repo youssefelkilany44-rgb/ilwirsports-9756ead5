@@ -21,3 +21,6 @@ Provider constraint: HitPay documents separate Sandbox/Live credentials and endp
 - Ruling: retain known unresolved real-money hold and don't auto-cancel or relabel existing attempts merely to keep buttons active. False assumption costs double charge/incorrect fulfillment. Native isolated rehearsal and reviewed migration required before implementing successor on production.
 
 No production payment mode, credentials, real charge, provider cancellation, migration, or customer contact changed by R116.
+
+## Verified continuation checkpoint
+- Exact candidate 903d0dcc90af81d7c09861e5db494ef888d5b867 compiler exit 0; protected static guard passed. PR #239 merged to main b267c4c8e1ec4ae88f06bbb214e8e1fcefe4e8a2; candidate vs merged tree diff exit 0. Lovable imported that exact main SHA and ready. Publish accepted: a25f77c6-338c-4a0e-9ffd-0383a2af54d8. Expected runtime digest e827400835efa24da2035d4516032e62e2ebfa0aa31a3f9f2d1e662a42119531. Last observed both production domains still R115; do not declare R116 live without exact match. No duplicate publish while pending. R115 now independently verified (see R115 evidence).

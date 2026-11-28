@@ -184,3 +184,9 @@ R115-C1 partial: exact tsc exit 0, PR #238 merged main dcd70bf98; identical cand
 ### R116 (29 Nov 2026 MYT)
 - [x] R116-S1 [T152] Actual old baseline failures reproduced and corrected against stronger authority, exact order recovery link red-green; 465 passed/7 skipped across 45 selected suites before final UI change, 42/42 final UI. 48/48 focused authority. No money or config mutation.
 - [ ] R116-D1 [T153] Exact compiler, protected merge/publish, R115 live fingerprint, Docker/native DB and genuine provider/OCR, cross-mode successor and full acceptance. Evidence: specs/028-unified-commerce-sessions-release/evidence/r116-payment-authority-regressions-20261129.md.
+
+### R117 (29 Nov 2026 MYT)
+- [x] R115-C1 [RELEASE] Exact published R115 fingerprint verified both domains. Read-only guest/Plus/admin mobile routes passed targeted checks; no overflow, observed page errors or site 5xx. Free/Pro/Elite strict fixture mismatch not acceptance.
+- [x] R116-C1 [MERGE] Exact compiler exit 0, protected static guard, PR #239 merged b267c4c8e1ec4ae88f06bbb214e8e1fcefe4e8a2; identical tree, Lovable imported and publish a25f77c6-338c-4a0e-9ffd-0383a2af54d8 accepted. Exact deployed R116 fingerprint remains pending.
+- [x] R117-S1 [T154] Merchant work-count parity red-green, explicit global vs local physical scope, three obsolete baseline assertions corrected; 40/40 six selected suites.
+- [ ] R117-D1 [T155] Exact compiler, protected release, complete R116 deployment proof, remaining persona auth, native/payment/OCR and two-client proof, stable cross-mode payment groups. Evidence: specs/028-unified-commerce-sessions-release/evidence/r117-merchant-work-count-parity-20261129.md. T147/T150/T151/T153 stay open.

@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 const listPage = readFileSync("src/routes/admin.orders.tsx", "utf8");
 const detailPage = readFileSync("src/routes/admin.orders.$id.tsx", "utf8");
 const adminFns = readFileSync("src/lib/admin.functions.ts", "utf8");
+const merchantQuery = readFileSync("src/lib/store/merchant-orders-query.functions.ts", "utf8");
+const merchantPage = readFileSync("src/lib/store/merchant-order-page.ts", "utf8");
 
 describe("admin orders — email-first customer contact", () => {
   it.each([
@@ -44,11 +46,19 @@ describe("admin orders — inline status steppers", () => {
     expect(listPage).toContain("confirmShip");
     expect(listPage).toMatch(/status:\s*"shipped"/);
     expect(listPage).toContain("tracking_number:");
-    expect(listPage).toMatch(/role="dialog"/);
+    expect(listPage).toContain("<DialogContent");
+    expect(listPage).toContain("<DialogTitle");
+    expect(listPage).toContain("<DialogDescription");
+    expect(listPage).toContain("if (!shipFor || !tracking.trim()) return;");
+    expect(listPage).toContain("disabled={!shipFor || !tracking.trim() || mutation.isPending}");
   });
 
-  it("wires an instant search box filtering the list by id/name/email/city", () => {
-    expect(listPage).toContain("filterOrders");
+  it("wires debounced search to the complete authorized server dataset before pagination", () => {
+    expect(listPage).toContain("setSubmittedSearch(query.trim())");
+    expect(listPage).toContain("search: submittedSearch");
+    expect(merchantQuery).toContain("selectPersistedMerchantOrderPage");
+    expect(merchantPage).toContain("filterOrders(");
+    expect(merchantPage).toContain("if (!complete)");
     expect(listPage).toContain('type="search"');
     expect(listPage).toMatch(/onChange=\{\(e\) => setQuery\(e\.target\.value\)\}/);
   });
@@ -57,7 +67,9 @@ describe("admin orders — inline status steppers", () => {
     // The card maps to a keyed <div> with <button> steppers as siblings of the
     // links — a single <a> wrapping the buttons would be invalid interactive-in-
     // anchor and would swallow the button clicks into navigation.
-    expect(listPage).toMatch(/\(o: any\) => \{[\s\S]*const action = nextOrderAction\(o\.status\)/);
+    expect(listPage).toContain('const physicalOrder = merchantOrderPresentationKind(o) === "physical"');
+    expect(listPage).toContain("const action = physicalOrder ? nextOrderAction(o.status) : null");
+    expect(listPage).toContain("physicalOrder && canCancelOrder(o.status)");
     expect(listPage).toContain("onClick={() => advance(o)}");
     expect(listPage).toContain("onClick={() => cancelOrder(o)}");
   });
