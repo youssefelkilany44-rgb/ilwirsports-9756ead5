@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer, type SendResult } from "@/lib/email/send.server";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { orderNeedsShipping } from "@/lib/store/order-fulfilment";
+import { rewardDetailsForClaimEmail } from "@/lib/store/free-reward-receipt-presentation";
 
 export function isTotalProven(totalCents: unknown): totalCents is number {
   return (
@@ -460,6 +461,8 @@ export interface FreeClaimReceiptArgs {
   guestEmail?: string | null;
   /** The per-order guest receipt credential, so the email can reach the file. */
   guestToken?: string | null;
+  /** Authenticated server receipt only; validated against the committed claim. */
+  rewardReceipt?: unknown;
 }
 
 /**
@@ -491,7 +494,7 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
 
   const { data: orderRow } = await supabaseAdmin
     .from("orders")
-    .select("total_cents, currency, shipping_name, guest_token, guest_expires_at, user_id, guest_email")
+    .select("total_cents, currency, shipping_name, guest_token, guest_expires_at, user_id, guest_email, payment_mode, status")
     .eq("id", args.orderId)
     .maybeSingle();
   const row = (orderRow ?? null) as {
@@ -502,6 +505,8 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
     guest_expires_at: string | null;
     user_id: string | null;
     guest_email: string | null;
+    payment_mode: string | null;
+    status: string | null;
   } | null;
   if (!row) return { sent: false, reason: "order_unreadable" };
 
@@ -533,6 +538,8 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
 
   const currency = row?.currency ?? "MYR";
   const totalCents = typeof row?.total_cents === "number" ? row.total_cents : 0;
+  const freeClaim = row.total_cents === 0 && row.payment_mode === "free" && ["paid","packed","shipped","delivered"].includes(row.status ?? "");
+  const freeClaimReward = freeClaim && !isGuest ? rewardDetailsForClaimEmail(args.rewardReceipt,args.orderId) : undefined;
 
   // Same credential rule as the paid guest receipt: only a live token earns a
   // direct receipt link. Expired or absent → the template falls back to its
@@ -561,6 +568,8 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
       // entitlement has no user_id, so there is no account and no library to
       // point at. A member's claim IS linked to their account.
       ...(isGuest ? { accountCreated: false } : {}),
+      ...(freeClaim ? { freeClaim: true } : {}),
+      ...(freeClaimReward ? { freeClaimReward } : {}),
       hasDigitalItems: await orderHasDigitalItems(args.orderId),
       needsShipping: await orderNeedsShippingById(args.orderId),
       ...(await fetchOrderBreakdown(args.orderId, currency)),

@@ -1,4 +1,5 @@
-import { Gift, RefreshCw } from "lucide-react";
+import { Gift, RefreshCw, Copy } from "lucide-react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth";
@@ -63,6 +64,35 @@ const receiptDate = new Intl.DateTimeFormat("en-MY", {
   hour12: true,
 });
 const formatDate = (timestamp: string) => `${receiptDate.format(new Date(timestamp))} MYT`;
+
+/** Copy is a convenience only; the account and server quote still authorize savings. */
+function RewardCodeActions({grant,isCurrent}:{grant:Grant;isCurrent:()=>boolean}) {
+  const [feedback,setFeedback]=useState<"idle"|"copied"|"failed">("idle");
+  async function copyCode(){
+    if(!isCurrent())return;
+    try{
+      if(!navigator.clipboard?.writeText)throw new Error("clipboard_unavailable");
+      await navigator.clipboard.writeText(grant.code);
+      if(isCurrent())setFeedback("copied");
+    }catch{
+      if(isCurrent())setFeedback("failed");
+    }
+  }
+  return <div className="mt-4 space-y-3">
+    <p className="text-xl font-bold text-gold">Save {grant.percent}% on your first eligible paid purchase</p>
+    <p className="text-xs leading-relaxed text-mist">One account-bound reward. Only eligible items qualify; final savings and combination rules are checked at checkout.</p>
+    <div className="rounded-xl border border-gold/35 bg-gold/5 p-3">
+      <p className="text-xs font-semibold text-pearl">Your discount code</p>
+      <code className="mt-2 block select-all break-all text-sm text-pearl" data-testid="issued-free-reward-code">{grant.code}</code>
+      <button type="button" onClick={()=>void copyCode()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gold/40 px-3 text-sm font-semibold text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
+        <Copy className="size-4" aria-hidden="true"/> Copy discount code
+      </button>
+      <p role="status" className="mt-1 text-xs text-mist">{feedback==="copied"?"Discount code copied.":feedback==="failed"?"Could not copy automatically. Select the code above to copy it.":""}</p>
+    </div>
+    <a href="/store" className="flex min-h-11 items-center justify-center rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2">Explore the store</a>
+    <p className="text-xs text-mist">Use your signed-in account at checkout. Your reward can be checked there before you pay.</p>
+  </div>;
+}
 
 /** Own-account read only. Do not mount in the guest-token receipt branch. */
 export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOrderId?: string; quiet?: boolean }) {
@@ -186,14 +216,14 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
             These are the terms recorded when this reward was issued. It belongs to this account;
             checkout checks item eligibility and any discount amount.
           </p>
-          <details className="mt-3 text-xs text-mist">
+          {grant.status === "available" && !reading ? <RewardCodeActions key={actorKey+":"+actorRevision+":"+grant.grant_id} grant={grant} isCurrent={isCurrentActor}/> : <details className="mt-3 text-xs text-mist">
             <summary className="min-h-11 cursor-pointer py-3 font-medium text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
               Reward reference
             </summary>
             <code className="block break-all rounded-lg border border-border bg-background/40 p-3 text-pearl">
               {grant.code}
             </code>
-          </details>
+          </details>}
         </>
       ) : receipt.state === "none" ? (
         <p role="status" className="mt-4 text-sm text-mist">

@@ -1,4 +1,5 @@
 import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard";
+import { confirmedFreeClaimOrderId } from "@/lib/store/free-reward-receipt-presentation";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight } from "lucide-react";
@@ -487,6 +488,7 @@ function SuccessPage() {
     purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "",
   ).toLowerCase();
   const isPaid = signedInStatus === "paid" || signedInStatus === "succeeded";
+  const confirmedFreeOrderId = confirmedFreeClaimOrderId(purchaseOrder, order_id);
   const isFreeOrder = isPaid && purchaseOrder?.total_cents === 0;
   const isFailed = signedInStatus === "failed" || signedInStatus === "cancelled";
   // D-117: getOrderReceiptStatus returns the latest payment row's status (null
@@ -568,7 +570,7 @@ function SuccessPage() {
             onOpen={() => nav({ to: "/library" })}
           />
         )}
-        {isFreeOrder && order_id && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+order_id} claimOrderId={order_id} quiet/>}
+        {confirmedFreeOrderId && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+confirmedFreeOrderId} claimOrderId={confirmedFreeOrderId} quiet/>}
         {!isSandboxPayment && orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
           // ids are never treated as entitlement ids.

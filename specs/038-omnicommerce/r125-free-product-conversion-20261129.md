@@ -1,0 +1,25 @@
+﻿# R125 - Spec 038 free-product conversion journey (29 November 2026 MYT)
+
+## Recovered owner requirement
+27 November owner request: after a successful free-product claim display an editable 5% or 10% discount (examples ILWIR5/ILWIR10), send it by email with relevant paid-product recommendations, once per eligible customer, and reconcile first-purchase discount stacking. Earlier 10% suggestion was not an approved global rate. Owner repeats pre-claim advertising, claim-success reward, marketing/email and full store acceptance on 29 November.
+
+Canonical 038 requirements.json: R5-05 (product/collection, amount, expiry, customer eligibility, cost/margin approval) and R5-06 (committed claim, real code, copy/apply, accessible presentation, download, recommendations, automated email/push). Keep the original 795 requirement identities and all 25 owner annotations in ../028-unified-commerce-sessions-release/evidence/r120-25-owner-annotations-20261129.md. This is supplemental evidence, not closure of all requirements.
+
+## Verified implementation
+- Existing code is account-bound IFR-* rather than a globally redeemable ILWIR5/ILWIR10. Do not create a second discount authority, fake code, or modify the existing shared first-purchase benefit.
+- Available own-account grant: prominent percentage and real code, copy feedback/fallback, accessible store CTA and existing immutable issue/expiry MYT details. Never claim cart eligibility before the server quote. Expired/reserved/redeemed/unknown/other states keep their honest receipt labels. Actor revision fences, account query keys and guest exclusion preserved. Success mounts the receipt only for an exact authenticated committed free order, not an arbitrary zero-total order.
+- Free-order email uses actual committed zero-value order state, exact JWT-scoped reward receipt and existing recipient/ownership guards. Include original available source-claim discount and expiry only; no guest or other-claim code, no customer email supplied by caller. Existing per-order idempotency and bounded response continuation preserved. Optional reward read failure does not block the receipt. No campaign is sent by this patch; promotional recommendations/reminders must use the existing separately consented marketing authority.
+- Existing success page general paid-product recommendations preserved; they do not promise reward eligibility. No fabricated targeted offers or automatic cart action added.
+
+## Verification and limits
+113/113 focused tests in 8 suites passed: own-account reward card/privacy, exact source-order gate, clipboard/actor-switch negatives, actual receipt assembly, rendered email and byte-identical paid guest regression, guest/member success, reward function/contracts. No real order, payment, reward, email, or membership mutation by these tests.
+
+Public source digest c7eba1b6ecfeb6fc7993606ccb4670a13b3049f1c5fb29fa6ecbad2a23b55870 (R123) observed. Lovable imported main b8bd27e72a34f432ad5151393bea6c218f341771 (R124) Ready. R125 protected guard/merge/publish/browser acceptance remain separate.
+
+Production Lovable read-only information_schema check: commerce_free_reward_policies and commerce_free_reward_grants are absent; existing commerce_welcome_claims and store_sandbox_welcome_blocking_orders_v1 present. Reward schema sequence 20261127100300–20261127100900 must be rehearsed against the actual newer production definitions (core replaces claim_free_product and finalize_commerce_quote; later sandbox/checkout changes must not regress). No migration replay or production offer activation authorized by generic merge approval; R5-05 expressly requires approved real whole-cent costs, margin floor, exact scope and current revision. Do not retroactively mint rewards or use a global coupon workaround. User did not choose 5 or 10 definitively, nor provide costs/expiry. Owner-approved existing configuration must drive preclaim advertising and eligibility. Preview and confirm the exact approved scope/cost policy after rollout.
+
+MCP calls admin_list_products/get_mcp_health/store_get_release_status rejected resource_binding_required. Do not bypass the OAuth issuer/audience binding. This source work uses separate already-authorized engineering access; MCP remains unresolved.
+
+## Next acceptance
+R5-05: rehearse forward migration convergence, prove canonical quote/claim/reservation/cancel/refund and test-mode isolation before production schema cutover; use guarded owner approval for reward policy; real eligible and ineligible carts, once-only concurrency, expiry, welcome stacking, account/guest isolation.
+R5-06: before claim, advertise verified enabled policy conditionally; real reward claim, visible code/copy and paid quote/redeem; safe recommendations limited to authorized eligible products, explicit code apply UX and consented email/push journey using existing promo cap/unsubscribe. Real mailbox delivery and all five persona journeys remain unverified. R120 ledger and R121 Dot findings remain authoritative open scope. Keep paid membership paused pending sandbox settlement. No activation of real-money checkout.

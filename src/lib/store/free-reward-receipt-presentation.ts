@@ -6,6 +6,14 @@ import {
 } from "./free-reward-receipt";
 import { isPaidFulfillmentStatus } from "./order-status";
 
+export type FreeClaimRewardEmail = {percent:5|10;code:string;expires_at:string};
+/** A transactional receipt may repeat only the verified, available reward from this exact claim. */
+export function rewardDetailsForClaimEmail(raw:unknown,orderId:string):FreeClaimRewardEmail|undefined {
+  const receipt=rewardReceiptForContext(raw,orderId);
+  if(receipt.state!=="grant"||receipt.status!=="available"||receipt.claim_relation!=="source_claim")return undefined;
+  return {percent:receipt.percent,code:receipt.code,expires_at:receipt.expires_at};
+}
+
 /** Presentation gate only: pass the authenticated order receipt, never URL data alone. */
 export function confirmedFreeClaimOrderId(
   order: unknown,
