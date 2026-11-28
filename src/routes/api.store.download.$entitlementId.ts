@@ -60,6 +60,10 @@ export const Route = createFileRoute("/api/store/download/$entitlementId")({
           if (!error && data?.user?.id) userId = data.user.id;
         }
 
+        if (url.searchParams.get("intent") === "read") {
+          const { readPrivateLibraryPdf } = await import("@/lib/store/library-read.server");
+          return readPrivateLibraryPdf(entitlementId,userId);
+        }
         const decision = await authorizeDownload({ entitlementId, userId, guestToken });
 
         if (decision.allowed) {
