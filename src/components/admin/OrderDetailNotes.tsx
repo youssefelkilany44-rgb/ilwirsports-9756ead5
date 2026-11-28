@@ -28,6 +28,7 @@ export function OrderNotes({
 
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">Internal notes are for authorized staff only, such as packing instructions or follow-up reminders. They are not visible to the customer. To share an order update, uncheck Internal only.</p>
       <div className="space-y-2">
         <textarea
           value={body}
@@ -39,8 +40,8 @@ export function OrderNotes({
           rows={3}
           className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus:border-emerald-500/50"
         />
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex min-h-11 items-center gap-2 text-[11px] text-muted-foreground">
             <input
               type="checkbox"
               checked={isInternal}
@@ -54,7 +55,7 @@ export function OrderNotes({
             type="button"
             onClick={()=>void submit()}
             disabled={!body.trim() || pending || submitting}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
           >
             <Send className="h-3 w-3" />
             {isInternal?"Add internal note":"Add customer-visible note"}
@@ -77,7 +78,7 @@ export function OrderNotes({
                 <span className="font-display text-muted-foreground">{n.author_name}</span>
                 <span className="text-[10px] text-muted-foreground">
                   {new Date(n.created_at).toLocaleString()}
-                  {n.is_internal && " · internal"}
+                  {n.is_internal === true ? " · Staff only" : n.is_internal === false ? " · Customer-visible" : " · Visibility unverified"}
                 </span>
               </div>
               <p className="mt-1 whitespace-pre-wrap">{n.body}</p>

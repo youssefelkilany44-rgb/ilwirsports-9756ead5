@@ -55,6 +55,7 @@ import { setOrderProductionLock, transitionOrder } from "@/lib/store-admin.funct
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
+import { OrderEmailStatus } from "@/components/admin/OrderEmailStatus";
 import { useHasAnyStaffRole } from "@/lib/use-is-admin";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
@@ -132,7 +133,7 @@ function OrderDetailPage() {
   const [restockOnReverse, setRestockOnReverse] = useState(false);
   const [blankConfirmed, setBlankConfirmed] = useState<Record<string, boolean>>({});
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["admin-order-detail", id, actor, actorRevision],
     queryFn: ({ signal }) => readForCustomer({
       actor, revision: actorRevision, signal, current: authBoot.getState,
@@ -752,40 +753,21 @@ function OrderDetailPage() {
         </Section>
 
         <Section icon={<Mail className="h-4 w-4" />} title="Order email">
-          <div className="space-y-3 text-xs" aria-live="polite">
-            <button type="button" onClick={() => refetch()}
-              className="min-h-11 rounded border border-border px-3 text-foreground hover:border-emerald-400/50">
-              Refresh status
-            </button>
-            {delivery?.state !== "ready" ? (
-              <p className="text-amber-200">Delivery status unavailable. Confirm the Store delivery migration and retry.</p>
-            ) : delivery.jobs.length === 0 ? (
-              <p className="text-muted-foreground">
-                {status === "paid" ? "No email jobs recorded for this paid order. Investigate before fulfilment."
-                  : "No paid-order email jobs yet."}
-              </p>
-            ) : delivery.jobs.map((job: any) => (
-              <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">
-                    {job.kind === "merchant_email" ? "Merchant alert"
-                      : o.guest_email ? "Customer receipt and sign-in" : "Customer receipt"}
-                    <span className="ml-2 text-muted-foreground">{job.status === "accepted" ? "Provider accepted" : job.status}</span>
-                  </p>
-                  {job.status === "failed" && (
-                    <p className="mt-1 text-rose-300">{job.last_error || "Delivery failed"} · {job.attempts} attempts</p>
-                  )}
-                </div>
-                {job.status === "failed" && (
-                  <button type="button" disabled={retryDeliveryMut.isPending}
-                    onClick={() => retryDeliveryMut.mutate(job.id)}
-                    className="min-h-11 rounded border border-amber-400/40 px-3 text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">
-                    Retry email
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+          <OrderEmailStatus
+            key={id+":"+actor+":"+actorRevision}
+            delivery={delivery}
+            orderStatus={status}
+            isGuest={!!o.guest_email}
+            isFetching={isFetching}
+            checkedAt={dataUpdatedAt}
+            onRefresh={async()=>{
+              const result=await refetch({cancelRefetch:false});
+              if(result.isError)throw new Error("Email status refresh failed");
+              return result.data?.delivery?.state==="ready"?"ready":"unavailable";
+            }}
+            retryPending={retryDeliveryMut.isPending}
+            onRetry={jobId=>retryDeliveryMut.mutate(jobId)}
+          />
         </Section>
 
         {/* Actions */}
@@ -1100,14 +1082,14 @@ function OrderDetailPage() {
 
         {/* Notes */}
         <Section icon={<StickyNote className="h-4 w-4" />} title="Notes">
-          <OrderNotes
+          {d.notesState==="unavailable"?<div role="alert" className="space-y-2 text-xs text-amber-200"><p>Order notes are unavailable. Refresh before adding a new note.</p><button type="button" disabled={isFetching} onClick={()=>void refetch({cancelRefetch:false})} className="min-h-11 rounded border border-border px-3">{isFetching?"Checking notes…":"Refresh notes"}</button></div>:<OrderNotes
             notes={notes}
-            key={id}
+            key={id+":"+actor+":"+actorRevision}
             onAdd={(body, isInternal, operationId) =>
               noteMut.mutateAsync({ order_id: id, operation_id: operationId, body, is_internal: isInternal })
             }
             pending={noteMut.isPending}
-          />
+          />}
         </Section>
       </div>
     </div>
