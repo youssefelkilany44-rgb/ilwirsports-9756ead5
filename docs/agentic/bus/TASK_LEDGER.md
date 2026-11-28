@@ -152,3 +152,9 @@ Evidence: `specs/036-storefront-admin-confidence/r36-gsc-accurate-totals-2026111
 - [x] R36-S3 [TEST] **16/16** scoped Search Console tests pass (three suites including new GSC aggregate guard); 15-second request bounds; zero secrets exposed.
 - [ ] R36-L1 [PROVIDER] Protected GitHub push, Lovable build/import and next authenticated successful GSC cron receipt; then compare exact Google metrics with persisted snapshot. Historical zeros not retroactively rewritten.
 - [ ] R36-L2 [EXTERNAL] Admin analytics + GSC regional view, GA4 consented attribution, Google indexing and mobile browser/provider acceptance unverified.
+
+### R112 (28 Nov 2026) - payment checkout continuity
+- [x] R112-S1 [SOURCE] Atomic untouched Sandbox-to-Live draft binding, revision fences, member/guest rail refresh and removal of mode chips.
+- [x] R112-S2 [TEST] 49/49 final focused tests; target schema rollback rehearsal, no persistent mutation.
+- [ ] R112-C1 [RELEASE] Full typecheck/gate, independent review, explicit production migration authorization, migration verification, merge/publish and exact served fingerprint.
+- [ ] R112-D1 [QA] Authenticated two-client and five buyer journeys, admin order realtime, full payment domain/provider/OCR matrix and p95 synchronization.

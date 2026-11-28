@@ -403,7 +403,7 @@ describe("R111 production mode transition",()=>{
   h.resolveRails.mockResolvedValue({rails:[],limited_by:[],free:false,hold_reason:"mode_changed"});
   h.getQr.mockRejectedValue(new Error("[duitnow_qr_unavailable]"));
   act(()=>h.event!());
-  expect(await screen.findByText(/payment environment has changed/i)).toBeInTheDocument();
+  expect(await screen.findByText(/payment options temporarily unavailable/i)).toBeInTheDocument();
   expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
   expect(screen.queryByText("Checkout is paused, please try again shortly.")).toBeNull();
   expect(h.createOrder).toHaveBeenCalledTimes(1);
@@ -429,5 +429,22 @@ describe("R111 owner QR parity",()=>{
   expect(screen.queryByAltText("Configured Live DuitNow QR (owner preview)")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Show configured QR"}));
   expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/new-blue-qr");
+ });
+});
+
+describe("R112 unstarted checkout continuity",()=>{
+ it("replaces the mode and QR from the server without creating another order",async()=>{
+  h.createOrder.mockImplementation(async({data})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"sandbox",creation_request_id:data.creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote}));
+  h.resolveRails.mockResolvedValue({rails:["duitnow"],limited_by:[],free:false,payment_mode:"sandbox",payment_revision:0});
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});
+  await enterPaymentStep();
+  await screen.findByAltText("checkout.duitnowQrAlt");
+  expect(screen.queryByText("Sandbox",{exact:true})).toBeNull();
+  h.resolveRails.mockResolvedValue({rails:["duitnow"],limited_by:[],free:false,payment_mode:"live",payment_revision:1});
+  h.getQr.mockResolvedValue({url:"https://verified.invalid/live"});
+  act(()=>h.event!());
+  await waitFor(()=>expect(screen.getByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src","https://verified.invalid/live"));
+  expect(screen.queryByText("Live",{exact:true})).toBeNull();
+  expect(h.createOrder).toHaveBeenCalledTimes(1);
  });
 });

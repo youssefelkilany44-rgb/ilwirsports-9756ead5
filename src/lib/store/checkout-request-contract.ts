@@ -1,3 +1,4 @@
+import {checkoutPaymentBindingSchema} from "./checkout-payment-binding";
 import { z } from "zod";
 import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
 
@@ -55,7 +56,9 @@ function requireExactBody(value:unknown,guest:boolean){
 }
 const memberReplaySchema=z.object({order_id:z.string().uuid(),checkout_request:ShippingSchema.strict()}).strict();
 const guestReplaySchema=z.object({order_id:z.string().uuid(),checkout_request:GuestOrderSchema.strict()}).strict();
-const guestPaymentSchema=guestReplaySchema.extend({guest_token:z.string().uuid()}).strict();
+const guestPaymentSchema=guestReplaySchema.extend({guest_token:z.string().uuid(),...checkoutPaymentBindingSchema}).strict();
+const memberPaymentSchema=memberReplaySchema.extend(checkoutPaymentBindingSchema).strict();
+export function parseMemberCheckoutPayment(value:unknown){requireExactBody(value,false);return memberPaymentSchema.parse(value);}
 export function parseMemberCheckoutCreation(value:unknown){requireCreationIdentity(value,false);return ShippingSchema.parse(value);}
 export function parseGuestCheckoutCreation(value:unknown){requireCreationIdentity(value,true);return GuestOrderSchema.parse(value);}
 export function parseMemberCheckoutReplay(value:unknown){requireExactBody(value,false);return memberReplaySchema.parse(value);}

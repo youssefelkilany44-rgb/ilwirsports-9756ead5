@@ -92,7 +92,7 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     h.resolveRails.mockResolvedValue({ rails: ["hitpay"], limited_by: [], free: false });
     await enterPaymentStep();
     await waitFor(() => expect(h.resolveRails).toHaveBeenCalled());
-    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER}}));
+    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER,sync_payment_mode:true}}));
     expect(h.resolvePublicRails).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
   });
@@ -120,7 +120,7 @@ describe("checkout WhatsApp and persisted quote rails", () => {
     h.resolveRails.mockRejectedValue(new Error("[rail_resolution_failed] Order items unavailable"));
     await enterPaymentStep();
     expect(await screen.findByText(/payment options could not be checked/i)).toBeInTheDocument();
-    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER}}));
+    expect(h.resolveRails).toHaveBeenCalledWith(expect.objectContaining({data:{order_id:ORDER,sync_payment_mode:true}}));
     expect(screen.queryByRole("button", { name: /continue on whatsapp/i })).toBeNull();
   });
 

@@ -1,5 +1,6 @@
+import {checkoutPaymentBindingSchema,hasCheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";
 import {assertQuotedStoreManualPaymentMode} from "@/lib/store/order-effect-mode";
-import {parseMemberCheckoutCreation,parseMemberCheckoutReplay,type MemberCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
+import {parseMemberCheckoutCreation,parseMemberCheckoutReplay,parseMemberCheckoutPayment,type MemberCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
 export type {MemberCheckoutCreationRequest} from "@/lib/store/checkout-request-contract";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -51,6 +52,7 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     z
       .object({
         order_id: z.string().uuid(),
+        ...checkoutPaymentBindingSchema,
         ext: z
           .string()
           .regex(/^(png|jpe?g|heic|heif)$/i)
@@ -73,6 +75,7 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     }
 
     const path = `${userId}/${order.id}-${Date.now()}.${data.ext.toLowerCase()}`;
+    if(order.commerce_quote!=null&&hasCheckoutPaymentBinding(data)){const {registerCheckoutReceiptUpload}=await import("@/lib/store/checkout-payment-binding.server");await registerCheckoutReceiptUpload(order.id,userId,null,path,data);}
     const { data: signed, error } = await supabaseAdmin.storage
       .from("manual-payments")
       .createSignedUploadUrl(path);
@@ -81,7 +84,7 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
   });
 
 export const getDuitnowQrPublicUrl = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({order_id:z.string().uuid(),guest_token:z.string().uuid().optional()}).strict().optional().parse(input))
+  .inputValidator((input: unknown) => z.object({order_id:z.string().uuid(),guest_token:z.string().uuid().optional(),...checkoutPaymentBindingSchema}).strict().optional().parse(input))
   .handler(async (input) => {
   const request=input?.data;
   if(request)setResponseHeader("Cache-Control","no-store");
@@ -96,6 +99,7 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "POST" })
       if(access.domain!=="store")throw Error("Store order required");
       const {data:order,error}=await supabaseAdmin.from("orders").select("payment_mode").eq("id",request.order_id).single();
       if(error||!order)throw Error("Order unavailable");
+      if(hasCheckoutPaymentBinding(request)&&request.expected_mode!==order.payment_mode)return {url:null};
       const {data:state,error:stateError}=await supabaseAdmin.rpc("admin_payment_readiness_v2");
       if(stateError||!state||(state as any).mode!==order.payment_mode||(state as any).ready?.duitnow!==true)return {url:null};
       if(order.payment_mode==="sandbox"){
@@ -598,7 +602,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
 /** Store-only atomic receipt authority. No fallback to competition receipt creation. */
 export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional() }).strict().parse(d))
+  .inputValidator((d: { order_id: string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional(),...checkoutPaymentBindingSchema }).strict().parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context as {userId:string};
     const { isReceiptIdentifier } = await import("@/lib/store/digital-journey-evidence");
@@ -613,7 +617,7 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
     type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
     const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
-    const lookup=async(allow:boolean)=>{const {data:raw,error}=await rpc("submit_store_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
+    const lookup=async(allow:boolean)=>{const bound=hasCheckoutPaymentBinding(data);if(allow&&bound&&order.payment_mode!==data.expected_mode)throw Error("checkout_payment_binding_changed");const {data:raw,error}=await rpc(bound?"claim_store_manual_payment_v2":"submit_store_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow,...(bound?{p_guest_token:null,p_rail:"duitnow",p_mode:data.expected_mode,p_revision:data.payment_revision}:{})});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
     let receipt=await lookup(false);
     const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
     const expected={actor:userId,order:order.id,path:data.receipt_path};
@@ -646,7 +650,7 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
   });
 
 export const getGuestStoreReceiptUploadUrl = createServerFn({method:"POST"})
-  .inputValidator((input:unknown)=>z.object({order_id:z.string().uuid(),guest_token:z.string().uuid(),ext:z.string().regex(/^(png|jpe?g|heic|heif)$/i).default("jpg")}).strict().parse(input))
+  .inputValidator((input:unknown)=>z.object({order_id:z.string().uuid(),guest_token:z.string().uuid(),...checkoutPaymentBindingSchema,ext:z.string().regex(/^(png|jpe?g|heic|heif)$/i).default("jpg")}).strict().parse(input))
   .handler(async ({data})=>{
     setResponseHeader("Cache-Control","no-store");
     const {assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
@@ -657,13 +661,14 @@ export const getGuestStoreReceiptUploadUrl = createServerFn({method:"POST"})
     const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");
     if((await assertOrderRailAllowed(order.id,"duitnow")).domain!=="store")throw Error("Store order required");
     const path=order.id+"/"+order.id+"-"+Date.now()+"."+data.ext.toLowerCase();
+    if(hasCheckoutPaymentBinding(data)){const {registerCheckoutReceiptUpload}=await import("@/lib/store/checkout-payment-binding.server");await registerCheckoutReceiptUpload(order.id,null,data.guest_token,path,data);}
     const {data:signed,error:uploadError}=await supabaseAdmin.storage.from("manual-payments").createSignedUploadUrl(path);
     if(uploadError||!signed)throw Error("Receipt upload unavailable");
     return {signedUrl:signed.signedUrl,path:signed.path,token:signed.token};
   });
 
 export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
-  .inputValidator((d: { order_id: string; guest_token:string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), guest_token:z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional() }).strict().parse(d))
+  .inputValidator((d: { order_id: string; guest_token:string; receipt_path: string; reconcile_only?:boolean }) => z.object({ order_id: z.string().uuid(), guest_token:z.string().uuid(), receipt_path: z.string().min(3).max(500),reconcile_only:z.boolean().optional(),...checkoutPaymentBindingSchema }).strict().parse(d))
   .handler(async ({ data }) => {
     setResponseHeader("Cache-Control","no-store");
     const {assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
@@ -681,7 +686,7 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
     if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
     type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
     const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
-    const lookup=async(allow:boolean)=>{const {data:raw,error}=await rpc("claim_store_manual_payment_v1",{p_order_id:order.id,p_actor:null,p_guest_token:data.guest_token,p_rail:"duitnow",p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
+    const lookup=async(allow:boolean)=>{const bound=hasCheckoutPaymentBinding(data);if(allow&&bound&&order.payment_mode!==data.expected_mode)throw Error("checkout_payment_binding_changed");const {data:raw,error}=await rpc(bound?"claim_store_manual_payment_v2":"claim_store_manual_payment_v1",{p_order_id:order.id,p_actor:null,p_guest_token:data.guest_token,p_rail:"duitnow",p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow,...(bound?{p_mode:data.expected_mode,p_revision:data.payment_revision}:{})});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
     let receipt=await lookup(false);
     const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
     const expected={actor:userId,order:order.id,path:data.receipt_path};
@@ -716,6 +721,7 @@ const WhatsAppOrderClaimSchema = z
   .object({
     order_id: z.string().uuid(),
     guest_token: z.string().uuid().optional(),
+    ...checkoutPaymentBindingSchema,
   })
   .strict();
 
@@ -773,6 +779,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     const { domain } = await assertOrderRailAllowed(String(order.id), "whatsapp");
     let verifiedQuoteHash: string | null = null;
     if (domain === "store") {
+      if(hasCheckoutPaymentBinding(data)&&data.expected_mode!==order.payment_mode)throw Error("checkout_payment_binding_changed");
       assertQuotedStoreManualPaymentMode(order.payment_mode);
       if (!["pending", "pending_review"].includes(order.status)) {
         throw new Error("[order_not_payable] This order can no longer be paid");
@@ -799,9 +806,9 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     }>;
     const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
     const { data: claim, error: claimError } = domain==="store"
-      ? await rpc("claim_store_manual_payment_v1",{
+      ? await rpc(hasCheckoutPaymentBinding(data)?"claim_store_manual_payment_v2":"claim_store_manual_payment_v1",{
           p_order_id:order.id,p_actor:isGuest?null:callerUserId,p_guest_token:isGuest?data.guest_token??null:null,
-          p_rail:"whatsapp",p_path:null,p_quote_hash:verifiedQuoteHash,p_allow_create:true,
+          p_rail:"whatsapp",p_path:null,p_quote_hash:verifiedQuoteHash,p_allow_create:true,...(hasCheckoutPaymentBinding(data)?{p_mode:data.expected_mode,p_revision:data.payment_revision}:{}),
         })
       : await rpc("claim_whatsapp_order", {
           _order_id: order.id,
@@ -959,7 +966,7 @@ export const revealOrderLicenseCode = createServerFn({ method: "POST" })
 export const startHitpayCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: {order_id:string;checkout_request:MemberCheckoutCreationRequest}) =>
-    parseMemberCheckoutReplay(d))
+    parseMemberCheckoutPayment(d))
   .handler(async ({ data, context }) => {
     const { userId, claims } = context as any;
     const {authorizeCheckoutPaymentReplay}=await import("@/lib/commerce-order.server");
@@ -968,5 +975,5 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ?? "";
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");
     const origin = resolveAppOrigin();
-    return startQuotedStorePayment(order, email, `${origin}/checkout/success?order_id=${order.id}`);
+    return startQuotedStorePayment(order, email, `${origin}/checkout/success?order_id=${order.id}`,data);
   });

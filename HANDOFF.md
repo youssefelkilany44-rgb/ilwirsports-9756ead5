@@ -8514,3 +8514,6 @@ R63: actual PG17.12 disposable stock-location 34 groups, wishlist PASS, correcte
 
 ## R91 payment recovery checkpoint ? 2026-11-28 MYT
 - PR #217 branch fix/r88-vault-control-authority: further uncommitted R91 fixes for contact draft overwrite and stale multi-admin settings. Test-first reproduction, revision-bound helper and SQL, explicit adopt-latest UI. 115/115 payment regression tests across 14 suites passed; target R91 SQL rollback-only rehearsal passed and post-read confirmed no persistent DB changes. Full gate and independent review outstanding; no merge/deploy, no Live activation. More in specs/038-omnicommerce/r91-payment-contact-cas.md.
+
+## R112 checkpoint (28 Nov 2026)
+Branch fix/r112-checkout-continuity. See Spec028 T139-T141 and Spec038 T097; 49/49 final focused tests. No production DDL persisted, no payment initiated, no deploy. Full tsc OOM (4GB). Resume at release gate/independent review and explicit migration approval, not another cosmetic mode-hold patch.

@@ -195,7 +195,7 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");
     const origin = resolveAppOrigin();
     return startQuotedStorePayment(order, (order as any).guest_email ?? "",
-      `${origin}/checkout/success?order_id=${order.id}&token=${data.guest_token}`);
+      `${origin}/checkout/success?order_id=${order.id}&token=${data.guest_token}`,data);
   });
 
 /** Public receipt read — the guest confirmation page uses this. */

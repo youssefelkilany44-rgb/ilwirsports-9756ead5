@@ -177,6 +177,7 @@ export const getResolvedCheckoutRails = createServerFn({ method: "POST" })
 const OrderCheckoutRailQuerySchema = z.object({
   order_id: z.string().uuid(),
   guest_token: z.string().uuid().optional(),
+  sync_payment_mode: z.literal(true).optional(),
 }).strict();
 
 /** The saved order's verified quote drives checkout; public product discovery stays separate. */
@@ -194,5 +195,11 @@ export const getOrderCheckoutRails = createServerFn({ method: "POST" })
       throw new Error("[order_unavailable] Order unavailable");
     }
     const { resolveOrderCheckoutRails } = await import("@/lib/payment-rails.server");
-    return (await resolveOrderCheckoutRails(data.order_id)).resolved;
+    let current=await resolveOrderCheckoutRails(data.order_id);
+    if(!data.sync_payment_mode||current.domain!=="store")return current.resolved;
+    const {syncCheckoutPaymentBinding}=await import("@/lib/store/checkout-payment-binding.server");
+    const binding=await syncCheckoutPaymentBinding(data.order_id,data.guest_token?null:callerUserId,data.guest_token??null);
+    if(current.orderPaymentMode!==binding.payment_mode)current=await resolveOrderCheckoutRails(data.order_id);
+    if(current.domain!=="store"||current.orderPaymentMode!==binding.payment_mode)throw Error("checkout_payment_binding_changed");
+    return {...current.resolved,...binding};
   });

@@ -1,3 +1,4 @@
+import {readCheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";
 import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
 import {parseMemberCheckoutCreation} from "@/lib/store/checkout-request-contract";
@@ -123,6 +124,8 @@ const CheckoutRailsResponseSchema = z.object({
   })),
   free: z.boolean(),
   hold_reason: z.literal("mode_changed").optional(),
+  payment_mode: z.enum(["sandbox","live"]).optional(),
+  payment_revision: z.number().int().min(0).max(1).optional(),
 }).refine(
   (value) => !value.free || (value.rails.length === 0 && value.limited_by.length === 0),
   { message: "Free checkout cannot expose payment rails or limiting items" },
@@ -1132,12 +1135,13 @@ function RealPaymentStep({
     queryKey: customerReadKey("checkout-rails", actor, actorRevision, "store", order?.id ?? ""),
     queryFn: async ({ signal }) => {
       const response = await readForCustomer({ actor, revision: actorRevision, signal, current: authBoot.getState,
-        read: (transport) => resolveRails({ data: { order_id: order.id }, ...transport }) });
+        read: (transport) => resolveRails({ data: { order_id: order.id, sync_payment_mode:true as const }, ...transport }) });
       if (!CheckoutRailsResponseSchema.safeParse(response).success) {
         throw new Error("[rail_resolution_failed] Payment options response is invalid — retry checkout");
       }
       // Validate at the server-function response boundary without replacing or
       // stripping fields from the server's result.
+      readCheckoutPaymentBinding(response);
       return response;
     },
     enabled: Boolean(actor && order?.id && order?.user_id === actor),
@@ -1149,6 +1153,8 @@ function RealPaymentStep({
     refetchInterval: false,
   });
 
+  const paymentBinding=readCheckoutPaymentBinding(resolvedQuery.data);
+  const paymentMode=paymentBinding.expected_mode??order.payment_mode;
   // A fresh server result is required before a payment action can run. During a
   // refresh, keep cached server-resolved labels visible but make them inert.
   const effectiveRails = useMemo<("hitpay" | "duitnow" | "whatsapp")[] | null>(() => {
@@ -1157,8 +1163,8 @@ function RealPaymentStep({
     if (resolvedQuery.fetchStatus === "paused") return null;
     if (resolvedQuery.isPending) return null;
     if (resolvedQuery.isError || !resolvedQuery.data?.rails) return [];
-    return railsForQuotedOrderMode(order.payment_mode,resolvedQuery.data.rails);
-  }, [order?.id,order?.payment_mode, resolvedQuery.isPending, resolvedQuery.fetchStatus, resolvedQuery.isError, resolvedQuery.data]);
+    return railsForQuotedOrderMode(paymentMode,resolvedQuery.data.rails);
+  }, [order?.id,paymentMode, resolvedQuery.isPending, resolvedQuery.fetchStatus, resolvedQuery.isError, resolvedQuery.data]);
 
   const railsLoading = effectiveRails === null;
   const rails = effectiveRails ?? [];
@@ -1168,7 +1174,7 @@ function RealPaymentStep({
     (resolvedQuery.fetchStatus === "idle" &&
       (resolvedQuery.isError || (!resolvedQuery.data && !resolvedQuery.isPending)));
   const railsVerified = !railsLoading && !railResolutionFailed;
-  const displayRails = order.status==="pending"?railsForQuotedOrderMode(order.payment_mode,resolvedQuery.data?.rails ?? rails):[];
+  const displayRails = order.status==="pending"?railsForQuotedOrderMode(paymentMode,resolvedQuery.data?.rails ?? rails):[];
   const noCommonRail = Boolean(
     !railsLoading && !railResolutionFailed && resolvedQuery.data && resolvedQuery.data.rails.length === 0 &&
       !resolvedQuery.data.free && resolvedQuery.data.limited_by.length > 0,
@@ -1220,15 +1226,15 @@ function RealPaymentStep({
   const whatsAppClaimMut = useMutation({
     retry: false,
     mutationFn: async () => {
-      if (!isCurrentPayment() || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || !railsVerified || !rails.includes("whatsapp")) throw new Error("checkout_scope_changed");
+      if (!isCurrentPayment() || order.status!=="pending" || !(paymentMode==="live"||paymentMode==="sandbox") || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || !railsVerified || !rails.includes("whatsapp")) throw new Error("checkout_scope_changed");
       const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
-        read: transport => submitWhatsAppClaim({ data: { order_id: order.id }, ...transport }) });
+        read: transport => submitWhatsAppClaim({ data: { order_id: order.id,...paymentBinding }, ...transport }) });
       if (!hasVerifiedManualPayment(result)) throw new Error("whatsapp_confirmation_unavailable");
       return result;
     },
     onSuccess: (result) => {
       if (!isCurrentPayment()) return;
-      const inquiry = order.payment_mode==="sandbox" ? null : whatsappOrderInquiry(result.whatsapp_number, order.id);
+      const inquiry = paymentMode==="sandbox" ? null : whatsappOrderInquiry(result.whatsapp_number, order.id);
       setWhatsAppClaim({ orderId: order.id, inquiry });
       // A blocked device handoff does not undo the server-confirmed claim.
       if (inquiry) { try { openWhatsAppChat(inquiry, { context: "whatsapp_checkout" }); } catch { console.warn("WhatsApp checkout handoff unavailable; confirmed claim retained."); toast.warning("Your order is recorded. Open WhatsApp using the contact shown below."); } }
@@ -1247,16 +1253,16 @@ function RealPaymentStep({
 
   const qr = useQuery({
     throwOnError: false, retry: false, meta: { errorToastHandledLocally: true },
-    queryKey: ["duitnow-qr",actor,actorRevision,order.id,order.payment_mode], queryFn: ({signal}) => readForCustomer({actor,revision:actorRevision,signal,current:paymentScope,read:transport=>getQr({data:{order_id:order.id},...transport})}), enabled: method === "duitnow" && showDuitNow,
+    queryKey: ["duitnow-qr",actor,actorRevision,order.id,paymentMode,...(paymentBinding.payment_revision===undefined?[]:[paymentBinding.payment_revision])], queryFn: ({signal}) => readForCustomer({actor,revision:actorRevision,signal,current:paymentScope,read:transport=>getQr({data:{order_id:order.id,...paymentBinding},...transport})}), enabled: method === "duitnow" && showDuitNow,
     staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always",
     refetchInterval: false,
   });
   // A cached QR is only scannable after the latest read has succeeded. Keep a
   // fixed-size placeholder during revalidation so the checkout layout stays put.
-  const currentQrUrl = railsVerified && rails.includes("duitnow") && methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" && qr.data?.url && (order.payment_mode==="sandbox" ? qr.data.url==="/sandbox-duitnow-test.svg" : qr.data.url!=="/sandbox-duitnow-test.svg")
+  const currentQrUrl = railsVerified && rails.includes("duitnow") && methods.isOnline && qr.isSuccess && qr.fetchStatus === "idle" && qr.data?.url && (paymentMode==="sandbox" ? qr.data.url==="/sandbox-duitnow-test.svg" : qr.data.url!=="/sandbox-duitnow-test.svg")
     ? qr.data.url
     : null;
-  const ownerQrUrl = order.payment_mode==="sandbox" && currentQrUrl ? qr.data?.owner_preview_url : null;
+  const ownerQrUrl = paymentMode==="sandbox" && currentQrUrl ? qr.data?.owner_preview_url : null;
   const [revealedOwnerQr,setRevealedOwnerQr]=useState<string|null>(null);
   useEffect(()=>{setRevealedOwnerQr(null);},[ownerQrUrl,actor,actorRevision,order.id]);
   const qrChecking = railsVerified && methods.isOnline &&
@@ -1281,9 +1287,9 @@ function RealPaymentStep({
     mutationFn: async () => {
       if (!checkoutRequest || !isCurrentPayment() || order.status!=="pending" || !actor || proofHold.current || readPendingManualProof(window.localStorage,actor,order.id) || (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay")))) throw new Error("checkout_scope_changed");
       const reply = await readForCustomer({ actor, revision: actorRevision, current: () => ({...authBoot.getState(), authConfirmed: isCurrentPayment()}),
-        read: (transport) => startHitpay({ data: { order_id: order.id,checkout_request:checkoutRequest }, ...transport }) });
+        read: (transport) => startHitpay({ data: { order_id: order.id,checkout_request:checkoutRequest,...paymentBinding }, ...transport }) });
       if (!isCurrentPayment()) throw new Error("checkout_scope_changed");
-      return assertMemberPaymentResponse(reply, {orderId: order.id, previousMode: previousPaymentMode.current ?? (order.payment_mode === "sandbox" || order.payment_mode === "live" ? order.payment_mode : null)});
+      return assertMemberPaymentResponse(reply, {orderId: order.id, previousMode: previousPaymentMode.current ?? (paymentMode === "sandbox" || paymentMode === "live" ? paymentMode : null)});
     },
     onSuccess: (res) => {
       if (!isCurrentPayment()) return;
@@ -1311,7 +1317,7 @@ function RealPaymentStep({
   });
 
   const onReceiptFile = async (file: File) => {
-    if (!isCurrentPayment() || !order || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || !railsVerified || !rails.includes("duitnow") || !currentQrUrl || uploadInFlight.current || proofInFlight.current || proofHold.current || paymentInFlight.current || claimInFlight.current) return;
+    if (!isCurrentPayment() || !order || order.status!=="pending" || !(paymentMode==="live"||paymentMode==="sandbox") || !railsVerified || !rails.includes("duitnow") || !currentQrUrl || uploadInFlight.current || proofInFlight.current || proofHold.current || paymentInFlight.current || claimInFlight.current) return;
     const lower = file.name.toLowerCase();
     const looksImage =
       file.type === "image/png" ||
@@ -1335,7 +1341,7 @@ function RealPaymentStep({
     try {
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
       const reply = await readForCustomer({ actor, revision: actorRevision, signal: controller.signal, current: paymentScope,
-        read: transport => getUploadUrl({ data: { order_id: order.id, ext }, ...transport }) });
+        read: transport => getUploadUrl({ data: { order_id: order.id, ext,...paymentBinding }, ...transport }) });
       const ticket = actor ? verifyReceiptUpload(reply, actor, order.id, configuredReceiptStorageOrigin()) : null;
       if (!ticket || !isCurrentPayment() || controller.signal.aborted) throw new Error("receipt_upload_unverified");
       const res = await fetch(ticket.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" },
@@ -1355,12 +1361,12 @@ function RealPaymentStep({
   const submitProofMut = useMutation({
     retry: false,
     mutationFn: async ({path,reconcile}:{path:string;reconcile:boolean}) => {
-      if (!isCurrentPayment() || !actor || (!reconcile&&(order.status!=="pending"||!(order.payment_mode==="live"||order.payment_mode==="sandbox")||!railsVerified||!rails.includes("duitnow")))) throw new Error("checkout_scope_changed");
+      if (!isCurrentPayment() || !actor || (!reconcile&&(order.status!=="pending"||!(paymentMode==="live"||paymentMode==="sandbox")||!railsVerified||!rails.includes("duitnow")))) throw new Error("checkout_scope_changed");
       const retained=readPendingManualProof(window.localStorage,actor,order.id);
       if(reconcile){if(retained!==path)throw Error("manual_proof_scope_changed");}
       else{if(retained!==null)throw Error("manual_proof_unresolved");rememberPendingManualProof(window.localStorage,actor,order.id,path);setPendingProofPath(path);}
       const result = await readForCustomer({ actor, revision: actorRevision, current: paymentScope,
-        read: transport => submitProof({ data: { order_id: order.id, receipt_path: path,...(reconcile?{reconcile_only:true}:{}) }, ...transport }) });
+        read: transport => submitProof({ data: { order_id: order.id, receipt_path: path,...paymentBinding,...(reconcile?{reconcile_only:true}:{}) }, ...transport }) });
       return {...verifyManualProofReceipt(result,{actor,order:order.id,path,reconcile}),ocr:readReceiptOcrOutcome(result)};
     },
     onSuccess: (res,request) => {
@@ -1388,7 +1394,7 @@ function RealPaymentStep({
     onSettled: () => { proofInFlight.current = false; },
   });
   const onSubmitProof = () => {
-    if (!isCurrentPayment() || order.status!=="pending" || !(order.payment_mode==="live"||order.payment_mode==="sandbox") || proofHold.current || !railsVerified || !rails.includes("duitnow") || !currentQrUrl || !receiptPath || proofInFlight.current || uploadInFlight.current || paymentInFlight.current || claimInFlight.current) return;
+    if (!isCurrentPayment() || order.status!=="pending" || !(paymentMode==="live"||paymentMode==="sandbox") || proofHold.current || !railsVerified || !rails.includes("duitnow") || !currentQrUrl || !receiptPath || proofInFlight.current || uploadInFlight.current || paymentInFlight.current || claimInFlight.current) return;
     proofInFlight.current = true;
     submitProofMut.mutate({path:receiptPath,reconcile:false});
   };
@@ -1456,17 +1462,17 @@ function RealPaymentStep({
         </>}
       </div>
 
-      <div className="flex justify-end"><span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-mist">{order.payment_mode==="sandbox"?"Sandbox":"Live"}</span></div>
+      {paymentMode==="sandbox"&&!modeChanged&&railsVerified&&rails.length>0&&<p role="status" className="rounded-xl border border-border px-3 py-2 text-xs text-mist">Test checkout. No real payment will be collected.</p>}
       {receiptReview ? (
         <section className="space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4">
-          <ReceiptReviewNotice outcome={receiptReview} mode={order.payment_mode} />
+          <ReceiptReviewNotice outcome={receiptReview} mode={paymentMode} />
           <Button type="button" className="min-h-11 w-full" onClick={() => onDuitNowComplete(order.id)}>View order receipt</Button>
         </section>
       ) : claim ? (
         <section role="status" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-pearl">
           <p className="font-semibold">WhatsApp request awaiting review</p>
-          {order.payment_mode==="sandbox"&&<p className="text-xs text-mist">Sandbox test request recorded. No external WhatsApp message or real payment was sent.</p>}
-          <p className="text-xs text-mist">{order.payment_mode==="sandbox"?"The test payment is awaiting admin review.":"Your payment is not confirmed. Contact the store to complete your request; the team will review it."}</p>
+          {paymentMode==="sandbox"&&<p className="text-xs text-mist">Sandbox test request recorded. No external WhatsApp message or real payment was sent.</p>}
+          <p className="text-xs text-mist">{paymentMode==="sandbox"?"The test payment is awaiting admin review.":"Your payment is not confirmed. Contact the store to complete your request; the team will review it."}</p>
           {claim.inquiry ? (
             <div className="space-y-2">
               <a href={claim.inquiry.url} onClick={e=>{if(!isCurrentPayment())e.preventDefault();}} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-amber-400/40 px-3 text-xs font-semibold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
@@ -1485,7 +1491,7 @@ function RealPaymentStep({
                 }
               }}>Copy message</Button>
             </div>
-          ) : order.payment_mode==="live" ? (
+          ) : paymentMode==="live" ? (
             <p className="text-xs text-mist">The store contact is unavailable. Open your orders and contact support with this order reference.</p>
           ) : null}
           <Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-amber-200 underline underline-offset-4">View orders</Link>
@@ -1530,8 +1536,8 @@ function RealPaymentStep({
 
       {modeChanged && !claim && (
         <section role="status" className="space-y-3 rounded-2xl border border-amber-500/30 bg-card p-4 text-sm">
-          <p className="font-semibold text-pearl">Payment environment has changed</p>
-          <p className="text-mist">This order is saved in {order.payment_mode === "sandbox" ? "Sandbox" : "Live"}. It has not been converted to the other environment. You can return when its payment environment is available, or check the saved order before starting another checkout.</p>
+          <p className="font-semibold text-pearl">Payment options temporarily unavailable</p>
+          <p className="text-mist">Your order is saved. To avoid a duplicate payment, check its current status before trying another payment.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="outline" size="sm" onClick={() => void resolvedQuery.refetch()}>Check payment options</Button>
             <Link to="/orders" className="inline-flex min-h-11 items-center underline underline-offset-4">View saved order</Link>
@@ -1668,7 +1674,7 @@ function RealPaymentStep({
               <QrCode className="h-4 w-4" />
             </div>
             <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
-              {order.payment_mode==="sandbox"?"Scan test QR — no real transfer":t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
+              {paymentMode==="sandbox"?"Scan test QR — no real transfer":t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
             </p>
             {currentQrUrl ? (
               <>
@@ -1719,7 +1725,7 @@ function RealPaymentStep({
           </div>
 
           <div>
-            <ReceiptUploadGuidance mode={order.payment_mode} attached={!!receiptPath} />
+            <ReceiptUploadGuidance mode={paymentMode} attached={!!receiptPath} />
             <Label id="duitnow-receipt-label" htmlFor="duitnow-receipt-file" className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
             <label className={`flex min-h-11 items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4 focus-within:outline focus-within:outline-2 focus-within:outline-gold ${railsVerified ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
               <div className="flex items-center gap-3">

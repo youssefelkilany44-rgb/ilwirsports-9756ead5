@@ -1,3 +1,4 @@
+import {hasCheckoutPaymentBinding,type CheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";
 import { COMMERCE_QUOTE_VERSION, PERSONALIZED_COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { hitpayPaymentRequestsUrl } from "@/lib/hitpay-mode";
 import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
@@ -34,17 +35,15 @@ export function hitpayExpiryDate(reservationExpiresAt: string): string {
 }
 
 /** The caller verifies ownership/token before entering this shared Store path. */
-export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string) {
+export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string,binding:CheckoutPaymentBinding={}) {
   const quote = await requirePayableQuote(order);
   if (!email.trim()) throw new Error("Email required to start payment");
   const { assertOrderRailAllowed } = await import("@/lib/payment-rails.server");
   await assertOrderRailAllowed(String(order.id), "hitpay");
   const { mode, apiKey } = await resolveHitpayRuntime();
-  if(order.payment_mode!==mode)throw Error("PAYMENT_MODE_CHANGED");
+  if(order.payment_mode!==mode||(hasCheckoutPaymentBinding(binding)&&binding.expected_mode!==mode))throw Error("PAYMENT_MODE_CHANGED");
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await (client.rpc as any)("begin_store_payment_attempt", {
-    _order_id: order.id, _mode: mode, _quote_hash: quote.quote_hash,
-  });
+  const { data, error } = await (client.rpc as any)(hasCheckoutPaymentBinding(binding)?"begin_store_payment_attempt_v2":"begin_store_payment_attempt", hasCheckoutPaymentBinding(binding)?{p_order_id:order.id,p_mode:mode,p_quote_hash:quote.quote_hash,p_revision:binding.payment_revision}:{_order_id:order.id,_mode:mode,_quote_hash:quote.quote_hash});
   if (error || !data || typeof data.claimed!=="boolean" || data.order_id!==order.id ||
       data.mode!==mode || data.quote_hash!==quote.quote_hash ||
       (data.state!=="creating"&&data.state!=="ready") ||

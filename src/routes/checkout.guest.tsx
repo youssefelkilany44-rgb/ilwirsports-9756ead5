@@ -169,6 +169,7 @@ function GuestCheckoutPage() {
   const [originalCreationRequest,setOriginalCreationRequest]=useState<GuestCheckoutCreationRequest|null>(null);
   const replayGuest=useServerFn(replayGuestCheckoutCreation);
   const previousPaymentMode = useRef<"sandbox" | "live" | null>(null);
+  const paymentRevision=useRef<number|undefined>(undefined);
   const submitInFlight = useRef(false);
   const creationHold = useRef(false);
   const [creationUncertain, setCreationUncertain] = useState(false);
@@ -335,7 +336,7 @@ function GuestCheckoutPage() {
           if(verified.status!=="pending"||
              (previousPaymentMode.current!==null&&verified.payment_mode!==previousPaymentMode.current))throw new GuestOrderCreationUncertain();
           assertCurrent();
-          return start({data:{...args.data,checkout_request:request},fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
+          return start({data:{...args.data,checkout_request:request,...(paymentRevision.current!==undefined?{expected_mode:previousPaymentMode.current!,payment_revision:paymentRevision.current}:{})},fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
         },
         assertCurrent,
         onOrderCreated: (attempt) => {
@@ -604,8 +605,8 @@ function GuestCheckoutPage() {
         <div className="mt-6 space-y-4">
           <CommerceQuoteSummary quote={orderAttempt.quote} />
           <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
-            verifyOriginal={async()=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==previousPaymentMode.current)throw new GuestOrderCreationUncertain();}}
-            hitpayBusy={submit.isPending} onHitpay={()=>{if(!isCurrent()||submitInFlight.current)return;submitInFlight.current=true;submit.mutate("hitpay");}}
+            verifyOriginal={async(mode)=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==mode)throw new GuestOrderCreationUncertain();}}
+            hitpayBusy={submit.isPending} onHitpay={(mode,revision)=>{if(!isCurrent()||submitInFlight.current)return;previousPaymentMode.current=mode;paymentRevision.current=revision;submitInFlight.current=true;submit.mutate("hitpay");}}
             onReceipt={()=>nav({to:"/checkout/success",search:{order_id:orderAttempt.order.id,token:orderAttempt.order.guest_token}})} />
         </div>
       ) : (

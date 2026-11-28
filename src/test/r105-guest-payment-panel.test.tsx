@@ -12,7 +12,7 @@ import {GuestManualPaymentPanel} from "@/components/store/GuestManualPaymentPane
 const order={id:"11111111-1111-4111-8111-111111111111",guest_token:"22222222-2222-4222-8222-222222222222",total_cents:3300,currency:"MYR"};
 beforeEach(()=>{localStorage.clear();vi.clearAllMocks();h.resolve.mockResolvedValue({rails:["hitpay","whatsapp","duitnow"]});h.qr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});h.claim.mockResolvedValue({ok:true,payment_id:"33333333-3333-4333-8333-333333333333",whatsapp_number:"+60123456789"});h.verify.mockResolvedValue(undefined);});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
-function page(mode:"sandbox"|"live"="sandbox",throwOnError=false){const onHitpay=vi.fn(),onReceipt=vi.fn();const client=new QueryClient({defaultOptions:{queries:{retry:false,throwOnError}}});render(<QueryClientProvider client={client}><GuestManualPaymentPanel order={order} mode={mode} actorRevision={1} assertCurrent={()=>{}} verifyOriginal={h.verify} hitpayBusy={false} onHitpay={onHitpay} onReceipt={onReceipt}/></QueryClientProvider>);return {onHitpay,onReceipt};}
+function page(mode:"sandbox"|"live"="sandbox",throwOnError=false){const onHitpay=vi.fn(),onReceipt=vi.fn();const client=new QueryClient({defaultOptions:{queries:{retry:false,throwOnError}}});render(<QueryClientProvider client={client}><GuestManualPaymentPanel order={order} mode={mode} actorRevision={1} assertCurrent={()=>{}} verifyOriginal={h.verify} hitpayBusy={false} onHitpay={onHitpay} onReceipt={onReceipt}/></QueryClientProvider>);return {onHitpay,onReceipt,client};}
 describe("guest payment mode parity",()=>{
  it("shows the three server-authorized rails and opens no provider until selected",async()=>{const {onHitpay}=page();await screen.findByRole("button",{name:"WhatsApp"});expect(screen.getByRole("button",{name:"DuitNow QR"})).toBeInTheDocument();expect(onHitpay).not.toHaveBeenCalled();fireEvent.click(screen.getByRole("button",{name:"Continue to secure payment"}));expect(onHitpay).toHaveBeenCalledOnce();});
  it("records the sandbox claim without contacting the live WhatsApp recipient",async()=>{page();fireEvent.click(await screen.findByRole("button",{name:"WhatsApp"}));fireEvent.click(screen.getByRole("button",{name:"Continue with WhatsApp"}));await screen.findByText("Payment request recorded - awaiting review");expect(h.verify).toHaveBeenCalledOnce();expect(h.open).not.toHaveBeenCalled();});
@@ -30,7 +30,7 @@ it("contains a QR rejection with production query defaults",async()=>{
 it("explains a mode change rather than presenting a generic empty payment panel",async()=>{
  h.resolve.mockResolvedValue({rails:[],limited_by:[],free:false,hold_reason:"mode_changed"});
  page("sandbox",true);
- expect(await screen.findByText(/payment environment has changed/i)).toBeInTheDocument();
+ expect(await screen.findByText(/payment options temporarily unavailable/i)).toBeInTheDocument();
  expect(screen.getByRole("button",{name:"Check saved order status"})).toBeInTheDocument();
  expect(h.qr).not.toHaveBeenCalled();
 });
@@ -68,4 +68,16 @@ it("opens the saved order when an exact receipt reconciliation is already settle
  fireEvent.click(button);
  await waitFor(()=>expect(onReceipt).toHaveBeenCalledOnce());
  expect(screen.queryByText(/payment is not confirmed/i)).toBeNull();
+});
+
+it("uses refreshed server mode on the existing guest order",async()=>{
+ h.resolve.mockResolvedValue({rails:["hitpay","whatsapp","duitnow"],payment_mode:"sandbox",payment_revision:0});
+ const {client,onHitpay}=page();
+ await screen.findByRole("button",{name:"HitPay"});
+ h.resolve.mockResolvedValue({rails:["hitpay","whatsapp","duitnow"],payment_mode:"live",payment_revision:1});
+ await client.invalidateQueries({queryKey:["checkout-rails"]});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Continue to secure payment"})).toBeEnabled());
+ fireEvent.click(screen.getByRole("button",{name:"Continue to secure payment"}));
+ expect(onHitpay).toHaveBeenCalledWith("live",1);
+ expect(screen.queryByText("Sandbox",{exact:true})).toBeNull();
 });

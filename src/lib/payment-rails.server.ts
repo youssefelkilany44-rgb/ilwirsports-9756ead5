@@ -296,7 +296,7 @@ export async function assertCheckoutRailAllowed(input: {
  */
 export async function resolveOrderCheckoutRails(
   orderId: string,
-): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
+): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails; orderPaymentMode?: string | null }> {
   const { data: order, error: orderError } = await supabaseAdmin.from("orders")
     .select("id,user_id,status,total_cents,currency,guest_expires_at,reservation_expires_at,reservation_released,commerce_quote,payment_mode")
     .eq("id", orderId).maybeSingle();
@@ -401,7 +401,7 @@ export async function resolveOrderCheckoutRails(
     trusted.push({ unitPriceCents: item.unit_price_cents, boost: delivery === "account_unlock" });
   }
   const resolved = await resolveCheckoutRailsInternal({ domain: "store", items }, trusted, order.payment_mode);
-  return { domain: "store", resolved: { ...resolved, rails: railsForQuotedOrderMode(order.payment_mode, resolved.rails) } };
+  return { domain: "store", orderPaymentMode: order.payment_mode, resolved: { ...resolved, rails: railsForQuotedOrderMode(order.payment_mode, resolved.rails) } };
 }
 
 export async function assertOrderRailAllowed(orderId: string, rail: PaymentRail): Promise<{ domain: CheckoutDomain; resolved: ResolvedCheckoutRails }> {
