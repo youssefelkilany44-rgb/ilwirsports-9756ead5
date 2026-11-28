@@ -201,21 +201,8 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       .not("username", "is", null)
       .limit(8);
 
-    // Join active memberships for gold/emerald ring rendering
-    const profileIds = (profilesRaw ?? []).map((p: any) => p.id).filter(Boolean);
+    // Paid membership tiers are private; this public endpoint never reveals them.
     const tierByUser: Record<string, "pro" | "elite" | null> = {};
-    if (profileIds.length) {
-      const { data: memRows } = await supabaseAdmin
-        .from("memberships")
-        .select("user_id,tier,status")
-        .in("user_id", profileIds)
-        .eq("status", "active");
-      for (const r of (memRows as any[]) ?? []) {
-        const t =
-          r.tier === "elite" ? "elite" : r.tier === "pro" || r.tier === "plus" ? "pro" : null;
-        if (t && tierByUser[r.user_id] !== "elite") tierByUser[r.user_id] = t;
-      }
-    }
 
     // Trending sports (other sports active in this city)
     const { data: otherSports } = await supabaseAdmin

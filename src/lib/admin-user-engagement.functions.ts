@@ -351,7 +351,9 @@ export const adminUserAction = createServerFn({ method: "POST" })
 
     if (data.channel === "discount") {
       const pct = data.discountPercent ?? 10;
-      const code = `VIP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(12));
+      const code = `VIP-${Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("")}`;
       const { error } = await supabaseAdmin.from("discount_codes").insert({
         code,
         kind: "percent" as any,
