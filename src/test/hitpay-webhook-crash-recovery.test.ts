@@ -56,7 +56,7 @@ describe("RISK-C dedupe claim cannot swallow an unfulfilled delivery", () => {
     // pass through the normal amount/reference/mode gates and CAS; settled
     // orders replay only the idempotent message keys.
     expect(hook).toContain('resumePendingStore = retryOrder?.status === "pending"');
-    expect(hook).toContain('await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType)');
+    expect(hook).toContain('await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType,{headerVerified:validHeader,headerObject})');
     expect(hook).toContain('return new Response("duplicate ignored", { status: 200 });');
     // Both the CAS winner and the already-paid CAS loser call the same
     // shared fulfilment helper. That helper delegates to the atomic RPC,

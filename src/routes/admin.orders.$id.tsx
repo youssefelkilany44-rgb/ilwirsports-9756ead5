@@ -1,3 +1,4 @@
+import { paymentInstrumentPresentation } from "@/lib/store/payment-instrument";
 import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -990,10 +991,10 @@ function OrderDetailPage() {
                 >
                   <div>
                     <p className="font-display tracking-widest text-muted-foreground">
-                      {p.provider} · {money(p.amount_cents, p.currency)}
+                      {paymentInstrumentPresentation(p.provider,p.verified_method_code).provider} · {money(p.amount_cents, p.currency)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {(p.provider === "duitnow" && p.receipt_url ? "receipt attached" : p.provider_ref) ??
+                      {paymentInstrumentPresentation(p.provider,p.verified_method_code).instrument} · {(p.provider === "duitnow" && p.receipt_url ? "receipt attached" : p.provider_ref) ??
                         "no ref"}{" "}
                       · {new Date(p.created_at).toLocaleString()}
                     </p>

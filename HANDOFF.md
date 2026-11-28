@@ -8582,3 +8582,6 @@ R122 exact public PDF acceptance passed, R123 merged and Lovable imported; see R
 
 ## R125 (29 Nov 2026 MYT)
 Recovered owner free-claim reward instruction (27 Nov); R5-05/R5-06 evidence in specs/038-omnicommerce/r125-free-product-conversion-20261129.md. 113/113 focused tests for exact account code, copy/store CTA and verified claim receipt email. Reward SQL absent on target; no live activation, 25 original annotations preserved. Continue protected guard then merge/publish/verify exact revision.
+
+## R133 checkpoint (29 Nov 2026 MYT)
+R132 PR #255 merged; publication requested. R133 records verified HitPay method metadata separately from settlement. 70 passed, 7 native Docker tests skipped, rollback-only target rehearsal passed; no persistent database change. See specs/028-unified-commerce-sessions-release/evidence/r133-payment-instrument-20261129.md. Full release gate and end-to-end acceptance outstanding. All 25 owner annotations preserved.

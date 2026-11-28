@@ -15,6 +15,7 @@ import {
   resolveWebhookSaltCandidates,
 } from "@/lib/hitpay-runtime.server";
 import { orderPaymentMode } from "@/lib/payment-mode";
+import { captureVerifiedHitPayInstrument } from "@/lib/store/payment-instrument.server";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
 import {
@@ -454,6 +455,7 @@ async function replayPaidStoreMessages(
   payload: Record<string, string>,
   verifiedWith: string | null,
   eventType: string | null,
+  methodContext?:{headerVerified:boolean;headerObject:string},
 ) {
   if (!orderId || !providerRef || (eventType !== "completed" && eventType !== "succeeded")) return;
   const { data: order, error: orderError } = await supabaseAdmin
@@ -481,6 +483,7 @@ async function replayPaidStoreMessages(
   const deliveryMode = deliveryModeFromSalt(verifiedWith);
   if (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode) return;
 
+  if(methodContext)await captureVerifiedHitPayInstrument({...methodContext,orderId,reference:providerRef,payload,saltName:verifiedWith});
   await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType, true);
 }
 
@@ -782,7 +785,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               // before its emails. Retry stable provider-idempotent keys only
               // after checking the persisted order and payment evidence.
               if (!resumePendingStore) {
-                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
+                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType,{headerVerified:validHeader,headerObject});
               }
             } catch (e) {
               await reportNonFatal("paid_message_replay", orderId, e, eventType);
@@ -1239,7 +1242,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const currentStatus = String((orderForCheck as any).status ?? "");
           if (FULFILLED_ORDER_STATUSES.has(currentStatus)) {
             try {
-              await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
+              await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType,{headerVerified:validHeader,headerObject});
             } catch (e) {
               await reportNonFatal("paid_message_replay", orderId, e, eventType);
               return new Response("Paid message replay unavailable", { status: 500 });
@@ -1576,6 +1579,8 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Payment ledger update failed", { status: 500 });
         }
 
+        if (newPaymentStatus === "succeeded") await captureVerifiedHitPayInstrument({headerVerified:validHeader,headerObject,saltName:verifiedWith,orderId,reference:providerRef,payload});
+
         if (priorPayment && priorPayment.status !== newPaymentStatus) {
           await logAudit({
             payment_id: priorPayment.id,
@@ -1688,7 +1693,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             if (resolution.outcome === "already_fulfilled") {
               try {
                 await fulfilCompetitionEntitlement(orderId, alreadyFulfilledOrderRow);
-                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
+                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType,{headerVerified:validHeader,headerObject});
               } catch (error) {
                 await logEvent({
                   event_type: eventType, order_id: orderId, payment_id: priorPayment.id,
