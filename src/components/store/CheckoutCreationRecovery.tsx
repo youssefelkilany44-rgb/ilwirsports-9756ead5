@@ -1,7 +1,7 @@
 import {CheckoutExactReplayForm} from "./CheckoutExactReplayForm";
 import type {CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
 import {useEffect,useRef,useState} from "react";
-import {Link,useNavigate} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {useServerFn} from "@tanstack/react-start";
 import {authBoot} from "@/lib/auth-boot";
 import {readForCustomer} from "@/lib/store/customer-read-scope";
@@ -25,7 +25,6 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
  const [busy,setBusy]=useState(false);
  const [retired,setRetired]=useState(false);
  const [settled,setSettled]=useState<CheckoutJourneyReply|null>(null);
- const nav=useNavigate();
  const [originalRequest,setOriginalRequest]=useState<CheckoutJourneyReply["original_request"]>(null);
  const autoChecked=useRef<string|null>(null);
  const running=useRef(false);
@@ -66,19 +65,14 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
     rememberCheckoutCreation(storage(),actor,guest,captured,verified.order_id);
     setStored({...captured,order_id:verified.order_id});
    }
-   if(journey.disposition==="settled"&&guest){
-    // The guest creation proof is not the receipt token. Do not grant new
-    // payment or download access, or reopen a fresh cart automatically.
+   if(journey.disposition==="settled"){
+    // Never automatically redirect a new purchase to an old paid receipt.
+    // The shopper can view the old order or explicitly start another purchase.
     setSettled(journey);setResult(verified);return;
    }
-   if(journey.disposition==="closed_unpaid"||journey.disposition==="settled"){
+   if(journey.disposition==="closed_unpaid"||journey.disposition==="closed_test"){
     if(!retireCheckoutJourney(storage(),actor,guest,captured,journey))throw Error("checkout_scope_changed");
-    resumed.current=null;setStored(null);
-    if(journey.disposition==="settled"&&"order_id" in verified){
-     setSettled(journey);setResult(verified);
-     void nav({to:"/checkout/success",search:{order_id:verified.order_id}});
-     return;
-    }
+    resumed.current=null;setStored(null);setResult(null);
     setHeld(false);setRetired(true);return;
    }
    setOriginalRequest(journey.original_request);
@@ -118,7 +112,7 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
    : ensureCheckoutCreationIdentity(storage(),actor,guest,quoteHash);
  };
  const continueShopping=()=>{
-  if(!guest||!settled||!stored||!isCurrent())return false;
+  if(!settled||!stored||!isCurrent())return false;
   if(!retireCheckoutJourney(storage(),actor,guest,stored,settled))return false;
   resumed.current=null;setStored(null);setSettled(null);setHeld(false);setRetired(true);return true;
  };
@@ -155,8 +149,10 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
  },[known,stored?.creation_request_id,result?.state,busy,replayBusy]);
  if(recovery.settled)return <section className="mx-auto max-w-lg space-y-4 px-5 py-12">
   <h1 className="font-display text-2xl font-bold text-pearl">Order already completed</h1>
-  <p className="text-sm text-mist">Your order is recorded. No additional payment is needed. {recovery.guest?"Use your confirmation email to open your receipt.":"Opening your order receipt."}</p>
-  {recovery.guest?<Link to="/store" onClick={()=>{recovery.continueShopping();}} className="inline-flex min-h-11 items-center underline">Continue shopping</Link>:<Link to="/orders" className="inline-flex min-h-11 items-center underline">My orders</Link>}
+  <p className="text-sm text-mist">Your previous order is complete. No additional payment is needed for that order.</p>
+  {itemsReady&&<button type="button" className="min-h-11 w-full rounded-xl bg-gold px-4 font-semibold text-black" onClick={()=>{if(recovery.continueShopping())onRetry();}}>Start new checkout</button>}
+  {!recovery.guest&&recovery.settled.receipt.state==="ready"&&<Link to="/checkout/success" search={{order_id:recovery.settled.receipt.order_id} as any} className="block min-h-11 underline">View previous order</Link>}
+  <Link to="/store" onClick={()=>{recovery.continueShopping();}} className="inline-flex min-h-11 items-center underline">Continue shopping</Link>
  </section>;
  return <section className="mx-auto max-w-lg space-y-4 px-5 py-12" data-testid="checkout-creation-recovery" aria-busy={busy||replayBusy}>
    <h1 className="font-display text-2xl font-bold text-pearl">{busy||replayBusy||!result&&!storageFailed?"Restoring your checkout":"Continue your checkout"}</h1>
@@ -166,19 +162,19 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
       :result?.state==="absent"?"No committed receipt was found for this attempt. Retry the same checkout, with the original details and quote."
       :result?.state==="linked"?"This checkout was recorded and linked to an account. Sign in to see your orders."
       :result?.state==="expired"?"This checkout was recorded, but its guest access has expired. Contact support with the attempt reference."
-      :result?.state==="ready"?(recovery.guest?(known?"Your saved order creation is verified. Verify the saved original request before resuming checkout. This check does not determine payment status or authorize payment.":"Your saved order creation is verified. Re-enter the same original details to verify your request. This check does not determine payment status or authorize payment."):"Your saved order creation is verified. Open the independently authorized receipt; do not pay twice.")
+      :result?.state==="ready"?(recovery.guest?(known?"Your saved order creation is verified. Verify the saved original request before resuming checkout. This check does not determine payment status or authorize payment.":"Your saved order creation is verified. Re-enter the same original details to verify your request. This check does not determine payment status or authorize payment."):"We found a previous order. Check its status before making another payment.")
       :result?.state==="unavailable"?"The receipt could not be verified. Do not start a new checkout."
       :"We are checking your saved order so you can continue safely."}
    </p>
    {stored&&(storageFailed||result?.state==="unavailable"||result?.state==="expired")&&<details className="text-xs text-mist"><summary>Support reference</summary><p className="break-all font-mono">{stored.creation_request_id}</p></details>}
    {result&&"order_id" in result&&(!known||knownFailed)&&<div className="rounded-xl border border-border p-4 text-sm">
-    <p className="font-semibold">Verified historical checkout receipt</p>
+    <p className="font-semibold">Previous order</p>
     <p className="break-all text-xs">Order: {result.order_id}</p>
     <p>{formatPriceCents(result.total_cents,result.currency)}{result.payment_mode==="sandbox"?" (sandbox)":""}</p>
     <p className="text-xs">{new Date(result.receipt_at).toLocaleString()}</p>
-    <p className="text-mist">This confirms creation only, not payment. No active payment or download access is restored.</p>
+    <p className="text-mist">This order is saved. Check its current payment status in your order details.</p>
     {!recovery.guest&&result.state==="ready"&&<Link className="mt-3 inline-flex min-h-11 items-center underline" to="/checkout/success"
-      search={{order_id:result.order_id} as any}>Open authorized order receipt</Link>}
+      search={{order_id:result.order_id} as any}>View order details</Link>}
    </div>}
    {stored&&result?.state==="unavailable"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{
      if(replayRunning.current)return;setReenter(false);setKnownFailed(false);setManualOverride(false);void recovery.check();
@@ -189,7 +185,7 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
    }}>{replayBusy?"Verifying original request...":"Verify saved original request"}</button>}
    {knownFailed&&ready&&<p role="alert" className="text-sm">The saved original request could not be verified. No order or payment was started.</p>}
    {knownFailed&&known&&!showManual&&<button type="button" disabled={busy||replayBusy} className="block min-h-11 underline text-sm" onClick={()=>{setManualOverride(true);setReenter(true);}}>Re-enter original details instead</button>}
-   {showManual&&stored&&result?.state==="ready"&&(!reenter?<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>setReenter(true)}>Verify original request</button>:<CheckoutExactReplayForm key={result.request_id} receipt={result} guest={recovery.guest} itemsReady={itemsReady} onCancel={()=>{setManualOverride(false);setReenter(false);}} onSubmit={fields=>runReplay(()=>onReplay(stored,fields))}/>)}
+   {showManual&&stored&&result?.state==="ready"&&(!reenter?<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>setReenter(true)}>Resume saved checkout</button>:<CheckoutExactReplayForm key={result.request_id} receipt={result} guest={recovery.guest} itemsReady={itemsReady} onCancel={()=>{setManualOverride(false);setReenter(false);}} onSubmit={fields=>runReplay(()=>onReplay(stored,fields))}/>)}
    {result?.state==="absent"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{if(recovery.retrySame())onRetry();}}>Return to the original checkout</button>}
    <Link to="/orders" className="block min-h-11 underline text-sm">Order history</Link>
  </section>;
