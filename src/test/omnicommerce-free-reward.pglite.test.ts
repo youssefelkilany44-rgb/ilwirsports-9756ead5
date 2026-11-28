@@ -1,4 +1,4 @@
-﻿import { PGlite } from "@electric-sql/pglite";
+import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
@@ -58,7 +58,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       "20261127100400_omnicommerce_welcome_money_integrity",
     ])
       await db.exec(migration(m));
-    await db.exec(base[1]);
+    await db.exec(events[1]);
     for (const m of [
       "20261127100500_omnicommerce_free_reward_core",
       "20261127100600_omnicommerce_free_reward_issued_terms",
@@ -66,7 +66,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       await db.exec(migration(m));
     await db.exec(events[2]);
     await db.exec(
-      "ALTER TABLE products ADD COLUMN slug text; ALTER TABLE product_entitlements ADD COLUMN product_id uuid, ADD COLUMN status text; ALTER TABLE store_audit_log ADD COLUMN created_at timestamptz DEFAULT now(); ALTER TABLE payments ADD COLUMN currency text DEFAULT 'MYR';",
+      "ALTER TABLE store_audit_log ADD COLUMN created_at timestamptz DEFAULT now(); ALTER TABLE payments ADD COLUMN currency text DEFAULT 'MYR';",
     );
     for (const m of [
       "20261124102700_omnicommerce_article_product_event_receipts",
