@@ -29,9 +29,11 @@ const h = vi.hoisted(() => ({
   settings: null as Record<string, unknown> | null,
   settingsError: null as { message: string } | null,
   settingsThrows: false,
+  entitlements: [] as {id:string;kind:string}[],
+  entitlementError: null as {message:string}|null,
   product: { id: "55555555-5555-4555-8555-555555555555", product_kind: "physical", price_cents: 1000,
     is_active: true, payment_rails: { hitpay: true, whatsapp: true, duitnow: true } },
-  rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: { ok: boolean } | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
+  rpc: vi.fn(async (_name: string, _params: unknown): Promise<{ data: Record<string,unknown> | null; error: { message: string } | null }> => ({ data: { ok: true }, error: null })),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -61,7 +63,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       let update: Record<string, unknown> | null = null;
       const q: MockQuery = {
         select: () => q,
-        eq: () => q,
+        eq: () => table === "order_entitlements"
+          ? Promise.resolve({data:h.entitlements,error:h.entitlementError}) as unknown as MockQuery
+          : q,
         update: (value: Record<string, unknown>) => {
           update = value;
           h.writes.push(value);
@@ -120,11 +124,19 @@ beforeEach(() => {
   };
   h.settingsError = null;
   h.settingsThrows = false;
+  h.entitlements = [];
+  h.entitlementError = null;
   h.product.price_cents = 1000;
-  h.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
+  h.rpc.mockReset().mockImplementation(async(name)=>{
+    if(name==="admin_payment_readiness_v2")return {data:{mode:"live",ready:{duitnow:true}},error:null};
+    throw Error("Unexpected RPC "+name);
+  });
 });
 
-describe("product rail audit boundary", () => {
+// R116: old endpoints are deliberately retired. The replacement authority is
+// behavior-tested in 038-product-rail-management.test.ts, including signed
+// preview, exact revision, atomic audit, failure and replay.
+describe("retired product rail write boundary", () => {
   const call = (bulk: boolean, rails = RAILS) =>
     ((bulk ? bulkUpdateProductPaymentRails : updateProductPaymentRails) as unknown as (args: MockRequest) => Promise<unknown>)({
       context: { userId: "staff", supabase: caller },
@@ -132,42 +144,28 @@ describe("product rail audit boundary", () => {
     });
 
   it.each(["admin", "super_admin", "store_manager"])(
-    "allows the UI's explicit %s edit role through to the atomic authority",
+    "requires a revision-bound preview even for authorized %s",
     async (role) => {
       h.roles = [role];
-      await expect(call(false)).resolves.toMatchObject({ ok: true });
-      expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-        p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-      });
+      await expect(call(false)).rejects.toThrow(/\[preview_required\]/);
+      await expect(call(true)).rejects.toThrow(/\[preview_required\]/);
+      expect(h.rpc).not.toHaveBeenCalled();
+      expect(h.writes).toEqual([]);
     },
   );
 
-  it("blocks a view-only moderator before the product or audit mutation", async () => {
+  it("blocks a view-only moderator before any preview or mutation", async () => {
     h.roles = ["moderator"];
-    await expect(call(false)).rejects.toThrow(/not authorized.*edit/i);
+    for(const bulk of [false,true])await expect(call(bulk)).rejects.toThrow(/not authorized.*edit/i);
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.writes).toEqual([]);
   });
 
-  it.each([false, true])("uses the atomic audit RPC for product rails (bulk=%s)", async (bulk) => {
-    await expect(call(bulk)).resolves.toMatchObject({ ok: true });
-    expect(h.rpc).toHaveBeenCalledWith("admin_set_product_payment_rails_atomic", {
-      p_actor: "staff", p_product_id: PRODUCT, p_rails: RAILS,
-    });
+  it("does not allow a free-product exception to bypass preview authority", async()=>{
+    h.product.price_cents=0;
+    for(const bulk of [false,true])await expect(call(bulk,{hitpay:false,whatsapp:false,duitnow:false})).rejects.toThrow(/preview_required/);
+    expect(h.rpc).not.toHaveBeenCalled();
     expect(h.writes).toEqual([]);
-  });
-
-  it("does not report a single or bulk rail update as successful when atomic audit fails", async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: "audit_missing" } });
-    await expect(call(false)).rejects.toThrow(/product_rails_update_failed/i);
-    await expect(call(true)).resolves.toMatchObject({ updated_count: 0, results: [{ product_id: PRODUCT, ok: false }] });
-    expect(h.writes).toEqual([]);
-  });
-
-  it("surfaces the paid-variant refusal as product_needs_a_rail", async () => {
-    h.product.price_cents = 0;
-    h.rpc.mockResolvedValue({ data: null, error: { message: "product_needs_a_rail" } });
-    await expect(call(false, { hitpay: false, whatsapp: false, duitnow: false })).rejects.toThrow(/\[product_needs_a_rail\]/i);
   });
 });
 
@@ -191,6 +189,16 @@ describe("generic order transition payment boundary", () => {
     await expect(invoke("refunded", "refund_requested")).rejects.toThrow(
       /^\[refund_workflow_required\] .+ — .+/i,
     );
+    expect(h.writes).toEqual([]);
+  });
+
+  it("refuses parcel fulfillment if classification is unavailable or an entitlement exists",async()=>{
+    h.order.status="paid";
+    h.entitlementError={message:"read unavailable"};
+    await expect(invoke("packed","paid")).rejects.toThrow(/order_classification_unavailable/);
+    h.entitlementError=null;
+    h.entitlements=[{id:"entitlement",kind:"membership"}];
+    await expect(invoke("packed","paid")).rejects.toThrow(/entitlement-only or mixed basket/);
     expect(h.writes).toEqual([]);
   });
 
@@ -229,6 +237,15 @@ describe("public DuitNow QR resolver", () => {
     await expect((getDuitnowQrPublicUrl as unknown as () => Promise<unknown>)()).resolves.toEqual({
       url: null,
     });
+  });
+
+  it("never serves an unbound Live destination from Sandbox or unavailable readiness",async()=>{
+    h.rpc.mockResolvedValueOnce({data:{mode:"sandbox",ready:{duitnow:true}},error:null});
+    await expect((getDuitnowQrPublicUrl as unknown as ()=>Promise<unknown>)()).resolves.toEqual({url:null});
+    h.rpc.mockResolvedValueOnce({data:null,error:{message:"readiness unavailable"}});
+    await expect((getDuitnowQrPublicUrl as unknown as ()=>Promise<unknown>)()).resolves.toEqual({url:null});
+    h.rpc.mockResolvedValueOnce({data:{mode:"live",ready:{duitnow:false}},error:null});
+    await expect((getDuitnowQrPublicUrl as unknown as ()=>Promise<unknown>)()).resolves.toEqual({url:null});
   });
 
   it("distinguishes unconfigured settings from read and transport failures", async () => {

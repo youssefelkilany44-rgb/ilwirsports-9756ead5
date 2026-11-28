@@ -87,17 +87,29 @@ describe("RISK-C dedupe claim cannot swallow an unfulfilled delivery", () => {
     }
   });
 
-  it("every post-claim money failure releases the claim (club + membership)", () => {
+  it("every post-claim money failure releases the claim for club delivery", () => {
     const hook = src(HOOK);
-    for (const marker of [
-      'return new Response("Club membership event failed", { status: 500 });',
-      'return new Response("Membership event failed", { status: 500 });',
-    ]) {
-      const idx = hook.indexOf(marker);
-      expect(idx, marker).toBeGreaterThan(-1);
-      const tail = hook.slice(Math.max(0, idx - 1200), idx);
-      expect(tail, marker).toContain("releaseDedupeClaim");
-    }
+    const marker='return new Response("Club membership event failed", { status: 500 });';
+    const idx = hook.indexOf(marker);
+    expect(idx, marker).toBeGreaterThan(-1);
+    expect(hook.slice(Math.max(0, idx - 1200), idx)).toContain("releaseDedupeClaim");
+  });
+
+  it("membership v2 bypasses generic dedupe and retries failed atomic charge receipt",()=>{
+    const hook=src(HOOK);
+    const start=hook.indexOf("if(isMembershipDelivery(payload,headerObject))");
+    const end=hook.indexOf("// ---- Unknown topic gate",start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const branch=hook.slice(start,end);
+    expect(branch).toContain("strictMembershipSignedMode");
+    expect(branch).toContain("parseMembershipCharge");
+    expect(branch).toContain("applyBoundMembershipCharge(evidence");
+    expect(branch).toContain('if(result.state==="held")return park(result.reason)');
+    expect(branch).toContain('return new Response("Membership confirmation unavailable",{status:503})');
+    expect(branch).not.toContain("recordHitpayWebhookEvent(");
+    expect(branch).not.toContain("releaseDedupeClaim(");
+    expect(branch).toContain('if(result.state==="applied"&&mode==="live")');
   });
 
   it("reconciliation parks release the claim (late legitimate delivery recovers)", () => {

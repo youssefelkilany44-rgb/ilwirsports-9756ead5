@@ -21,8 +21,8 @@ const h = vi.hoisted(() => ({
   status: null as null | ((status: string) => void),
 }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...props }: React.PropsWithChildren<{ to?: string }>) => (
-    <a href={to} {...props}>
+  Link: ({ children, to, search, ...props }: React.PropsWithChildren<{ to?: string; search?: Record<string,string> }>) => (
+    <a href={to+(search?"?"+new URLSearchParams(search).toString():"")} {...props}>
       {children}
     </a>
   ),
@@ -404,6 +404,7 @@ describe("R111 production mode transition",()=>{
   h.getQr.mockRejectedValue(new Error("[duitnow_qr_unavailable]"));
   act(()=>h.event!());
   expect(await screen.findByTestId("checkout-payment-reconciliation")).toBeInTheDocument();
+  expect(screen.getByRole("link",{name:"Check saved order status"})).toHaveAttribute("href","/checkout/success?order_id="+ORDER);
   expect(screen.getByRole("button",{name:/checkout.cardFpxWallet/})).toBeDisabled();
   expect(screen.getByRole("button",{name:/store.checkout.duitNowQr/})).toBeDisabled();
   expect(screen.getByRole("button",{name:"Continue on WhatsApp"})).toBeDisabled();

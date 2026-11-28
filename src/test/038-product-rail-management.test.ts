@@ -59,6 +59,33 @@ describe("revision-bound product rail management",()=>{
   expect(receipts.size).toBe(1);
   expect(mutations()[0][1]).toMatchObject({p_actor:actor,p_revision:rev,p_configuration_revision:cfg,p_rails:rails,p_effective:rails});
  });
+ it.each(["admin","super_admin","store_manager"])("checks the actual role authority for %s before confirming",async(role)=>{
+  h.staff.mockResolvedValue([role]);
+  const p=await manageProductRails(actor,{product_id:product,payment_rails:rails});
+  const c=exact(p);
+  expect(await manageProductRails(actor,c)).toMatchObject({state:"confirmed",replayed:false});
+  expect(h.staff).toHaveBeenCalledWith(actor,["admin","store_manager"]);
+  expect(mutations()).toHaveLength(1);
+ });
+ it.each([["audit_missing","product_rails_update_failed"],["product_needs_a_rail","product_needs_a_rail"]])("does not report confirmation for refused RPC %s",async(message,code)=>{
+  const c=exact(await manageProductRails(actor,{product_id:product,payment_rails:rails}));
+  const impl=h.rpc.getMockImplementation()!;
+  h.rpc.mockImplementation(async(name,args)=>name==="admin_confirm_product_payment_rails_v1"?{data:null,error:{message}}:impl(name,args));
+  await expect(manageProductRails(actor,c)).rejects.toMatchObject({code});
+  expect(receipts.size).toBe(0);
+  expect(snapshots.get(product).saved).toEqual(all);
+ });
+ it("bulk reports individual audit failures without claiming a successful mutation",async()=>{
+  const p=await manageBulkProductRails(actor,{phase:"preview",product_ids:[product],payment_rails:rails});
+  const c=exact(p.items[0].result!);
+  const impl=h.rpc.getMockImplementation()!;
+  h.rpc.mockImplementation(async(name,args)=>name==="admin_confirm_product_payment_rails_v1"?{data:null,error:{message:"audit_missing"}}:impl(name,args));
+  const result=await manageBulkProductRails(actor,{phase:"confirm",commands:[c]});
+  expect(result.items[0].result).toBeNull();
+  expect(result.items[0].error).toMatch(/confirmation refused/i);
+  expect(receipts.size).toBe(0);
+  expect(snapshots.get(product).saved).toEqual(all);
+ });
  it("shows the real released Store methods rather than a hard-coded approval hold",async()=>{
   h.accepting=true;
   const p=await manageProductRails(actor,{product_id:product,payment_rails:all});

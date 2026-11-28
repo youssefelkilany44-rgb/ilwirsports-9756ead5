@@ -1541,9 +1541,12 @@ function RealPaymentStep({
       )}
 
       {modeChanged && !claim && (
-        <p role="status" data-testid="checkout-payment-reconciliation" className="text-xs leading-relaxed text-mist">
-          An earlier payment is still linked to this order. <Link to="/orders" className="underline underline-offset-4">Check its status</Link> before making another payment.
-        </p>
+        <section data-testid="checkout-payment-reconciliation" className="space-y-2 rounded-2xl border border-gold/25 bg-card/70 p-3">
+          <p role="status" className="text-sm leading-relaxed text-mist">
+            An earlier payment is linked to this order. Check its status before making another payment.
+          </p>
+          <Link to="/checkout/success" search={{order_id:order.id} as any} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-3 text-sm font-semibold text-pearl hover:border-gold/50 focus-visible:outline focus-visible:outline-gold">Check saved order status</Link>
+        </section>
       )}
       {!whatsAppClaimMut.isError && railsEmpty && (
         <div

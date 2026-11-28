@@ -495,3 +495,7 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T149 [P1] R115-04/05: staff-only actionable order count and storefront merchant shortcut, personal history separate, role/actor fenced realtime. Focused role and count tests.
 - [ ] T150 [P0] R115-06/07: reuse merchant order detail/actions across buyer/product types; truthful pending and receipt states; mobile controls, guest/free, contact authorization, no unverified settlement. Focused status and merchant tests.
 - [ ] T151 [P0] Protected merge/deploy and exact fingerprint, all five buyer and admin journeys, provider and OCR, cross-mode started-payment reconciliation, two-client realtime, conversion baseline/performance evidence; retain T147 and earlier open gates. Evidence: evidence/r115-seven-owner-annotations-20261128.md.
+
+## Phase 6: R116 - payment authority regression convergence
+- [x] T152 [P0] Reproduce and repair obsolete baseline authority tests with stronger current contracts, exact saved-order reconciliation link. 48/48 focused, 465 passed/7 skipped broad, 42/42 final UI. SOURCE_TESTED.
+- [ ] T153 [P0] R116 exact protected gate/merge and served fingerprint; R115 pending publish confirmation; real provider/OCR, skipped native DB proofs, all five buyer and admin, two-client synchronization and cross-mode successor from evidence/r116-payment-authority-regressions-20261129.md. Keep T147/T150/T151 open.
