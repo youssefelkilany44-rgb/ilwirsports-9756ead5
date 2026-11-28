@@ -265,3 +265,19 @@ describe("the customer can actually see their parcel", () => {
     expect(mainSelect).not.toContain("tracking_url");
   });
 });
+
+describe("R119 production workbook eligibility", () => {
+  it("exports only verified manufacturing-tracked physical lines", () => {
+    const rows = manufacturingExportRows("order-2", [
+      jersey, boost, ebook,
+      {...jersey, id:"tracked", manufacturing_tracked:true},
+      {...ebook, id:"wrong-kind", manufacturing_tracked:true},
+      {...jersey, id:"unknown", product_kind:null, manufacturing_tracked:true},
+      {...jersey, id:"fallback", product_kind_verified:false, manufacturing_tracked:true},
+    ]);
+    expect(rows.slice(1).map(row=>row[1])).toEqual(["tracked"]);
+  });
+  it("does not export an ordinary ready-to-pack jersey", () => {
+    expect(manufacturingExportRows("order-3",[jersey])).toHaveLength(1);
+  });
+});
