@@ -52,9 +52,6 @@ import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/Admin
 import { OrderActions } from "@/components/admin/OrderDetailActions";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
 import { useHasAnyStaffRole } from "@/lib/use-is-admin";
-import { openWhatsAppChat } from "@/lib/external-open";
-import { formatOrderRef, whatsappOrderInquiry } from "@/lib/store/order-contact";
-import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
@@ -138,16 +135,6 @@ function OrderDetailPage() {
     queryKey: ["admin-shipping-rates"],
     queryFn: () => listRates(),
   });
-
-  // Phase E Task 4 — admin "Inquire on WhatsApp": same helper + launcher as
-  // the customer order card (Task 2 fix round 2). Hidden when unset.
-  const getWaNumber = useServerFn(getStoreWhatsappNumber);
-  const { data: waNumberData } = useQuery({
-    queryKey: ["store-whatsapp-number"],
-    queryFn: () => getWaNumber(),
-  });
-  const waNumber = (waNumberData as { whatsapp_number?: string | null } | undefined)
-    ?.whatsapp_number ?? null;
 
   const statusMut = useMutation({
     mutationFn: async (v: {
@@ -875,32 +862,9 @@ function OrderDetailPage() {
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
-                  In-app message
+                  Message customer
                 </Link>
               )}
-              {(() => {
-                // Phase E Task 4 — staff-side WhatsApp inquiry, addressed to the
-                // STORE number about THIS order (not to the customer). Same
-                // `whatsappOrderInquiry` target + `openWhatsAppChat` launcher
-                // (watchdog + fallback) as the customer card. Real href kept
-                // so long-press / copy-link still work.
-                const inquiry = whatsappOrderInquiry(waNumber, o.id);
-                if (!inquiry) return null;
-                return (
-                  <a
-                    href={inquiry.url}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openWhatsAppChat(inquiry, { context: "admin_order_inquiry" });
-                    }}
-                    aria-label={`Inquire on WhatsApp — order ${formatOrderRef(o.id)}`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    WhatsApp inquiry
-                  </a>
-                );
-              })()}
               {mailtoLink(o.guest_email, o.id) && (
                 <a
                   href={mailtoLink(o.guest_email, o.id) as string}

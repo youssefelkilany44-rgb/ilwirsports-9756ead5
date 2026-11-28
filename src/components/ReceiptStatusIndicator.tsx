@@ -121,8 +121,11 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
       </div>
       {isPending && (
         <p className="mt-2 text-xs leading-relaxed text-amber-200/80">
-          Payment is being confirmed by your bank. Do not pay twice — your order is safely
-          recorded.
+          {key === "pending_review"
+            ? "Your receipt is awaiting review. Please do not submit another payment while it is being checked."
+            : data.payment_provider && data.provider_ref
+              ? "Your payment has not been confirmed yet. Check its status before paying again."
+              : "Your order is awaiting payment."}
         </p>
       )}
       {isFailed && (

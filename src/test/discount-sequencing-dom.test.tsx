@@ -72,6 +72,7 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
 });
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ preloadRoute: async () => undefined }),
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: "/cart", state: {} }),

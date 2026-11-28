@@ -1,3 +1,5 @@
+import { ArrowRight, Lock, PackageCheck } from "lucide-react";
+import { CheckoutLoadingShell } from "./CheckoutLoadingShell";
 import {CheckoutExactReplayForm} from "./CheckoutExactReplayForm";
 import type {CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
 import {useEffect,useRef,useState} from "react";
@@ -163,7 +165,9 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
   {!recovery.guest&&recovery.settled.receipt.state==="ready"&&<Link to="/checkout/success" search={{order_id:recovery.settled.receipt.order_id} as any} className="block min-h-11 underline">View previous order</Link>}
   <Link to="/store" onClick={()=>{recovery.continueShopping();}} className="inline-flex min-h-11 items-center underline">Continue shopping</Link>
  </section>;
- return <section className="mx-auto max-w-lg space-y-4 px-5 py-12" data-testid="checkout-creation-recovery" aria-busy={busy||replayBusy}>
+ if((busy||replayBusy||!result)&&!storageFailed&&!result)return <CheckoutLoadingShell label="Restoring your checkout"/>;
+ return <section className="mx-auto max-w-lg space-y-4 px-5 py-6" data-testid="checkout-creation-recovery" aria-busy={busy||replayBusy}>
+   <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold"><Lock className="h-3.5 w-3.5" aria-hidden="true"/> ILWIR Atelier</p>
    <h1 className="font-display text-2xl font-bold text-pearl">{busy||replayBusy||!result&&!storageFailed?"Restoring your checkout":"Continue your checkout"}</h1>
    <p className="text-sm text-mist" role="status" aria-live="polite">
     {storageFailed?"The saved checkout identity cannot be read. Check your order history or contact support before starting again."
@@ -171,23 +175,25 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
       :result?.state==="absent"?"No committed receipt was found for this attempt. Retry the same checkout, with the original details and quote."
       :result?.state==="linked"?"This checkout was recorded and linked to an account. Sign in to see your orders."
       :result?.state==="expired"?"This checkout was recorded, but its guest access has expired. Contact support with the attempt reference."
-      :result?.state==="ready"?(recovery.guest?(known?"Your saved order creation is verified. Verify the saved original request before resuming checkout. This check does not determine payment status or authorize payment.":"Your saved order creation is verified. Re-enter the same original details to verify your request. This check does not determine payment status or authorize payment."):"We found a previous order. Check its status before making another payment.")
+      :result?.state==="ready"?(recovery.guest?(known?"Your saved order creation is verified. Verify the saved original request before resuming checkout. This check does not determine payment status or authorize payment.":"Your saved order creation is verified. Re-enter the same original details to verify your request. This check does not determine payment status or authorize payment."):(differentQuote?"Your bag is ready for a new purchase. Your earlier order stays separate.":"Your previous checkout is saved. Choose how to continue."))
       :result?.state==="unavailable"?"The receipt could not be verified. Do not start a new checkout."
       :"We are checking your saved order so you can continue safely."}
    </p>
    {stored&&(storageFailed||result?.state==="unavailable"||result?.state==="expired")&&<details className="text-xs text-mist"><summary>Support reference</summary><p className="break-all font-mono">{stored.creation_request_id}</p></details>}
-   {result&&"order_id" in result&&(!known||knownFailed||differentQuote||waitForQuote)&&<div className="rounded-xl border border-border p-4 text-sm">
-    <p className="font-semibold">Previous order</p>
-    <p className="break-all text-xs">Order: {result.order_id}</p>
-    <p>{formatPriceCents(result.total_cents,result.currency)}{result.payment_mode==="sandbox"?" (sandbox)":""}</p>
-    <p className="text-xs">{new Date(result.receipt_at).toLocaleString()}</p>
-    <p className="text-mist">This order is saved. Check its current payment status in your order details.</p>
-    {!recovery.guest&&result.state==="ready"&&<Link className="mt-3 inline-flex min-h-11 items-center underline" to="/checkout/success"
-      search={{order_id:result.order_id} as any}>View order details</Link>}
+   {result&&"order_id" in result&&(!known||knownFailed||differentQuote||waitForQuote)&&<div className="space-y-3 rounded-2xl border border-border bg-card/70 p-4 text-sm">
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/10 text-gold"><PackageCheck className="h-5 w-5" aria-hidden="true"/></span><div><p className="font-semibold text-pearl">Previous order</p><p className="font-mono text-xs text-mist">#{result.order_id.slice(0,8).toUpperCase()}</p></div></div>
+      <p className="shrink-0 font-display font-bold tabular-nums text-pearl">{formatPriceCents(result.total_cents,result.currency)}</p>
+    </div>
+    <p className="text-xs text-mist">{new Date(result.receipt_at).toLocaleDateString()}</p>
+    <p className="text-mist">Check payment status before paying this order again.</p>
+    {!recovery.guest&&result.state==="ready"&&<Link className="inline-flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-3 font-semibold text-pearl hover:border-gold/50 focus-visible:outline focus-visible:outline-gold" to="/checkout/success"
+      search={{order_id:result.order_id} as any}>View order details <ArrowRight className="h-4 w-4" aria-hidden="true"/></Link>}
    </div>}
-   {differentQuote&&currentQuoteHash&&<div className="space-y-2 rounded-xl border border-gold/30 p-4">
-    <p className="text-sm text-pearl">Your current cart has a different quote. Start a separate purchase without changing your previous order or payment.</p>
-    <button type="button" disabled={busy||replayBusy} className="min-h-11 w-full rounded-xl bg-gold px-4 font-semibold text-black" onClick={()=>{if(recovery.startDifferentPurchase(currentQuoteHash))onRetry();else setKnownFailed(true);}}>Checkout new items</button>
+   {differentQuote&&currentQuoteHash&&<div className="space-y-3 rounded-2xl border border-gold/30 bg-gold/[0.05] p-4">
+    <h2 className="font-display text-base font-semibold text-pearl">New purchase</h2>
+    <p className="text-sm text-mist">Continue with the items in your bag. Your previous order and payment stay unchanged.</p>
+    <button type="button" disabled={busy||replayBusy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-gold px-4 font-semibold text-onyx focus-visible:outline focus-visible:outline-gold" onClick={()=>{if(recovery.startDifferentPurchase(currentQuoteHash))onRetry();else setKnownFailed(true);}}>Checkout new items <ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
    </div>}
    {stored&&result?.state==="unavailable"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{
      if(replayRunning.current)return;setReenter(false);setKnownFailed(false);setManualOverride(false);void recovery.check();
@@ -200,6 +206,6 @@ export function CheckoutCreationRecovery({recovery,onRetry,onReplay,onReplayKnow
    {knownFailed&&known&&!showManual&&<button type="button" disabled={busy||replayBusy} className="block min-h-11 underline text-sm" onClick={()=>{setManualOverride(true);setReenter(true);}}>Re-enter original details instead</button>}
    {showManual&&stored&&result?.state==="ready"&&(!reenter?<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>setReenter(true)}>Resume saved checkout</button>:<CheckoutExactReplayForm key={result.request_id} receipt={result} guest={recovery.guest} itemsReady={itemsReady} onCancel={()=>{setManualOverride(false);setReenter(false);}} onSubmit={fields=>runReplay(()=>onReplay(stored,fields))}/>)}
    {result?.state==="absent"&&<button type="button" disabled={busy||replayBusy} className="min-h-11 rounded-xl border border-border px-4 text-sm" onClick={()=>{if(recovery.retrySame())onRetry();}}>Return to the original checkout</button>}
-   <Link to="/orders" className="block min-h-11 underline text-sm">Order history</Link>
+   <Link to="/orders" className="flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-mist underline underline-offset-4">Order history</Link>
  </section>;
 }

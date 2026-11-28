@@ -489,3 +489,9 @@ Historical baseline: `6b9d4e53d` (2026-11-26), `3f45d4219` (R34 manual-mode rest
 - [x] T145 [P0] Server-validated store receipt before review claim, rejection/re-upload for guest/member and official provider payment logos/merchant partner disclosure. SOURCE_TESTED.
 - [x] T146 [P0] Different-quote repeat purchase with preserved prior checkout and original identity recovery; 69/69 final focused tests, broad baseline failures separately reproduced. SOURCE_TESTED.
 - [ ] T147 [P0] Finish environment-scoped started payment group, webhook/settlement fences, genuine OCR and provider acceptance, baseline fixes, protected release and exact deployed proof, all buyer and admin journeys incl membership and two-client synchronization. Evidence: evidence/r114-receipt-branding-repeat-checkout-20261128.md.
+
+## Phase 6: R115 - seven owner annotations, checkout UX and merchant order operations
+- [x] T148 [P1] R115-01/02/03: premium checkout recovery, scoped commerce footer, route preload and stable skeleton; preserve exact identity and fresh server quote. Focused recovery, chrome and checkout tests.
+- [x] T149 [P1] R115-04/05: staff-only actionable order count and storefront merchant shortcut, personal history separate, role/actor fenced realtime. Focused role and count tests.
+- [ ] T150 [P0] R115-06/07: reuse merchant order detail/actions across buyer/product types; truthful pending and receipt states; mobile controls, guest/free, contact authorization, no unverified settlement. Focused status and merchant tests.
+- [ ] T151 [P0] Protected merge/deploy and exact fingerprint, all five buyer and admin journeys, provider and OCR, cross-mode started-payment reconciliation, two-client realtime, conversion baseline/performance evidence; retain T147 and earlier open gates. Evidence: evidence/r115-seven-owner-annotations-20261128.md.

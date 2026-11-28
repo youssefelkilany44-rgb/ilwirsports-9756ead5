@@ -11,6 +11,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertStaff } from "@/lib/staff-guard.server";
+import { countMerchantStoreWork, MERCHANT_ATTENTION_STATUSES } from "./merchant-work-queue";
 import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 import { classifyOrderBusinessDomain } from "@/lib/store/order-business-domain";
@@ -158,6 +159,22 @@ async function attachStaffDetail(rows: MerchantHydratedRow[]) {
     return { ...visible, ...classifyPersistedOrderFamily({ ...visible, free_claims }) };
   }), profiles);
 }
+
+// Exact read-only merchant shortcut count. No customer fields leave this handler.
+export const getMerchantStoreWorkCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertStaff(context.userId, ["admin", "store_manager"]);
+    const scan = await fetchAllRows<MerchantOrderCandidate>(
+      () => supabaseAdmin.from("orders")
+        .select("id, created_at, status, payment_mode, order_items(id), order_entitlements(id,kind), free_claims!free_claims_order_id_fkey(id)")
+        .in("status", [...MERCHANT_ATTENTION_STATUSES])
+        .in("payment_mode", ["live", "free"])
+        .order("created_at", { ascending: false }).order("id", { ascending: false }),
+      500, MAX_FILTER_SCAN,
+    );
+    return { count: countMerchantStoreWork(scan.rows, scan.complete) };
+  });
 
 // POST keeps customer name/email/phone search terms out of URL query strings.
 export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })

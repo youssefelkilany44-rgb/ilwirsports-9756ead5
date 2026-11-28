@@ -1,9 +1,11 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { Checkout } from "@/components/store/Checkout";
+import { CheckoutLoadingShell } from "@/components/store/CheckoutLoadingShell";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [{ title: "Checkout — ILWIR" }] }),
   component: CheckoutPage,
+  pendingComponent: CheckoutLoadingShell,
 });
 
 function CheckoutPage() {

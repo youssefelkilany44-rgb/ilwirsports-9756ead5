@@ -1,6 +1,7 @@
 import { requireOrderWriteAck } from "@/lib/store/order-write-ack";
 import { FreeClaimSummary } from "@/components/admin/FreeClaimSummary";
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { merchantOrderPrimaryAction } from "@/lib/store/merchant-work-queue";
 import { StoreMerchantNav } from "@/components/admin/StoreMerchantNav";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
@@ -467,8 +468,12 @@ function OrdersPage() {
   const driftCount = shown.filter((o: AdminOrderRow) => Boolean(o.has_refund_drift)).length;
 
   return (
-    <div className="p-6 md:p-10">
+    <div className="p-4 sm:p-6 md:p-10">
       {/* Merchant navigation and accessible section guidance are provided by OrdersRoute. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">ILWIR Merchant</p>
+        <Link to="/orders" className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-pearl hover:border-gold/50">Personal orders</Link>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Receipt className="h-6 w-6 text-emerald-300" />
@@ -937,19 +942,22 @@ function OrdersPage() {
                         )}
                       </ul>
                     </div>
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[144px] sm:items-stretch">
                       <a
                         href={`/admin/orders/${o.id}`}
                         aria-label={`Open order ${o.id.slice(0, 8)}`}
-                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-semibold text-pearl hover:border-gold"
                       >
-                        View <ExternalLink className="h-3.5 w-3.5" />
+                        {merchantOrderPrimaryAction(o)} <ExternalLink className="h-3.5 w-3.5" />
                       </a>
+                      {o.user_id && (
+                        <Link to="/dm/$userId" params={{userId:o.user_id}} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold text-pearl">Message customer</Link>
+                      )}
                       {mailtoLink(o.guest_email, o.id) && (
                         <a
                           href={mailtoLink(o.guest_email, o.id) as string}
                           aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                         >
                           <Mail className="h-3.5 w-3.5" /> Email buyer
                         </a>
@@ -958,7 +966,7 @@ function OrdersPage() {
                         <button
                           onClick={() => advance(o)}
                           disabled={mutation.isPending}
-                          className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+                          className="min-h-11 rounded-xl bg-emerald-500/20 px-4 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
                         >
                           {mutation.isPending ? "Updating…" : action.label}
                         </button>
@@ -972,7 +980,7 @@ function OrdersPage() {
                         <button
                           onClick={() => cancelOrder(o)}
                           disabled={mutation.isPending}
-                          className="inline-flex items-center gap-1 text-[11px] text-red-300/70 hover:text-red-200 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center justify-center gap-1 text-xs text-red-300 hover:text-red-200 disabled:opacity-50"
                         >
                           <X className="h-3.5 w-3.5" /> Cancel
                         </button>

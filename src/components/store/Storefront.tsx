@@ -379,6 +379,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
             cartOpen={cartOpen}
             onOpenCart={() => setCartOpen(true)}
             preview={isPreviewOrSandbox}
+            enableMerchantLookup
             showFlyTarget={!showFloatingCart}
           />
         </div>
