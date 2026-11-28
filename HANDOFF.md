@@ -1,3 +1,9 @@
+## 2026-11-29 MYT - R131 refund receipt truth
+
+- R130 #253 merged d70d50f7; production migration/history/guard trigger and ACL independently verified, no assignments persisted. Lovable exact import Ready, publication requested. R130 expected digest a905e8dfaaed3eab6c71df7763bcdb7aefc6baed0fc88f7de32c82377f60c49b.
+- R131 refund UI honest receipt status and exact full-order amount; no live analytics for test, replay, failed or processing outcomes. Strict refund role boolean authorization. 87/87 focused tests pass. See specs/028-unified-commerce-sessions-release/evidence/r131-refund-receipt-20261129.md. Protected gate/merge/publish separate. Retain 25 annotations and 795 requirements.
+
+
 ## 2026-11-29 MYT - R130 shipping authority
 
 - R129 public runtime verified exact digest 2a19866c073173e39e7b6941dda20fe3007204a878ff835b7fe6e2f0b38a8fb2, 2640 files.

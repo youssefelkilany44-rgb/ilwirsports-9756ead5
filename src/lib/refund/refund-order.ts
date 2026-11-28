@@ -63,16 +63,17 @@ export interface RefundOrderResult {
 export const REFUND_ROLES = ["admin", "store_manager"] as const;
 
 export async function assertRefundAdmin(supabase: any, userId: string): Promise<void> {
+  if (!userId) throw new Error("FORBIDDEN_NOT_ADMIN: Missing authenticated actor.");
   // Owner decision 2026-09-30: admin AND store_manager may issue refunds.
   for (const role of REFUND_ROLES) {
     const { data, error } = await supabase.rpc("has_role", {
       _user_id: userId,
       _role: role,
     });
-    if (error) {
-      throw new Error(`AUTH_CHECK_FAILED: ${error.message}`);
+    if (error || (data !== true && data !== false)) {
+      throw new Error("AUTH_CHECK_FAILED: Refund role check could not be verified.");
     }
-    if (data) return;
+    if (data === true) return;
   }
   throw new Error("FORBIDDEN_NOT_ADMIN: Only administrators or store managers can execute refunds.");
 }
