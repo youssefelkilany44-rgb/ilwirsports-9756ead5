@@ -1,3 +1,9 @@
+## 2026-11-29 MYT - R127 reward / Sandbox convergence
+
+- R126 PR #249 merged d5a0b0f492e1ede72af962387bd661ce5a12ac7c after protected guard and real disposable SQL test. Lovable exact import Ready; publish request 6d67f1b0-d71c-4c58-9738-20f27bd79ed8 accepted, actual public runtime separate.
+- R127 forward migration 20261128213500 combines exact canonical reward finalizers with R102 simulation-aware qualifying history; no policy activation. 12/12 focused tests, actual target rollback rehearsal of seven exact migrations passed; all new tables absent and original function restored afterward.
+- Canonical event producer absent, 008 separate; approved policy cost/scope/expiry still needed. See specs/038-omnicommerce/r127-reward-sandbox-convergence-20261129.md for precise preimage/ACL and release gates. Preserve 25 annotations and all five personas.
+
 ## 2026-11-29 MYT - R123 inline reader and R121 actual delivery acceptance
 
 - R121 exact public fingerprint matched; real Chrome on Dot's designated QA entitlement downloaded 215025-byte valid PDF, 5 -> 4 allowance, one redeemed ticket/allowed event; guest clean sign-in CTA passed at 390px. One authorized QA download only.
