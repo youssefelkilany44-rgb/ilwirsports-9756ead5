@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { authBoot } from "@/lib/auth-boot";
@@ -6,6 +6,8 @@ import { PAYMENT_SETTINGS_INCIDENT_FREEZE } from "@/lib/store/payment-configurat
 import { HITPAY_GO_LIVE_PHRASE } from "@/lib/hitpay-settings.types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import {
   getPaymentConfigurationHistory,
   confirmPaymentConfiguration,
@@ -45,7 +47,11 @@ export function PaymentConfigurationPanel({
   const [preview, setPreview] = useState<Preview | null>(null),
     [message, setMessage] = useState("");
   const [confirmPhrase,setConfirmPhrase]=useState("");
-  useEffect(()=>{setPreview(null);setConfirmPhrase("");},[scope,view.data?.revision]);
+  const [liveDialog,setLiveDialog]=useState(false);
+  const requested=useRef(false);
+  const latestRevision=useRef(view.data?.revision);
+  latestRevision.current=view.data?.revision;
+  useEffect(()=>{setPreview(null);setConfirmPhrase("");setLiveDialog(false);},[scope,view.data?.revision]);
   const actorIsCurrent = () => {
     const a = authBoot.getState();
     return (
@@ -67,10 +73,12 @@ export function PaymentConfigurationPanel({
     mutationFn: async (data: PaymentConfigCommand) => {
       if (!canWrite || !actorIsCurrent()) throw Error("Payment configuration is unverified");
       const response=await command({ data });
-      // Returning to test mode may be immediate. Real money always requires
-      // a separate, deliberate owner-entered phrase on this exact preview.
-      if(data.change.kind==="mode" && data.change.target==="sandbox" && !data.confirm_token && response.state==="preview" && response.blockers.length===0){
-        if(!actorIsCurrent()||response.revision!==view.data?.revision)throw Error("Payment configuration changed");
+      // One user interaction for rail/domain switches and returning to Sandbox.
+      // Keep the exact revision-bound preview, signed token and audited server CAS.
+      const immediate=data.change.kind!=="mode"||data.change.target==="sandbox";
+      if(immediate&&!data.confirm_token&&response.state==="preview"){
+        if(response.blockers.length)throw Error(response.blockers.join(" "));
+        if(!actorIsCurrent()||response.revision!==view.data?.revision||response.revision!==latestRevision.current)throw Error("Payment configuration changed");
         return command({data:{change:data.change,revision:response.revision,confirm_token:response.confirm_token}});
       }
       return response;
@@ -80,13 +88,17 @@ export function PaymentConfigurationPanel({
     onSuccess: (r) => {
       if (!actorIsCurrent()) return;
       if (r.state === "preview") {
+        if(r.change.kind!=="mode"||r.change.target!=="live"||r.revision!==latestRevision.current)return;
         setPreview(r);
         setConfirmPhrase("");
         setMessage("");
       } else {
         setPreview(null);
         setConfirmPhrase("");
-        setMessage("Audit receipt " + r.receipt_id + "; read-back " + r.read_back + ".");
+        setLiveDialog(false);
+        const outcome=r.read_back==="verified"?"Payment settings saved.":"Change recorded; refreshing the latest settings.";
+        setMessage(outcome);
+        if(r.read_back==="verified")toast.success(outcome);else toast.info(outcome);
         void qc.invalidateQueries({ queryKey: ["payment-config-v1", scope] });
         void qc.invalidateQueries({ queryKey: ["payment-config-history-v1", scope] });
         void qc.invalidateQueries({queryKey:["payment-methods"]});
@@ -97,23 +109,29 @@ export function PaymentConfigurationPanel({
         void qc.invalidateQueries({ queryKey: [...HITPAY_SETTINGS_QUERY_KEY, scope] });
       }
     },
-    onError: () => {
+    onError: (error) => {
       if (!actorIsCurrent()) return;
-      setMessage(
-        "Configuration refused or outcome uncertain. Refresh and reconcile the audit history before retrying.",
-      );
+      const failure=error instanceof Error?error.message:"Configuration refused or outcome uncertain.";
+      setMessage(failure);
+      toast.error(failure);
+      void qc.invalidateQueries({queryKey:["payment-config-v1",scope]});
+      void qc.invalidateQueries({queryKey:[...HITPAY_SETTINGS_QUERY_KEY,scope]});
     },
+    onSettled:()=>{requested.current=false;},
   });
   function start(change: PaymentChange) {
-    if (!canWrite || mutate.isPending || !actorIsCurrent()) return;
+    if (!canWrite || mutate.isPending || requested.current || !actorIsCurrent()) return;
+    requested.current=true;
     setPreview(null);
     setConfirmPhrase("");
     setMessage("");
+    setLiveDialog(change.kind==="mode"&&change.target==="live");
     mutate.mutate({ change });
   }
   const current = view.data;
   const previewMatchesCurrent = !!current && preview?.revision === current.revision;
   const live = preview?.change.kind === "mode" && preview.change.target === "live";
+  const closeDialog=()=>{if(!mutate.isPending){setLiveDialog(false);setPreview(null);setConfirmPhrase("");}};
   return (
     <section className="rounded-xl border border-border bg-card p-4 space-y-4">
       <h3 className="font-semibold">Verified payment configuration</h3>
@@ -190,8 +208,13 @@ export function PaymentConfigurationPanel({
           <DomainMatrix view={current} disabled={!canWrite || mutate.isPending} onPreview={start} />
         </>
       )}
-      {canWrite && preview && (
-        <div role={live?"region":undefined} aria-label={live?"Live real-money confirmation":undefined} className={`rounded-lg border p-3 space-y-2 ${live?"border-red-500/50 bg-red-950/20":"border-border"}`}>
+      <Dialog open={liveDialog} onOpenChange={open=>{if(!open)closeDialog();}}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl border-red-500/50">
+          <DialogTitle>Go Live?</DialogTitle>
+          <DialogDescription>Switch new orders to real-money payments. Existing orders retain their original environment.</DialogDescription>
+          {!preview&&<p role="status" className="text-sm">{mutate.isPending?"Checking payment configuration...":message||"Preview unavailable. Cancel and try again."}</p>}
+          {preview&&live&&(
+        <div className={`rounded-lg border p-3 space-y-2 ${live?"border-red-500/50 bg-red-950/20":"border-border"}`}>
           <p className="font-medium">
             Confirm{" "}
             {preview.change.kind === "mode"
@@ -222,7 +245,7 @@ export function PaymentConfigurationPanel({
             <label htmlFor="payment-live-confirmation" className="block text-sm">Confirmation phrase</label>
             <Input id="payment-live-confirmation" value={confirmPhrase} onChange={e=>setConfirmPhrase(e.target.value)} autoComplete="off" spellCheck={false} className="min-h-11 font-mono" />
           </div>}
-          <div className="flex flex-wrap gap-2">
+          <DialogFooter>
             <Button
               variant={live ? "destructive" : "default"}
               disabled={
@@ -233,7 +256,8 @@ export function PaymentConfigurationPanel({
                 (live && confirmPhrase !== HITPAY_GO_LIVE_PHRASE)
               }
               onClick={() => {
-                if(live && confirmPhrase!==HITPAY_GO_LIVE_PHRASE)return;
+                if(!canWrite||requested.current||!previewMatchesCurrent||!live||confirmPhrase!==HITPAY_GO_LIVE_PHRASE||preview.blockers.length)return;
+                requested.current=true;
                 mutate.mutate({
                   change: preview.change,
                   revision: preview.revision,
@@ -244,12 +268,14 @@ export function PaymentConfigurationPanel({
             >
               Confirm exact change
             </Button>
-            <Button variant="outline" onClick={() => {setPreview(null);setConfirmPhrase("");}}>
-              Cancel
-            </Button>
-          </div>
+            <Button variant="outline" disabled={mutate.isPending} onClick={closeDialog}>Cancel</Button>
+          </DialogFooter>
         </div>
-      )}
+        )}
+        {!preview&&!mutate.isPending&&<Button variant="outline" onClick={closeDialog}>Cancel</Button>}
+        {preview&&message&&<p role="alert" className="text-sm text-rose-300">{message}</p>}
+        </DialogContent>
+      </Dialog>
       {message && (
         <p role="status" className="break-all text-sm">
           {message}

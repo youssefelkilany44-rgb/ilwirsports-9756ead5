@@ -35,7 +35,10 @@ import type {
 import { HITPAY_SETTINGS_QUERY_KEY } from "@/components/admin/HitpaySettingsPanel";
 import { AsyncButton } from "@/components/ui/async-button";
 
+import type {PaymentConfigView} from "@/lib/store/payment-configuration";
+
 interface ManualRailsCardProps {
+  authority?: PaymentConfigView;
   settings: HitpayAdminSettingsView;
   scope: string;
   readOnly?: boolean;
@@ -50,6 +53,7 @@ export function ManualRailsCard({
   scope,
   readOnly = false,
   acceptancePaused = false,
+  authority,
   revision = null,
 }: ManualRailsCardProps) {
   const qc = useQueryClient();
@@ -292,19 +296,29 @@ export function ManualRailsCard({
     settings.duitnowAccountName;
   const isQrVerified = Boolean(settings.duitnow?.qr_verified_at);
 
-  const cleanWhatsappDigits = whatsapp.replace(/[^\d]/g, "");
+  const savedWhatsapp=settings.whatsapp_number??settings.whatsappNumber??"";
+  const cleanWhatsappDigits = savedWhatsapp.replace(/[^\d]/g, "");
 
   // Readiness checklist calculations (D11: verified QR + payee name; account number optional)
-  const isWaPhoneConfigured = /^\+?[1-9]\d{6,14}$/.test(whatsapp.trim());
+  const isWaPhoneConfigured = /^\+?[1-9]\d{6,14}$/.test(savedWhatsapp.trim());
   const isWaEnabled = settings.rails?.whatsapp?.enabled ?? settings.whatsappEnabled;
 
-  const isDuitNowConfigured = Boolean(activeQrUrl && activeMerchantName && isQrVerified);
+  
   const isDuitNowEnabled = settings.rails?.duitnow?.enabled ?? settings.duitnowEnabled;
 
   const activeMode = settings.active_mode ?? settings.mode;
   const isHitPayConfigured = activeMode === "live" ? settings.liveReady : settings.sandboxReady;
   const isHitPayEnabled = settings.rails?.hitpay?.enabled ?? settings.hitpayEnabled;
 
+  // Only the verified server snapshot decides customer-routing status.
+  // Stored assets and unsaved editor drafts are not provider readiness proof.
+  const routingStatus=(rail:"hitpay"|"whatsapp"|"duitnow")=>{
+    if(!authority)return {label:"Unverified",color:"text-amber-400"};
+    if(!authority.enabled[rail])return {label:"Off",color:"text-muted-foreground"};
+    if(authority.configured?.[rail]===false)return {label:"Not configured",color:"text-amber-400"};
+    if(acceptancePaused||authority.effective_domain_rails.store?.[rail]!==true)return {label:"Not available for Store",color:"text-amber-400"};
+    return {label:authority.mode==="sandbox"?"Sandbox ready":"Live ready",color:"text-emerald-400"};
+  };
   const historyList: StoreDuitNowQrHistoryItem[] = settings.duitnow?.history ?? [];
 
   return (
@@ -431,8 +445,7 @@ export function ManualRailsCard({
       <div className="rounded-2xl border border-border/70 bg-surface-1 p-5 shadow-sm">
         <h4 className="font-display text-sm font-bold text-foreground">Rail Readiness Checklist</h4>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          System verification of credentials and assets required before customer orders can route to
-          each rail.
+          Stored credentials and server-authorized Store routing in the selected environment. Ready does not mean an external payment has settled.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -441,15 +454,8 @@ export function ManualRailsCard({
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground">HitPay Gateway</span>
               <span
-                className={`text-[10px] font-semibold uppercase tracking-wider ${
-                  isHitPayConfigured && isHitPayEnabled ? "text-emerald-400" : "text-amber-400"
-                }`}
-              >
-                {readOnly || acceptancePaused
-                  ? "Unverified"
-                  : isHitPayConfigured && isHitPayEnabled
-                    ? "Active ✓"
-                    : "Incomplete"}
+                className={`text-[10px] font-semibold uppercase tracking-wider ${routingStatus("hitpay").color}`}>
+                {routingStatus("hitpay").label}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -485,15 +491,8 @@ export function ManualRailsCard({
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground">DuitNow QR + OCR</span>
               <span
-                className={`text-[10px] font-semibold uppercase tracking-wider ${
-                  isDuitNowConfigured && isDuitNowEnabled ? "text-emerald-400" : "text-amber-400"
-                }`}
-              >
-                {readOnly || acceptancePaused
-                  ? "Unverified"
-                  : isDuitNowConfigured && isDuitNowEnabled
-                    ? "Active ✓"
-                    : "Incomplete"}
+                className={`text-[10px] font-semibold uppercase tracking-wider ${routingStatus("duitnow").color}`}>
+                {routingStatus("duitnow").label}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -529,15 +528,8 @@ export function ManualRailsCard({
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground">WhatsApp Direct</span>
               <span
-                className={`text-[10px] font-semibold uppercase tracking-wider ${
-                  isWaPhoneConfigured && isWaEnabled ? "text-emerald-400" : "text-amber-400"
-                }`}
-              >
-                {readOnly || acceptancePaused
-                  ? "Unverified"
-                  : isWaPhoneConfigured && isWaEnabled
-                    ? "Active ✓"
-                    : "Incomplete"}
+                className={`text-[10px] font-semibold uppercase tracking-wider ${routingStatus("whatsapp").color}`}>
+                {routingStatus("whatsapp").label}
               </span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-[11px] text-muted-foreground">
@@ -637,7 +629,7 @@ export function ManualRailsCard({
                       {readOnly || acceptancePaused
                         ? "Stored QR; availability unverified"
                         : isQrVerified
-                          ? "Active On Storefront"
+                          ? authority?.mode==="sandbox" ? "Live QR stored; Sandbox uses test QR" : "Verified Live QR stored"
                           : "Verification Needed"}
                     </span>
                   </div>
