@@ -89,7 +89,8 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "POST" })
     // The legacy enabled flag alone is not authority to initiate a NEW payment.
     if(request){
       const {resolveOptionalRequestUserId,assertOrderBuyerAccess}=await import("@/lib/duitnow-ocr.server");
-      await assertOrderBuyerAccess({orderId:request.order_id,callerUserId:request.guest_token?null:await resolveOptionalRequestUserId(),guestToken:request.guest_token??null});
+      const callerUserId=request.guest_token?null:await resolveOptionalRequestUserId();
+      await assertOrderBuyerAccess({orderId:request.order_id,callerUserId,guestToken:request.guest_token??null});
       const {assertOrderRailAllowed}=await import("@/lib/payment-rails.server");
       const access=await assertOrderRailAllowed(request.order_id,"duitnow");
       if(access.domain!=="store")throw Error("Store order required");
@@ -97,7 +98,21 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "POST" })
       if(error||!order)throw Error("Order unavailable");
       const {data:state,error:stateError}=await supabaseAdmin.rpc("admin_payment_readiness_v2");
       if(stateError||!state||(state as any).mode!==order.payment_mode||(state as any).ready?.duitnow!==true)return {url:null};
-      if(order.payment_mode==="sandbox")return {url:"/sandbox-duitnow-test.svg"};
+      if(order.payment_mode==="sandbox"){
+        // The real destination is a separate, opt-in owner preview, never the sandbox payment rail.
+        if(callerUserId){
+          try{
+            const {assertAdmin}=await import("@/lib/require-admin.server");
+            await assertAdmin(callerUserId);
+            const {data:stored,error:storedError}=await supabaseAdmin.from("hitpay_settings")
+              .select("duitnow_enabled, duitnow_qr_verified_at, duitnow_qr_image_url, duitnow_account_name").eq("id",1).maybeSingle();
+            if(!storedError&&stored?.duitnow_enabled===true&&stored.duitnow_qr_verified_at&&stored.duitnow_qr_image_url?.trim()&&stored.duitnow_account_name?.trim()){
+              return {url:"/sandbox-duitnow-test.svg",owner_preview_url:stored.duitnow_qr_image_url};
+            }
+          }catch{/* Optional administrative preview cannot interrupt a test checkout. */}
+        }
+        return {url:"/sandbox-duitnow-test.svg"};
+      }
       if(order.payment_mode!=="live")return {url:null};
     }
     // This public, order-unbound endpoint must fail closed until the payment
@@ -618,15 +633,16 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
     const paymentId=verified.payment_id;
     let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
+    let receiptConfidence:"high_confidence"|"needs_review"|"mismatch"="needs_review";
     if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
-      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,userId)).receipt_status; } catch {receiptStatus="ocr_failed";}
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,userId);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
       if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
       if(order.payment_mode==="live")try { await supabaseAdmin.rpc("create_notification",{_user_id:userId,_type:"payment_submitted",_title:"Receipt received - pending review",_body:"We have received your DuitNow receipt.",_link:"/orders"}); } catch { /* non-authoritative notification */ }
     }
     let whatsappNumber:string|null=null;
     if(order.payment_mode==="live"&&!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
-    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
+    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,receipt_confidence:receiptConfidence,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
   });
 
 export const getGuestStoreReceiptUploadUrl = createServerFn({method:"POST"})
@@ -685,14 +701,15 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
     if(verified.created&&(verified.payment_status!=="pending_review"||verified.order_status!=="pending_review"))throw Error("manual_proof_unverified");
     const paymentId=verified.payment_id;
     let receiptStatus:"pending"|"analyzed"|"ocr_failed"="pending";
+    let receiptConfidence:"high_confidence"|"needs_review"|"mismatch"="needs_review";
     if(verified.created){
       assertQuotedStoreManualPaymentMode(order.payment_mode);
-      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); receiptStatus=(await runDuitNowReceiptOcr(paymentId,null)).receipt_status; } catch {receiptStatus="ocr_failed";}
+      try { const {runDuitNowReceiptOcr}=await import("@/lib/duitnow-ocr.server"); const outcome=await runDuitNowReceiptOcr(paymentId,null);receiptStatus=outcome.receipt_status;receiptConfidence=outcome.confidence; } catch {receiptStatus="ocr_failed";}
       if(order.payment_mode==="live")try { const {notifyAdmins}=await import("@/lib/notify-admins.server"); await notifyAdmins({title:"New DuitNow receipt to review",body:"A store order is awaiting verification.",url:"/admin/payments",dedupeKey:"duitnow-proof:"+paymentId,event:"payment_to_review",source:"orders.duitnow_proof"}); } catch { /* committed receipt must remain recoverable */ }
     }
     let whatsappNumber:string|null=null;
     if(order.payment_mode==="live"&&!data.reconcile_only&&verified.created)try {const {data:dep}=await supabaseAdmin.from("store_deployment").select("whatsapp_order_number").eq("id",true).maybeSingle();whatsappNumber=dep?.whatsapp_order_number??null;}catch { /* contact is optional after commit */ }
-    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
+    return {ok:true as const,payment_id:paymentId,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_status:receiptStatus,receipt_confidence:receiptConfidence,whatsapp_number:whatsappNumber,created:verified.created,payment_status:verified.payment_status,order_status:verified.order_status};
   });
 
 const WhatsAppOrderClaimSchema = z

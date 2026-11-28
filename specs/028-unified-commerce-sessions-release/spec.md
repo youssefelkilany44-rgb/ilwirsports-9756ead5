@@ -112,3 +112,8 @@ Append-only. Where A1 conflicts with an earlier line, A1 wins and the earlier li
 - FR-028-109 Memberships + Boost XP: HitPay only (locked).
 - FR-028-110 League manual payments: pending_review → Approve & Fulfil via paid CAS → entry active.
 - FR-028-111 Instant sync ≤ 2 s p95 for every payment toggle, backend + frontend; server re-validates.
+
+
+## R111 clarification — Sandbox/Live checkout continuity and OCR
+- FR-028-004/111: server events and reconnect/focus reconciliation remain authoritative (R101 owner-selected no fixed configuration poll); recover from transport errors locally, never crash the whole checkout, measure p95 separately.
+- FR-028-005/106/101/102: a checkout remains bound to its original environment. Global mode mismatch must deny new payment attempts and show explicit recovery instead of a generic pause. Sandbox repeats receipt capture, advisory OCR feedback and review UX, without real settlement. A verified administrator who owns a Sandbox order may explicitly preview the exact verified Live QR separately; it cannot be the Sandbox payment destination or be returned to ordinary customers/guests. Clear stale QR/preview on authority change. OCR confidence is advisory, not payment approval; an already-settled proof directs to the saved order.

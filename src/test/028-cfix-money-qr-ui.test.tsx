@@ -384,3 +384,50 @@ describe("R110 member postcode validation",()=>{
   expect(document.getElementById("post")).not.toHaveAttribute("aria-invalid","true");
  });
 });
+
+describe("R111 production mode transition",()=>{
+ it("contains a rejected QR read even with the production throw-on-error default",async()=>{
+  const client=new QueryClient({defaultOptions:{queries:{retry:false,throwOnError:true},mutations:{retry:false}}});
+  await enterPaymentStep(client);
+  await screen.findByAltText("checkout.duitnowQrAlt");
+  h.getQr.mockRejectedValue(new Error("[duitnow_qr_unavailable]"));
+  act(()=>h.event!());
+  await screen.findByText(/could not check.*payment QR/i);
+  expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+ });
+ it("keeps the old sandbox order visible and provides recovery when switched to live",async()=>{
+  h.createOrder.mockImplementation(async({data})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"sandbox",creation_request_id:data.creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote}));
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});
+  await enterPaymentStep();
+  await screen.findByAltText("checkout.duitnowQrAlt");
+  h.resolveRails.mockResolvedValue({rails:[],limited_by:[],free:false,hold_reason:"mode_changed"});
+  h.getQr.mockRejectedValue(new Error("[duitnow_qr_unavailable]"));
+  act(()=>h.event!());
+  expect(await screen.findByText(/payment environment has changed/i)).toBeInTheDocument();
+  expect(screen.queryByAltText("checkout.duitnowQrAlt")).toBeNull();
+  expect(screen.queryByText("Checkout is paused, please try again shortly.")).toBeNull();
+  expect(h.createOrder).toHaveBeenCalledTimes(1);
+  h.resolveRails.mockResolvedValue({rails:["duitnow"],limited_by:[],free:false});
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg"});
+  act(()=>h.event!());
+  expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src","/sandbox-duitnow-test.svg");
+ });
+});
+
+describe("R111 owner QR parity",()=>{
+ it("reveals only the separate configured QR and clears it on authority change",async()=>{
+  h.createOrder.mockImplementation(async({data})=>({id:ORDER,user_id:ACTOR,guest_token:null,status:"pending",payment_mode:"sandbox",creation_request_id:data.creation_request_id,total_cents:3000,currency:"MYR",commerce_quote:quote}));
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg",owner_preview_url:"https://verified.invalid/blue-qr"});
+  await enterPaymentStep();
+  expect(await screen.findByAltText("checkout.duitnowQrAlt")).toHaveAttribute("src","/sandbox-duitnow-test.svg");
+  expect(screen.queryByAltText("Configured Live DuitNow QR (owner preview)")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Show configured QR"}));
+  expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/blue-qr");
+  h.getQr.mockResolvedValue({url:"/sandbox-duitnow-test.svg",owner_preview_url:"https://verified.invalid/new-blue-qr"});
+  act(()=>h.event!());
+  await screen.findByRole("button",{name:"Show configured QR"});
+  expect(screen.queryByAltText("Configured Live DuitNow QR (owner preview)")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Show configured QR"}));
+  expect(screen.getByAltText("Configured Live DuitNow QR (owner preview)")).toHaveAttribute("src","https://verified.invalid/new-blue-qr");
+ });
+});

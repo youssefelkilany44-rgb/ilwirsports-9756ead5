@@ -56,6 +56,8 @@ export type ResolvedCheckoutRails = {
   selected_rails?: PaymentRail[];
   limited_by: CheckoutLimitingItem[];
   free: boolean;
+  /** Existing payment environment differs from the global environment. Never authorizes a rail. */
+  hold_reason?: "mode_changed";
 };
 
 function parseProductRails(
@@ -102,7 +104,7 @@ async function resolveCheckoutRailsInternal(
     throw new Error("[rail_resolution_failed] Order prices are unavailable — refresh checkout");
   }
   const settings = await loadRailSettings();
-  if (trustedOrderMode !== undefined && settings.mode !== undefined && trustedOrderMode !== settings.mode) return { rails: [], limited_by: [], free: false };
+  if (trustedOrderMode !== undefined && settings.mode !== undefined && trustedOrderMode !== settings.mode) return { rails: [], limited_by: [], free: false, hold_reason: "mode_changed" };
 
   if ((HITPAY_ONLY_LOCKED_DOMAINS as readonly string[]).includes(domain)) {
     return {
