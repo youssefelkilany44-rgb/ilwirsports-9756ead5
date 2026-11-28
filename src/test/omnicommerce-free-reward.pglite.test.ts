@@ -89,6 +89,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     const ve=sandbox.indexOf("CREATE FUNCTION",vs);
     await db.exec(sandbox.slice(vs,ve));
     await db.exec(migration("20261128213500_spec038_reward_sandbox_convergence"));
+    await db.exec(migration("20261128214500_spec038_canonical_event_scope"));
     await db.query("insert into auth.users values ($1),($2),($3)", [user, admin, other]);
     await db.query("insert into user_roles values ($1,'admin')", [admin]);
     await db.query(
@@ -223,6 +224,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       expect(await rpc("omni_growth_dispatch_event", [c!.event_id, c!.lease_token])).toMatchObject({
         state: "completed",
         workflow_runs_enqueued: 0,
+        evidence: "record_only_reward",
       });
     }
     const saved = (

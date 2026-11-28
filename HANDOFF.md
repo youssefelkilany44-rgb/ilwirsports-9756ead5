@@ -1,3 +1,9 @@
+## 2026-11-29 MYT - R128 canonical event scope
+
+- R127 main 7ed8d0ff; Lovable Ready, reward policy/grant tables installed, zero policy/grant rows. Public runtime digest 7131f932cdcf637141c38108ddd168f6a3beb7987b493e5fd6a0757db99cecfd.
+- R128 forward migration: source order mode and explicit simulation marker checked at dispatch and again at execution; free/reward events evidence-only, no automatic campaigns. 15/15 disposable SQL tests. Exact six-migration target-schema rollback rehearsal passed, including synthetic immutable audit append and actual audit triggers; no production event relations persisted after rollback.
+- Evidence: specs/038-omnicommerce/r128-canonical-event-scope-20261129.md. Full guard, merge and atomic production install still pending at this checkpoint. Retain all 25 annotations and 795 requirements.
+
 ## 2026-11-29 MYT - R127 reward / Sandbox convergence
 
 - R126 PR #249 merged d5a0b0f492e1ede72af962387bd661ce5a12ac7c after protected guard and real disposable SQL test. Lovable exact import Ready; publish request 6d67f1b0-d71c-4c58-9738-20f27bd79ed8 accepted, actual public runtime separate.
