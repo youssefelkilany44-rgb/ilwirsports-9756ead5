@@ -1,3 +1,4 @@
+-- allow-truncate: only ACL privilege revocations and privilege-name checks; no TRUNCATE statement.
 -- REVIEW ONLY. R34 membership authority v2. Do not apply without exact
 -- installed catalog/owner/ACL preflight, independent review and isolated grants.
 -- Replaces R33 cancellation candidate; do NOT run both.
