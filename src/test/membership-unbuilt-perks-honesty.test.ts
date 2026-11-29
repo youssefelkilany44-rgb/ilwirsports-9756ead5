@@ -20,18 +20,13 @@ import { isPerkUnbuilt, UNBUILT_PERKS } from "@/lib/membership-perks";
 const ROUTE = path.resolve("src/routes/membership.overview.tsx");
 
 describe("UNBUILT_PERKS classification", () => {
-  it("classifies the host-discovery perks the page used to advertise as unbuilt", () => {
+  it("classifies the remaining unbuilt perks honestly", () => {
     for (const perk of [
-      "host.featured",
-      "host.spotlight7d",
-      "host.proTools",
       "host.topOfSessions",
       "host.topOfHome",
       "vip",
       "themes.custom",
       "support.priority",
-      "missions.membersOnly",
-      "voices.all",
       "leagues.coachTools",
       "clubs.featured",
     ] as const) {
@@ -39,10 +34,15 @@ describe("UNBUILT_PERKS classification", () => {
     }
   });
 
-  it("treats the shipped store and boost perks as BUILT", () => {
+  it("treats the shipped store, boost, and R149 ILWIR+ perks as BUILT", () => {
     // These have real server gates today; labelling them "Coming soon" would be
     // the opposite error.
     for (const perk of [
+      "host.featured",
+      "host.spotlight7d",
+      "host.proTools",
+      "missions.membersOnly",
+      "voices.all",
       "store.discount5",
       "store.discount10",
       "store.freeShipping",

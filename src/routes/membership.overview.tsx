@@ -65,14 +65,17 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "host.featured": {
     label: "Featured sessions",
     how: "Your sessions show the Featured badge automatically.",
+    to: "/sessions",
   },
   "host.spotlight7d": {
     label: "7-day spotlight",
     how: "Each new session you publish gets a 7-day boost on Discover.",
+    to: "/sessions/new",
   },
   "host.proTools": {
     label: "Pro host tools",
     how: "Roster, attendance, and templates — built in to Host.",
+    to: "/sessions",
   },
   "host.topOfSessions": {
     label: "Top of Sessions",
@@ -95,6 +98,7 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "missions.membersOnly": {
     label: "Members-only missions",
     how: "Extra missions that only members can complete.",
+    to: "/profile",
   },
   "streak.freezes2": {
     label: "Streak freezes ×2",
@@ -104,6 +108,7 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "voices.all": {
     label: "All coach voices",
     how: "Pick any voice for session cues and reminders.",
+    to: "/settings",
   },
   "store.earlyAccess48h": {
     label: "Drops 48h early",

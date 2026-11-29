@@ -176,30 +176,13 @@ export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
 export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
   // Coach dashboards — no data pipeline or UI surface yet.
   "leagues.coachTools",
-  // Host discovery ranking — no ranking implementation on Discover/Home/Sessions.
-  "host.featured",
-  "host.spotlight7d",
-  "host.proTools",
+  // Top-of-list placement overrides (R149 shipped host.featured, host.spotlight7d,
+  // host.proTools, missions.membersOnly, and voices.all with server gates).
   "host.topOfSessions",
   "host.topOfHome",
   // Communities featured ranking — no ordering signal in Discover clubs.
   "clubs.featured",
-  // NOTE: boost.24hMonthly (Pro) and boost.7dMonthly (Elite) are now BUILT —
-  // grant_monthly_membership_boosts() + its monthly pg_cron (migration
-  // 20260823140100, applied to prod) grant a source='membership' xp_boost that
-  // the existing xp_events_apply_boost trigger auto-applies. Removed from this
-  // list so the "Coming soon" badge disappears, backed by live code.
-  // No missions system, coach-voice picker, custom theming, priority support
-  // routing, or concierge/VIP surface.
-  //
-  // `barakahFund` was REMOVED from PerkKey entirely on 2026-09-06 rather than
-  // left here. Listing a charitable pledge as "Coming soon" is still making the
-  // pledge, and the app had no mechanism to honour, track or report on it.
-  // Elite keeps the benefits the store can actually deliver today, each with a
-  // real gate: store.earlyAccess72h, store.discount10, store.freeShipping and
-  // boost.7dMonthly.
-  "missions.membersOnly",
-  "voices.all",
+  // Custom theming, priority support routing, and concierge/VIP surface.
   "themes.custom",
   "support.priority",
   "vip",
