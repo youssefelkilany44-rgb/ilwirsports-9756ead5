@@ -551,7 +551,8 @@ export function LiveNearYou({
     <Link
       {...linkProps}
       aria-label={`Discovery: ${headline}. ${insight}`}
-      className="group relative mx-5 mt-5 block overflow-hidden rounded-2xl border border-gold/20 bg-[#0b1713] px-4 py-4 shadow-[0_14px_35px_-24px_rgba(0,0,0,0.9)] transition-colors hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+      style={{ background: "var(--surface-card-emerald)" }}
+      className="group relative mx-5 mt-5 block overflow-hidden rounded-2xl border border-gold/25 px-4 py-4 shadow-[var(--shadow-1)] transition-colors hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
     >
       {/* Content leads; no parallax words, glow ring, or particle effects. */}
       {/* Header row */}
@@ -561,20 +562,20 @@ export function LiveNearYou({
             ref={radarRef}
             data-testid="home-region-radar"
             data-radar-motion={radarActive ? "running" : "paused"}
-            className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-[#092b21]"
+            className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-emerald-core/15"
             aria-hidden="true"
           >
-            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-300/25" />
-            <span className="pointer-events-none absolute inset-[10px] rounded-full border border-emerald-300/20" />
+            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-core/30" />
+            <span className="pointer-events-none absolute inset-[10px] rounded-full border border-emerald-core/20" />
             <span
               className={`pointer-events-none absolute inset-[4px] rounded-full ${radarActive ? "motion-safe:animate-[ilwir-home-radar-sweep_4.8s_linear_infinite]" : ""}`}
               style={{ background: "conic-gradient(from 0deg, transparent 0deg 269deg, rgb(74 222 128 / 0.02) 280deg, rgb(74 222 128 / 0.4) 354deg, transparent 360deg)" }}
             />
-            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-300/25" />
-            <Radar className="relative z-10 h-5 w-5 text-emerald-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]" />
+            <span className="pointer-events-none absolute inset-[5px] rounded-full border border-emerald-core/30" />
+            <Radar className="relative z-10 h-5 w-5 text-emerald-core" />
           </div>
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-200">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-glow">
               <span className="relative inline-flex h-1.5 w-1.5">
                 {!reduced && (
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75 animate-ping" />
@@ -591,7 +592,7 @@ export function LiveNearYou({
               {headline}
             </p>
 
-            <p className="mt-1 text-[12px] leading-snug text-pearl/80">
+            <p className="mt-1 text-[12px] leading-snug text-mist">
               {confidence === "precise"
                 ? `Live sessions within ${radiusKm} km of you`
                 : confidence === "approximate"
@@ -617,7 +618,7 @@ export function LiveNearYou({
       </div>
 
       {/* Stat row — always render the premium dashboard, even at zero. */}
-      <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-black/20">
+      <div className="relative mt-4 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card/85">
         <Stat
           icon={<MapPin className="h-3 w-3" />}
           label={`Within ${radiusKm} km`}

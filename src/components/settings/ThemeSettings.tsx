@@ -1,6 +1,11 @@
 import { useEffect } from "react";
-import { Moon, Sun } from "lucide-react";
-import { useThemePrefsStore, applyThemeMode, type ThemeMode } from "@/lib/theme-prefs";
+import { Contrast, Moon, Sun } from "lucide-react";
+import {
+  useThemePrefsStore,
+  applyThemeMode,
+  applyClarityMode,
+  type ThemeMode,
+} from "@/lib/theme-prefs";
 import { useCircularWaveThemeToggle } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
@@ -12,11 +17,13 @@ const OPTIONS: { key: ThemeMode; labelKey: string; subKey: string; Icon: typeof 
 
 /**
  * Theme preference UI for /settings. Persists via zustand and applies the
- * `.light` class on <html> immediately so the whole app reflects it.
+ * `.light` class and `data-clarity="high"` attribute on <html> immediately.
  */
 export function ThemeSettings() {
   const mode = useThemePrefsStore((s) => s.mode);
   const setMode = useThemePrefsStore((s) => s.setMode);
+  const clarity = useThemePrefsStore((s) => s.clarity);
+  const setClarity = useThemePrefsStore((s) => s.setClarity);
   const toggleWithWave = useCircularWaveThemeToggle();
   const { t } = useI18n();
 
@@ -24,6 +31,12 @@ export function ThemeSettings() {
   useEffect(() => {
     applyThemeMode(mode);
   }, [mode]);
+
+  useEffect(() => {
+    applyClarityMode(clarity);
+  }, [clarity]);
+
+  const highClarity = clarity === "high";
 
   return (
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
@@ -54,7 +67,7 @@ export function ThemeSettings() {
                 );
               }}
               className={cn(
-                "rounded-2xl border px-3 py-2.5 text-left transition",
+                "cursor-pointer rounded-2xl border px-3 py-2.5 text-left transition",
                 active
                   ? "border-emerald-glow/60 bg-emerald-glow/15 text-pearl shadow-[0_0_18px_-6px_var(--emerald-glow)]"
                   : "border-border bg-onyx/30 text-mist hover:text-pearl",
@@ -66,6 +79,45 @@ export function ThemeSettings() {
             </button>
           );
         })}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-onyx/30 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <Contrast
+            className={cn(
+              "mt-0.5 h-4 w-4 shrink-0",
+              highClarity ? "text-gold" : "text-mist",
+            )}
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-pearl">High Clarity</p>
+            <p className="text-[10px] text-mist">
+              Sharper card borders and brighter secondary text for dimmed OLED and outdoor viewing
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={highClarity}
+          aria-label="Toggle High Clarity mode"
+          onClick={() => setClarity(highClarity ? "standard" : "high")}
+          className={cn(
+            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
+            highClarity
+              ? "border-gold/60 bg-gold/25"
+              : "border-border bg-graphite/60",
+          )}
+        >
+          <span
+            className={cn(
+              "inline-block h-4 w-4 rounded-full transition-transform",
+              highClarity
+                ? "translate-x-5 bg-gold shadow-sm"
+                : "translate-x-1 bg-mist",
+            )}
+          />
+        </button>
       </div>
     </section>
   );

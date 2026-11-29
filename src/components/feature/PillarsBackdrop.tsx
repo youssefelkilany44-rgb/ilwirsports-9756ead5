@@ -26,7 +26,7 @@ export function PillarsBackdrop() {
             "radial-gradient(closest-side, color-mix(in oklab, var(--emerald-glow) 10%, transparent), transparent 70%)",
         }}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,color-mix(in_oklab,var(--onyx)_72%,transparent)_100%)]" />
+      <div className="pillars-vignette-dark absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,color-mix(in_oklab,var(--onyx)_72%,transparent)_100%)]" />
     </div>
   );
 }

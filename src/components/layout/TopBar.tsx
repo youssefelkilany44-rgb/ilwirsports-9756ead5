@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, Bot } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { runCircularWaveTransition } from "@/hooks/use-theme";
 import { MembershipHeaderChip } from "@/components/membership/MembershipEntry";
 import { StaffLensToggle } from "@/components/staff/StaffLensToggle";
 
@@ -174,13 +175,24 @@ export function TopBar() {
           <StaffLensToggle />
           <MembershipHeaderChip />
           <motion.button
-            onClick={toggleBarakah}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const isKeyboard = e.clientX === 0 && e.clientY === 0;
+              const x = isKeyboard ? Math.round(rect.left + rect.width / 2) : e.clientX;
+              const y = isKeyboard ? Math.round(rect.top + rect.height / 2) : e.clientY;
+              runCircularWaveTransition({
+                apply: () => toggleBarakah({ x, y }),
+                origin: { clientX: x, clientY: y },
+                duration: 1150,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              });
+            }}
             aria-pressed={barakah}
             aria-label={barakah ? "Barakah mode on" : "Toggle Barakah mode"}
             whileTap={tap}
             transition={transitions.spring}
             className={cn(
-              "tap-44 group flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
+              "tap-44 cursor-pointer group flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
               barakah
                 ? "border-gold/50 bg-gold/10 text-gold glow-gold-sm premium-shine"
                 : "border-transparent bg-transparent text-mist hover:text-pearl",

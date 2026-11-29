@@ -39,7 +39,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
-import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
+import { useThemePrefsStore, applyThemeMode, applyClarityMode } from "@/lib/theme-prefs";
 import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
@@ -666,9 +666,13 @@ function RootComponent() {
   // whenever it changes. SSR renders night by default; the .light class is
   // added on the client after hydration if the user picked day mode.
   const themeMode = useThemePrefsStore((s) => s.mode);
+  const clarityMode = useThemePrefsStore((s) => s.clarity);
   useEffect(() => {
     applyThemeMode(themeMode);
   }, [themeMode]);
+  useEffect(() => {
+    applyClarityMode(clarityMode);
+  }, [clarityMode]);
   const toasterTheme = themeMode === "day" ? "light" : "dark";
 
   // Stability policy: the ONLY service worker we keep registered is the

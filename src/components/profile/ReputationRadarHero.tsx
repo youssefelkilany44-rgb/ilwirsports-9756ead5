@@ -114,9 +114,7 @@ function ReputationRadarHeroInner({
         className,
       )}
       style={{
-        background:
-          "radial-gradient(120% 70% at 50% 0%, oklch(0.78 0.17 156 / 0.10), transparent 60%)," +
-          "linear-gradient(160deg, oklch(0.13 0.02 160 / 0.92) 0%, oklch(0.08 0.005 160 / 0.92) 100%)",
+        background: "var(--surface-hero-radar)",
       }}
     >
       {(title || subtitle) && (

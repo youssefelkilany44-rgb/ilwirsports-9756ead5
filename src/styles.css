@@ -134,8 +134,8 @@
 
   /* Surfaces */
   --onyx: oklch(0.13 0 0); /* #0A0A0A */
-  --obsidian: oklch(0.19 0 0); /* #161616 — R140 night card legibility lift */
-  --graphite: oklch(0.24 0 0); /* #222222 */
+  --obsidian: oklch(0.205 0.004 160); /* R146 dark-mode card separation lift */
+  --graphite: oklch(0.265 0.005 160); /* R146 secondary control separation lift */
 
   /* Accents */
   --emerald-core: oklch(0.68 0.16 158); /* #0FAE72 */
@@ -146,7 +146,7 @@
   --gold-soft: oklch(0.86 0.08 84);
 
   --pearl: oklch(0.97 0.005 90); /* #F5F5F2 */
-  --mist: oklch(0.77 0.005 90); /* #B5B5B5 — R140 low-brightness readability lift */
+  --mist: oklch(0.81 0.006 90); /* R146 dark-mode secondary copy clarity lift */
 
   /* Semantic mapping */
   --background: var(--onyx);
@@ -165,8 +165,8 @@
   --accent-foreground: oklch(0.13 0 0);
   --destructive: oklch(0.62 0.22 27);
   --destructive-foreground: var(--pearl);
-  --border: oklch(1 0 0 / 14%);
-  --input: oklch(1 0 0 / 18%);
+  --border: oklch(1 0 0 / 21%);
+  --input: oklch(1 0 0 / 26%);
   --ring: var(--emerald-core);
 
   /* Theme-adaptive hero & featured card surfaces (Night + Day parity) */
@@ -223,12 +223,12 @@
   --surface-1: var(--onyx);
   --surface-2: var(--obsidian);
   --surface-3: var(--graphite);
-  --surface-glass: oklch(1 0 0 / 0.04);
-  --surface-elevated: oklch(0.2 0 0);
+  --surface-glass: oklch(1 0 0 / 0.068);
+  --surface-elevated: oklch(0.22 0.004 160);
 
   /* Hairlines & active borders */
-  --hairline: oklch(1 0 0 / 0.07);
-  --hairline-strong: oklch(1 0 0 / 0.14);
+  --hairline: oklch(1 0 0 / 0.135);
+  --hairline-strong: oklch(1 0 0 / 0.24);
   --border-active-emerald: oklch(0.68 0.16 158 / 0.55);
   --border-active-gold: oklch(0.78 0.12 82 / 0.55);
 
@@ -270,20 +270,63 @@
   --action-bar-pad-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
 
+/* R146: Luxury Barakah Liquid Gold Mode — Night (Obsidian-Bronze) & Day (Champagne Gold Alabaster) */
 .barakah {
-  --background: oklch(0.13 0.015 160);
+  --onyx: oklch(0.145 0.022 76);
+  --obsidian: oklch(0.215 0.024 76);
+  --graphite: oklch(0.275 0.024 76);
+  --background: var(--onyx);
+  --card: var(--obsidian);
+  --popover: var(--obsidian);
+  --secondary: var(--graphite);
+  --muted: var(--graphite);
+  --border: oklch(0.86 0.08 82 / 24%);
+  --input: oklch(0.86 0.08 82 / 28%);
+  --gold: oklch(0.83 0.125 82);
+  --gold-soft: oklch(0.90 0.085 84);
+  --gradient-barakah:
+    radial-gradient(120% 85% at 50% 0%, oklch(0.68 0.125 82 / 0.26), transparent 62%),
+    radial-gradient(85% 65% at 100% 100%, oklch(0.55 0.10 74 / 0.20), transparent 72%);
 }
 
-/* R145: High-Clarity mode overrides (opt-in contrast boost for dimmed OLED & outdoor legibility) */
+html.light .barakah {
+  --onyx: oklch(0.955 0.018 84);
+  --obsidian: oklch(0.992 0.008 84);
+  --graphite: oklch(0.91 0.022 84);
+  --background: var(--onyx);
+  --card: var(--obsidian);
+  --popover: var(--obsidian);
+  --secondary: var(--graphite);
+  --muted: var(--graphite);
+  --border: oklch(0.48 0.075 78 / 28%);
+  --input: oklch(0.48 0.075 78 / 36%);
+  --gold-ink: oklch(0.44 0.125 74);
+  --gradient-barakah:
+    radial-gradient(120% 80% at 50% 0%, oklch(0.86 0.095 82 / 0.28), transparent 60%),
+    radial-gradient(85% 60% at 100% 100%, oklch(0.82 0.08 78 / 0.20), transparent 70%);
+}
+
+/* R146: Hide dark-mode radial vignette in Day mode so no smoky ring/peephole appears */
+html.light .pillars-vignette-dark {
+  opacity: 0;
+}
+
+/* R145/R146: High-Clarity mode overrides (opt-in contrast boost for dimmed OLED & outdoor legibility) */
 html[data-clarity="high"] {
-  --border: oklch(1 0 0 / 24%);
-  --input: oklch(1 0 0 / 28%);
-  --mist: oklch(0.84 0.005 90);
+  --obsidian: oklch(0.225 0.005 160);
+  --graphite: oklch(0.29 0.006 160);
+  --border: oklch(1 0 0 / 32%);
+  --input: oklch(1 0 0 / 36%);
+  --hairline: oklch(1 0 0 / 0.22);
+  --hairline-strong: oklch(1 0 0 / 0.34);
+  --mist: oklch(0.88 0.005 90);
 }
 html.light[data-clarity="high"] {
-  --border: oklch(0.2 0.02 210 / 42%);
-  --input: oklch(0.2 0.02 210 / 48%);
-  --mist: oklch(0.32 0.01 250);
+  --border: oklch(0.2 0.02 210 / 48%);
+  --input: oklch(0.2 0.02 210 / 54%);
+  --hairline: oklch(0 0 0 / 0.16);
+  --hairline-strong: oklch(0 0 0 / 0.28);
+  --mist: oklch(0.30 0.01 250);
 }
 
 /* ============================================================

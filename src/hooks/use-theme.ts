@@ -75,7 +75,6 @@ export function useCircularWaveThemeToggle() {
         apply(next);
         return;
       }
-      // Fallback path still flips the theme (see above).
 
       ensureWaveStyle();
       const radius = maxCoverRadius(x, y);
@@ -94,4 +93,53 @@ export function useCircularWaveThemeToggle() {
     },
     [],
   );
+}
+
+type CircularWaveOptions = {
+  apply: () => void;
+  origin?: { clientX: number; clientY: number };
+  duration?: number;
+  easing?: string;
+};
+
+/**
+ * Shared circular View Transition helper used by Luxury Barakah Gold
+ * button-origin liquid-swim transitions (1150ms).
+ */
+export function runCircularWaveTransition({
+  apply,
+  origin,
+  duration = 1150,
+  easing = "cubic-bezier(0.16, 1, 0.3, 1)",
+}: CircularWaveOptions) {
+  haptic(12);
+
+  const x = origin?.clientX ?? (typeof window !== "undefined" ? window.innerWidth / 2 : 0);
+  const y = origin?.clientY ?? (typeof window !== "undefined" ? window.innerHeight / 2 : 0);
+
+  const doc = typeof document === "undefined" ? undefined : document as
+    Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+  const reduced =
+    typeof window !== "undefined" &&
+    typeof matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (!doc?.startViewTransition || reduced) {
+    apply();
+    return;
+  }
+
+  ensureWaveStyle();
+  const radius = maxCoverRadius(x, y);
+  doc.startViewTransition(() => {
+    apply();
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      {
+        duration,
+        easing,
+        pseudoElement: "::view-transition-new(root)",
+      },
+    );
+  });
 }

@@ -12,9 +12,11 @@ import { persist } from "zustand/middleware";
  * in src/styles.css under `.light`.
  */
 export type ThemeMode = "night" | "day";
+export type ClarityMode = "standard" | "high";
 
 export const THEME_PREFS_STORAGE_KEY = "ilwir.theme.prefs";
 export const THEME_PREFS_COOKIE_NAME = "ilwir_theme";
+export const CLARITY_PREFS_COOKIE_NAME = "ilwir_clarity";
 
 const THEME_PREFS_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -29,18 +31,36 @@ function readThemeModeCookie(): ThemeMode | null {
   return null;
 }
 
+function readClarityModeCookie(): ClarityMode | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${CLARITY_PREFS_COOKIE_NAME}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    return normalizeClarityMode(trimmed.slice(prefix.length));
+  }
+  return null;
+}
+
 interface State {
   mode: ThemeMode;
+  clarity: ClarityMode;
   setMode: (mode: ThemeMode) => void;
+  setClarity: (clarity: ClarityMode) => void;
 }
 
 export const useThemePrefsStore = create<State>()(
   persist(
     (set) => ({
       mode: readThemeModeCookie() ?? "night",
+      clarity: readClarityModeCookie() ?? "standard",
       setMode: (mode) => {
         applyThemeMode(mode);
         set({ mode });
+      },
+      setClarity: (clarity) => {
+        applyClarityMode(clarity);
+        set({ clarity });
       },
     }),
     { name: THEME_PREFS_STORAGE_KEY, skipHydration: true },
@@ -49,6 +69,10 @@ export const useThemePrefsStore = create<State>()(
 
 export function normalizeThemeMode(value: unknown): ThemeMode | null {
   return value === "day" || value === "night" ? value : null;
+}
+
+export function normalizeClarityMode(value: unknown): ClarityMode | null {
+  return value === "high" || value === "standard" ? value : null;
 }
 
 export function parsePersistedThemeMode(raw: string | null | undefined): ThemeMode | null {
@@ -61,19 +85,43 @@ export function parsePersistedThemeMode(raw: string | null | undefined): ThemeMo
   }
 }
 
-export function getThemeDocumentAttributes(mode: ThemeMode): {
+export function parsePersistedClarityMode(raw: string | null | undefined): ClarityMode | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { state?: { clarity?: unknown }; clarity?: unknown };
+    return normalizeClarityMode(parsed?.state?.clarity) ?? normalizeClarityMode(parsed?.clarity);
+  } catch {
+    return normalizeClarityMode(raw);
+  }
+}
+
+export function getThemeDocumentAttributes(
+  mode: ThemeMode,
+  clarity: ClarityMode = "standard",
+): {
   className?: string;
   style: CSSProperties;
+  "data-clarity"?: "high";
 } {
   return {
     className: mode === "day" ? "light" : undefined,
     style: { colorScheme: mode === "day" ? "light" : "dark" },
+    ...(clarity === "high" ? { "data-clarity": "high" as const } : {}),
   };
 }
 
 export function persistThemeModeCookie(mode: ThemeMode) {
   if (typeof document === "undefined") return;
   document.cookie = `${THEME_PREFS_COOKIE_NAME}=${mode}; Path=/; Max-Age=${THEME_PREFS_COOKIE_MAX_AGE}; SameSite=Lax`;
+}
+
+export function persistClarityModeCookie(clarity: ClarityMode) {
+  if (typeof document === "undefined") return;
+  if (clarity === "high") {
+    document.cookie = `${CLARITY_PREFS_COOKIE_NAME}=high; Path=/; Max-Age=${THEME_PREFS_COOKIE_MAX_AGE}; SameSite=Lax`;
+  } else {
+    document.cookie = `${CLARITY_PREFS_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+  }
 }
 
 export function clearThemeModeCookie() {
@@ -88,4 +136,16 @@ export function applyThemeMode(mode: ThemeMode) {
   const root = document.documentElement;
   root.classList.toggle("light", mode === "day");
   root.style.colorScheme = mode === "day" ? "light" : "dark";
+}
+
+/** Imperatively apply High-Clarity mode to the document. SSR-safe. */
+export function applyClarityMode(clarity: ClarityMode) {
+  if (typeof document === "undefined") return;
+  persistClarityModeCookie(clarity);
+  const root = document.documentElement;
+  if (clarity === "high") {
+    root.setAttribute("data-clarity", "high");
+  } else {
+    root.removeAttribute("data-clarity");
+  }
 }

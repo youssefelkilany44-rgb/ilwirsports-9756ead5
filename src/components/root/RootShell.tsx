@@ -94,6 +94,7 @@ export function RootShell({
       dir={documentAttributes.dir}
       className={documentAttributes.className}
       style={documentAttributes.style}
+      data-clarity={documentAttributes["data-clarity"]}
       suppressHydrationWarning
     >
       <head>
