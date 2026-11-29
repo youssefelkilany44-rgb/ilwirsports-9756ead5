@@ -168,7 +168,10 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     await cancelMembershipAtPeriodEnd(userId,c.sibling_tier,{recurringId:c.sibling_recurring_id,mode});
     c=await claim();
   }
-  if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state))throw Error("membership_checkout_requires_reconciliation");
+  if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state)){
+    const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
+    throw Error(knownReason);
+  }
   const id=c.intent_id;
   async function load(){
     const {data:i,error:e}=await db.from("membership_billing_intents").select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_creation_state,provider_creation_token,recurring_billing_id,provider_ref,checkout_url").eq("id",id).maybeSingle();

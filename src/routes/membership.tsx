@@ -234,6 +234,7 @@ function MembershipLanding() {
   // D-157: a failed checkout shows a friendly panel + Retry instead of leaking
   // the raw provider/config error and leaving the overlay up.
   const [checkoutError, setCheckoutError] = useState<MembershipAttempt | null>(null);
+  const [checkoutErrorMessage, setCheckoutErrorMessage] = useState<string | null>(null);
   const attemptRef = useRef<MembershipAttempt | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const [recoveryUnavailable, setRecoveryUnavailable] = useState(false);
@@ -378,6 +379,7 @@ function MembershipLanding() {
     attemptRef.current = attempt;
     setBusy(tier + "-" + requestedCycle);
     setCheckoutError(null);
+    setCheckoutErrorMessage(null);
     setHandoff({tier, cycle: requestedCycle});
     let redirecting = false;
     try {
@@ -398,11 +400,28 @@ function MembershipLanding() {
       if (!scope()) return;
       window.location.href = reply.url;
       redirecting = true;
-    } catch {
+    } catch (err) {
       if (!scope()) return;
       setHandoff(null);
+      const rawMsg = err instanceof Error ? err.message : "";
+      const friendly =
+        /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
+          ? "Sandbox checkout is currently restricted to authorized test or admin accounts."
+          : /already_subscribed/.test(rawMsg)
+            ? "You already have an active subscription on this plan. Refresh to see your current status."
+            : /rail_not_allowed|hitpay_not_configured/.test(rawMsg)
+              ? "HitPay checkout is currently unavailable for memberships."
+              : null;
       const retained=attemptRef.current ?? attempt;
-      try { persistMembershipAttempt(window.sessionStorage,retained); } catch { setRecoveryUnavailable(true); }
+      if (!retained.intentId) {
+        // Nothing was created server-side or at HitPay: clear the sessionStorage
+        // lock so the user is never deadlocked on other plans or the cycle toggle.
+        try { retireMembershipCreationAttempt(window.sessionStorage, retained); } catch { /* ignore */ }
+        attemptRef.current = null;
+      } else {
+        try { persistMembershipAttempt(window.sessionStorage,retained); } catch { setRecoveryUnavailable(true); }
+      }
+      setCheckoutErrorMessage(friendly);
       setCheckoutError(retained);
     } finally {
       if (activeRequest.current === controller && !redirecting) {
@@ -470,19 +489,40 @@ function MembershipLanding() {
           <button type="button" className="ml-2 min-h-11 underline" onClick={restoreCheckoutRecovery}>Check checkout recovery</button>
         </section>
       )}
-      {/* D-157: friendly, provider-agnostic failure copy with an explicit retry. */}
+      {/* D-157: friendly, provider-agnostic failure copy with explicit retry & dismiss. */}
       {checkoutError && (
         <section className="mx-auto mt-4 max-w-3xl px-6" data-testid="membership-checkout-error">
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between">
-            <p role="status" className="flex-1">{t("membership.checkoutUnavailable")} Retry the original {TIER_LABEL[checkoutError.tier]} {checkoutError.cycle} checkout before choosing another plan.</p>
-            <button
-              type="button"
-              onClick={() => subscribe(checkoutError.tier, checkoutError.cycle, true)}
-              disabled={!!busy || recoveryUnavailable || !hitpayAvailable}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-rose-400 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-rose-300 disabled:opacity-60"
-            >
-              {t("membership.checkoutRetry")}
-            </button>
+            <p role="status" className="flex-1">
+              {checkoutErrorMessage ??
+                (checkoutError.intentId
+                  ? `${t("membership.checkoutUnavailable")} Retry the original ${TIER_LABEL[checkoutError.tier]} ${checkoutError.cycle} checkout or dismiss to choose another plan.`
+                  : `${t("membership.checkoutUnavailable")} You have not been charged.`)}
+            </p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => subscribe(checkoutError.tier, checkoutError.cycle, Boolean(checkoutError.intentId))}
+                disabled={!!busy || recoveryUnavailable || !hitpayAvailable}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-rose-400 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-rose-300 disabled:opacity-60"
+              >
+                {t("membership.checkoutRetry")}
+              </button>
+              <button
+                type="button"
+                data-testid="membership-checkout-dismiss"
+                onClick={() => {
+                  try { retireMembershipCreationAttempt(window.sessionStorage, checkoutError); } catch { /* ignore */ }
+                  attemptRef.current = null;
+                  setCheckoutError(null);
+                  setCheckoutErrorMessage(null);
+                }}
+                disabled={!!busy}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-rose-300/40 px-4 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-400/15 disabled:opacity-60"
+              >
+                Choose another plan
+              </button>
+            </div>
           </div>
         </section>
       )}
@@ -593,7 +633,7 @@ function MembershipLanding() {
               key={c}
               type="button"
               onClick={() => setCycle(c)}
-                disabled={!!busy || !!checkoutError || recoveryUnavailable || !!confirmDowngrade}
+                disabled={!!busy || Boolean(checkoutError?.intentId) || recoveryUnavailable || !!confirmDowngrade}
                 aria-pressed={cycle === c}
               className={cn(
                 "relative inline-flex min-h-[44px] items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors",
@@ -785,7 +825,7 @@ function MembershipLanding() {
 
                     <Button
                       onClick={() => (isLower ? setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle)) : subscribe(tier))}
-                      disabled={isCurrent || !!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable || paymentPresentation!=="ready"}
+                      disabled={isCurrent || !!busy || Boolean(checkoutError?.intentId) || recoveryUnavailable || !hitpayAvailable || paymentPresentation!=="ready"}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",
                         tier === "elite" &&

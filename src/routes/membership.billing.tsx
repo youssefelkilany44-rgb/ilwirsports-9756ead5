@@ -176,7 +176,7 @@ function BillingPage() {
         ) : (
           <p className="mt-2 text-sm text-mist">No active membership.</p>
         )}
-        {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" ? (
+        {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" && m.provider === "hitpay" && Boolean((m as any).recurring_billing_id) ? (
           <button
             onClick={() => {
               if (!confirm("Turn off auto-renew? You'll keep perks until the period ends.")) return;

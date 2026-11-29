@@ -73,19 +73,41 @@ const STEPS: Record<OrderTrack, readonly string[]> = {
   unknown: ["Placed", "Paid"],
 };
 
+const FREE_STEPS: Record<OrderTrack, readonly string[]> = {
+  shipping: ["Claimed", "Packed", "Shipped", "Delivered"],
+  download: ["Claimed", "Verified", "Ready in library"],
+  unlock: ["Claimed", "Activated"],
+  unknown: ["Claimed", "Confirmed"],
+};
+
 /**
  * Furthest step the order has reached, as an index into the step list.
  *
  * `pending` / `pending_review` sit at "Placed": the order exists, the money
- * has not cleared. A paid DIGITAL order jumps straight to the last step —
- * A paid order is NOT proof that its digital entitlement, license or XP
- * allocation was granted. Without an entitlement status in this endpoint,
- * stop at Paid and offer a navigation-only check, not a delivered/unlocked
- * assertion. Agent1 owns the server entitlement projection.
+ * has not cleared. Free digital claims jump to "Ready in library" once settled;
+ * paid orders stop at "Paid" until library entitlement is verified separately.
  */
-function reachedIndex(status: string, track: OrderTrack): number {
-  const last = STEPS[track].length - 1;
+function reachedIndex(status: string, track: OrderTrack, isFree: boolean): number {
+  const steps = isFree ? FREE_STEPS[track] : STEPS[track];
+  const last = steps.length - 1;
   const digital = track !== "shipping";
+  if (isFree) {
+    switch (status) {
+      case "pending":
+      case "pending_review":
+        return 0;
+      case "paid":
+        return digital ? last : 0;
+      case "packed":
+        return digital ? last : 1;
+      case "shipped":
+        return digital ? last : 2;
+      case "delivered":
+        return last;
+      default:
+        return 0;
+    }
+  }
   switch (status) {
     case "pending":
     case "pending_review":
@@ -112,9 +134,11 @@ export interface OrderStatusTrackProps {
   track: OrderTrack;
   /** `#A099BD6D` — used only for the list's accessible name. */
   orderRef: string;
+  /** True for `payment_mode === "free"` claims (no financial payment step). */
+  isFree?: boolean;
 }
 
-export function OrderStatusTrack({ status, track, orderRef }: OrderStatusTrackProps) {
+export function OrderStatusTrack({ status, track, orderRef, isFree = false }: OrderStatusTrackProps) {
   const terminal = TERMINAL_LABELS[status];
   if (terminal) {
     return (
@@ -128,8 +152,12 @@ export function OrderStatusTrack({ status, track, orderRef }: OrderStatusTrackPr
     );
   }
 
-  const steps = STEPS[track];
-  const reached = reachedIndex(status, track);
+  const baseSteps = isFree ? FREE_STEPS[track] : STEPS[track];
+  const steps =
+    !isFree && (status === "pending" || status === "pending_review")
+      ? baseSteps.map((label, idx) => (idx === 1 && label === "Paid" ? "Pay" : label))
+      : baseSteps;
+  const reached = reachedIndex(status, track, isFree);
 
   return (
     <div

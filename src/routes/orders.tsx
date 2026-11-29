@@ -33,6 +33,7 @@ import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
 
 import { filterCustomerOrderHistory, type CustomerOrderView } from "@/lib/store/customer-order-views";
 import { customerPaymentExplanation, memberSavingsEligibleOrders } from "@/lib/store/customer-order-presentation";
+import { orderIsFree } from "@/lib/store/order-free";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -299,21 +300,24 @@ function OrderActionsReservation({
   status,
   hasDownload,
   whatsappConfigured,
+  isFree = false,
+  totalCents,
+  canContinueCheckout = false,
 }: {
   status: string;
   hasDownload: boolean;
   whatsappConfigured: boolean;
+  isFree?: boolean;
+  totalCents?: number;
+  canContinueCheckout?: boolean;
 }) {
   const settled = ["paid", "packed", "shipped", "delivered"].includes(status);
   const cells: string[] = [];
+  if (canContinueCheckout && status === "pending" && !isFree) cells.push("continue");
   if (hasDownload && settled) cells.push("download");
-  // The number is still loading, so assume the control WILL show: reserving
-  // one cell too many collapses to identical height once settled (grid rows
-  // are fixed 36px and empty columns take no space), while one too few
-  // re-measures the card — the defect MINOR C exists to kill.
-  cells.push("whatsapp");
+  if (!isFree) cells.push("whatsapp");
   cells.push("support");
-  if (settled) cells.push("refund");
+  if (settled && !isFree && (totalCents === undefined || totalCents > 0)) cells.push("refund");
   return (
     <div
       data-testid="order-actions-pending"
@@ -321,7 +325,7 @@ function OrderActionsReservation({
       className={ORDER_ACTIONS_GRID_CLASS}
     >
       {cells.map((c) => (
-        <span key={c} className="h-9" />
+        <span key={c} className={c === "continue" ? "col-span-2 h-9" : "h-9"} />
       ))}
     </div>
   );
@@ -407,6 +411,39 @@ function OrdersVirtualList({
                 ? "shipping"
                 : "unknown";
         const orderRef = formatOrderRef(o.id);
+        const isFree = orderIsFree(o);
+        const expiresMs = typeof o.reservation_expires_at === "string" ? Date.parse(o.reservation_expires_at) : NaN;
+        const holdExpired = Boolean(o.reservation_released) || (Number.isFinite(expiresMs) && expiresMs <= Date.now());
+        const holdMinutesLeft = Number.isFinite(expiresMs) && expiresMs > Date.now()
+          ? Math.max(1, Math.ceil((expiresMs - Date.now()) / 60_000))
+          : null;
+        const canContinueCheckout = o.status === "pending" && !isFree && (o.total_cents ?? 0) > 0 && !holdExpired;
+        const discountRows: Array<{ label: string; cents: number }> = [];
+        if ((o.signup_discount_cents ?? 0) > 0) {
+          discountRows.push({
+            label: o.signup_discount_pct ? `Welcome discount (${o.signup_discount_pct}%)` : "Welcome discount",
+            cents: o.signup_discount_cents,
+          });
+        }
+        if ((o.member_discount_cents ?? 0) > 0) {
+          const tierName = o.member_tier_snapshot === "elite" ? "Elite" : o.member_tier_snapshot === "pro" ? "Pro" : "Member";
+          discountRows.push({
+            label: o.member_discount_pct ? `${tierName} discount (${o.member_discount_pct}%)` : `${tierName} discount`,
+            cents: o.member_discount_cents,
+          });
+        }
+        if ((o.bundle_discount_cents ?? 0) > 0) {
+          discountRows.push({ label: "Bundle discount", cents: o.bundle_discount_cents });
+        }
+        if ((o.volume_discount_cents ?? 0) > 0) {
+          discountRows.push({ label: "Volume discount", cents: o.volume_discount_cents });
+        }
+        if ((o.reward_amount_cents ?? 0) > 0) {
+          discountRows.push({
+            label: o.reward_code ? `Promo (${o.reward_code})` : "Promo discount",
+            cents: o.reward_amount_cents,
+          });
+        }
         // C2-02: each line's own delivery (set by the server from its quote line).
         // A line with no delivery read is neither parcel nor digital, so it makes
         // no shipping or download claim.
@@ -434,17 +471,33 @@ function OrdersVirtualList({
                 <p className="font-mono text-xs tracking-wider text-mist">{orderRef}</p>
                 {/* A terminal order states itself once, in the chip below —
                     printing "CANCELLED" twice is noise, not emphasis. */}
-                {isTerminalOrderStatus(o.status) ? null : (
+                {isTerminalOrderStatus(o.status) ? null : isFree && o.status === "paid" ? (
                   <p
-                    className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
-                      STATUS_COLOR[o.status] ?? "text-mist"
-                    }`}
+                    data-testid="order-free-claim-badge"
+                    className="rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
                   >
-                    {o.status.replace("_", " ")}
+                    FREE CLAIM
                   </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {o.status === "pending" && holdMinutesLeft !== null && !holdExpired ? (
+                      <span className="font-mono text-[10px] text-amber-200">
+                        Hold: {holdMinutesLeft}m left
+                      </span>
+                    ) : o.status === "pending" && holdExpired ? (
+                      <span className="font-mono text-[10px] text-rose-300">Hold expired</span>
+                    ) : null}
+                    <p
+                      className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
+                        STATUS_COLOR[o.status] ?? "text-mist"
+                      }`}
+                    >
+                      {o.status === "pending" ? "AWAITING PAYMENT" : o.status.replace("_", " ")}
+                    </p>
+                  </div>
                 )}
               </div>
-              <OrderStatusTrack status={o.status} track={orderTrack} orderRef={orderRef} />
+              <OrderStatusTrack status={o.status} track={orderTrack} orderRef={orderRef} isFree={isFree} />
               <p data-testid="order-payment-explanation" className="mt-2 text-xs leading-relaxed text-mist">
                 {customerPaymentExplanation(o)}
               </p>
@@ -511,9 +564,32 @@ function OrdersVirtualList({
                   {items.map((it: any) => renderOrderLine(it, o.currency))}
                 </ul>
               )}
+              {!isFree && (discountRows.length > 0 || (o.shipping_cents ?? 0) > 0 || (o.member_shipping_discount_cents ?? 0) > 0) ? (
+                <div className="mt-2 space-y-1 border-t border-border/60 pt-2 text-xs">
+                  {discountRows.map((d) => (
+                    <div key={d.label} className="flex justify-between text-emerald-glow">
+                      <span>{d.label}</span>
+                      <span>−{formatPriceCents(d.cents, o.currency)}</span>
+                    </div>
+                  ))}
+                  {(o.member_shipping_discount_cents ?? 0) > 0 && (o.shipping_cents ?? 0) === 0 ? (
+                    <div className="flex justify-between text-gold">
+                      <span>Shipping</span>
+                      <span>Free (Elite perk)</span>
+                    </div>
+                  ) : (o.shipping_cents ?? 0) > 0 ? (
+                    <div className="flex justify-between text-mist">
+                      <span>Shipping</span>
+                      <span>{formatPriceCents(o.shipping_cents, o.currency)}</span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="mt-2 flex justify-between border-t border-border pt-2">
                 <span className="text-xs text-mist">{t("orders.total")}</span>
-                <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
+                <span className="font-bold text-pearl">
+                  {isFree ? `Free (${formatPriceCents(0, o.currency)})` : formatPriceCents(o.total_cents, o.currency)}
+                </span>
               </div>
               {/* Do not advertise a QR/passcode that does not exist in
                   this order list. The authorized Library owns actual digital
@@ -525,6 +601,9 @@ function OrdersVirtualList({
                   status={o.status}
                   hasDownload={hasDownload}
                   whatsappNumber={whatsappNumber}
+                  isFree={isFree}
+                  totalCents={o.total_cents}
+                  canContinueCheckout={canContinueCheckout}
                 />
               ) : (
                 // Same grid, same cell count as the settled row below: the
@@ -535,11 +614,14 @@ function OrdersVirtualList({
                   status={o.status}
                   hasDownload={hasDownload}
                   whatsappConfigured={whatsappNumber != null}
+                  isFree={isFree}
+                  totalCents={o.total_cents}
+                  canContinueCheckout={canContinueCheckout}
                 />
               )}
               <details className="mt-3 rounded-lg border border-border/80 bg-background/30 px-3 py-2">
                 <summary className="min-h-11 cursor-pointer text-xs font-semibold leading-[44px] text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-                  Payment and delivery history
+                  {isFree ? "Claim & access details" : "Payment and delivery history"}
                 </summary>
                 <OrderTimeline orderId={o.id} parcel={parcelPossible} />
               </details>

@@ -511,23 +511,29 @@ export const getMyOrders = createServerFn({ method: "GET" })
     // carrier / tracking_url arrive with migration 20260828170000. Naming a
     // column that does not exist yet makes Postgres reject the WHOLE statement
     // (42703), which would blank the customer's orders page — so they are read
-    // in a second, tolerant pass instead of widening the query above.
+    // in tolerant follow-up passes instead of widening the query above.
     const ids = rows.map((r: any) => r.id).filter(Boolean);
+    let enriched = rows;
     if (ids.length) {
-      const { data: shipments, error: shipErr } = await supabase
-        .from("orders")
-        .select("id, carrier, tracking_url")
-        .in("id", ids);
-      if (!shipErr && shipments) {
-        const byId = new Map(shipments.map((sRow: any) => [sRow.id, sRow]));
-        return rows.map((r: any) => ({
-          ...r,
-          carrier: (byId.get(r.id) as any)?.carrier ?? null,
-          tracking_url: (byId.get(r.id) as any)?.tracking_url ?? null,
-        }));
-      }
+      const [{ data: shipments, error: shipErr }, { data: pricing, error: priceErr }] = await Promise.all([
+        supabase.from("orders").select("id, carrier, tracking_url").in("id", ids),
+        supabase
+          .from("orders")
+          .select(
+            "id, subtotal_cents, shipping_cents, member_tier_snapshot, member_discount_pct, member_shipping_discount_cents, signup_discount_cents, signup_discount_pct, bundle_discount_cents, volume_discount_cents, reward_code, reward_amount_cents, reward_shipping_discount_cents, reservation_expires_at, reservation_released",
+          )
+          .in("id", ids),
+      ]);
+      const shipById = !shipErr && shipments ? new Map(shipments.map((sRow: any) => [sRow.id, sRow])) : null;
+      const priceById = !priceErr && pricing ? new Map(pricing.map((pRow: any) => [pRow.id, pRow])) : null;
+      enriched = rows.map((r: any) => ({
+        ...r,
+        carrier: (shipById?.get(r.id) as any)?.carrier ?? null,
+        tracking_url: (shipById?.get(r.id) as any)?.tracking_url ?? null,
+        ...(priceById?.get(r.id) ?? {}),
+      }));
     }
-    return rows;
+    return enriched;
   });
 
 export const getOrderDetail = createServerFn({ method: "GET" })

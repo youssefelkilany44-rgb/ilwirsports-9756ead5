@@ -39,7 +39,7 @@
  *   available and is used.
  */
 import { Link } from "@tanstack/react-router";
-import { Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
+import { ArrowRight, BookOpen, Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 
@@ -68,6 +68,12 @@ export interface OrderActionsProps {
   hasDownload: boolean;
   /** `store_deployment.whatsapp_order_number`, or null when unset. */
   whatsappNumber: string | null;
+  /** True for `payment_mode === "free"` claims — hides refund button and uses Library CTA. */
+  isFree?: boolean;
+  /** Integer minor-unit total; refund button is never shown when <= 0. */
+  totalCents?: number;
+  /** True when an unpaid pending order still has an active reservation and can resume checkout. */
+  canContinueCheckout?: boolean;
 }
 
 export function OrderActions({
@@ -76,11 +82,15 @@ export function OrderActions({
   status,
   hasDownload,
   whatsappNumber,
+  isFree = false,
+  totalCents,
+  canContinueCheckout = false,
 }: OrderActionsProps) {
   const settled = SETTLED_STATUSES.has(status);
-  const inquiry = whatsappOrderInquiry(whatsappNumber, orderId);
+  const inquiry = isFree ? null : whatsappOrderInquiry(whatsappNumber, orderId);
   const showDownload = hasDownload && settled;
-  const showRefund = settled;
+  const showRefund = settled && !isFree && (totalCents === undefined || totalCents > 0);
+  const showContinue = canContinueCheckout && status === "pending" && !isFree;
 
   return (
     // No `border-t` on the row: the card's Total line above already draws one
@@ -91,14 +101,32 @@ export function OrderActions({
     // match. Grid + identical reservation class = no re-measure. Pixel result
     // UNVERIFIED until a real browser at 375px.
     <div data-testid="order-actions" className={ORDER_ACTIONS_GRID_CLASS}>
+      {showContinue ? (
+        <Link
+          to="/checkout"
+          search={{ order_id: orderId } as any}
+          data-testid="order-continue-checkout"
+          aria-label={`Continue checkout — order ${orderRef}`}
+          className={`${CONTROL_CLASS} col-span-2 justify-center border-emerald-glow/50 bg-emerald-glow/15 text-emerald-glow hover:bg-emerald-glow/25`}
+        >
+          Continue checkout
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      ) : null}
+
       {showDownload ? (
         <Link
           to="/library"
-          aria-label={`Download now — order ${orderRef}`}
+          search={isFree ? ({ order: orderId } as any) : undefined}
+          aria-label={`${isFree ? "Open in Library" : "Download now"} — order ${orderRef}`}
           className={`${CONTROL_CLASS} border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow hover:bg-emerald-glow/20`}
         >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          Download now
+          {isFree ? (
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          {isFree ? "Open in Library" : "Download now"}
         </Link>
       ) : null}
 

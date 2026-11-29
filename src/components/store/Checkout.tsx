@@ -5,7 +5,7 @@ import {railsForQuotedOrderMode} from "@/lib/store/order-effect-mode";
 import {memberReentryRequest,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
 import {parseMemberCheckoutCreation} from "@/lib/store/checkout-request-contract";
 import type {CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
-import {replayMemberCheckoutCreation} from "@/lib/orders.functions";
+import { getOrderDetail, replayMemberCheckoutCreation } from "@/lib/orders.functions";
 import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import {resolveProductMedia,publicMediaUrl} from "@/lib/store/product-media-resolver";
 import { rememberCheckoutCreation } from "@/lib/store/checkout-creation-identity";
@@ -282,12 +282,12 @@ function normalizePreview(raw: any): NormalizedCart {
   };
 }
 
-export function Checkout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
+export function Checkout({ source, mode, resumeOrderId }: { source: CheckoutSource; mode: CheckoutMode; resumeOrderId?: string }) {
   const { user, authConfirmed, actorRevision } = useAuth();
   // Keep the order and contact form in one actor epoch, including A-B-A.
-  return <ScopedCheckout key={source + ":" + mode + ":" + (authConfirmed ? user?.id ?? "guest" : "unconfirmed") + ":" + actorRevision} source={source} mode={mode} />;
+  return <ScopedCheckout key={source + ":" + mode + ":" + (resumeOrderId ?? "") + ":" + (authConfirmed ? user?.id ?? "guest" : "unconfirmed") + ":" + actorRevision} source={source} mode={mode} resumeOrderId={resumeOrderId} />;
 }
-function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
+function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSource; mode: CheckoutMode; resumeOrderId?: string }) {
   const { t } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -307,6 +307,53 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
   const [originalCreationRequest,setOriginalCreationRequest]=useState<MemberCheckoutCreationRequest|null>(null);
   const [replayed,setReplayed]=useState(false);
   const replayMember=useServerFn(replayMemberCheckoutCreation);
+  const fetchOrderDetail = useServerFn(getOrderDetail);
+  const [resumeLoading, setResumeLoading] = useState(Boolean(source === "live" && resumeOrderId));
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  useEffect(() => {
+    if (source !== "live" || !resumeOrderId || !actor) return;
+    let cancelled = false;
+    setResumeLoading(true);
+    setResumeError(null);
+    (async () => {
+      try {
+        const loaded: any = await fetchOrderDetail({ data: { id: resumeOrderId } });
+        if (cancelled || !isCurrent()) return;
+        if (!loaded || loaded.user_id !== actor) {
+          setResumeError("Order could not be found for your account.");
+          return;
+        }
+        if (loaded.status !== "pending") {
+          nav({ to: "/checkout/success", search: { order_id: loaded.id } as any });
+          return;
+        }
+        const expMs = typeof loaded.reservation_expires_at === "string" ? Date.parse(loaded.reservation_expires_at) : NaN;
+        if (loaded.reservation_released || (Number.isFinite(expMs) && expMs <= Date.now())) {
+          setResumeError("This checkout hold expired after 30 minutes. Please add your items to your bag to start a fresh checkout.");
+          return;
+        }
+        if (!loaded.creation_request_id || !loaded.commerce_quote?.quote_hash) {
+          setResumeError("This order cannot be resumed online. Please start a fresh checkout from your bag.");
+          return;
+        }
+        const resumedRequest: MemberCheckoutCreationRequest = {
+          creation_request_id: loaded.creation_request_id,
+          expected_quote_hash: loaded.commerce_quote.quote_hash,
+          actor_id: actor,
+          actor_revision: actorRevision,
+        } as any;
+        exactPaymentRequest.current = resumedRequest;
+        setOriginalCreationRequest(resumedRequest);
+        setOrder(loaded);
+        setStep("pay");
+      } catch {
+        if (!cancelled) setResumeError("Could not load your pending order. Please try again from My Orders.");
+      } finally {
+        if (!cancelled) setResumeLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [source, resumeOrderId, actor, actorRevision]);
   const [savedCart, setSavedCart] = useState<NormalizedCart | null>(null);
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
@@ -640,7 +687,27 @@ function ScopedCheckout({ source, mode }: { source: CheckoutSource; mode: Checko
     );
   }
 
-  if (!cart || cart.items.length === 0) {
+  if (resumeLoading) {
+    return <CheckoutLoadingShell />;
+  }
+
+  if (resumeError) {
+    return (
+      <div data-testid="checkout-resume-error" className="mx-auto max-w-md p-8 text-center">
+        <p className="text-sm text-amber-200">{resumeError}</p>
+        <div className="mt-4 flex justify-center gap-3">
+          <Link to="/orders" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-pearl">
+            Back to My Orders
+          </Link>
+          <Link to="/store" className="inline-flex min-h-11 items-center rounded-full bg-emerald-glow/20 px-4 py-2 text-xs font-semibold text-emerald-glow">
+            {t("home.browseStore")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (step !== "pay" && (!cart || cart.items.length === 0)) {
     return (
       <div data-testid="checkout-empty" className="p-8 text-center">
         <p className="text-mist">{t("checkout.empty")}</p>
