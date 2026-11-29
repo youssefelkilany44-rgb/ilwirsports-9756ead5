@@ -2,7 +2,7 @@
 -- the final COMMIT, after R34 has installed its receipt authority. Never
 -- apply this fragment directly to production or enable a payment domain.
 -- Sandbox and unknown HitPay modes are not real paid access. Manual grants
--- retain their existing policy until historical manual provenance is reviewed.
+-- retain the existing non-Sandbox policy; explicitly Sandbox manual rows never qualify.
 -- Do not derive entitlement from the ambient provider configuration.
 -- Abort if this is not the exact R34 post-DDL preimage. CRLF normalization
 -- accommodates source checkout line endings without weakening body identity.
@@ -30,7 +30,7 @@ END $pre$;
 CREATE FUNCTION public._membership_real_payment_v1(m public.memberships)
 RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
  SELECT CASE
-  WHEN m.provider='manual' THEN true
+  WHEN m.provider='manual' THEN (m.payment_mode IS NULL OR m.payment_mode='live')
   WHEN m.provider='hitpay' AND m.payment_mode='live' THEN EXISTS(
     SELECT 1 FROM public.membership_billing_intents i
     JOIN public.membership_charge_receipts_v2 r ON r.intent_id=i.id AND r.phase='initial'

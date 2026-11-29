@@ -66,6 +66,10 @@ const check = async (name,query,expected) => {
  await insert(12,"elite","hitpay","live","active",undefined,"live-12"); await proof(12,"elite","live","live-12",{wrongAmount:true});
  await insert(13,"pro","hitpay","live","cancelled","now()-interval '1 day'","live-13"); await proof(13,"pro","live","live-13");
  await insert(14,"elite","hitpay","live","cancelled",undefined,"live-14"); await proof(14,"elite","live","live-14");
+ await insert(15,"elite","manual","sandbox");
+ await insert(16,"elite","manual","sandbox","cancelled");
+ await insert(17,"plus","manual","live");
+ await insert(18,"pro","manual","unexpected");
  await check("R34 reproduces sandbox entitlement leak",tierOf(1),"elite");
  await db.exec("BEGIN");
  try {
@@ -98,7 +102,7 @@ const check = async (name,query,expected) => {
   [7,null,"Null-ended cancelled denied"],[8,"pro","Cancelled paid period retained"],
   [9,null,"Live null-ended denied"],[10,null,"Cross-actor receipt denied"],
   [11,null,"Wrong charge evidence denied"],[12,null,"Wrong amount denied"],
-  [13,null,"Expired live period denied"],[14,"elite","Cancelled live paid period retained"]
+  [13,null,"Expired live period denied"],[14,"elite","Cancelled live paid period retained"],[15,null,"Sandbox manual cannot grant real tier"],[16,null,"Cancelled Sandbox manual cannot grant real tier"],[17,"plus","Explicit Live manual policy retained"],[18,null,"Malformed manual mode denied"]
  ]) await check(label,tierOf(n),expected);
  await check("Monthly grants limited to real eligible tiers","SELECT public.grant_monthly_membership_boosts() AS value",4);
  await check("Sandbox actor receives no monthly boost","SELECT count(*)::int AS value FROM public.xp_boosts WHERE user_id='"+user(1)+"'",0);
