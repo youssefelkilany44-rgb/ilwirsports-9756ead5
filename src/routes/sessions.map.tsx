@@ -5,10 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, SlidersHorizontal, Users2, X as XIcon } from "lucide-react";
+import { ArrowLeft, Box, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, SlidersHorizontal, Users2, X as XIcon } from "lucide-react";
 import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
 import { MapChip as Chip } from "@/components/map/MapChip";
+import { MapLibreDiscoveryMap } from "@/components/map/MapLibreDiscoveryMap";
 import { cn } from "@/lib/utils";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { listMyHostedMapSessions } from "@/lib/sessions/host-map.functions";
@@ -98,6 +99,8 @@ function SessionsMapPage() {
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [showCitySearch, setShowCitySearch] = useState(false);
+  const [is3d, setIs3d] = useState(true);
+  const [useLeafletFallback, setUseLeafletFallback] = useState(false);
   const [sportId, setSportId] = useState<string | null>(search.sport ?? null);
   const [when, setWhen] = useState<WhenFilter>(search.when ?? "any");
   const [radiusKm, setRadiusKm] = useState<RadiusKm>(
@@ -392,19 +395,37 @@ function SessionsMapPage() {
       exit={{ opacity: 0 }}
       transition={{ duration: dur.base, ease: ease.spring }}
     >
-      <DarkLeafletMap
-        center={center}
-        markers={visibleMarkers}
-        selectedId={selected?.id ?? null}
-        fitScope={mode}
-        onSelect={(id) => {
-          const s = sessions.find((x: any) => x.id === id);
-          if (s) {
-            setSelected(s);
-            setSheetSnap("peek");
-          }
-        }}
-      />
+      {useLeafletFallback ? (
+        <DarkLeafletMap
+          center={center}
+          markers={visibleMarkers}
+          selectedId={selected?.id ?? null}
+          fitScope={mode}
+          onSelect={(id) => {
+            const s = sessions.find((x: any) => x.id === id);
+            if (s) {
+              setSelected(s);
+              setSheetSnap("peek");
+            }
+          }}
+        />
+      ) : (
+        <MapLibreDiscoveryMap
+          center={center}
+          markers={visibleMarkers}
+          selectedId={selected?.id ?? null}
+          fitScope={mode}
+          is3d={is3d}
+          onFallbackToLeaflet={() => setUseLeafletFallback(true)}
+          onSelect={(id) => {
+            const s = sessions.find((x: any) => x.id === id);
+            if (s) {
+              setSelected(s);
+              setSheetSnap("peek");
+            }
+          }}
+        />
+      )}
 
       {/* Top floating overlay: back, search, quick chips */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] sm:px-5">
@@ -471,16 +492,39 @@ function SessionsMapPage() {
             label="Hosting"
           />
         </div>
-        {mode === "discover" && <button
-          type="button"
-          onClick={() => setShowFilters((v) => !v)}
-          aria-expanded={showFilters}
-          aria-controls="session-map-filters"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-card/95 px-3 text-[12px] font-semibold text-pearl shadow-lg transition hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-        >
-          <SlidersHorizontal className="h-4 w-4" aria-hidden />
-          Filters{filtersActive ? " · Active" : ""}
-        </button>}
+        <div className="flex items-center gap-2">
+          {!useLeafletFallback && (
+            <button
+              type="button"
+              data-testid="map-3d-toggle"
+              aria-pressed={is3d}
+              aria-label={is3d ? "Switch to 2D overhead map" : "Switch to 3D tilted vector map"}
+              onClick={() => {
+                haptic(8);
+                setIs3d((v) => !v);
+              }}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-semibold shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                is3d
+                  ? "border-emerald-glow/55 bg-emerald-glow/20 text-pearl"
+                  : "border-white/20 bg-card/95 text-pearl hover:border-emerald-glow/50",
+              )}
+            >
+              <Box className="h-3.5 w-3.5" aria-hidden />
+              {is3d ? "3D" : "2D"}
+            </button>
+          )}
+          {mode === "discover" && <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            aria-controls="session-map-filters"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-card/95 px-3 text-[12px] font-semibold text-pearl shadow-lg transition hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            Filters{filtersActive ? " · Active" : ""}
+          </button>}
+        </div>
         </div>
         {mode === "hosting" && (
           <div data-testid="host-map-scope" role="status" className="pointer-events-auto inline-flex w-fit max-w-full items-center gap-2 rounded-xl border border-gold/45 bg-card/95 px-3 py-2 text-[12px] font-semibold text-gold shadow-lg">

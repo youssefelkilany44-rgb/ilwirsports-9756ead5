@@ -53,7 +53,7 @@ function escapeHtml(value: string): string {
   });
 }
 
-export function createSessionPinIcon<T>(L: DivIconFactory<T>, pin: SessionMapPinOptions): T {
+export function buildSessionPinHtml(pin: SessionMapPinOptions): string {
   const classes = [
     "ilwir-map-pin",
     `ilwir-map-pin--${pin.tone ?? "open"}`,
@@ -63,12 +63,15 @@ export function createSessionPinIcon<T>(L: DivIconFactory<T>, pin: SessionMapPin
   ].filter(Boolean).join(" ");
   const safeTitle = escapeHtml(pin.title || "Session");
   const hostedCrown = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 8 5 4 5-7 5 7 5-4-2 11H4L2 8Z"/><path d="M5 21h14"/></svg>';
+  return `<span class="${classes}" role="img" aria-label="${pin.isHosted ? "Hosted session: " : ""}${safeTitle}"><span class="ilwir-map-pin__core">${pin.isHosted ? hostedCrown : sportGlyph(pin.sportSlug)}</span>${pin.isHosted ? '<span class="ilwir-map-pin__host-label">HOST</span>' : ""}</span>`;
+}
 
+export function createSessionPinIcon<T>(L: DivIconFactory<T>, pin: SessionMapPinOptions): T {
   return L.divIcon({
     className: "ilwir-map-pin-icon",
     iconSize: [44, 44],
     iconAnchor: [22, 22],
-    html: `<span class="${classes}" role="img" aria-label="${pin.isHosted ? "Hosted session: " : ""}${safeTitle}"><span class="ilwir-map-pin__core">${pin.isHosted ? hostedCrown : sportGlyph(pin.sportSlug)}</span>${pin.isHosted ? '<span class="ilwir-map-pin__host-label">HOST</span>' : ""}</span>`,
+    html: buildSessionPinHtml(pin),
   });
 }
 
