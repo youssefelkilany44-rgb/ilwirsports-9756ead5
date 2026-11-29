@@ -8585,3 +8585,6 @@ Recovered owner free-claim reward instruction (27 Nov); R5-05/R5-06 evidence in 
 
 ## R133 checkpoint (29 Nov 2026 MYT)
 R132 PR #255 merged; publication requested. R133 records verified HitPay method metadata separately from settlement. 70 passed, 7 native Docker tests skipped, rollback-only target rehearsal passed; no persistent database change. See specs/028-unified-commerce-sessions-release/evidence/r133-payment-instrument-20261129.md. Full release gate and end-to-end acceptance outstanding. All 25 owner annotations preserved.
+
+## R135 membership (29 Nov 2026 MYT)
+R133 exact public fingerprint verified. R135-01 is 26th annotation; target membership V2 objects absent; exact R34 candidate structural rollback rehearsal succeeded, no persistent database changes. See specs/028-unified-commerce-sessions-release/evidence/r135-membership-readiness-20261129.md. Current-plan/preview/status truth source change; targeted tests and release gate required. Keep checkout paused until actor-scoped Sandbox authority and historic reconciliation are verified.
