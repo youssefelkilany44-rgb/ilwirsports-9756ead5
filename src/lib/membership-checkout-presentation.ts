@@ -19,3 +19,21 @@ export function membershipPlanButtonLabel(input:{isCurrent:boolean;payment:Membe
 export function membershipPreviewLabel(isCurrent:boolean, label:string):string {
   return (isCurrent?"Your plan":"Preview")+" · "+label;
 }
+
+
+type ReturnPaidTier = "plus" | "pro" | "elite";
+export type MembershipReturnPresentation =
+  | { ok: true; tier: ReturnPaidTier; state: "active" }
+  | { ok: false; tier: null; state: "sandbox_confirmed"; reason: "sandbox_no_entitlement" }
+  | { ok: false; tier: null; state: "pending"; reason: "payment_confirmation_pending" };
+
+/** Only a committed, explicitly Live receipt may unlock the production arrival. */
+export function membershipReturnPresentation(raw: unknown): MembershipReturnPresentation {
+  const pending = { ok: false, tier: null, state: "pending", reason: "payment_confirmation_pending" } as const;
+  if (!raw || typeof raw !== "object") return pending;
+  const receipt = raw as Record<string, unknown>;
+  if (receipt.ok !== true || (receipt.tier !== "plus" && receipt.tier !== "pro" && receipt.tier !== "elite")) return pending;
+  if (receipt.payment_mode === "sandbox") return { ok: false, tier: null, state: "sandbox_confirmed", reason: "sandbox_no_entitlement" };
+  if (receipt.payment_mode !== "live") return pending;
+  return { ok: true, tier: receipt.tier, state: "active" };
+}

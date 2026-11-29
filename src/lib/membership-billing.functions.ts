@@ -30,6 +30,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recurringRailFor } from "@/lib/membership-recurring-rail";
+import { membershipReturnPresentation } from "@/lib/membership-checkout-presentation";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
@@ -329,8 +330,7 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     const {userId}=context as any;
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
     const {data:r,error}=await (supabaseAdmin as any).rpc("membership_paid_return_v2",{p_user_id:userId,p_intent_id:data.intent_id});
-    if(!error&&r?.ok===true&&paidTier(r.tier))return {ok:true as const,tier:r.tier};
-    return {ok:false as const,tier:null,reason:"payment_confirmation_pending" as const};
+    return membershipReturnPresentation(error ? null : r);
   });
 
 /** Legacy diagnostic only; provider mutations require an explicit operation-bound mode. */

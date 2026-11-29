@@ -1,3 +1,12 @@
+## 2026-11-29 MYT - R136 membership environment fence
+
+- R135 production runtime verified: 31b88fc927eea6249397019789fa452e19a91efcc0663bbdfd7f0c91cb1f34ac / 2650 files. R136 starts from bf55e68084de925da6a8e6a0d3c04c534e85bfcc.
+- Review-only R34 successor at docs/agentic/omnicommerce/r136-membership-environment-fence.sql: deny Sandbox/unknown HitPay entitlements; verify exact Live receipt/intent/event identity and finite paid boundary; canonical monthly XP selector; private ACL and exact R34 body preflight. Manual grants retain historical policy pending provenance review.
+- Membership return handler and success route fail closed on missing/malformed payment mode, display Sandbox confirmation without paid activation or live toast. Stale navigated-away return cannot toast.
+- 32/32 embedded PostgreSQL assertions including reproduced leak and preimage-drift negative control; 4/4 focused exact-source return handler tests. Existing R34 test harness missing checkout binding import fixed. No provider calls, production SQL or customer mutations in these tests.
+- Before permanent migration: verify exact full target preimage and R34+R136 atomic rollback rehearsal, reconcile nine historical provider bindings, audit existing XP boost consumption/profile caches/manual grants, review target permissions and all checkout/webhook/renewal/cancellation paths. Keep membership checkout paused; no live mode. Full protected guard, merge, Lovable build and public fingerprint remain separate gates. Preserve 26 annotations and 795 canonical requirements.
+
+
 ## 2026-11-29 MYT - R132 recovery eligibility
 
 - R130 public digest matched a905e8dfaaed3eab6c71df7763bcdb7aefc6baed0fc88f7de32c82377f60c49b; actual order-detail read-only browser checks at 320/390/560/1280 showed shipping assignment and no overflow or errors. R131 merged and exact publication still separately verified.
