@@ -635,7 +635,7 @@ function OrderDetailPage() {
                   {isTerminal ? (
                     <span className="text-rose-300 font-medium">This order is {status}. No forward transitions available.</span>
                   ) : currentStepIdx === 0 ? (
-                    status === "pending_review" ? "DuitNow receipt awaiting verification." : "Awaiting verified payment settlement."
+                    status === "pending_review" ? "Manual payment (DuitNow / WhatsApp) awaiting verification." : "Awaiting verified payment settlement."
                   ) : currentStepIdx === 1 ? (
                     "Payment confirmed. Pack items only when they are ready for dispatch; use production lock if printing is required."
                   ) : currentStepIdx === 2 ? (
@@ -1020,32 +1020,37 @@ function OrderDetailPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {canRefund && p.provider === "duitnow" && p.status === "pending_review" && (
-                      <button
-                        onClick={() => {
-                          if (!p.receipt_url) {
-                            toast.error("No receipt attached — verify proof before approving");
-                            return;
-                          }
-                          // Money mutation behind an explicit confirm: a slip
-                          // here marks real money approved and the order paid.
-                          if (
-                            !window.confirm(
-                              `Approve this DuitNow receipt and mark order ${o.id.slice(0, 8)} as PAID? This records a payment approval.`,
-                            )
-                          ) {
-                            return;
-                          }
-                          approveReceiptMut.mutate(p.id);
-                        }}
-                        disabled={approveReceiptMut.isPending || !p.receipt_url}
-                        title={p.receipt_url ? "Approve receipt and mark order paid" : "Awaiting receipt upload"}
-                        className="inline-flex items-center gap-1 rounded-lg bg-green-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-green-200 ring-1 ring-green-400/30 hover:bg-green-500/30 disabled:opacity-40"
-                      >
-                        <BadgeCheck className="h-3.5 w-3.5" />
-                        Approve DuitNow
-                      </button>
-                    )}
+                    {canRefund && (p.provider === "duitnow" || p.provider === "whatsapp") && p.status === "pending_review" && (() => {
+                      const isDuitNow = p.provider === "duitnow";
+                      const railLabel = isDuitNow ? "DuitNow" : "WhatsApp";
+                      const missingProof = isDuitNow && !p.receipt_url;
+                      return (
+                        <button
+                          onClick={() => {
+                            if (missingProof) {
+                              toast.error("No receipt attached — verify proof before approving");
+                              return;
+                            }
+                            // Money mutation behind an explicit confirm: a slip
+                            // here marks real money approved and the order paid.
+                            if (
+                              !window.confirm(
+                                `Approve this ${railLabel} payment and mark order ${o.id.slice(0, 8)} as PAID? This records a payment approval.`,
+                              )
+                            ) {
+                              return;
+                            }
+                            approveReceiptMut.mutate(p.id);
+                          }}
+                          disabled={approveReceiptMut.isPending || missingProof}
+                          title={missingProof ? "Awaiting receipt upload" : `Approve ${railLabel} payment and mark order paid`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-green-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-green-200 ring-1 ring-green-400/30 hover:bg-green-500/30 disabled:opacity-40"
+                        >
+                          <BadgeCheck className="h-3.5 w-3.5" />
+                          Approve {railLabel}
+                        </button>
+                      );
+                    })()}
                     <select
                       value={p.status}
                       onChange={(e) => {

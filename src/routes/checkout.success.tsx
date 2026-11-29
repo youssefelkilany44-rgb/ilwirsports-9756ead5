@@ -6,9 +6,9 @@ import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight } from "lucide-rea
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
+import { PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
 import { listGuestOrderDownloads } from "@/lib/store/library.functions";
@@ -52,6 +52,8 @@ export const Route = createFileRoute("/checkout/success")({
       .object({
         order_id: z.string().optional(),
         token: z.string().uuid().optional(),
+        reference: z.string().optional(),
+        status: z.string().optional(),
       })
       .parse(s),
   head: () => ({
@@ -263,12 +265,84 @@ function DigitalAccessCard({
   );
 }
 
+/**
+ * R140: Normal-flow, theme-aware (Night + Day) confirmation shell replacing the
+ * fixed z-[120] CompletionScene overlay on /checkout/success. Prevents dead scroll
+ * space, preserves site navigation, and adapts cleanly from 375px to desktop.
+ */
+function ConfirmationShell({
+  tone,
+  eyebrow,
+  title,
+  subtitle,
+  children,
+  aside,
+}: {
+  tone: "gold" | "emerald";
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+  aside?: ReactNode;
+}) {
+  const accentRing =
+    tone === "gold"
+      ? "border-amber-400/40 bg-amber-500/15 text-gold"
+      : "border-emerald-500/40 bg-emerald-500/15 text-emerald-400";
+  return (
+    <main
+      data-testid="checkout-confirmation-shell"
+      className="min-h-[calc(100dvh-4rem)] w-full bg-background px-4 py-8 text-foreground sm:px-6 lg:py-12"
+    >
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mb-6 flex flex-col items-start gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+          <div
+            className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border ${accentRing}`}
+          >
+            <DiamondIcon className="h-6 w-6" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-muted-foreground">
+              {eyebrow}
+            </p>
+            <h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {title}
+            </h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
+          </div>
+        </header>
+
+        {aside ? (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="space-y-4 lg:col-span-7">{children}</div>
+            <aside className="space-y-4 lg:col-span-5">{aside}</aside>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-xl space-y-4">{children}</div>
+        )}
+      </div>
+    </main>
+  );
+}
+
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
   const { t } = useI18n();
   const { tier, isResolved } = useMembership();
   const getReceiptStatus = useServerFn(getOrderReceiptStatus);
+
+  // R140: If a payment provider returns inside a nested iframe, break out cleanly
+  // to the top-level window so the full receipt page renders outside the modal.
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined" && window.top && window.top !== window.self) {
+        window.top.location.href = window.location.href;
+      }
+    } catch {
+      // Cross-origin frame — safe no-op.
+    }
+  }, []);
 
   // Guest receipt: signed-token read, no auth required.
   const fetchByToken = useServerFn(getOrderByToken);
@@ -308,6 +382,15 @@ function SuccessPage() {
     queryKey: customerReadKey("purchase-receipt",actor,actorRevision,order_id??""),
     enabled:!!order_id&&!!actor,
     queryFn:({signal})=>readForCustomer({actor,revision:actorRevision,signal,current:()=>authBoot.getState(),read:transport=>getReceiptStatus({data:{order_id:order_id!},...transport})}),
+    // R140: Bounded adaptive polling while pending/pending_review alongside realtime
+    // so settled webhook updates reflect within ~3s even if WebSocket reconnects.
+    refetchInterval: (q) => {
+      const receipt = q.state.data as PurchaseOrder | undefined;
+      if (!receipt) return false;
+      const st = String(receipt.payment_status ?? receipt.status ?? "").toLowerCase();
+      return st === "pending" || st === "pending_review" ? 3_000 : false;
+    },
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus:"always",refetchOnReconnect:"always",
     retry: 1,
   });
@@ -424,32 +507,27 @@ function SuccessPage() {
 
   if (isGuestView) {
     return (
-      <>
-        {sandboxNotice ? <div className="px-5 pt-5">{sandboxNotice}</div> : null}
-        <GuestReceiptView
-          orderId={order_id!}
-          token={token!}
-          guestOrder={guestOrder}
-          ref_={ref}
-          onStore={() => nav({ to: "/store" })}
-          viewerKey={authConfirmed ? user?.id ?? null : null}
-        />
-      </>
+      <GuestReceiptView
+        orderId={order_id!}
+        token={token!}
+        guestOrder={guestOrder}
+        ref_={ref}
+        onStore={() => nav({ to: "/store" })}
+        viewerKey={authConfirmed ? user?.id ?? null : null}
+        sandboxNotice={sandboxNotice}
+      />
     );
   }
 
   if (needsSignIn) {
     return (
-      <CompletionScene
-      calm
-        open
+      <ConfirmationShell
         tone="emerald"
         eyebrow="Your order"
         title="Sign in to view this order"
         subtitle={`Reference ${ref}. Open the link in your receipt email, or sign in with the email you used at checkout.`}
-        icon={DiamondIcon}
       >
-        <div className="flex flex-col gap-3" data-testid="receipt-needs-sign-in">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="receipt-needs-sign-in">
           <PremiumButton
             variant="gold"
             onClick={() =>
@@ -466,12 +544,13 @@ function SuccessPage() {
             Continue shopping
           </PremiumButton>
         </div>
-      </CompletionScene>
+      </ConfirmationShell>
     );
   }
 
+  const isPaidMember = tier === "pro" || tier === "elite";
   const upsell =
-    isResolved && tier && purchaseOrder?.total_cents && purchaseOrder.total_cents > 0
+    isResolved && tier && !isPaidMember && purchaseOrder?.total_cents && purchaseOrder.total_cents > 0
       ? computeMembershipUpsell(
           purchaseOrder.total_cents,
           purchaseOrder.currency ?? "MYR",
@@ -544,26 +623,46 @@ function SuccessPage() {
             title: t("order.awaitingPayment.title"),
           };
   return (
-    <CompletionScene
-      calm
-      open
+    <ConfirmationShell
       tone={scene.tone}
       eyebrow={scene.eyebrow}
       title={scene.title}
       subtitle={successSubtitle}
-      icon={DiamondIcon}
+      aside={
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+          {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
+          {upsell && (
+            <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
+          )}
+          <PremiumButton
+            variant={orderHasDownload && isPaid ? "ghost" : "gold"}
+            onClick={() => nav({ to: "/orders" })}
+            className="w-full"
+          >
+            View my orders
+          </PremiumButton>
+          <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
+            Continue shopping
+          </PremiumButton>
+          <button
+            type="button"
+            onClick={() => nav({ to: "/settings/support/contact" })}
+            className="mt-1 text-center text-xs text-muted-foreground underline decoration-muted-foreground/40 underline-offset-4 transition hover:text-foreground"
+          >
+            Need help with this order? Message support
+          </button>
+        </div>
+      }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         {sandboxNotice}
         {boostActivation.state !== "idle" && (
           <BoostActivationNotice state={boostActivation.state} multiplier={boostActivation.multiplier} />
         )}
-        <OrderItemsSummary items={purchaseOrder?.order_items} currency={purchaseOrder?.currency ?? "MYR"} />
-        {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
-        {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
-        {upsell && (
-          <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
-        )}
+        <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <OrderItemsSummary items={purchaseOrder?.order_items} currency={purchaseOrder?.currency ?? "MYR"} />
+          {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
+        </div>
         {!isSandboxPayment && orderHasDownload && isPaid && (
           <DigitalAccessCard
             email={user?.email ?? purchaseOrder?.guest_email ?? null}
@@ -584,23 +683,6 @@ function SuccessPage() {
             viewerKey={authConfirmed ? user?.id ?? null : null}
           />
         )}
-        <PremiumButton
-          variant={orderHasDownload && isPaid ? "ghost" : "gold"}
-          onClick={() => nav({ to: "/orders" })}
-          className="w-full"
-        >
-          View my orders
-        </PremiumButton>
-        <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
-          Continue shopping
-        </PremiumButton>
-        <button
-          type="button"
-          onClick={() => nav({ to: "/settings/support/contact" })}
-          className="mt-1 text-center text-xs text-mist underline decoration-mist/40 underline-offset-4 transition hover:text-pearl"
-        >
-          Need help with this order? Message support
-        </button>
         {/*
           Fix round 1 (M8): last in the stack. The rail mounts only after the
           catalogue read returns, so anything below it would jump after first
@@ -608,7 +690,7 @@ function SuccessPage() {
         */}
         <PostPurchaseRail enabled={!isSandboxPayment && orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
       </div>
-    </CompletionScene>
+    </ConfirmationShell>
   );
 }
 
@@ -687,6 +769,7 @@ function GuestReceiptView({
   ref_,
   onStore,
   viewerKey,
+  sandboxNotice,
 }: {
   orderId: string;
   token: string;
@@ -694,6 +777,7 @@ function GuestReceiptView({
   ref_: string | null;
   onStore: () => void;
   viewerKey: string | null;
+  sandboxNotice: ReactNode;
 }) {
   const o: any = guestOrder.data;
   const { t } = useI18n();
@@ -762,9 +846,7 @@ function GuestReceiptView({
     },
   });
   return (
-    <CompletionScene
-      calm
-      open
+    <ConfirmationShell
       tone="gold"
       eyebrow={receiptNotFound ? "Receipt not found" : isGuestFreeOrder ? "Free access confirmed" : "Order received"}
       title={o ? `Bismillah — order #${ref_} is in.` : receiptNotFound ? "We couldn't find this receipt" : "Order received"}
@@ -777,11 +859,55 @@ function GuestReceiptView({
               ? "We couldn't load this receipt. Retry below, or use the link from your email."
               : "Loading your receipt…"
       }
-      icon={DiamondIcon}
+      aside={
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+          {(() => {
+            const guestUpsell =
+              o?.total_cents && o.total_cents > 0
+                ? computeMembershipUpsell(o.total_cents, o.currency ?? "MYR", "free", "pro")
+                : null;
+            return guestUpsell ? (
+              <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
+            ) : null;
+          })()}
+          {guestOrder.isError && !receiptNotFound && (
+            <PremiumButton
+              variant="ghost"
+              onClick={() =>
+                qc.invalidateQueries({
+                  queryKey: ["guest-order", orderId, token],
+                })
+              }
+              className="w-full"
+            >
+              Retry loading receipt
+            </PremiumButton>
+          )}
+          {!isSandboxPayment && <PremiumButton
+            variant="gold"
+            onClick={() => m.mutate()}
+            disabled={m.isPending || cooldown > 0 || !o}
+            className="w-full"
+          >
+            <Mail className="mr-2 inline h-4 w-4" />
+            {cooldown > 0
+              ? `Resend sign-in link (${cooldown}s)`
+              : m.isPending
+                ? "Sending…"
+                : "Resend sign-in magic link"}
+          </PremiumButton>}
+          <PremiumButton variant="ghost" onClick={onStore} className="w-full">
+            Continue shopping
+          </PremiumButton>
+        </div>
+      }
     >
-      <div className="flex flex-col gap-3">
-        <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
-        {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+      <div className="flex flex-col gap-4">
+        {sandboxNotice}
+        <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
+          {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+        </div>
         {!isSandboxPayment && guestHasDownload && (
           <DigitalDeliveryCard
             orderId={orderId}
@@ -807,51 +933,13 @@ function GuestReceiptView({
             Sign in to access my library
           </PremiumButton>
         )}
-        {(() => {
-          const guestUpsell =
-            o?.total_cents && o.total_cents > 0
-              ? computeMembershipUpsell(o.total_cents, o.currency ?? "MYR", "free", "pro")
-              : null;
-          return guestUpsell ? (
-            <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
-          ) : null;
-        })()}
-        {guestOrder.isError && !receiptNotFound && (
-          <PremiumButton
-            variant="ghost"
-            onClick={() =>
-              qc.invalidateQueries({
-                queryKey: ["guest-order", orderId, token],
-              })
-            }
-            className="w-full"
-          >
-            Retry loading receipt
-          </PremiumButton>
-        )}
-        {!isSandboxPayment && <PremiumButton
-          variant="gold"
-          onClick={() => m.mutate()}
-          disabled={m.isPending || cooldown > 0 || !o}
-          className="w-full"
-        >
-          <Mail className="mr-2 inline h-4 w-4" />
-          {cooldown > 0
-            ? `Resend sign-in link (${cooldown}s)`
-            : m.isPending
-              ? "Sending…"
-              : "Resend sign-in magic link"}
-        </PremiumButton>}
-        <PremiumButton variant="ghost" onClick={onStore} className="w-full">
-          Continue shopping
-        </PremiumButton>
         {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
         <PostPurchaseRail
           enabled={!isSandboxPayment && isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
           items={o?.order_items}
         />
       </div>
-    </CompletionScene>
+    </ConfirmationShell>
   );
 }
 

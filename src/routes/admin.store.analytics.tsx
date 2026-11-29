@@ -21,12 +21,12 @@ import {
 } from "lucide-react";
 
 type AnalyticsRange = "24h" | "7d" | "30d" | "all";
-type Mode = "live" | "preview";
+type Mode = "live" | "sandbox" | "preview";
 
 const searchSchema = z.object({
   range: z.enum(["24h", "7d", "30d", "all"]).catch("30d").default("30d"),
   days: z.number().optional().catch(undefined),
-  mode: z.enum(["live", "preview"]).catch("live").default("live"),
+  mode: z.enum(["live", "sandbox", "preview"]).catch("live").default("live"),
   version_id: z.string().optional().catch(undefined),
 });
 
@@ -146,14 +146,16 @@ function AnalyticsPage() {
   const unauthorized = /not authorized|unauth/i.test(errMsg);
   const analyticsUnavailable = Boolean(error);
 
-  const funnel = data?.funnel?.[mode];
-  const orders = data?.orders?.[mode];
+  const funnelKey: "live" | "preview" = mode === "preview" ? "preview" : "live";
+  const funnel = data?.funnel?.[funnelKey];
+  const orders = (data?.orders as any)?.[mode];
+  const sandboxOrders = (data?.orders as any)?.sandbox;
   const metrics = data?.metrics;
   const guestRegistration = metrics?.guest_registered;
   const deltas = metrics?.deltas;
 
   const versionRows: any[] = (data?.version_funnel ?? []).map((v: any) => {
-    const m = v[mode] ?? {
+    const m = v[funnelKey] ?? {
       cart_add: 0,
       checkout_start: 0,
       payment_success: 0,
@@ -245,21 +247,25 @@ function AnalyticsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Live vs Preview mode toggle */}
+          {/* Live vs Sandbox vs Preview mode toggle */}
           <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
-            {(["live", "preview"] as Mode[]).map((m) => (
+            {([
+              { id: "live", label: "Live Revenue" },
+              { id: "sandbox", label: "Sandbox Volume" },
+              { id: "preview", label: "Builder Preview" },
+            ] as const).map((tab) => (
               <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`rounded-full px-3 py-1 text-xs capitalize transition ${
-                  mode === m
-                    ? m === "live"
+                key={tab.id}
+                onClick={() => setMode(tab.id)}
+                className={`rounded-full px-3 py-1 text-xs transition ${
+                  mode === tab.id
+                    ? tab.id === "live"
                       ? "bg-emerald-500 text-emerald-950 font-medium"
                       : "bg-amber-500 text-amber-950 font-medium"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {m}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -324,6 +330,53 @@ function AnalyticsPage() {
 
       {mode === "live" && (
         <div className="mb-5"><StoreLiveView /></div>
+      )}
+
+      {mode === "sandbox" && !analyticsUnavailable && sandboxOrders && (
+        <div
+          data-testid="sandbox-analytics-ledger"
+          className="mb-5 space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
+                Non-Financial Test Ledger
+              </p>
+              <h2 className="font-display text-base font-semibold text-foreground">
+                Sandbox Volume ({rangeLabel})
+              </h2>
+            </div>
+            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-amber-300">
+              Excluded from Live Revenue
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-border bg-card p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Sandbox Paid Volume</p>
+              <p className="mt-1 font-display text-xl font-bold text-amber-300 tabular-nums font-mono">
+                {fmtMoney(sandboxOrders.revenue_cents ?? 0)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Settled Test Orders</p>
+              <p className="mt-1 font-display text-xl font-bold text-foreground tabular-nums font-mono">
+                {sandboxOrders.paid ?? 0}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Pending Review</p>
+              <p className="mt-1 font-display text-xl font-bold text-amber-200 tabular-nums font-mono">
+                {sandboxOrders.pending_review ?? 0}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Total Sandbox Orders</p>
+              <p className="mt-1 font-display text-xl font-bold text-foreground tabular-nums font-mono">
+                {sandboxOrders.orders ?? 0}
+              </p>
+            </div>
+          </div>
+        </div>
       )}
 
       {analyticsUnavailable && !unauthorized && (

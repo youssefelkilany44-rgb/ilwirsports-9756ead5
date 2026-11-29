@@ -112,6 +112,11 @@ export function HitPayEmbed({
           show();
         }
       } else if (data.type === "success") {
+        // R140: Immediately dismiss the full-screen checkout iframe and restore
+        // document scroll so the parent route transition to /checkout/success is
+        // never blocked by a lingering z-index overlay or locked body overflow.
+        hide();
+        document.body.style.overflow = "";
         cbRef.current.onSuccess?.(data);
       } else if (data.type === "error") {
         setStatus("error");

@@ -2029,7 +2029,7 @@ export function PremiumSessionMap(props: Props) {
                 — live directory is offline.
               </p>
             )}
-            <p className="mt-1.5 text-[9px] text-mist/70">Data © OpenStreetMap contributors</p>
+            <p className="mt-1.5 text-[9px] text-mist">Data © OpenStreetMap contributors</p>
           </div>
         )}
         {!sessionEnded && !mosque && (

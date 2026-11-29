@@ -759,7 +759,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         range: z.enum(["24h", "7d", "30d", "all"]).optional(),
         days: z.number().int().min(1).max(365).optional(),
         version_id: z.string().uuid().nullable().optional(),
-        mode: z.enum(["live", "preview"]).nullable().optional(),
+        mode: z.enum(["live", "sandbox", "preview"]).nullable().optional(),
       })
       .strict()
       .parse(d ?? {}),
@@ -932,15 +932,22 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       }
     }
 
-    // Live and preview orders
+    // Live, sandbox (non-financial test ledger), and preview orders
     let previewOrdersQuery = supabaseAdmin
       .from("preview_orders")
       .select("status, total_cents, payment_outcome, created_at");
     if (range !== "all") {
       previewOrdersQuery = previewOrdersQuery.gte("created_at", currentSince.toISOString());
     }
+    let sandboxOrdersQuery = supabaseAdmin
+      .from("orders")
+      .select("id, status, total_cents, currency, created_at, payment_mode")
+      .eq("payment_mode", "sandbox");
+    if (range !== "all") {
+      sandboxOrdersQuery = sandboxOrdersQuery.gte("created_at", currentSince.toISOString());
+    }
 
-    const [allLiveOrdersRes, previewOrdersRes, liveVersionsRes] = await Promise.all([
+    const [allLiveOrdersRes, sandboxOrdersRes, previewOrdersRes, liveVersionsRes] = await Promise.all([
       readStoreAnalyticsPages<StoreAnalyticsOrder>(
         (from, to) => {
           let query = supabaseAdmin
@@ -961,6 +968,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         },
         (order) => order.id,
       ),
+      sandboxOrdersQuery.limit(5000),
       previewOrdersQuery.limit(5000),
       supabaseAdmin
         .from("store_versions")
@@ -969,6 +977,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         .limit(20),
     ]);
     throwIfStoreReadFailed(allLiveOrdersRes, "Store live-orders read failed");
+    throwIfStoreReadFailed(sandboxOrdersRes, "Store sandbox-orders read failed");
     throwIfStoreReadFailed(previewOrdersRes, "Store preview-orders read failed");
     throwIfStoreReadFailed(liveVersionsRes, "Store versions read failed");
 
@@ -1062,6 +1071,25 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       revenue_cents: currentGmv,
       net_revenue_cents: currentNetGmv,
       refund_cents: currentRefundCents,
+    };
+
+    const sandboxOrders = (sandboxOrdersRes.data ?? []) as Array<{
+      id: string;
+      status: string;
+      total_cents: number | null;
+    }>;
+    const sandboxSettledStatuses = new Set(["paid", "packed", "shipped", "delivered"]);
+    const sandboxPaidOrders = sandboxOrders.filter((o) =>
+      sandboxSettledStatuses.has(String(o.status ?? "").toLowerCase()),
+    );
+    const sandbox = {
+      currency: "MYR",
+      non_financial: true as const,
+      orders: sandboxOrders.length,
+      paid: sandboxPaidOrders.length,
+      pending_review: sandboxOrders.filter((o) => o.status === "pending_review").length,
+      pending: sandboxOrders.filter((o) => o.status === "pending").length,
+      revenue_cents: sandboxPaidOrders.reduce((s, o) => s + (o.total_cents ?? 0), 0),
     };
 
     const previewOrders = (previewOrdersRes.data ?? []) as any[];
@@ -1259,7 +1287,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
           ),
         },
       },
-      orders: { live, preview },
+      orders: { live, sandbox, preview },
       version_funnel: Object.entries(versionFunnel)
         .map(([id, v]) => {
           const combined = {

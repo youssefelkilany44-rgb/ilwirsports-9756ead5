@@ -999,3 +999,70 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
     const origin = resolveAppOrigin();
     return startQuotedStorePayment(order, email, `${origin}/checkout/success?order_id=${order.id}`,data);
   });
+
+/**
+ * R140: Count the signed-in customer's unpaid orders waiting for payment or
+ * review (`pending` within 24h hold or `pending_review`, excluding `free`),
+ * filtered to orders newer than `profiles_private.orders_waiting_seen_at`.
+ */
+export const getMyWaitingPaymentOrdersCount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    let seenAt: string | null = null;
+    try {
+      const { data: priv, error: privErr } = await (supabaseAdmin as any)
+        .from("profiles_private")
+        .select("orders_waiting_seen_at")
+        .eq("id", userId)
+        .maybeSingle();
+      if (!privErr && priv?.orders_waiting_seen_at) {
+        seenAt = String(priv.orders_waiting_seen_at);
+      }
+    } catch {
+      // Column not yet migrated — default to null.
+    }
+
+    const holdCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    let query = supabaseAdmin
+      .from("orders")
+      .select("id, status, created_at, payment_mode, total_cents")
+      .eq("user_id", userId)
+      .in("status", ["pending", "pending_review"])
+      .or("payment_mode.is.null,payment_mode.neq.free")
+      .gt("total_cents", 0)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (seenAt) {
+      query = query.gt("created_at", seenAt);
+    }
+
+    const { data: rows, error } = await query;
+    if (error || !Array.isArray(rows)) return { count: 0 };
+
+    const active = rows.filter((row: any) => {
+      if (row.status === "pending_review") return true;
+      return String(row.created_at ?? "") >= holdCutoff;
+    });
+    return { count: active.length };
+  });
+
+/**
+ * R140: Clear the signed-in customer's Store "Orders" waiting-payment bubble
+ * by recording `profiles_private.orders_waiting_seen_at = now()`.
+ */
+export const markMyWaitingPaymentOrdersSeen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    try {
+      await (supabaseAdmin as any)
+        .from("profiles_private")
+        .update({ orders_waiting_seen_at: new Date().toISOString() })
+        .eq("id", userId);
+    } catch {
+      // Graceful no-op if migration not yet applied.
+    }
+    return { ok: true };
+  });

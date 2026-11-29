@@ -31,7 +31,7 @@ export function ReviewStoreSpotlight({ products }: { products: readonly ReviewSt
                 <img src={p.imageUrl} alt={p.title} loading="lazy" decoding="async"
                   className="h-full w-full object-contain p-1 transition-transform duration-300 motion-safe:group-hover:scale-105 motion-reduce:transition-none" />
               ) : (
-                <span aria-hidden className="font-display text-xl font-black tracking-[0.18em] text-gold/50">ILWIR</span>
+                <span aria-hidden className="font-display text-xl font-black tracking-[0.18em] text-gold">ILWIR</span>
               )}
             </div>
             <div className="flex flex-1 flex-col gap-2 pt-2.5">

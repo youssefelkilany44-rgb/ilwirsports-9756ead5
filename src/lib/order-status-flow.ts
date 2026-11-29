@@ -54,7 +54,7 @@ export function orderWaitingReason(status: string | null | undefined): string | 
     case "pending":
       return "Waiting for the customer to pay. Moves to Paid automatically when HitPay confirms — no action needed unless the customer says they already paid.";
     case "pending_review":
-      return "Receipt awaiting review. Open the order or Payments and verify the DuitNow proof before approving.";
+      return "Payment proof awaiting review. Open the order or Payments to verify the DuitNow or WhatsApp payment before approving.";
     case "shipped":
       return "With the courier. Mark Delivered once tracking shows it arrived.";
     case "delivered":

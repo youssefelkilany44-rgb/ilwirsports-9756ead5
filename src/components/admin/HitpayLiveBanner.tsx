@@ -30,7 +30,7 @@ export function HitpayLiveBanner() {
     >
       <span>LIVE PAYMENTS ON. HitPay is taking real money.</span>
       <Link
-        to="/admin/payments"
+        to="/admin/store/settings"
         className="inline-flex min-h-11 items-center underline underline-offset-4"
       >
         Manage HitPay

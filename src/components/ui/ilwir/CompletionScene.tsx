@@ -188,7 +188,9 @@ export function CompletionScene({
           aria-live="polite"
           role="status"
         >
-          {/* Atmosphere */}
+          {/* Atmosphere — clipped inside a fixed viewport wrapper so oversized
+              conic/glow layers (inset-[-40%]) never add dead scroll space */}
+          <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
           <div
             aria-hidden
             className="absolute inset-0"
@@ -288,6 +290,7 @@ export function CompletionScene({
               style={{ opacity: 0.35 }}
             />
           </div></>}
+          </div>
 
           {/* Content */}
           <div

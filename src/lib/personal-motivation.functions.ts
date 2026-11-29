@@ -394,6 +394,53 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
       );
       const recentAchievements = (achRes.data ?? []).map((a: any) => a.code);
 
+      // R140: Zero-LLM deterministic XP & reward copy on /store to stop Lovable AI
+      // credit burn on storefront browsing while keeping tier/reward context personal.
+      if (surface === "store") {
+        const storeLine = next
+          ? `${tier} Lv ${level} — ${Math.max(0, next.level - level)} level${next.level - level === 1 ? "" : "s"} to unlock ${next.percent}% off ${next.label}.`
+          : unlockedRewards.length > 0
+            ? `${tier} Lv ${level} — your unlocked store rewards are ready at checkout.`
+            : `${tier} Lv ${level} — every match compounds your ILWIR store perks.`;
+        return {
+          message: storeLine,
+          source: "fallback" as const,
+          level,
+          tier,
+          xp,
+          next,
+        };
+      }
+
+      // R140: Check 24h DB cache per (user_id, surface, level) before calling Lovable AI.
+      // Gracefully falls through if the migration has not been applied yet.
+      try {
+        const { data: cached } = await (supabaseAdmin as any)
+          .from("personal_motivation_cache")
+          .select("message, expires_at")
+          .eq("user_id", userId)
+          .eq("surface", surface)
+          .eq("level", level)
+          .maybeSingle();
+        if (
+          cached?.message &&
+          cached?.expires_at &&
+          new Date(cached.expires_at).getTime() > Date.now()
+        ) {
+          return {
+            message: String(cached.message),
+            source: "ai" as const,
+            cached: true as const,
+            level,
+            tier,
+            xp,
+            next,
+          };
+        }
+      } catch {
+        // Cache table not yet deployed — proceed cleanly.
+      }
+
       const apiKey = process.env.LOVABLE_API_KEY;
       if (!apiKey) {
         await logMotivationEvent(supabase, userId, {
@@ -489,6 +536,25 @@ End with a period.`;
               errorReason = `unsafe_${unsafe}`;
             } else {
               const latencyMs = Date.now() - startedAt;
+              // Persist into 24h DB cache (best-effort; never blocks response).
+              try {
+                await (supabaseAdmin as any)
+                  .from("personal_motivation_cache")
+                  .upsert(
+                    {
+                      user_id: userId,
+                      surface,
+                      level,
+                      message: cleaned,
+                      source: "ai",
+                      updated_at: new Date().toISOString(),
+                      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                    },
+                    { onConflict: "user_id,surface,level" },
+                  );
+              } catch {
+                // Ignore if cache table is not yet present.
+              }
               await logMotivationEvent(supabase, userId, {
                 surface,
                 source: "ai",

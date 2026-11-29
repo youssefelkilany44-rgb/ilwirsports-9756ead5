@@ -58,7 +58,7 @@ export async function finishManualPaymentApproval(
       .update(values as any)
       .eq("id", orderId)
       .eq("status", "pending_review")
-      .select("id")
+      .select("id, payment_mode")
       .maybeSingle();
   let { data: changed, error: paidError } = await updatePaidOrder({
     status: "paid",
@@ -89,19 +89,23 @@ export async function finishManualPaymentApproval(
       throw fulfilErr;
     }
   }
-  try {
-    const { recordStoreEvent } = await import("@/lib/store-events.server");
-    await recordStoreEvent({
-      event: "payment_success",
-      order_id: payment.order_id,
-      user_id: payment.user_id ?? null,
-      amount_cents: payment.amount_cents ?? null,
-      currency: payment.currency ?? null,
-      mode: "live",
-      event_id: payment.order_id,
-    });
-  } catch (e) {
-    console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
+  // R140: Never record sandbox manual approvals into live store_events revenue funnel.
+  const approvedOrderMode = String((changed as any)?.payment_mode ?? "").toLowerCase();
+  if (approvedOrderMode !== "sandbox") {
+    try {
+      const { recordStoreEvent } = await import("@/lib/store-events.server");
+      await recordStoreEvent({
+        event: "payment_success",
+        order_id: payment.order_id,
+        user_id: payment.user_id ?? null,
+        amount_cents: payment.amount_cents ?? null,
+        currency: payment.currency ?? null,
+        mode: "live",
+        event_id: payment.order_id,
+      });
+    } catch (e) {
+      console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
+    }
   }
   try {
     const { notifyAdmins } = await import("@/lib/notify-admins.server");

@@ -57,31 +57,39 @@ function formatMoney(cents: number, currency = "MYR"): string {
   return `${currency} ${amount}`;
 }
 
-function resolveRowMode(row: TransactionRow): {
+type ModeFilterOption = "all" | "live" | "sandbox";
+
+export function resolveRowMode(row: Pick<TransactionRow, "provider" | "orders">): {
   label: string;
+  mode: "live" | "sandbox" | "free" | "unknown";
   className: string;
 } {
-  if (row.provider !== "hitpay") {
+  const rawMode = String((row.orders as any)?.payment_mode ?? "").toLowerCase();
+  if (rawMode === "free") {
     return {
-      label: "Manual",
-      className: "border-border/60 bg-surface-2 text-muted-foreground",
+      label: "FREE",
+      mode: "free",
+      className: "border-sky-500/30 bg-sky-500/10 text-sky-300",
     };
   }
   const mode = orderPaymentMode(row.orders);
   if (mode === "live") {
     return {
       label: "LIVE",
+      mode: "live",
       className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
     };
   }
   if (mode === "sandbox") {
     return {
       label: "SANDBOX",
+      mode: "sandbox",
       className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
     };
   }
   return {
-    label: "UNKNOWN",
+    label: row.provider !== "hitpay" ? "MANUAL" : "UNKNOWN",
+    mode: "unknown",
     className: "border-border/60 bg-surface-2 text-muted-foreground",
   };
 }
@@ -102,6 +110,7 @@ function TransactionStreamForActor({
   const qc = useQueryClient();
   const [limit, setLimit] = useState<number>(PAGE_SIZE);
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>("all");
+  const [modeFilter, setModeFilter] = useState<ModeFilterOption>("all");
   const [flashedRowIds, setFlashedRowIds] = useState<Set<string>>(new Set());
   const [selectedTx, setSelectedTx] = useState<TransactionRow | null>(null);
 
@@ -192,9 +201,13 @@ function TransactionStreamForActor({
   useEffect(() => {
     if (isError) setSelectedTx(null);
   }, [isError]);
-  const rows = isError ? [] : (data?.items ?? []);
+  const rawRows = isError ? [] : (data?.items ?? []);
+  const rows = useMemo(() => {
+    if (modeFilter === "all") return rawRows;
+    return rawRows.filter((row) => resolveRowMode(row).mode === modeFilter);
+  }, [rawRows, modeFilter]);
   const totalCount = isError ? 0 : (data?.totalCount ?? 0);
-  const hasMore = rows.length < totalCount;
+  const hasMore = rawRows.length < totalCount;
 
   const renderStatusChip = (status: TransactionRow["status"]) => {
     switch (status) {
@@ -259,6 +272,30 @@ function TransactionStreamForActor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Filter transactions by payment mode"
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-surface-2 p-1 text-xs"
+          >
+            {(["all", "live", "sandbox"] as ModeFilterOption[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setModeFilter(m)}
+                className={cn(
+                  "min-h-9 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  modeFilter === m
+                    ? m === "sandbox"
+                      ? "bg-amber-500/20 font-semibold text-amber-300"
+                      : "bg-emerald-600/20 font-semibold text-emerald-300"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m === "all" ? "All modes" : m === "live" ? "Live" : "Sandbox"}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-surface-2 p-1 text-xs">
             {(["all", "succeeded", "pending_review", "failed"] as StatusFilterOption[]).map((f) => (
               <button
