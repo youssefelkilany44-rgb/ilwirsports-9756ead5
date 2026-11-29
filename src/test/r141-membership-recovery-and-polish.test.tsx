@@ -45,7 +45,7 @@ describe("R141: Membership Sandbox Checkout Recovery, Paid-At Backfill & Motivat
     expect(src).toContain("A manual payment (DuitNow / WhatsApp) was approved.");
   });
 
-  it("SQL migration 20261129231500 unblocks sandbox historical/stale intents, keeps Live strict, and backfills orders.paid_at", async () => {
+  it("SQL migration 20261129231500 unblocks sandbox historical/stale intents, keeps Live strict, and avoids raw UPDATE public.orders", async () => {
     const db = new PGlite();
     await db.exec(`
       DO $$ BEGIN
@@ -83,35 +83,27 @@ describe("R141: Membership Sandbox Checkout Recovery, Paid-At Backfill & Motivat
         provider_outcome_proven_absent boolean DEFAULT false,
         created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
       );
-      CREATE TABLE public.orders (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        status text, paid_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-      );
 
-      -- Seed historical sandbox membership + stale in_progress intent + paid order missing paid_at
+      -- Seed historical sandbox membership + stale in_progress intent
       INSERT INTO public.memberships VALUES (
         gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'plus', 'hitpay', 'a207fd30-5651-400e-803c-44843b47ba1d', 'active', 'sandbox'
       );
       INSERT INTO public.membership_billing_intents(user_id, tier, cycle, provider, amount_cents, currency, status, payment_mode, provider_creation_state, provider_creation_token, provider_creation_started_at, created_at)
       VALUES ('11111111-1111-1111-1111-111111111111', 'pro', 'monthly', 'hitpay', 2900, 'MYR', 'pending', 'sandbox', 'in_progress', 'old-tok', now() - interval '20 minutes', now() - interval '20 minutes');
-      INSERT INTO public.orders(status, paid_at) VALUES ('paid', NULL);
     `);
 
     const sql = read("supabase/migrations/20261129231500_spec038_r141_membership_checkout_recovery_and_paid_at_v1.sql");
+    expect(sql).not.toContain("UPDATE public.orders");
     await db.exec(sql);
 
-    // 1. orders.paid_at backfilled
-    const paidOrders = await db.query<{ paid_at: string | null }>(`SELECT paid_at FROM public.orders WHERE status = 'paid'`);
-    expect(paidOrders.rows[0]?.paid_at).not.toBeNull();
-
-    // 2. Sandbox checkout succeeds with fresh create_provider slot despite historical sandbox row & stale intent
+    // 1. Sandbox checkout succeeds with fresh create_provider slot despite historical sandbox row & stale intent
     const sandboxClaim = await db.query<{ res: any }>(
       `SELECT public.claim_membership_checkout_slot_v2('11111111-1111-1111-1111-111111111111', 'pro', 'monthly', 2900, 'MYR', 'sandbox') AS res`,
     );
     expect(sandboxClaim.rows[0]?.res?.ok).toBe(true);
     expect(sandboxClaim.rows[0]?.res?.state).toBe("create_provider");
 
-    // 3. Live checkout STILL enforces strict historical_subscription_reconciliation
+    // 2. Live checkout STILL enforces strict historical_subscription_reconciliation
     const liveClaim = await db.query<{ res: any }>(
       `SELECT public.claim_membership_checkout_slot_v2('11111111-1111-1111-1111-111111111111', 'pro', 'monthly', 2900, 'MYR', 'live') AS res`,
     );

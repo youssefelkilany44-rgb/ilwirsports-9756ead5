@@ -106,10 +106,7 @@ WHERE payment_mode = 'sandbox'
   AND checkout_url IS NULL
   AND created_at < now() - interval '10 minutes';
 
--- Backfill orders.paid_at for already-settled rows missing paid_at
-UPDATE public.orders
-SET paid_at = COALESCE(paid_at, updated_at, created_at)
-WHERE status IN ('paid', 'packed', 'shipped', 'delivered')
-  AND paid_at IS NULL;
+-- Note: orders.paid_at backfill is intentionally omitted from raw SQL migrations
+-- because zz_commerce_quote_guard requires service_role on quoted orders.
 
 COMMIT;
