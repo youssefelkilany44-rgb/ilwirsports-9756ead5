@@ -31,18 +31,24 @@ export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: strin
       const startIso = startOfDay.toISOString();
 
       let paymentsToday: number | null = null;
+      let livePaymentsToday: number | null = null;
+      let sandboxPaymentsToday: number | null = null;
       let pendingReview: number | null = null;
       let webhookFailures: number | null = null;
 
       try {
-        const { count, error } = await supabase
+        const { data: todayRows, count, error } = await supabase
           .from("payments")
-          .select("id", { count: "exact", head: true })
-          .gte("created_at", startIso);
+          .select("id, orders(payment_mode)", { count: "exact" })
+          .gte("created_at", startIso)
+          .limit(500);
         if (error) {
           console.warn("[TelemetryHeader] paymentsToday count query note", error.message);
         } else if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
           paymentsToday = count;
+          const rows = (todayRows ?? []) as Array<{ orders?: { payment_mode?: string | null } | null }>;
+          livePaymentsToday = rows.filter((r) => r.orders?.payment_mode === "live").length;
+          sandboxPaymentsToday = rows.filter((r) => r.orders?.payment_mode === "sandbox").length;
         }
       } catch (err) {
         console.warn(
@@ -88,6 +94,8 @@ export function usePaymentTelemetryCounters(scope: string, propUpdatedAt?: strin
 
       return {
         paymentsToday,
+        livePaymentsToday,
+        sandboxPaymentsToday,
         pendingReview,
         webhookFailures,
         fetchedAt: Date.now(),
@@ -191,12 +199,19 @@ export function TelemetryHeader({
         </p>
       ) : null}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#161B25]/80 p-3.5 shadow-sm">
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card/80 p-3.5 shadow-sm">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">Today's Payments</p>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
               {counters?.paymentsToday ?? "Unavailable"}
             </p>
+            {typeof counters?.livePaymentsToday === "number" && typeof counters?.sandboxPaymentsToday === "number" && (
+              <p className="mt-1 flex items-center gap-2 font-mono text-[10px]">
+                <span className="text-emerald-400">Live: {counters.livePaymentsToday}</span>
+                <span className="text-muted-foreground/50">·</span>
+                <span className="text-amber-300">Sandbox: {counters.sandboxPaymentsToday}</span>
+              </p>
+            )}
           </div>
           <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-400">
             <Activity className="h-5 w-5" />

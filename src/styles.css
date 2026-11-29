@@ -274,6 +274,18 @@
   --background: oklch(0.13 0.015 160);
 }
 
+/* R145: High-Clarity mode overrides (opt-in contrast boost for dimmed OLED & outdoor legibility) */
+html[data-clarity="high"] {
+  --border: oklch(1 0 0 / 24%);
+  --input: oklch(1 0 0 / 28%);
+  --mist: oklch(0.84 0.005 90);
+}
+html.light[data-clarity="high"] {
+  --border: oklch(0.2 0.02 210 / 42%);
+  --input: oklch(0.2 0.02 210 / 48%);
+  --mist: oklch(0.32 0.01 250);
+}
+
 /* ============================================================
  * DAY MODE — high-contrast white background theme.
  * Toggled via the `.light` class on <html> (see lib/theme-prefs.ts).

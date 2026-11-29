@@ -34,7 +34,8 @@ export function HomeCompeteCard() {
   return (
     <Link
       to="/compete"
-      className="group relative mx-5 mt-3 block overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-[oklch(0.14_0.04_158)] via-card to-[oklch(0.12_0.03_155)] shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.35)] transition-all hover:border-emerald-core/70 hover:shadow-[0_12px_40px_-8px_oklch(0.45_0.16_160_/_0.5)] hover:-translate-y-0.5 active:scale-[0.98]"
+      style={{ background: "var(--surface-card-emerald)" }}
+      className="group relative mx-5 mt-3 block overflow-hidden rounded-3xl border border-emerald-core/40 shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.35)] transition-all hover:border-emerald-core/70 hover:shadow-[0_12px_40px_-8px_oklch(0.45_0.16_160_/_0.5)] hover:-translate-y-0.5 active:scale-[0.98]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
         <div

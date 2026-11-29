@@ -10,7 +10,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BackButton } from "@/components/navigation/BackButton";
-import { Crown, RefreshCw, Zap } from "lucide-react";
+import {
+  Award,
+  Clock,
+  CloudSun,
+  Compass,
+  Crown,
+  Flame,
+  Headphones,
+  Mic,
+  Palette,
+  RefreshCw,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  Trophy,
+  Truck,
+  Users,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useI18n } from "@/lib/i18n";
@@ -70,6 +90,7 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "weather.advanced": {
     label: "Advanced weather & ETA",
     how: "Smarter forecast + travel time on every match.",
+    to: "/sessions",
   },
   "missions.membersOnly": {
     label: "Members-only missions",
@@ -78,6 +99,7 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "streak.freezes2": {
     label: "Streak freezes ×2",
     how: "Miss a day, keep your streak — twice per cycle.",
+    to: "/profile",
   },
   "voices.all": {
     label: "All coach voices",
@@ -226,6 +248,50 @@ function OverviewPage() {
     ...(GUIDE[k] as Guidance),
   }));
 
+  const PERK_ICON: Partial<Record<PerkKey, LucideIcon>> = {
+    "host.unlimited": Compass,
+    "host.featured": Sparkles,
+    "host.spotlight7d": Flame,
+    "host.proTools": Shield,
+    "host.topOfSessions": Trophy,
+    "host.topOfHome": Crown,
+    "history.full": Clock,
+    "weather.advanced": CloudSun,
+    "missions.membersOnly": Award,
+    "streak.freezes2": Flame,
+    "voices.all": Mic,
+    "store.earlyAccess48h": ShoppingBag,
+    "store.earlyAccess72h": ShoppingBag,
+    "store.discount5": Tag,
+    "store.discount10": Tag,
+    "store.freeShipping": Truck,
+    "badge.gold": Award,
+    "badge.eliteRing": Crown,
+    "clubs.three": Users,
+    "clubs.unlimited": Users,
+    "clubs.featured": Sparkles,
+    "support.priority": Headphones,
+    "themes.custom": Palette,
+    "boost.24hMonthly": Zap,
+    "boost.7dMonthly": Zap,
+  };
+
+  const perkGroup = (key: PerkKey): "hosting" | "progress" | "store" => {
+    if (key.startsWith("host.") || key.startsWith("clubs.") || key.startsWith("leagues.") || key.startsWith("team.")) {
+      return "hosting";
+    }
+    if (key.startsWith("store.") || key.startsWith("badge.") || key.startsWith("themes.") || key.startsWith("fees.") || key === "vip" || key.startsWith("support.")) {
+      return "store";
+    }
+    return "progress";
+  };
+
+  const sections: { id: "hosting" | "progress" | "store"; title: string; items: typeof unlocked }[] = [
+    { id: "hosting", title: "Hosting & Visibility", items: unlocked.filter((g) => perkGroup(g.key) === "hosting") },
+    { id: "progress", title: "Matchday & Progress", items: unlocked.filter((g) => perkGroup(g.key) === "progress") },
+    { id: "store", title: "Store & Identity", items: unlocked.filter((g) => perkGroup(g.key) === "store") },
+  ].filter((sec) => sec.items.length > 0);
+
   return (
     <main className="min-h-dvh bg-background">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
@@ -233,17 +299,17 @@ function OverviewPage() {
         <p className="font-display text-base font-bold text-pearl">Your membership</p>
       </header>
 
-      <div className="mx-auto max-w-xl px-5 pb-24 pt-6">
-      <div className="mb-6 flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold/15 text-gold">
+      <div className="mx-auto max-w-xl px-5 pb-32 pt-6">
+      <div className="mb-6 flex items-center gap-3 rounded-3xl border border-border bg-card p-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-gold/30 bg-gold/15 text-gold">
           <Icon className="h-6 w-6" />
         </span>
         <div>
-          <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold/80">
+          <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold">
             Your full {TIER_LABEL[t]}
           </p>
-          <h1 className="font-display text-2xl font-black text-pearl">Everything you unlocked.</h1>
-          <p className="text-[12px] text-mist">One line on each — and where to use it.</p>
+          <h1 className="font-display text-2xl font-black text-foreground">Everything you unlocked.</h1>
+          <p className="text-[12px] text-muted-foreground">One line on each — and where to use it.</p>
         </div>
       </div>
 
@@ -257,36 +323,52 @@ function OverviewPage() {
       {t === "elite" ? (
         <section
           aria-label="Elite store benefits"
-          className="mb-5 overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-5"
+          style={{ background: "var(--surface-card-gold)" }}
+          className="mb-5 overflow-hidden rounded-3xl border border-gold/40 p-5"
         >
           <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
             I lead &amp; earn it &middot; The Locker
           </p>
-          <h2 className="mt-1 font-display text-xl font-black text-pearl">
+          <h2 className="mt-1 font-display text-xl font-black text-foreground">
             Free shipping, 10% off, every drop 72 hours early.
           </h2>
-          <p className="mt-1 text-[12px] text-mist">
+          <p className="mt-1 text-[12px] text-muted-foreground">
             Applied automatically at checkout &mdash; no code to remember, on every order.
           </p>
         </section>
       ) : null}
 
-      <ul className="flex flex-col gap-2.5">
-        {unlocked.map((g) => (
-          <li key={g.key} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold">
-                <DiamondIcon className="h-3.5 w-3.5" />
-              </span>
-              <div className="flex-1">
-                <p className="font-display text-[14px] font-bold text-pearl">{g.label}</p>
-                <p className="text-[12px] text-mist">{g.how}</p>
-              </div>
-              <PerkAvailability perk={g.key} to={g.to as string | undefined} />
-            </div>
-          </li>
+      <div className="space-y-6">
+        {sections.map((section) => (
+          <section key={section.id} aria-label={section.title}>
+            <h2 className="mb-2.5 px-1 text-[11px] font-bold uppercase tracking-[0.24em] text-muted-foreground">
+              {section.title}
+            </h2>
+            <ul className="flex flex-col gap-2.5">
+              {section.items.map((g) => {
+                const PerkIcon = PERK_ICON[g.key] ?? Sparkles;
+                return (
+                  <li
+                    key={g.key}
+                    className="rounded-2xl border border-border bg-card px-4 py-3 transition-colors hover:border-gold/40"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gradient-to-br from-gold/15 to-transparent text-gold">
+                        <PerkIcon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[14px] font-bold text-foreground">{g.label}</p>
+                        <p className="text-[12px] text-muted-foreground">{g.how}</p>
+                      </div>
+                      <PerkAvailability perk={g.key} to={g.to as string | undefined} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
 
       <div className="mt-8">
         <PremiumButton

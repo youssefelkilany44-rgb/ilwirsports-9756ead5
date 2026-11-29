@@ -121,8 +121,7 @@ export function PlayerCard({
         <div
           className="relative overflow-hidden rounded-[26px] p-5"
           style={{
-            background:
-              "linear-gradient(160deg, oklch(0.13 0.02 160) 0%, oklch(0.07 0.005 160) 55%, oklch(0.11 0.04 80 / 0.95) 100%)",
+            background: "var(--surface-hero-radar)",
           }}
         >
           {/* Static holographic sheen */}

@@ -334,7 +334,7 @@ export function Storefront({ source, mode, initialCategory, initialQuery, initia
   return (
     <div
       ref={containerRef}
-      className="relative pb-24 bg-onyx text-pearl"
+      className="relative pb-24 bg-transparent text-foreground"
       style={{
         // Only apply the transform WHILE pulling. A persistent transform (even
         // translateY(0)) makes this div a containing block for position:fixed,
