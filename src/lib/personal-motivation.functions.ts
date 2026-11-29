@@ -280,9 +280,12 @@ function safeFallback(surface: Surface, code: MotivationFallbackCode, message: s
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
-  .inputValidator((d: { surface: unknown }) => z.object({ surface: z.enum(SURFACES) }).parse(d))
+  .inputValidator((d: { surface: unknown; reroll?: unknown }) =>
+    z.object({ surface: z.enum(SURFACES), reroll: z.boolean().optional() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const surface = data.surface as Surface;
+    const isReroll = data.reroll === true;
     const { request, meta } = requestMeta();
     const baseMeta = { ...meta, motivationSurface: surface };
     let activeUserId: string | null = null;
@@ -412,31 +415,37 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
         };
       }
 
-      // R140: Check 24h DB cache per (user_id, surface, level) before calling Lovable AI.
-      // Gracefully falls through if the migration has not been applied yet.
+      // R140/R141: Check 24h DB cache per (user_id, surface, level) before calling Lovable AI,
+      // and enforce daily reroll cap (<= 2/day) so repeated clicks never burn credits.
+      const todayIso = new Date().toISOString().slice(0, 10);
+      let nextRerollCount = 0;
       try {
         const { data: cached } = await (supabaseAdmin as any)
           .from("personal_motivation_cache")
-          .select("message, expires_at")
+          .select("message, expires_at, reroll_date, reroll_count")
           .eq("user_id", userId)
           .eq("surface", surface)
           .eq("level", level)
           .maybeSingle();
-        if (
-          cached?.message &&
-          cached?.expires_at &&
-          new Date(cached.expires_at).getTime() > Date.now()
-        ) {
+        const sameDay = String(cached?.reroll_date ?? "").slice(0, 10) === todayIso;
+        const usedRerolls = sameDay ? Number(cached?.reroll_count ?? 0) : 0;
+        const cacheFresh =
+          Boolean(cached?.message) &&
+          Boolean(cached?.expires_at) &&
+          new Date(cached.expires_at).getTime() > Date.now();
+        if (cacheFresh && (!isReroll || usedRerolls >= 2)) {
           return {
             message: String(cached.message),
             source: "ai" as const,
             cached: true as const,
+            rerollCapped: isReroll && usedRerolls >= 2,
             level,
             tier,
             xp,
             next,
           };
         }
+        nextRerollCount = isReroll ? usedRerolls + 1 : usedRerolls;
       } catch {
         // Cache table not yet deployed — proceed cleanly.
       }
@@ -547,6 +556,8 @@ End with a period.`;
                       level,
                       message: cleaned,
                       source: "ai",
+                      reroll_date: todayIso,
+                      reroll_count: nextRerollCount,
                       updated_at: new Date().toISOString(),
                       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
                     },

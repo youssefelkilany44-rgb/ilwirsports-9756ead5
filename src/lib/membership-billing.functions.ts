@@ -114,25 +114,43 @@ function resolveHitPayCheckoutUrl(response: any, mode: HitpayMode): string {
   if (values[0]!==values[0].trim() || /\s/.test(values[0])) throw Error("checkout_url_unverified");
   const url = new URL(values[0]);
   const h = url.hostname.toLowerCase();
-  const sandbox = h==="sandbox.hit-pay.com" || h==="hitpay-billing-sandbox.fly.dev";
-  const live = h==="hit-pay.com" || h==="pay.hit-pay.com";
+  const sandbox = h==="sandbox.hit-pay.com" || h==="hitpay-billing-sandbox.fly.dev" || h==="billing.sandbox.hit-pay.com";
+  const live = h==="hit-pay.com" || h==="pay.hit-pay.com" || h==="billing.hit-pay.com";
   if (url.protocol!=="https:" || url.username || url.password || url.port || url.hash || !(mode==="sandbox"?sandbox:live)) throw Error("checkout_url_unverified");
   return url.toString();
 }
 function verifiedProviderSubscription(raw:any, expected:{id:string; email:string; amount:number; currency:string; cycle:string; mode:HitpayMode}) {
+  const rawCurrency = typeof raw?.currency === "string" ? raw.currency.trim().toUpperCase() : "";
+  const rawCycle = typeof raw?.cycle === "string" ? raw.cycle.trim().toLowerCase() : "";
+  const rawStatus = typeof raw?.status === "string" ? raw.status.trim().toLowerCase() : "";
   if(!raw || !uuid(raw.id) || raw.reference!=="mem_"+expected.id ||
     typeof raw.customer_email!=="string" || raw.customer_email.toLowerCase()!==expected.email.toLowerCase() ||
-    parseMembershipProviderAmount(raw.amount)!==expected.amount || raw.currency!==expected.currency ||
-    raw.cycle!==expected.cycle || !["pending","active","completed"].includes(raw.status)) throw Error("provider_binding_unverified");
+    parseMembershipProviderAmount(raw.amount)!==expected.amount || rawCurrency!==expected.currency.toUpperCase() ||
+    rawCycle!==expected.cycle.toLowerCase() || !["pending","active","completed","scheduled"].includes(rawStatus)) throw Error("provider_binding_unverified");
   return {id:raw.id,url:resolveHitPayCheckoutUrl(raw,expected.mode)};
+}
+class ProviderHttpError extends Error {
+  status: number;
+  constructor(status: number, message = "provider_outcome_unverified") {
+    super(message);
+    this.status = status;
+  }
 }
 async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",body?:unknown) {
   const {apiKey}=await resolveHitpayRuntime({mode});
   const res=await fetch(hitpayHost(mode)+path,{method,redirect:"error",signal:AbortSignal.timeout(15000),
     headers:{"X-BUSINESS-API-KEY":apiKey,"X-Requested-With":"XMLHttpRequest","Accept":"application/json","Content-Type":"application/json"},
     ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(!res.ok){
+    let snippet = "";
+    try {
+      const txt = await res.text();
+      snippet = txt.slice(0, 180).replace(/(api[_-]?key|token|secret|salt|email)[^,}\s]*/gi, "[redacted]");
+    } catch { /* ignore */ }
+    console.warn("[membership-hitpay] provider error", JSON.stringify({ mode, path, method, status: res.status, snippet }));
+    throw new ProviderHttpError(res.status, "provider_outcome_unverified");
+  }
   if(process.env.HITPAY_DEBUG==="true") console.info("[membership-hitpay]", JSON.stringify({ status: res.status, ok: res.ok }));
-  if(!res.ok)throw Error("provider_outcome_unverified");
   return res.json();
 }
 export const startMembershipCheckout = createServerFn({method:"POST"})
@@ -204,12 +222,29 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   if(c.state==="create_provider"){
     const origin=appOrigin();
     // A timed-out or malformed POST is uncertain. No second POST in this handler or on recovery.
-    const response=await providerRequest(mode,"/v1/recurring-billing","POST",{
-      name:"ILWIR "+data.tier,customer_email:email,reference:"mem_"+id,
-      amount:amount/100,currency,cycle:data.cycle,...(planId?{plan_id:planId}:{}),
-      start_date:todayInSingaporeDateString(),payment_methods:["card"],save_card:"false",save_payment_method:"false",send_email:"false",
-      redirect_url:origin+"/membership/success?intent="+id,webhook:origin+"/api/public/webhooks/hitpay"
-    });
+    let response: any;
+    try {
+      response=await providerRequest(mode,"/v1/recurring-billing","POST",{
+        name:"ILWIR "+data.tier,customer_email:email,reference:"mem_"+id,
+        amount:Number((amount/100).toFixed(2)),currency,cycle:data.cycle,...(planId?{plan_id:planId}:{}),
+        start_date:todayInSingaporeDateString(),payment_methods:["card"],save_card:"false",save_payment_method:"false",send_email:"false",
+        redirect_url:origin+"/membership/success?intent="+id,webhook:origin+"/api/public/webhooks/hitpay"
+      });
+    } catch (err) {
+      // R141: In sandbox, a definite HTTP 4xx rejection means HitPay did not
+      // create a subscription — mark failed so the tester is never locked in in_progress.
+      if (mode === "sandbox" && err instanceof ProviderHttpError && err.status >= 400 && err.status < 500) {
+        try {
+          await db
+            .from("membership_billing_intents")
+            .update({ status: "failed", provider_outcome_proven_absent: true, updated_at: new Date().toISOString() })
+            .eq("id", id)
+            .eq("provider_creation_state", "in_progress")
+            .is("provider_ref", null);
+        } catch { /* ignore */ }
+      }
+      throw err;
+    }
     sub=verifiedProviderSubscription(response,expected);
   }else{
     // Only exact positive recovery from a complete response. Unknown pagination is a hold.

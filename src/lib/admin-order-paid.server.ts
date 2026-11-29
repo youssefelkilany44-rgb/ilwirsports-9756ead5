@@ -111,7 +111,7 @@ export async function finishManualPaymentApproval(
     const { notifyAdmins } = await import("@/lib/notify-admins.server");
     await notifyAdmins({
       title: "Order paid",
-      body: "A DuitNow receipt was approved. Open the order to fulfil it.",
+      body: "A manual payment (DuitNow / WhatsApp) was approved. Open the order to fulfil it.",
       url: `/admin/orders/${payment.order_id}`,
       dedupeKey: `admin_store_sale:${payment.order_id}`,
       event: "admin_store_sale",

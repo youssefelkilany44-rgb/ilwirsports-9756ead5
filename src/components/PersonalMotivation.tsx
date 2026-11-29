@@ -126,11 +126,14 @@ export function PersonalMotivation({
     );
   }
 
+  const isCompactStore = surface === "store";
+
   return (
     <div
+      style={{ background: "var(--surface-card-emerald)" }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 backdrop-blur-xl transition focus-within:ring-2 focus-within:ring-emerald-glow/60",
-        variant === "card" ? "p-3.5" : "px-3 py-2",
+        "group relative overflow-hidden rounded-2xl border border-border/80 backdrop-blur-xl transition focus-within:ring-2 focus-within:ring-emerald-glow/60",
+        isCompactStore || variant !== "card" ? "px-3 py-2" : "p-3.5",
         className,
       )}
     >
@@ -215,7 +218,9 @@ export function PersonalMotivation({
           <ChevronRight className="h-3 w-3" />
         </span>
 
-        {/* Re-roll sits above the card-wide anchor (z-20) so taps stay isolated. */}
+        {/* Re-roll sits above the card-wide anchor (z-20) so taps stay isolated.
+            Hidden on /store since storefront uses zero-LLM deterministic XP copy. */}
+        {!isCompactStore && (
         <button
           type="button"
           onClick={handleReroll}
@@ -235,6 +240,7 @@ export function PersonalMotivation({
             className={cn("h-3 w-3", mounted && isFetching && !reduced && "animate-spin")}
           />
         </button>
+        )}
       </div>
 
       {/* Routing overlay — non-layout-shifting, sits over content while we navigate. */}
