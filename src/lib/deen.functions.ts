@@ -81,12 +81,19 @@ export const getDeenFeed = createServerFn({ method: "POST" })
     // where all 5 prayers were logged. KL-anchored + server-tz-independent.
     const streak = currentDayStreak(today, (key) => (byDate.get(key)?.size ?? 0) === 5);
 
-    const weekly: { date: string; count: number }[] = [];
+    const weekly: { date: string; count: number; hasLog: boolean }[] = [];
+    const monthly: { date: string; count: number; hasLog: boolean }[] = [];
     const d = new Date(today + "T00:00:00Z");
-    for (let i = 6; i >= 0; i--) {
+    for (let i = 29; i >= 0; i--) {
       const c = new Date(d.getTime() - i * 86_400_000);
       const key = c.toISOString().slice(0, 10);
-      weekly.push({ date: key, count: byDate.get(key)?.size ?? 0 });
+      const entry = {
+        date: key,
+        count: byDate.get(key)?.size ?? 0,
+        hasLog: byDate.has(key),
+      };
+      monthly.push(entry);
+      if (i <= 6) weekly.push(entry);
     }
 
     // Ensure settings row exists.
@@ -105,6 +112,7 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       prayers: PRAYERS.map((p) => ({ key: p, done: todayPrayers.has(p) })),
       streak,
       weekly,
+      monthly,
       duas: duasRes.data ?? [],
       cards: cardsRes.data ?? [],
       bookmarks: (bookmarksRes.data ?? []).map((r: any) => r.dua_id) as string[],

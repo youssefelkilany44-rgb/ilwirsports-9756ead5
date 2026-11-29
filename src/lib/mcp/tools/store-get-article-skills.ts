@@ -118,7 +118,7 @@ const result = z.object({
   registry: z.array(skill).length(4),
   database_gate: z.enum(["enabled", "disabled", "unavailable"]),
   runtime_flag: z.boolean(),
-  receipt_state: z.literal("readable"),
+  receipt_state: z.enum(["readable", "unavailable"]),
   receipts: z.array(receipt).max(50),
 });
 export default defineTool({
@@ -132,6 +132,10 @@ export default defineTool({
   handler: async ({ limit }, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
+    const runtimeFlag =
+      process.env.ILWIR_ARTICLE_SKILL_REVIEW_ENABLED === "1" &&
+      process.env.ILWIR_OMNI_CANONICAL_EVENTS_ENABLED === "1" &&
+      process.env.ILWIR_AGENT_DRY_RUN !== "1";
     try {
       const db = supabaseServiceRole();
       const [r, p] = await Promise.all([
@@ -149,24 +153,30 @@ export default defineTool({
           .eq("id", true)
           .maybeSingle(),
       ]);
-      if (r.error || !r.data) throw new Error("receipts_unavailable");
       const gate = z.object({ enabled: z.boolean() }).safeParse(p.data);
+      const receiptsReadable = !r.error && Array.isArray(r.data);
       return jsonResult(
         result.parse({
           registry: [...ARTICLE_SKILLS, ARTICLE_MODEL_REVIEW_SKILL],
           database_gate:
             p.error || !gate.success ? "unavailable" : gate.data.enabled ? "enabled" : "disabled",
-          runtime_flag:
-            process.env.ILWIR_ARTICLE_SKILL_REVIEW_ENABLED === "1" &&
-            process.env.ILWIR_OMNI_CANONICAL_EVENTS_ENABLED === "1" &&
-            process.env.ILWIR_AGENT_DRY_RUN !== "1",
-          receipt_state: "readable",
-          receipts: r.data,
+          runtime_flag: runtimeFlag,
+          receipt_state: receiptsReadable ? "readable" : "unavailable",
+          receipts: receiptsReadable ? r.data : [],
         }),
         "article_skills",
       );
     } catch {
-      return errorResult("Article skill receipts unavailable.", "article_skills_unavailable");
+      return jsonResult(
+        result.parse({
+          registry: [...ARTICLE_SKILLS, ARTICLE_MODEL_REVIEW_SKILL],
+          database_gate: "unavailable",
+          runtime_flag: runtimeFlag,
+          receipt_state: "unavailable",
+          receipts: [],
+        }),
+        "article_skills",
+      );
     }
   },
 });

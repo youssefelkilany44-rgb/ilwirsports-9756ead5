@@ -41,6 +41,9 @@ import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
 import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
+import { AdhkarSection } from "@/components/deen/AdhkarSection";
+import { DeenConsistencyStats } from "@/components/deen/DeenConsistencyStats";
+import { APPROVED_FALLBACK_QURAN_CARDS } from "@/lib/adhkar-catalog";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -751,7 +754,9 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
 
   const completed = data?.prayers.filter((p: any) => p.done).length ?? 0;
   const streak = data?.streak ?? 0;
-  const cards = (data?.cards ?? []) as Card[];
+  const cards = (
+    data?.cards && data.cards.length > 0 ? data.cards : APPROVED_FALLBACK_QURAN_CARDS
+  ) as Card[];
   const duas = (data?.duas ?? []) as Dua[];
   const bookmarks = new Set<string>(data?.bookmarks ?? []);
 
@@ -1261,6 +1266,20 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
           <AiPlanCard whyDeen={null} profile={null} />
         </>
       )}
+
+      {/* DEEN-09 — Morning & Evening Adhkar (private per-user repetition progress) */}
+      <div className="mx-5 mt-5">
+        <AdhkarSection actorId={actor} localDateKey={localDateKey} />
+      </div>
+
+      {/* DEEN-05 — Recharts Consistency Stats (7d / 30d local-TZ private log) */}
+      <div className="mx-5 mt-5">
+        <DeenConsistencyStats
+          streak={streak}
+          weekly={data?.weekly ?? []}
+          monthly={(data as any)?.monthly}
+        />
+      </div>
 
       {/* Featured Daily Dua — Barakah Mode only */}
       {barakah && featuredDua && (

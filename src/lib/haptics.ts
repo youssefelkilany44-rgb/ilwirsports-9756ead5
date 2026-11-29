@@ -97,7 +97,8 @@ export function haptic(
   pattern: number | number[] = 15,
   opts?: { force?: boolean; kind?: "light" | "medium" | "heavy" | "success" | "selection" },
 ) {
-  if (!enabled && !opts?.force) return;
+  // DEEN-10: Disabled haptics MUST NEVER be bypassed by force or milestone helpers.
+  if (!enabled) return;
   if (typeof navigator === "undefined") return;
   const now = Date.now();
   if (!opts?.force && now - lastFiredAt < cooldownMs) return;
