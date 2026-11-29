@@ -29,8 +29,10 @@ export interface TierTheme {
   accentSolid: string;
   /** Soft glow/shadow color used for halos and bevels. */
   glow: string;
-  /** Foil text fill gradient (CSS background). */
+  /** Foil text fill gradient (CSS background) for Night mode. */
   textGradient: string;
+  /** High-contrast foil text fill gradient for Day/Light mode (>=4.5:1 on white). */
+  textGradientLight: string;
   /** Sheen animation register. CSS transform/opacity only; reduced-motion-safe. */
   sheen: TierSheen;
   /** Render the 👑 crown marker. */
@@ -44,6 +46,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
     accentSolid: "#B9BEBE",
     glow: "oklch(0.50 0.006 200 / 0)",
     textGradient: "",
+    textGradientLight: "",
     sheen: "none",
     crown: false,
   },
@@ -53,6 +56,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
     accentSolid: "#34E0A0",
     glow: "oklch(0.72 0.16 156 / 0.5)",
     textGradient: "linear-gradient(90deg, #6AF0B8, #34E0A0, #138A5D, #34E0A0, #6AF0B8)",
+    textGradientLight: "linear-gradient(90deg, #065F46, #047857, #0F766E, #047857, #065F46)",
     sheen: "sweep",
     crown: false,
   },
@@ -63,6 +67,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
     accentSolid: "#5FE9C8",
     glow: "oklch(0.82 0.18 170 / 0.6)",
     textGradient: "linear-gradient(90deg, #FFD23F, #2A45F0, #2BE88B)",
+    textGradientLight: "linear-gradient(90deg, #92400E, #1D4ED8, #047857)",
     sheen: "aurora",
     crown: false,
   },
@@ -72,6 +77,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
     accentSolid: "#FFD96B",
     glow: "oklch(0.90 0.16 84 / 0.85)",
     textGradient: "linear-gradient(90deg, #FFE9A8, #EFB23E, #FFE9A8)",
+    textGradientLight: "linear-gradient(90deg, #78350F, #B45309, #92400E)",
     sheen: "spin",
     crown: true,
   },

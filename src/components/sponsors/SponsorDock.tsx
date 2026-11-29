@@ -79,9 +79,7 @@ export function PartnerWall({
       aria-label="ILWIR partners"
       className={cn(
         "relative mx-5 mb-3 mt-10 overflow-hidden rounded-[26px]",
-        "border border-white/[0.07]",
-        "bg-[linear-gradient(180deg,rgba(10,14,13,0.82)_0%,rgba(4,7,7,0.88)_100%)]",
-        "shadow-[0_40px_80px_-40px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.05)]",
+        "border border-border bg-card/90 shadow-[var(--shadow-2)]",
         "backdrop-blur-xl",
         className,
       )}
@@ -155,10 +153,7 @@ export function PartnerWall({
                 "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 60%, transparent))",
             }}
           />
-          <p
-            className="text-center text-[10px] font-semibold uppercase tracking-[0.42em]"
-            style={{ color: "color-mix(in oklab, var(--gold,#d4af37) 80%, white 20%)" }}
-          >
+          <p className="text-center text-[10px] font-bold uppercase tracking-[0.42em] text-gold">
             {label}
           </p>
           <span

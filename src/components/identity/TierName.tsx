@@ -15,6 +15,7 @@
  */
 import { asDisplayTier, type DisplayTier } from "./AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { useThemePrefsStore } from "@/lib/theme-prefs";
 import { VerifiedTick, type VerifiedTickSize, type VerifiedTickVariant } from "./VerifiedTick";
 
 export function TierName({
@@ -36,6 +37,7 @@ export function TierName({
   verifiedVariant?: VerifiedTickVariant;
 }) {
   const t = asDisplayTier(tier);
+  const mode = useThemePrefsStore((s) => s.mode);
   const label = name ?? "Player";
   const tick = verified ? (
     <VerifiedTick size={verifiedSize} variant={verifiedVariant} className="ml-1" />
@@ -51,12 +53,13 @@ export function TierName({
       </span>
     );
   }
+  const gradient = mode === "day" ? TIER_THEME[t].textGradientLight : TIER_THEME[t].textGradient;
   return (
     <span className={`inline-flex min-w-0 max-w-full items-center ${className}`}>
       <span
         className="tier-name-shine relative inline-block min-w-0 truncate bg-clip-text font-bold text-transparent motion-reduce:[animation:none]"
         style={{
-          backgroundImage: TIER_THEME[t].textGradient,
+          backgroundImage: gradient,
           backgroundSize: "200% 100%",
         }}
       >

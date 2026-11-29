@@ -14,6 +14,7 @@ import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { runCircularWaveTransition } from "@/hooks/use-theme";
+import { hapticBarakah } from "@/lib/haptics";
 import { MembershipHeaderChip } from "@/components/membership/MembershipEntry";
 import { StaffLensToggle } from "@/components/staff/StaffLensToggle";
 
@@ -176,6 +177,7 @@ export function TopBar() {
           <MembershipHeaderChip />
           <motion.button
             onClick={(e: MouseEvent<HTMLButtonElement>) => {
+              hapticBarakah();
               const rect = e.currentTarget.getBoundingClientRect();
               const isKeyboard = e.clientX === 0 && e.clientY === 0;
               const x = isKeyboard ? Math.round(rect.left + rect.width / 2) : e.clientX;

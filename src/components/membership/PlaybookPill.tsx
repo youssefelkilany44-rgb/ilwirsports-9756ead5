@@ -62,6 +62,9 @@ export function PlaybookPill() {
   if (isChatSurface(pathname)) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
+  if (pathname.startsWith("/membership/overview")) return null;
+  if (pathname.startsWith("/clubs")) return null;
+  if (pathname.startsWith("/profile")) return null;
   // D-321: the floating pill overlapped the checkout form fields.
   if (pathname.startsWith("/checkout") || pathname.startsWith("/cart")) return null;
 

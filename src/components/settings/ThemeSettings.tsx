@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Contrast, Moon, Sun } from "lucide-react";
 import {
   useThemePrefsStore,
@@ -7,6 +7,7 @@ import {
   type ThemeMode,
 } from "@/lib/theme-prefs";
 import { useCircularWaveThemeToggle } from "@/hooks/use-theme";
+import { hapticSelection } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -26,17 +27,30 @@ export function ThemeSettings() {
   const setClarity = useThemePrefsStore((s) => s.setClarity);
   const toggleWithWave = useCircularWaveThemeToggle();
   const { t } = useI18n();
+  const [hydratedClarity, setHydratedClarity] = useState(clarity);
+
+  // Sync persisted DOM/cookie clarity on client mount so SSR skipHydration never
+  // leaves the switch visually OFF when <html data-clarity="high"> is active.
+  useEffect(() => {
+    const domHigh = document.documentElement.getAttribute("data-clarity") === "high";
+    const resolved = domHigh || clarity === "high" ? "high" : "standard";
+    setHydratedClarity(resolved);
+    if (resolved !== clarity) {
+      setClarity(resolved);
+    }
+  }, []);
+
+  useEffect(() => {
+    setHydratedClarity(clarity);
+    applyClarityMode(clarity);
+  }, [clarity]);
 
   // Keep the document in sync whenever the store changes.
   useEffect(() => {
     applyThemeMode(mode);
   }, [mode]);
 
-  useEffect(() => {
-    applyClarityMode(clarity);
-  }, [clarity]);
-
-  const highClarity = clarity === "high";
+  const highClarity = hydratedClarity === "high";
 
   return (
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
@@ -90,9 +104,14 @@ export function ThemeSettings() {
             )}
           />
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-pearl">High Clarity</p>
+            <p className="text-[11px] font-bold text-pearl">
+              High Clarity{" "}
+              <span className="ml-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gold">
+                {highClarity ? "On" : "Standard"}
+              </span>
+            </p>
             <p className="text-[10px] text-mist">
-              Sharper card borders and brighter secondary text for dimmed OLED and outdoor viewing
+              Adapts to Night, Day &amp; Barakah — sharper borders and deeper contrast outdoors &amp; on dimmed OLED
             </p>
           </div>
         </div>
@@ -101,7 +120,12 @@ export function ThemeSettings() {
           role="switch"
           aria-checked={highClarity}
           aria-label="Toggle High Clarity mode"
-          onClick={() => setClarity(highClarity ? "standard" : "high")}
+          onClick={() => {
+            hapticSelection();
+            const next = highClarity ? "standard" : "high";
+            setHydratedClarity(next);
+            setClarity(next);
+          }}
           className={cn(
             "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
             highClarity

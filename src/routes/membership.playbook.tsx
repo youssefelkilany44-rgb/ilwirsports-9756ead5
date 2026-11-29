@@ -281,20 +281,20 @@ function PlaybookPage() {
 
       <div className="mx-auto max-w-xl px-5 pb-24 pt-6">
       <div className="mb-6">
-        <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold/80">
+        <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold">
           Your {tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite"} Playbook
         </p>
         <h1 className="mt-1 font-display text-3xl font-black text-pearl">First moves.</h1>
         <p className="mt-1 text-sm text-mist">
           Tap each play — your tick turns green the moment you do.
         </p>
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+        <div className="mt-4 h-2 w-full overflow-hidden rounded-full border border-border bg-secondary">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-gold to-emerald-glow transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-gold to-emerald-core transition-all duration-500"
             style={{ width: `${(progress.done / Math.max(progress.total, 1)) * 100}%` }}
           />
         </div>
-        <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist">
+        <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist">
           {progress.done}/{progress.total} complete
         </p>
       </div>
@@ -306,7 +306,7 @@ function PlaybookPage() {
           return (
             <li
               key={p.id}
-              className="relative flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3"
+              className="relative flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[var(--shadow-1)]"
             >
               <div className="relative h-5 w-5 shrink-0">
                 <AnimatePresence mode="popLayout">

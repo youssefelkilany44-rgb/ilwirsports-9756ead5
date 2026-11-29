@@ -41,16 +41,13 @@ export function GoldenWeekTeaser({
   return (
     <section aria-labelledby="golden-week-title" className={cn("px-4 pt-3 sm:px-5", className)}>
       <div
-        className="relative isolate overflow-hidden rounded-3xl border border-gold/55 p-4"
+        className="relative isolate overflow-hidden rounded-3xl border border-gold/45 p-4 shadow-[var(--shadow-2)]"
         style={{
-          background:
-            "radial-gradient(ellipse at 86% 5%, rgba(255,209,106,.21), transparent 45%), linear-gradient(119deg, #101419 0%, #102329 43%, #2f2718 75%, #17130e 100%)",
-          boxShadow:
-            "inset 0 1px 0 rgba(255,237,186,.35), inset 0 -2px 0 rgba(113,79,17,.3), 0 14px 32px rgba(0,0,0,.24)",
+          background: "var(--surface-card-gold)",
         }}
       >
-        <span aria-hidden className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/75 to-transparent" />
-        <span aria-hidden className="pointer-events-none absolute -right-12 -top-20 h-48 w-48 rounded-full bg-amber-200/5 blur-3xl" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
+        <span aria-hidden className="pointer-events-none absolute -right-12 -top-20 h-48 w-48 rounded-full bg-gold/10 blur-3xl" />
         {mounted && !reduced && (
           <span
             aria-hidden
@@ -64,9 +61,9 @@ export function GoldenWeekTeaser({
         )}
 
         <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-amber-200/55 bg-gradient-to-br from-amber-100/30 via-gold/20 to-amber-950/40 text-amber-100 shadow-[inset_0_1px_0_rgba(255,242,205,.4),0_3px_12px_rgba(193,140,41,.17)]"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-gold/45 bg-gold/15 text-gold shadow-sm"
               aria-hidden
             >
               <Crown className="h-4 w-4" />
@@ -78,12 +75,12 @@ export function GoldenWeekTeaser({
               >
                 {t("sessions.golden.title")}
               </h2>
-              <p className="mt-0.5 truncate text-[12px] font-medium text-pearl/90">
+              <p className="mt-0.5 truncate text-[12px] font-medium text-pearl">
                 {t("sessions.golden.subtitle")}
               </p>
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-[2px] text-[9px] font-bold uppercase tracking-[0.2em] text-gold-soft">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/50 bg-card/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-gold">
             <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
             {golden.length > 0
               ? t("sessions.golden.liveCount", { count: golden.length })
@@ -92,7 +89,7 @@ export function GoldenWeekTeaser({
         </header>
 
         {golden.length === 0 ? (
-          <p className="relative mt-3 text-[12px] leading-snug text-pearl/85">
+          <p className="relative mt-3 text-[12px] leading-snug text-mist">
             {t("sessions.golden.empty")}
           </p>
         ) : (

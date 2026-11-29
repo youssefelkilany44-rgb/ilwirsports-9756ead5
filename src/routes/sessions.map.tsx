@@ -413,11 +413,11 @@ function SessionsMapPage() {
             type="button"
             onClick={goBack}
             aria-label="Back to sessions"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/20 bg-[#081411]/95 text-pearl shadow-lg backdrop-blur-md transition hover:border-gold/40 active:scale-[0.96]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/20 bg-card/95 text-pearl shadow-lg backdrop-blur-md transition hover:border-gold/40 active:scale-[0.96]"
           >
             <ArrowLeft className="h-[18px] w-[18px]" />
           </button>
-          <div className="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-white/20 bg-[#081411]/95 px-4 py-3 shadow-lg backdrop-blur-md focus-within:border-emerald-glow focus-within:ring-2 focus-within:ring-emerald-glow/25">
+          <div className="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-white/20 bg-card/95 px-4 py-3 shadow-lg backdrop-blur-md focus-within:border-emerald-glow focus-within:ring-2 focus-within:ring-emerald-glow/25">
             <Search
               className="h-4 w-4 text-mist group-focus-within:text-emerald-glow"
               aria-hidden="true"
@@ -443,7 +443,7 @@ function SessionsMapPage() {
 
         {/* Clear primary mode, with detailed filters available on demand. */}
         <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex w-fit gap-1 rounded-2xl border border-white/20 bg-[#081411]/95 p-1 shadow-lg">
+        <div className="inline-flex w-fit gap-1 rounded-2xl border border-white/20 bg-card/95 p-1 shadow-lg">
           <ModeTab
             active={mode === "discover"}
             onClick={() => {
@@ -476,20 +476,20 @@ function SessionsMapPage() {
           onClick={() => setShowFilters((v) => !v)}
           aria-expanded={showFilters}
           aria-controls="session-map-filters"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-[#081411]/95 px-3 text-[12px] font-semibold text-pearl shadow-lg transition hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-card/95 px-3 text-[12px] font-semibold text-pearl shadow-lg transition hover:border-emerald-glow/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
           Filters{filtersActive ? " · Active" : ""}
         </button>}
         </div>
         {mode === "hosting" && (
-          <div data-testid="host-map-scope" role="status" className="pointer-events-auto inline-flex w-fit max-w-full items-center gap-2 rounded-xl border border-gold/45 bg-[#081411]/95 px-3 py-2 text-[12px] font-semibold text-gold shadow-lg">
+          <div data-testid="host-map-scope" role="status" className="pointer-events-auto inline-flex w-fit max-w-full items-center gap-2 rounded-xl border border-gold/45 bg-card/95 px-3 py-2 text-[12px] font-semibold text-gold shadow-lg">
             <Crown className="h-4 w-4 shrink-0" aria-hidden />
             {hostedQuery.isLoading ? "Finding your hosted sessions…" : `${sessions.length} hosted ${sessions.length === 1 ? "session" : "sessions"} · All locations`}
           </div>
         )}
         {mode === "discover" && showFilters && (
-        <div id="session-map-filters" data-testid="map-filter-panel" className="pointer-events-auto max-h-[min(48dvh,420px)] space-y-3 overflow-y-auto rounded-2xl border border-white/20 bg-[#081411]/95 p-3 shadow-2xl backdrop-blur-md">
+        <div id="session-map-filters" data-testid="map-filter-panel" className="pointer-events-auto max-h-[min(48dvh,420px)] space-y-3 overflow-y-auto rounded-2xl border border-white/20 bg-card/95 p-3 shadow-2xl backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[12px] font-semibold text-pearl">Refine your search</p>
           <button type="button" onClick={resetFilters} className="min-h-8 rounded-lg px-2 text-[11px] font-semibold text-emerald-200 hover:bg-white/10">Reset</button>
@@ -571,7 +571,7 @@ function SessionsMapPage() {
         {mode === "discover" && (
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
             {browsingByGps ? (
-              <span data-testid="map-device-gps-active" role="status" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-core/35 bg-[#081411]/95 px-3 text-[11px] font-semibold text-emerald-glow shadow-md">
+              <span data-testid="map-device-gps-active" role="status" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-core/35 bg-card/95 px-3 text-[11px] font-semibold text-emerald-glow shadow-md">
                 <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Device GPS · active
               </span>
@@ -579,7 +579,7 @@ function SessionsMapPage() {
               <button
                 type="button"
                 onClick={() => { setManualPlace(null); setDiscoveryMode("device"); geo.request(); }}
-                className="inline-flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-xl border border-gold/30 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                className="inline-flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-xl border border-gold/30 bg-card/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
                 aria-label={`Browsing around ${shownBrowsePlace}. Use device location instead`}
                 data-testid="map-discovery-origin"
               >
@@ -592,7 +592,7 @@ function SessionsMapPage() {
               type="button"
               onClick={() => setShowCitySearch((v) => !v)}
               aria-expanded={showCitySearch}
-              className="inline-flex min-h-11 items-center rounded-xl border border-white/20 bg-[#081411]/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              className="inline-flex min-h-11 items-center rounded-xl border border-white/20 bg-card/95 px-3 text-[11px] font-semibold text-pearl shadow-md focus-visible:ring-2 focus-visible:ring-emerald-glow"
             >
               {showCitySearch ? "Close city" : "Choose city"}
             </button>
@@ -750,7 +750,7 @@ function ManualLocationBanner({ onPick, gpsUnavailable }: { onPick: (lat: number
   };
 
   return (
-    <div className="pointer-events-auto rounded-2xl border border-white/25 bg-[#081411]/95 p-4 shadow-2xl backdrop-blur-md">
+    <div className="pointer-events-auto rounded-2xl border border-white/25 bg-card/95 p-4 shadow-2xl backdrop-blur-md">
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-core/10 text-emerald-glow">
           {gpsUnavailable ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
@@ -776,7 +776,7 @@ function ManualLocationBanner({ onPick, gpsUnavailable }: { onPick: (lat: number
           onChange={(e) => setCity(e.target.value)}
           placeholder="e.g. Singapore"
           aria-label="City"
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/25 bg-[#1a2925] px-3.5 text-[14px] text-pearl placeholder:text-pearl/65 focus:outline-none focus:ring-2 focus:ring-emerald-glow"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/25 bg-secondary px-3.5 text-[14px] text-pearl placeholder:text-pearl/65 focus:outline-none focus:ring-2 focus:ring-emerald-glow"
         />
         <button
           type="submit"
@@ -797,7 +797,7 @@ function ManualLocationBanner({ onPick, gpsUnavailable }: { onPick: (lat: number
             key={c.label}
             type="button"
             onClick={() => onPick(c.lat, c.lng, c.label)}
-            className="min-h-10 rounded-lg border border-white/20 bg-[#162621] px-3 text-[11px] font-semibold text-pearl hover:border-gold/50"
+            className="min-h-10 rounded-lg border border-white/20 bg-secondary px-3 text-[11px] font-semibold text-pearl hover:border-gold/50"
           >
             {c.label}
           </button>
@@ -1039,7 +1039,7 @@ function BottomSheet({
       }}
       animate={{ height: h || 240 }}
       transition={transitions.springSoft}
-      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl border-t border-white/20 bg-[#081411]/[0.97] shadow-[0_-18px_44px_-18px_rgba(0,0,0,0.72)] backdrop-blur-lg"
+      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl border-t border-white/20 bg-card/[0.97] shadow-[0_-18px_44px_-18px_rgba(0,0,0,0.72)] backdrop-blur-lg"
     >
       <button
         type="button"

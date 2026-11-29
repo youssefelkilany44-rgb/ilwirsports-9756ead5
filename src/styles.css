@@ -311,22 +311,62 @@ html.light .pillars-vignette-dark {
   opacity: 0;
 }
 
-/* R145/R146: High-Clarity mode overrides (opt-in contrast boost for dimmed OLED & outdoor legibility) */
+/* R145/R146/R148: High-Clarity mode overrides across Night, Day, Night+Barakah, and Day+Barakah */
 html[data-clarity="high"] {
   --obsidian: oklch(0.225 0.005 160);
   --graphite: oklch(0.29 0.006 160);
-  --border: oklch(1 0 0 / 32%);
-  --input: oklch(1 0 0 / 36%);
-  --hairline: oklch(1 0 0 / 0.22);
-  --hairline-strong: oklch(1 0 0 / 0.34);
-  --mist: oklch(0.88 0.005 90);
+  --border: oklch(1 0 0 / 34%);
+  --input: oklch(1 0 0 / 38%);
+  --hairline: oklch(1 0 0 / 0.24);
+  --hairline-strong: oklch(1 0 0 / 0.36);
+  --mist: oklch(0.89 0.005 90);
 }
 html.light[data-clarity="high"] {
-  --border: oklch(0.2 0.02 210 / 48%);
-  --input: oklch(0.2 0.02 210 / 54%);
-  --hairline: oklch(0 0 0 / 0.16);
-  --hairline-strong: oklch(0 0 0 / 0.28);
-  --mist: oklch(0.30 0.01 250);
+  --onyx: oklch(0.92 0.012 205);
+  --obsidian: oklch(1 0 0);
+  --graphite: oklch(0.86 0.016 205);
+  --pearl: oklch(0.11 0.01 250);
+  --mist: oklch(0.26 0.01 250);
+  --gold-ink: oklch(0.38 0.13 72);
+  --emerald-ink: oklch(0.36 0.14 156);
+  --border: oklch(0.18 0.02 210 / 56%);
+  --input: oklch(0.18 0.02 210 / 62%);
+  --hairline: oklch(0 0 0 / 0.22);
+  --hairline-strong: oklch(0 0 0 / 0.36);
+}
+html[data-clarity="high"] .barakah {
+  --obsidian: oklch(0.235 0.026 76);
+  --graphite: oklch(0.30 0.026 76);
+  --border: oklch(0.88 0.09 82 / 38%);
+  --input: oklch(0.88 0.09 82 / 42%);
+  --mist: oklch(0.89 0.01 84);
+}
+html.light[data-clarity="high"] .barakah {
+  --onyx: oklch(0.94 0.02 84);
+  --obsidian: oklch(1 0.004 84);
+  --graphite: oklch(0.88 0.026 84);
+  --pearl: oklch(0.12 0.012 72);
+  --mist: oklch(0.28 0.015 72);
+  --gold-ink: oklch(0.36 0.13 70);
+  --border: oklch(0.36 0.08 76 / 50%);
+  --input: oklch(0.36 0.08 76 / 58%);
+}
+
+/* R148: Fix .light bg-pearl + text-onyx black-on-black active pill inversion & pastel dark-mode chip legibility */
+.light body :where(.bg-pearl.text-onyx, .bg-pearl .text-onyx) {
+  color: var(--background) !important;
+}
+.light body :where(.text-sky-300, .text-cyan-300) {
+  color: oklch(0.40 0.12 225) !important;
+}
+.light body :where(.text-amber-200, .text-amber-300) {
+  color: var(--gold-ink) !important;
+}
+.light body :where(.text-violet-300, .text-indigo-300) {
+  color: oklch(0.42 0.15 275) !important;
+}
+.light body :where(.text-emerald-200, .text-emerald-300) {
+  color: var(--emerald-ink) !important;
 }
 
 /* ============================================================

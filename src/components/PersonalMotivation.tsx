@@ -211,7 +211,7 @@ export function PersonalMotivation({
         {/* Affordance: "Rewards" badge + chevron makes destination unmistakable. */}
         <span
           aria-hidden
-          className="col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_8px_24px_rgba(0,200,140,0.08)]"
+          className="col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full border border-emerald-core bg-emerald-core px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-sm"
         >
           <Gift className="h-3 w-3" />
           Rewards

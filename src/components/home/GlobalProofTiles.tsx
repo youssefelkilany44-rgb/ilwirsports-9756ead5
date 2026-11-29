@@ -216,14 +216,17 @@ function GlobalProofTilesImpl({
               data-testid={`stat-tile-${s.label.toLowerCase()}`}
               data-state={isPending ? "loading" : hasValue ? "ready" : "fallback"}
               data-count-state={countState}
+              style={{
+                background: s.tone === "gold" ? "var(--surface-card-gold)" : "var(--surface-card-emerald)",
+              }}
               className={
                 "group relative flex min-h-11 flex-col items-center justify-center overflow-hidden rounded-2xl border p-3.5 text-center backdrop-blur-md " +
                 "transition-[transform,border-color,box-shadow] duration-300 ease-out touch-manipulation select-none " +
-                "active:scale-[0.94] hover:-translate-y-1 " +
+                "active:scale-[0.94] hover:-translate-y-1 shadow-[var(--shadow-1)] " +
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
                 (s.tone === "gold"
-                  ? "border-gold/35 bg-gradient-to-b from-[oklch(0.22_0.06_88_/_0.8)] to-card/70 shadow-[0_8px_28px_-8px_oklch(0.78_0.15_92_/_0.35),inset_0_1px_0_oklch(0.78_0.15_92_/_0.25)] hover:border-gold/55 focus-visible:ring-gold"
-                  : "border-emerald-core/35 bg-gradient-to-b from-[oklch(0.18_0.06_158_/_0.8)] to-card/70 shadow-[0_8px_28px_-8px_oklch(0.45_0.16_160_/_0.3),inset_0_1px_0_oklch(0.68_0.18_160_/_0.2)] hover:border-emerald-core/55 focus-visible:ring-emerald-core")
+                  ? "border-gold/40 hover:border-gold/65 focus-visible:ring-gold"
+                  : "border-emerald-core/40 hover:border-emerald-core/65 focus-visible:ring-emerald-core")
               }
             >
               {!reduced && t.shimmer && inView && (
@@ -297,14 +300,14 @@ function GlobalProofTilesImpl({
                 </p>
               )}
 
-              <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist/80">
+              <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
                 {s.label}
               </p>
 
               <p
                 className={
-                  "mt-0.5 text-[10px] leading-tight " +
-                  (s.tone === "gold" ? "text-gold/85" : "text-emerald-glow/80")
+                  "mt-0.5 text-[10px] font-medium leading-tight " +
+                  (s.tone === "gold" ? "text-gold" : "text-emerald-glow")
                 }
               >
                 {s.guide}
