@@ -311,7 +311,7 @@ export function ReminderCompanionCard({
       try {
         const parts = new Intl.DateTimeFormat("en-GB", {
           timeZone: zone,
-          hour12: true,
+          hour12: false,
           year: "numeric",
           month: "2-digit",
           day: "2-digit",
@@ -338,7 +338,7 @@ export function ReminderCompanionCard({
     try {
       parts = new Intl.DateTimeFormat("en-GB", {
         timeZone: tz,
-        hour12: true,
+        hour12: false,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -789,17 +789,28 @@ export function ReminderCompanionCard({
         </div>
 
         {/* ===== Reminder preview ===== */}
-        <div className="mt-5 rounded-2xl border border-emerald-glow/25 bg-gradient-to-br from-emerald-core/10 via-background/40 to-gold/5 p-4">
+        <div className="mt-5 rounded-2xl border border-border bg-card/90 p-4 shadow-[var(--shadow-1)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Bell className="h-3.5 w-3.5 text-emerald-glow" />
-              <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
+              <span className="font-display text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
                 Preview · what will land
               </span>
             </div>
-            <span className="text-[10px] uppercase tracking-[0.22em] text-mist/80">
-              {isInactive ? "Softened (inactive)" : activePersonality.label}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
+                {isInactive ? "Softened (inactive)" : activePersonality.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.success(previewCopy.title, { description: previewCopy.body });
+                }}
+                className="cursor-pointer rounded-full border border-emerald-core/50 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold text-emerald-glow transition hover:bg-emerald-core/25"
+              >
+                Send test nudge
+              </button>
+            </div>
           </div>
           <AnimatePresence mode="wait">
             <motion.div

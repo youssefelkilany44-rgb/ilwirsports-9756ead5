@@ -382,6 +382,8 @@ html.light[data-clarity="high"] .barakah {
   /* Same problem, same shape: --emerald-glow measures 1.55:1 on the Day
      canvas. This one measures 4.63:1 there and 5.44:1 on a card. */
   --emerald-ink: oklch(0.5 0.13 156);
+  /* R150: High-contrast Day ink for session card sport-glow text & icons */
+  --card-glow-ink: var(--emerald-ink);
 
   /* Surfaces */
   --onyx: oklch(0.935 0.012 205); /* cool pearl page canvas */

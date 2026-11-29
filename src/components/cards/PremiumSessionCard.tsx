@@ -726,7 +726,7 @@ function PremiumSessionCardImpl({
                   style={{
                     background:
                       "linear-gradient(135deg, color-mix(in oklab, var(--gold) 28%, transparent), color-mix(in oklab, var(--card-glow) 24%, transparent))",
-                    color: "var(--gold)",
+                    color: "var(--gold-ink, var(--gold))",
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
                 >
@@ -752,11 +752,11 @@ function PremiumSessionCardImpl({
             </h3>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Calendar className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
                 {fmtDate(s.start_at)}
               </span>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Clock className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
                 {fmtTime(s.start_at)}
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
                 <span className="ml-1 text-[10px] text-mist">{formatTimeZone(s.start_at)}</span>
@@ -812,7 +812,7 @@ function PremiumSessionCardImpl({
                 secondary: secondaryLocation ? ` · ${secondaryLocation}` : "",
               })}
             >
-              <MapPin className="mt-[2px] h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <MapPin className="mt-[2px] h-3 w-3 shrink-0" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
               <span
                 className={cn(
                   "min-w-0 line-clamp-2 break-words font-medium",
@@ -837,7 +837,7 @@ function PremiumSessionCardImpl({
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
               style={{
                 background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
-                color: "var(--card-glow)",
+                color: "var(--card-glow-ink, var(--card-glow))",
                 boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
               }}
               aria-label={t("sessions.card.showOnMap", { distance: distanceLabel })}
@@ -873,7 +873,7 @@ function PremiumSessionCardImpl({
               className="mt-1 flex items-start gap-1.5 rounded-lg px-2 py-1 text-[10px] leading-snug"
               style={{
                 background: "color-mix(in oklab, var(--gold) 8%, transparent)",
-                color: "var(--gold)",
+                color: "var(--gold-ink, var(--gold))",
               }}
             >
               <Wand2 className="mt-0.5 h-2.5 w-2.5 shrink-0" />
@@ -933,7 +933,7 @@ function PremiumSessionCardImpl({
             style={{
               background: "color-mix(in oklab, var(--gold) 10%, transparent)",
               borderColor: "color-mix(in oklab, var(--gold) 35%, transparent)",
-              color: "var(--gold)",
+              color: "var(--gold-ink, var(--gold))",
             }}
           >
             <Moon className="h-3.5 w-3.5 shrink-0" />
@@ -946,7 +946,7 @@ function PremiumSessionCardImpl({
           <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
             {capLoading && liveCount === null ? (
               <span className="inline-flex items-center gap-1.5 text-mist">
-                <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Users className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
                 <span className="inline-block h-3 w-10 animate-pulse rounded bg-muted" />
                 <span className="text-mist">/ {hasCapacity ? total : "—"} joined</span>
               </span>
@@ -979,7 +979,7 @@ function PremiumSessionCardImpl({
                 transition={{ duration: 0.35 }}
                 className="inline-flex items-center gap-1.5 text-mist"
               >
-                <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
+                <Users className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
                 {showSpotsOpen ? (
                   <span className="font-semibold text-pearl">{t("sessions.card.spotsOpen")}</span>
                 ) : (
@@ -1204,7 +1204,7 @@ function PremiumSessionCardImpl({
                   <span className="flex min-w-0 flex-col">
                     <span
                       className="text-[9px] font-bold uppercase tracking-[0.28em]"
-                      style={{ color: "var(--card-glow)" }}
+                      style={{ color: "var(--card-glow-ink, var(--card-glow))" }}
                     >
                       {full
                         ? t("sessions.card.waitlist")
