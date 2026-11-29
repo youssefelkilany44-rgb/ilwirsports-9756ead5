@@ -40,7 +40,7 @@ BEGIN
    v:=public.apply_membership_charge_v2('sandbox',sub,charge2,'mem_'||intent,amt,t.currency,at_+interval '1 second','succeeded');
    IF v->>'state' IS DISTINCT FROM 'applied' OR v->>'phase' IS DISTINCT FROM 'renewal' THEN RAISE EXCEPTION 'R136_RENEWAL % % %',t.tier,c,v; END IF;n:=n+1;
    SELECT period_end INTO new_period FROM public.memberships WHERE user_id=u AND tier=t.tier;
-   IF new_period IS DISTINCT FROM period_+CASE WHEN c='yearly' THEN interval '1 year' ELSE interval '1 month' END THEN RAISE EXCEPTION 'R136_PERIOD % %',t.tier,c; END IF;n:=n+1;
+   IF new_period IS DISTINCT FROM (period_+(CASE WHEN c='yearly' THEN interval '1 year' ELSE interval '1 month' END)) THEN RAISE EXCEPTION 'R136_PERIOD % %',t.tier,c; END IF;n:=n+1;
    v:=public.membership_begin_cancel_v2(u,t.tier,sub,'sandbox');
    IF v->>'state' IS DISTINCT FROM 'pending' THEN RAISE EXCEPTION 'R136_CANCEL_BEGIN % % %',t.tier,c,v; END IF;n:=n+1;
    op:=(v->>'operation_id')::uuid;
