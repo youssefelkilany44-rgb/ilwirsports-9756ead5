@@ -8,12 +8,25 @@ const ROOT = resolve(process.cwd());
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
 
 describe("R141: Membership Sandbox Checkout Recovery, Paid-At Backfill & Motivation Polish", () => {
-  it("membership-billing.functions normalizes currency/cycle case-insensitively and marks sandbox 4xx failures absent", () => {
+  it("membership-billing.functions uses Cloudflare-safe redirect: manual (never redirect: error), normalizes currency/cycle case-insensitively, and marks sandbox 4xx failures absent", () => {
     const src = read("src/lib/membership-billing.functions.ts");
+    expect(src).not.toContain('redirect:"error"');
+    expect(src).not.toContain('redirect: "error"');
+    expect(src).toContain('redirect:"manual"');
+    expect(src).toContain("res.status>=300&&res.status<400");
     expect(src).toContain("rawCurrency!==expected.currency.toUpperCase()");
     expect(src).toContain("rawCycle!==expected.cycle.toLowerCase()");
     expect(src).toContain('mode === "sandbox" && err instanceof ProviderHttpError && err.status >= 400 && err.status < 500');
     expect(src).toContain("provider_outcome_proven_absent: true");
+  });
+
+  it("membership.tsx dismisses pre-intent failures cleanly, avoids duplicate charge copy, and scrolls error banner into view", () => {
+    const clientSrc = read("src/lib/membership-checkout-client.ts");
+    const routeSrc = read("src/routes/membership.tsx");
+    expect(clientSrc).toContain("export function dismissMembershipAttempt");
+    expect(routeSrc).toContain("dismissMembershipAttempt(window.sessionStorage, checkoutError)");
+    expect(routeSrc).toContain('/not been charged/i.test(t("membership.checkoutUnavailable"))');
+    expect(routeSrc).toContain('el.scrollIntoView({ behavior: "smooth", block: "center" })');
   });
 
   it("personal-motivation enforces <= 2/day reroll cap and PersonalMotivation hides reroll on compact /store ribbon", () => {

@@ -138,9 +138,15 @@ class ProviderHttpError extends Error {
 }
 async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",body?:unknown) {
   const {apiKey}=await resolveHitpayRuntime({mode});
-  const res=await fetch(hitpayHost(mode)+path,{method,redirect:"error",signal:AbortSignal.timeout(15000),
+  // R142: Cloudflare Workers rejects fetch redirect error mode at runtime.
+  // Use redirect: "manual" and explicitly fail closed on any 3xx redirect response.
+  const res=await fetch(hitpayHost(mode)+path,{method,redirect:"manual",signal:AbortSignal.timeout(15000),
     headers:{"X-BUSINESS-API-KEY":apiKey,"X-Requested-With":"XMLHttpRequest","Accept":"application/json","Content-Type":"application/json"},
     ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(res.status>=300&&res.status<400){
+    console.warn("[membership-hitpay] unexpected redirect", JSON.stringify({ mode, path, method, status: res.status }));
+    throw new ProviderHttpError(res.status, "provider_outcome_unverified");
+  }
   if(!res.ok){
     let snippet = "";
     try {
@@ -448,9 +454,10 @@ export async function hitpayCancelRecurring(recurringBillingId:string,storedMode
   const mode=requireStoredHitpayMode(storedMode??null);
   const {apiKey}=await resolveHitpayRuntime({mode});
   const res=await fetch(hitpayHost(mode)+"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),{
-    method:"DELETE",redirect:"error",signal:AbortSignal.timeout(15000),
+    method:"DELETE",redirect:"manual",signal:AbortSignal.timeout(15000),
     headers:{"X-BUSINESS-API-KEY":apiKey,"X-Requested-With":"XMLHttpRequest"}
   });
+  if(res.status>=300&&res.status<400)return false;
   // 404, 202, transport failure and unknown statuses are not cancellation proof.
   if(res.status===200||res.status===204)return true;
   if(res.status!==404&&res.status!==409)return false;

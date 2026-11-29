@@ -9,7 +9,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
-import { captureMembershipAttempt, membershipAttemptCurrent, requestMembershipCheckout, readMembershipAttempt, persistMembershipAttempt, retireMembershipCreationAttempt, sameMembershipAttempt, type MembershipAttempt } from "@/lib/membership-checkout-client";
+import { captureMembershipAttempt, dismissMembershipAttempt, membershipAttemptCurrent, requestMembershipCheckout, readMembershipAttempt, persistMembershipAttempt, retireMembershipCreationAttempt, sameMembershipAttempt, type MembershipAttempt } from "@/lib/membership-checkout-client";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -491,13 +491,21 @@ function MembershipLanding() {
       )}
       {/* D-157: friendly, provider-agnostic failure copy with explicit retry & dismiss. */}
       {checkoutError && (
-        <section className="mx-auto mt-4 max-w-3xl px-6" data-testid="membership-checkout-error">
+        <section
+          ref={(el) => {
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+          className="mx-auto mt-4 max-w-3xl px-6"
+          data-testid="membership-checkout-error"
+        >
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between">
             <p role="status" className="flex-1">
               {checkoutErrorMessage ??
                 (checkoutError.intentId
                   ? `${t("membership.checkoutUnavailable")} Retry the original ${TIER_LABEL[checkoutError.tier]} ${checkoutError.cycle} checkout or dismiss to choose another plan.`
-                  : `${t("membership.checkoutUnavailable")} You have not been charged.`)}
+                  : /not been charged/i.test(t("membership.checkoutUnavailable"))
+                    ? t("membership.checkoutUnavailable")
+                    : `${t("membership.checkoutUnavailable")} You have not been charged.`)}
             </p>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
@@ -512,7 +520,7 @@ function MembershipLanding() {
                 type="button"
                 data-testid="membership-checkout-dismiss"
                 onClick={() => {
-                  try { retireMembershipCreationAttempt(window.sessionStorage, checkoutError); } catch { /* ignore */ }
+                  try { dismissMembershipAttempt(window.sessionStorage, checkoutError); } catch { /* ignore */ }
                   attemptRef.current = null;
                   setCheckoutError(null);
                   setCheckoutErrorMessage(null);

@@ -159,3 +159,14 @@ export function retireMembershipCreationAttempt(storage: AttemptStorage, attempt
   if (readMembershipAttempt(storage,attempt.actor,attempt.revision) !== null)
     throw Error("membership_checkout_recovery_unavailable");
 }
+
+/**
+ * R142: Clear a pre-intent failure marker (no intentId/mode was ever issued)
+ * when the user explicitly dismisses the error to choose another plan, so a
+ * subsequent page reload does not re-trigger the stale error banner.
+ */
+export function dismissMembershipAttempt(storage: AttemptStorage, attempt: MembershipAttempt) {
+  const old = readMembershipAttempt(storage, attempt.actor, attempt.revision);
+  if (!old || !sameMembershipAttempt(old, attempt)) return;
+  storage.removeItem(attemptKey(attempt.actor));
+}
