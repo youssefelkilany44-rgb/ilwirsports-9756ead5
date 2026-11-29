@@ -205,9 +205,13 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   async function ready(){
     const i=await load();
     if(i.provider_creation_state!=="ready"||!uuid(i.recurring_billing_id)||i.provider_ref!==i.recurring_billing_id)throw Error("membership_ready_unverified");
-    const {data:l,error:e}=await db.from("membership_provider_subscriptions").select("intent_id,user_id,tier,recurring_billing_id,status").eq("recurring_billing_id",i.recurring_billing_id).maybeSingle();
-    const {data:o,error:oe}=await db.from("membership_cancel_operations_v2").select("id").eq("user_id",userId).eq("state","pending").maybeSingle();
-    if(e||oe||o||!l||l.intent_id!==id||l.user_id!==userId||l.tier!==data.tier||l.recurring_billing_id!==i.recurring_billing_id||l.status!=="active")throw Error("membership_ready_unverified");
+    const {data:verified,error:ve}=await db.rpc("verify_membership_checkout_ready_v2",{
+      p_user_id:userId,
+      p_intent_id:id,
+      p_tier:data.tier,
+      p_recurring_billing_id:i.recurring_billing_id,
+    });
+    if(ve||verified!==true)throw Error("membership_ready_unverified");
     await allowed();
     if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
     const url=resolveHitPayCheckoutUrl({checkout_url:i.checkout_url},mode);

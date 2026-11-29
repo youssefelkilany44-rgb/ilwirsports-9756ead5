@@ -110,6 +110,33 @@ describe("R141: Membership Sandbox Checkout Recovery, Paid-At Backfill & Motivat
     expect(liveClaim.rows[0]?.res?.ok).toBe(false);
     expect(liveClaim.rows[0]?.res?.reason).toBe("historical_subscription_reconciliation");
 
+    // 3. R143 verify_membership_checkout_ready_v2 SECURITY DEFINER RPC
+    const r143Sql = read("supabase/migrations/20261129235500_spec038_r143_membership_ready_rpc_v1.sql");
+    await db.exec(r143Sql);
+    const intentId = sandboxClaim.rows[0]?.res?.intent_id;
+    const subId = "a3579f06-e766-45d8-920f-b69d7b5367ff";
+    await db.query(
+      `INSERT INTO public.membership_provider_subscriptions VALUES (gen_random_uuid(), $1, '11111111-1111-1111-1111-111111111111', 'pro', $2, 'active')`,
+      [intentId, subId],
+    );
+    const readyOk = await db.query<{ ok: boolean }>(
+      `SELECT public.verify_membership_checkout_ready_v2('11111111-1111-1111-1111-111111111111', $1, 'pro', $2) AS ok`,
+      [intentId, subId],
+    );
+    expect(readyOk.rows[0]?.ok).toBe(true);
+    const readyWrongTier = await db.query<{ ok: boolean }>(
+      `SELECT public.verify_membership_checkout_ready_v2('11111111-1111-1111-1111-111111111111', $1, 'elite', $2) AS ok`,
+      [intentId, subId],
+    );
+    expect(readyWrongTier.rows[0]?.ok).toBe(false);
+    const acl = await db.query<{ anon_exec: boolean; auth_exec: boolean; svc_exec: boolean }>(`
+      SELECT
+        has_function_privilege('anon', 'public.verify_membership_checkout_ready_v2(uuid, uuid, public.membership_tier, text)', 'EXECUTE') AS anon_exec,
+        has_function_privilege('authenticated', 'public.verify_membership_checkout_ready_v2(uuid, uuid, public.membership_tier, text)', 'EXECUTE') AS auth_exec,
+        has_function_privilege('service_role', 'public.verify_membership_checkout_ready_v2(uuid, uuid, public.membership_tier, text)', 'EXECUTE') AS svc_exec
+    `);
+    expect(acl.rows[0]).toEqual({ anon_exec: false, auth_exec: false, svc_exec: true });
+
     await db.close();
   });
 });
