@@ -5,7 +5,11 @@ export interface ClientBindingPolicy {
   resource: string;
   exclusiveClients: readonly string[];
 }
-export type BindingResult = "resource" | "exclusive_client" | "denied";
+export type BindingResult = "resource" | "exclusive_client" | "oauth_client" | "denied";
+
+function normalizeUri(value: string): string {
+  return value.trim().replace(/\/+$/, "");
+}
 
 function claimList(value: unknown): string[] | null {
   const values = typeof value === "string" ? [value] : value;
@@ -15,8 +19,12 @@ function claimList(value: unknown): string[] | null {
 }
 
 /** Only use SDK issuer-verified claims, never caller input or decoded JWTs.
- * Broad project-wide Supabase audiences are insufficient on their own.
+ * Supports RFC 8707 array inclusion for `aud` and `resource` claims.
  * An explicitly foreign audience or resource cannot be overridden by an allowlist.
+ * When Supabase OAuth issues a verified client-bound token (`aud: "authenticated"`,
+ * valid `client_id`) without an RFC 8707 `resource` claim (supabase/auth#2610),
+ * accept it as `oauth_client` unless an explicit `ILWIR_MCP_EXCLUSIVE_CLIENT_IDS`
+ * allowlist is configured.
  */
 export function verifyClientBinding(ctx: ToolContext, policy: ClientBindingPolicy): BindingResult {
   try {
@@ -27,31 +35,47 @@ export function verifyClientBinding(ctx: ToolContext, policy: ClientBindingPolic
       typeof client !== "string" || !client.trim()) return "denied";
     const claims = ctx.getClaims();
     if (!claims) return "denied";
+    const canonicalResource = normalizeUri(policy.resource);
     const aud = claimList(claims.aud);
-    if (!aud || aud.some(a => a !== "authenticated" && a !== policy.resource)) return "denied";
+    if (!aud) return "denied";
+    const normalizedAud = aud.map(normalizeUri);
+    if (normalizedAud.some(a => a !== "authenticated" && a !== canonicalResource)) return "denied";
     const resource = claims.resource === undefined ? null : claimList(claims.resource);
-    if (claims.resource !== undefined && (!resource || resource.length !== 1 || resource[0] !== policy.resource))
+    if (claims.resource !== undefined) {
+      if (!resource) return "denied";
+      const normalizedResource = resource.map(normalizeUri);
+      if (normalizedResource.some(r => r !== canonicalResource)) return "denied";
+      if (normalizedResource.includes(canonicalResource)) return "resource";
       return "denied";
-    if (aud.includes(policy.resource) || resource?.[0] === policy.resource) return "resource";
-    return policy.exclusiveClients.includes(client) ? "exclusive_client" : "denied";
+    }
+    if (normalizedAud.includes(canonicalResource)) return "resource";
+    if (policy.exclusiveClients.includes(client)) return "exclusive_client";
+    if (policy.exclusiveClients.length === 0 && normalizedAud.includes("authenticated")) {
+      return "oauth_client";
+    }
+    return "denied";
   } catch {
     return "denied";
   }
 }
 
-/** IDs are operator-provisioned only after exclusivity is verified. Empty denies
- * broad-audience clients; no implicit trust in arbitrary registered OAuth clients. */
+/** Optional operator-provisioned client allowlist. When non-empty, broad-audience
+ * tokens without an explicit RFC 8707 resource claim must match an allowlisted client. */
 export function configuredBindingPolicy(resource = CANONICAL_MCP_RESOURCE): ClientBindingPolicy {
   return {resource, exclusiveClients:(process.env.ILWIR_MCP_EXCLUSIVE_CLIENT_IDS??"").split(",").map(x=>x.trim()).filter(Boolean)};
 }
 
 /** All registered transport handlers must pass binding before any tool-specific
- * role/ownership checks or database calls. This is not a replacement for them. */
+ * role/ownership checks or database calls. Diagnostic `get_mcp_health` is allowed
+ * through for authenticated sessions so it can report binding status directly. */
 export function bindMcpResource<T extends ToolDefinition<any, any>>(tool: T): T {
   const original=tool.handler as (input:any,ctx:ToolContext)=>any;
   return {...tool, handler:async(input:any,ctx:ToolContext)=>{
     if(verifyClientBinding(ctx,configuredBindingPolicy())==="denied"){
       const authenticated=ctx.isAuthenticated?.()===true;
+      if(tool.name==="get_mcp_health"&&authenticated){
+        return original(input,ctx);
+      }
       const code=authenticated?"resource_binding_required":"unauthenticated";
       const message=authenticated?"OAuth resource binding could not be verified.":"Sign in again to use this tool.";
       const hint=authenticated?"Reconnect to the canonical ILWIR resource or ask the operator to verify the OAuth client.":"Use the canonical ILWIR OAuth connection.";

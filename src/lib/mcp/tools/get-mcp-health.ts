@@ -26,9 +26,10 @@ export default defineTool({
    if(!p.authenticated)return errorResult("Identity could not be verified.","unauthenticated");
    const registry=getVisibleOmniTools(omniRegisteredSnapshot(),p);
    const {visibleOmniDefinition}=await import("../domains/registry");
+   const resource_binding=verifyClientBinding(ctx,configuredBindingPolicy());
    const result=output.parse({
     schema_version:OMNI_CONTRACT_VERSION,request_id:crypto.randomUUID(),checked_at:new Date().toISOString(),
-    resource:"https://ilwirsports.app/mcp",authentication:"verified_sdk_identity",role_lookup:"passed",
+    resource:"https://ilwirsports.app/mcp",resource_binding,authentication:"verified_sdk_identity",role_lookup:"passed",
     staff_roles:[...p.staffRoles].sort(),host_eligible:p.isHost,visible_tools:registry.length,
     typed_outputs:registry.filter(t=>visibleOmniDefinition(t.name,p)?.outputSchema!==undefined).length,
     granted_oauth_scopes:[...new Set((ctx.getScopes?.()??[]).filter(s=>typeof s==="string"&&/^[a-zA-Z0-9:._/-]{1,100}$/.test(s)))].slice(0,30),
