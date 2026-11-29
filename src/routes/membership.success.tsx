@@ -54,7 +54,7 @@ export const Route = createFileRoute("/membership/success")({
   }),
   head: () => ({
     meta: [
-      { title: "You're in — ILWIR Membership" },
+      { title: "Membership payment - ILWIR" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
@@ -153,7 +153,8 @@ function formatRenewal(iso: string | null | undefined): string | null {
 type PollState =
   | { status: "activating" }
   | { status: "active"; tier: PaidTier; finalizing: boolean }
-  | { status: "pending" };
+  | { status: "pending" }
+  | { status: "sandbox_confirmed" };
 
 function paidTierFrom(raw: unknown): PaidTier | null {
   return raw === "plus" || raw === "pro" || raw === "elite" ? (raw as PaidTier) : null;
@@ -212,17 +213,16 @@ function MembershipSuccessPage() {
               reference: search.reference,
             },
           });
-          if (cancelled) {
-            // Fire late activation toast if user navigated away.
-            const tier = paidTierFrom(result?.tier);
-            if (tier) notifyActivationLive(tier, activationToastKey);
-            return;
-          }
+          if (cancelled) return;
           qc.invalidateQueries({ queryKey: ["membership"] });
           qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
           qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
           qc.invalidateQueries({ queryKey: ["my-billing"] });
-          const tier = paidTierFrom(result?.tier);
+          if (result?.state === "sandbox_confirmed") {
+            setState({ status: "sandbox_confirmed" });
+            return;
+          }
+          const tier = result?.ok === true && result.state === "active" ? paidTierFrom(result.tier) : null;
           if (!tier) {
             await new Promise((r) => setTimeout(r, 2000));
             if (cancelled) return;
@@ -258,6 +258,7 @@ function MembershipSuccessPage() {
   if (state.status === "activating") {
     return <ActivationProgress />;
   }
+  if (state.status === "sandbox_confirmed") return <SandboxConfirmedState />;
   if (state.status === "pending") {
     return <PendingState />;
   }
@@ -272,6 +273,21 @@ function MembershipSuccessPage() {
 
 // ---------- Beat 0 — Confirming ----------
 // (Replaced by ActivationProgress)
+
+function SandboxConfirmedState() {
+  return (
+    <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
+      <CheckCircle2 className="h-10 w-10 text-amber-300" aria-hidden="true" />
+      <h1 className="mt-5 font-display text-3xl font-black text-pearl">Test payment confirmed</h1>
+      <p className="mt-2 max-w-sm text-sm text-mist">
+        This was a Sandbox payment. It does not activate a real paid membership or unlock paid features.
+      </p>
+      <Link to="/membership/billing" className="mt-6 inline-flex min-h-[44px] items-center rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-pearl hover:border-gold/60">
+        View billing
+      </Link>
+    </main>
+  );
+}
 
 function PendingState() {
   return (

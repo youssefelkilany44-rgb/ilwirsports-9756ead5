@@ -125,7 +125,7 @@ const orderFile=p.join(root,"src/lib/orders.functions.ts"),orderSource=getSource
 const from=orderSource.indexOf("export const submitStoreDuitNowProof"),end=orderSource.indexOf("export const",orderSource.indexOf("export const submitWhatsAppOrderClaim")+12);
 a.ok(from>=0&&end>from);
 const orderSnippet=orderSource.slice(from,end);
-const orderFns=compile('import {createServerFn} from "@tanstack/react-start";import {z} from "zod";import {getRequest} from "@tanstack/react-start/server";import {supabaseAdmin} from "@/integrations/supabase/client.server";import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";import {assertQuotedStoreManualPaymentMode} from "@/lib/store/order-effect-mode";\n'+orderSnippet,orderFile);
+const orderFns=compile('import {createServerFn} from "@tanstack/react-start";import {z} from "zod";import {getRequest} from "@tanstack/react-start/server";import {supabaseAdmin} from "@/integrations/supabase/client.server";import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";import {assertQuotedStoreManualPaymentMode} from "@/lib/store/order-effect-mode";import {checkoutPaymentBindingSchema,hasCheckoutPaymentBinding} from "@/lib/store/checkout-payment-binding";\n'+orderSnippet,orderFile);
 const tier=(tier="plus",cycle="monthly")=>({tier,cycle});
 const userArg=data=>({data,context:context()});
 function pendingIntent(t="plus",cycle="monthly",price=1500){return {id:I,user_id:U,tier:t,cycle,amount_cents:price,currency:"MYR",provider:"hitpay",provider_ref:null,recurring_billing_id:null,checkout_url:null,status:"pending",payment_mode:"sandbox",provider_creation_state:"in_progress",provider_creation_token:TOKEN};}
@@ -228,7 +228,23 @@ test("provider mismatch refuses commit",async()=>{providerReply.amount="14.99";a
 test("claim token mismatch refuses POST",async()=>{rows.membership_billing_intents.provider_creation_token=U;await a.rejects(member.startMembershipCheckout(userArg(tier())),/lease_unverified/);a.equal(posts.length,0);});
 test("disabled after claim refuses POST",async()=>{disableAfterClaim=true;await denied(member.startMembershipCheckout(userArg(tier())));a.equal(posts.length,0);});
 test("browser active return without charge receipt is pending read only",async()=>{const r=await member.confirmMembershipCheckoutReturn(userArg({intent_id:I,status:"active",reference:RECUR}));a.equal(r.ok,false);a.equal(rpcCount("membership_paid_return_v2"),1);a.equal(posts.length+gets.length+updates.length,0);});
-test("committed return receipt read succeeds, no provider or entitlement mutation",async()=>{returnReply={ok:true,tier:"plus"};const r=await member.confirmMembershipCheckoutReturn(userArg({intent_id:I}));a.equal(r.ok,true);a.equal(posts.length+gets.length+updates.length,0);});
+test("committed return receipt read succeeds, no provider or entitlement mutation",async()=>{returnReply={ok:true,tier:"plus",payment_mode:"live"};const r=await member.confirmMembershipCheckoutReturn(userArg({intent_id:I}));a.equal(r.ok,true);a.equal(posts.length+gets.length+updates.length,0);});
+
+test("sandbox return confirms simulation only, no paid tier or mutation",async()=>{
+ returnReply={ok:true,tier:"elite",payment_mode:"sandbox"};
+ const r=await member.confirmMembershipCheckoutReturn(userArg({intent_id:I,status:"active"}));
+ a.deepEqual(r,{ok:false,tier:null,state:"sandbox_confirmed",reason:"sandbox_no_entitlement"});
+ a.equal(posts.length+gets.length+updates.length,0);
+});
+test("missing or malformed mode refuses live activation",async()=>{
+ for(const payment_mode of [undefined,null,"test","LIVE"]){
+  returnReply={ok:true,tier:"elite",payment_mode};
+  const r=await member.confirmMembershipCheckoutReturn(userArg({intent_id:I,status:"active"}));
+  a.equal(r.ok,false);a.equal(r.tier,null);a.equal(r.state,"pending");
+ }
+ a.equal(posts.length+gets.length+updates.length,0);
+});
+
 test("new manual membership receipt blocked; historical staff receipt still approves atomically",async()=>{await a.rejects(member.submitMembershipDuitnowReceipt(userArg({tier:"plus",cycle:"yearly"})),/Existing manual/);rows.membership_billing_intents.provider="manual";const r=await member.approveMembershipIntent(userArg({intent_id:I}));a.equal(r.ok,true);a.equal(rpcCount("approve_historical_membership_receipt_v2"),1);a.equal(receipts.length,1);});
 test("manual approval denies nonboolean admin and HitPay intent",async()=>{adminRole="true";await a.rejects(member.approveMembershipIntent(userArg({intent_id:I})),/Forbidden/);adminRole=true;await a.rejects(member.approveMembershipIntent(userArg({intent_id:I})),/manual_receipt_unverified/);a.equal(rpcCount("approve_historical_membership_receipt_v2"),0);});
 const snapshot=()=>({operation_id:O,intent_id:I,user_id:U,tier:"plus",provider:"hitpay",recurring_billing_id:RECUR,payment_mode:"sandbox",state:"pending"});
