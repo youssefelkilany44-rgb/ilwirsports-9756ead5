@@ -31,6 +31,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recurringRailFor } from "@/lib/membership-recurring-rail";
 import { membershipReturnPresentation } from "@/lib/membership-checkout-presentation";
+import { isMembershipSandboxActorAllowed } from "@/lib/membership-sandbox-actor";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
@@ -153,6 +154,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   const email=claims?.email??(await db.auth.admin.getUserById(userId)).data.user?.email;
   if(typeof email!=="string"||!email.trim())throw Error("membership_email_required");
   const {mode}=await resolveHitpayCurrentMode();
+  if(!isMembershipSandboxActorAllowed(userId,mode))throw Error("membership_sandbox_actor_restricted");
   const args={p_user_id:userId,p_tier:data.tier,p_cycle:data.cycle,p_amount_cents:amount,p_currency:currency,p_mode:mode};
   async function claim(){
     const {data:c,error:e}=await db.rpc("claim_membership_checkout_slot_v2",args);
