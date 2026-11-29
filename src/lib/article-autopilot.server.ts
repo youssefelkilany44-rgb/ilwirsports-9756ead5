@@ -35,8 +35,10 @@ import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-ag
 import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
+import { pingSearchEnginesOnPublish } from "@/lib/article-indexing-ping.server";
+import { runTrendsAndReflectionPulse, type TrendsReflectionSummary } from "@/lib/article-trends-and-reflection.server";
 
-type Result = { skillReview?: unknown; publicEvidence?: unknown; workflows?: unknown; productEvents?: unknown; checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
+type Result = { skillReview?: unknown; publicEvidence?: unknown; workflows?: unknown; productEvents?: unknown; trendsReflection?: TrendsReflectionSummary | null; checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
 type Database = typeof supabaseAdmin;
 
 async function refreshProductDraft(
@@ -559,10 +561,16 @@ export async function runAutopilotTick(
         out.published.push(action.published);
         await remember("product", target.id, "published", "new_article_published", null, action.published);
         out.sitemap = await submitArticleSitemap(env);
+        await pingSearchEnginesOnPublish(
+          { slug: action.published, indexNowKey: env.INDEXNOW_KEY, googleAccessToken: env.GOOGLE_INDEXING_ACCESS_TOKEN },
+        ).catch(() => {});
       } else if (action.reason) {
         out.blocked.push(`${draft.slug}:${action.reason}`);
         await remember("product", target.id, "deferred", "generated_draft_needs_correction", action.reason);
       }
+    }
+    if (!policy.dryRun && env.ILWIR_TRENDS_REFLECTION_ENABLED !== "0") {
+      out.trendsReflection = await runTrendsAndReflectionPulse(db, env).catch(() => null);
     }
     out.budget = "generation_complete";
     await finish("completed", JSON.stringify({ generated: out.generated, published: out.published, blocked: out.blocked }));
