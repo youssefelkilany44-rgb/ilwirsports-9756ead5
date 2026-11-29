@@ -83,6 +83,7 @@ export function DigitalDeliveryCard({
   const [blurredCodes, setBlurredCodes] = React.useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [loadingCodes, setLoadingCodes] = React.useState<Record<string, string>>({});
+  const [readerItem, setReaderItem] = React.useState<DigitalReaderItem | null>(null);
 
   const listLicenseItemsFn = useServerFn(listOrderLicenseItems);
   const revealCodeFn = useServerFn(revealOrderLicenseCode);
@@ -479,19 +480,47 @@ export function DigitalDeliveryCard({
                       ) : isLicense ? (
                         <span className="text-[11px] font-medium text-mist">License access unavailable</span>
                       ) : item.download_url || guestToken ? (
-                        <a
-                          href={
+                        (() => {
+                          const resolvedDownloadUrl =
                             item.download_url ??
                             `/api/store/download/${item.entitlement_id}?token=${encodeURIComponent(
                               guestToken ?? "",
-                            )}`
-                          }
-                          download
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
-                        >
-                          <Download className="size-3.5" />
-                          Download
-                        </a>
+                            )}`;
+                          const previewable = canPreviewInDigitalReader(
+                            item.digital_type,
+                            resolvedDownloadUrl,
+                          );
+                          return (
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {previewable && (
+                                <button
+                                  type="button"
+                                  data-testid={`digital-read-btn-${key}`}
+                                  onClick={() =>
+                                    setReaderItem({
+                                      title: item.title,
+                                      digitalType: item.digital_type,
+                                      previewUrl: resolvedDownloadUrl,
+                                      downloadUrl: resolvedDownloadUrl,
+                                    })
+                                  }
+                                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-pearl transition hover:bg-emerald-500/20"
+                                >
+                                  <BookOpen className="size-3.5 text-emerald-400" />
+                                  Read
+                                </button>
+                              )}
+                              <a
+                                href={resolvedDownloadUrl}
+                                download
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
+                              >
+                                <Download className="size-3.5" />
+                                Download
+                              </a>
+                            </div>
+                          );
+                        })()
                       ) : null
                     ) : isReview ? (
                       <span className="text-[11px] font-medium text-amber-300/80">
@@ -588,6 +617,8 @@ export function DigitalDeliveryCard({
           </Button>
         )}
       </div>
+
+      <DigitalReaderModal item={readerItem} onClose={() => setReaderItem(null)} />
     </div>
   );
 }

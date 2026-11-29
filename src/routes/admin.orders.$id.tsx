@@ -26,6 +26,7 @@ import {
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
 import { presentAdminRefund } from "@/lib/refund/admin-refund-presentation";
+import { OrderEmailComposerModal } from "@/components/admin/OrderEmailComposerModal";
 import { trackRefund } from "@/lib/commerce-events";
 import { downloadManufacturingWorkbook, manufacturingExportRows } from "@/lib/packing-slip";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
@@ -137,6 +138,7 @@ function OrderDetailPage() {
   // whether the units return to sellable stock. Off by default — no phantom restock.
   const [restockOnReverse, setRestockOnReverse] = useState(false);
   const [blankConfirmed, setBlankConfirmed] = useState<Record<string, boolean>>({});
+  const [emailComposerOpen, setEmailComposerOpen] = useState(false);
 
   const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["admin-order-detail", id, actor, actorRevision],
@@ -878,14 +880,32 @@ function OrderDetailPage() {
                 </Link>
               )}
               {mailtoLink(o.guest_email, o.id) && (
-                <a
-                  href={mailtoLink(o.guest_email, o.id) as string}
+                <button
+                  type="button"
+                  data-testid="admin-order-email-composer-btn"
+                  onClick={() => setEmailComposerOpen(true)}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   Email customer
-                </a>
+                </button>
               )}
+              <OrderEmailComposerModal
+                open={emailComposerOpen}
+                onClose={() => setEmailComposerOpen(false)}
+                orderId={o.id}
+                customerEmail={String(o.guest_email ?? "")}
+                customerName={o.shipping_address?.full_name ?? o.shipping_address?.name ?? null}
+                orderStatus={o.status}
+                totalDisplay={
+                  typeof o.total_cents === "number"
+                    ? `${o.currency ?? "MYR"} ${(o.total_cents / 100).toFixed(2)}`
+                    : null
+                }
+                onResendOfficialReceipt={async () => {
+                  await resendOrderReceiptAdmin({ data: { orderId: o.id } } as any);
+                }}
+              />
             </div>
           </div>
         </Section>
