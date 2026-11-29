@@ -23,6 +23,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
 import { startMembershipCheckout } from "@/lib/membership-billing.functions";
+import { membershipPaymentPresentation,membershipPaymentLabel,membershipPlanButtonLabel,membershipPreviewLabel } from "@/lib/membership-checkout-presentation";
 import {
   MEMBERSHIP_PRICING,
   TIER_LABEL,
@@ -416,11 +417,8 @@ function MembershipLanding() {
   // ready, say so instead of starting a checkout that cannot succeed.
   const hitpayAvailable = railAllowed(paymentMethods, "memberships", "hitpay");
   const paymentChecking = paymentMethods.isLoading || paymentMethods.isRefreshing;
-  const paymentStatus = paymentMethods.isError
-    ? "Checkout unavailable"
-    : paymentChecking
-      ? "Checking payment options…"
-      : "Checkout is paused";
+  const paymentPresentation = membershipPaymentPresentation({available:hitpayAvailable,checking:paymentChecking,paused:paymentMethods.isPaused,error:paymentMethods.isError});
+  const paymentStatus = paymentPresentation==="ready" ? "" : membershipPaymentLabel[paymentPresentation];
 
   if (!flag.enabled) {
     return (
@@ -453,17 +451,12 @@ function MembershipLanding() {
         <BackButton fallbackTo="/profile" />
         <p className="font-display text-sm font-bold text-pearl">Membership</p>
       </div>
-      {paymentMethods.isError && (
-        <div role="status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
-          Could not check payment options.{" "}
-          <button
-            type="button"
-            className="min-h-11 underline"
-            onClick={() => void paymentMethods.refetch()}
-          >
-            Retry payment options
-          </button>
-        </div>
+      {paymentPresentation!=="ready" && (
+        <section role="status" data-testid="membership-payment-status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
+          <p className="font-semibold">{paymentStatus}</p>
+          <p className="mt-1 text-muted-foreground">{paymentPresentation==="paused"?"New paid subscriptions are temporarily paused. Your existing membership access is not changed by this checkout pause.":paymentPresentation==="checking"?"Checking whether new subscriptions can be started.":"Could not verify payment availability. Check the status before starting a new subscription."}</p>
+          {paymentPresentation!=="checking" && <button type="button" className="min-h-11 underline" onClick={() => void paymentMethods.refetch()}>Retry payment options</button>}
+        </section>
       )}
       {handoff && (
         <SecureCheckoutHandoff
@@ -711,7 +704,7 @@ function MembershipLanding() {
                           {previewName}
                         </span>
                         <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
-                          You · {d.label}{" "}
+                          {membershipPreviewLabel(isCurrent,d.label)}{" "}
                           <d.Icon aria-hidden className="inline h-2.5 w-2.5 align-[-1px]" />
                         </span>
                       </div>
@@ -792,24 +785,20 @@ function MembershipLanding() {
 
                     <Button
                       onClick={() => (isLower ? setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle)) : subscribe(tier))}
-                      disabled={isCurrent || !!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable}
+                      disabled={isCurrent || !!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable || paymentPresentation!=="ready"}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",
                         tier === "elite" &&
                           "bg-gradient-to-r from-amber-300 to-amber-500 text-black hover:opacity-90",
                       )}
                     >
-                      {!hitpayAvailable && !paymentChecking
-                        ? paymentStatus
-                        : busy === `${tier}-${cycle}`
-                          ? "Redirecting…"
-                          : ctaLabel}
+                      {membershipPlanButtonLabel({isCurrent,payment:paymentPresentation,redirecting:busy === `${tier}-${cycle}`,actionLabel:ctaLabel})}
                     </Button>
 
                     {!isCurrent && (
                       <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{hitpayAvailable || paymentChecking ? "Secure checkout by HitPay" : paymentStatus}</span>
+                        <span>{paymentPresentation==="ready" ? "Secure checkout by HitPay" : paymentStatus}</span>
                       </div>
                     )}
                   </div>
