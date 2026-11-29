@@ -479,16 +479,16 @@ function OrdersVirtualList({
                     FREE CLAIM
                   </p>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                     {o.status === "pending" && holdMinutesLeft !== null && !holdExpired ? (
-                      <span className="font-mono text-[10px] text-amber-200">
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-amber-200">
                         Hold: {holdMinutesLeft}m left
                       </span>
                     ) : o.status === "pending" && holdExpired ? (
-                      <span className="font-mono text-[10px] text-rose-300">Hold expired</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-rose-300">Hold expired</span>
                     ) : null}
                     <p
-                      className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
+                      className={`shrink-0 whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.2em] ${
                         STATUS_COLOR[o.status] ?? "text-mist"
                       }`}
                     >

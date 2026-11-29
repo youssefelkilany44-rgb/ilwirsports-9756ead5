@@ -139,12 +139,12 @@ export function TelemetryHeader({
               </span>
             ) : isLive ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 [ ACTIVE: LIVE (REAL MONEY) ]
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-                <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse motion-reduce:animate-none" />
+                <span className="h-2 w-2 rounded-full bg-amber-400" />
                 [ ACTIVE: SANDBOX ]
               </span>
             )}

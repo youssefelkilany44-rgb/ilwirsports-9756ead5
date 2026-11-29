@@ -221,7 +221,7 @@ function TransactionStreamForActor({
       case "pending_review":
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse motion-reduce:animate-none" />
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             Pending Review
           </span>
         );
@@ -262,7 +262,7 @@ function TransactionStreamForActor({
               Live Transaction Stream
             </h3>
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               Realtime
             </span>
           </div>

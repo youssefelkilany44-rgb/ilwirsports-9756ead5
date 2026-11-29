@@ -495,9 +495,9 @@ function SuccessPage() {
   // nothing. Only an explicit sandbox order gets the banner.
   const isSandboxOrder = orderPaymentMode(purchaseOrder) === "sandbox";
   const sandboxNotice = isSandboxOrder ? (
-    <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
-      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">Test order</p>
-      <p data-testid="sandbox-notice-body" className="mt-1 text-xs leading-relaxed text-amber-100/80">
+    <div className="rounded-xl border border-amber-500/45 bg-amber-500/12 px-4 py-3 text-left">
+      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Test order</p>
+      <p data-testid="sandbox-notice-body" className="mt-1 text-xs leading-relaxed text-foreground">
         {mayShipTalk
           ? "This was placed while the store was in sandbox mode. No real payment was taken and nothing will be shipped."
           : "This was placed while the store was in sandbox mode. No real payment was taken."}

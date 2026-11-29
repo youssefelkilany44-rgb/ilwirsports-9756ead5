@@ -13,9 +13,13 @@ const uuid = (v: unknown): v is string => typeof v==="string" && /^[0-9a-f]{8}-[
 const record = (x: unknown): x is Body => !!x && typeof x==="object" && !Array.isArray(x);
 const present = (v: unknown) => v !== null && v !== undefined && v !== "";
 export function isMembershipDelivery(p: Body, object: string): boolean {
+  const rel = record(p.relatable) ? p.relatable : null;
+  const biz = rel && record(rel.business_charge) ? rel.business_charge : null;
   return p.channel==="recurrent" || object==="recurring_billing" ||
-    [p.reference,p.reference_number].some(v=>typeof v==="string" && v.startsWith("mem_")) ||
-    present(p.recurring_billing_id) || present(p.subscription_id);
+    [p.reference,p.reference_number,rel?.reference,rel?.reference_number,biz?.reference,biz?.reference_number].some(v=>typeof v==="string" && v.startsWith("mem_")) ||
+    present(p.recurring_billing_id) || present(p.subscription_id) ||
+    present(rel?.recurring_billing_id) || present(rel?.subscription_id) ||
+    present(biz?.recurring_billing_id) || present(biz?.subscription_id);
 }
 /** Only endpoint-specific, explicitly mode-bound secrets grant membership charge authority.
  * Raw shared aliases and matching opposite-mode salts are rejected even when the general
@@ -53,15 +57,38 @@ export function parseMembershipCharge(raw:unknown, mode:ChargeMode|null, object:
   const failed=raw.status==="failed" && ((object==="charge"&&topic==="failed") ||
     (object==="payment_request"&&topic==="failed"));
   if(!succeeded&&!failed)return null;
-  const subs=[raw.recurring_billing_id,raw.subscription_id].filter(present);
-  if(!subs.length||!subs.every(uuid)||new Set(subs).size!==1||subs[0]===raw.id)return null;
-  const refs=[raw.reference_number,raw.reference].filter(present);
+  const rel = record(raw.relatable) ? raw.relatable : null;
+  const biz = rel && record(rel.business_charge) ? rel.business_charge : null;
+  const refs=[
+    raw.reference_number,
+    raw.reference,
+    rel?.reference_number,
+    rel?.reference,
+    biz?.reference_number,
+    biz?.reference,
+  ].filter(present);
   if(refs.some(v=>typeof v!=="string"||!v.startsWith("mem_")||!uuid(v.slice(4)))||new Set(refs).size>1)return null;
+  const explicitSubs=[
+    raw.recurring_billing_id,
+    raw.subscription_id,
+    rel?.recurring_billing_id,
+    rel?.subscription_id,
+    biz?.recurring_billing_id,
+    biz?.subscription_id,
+  ].filter(present);
+  const nestedBizSub =
+    !explicitSubs.length && biz && uuid(biz.id) && biz.id !== raw.id && refs.length > 0
+      ? [biz.id]
+      : !explicitSubs.length && rel && uuid(rel.id) && rel.id !== raw.id && refs.length > 0
+        ? [rel.id]
+        : [];
+  const subs=[...explicitSubs, ...nestedBizSub];
+  if(!subs.length||!subs.every(uuid)||new Set(subs).size!==1||subs[0]===raw.id)return null;
   // Never confuse a payment-request ID or provider processor ID with HitPay charge id.
   if(present(raw.payment_request_id)||present(raw.payment_id)&&raw.payment_id!==raw.id)return null;
   if(present(raw.refunded_amount) && ![0,"0","0.0","0.00"].includes(raw.refunded_amount as any))return null;
   const currency=typeof raw.currency==="string"?raw.currency.toUpperCase():"";
-  const amountCents=majorCents(raw.amount),occurredAt=exactProviderTime(raw.closed_at??(failed?raw.created_at:null));
+  const amountCents=majorCents(raw.amount),occurredAt=exactProviderTime(raw.closed_at??raw.updated_at??raw.created_at);
   if(!/^[A-Z]{3}$/.test(currency)||amountCents===null||!occurredAt)return null;
   return {mode,subscriptionId:subs[0] as string,chargeId:raw.id,reference:(refs[0] as string|undefined)??null,
     amountCents,currency,occurredAt,status:succeeded?"succeeded":"failed"};
