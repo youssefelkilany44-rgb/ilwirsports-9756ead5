@@ -17,7 +17,7 @@ import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { CompletionScene, PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
+import { PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -377,20 +377,29 @@ function PlaybookPage() {
       )}
 
       {showFinale && (
-        <CompletionScene
-          open
-          tone={TONE[tier]}
-          eyebrow={FINALE[tier].eyebrow}
-          title={FINALE[tier].title}
-          subtitle={FINALE[tier].subtitle}
-          icon={DiamondIcon}
+        <section
+          aria-live="polite"
+          data-testid="playbook-inline-finale"
+          className="mt-6 rounded-3xl border border-gold/35 bg-card p-5 text-center shadow-[var(--shadow-2)]"
         >
-          <div className="flex flex-col gap-3">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-gold/35 bg-gold/15 text-gold">
+            <DiamondIcon className="h-6 w-6" />
+          </div>
+          <p className="mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+            {FINALE[tier].eyebrow}
+          </p>
+          <h2 className="mt-1 font-display text-xl font-bold text-pearl">
+            {FINALE[tier].title}
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-mist">
+            {FINALE[tier].subtitle}
+          </p>
+          <div className="mt-4 flex flex-col gap-3">
             <ul className="flex flex-col gap-2 text-left">
               {FINALE[tier].overview.map((o) => (
                 <li
                   key={o.title}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5"
+                  className="rounded-2xl border border-border bg-secondary/40 px-3.5 py-2.5"
                 >
                   <p className="font-display text-[13px] font-bold text-pearl">{o.title}</p>
                   <p className="mt-0.5 text-[12px] leading-snug text-mist">{o.desc}</p>
@@ -418,19 +427,28 @@ function PlaybookPage() {
             >
               Find a session
             </PremiumButton>
-            <PremiumButton
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setShowFinale(false);
-                reset();
-                nav({ to: "/" });
-              }}
-            >
-              Back to home
-            </PremiumButton>
+            <div className="grid grid-cols-2 gap-2">
+              <PremiumButton
+                variant="outline"
+                className="w-full"
+                onClick={() => setShowFinale(false)}
+              >
+                Review checklist
+              </PremiumButton>
+              <PremiumButton
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setShowFinale(false);
+                  reset();
+                  nav({ to: "/" });
+                }}
+              >
+                Back to home
+              </PremiumButton>
+            </div>
           </div>
-        </CompletionScene>
+        </section>
       )}
       </div>
     </main>

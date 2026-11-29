@@ -156,3 +156,62 @@ export function evaluateArticleSkills(input: ArticleSkillInput) {
     independent_review: "not_performed" as const,
   };
 }
+
+const AI_SLOP_PATTERNS = [
+  /\bin today'?s fast-paced world\b/i,
+  /\bdelve into\b/i,
+  /\bgame-?changer\b/i,
+  /\bunlock the power of\b/i,
+  /\bin conclusion,?\s+it is clear\b/i,
+];
+
+/**
+ * R147 GEO/AEO/E-E-A-T 5-gate scoring helper for ILWIR Article Brain
+ * (inspired by claude-blog / claude-seo answer-first & citation gates).
+ */
+export function evaluateGeoAeoReadiness(article: {
+  body_md?: string | null;
+  faq?: unknown[] | null;
+}) {
+  const body = article.body_md ?? "";
+  const faq = Array.isArray(article.faq) ? article.faq : [];
+
+  const firstPara =
+    body
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .find((p) => p.length > 0 && !p.startsWith("#")) ?? "";
+  const firstParaWords = firstPara.split(/\s+/).filter(Boolean).length;
+  const answerFirstPass = firstParaWords >= 18 && firstParaWords <= 130;
+
+  const tableMatches = body.match(/^\|.+\|\s*\n\|[\s:|-]+\|/gm) ?? [];
+  const comparisonTablesCount = tableMatches.length;
+
+  const internalLinks = [...body.matchAll(/\]\((\/(?:blog|clubs|sessions|product|sports-malaysia)[^\s)]*)\)/g)];
+  const internalLinkCount = internalLinks.length;
+
+  const faqCount = faq.length;
+  const slopHits = AI_SLOP_PATTERNS.filter((re) => re.test(body)).length;
+
+  let score = 0;
+  if (answerFirstPass) score += 20;
+  if (comparisonTablesCount >= 2) score += 20;
+  else if (comparisonTablesCount === 1) score += 10;
+  if (faqCount >= 4) score += 25;
+  else if (faqCount >= 2) score += 12;
+  if (internalLinkCount >= 3) score += 20;
+  else if (internalLinkCount >= 1) score += 10;
+  if (slopHits === 0) score += 15;
+
+  return {
+    score,
+    passes_gate: score >= 80,
+    gates: {
+      answer_first: answerFirstPass,
+      comparison_tables: comparisonTablesCount,
+      faq_count: faqCount,
+      internal_links: internalLinkCount,
+      ai_slop_hits: slopHits,
+    },
+  };
+}

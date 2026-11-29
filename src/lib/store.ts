@@ -15,23 +15,38 @@ interface AppState {
   setBarakah: (v: boolean) => void;
 }
 
+function syncBarakahDocumentAttr(enabled: boolean) {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-barakah", enabled ? "on" : "off");
+}
+
 export const useApp = create<AppState>()(
   persist(
     (set) => ({
       barakah: false,
       barakahOrigin: null,
       toggleBarakah: (origin) =>
-        set((s) => ({
-          barakah: !s.barakah,
-          barakahOrigin: origin
-            ? { x: origin.x, y: origin.y, seq: (s.barakahOrigin?.seq ?? 0) + 1 }
-            : s.barakahOrigin,
-        })),
-      setBarakah: (v) => set({ barakah: v }),
+        set((s) => {
+          const next = !s.barakah;
+          syncBarakahDocumentAttr(next);
+          return {
+            barakah: next,
+            barakahOrigin: origin
+              ? { x: origin.x, y: origin.y, seq: (s.barakahOrigin?.seq ?? 0) + 1 }
+              : s.barakahOrigin,
+          };
+        }),
+      setBarakah: (v) => {
+        syncBarakahDocumentAttr(v);
+        set({ barakah: v });
+      },
     }),
     {
       name: "ilwir-app",
       partialize: (s) => ({ barakah: s.barakah }),
+      onRehydrateStorage: () => (state) => {
+        if (state) syncBarakahDocumentAttr(state.barakah);
+      },
     },
   ),
 );
