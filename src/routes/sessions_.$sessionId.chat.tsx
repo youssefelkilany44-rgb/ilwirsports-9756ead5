@@ -834,6 +834,50 @@ function ChatPage() {
     if (retryId) setFailedUploads((prev) => prev.filter((u) => u.id !== retryId));
   }
 
+  const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+  const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+
+  async function sendVideo(file: File) {
+    if (!meId) return;
+    const type = file.type || "";
+    if (!ALLOWED_VIDEO_TYPES.includes(type)) {
+      toast.error("Unsupported video type. Use MP4, WebM, or MOV.");
+      return;
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      toast.error("Video too large (max 25MB)");
+      return;
+    }
+    if (file.size === 0) {
+      toast.error("Video is empty");
+      return;
+    }
+    const ext = type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4";
+    const path = `${sessionId}/${meId}/${crypto.randomUUID()}.${ext}`;
+    const up = await supabase.storage.from("chat-media").upload(path, file, { contentType: type });
+    if (up.error) {
+      toast.error(up.error.message);
+      return;
+    }
+    const { data: signed, error: signErr } = await supabase.storage
+      .from("chat-media")
+      .createSignedUrl(path, 60);
+    if (signErr || !signed) {
+      toast.error(signErr?.message ?? "Could not sign video URL");
+      return;
+    }
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
+    const { error } = await supabase.from("session_chat_messages").insert({
+      session_id: sessionId,
+      user_id: meId,
+      kind: "video" as any,
+      media_url: signed.signedUrl,
+      reply_to_id: currentReplyTo,
+    });
+    if (error) toast.error(error.message);
+  }
+
   async function sendVoice(blob: Blob, durationMs: number) {
     if (!meId) return;
     const path = `${sessionId}/${meId}/${crypto.randomUUID()}.webm`;
@@ -1784,7 +1828,7 @@ function ChatPage() {
                 />
                 {replyTo && <ReplyPreviewStrip quote={replyTo} onCancel={() => setReplyTo(null)} />}
                 <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
-                  <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+                  <AttachmentMenu onPickImage={sendImage} onPickVideo={sendVideo} disabled={!meId} />
                   <input
                     value={text}
                     onChange={(e) => {

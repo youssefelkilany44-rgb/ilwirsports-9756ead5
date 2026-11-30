@@ -101,18 +101,18 @@ export function resolveAdhkarAudio(
     };
   }
 
-  // Live-verified against https://www.hisnmuslim.com/api/ar/27.json
+  // Live-verified against https://www.hisnmuslim.com/api/en/27.json & /api/ar/27.json
   const hisnMap: Record<string, number> = {
     "morning-asbahna": 77,
     "morning-bika-asbahna": 78,
     "sayyid-al-istighfar": 79,
-    "radiytu-billahi-rabban": 82,
+    "allahumma-innee-asaluka-al-afiyah": 84,
     "bismillah-protection": 86,
-    "ya-hayyu-ya-qayyum": 87,
-    "allahumma-innee-asaluka-al-afiyah": 88,
+    "radiytu-billahi-rabban": 87,
+    "ya-hayyu-ya-qayyum": 88,
     "subhanallah-wa-bihamdihi": 91,
     "la-ilaha-illallahu-wahdahu": 92,
-    "audhu-bikalimatillah": 98,
+    "audhu-bikalimatillah": 97,
   };
   const trackNo = hisnMap[entryId] ?? 75;
   return {
@@ -258,7 +258,7 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "I am pleased with Allah as a Lord, and Islam as a religion, and Muhammad (peace and blessings of Allah be upon him) as a Prophet.",
     targetCount: 3,
-    source: "Musnad Ahmad #18967, Sunan Abu Dawud #5072 · Hisn al-Muslim #82",
+    source: "Musnad Ahmad #18967, Sunan Abu Dawud #5072 · Hisn al-Muslim #87",
     benefit: "Whoever recites this three times morning and evening, Allah has promised to please him on the Day of Resurrection.",
   },
   {
@@ -286,7 +286,7 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "O Ever-Living, O Sustainer and Protector of all that exists, in Your mercy I seek relief; rectify for me all of my affairs and do not leave me to myself even for the blink of an eye.",
     targetCount: 1,
-    source: "Al-Hakim #2000 · Hisn al-Muslim #87",
+    source: "Al-Hakim #2000 · Hisn al-Muslim #88",
     benefit: "Prophetic supplication for total guidance and reliance upon Allah.",
   },
   {
@@ -300,7 +300,7 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "O Allah, I ask You for pardon and well-being in this life and the next. O Allah, I ask You for pardon and well-being in my religious and worldly affairs, and my family and my wealth. O Allah, veil my weaknesses and set at ease my dismay. O Allah, preserve me from the front and from behind and on my right and on my left and from above, and I take refuge with You lest I be swallowed up by the earth.",
     targetCount: 1,
-    source: "Sunan Abu Dawud #5074, Sunan Ibn Majah #3871 · Hisn al-Muslim #88",
+    source: "Sunan Abu Dawud #5074, Sunan Ibn Majah #3871 · Hisn al-Muslim #84",
     benefit: "Comprehensive Sunnah protection for faith, health, family, and livelihood.",
   },
   {
@@ -336,7 +336,7 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     transliteration: "A'udhu bikalimatillahit-tammati min sharri ma khalaq.",
     translation: "I take refuge in Allah's perfect words from the evil He has created.",
     targetCount: 3,
-    source: "Sahih Muslim #2709 · Hisn al-Muslim #98",
+    source: "Sahih Muslim #2709 · Hisn al-Muslim #97",
     benefit: "Recited three times in the evening for protection throughout the night.",
   },
 ];

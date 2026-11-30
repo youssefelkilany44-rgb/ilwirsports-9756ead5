@@ -423,7 +423,9 @@ function FloatingAskPillInner() {
     const checkModal = () => {
       const hasBodyLock = document.body.classList.contains("modal-open");
       const openExternalDialog = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+        document.querySelectorAll<HTMLElement>(
+          '[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"]',
+        ),
       ).some((el) => el.getAttribute("data-testid") !== "ask-sheet");
       setModalActive(hasBodyLock || openExternalDialog);
     };

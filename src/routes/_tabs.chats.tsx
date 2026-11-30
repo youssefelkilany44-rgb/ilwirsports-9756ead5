@@ -466,7 +466,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           presence) && (
           <div
             data-testid="chat-row-chips"
-            className="mt-1 flex items-center gap-1.5 overflow-x-auto touch-pan-x scrollbar-hide whitespace-nowrap"
+            className="mt-1 flex items-center gap-1.5 overflow-x-auto touch-pan-x no-scrollbar whitespace-nowrap"
           >
             {presence && (
               <span

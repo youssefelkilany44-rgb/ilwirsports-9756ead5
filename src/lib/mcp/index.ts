@@ -2,6 +2,9 @@ import freeRewardReadTool from "./tools/admin-get-free-product-reward";
 import freeRewardScopeTool from "./tools/admin-resolve-free-product-reward-scope";
 import freeRewardWriteTool from "./tools/admin-set-free-product-reward";
 import storeGetArticleSkillsTool from "./tools/store-get-article-skills";
+import storeGetProductSkillsTool from "./tools/store-get-product-skills";
+import storeListCustomersTool from "./tools/store-list-customers";
+import adminSendFcmPushTool from "./tools/admin-send-fcm-push";
 import storeWishlistAlertHealthTool from "./tools/store-get-wishlist-alert-health";
 import storeListEmailCampaignsTool from "./tools/store-list-email-campaigns";
 import storeManageEmailCampaignTool from "./tools/store-manage-email-campaign";
@@ -298,15 +301,22 @@ export default defineMcp({
   auth: auth.oauth.issuer({
     issuer: oauthIssuer,
     resource: canonicalMcpResource,
+    resourceName: "ILWIR Sports",
+    resourceDocumentation: "https://ilwirsports.app/about",
     acceptedAudiences: ["authenticated", canonicalMcpResource],
     // The official Supabase JWKS endpoint responds with ES256 signing keys.
     // Pinning it skips a live issuer-discovery dependency in token verification
     // while still fetching fresh signing keys on rotation. Never bypass JWKS.
     jwksUri: `${oauthIssuer}/.well-known/jwks.json`,
+    // 60s skew tolerance avoids false 401 disconnects on edge clock drift.
+    clockToleranceSeconds: 60,
     // OAuth grant tokens carry client_id; reject copied web session JWTs.
     requireOAuthClientClaim: true,
   }),
   tools: wrapTools([
+    storeGetProductSkillsTool,
+    storeListCustomersTool,
+    adminSendFcmPushTool,
     storeAdjustInventoryTool,
     storeAddOrderNoteTool,
     storeGetInventoryHistoryTool,

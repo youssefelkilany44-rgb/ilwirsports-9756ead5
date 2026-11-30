@@ -147,11 +147,11 @@ async function computeCanonicalReputationUncached(
       .select("current_days, longest_days")
       .eq("user_id", userId)
       .maybeSingle(),
-    // R160: Canonical MVP wins come strictly from session_mvp_awards — never +5 XP ballot votes.
+    // R160b: Canonical MVP wins come strictly from session_mvp_awards (user_id) — never +5 XP ballot votes.
     supabase
       .from("session_mvp_awards")
       .select("id", { count: "exact", head: true })
-      .eq("winner_user_id", userId),
+      .eq("user_id", userId),
     // R160: Include review auto-attendance claims so Profile 60d attendance matches Attended leaderboard.
     supabase
       .from("session_attendance_claims")

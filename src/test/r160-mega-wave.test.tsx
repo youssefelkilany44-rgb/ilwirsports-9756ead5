@@ -7,26 +7,33 @@ import {
   resolveAdhkarAudio,
 } from "@/lib/adhkar-catalog";
 import { pickReferralTarget } from "@/lib/referral-link-target";
+import { PRODUCT_5_PILLAR_SKILLS } from "@/lib/mcp/tools/store-get-product-skills";
 
 const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
-describe("R160 Mega-Wave — Workstream A (SQL, Deen FCM, Profile Sync, Split-Halves)", () => {
-  it("ships migration 20261201041500 with service_role split-halves grants, chat_kind video, host XP join gate, and deen cron", () => {
+describe("R160b Mega-Wave — Workstream A (Safe SQL, Deen FCM, Profile Sync, Split-Halves)", () => {
+  it("ships migration 20261201041500 with least-privilege split-halves grants, enum-safe status, uuid ref_id, R190 parent_session_id guard, and fail-closed cron", () => {
     const sql = read(
       "supabase/migrations/20261201041500_r160_split_halves_grants_chat_video_host_xp_and_deen_cron_v1.sql",
     );
-    expect(sql).toContain("session_split_halves");
-    expect(sql).toContain("session_split_halves_bookings");
-    expect(sql).toContain("TO service_role");
+    expect(sql).toContain("GRANT SELECT, INSERT, UPDATE, DELETE");
+    expect(sql).toContain("ON TABLE public.session_split_halves");
+    expect(sql).toContain("GRANT SELECT\n  ON TABLE public.session_split_halves_bookings");
     expect(sql).toContain("ADD VALUE IF NOT EXISTS 'video'");
-    expect(sql).toContain("xp_on_session_hosted_first_join");
-    expect(sql).toContain("ilwir_deen_push_dispatch");
+    expect(sql).toContain("s.status IS DISTINCT FROM 'cancelled'::public.session_status");
+    expect(sql).not.toContain("COALESCE(s.status, 'open')");
+    expect(sql).toContain("AND s.parent_session_id IS NULL");
+    expect(sql).toContain("PERFORM public.award_xp(v_host_id, 80, 'session_hosted', NEW.session_id);");
+    expect(sql).not.toContain("NEW.session_id::text");
+    expect(sql).toContain("RAISE EXCEPTION 'ilwir_deen_push_dispatch requires cron_secret");
   });
 
-  it("uses canonical session_mvp_awards and session_attendance_claims in reputation-compute.server.ts", () => {
+  it("uses canonical session_mvp_awards (user_id) and session_attendance_claims in reputation-compute.server.ts", () => {
     const src = read("src/lib/reputation-compute.server.ts");
     expect(src).toContain("session_mvp_awards");
+    expect(src).toContain('.eq("user_id", userId)');
+    expect(src).not.toContain("winner_user_id");
     expect(src).toContain("session_attendance_claims");
   });
 
@@ -64,23 +71,27 @@ describe("R160 Mega-Wave — Workstream A (SQL, Deen FCM, Profile Sync, Split-Ha
   });
 });
 
-describe("R160 Mega-Wave — Workstream B (Profile, Chats, Video, PremiumSheet)", () => {
+describe("R160b Mega-Wave — Workstream B (Profile, Chats, Video, PremiumSheet)", () => {
   it("keeps XpGuidanceCard permanent with updated Attend/Host copy and 5 award explanations", () => {
     const src = read("src/components/common/XpGuidanceCard.tsx");
-    expect(src).not.toContain("dismissed");
+    expect(src).not.toContain("STORAGE_PREFIX");
     expect(src).toContain("host & at least 1 player joins");
     expect(src).toContain("Brotherhood");
   });
 
-  it("removes 76px mobile cutout on /chats and enables horizontal scroll on chat-row-chips", () => {
+  it("removes 76px mobile cutout on /chats and uses .no-scrollbar on horizontal chat-row-chips", () => {
     const src = read("src/routes/_tabs.chats.tsx");
     expect(src).not.toContain("max-w-[calc(100%-4.75rem)]");
     expect(src).toContain("overflow-x-auto");
+    expect(src).toContain("no-scrollbar");
+    expect(src).not.toContain("scrollbar-hide");
   });
 
-  it("supports video attachment in AttachmentMenu and inline video playback in ChatBubble", () => {
+  it("wires video upload in sessions chat, AttachmentMenu, and inline playback in ChatBubble", () => {
     const menu = read("src/components/chat/AttachmentMenu.tsx");
     expect(menu).toContain("onPickVideo");
+    const chat = read("src/routes/sessions_.$sessionId.chat.tsx");
+    expect(chat).toContain("onPickVideo={sendVideo}");
     const bubble = read("src/components/chat/ChatBubble.tsx");
     expect(bubble).toContain('"video"');
     expect(bubble).toContain('data-testid="chat-video-bubble"');
@@ -95,7 +106,7 @@ describe("R160 Mega-Wave — Workstream B (Profile, Chats, Video, PremiumSheet)"
   });
 });
 
-describe("R160 Mega-Wave — Workstream C (Auth Sheet, Ask ILWIR Light Mode, Adhkar & Green Crystal Diamond)", () => {
+describe("R160b Mega-Wave — Workstream C (Auth Sheet, Ask ILWIR Light Mode, Adhkar & Green Crystal Diamond)", () => {
   it("adds Apple OAuth, WebView banner, and safe semantic hover to SessionExpiredSheet", () => {
     const src = read("src/components/auth/SessionExpiredSheet.tsx");
     expect(src).toContain("Continue with Apple");
@@ -104,27 +115,27 @@ describe("R160 Mega-Wave — Workstream C (Auth Sheet, Ask ILWIR Light Mode, Adh
     expect(src).not.toContain("hover:bg-accent");
   });
 
-  it("replaces hardcoded dark hex backgrounds in FloatingAskPill/AskMessageList with --ask-* tokens and adds modalActive auto-hide", () => {
+  it("replaces hardcoded dark hex backgrounds in FloatingAskPill/AskMessageList and detects Radix dialogs for FAB auto-hide", () => {
     const pill = read("src/components/ask-ilwir/FloatingAskPill.tsx");
     expect(pill).not.toContain("bg-[#070d0c]");
     expect(pill).not.toContain("bg-[#08110f]");
     expect(pill).toContain("--ask-sheet");
     expect(pill).toContain("modalActive");
-    expect(pill).toContain("MutationObserver");
+    expect(pill).toContain('[role="dialog"][data-state="open"]');
     const list = read("src/components/ask-ilwir/AskMessageList.tsx");
     expect(list).toContain("--ask-well");
     expect(list).not.toContain("bg-neutral-900/60");
   });
 
-  it("maps exact verified Hisn al-Muslim IDs (79/86/91 + new Sunnah entries), gates evening wording truthfully, and completes full texts", () => {
+  it("maps exact verified Hisn al-Muslim IDs (79/84/86/87/88/91/92/97), gates evening wording truthfully, and completes full texts", () => {
     expect(resolveAdhkarAudio("sayyid-al-istighfar").urls[0]).toContain("/79.mp3");
+    expect(resolveAdhkarAudio("allahumma-innee-asaluka-al-afiyah").urls[0]).toContain("/84.mp3");
     expect(resolveAdhkarAudio("bismillah-protection").urls[0]).toContain("/86.mp3");
+    expect(resolveAdhkarAudio("radiytu-billahi-rabban").urls[0]).toContain("/87.mp3");
+    expect(resolveAdhkarAudio("ya-hayyu-ya-qayyum").urls[0]).toContain("/88.mp3");
     expect(resolveAdhkarAudio("subhanallah-wa-bihamdihi").urls[0]).toContain("/91.mp3");
-    expect(resolveAdhkarAudio("radiytu-billahi-rabban").urls[0]).toContain("/82.mp3");
-    expect(resolveAdhkarAudio("ya-hayyu-ya-qayyum").urls[0]).toContain("/87.mp3");
-    expect(resolveAdhkarAudio("allahumma-innee-asaluka-al-afiyah").urls[0]).toContain("/88.mp3");
     expect(resolveAdhkarAudio("la-ilaha-illallahu-wahdahu").urls[0]).toContain("/92.mp3");
-    expect(resolveAdhkarAudio("audhu-bikalimatillah").urls[0]).toContain("/98.mp3");
+    expect(resolveAdhkarAudio("audhu-bikalimatillah").urls[0]).toContain("/97.mp3");
 
     const eveningAmsayna = resolveAdhkarAudio("evening-amsayna");
     expect(eveningAmsayna.audioMode).toBe("evening-text-only");
@@ -168,5 +179,16 @@ describe("R160 Mega-Wave — Workstream C (Auth Sheet, Ask ILWIR Light Mode, Adh
     const deen = read("src/routes/_tabs.deen.tsx");
     expect(deen).toContain('data-testid="deen-quran-reflection-card"');
     expect(deen).toContain("ilwir-emerald-crystal");
+  });
+});
+
+describe("R161 — 24/7 MCP Auth Resilience, 5-Pillar Product Skills, Closed-App FCM Push & Shopify-Parity Customers", () => {
+  it("registers store_get_product_skills, store_list_customers, admin_send_fcm_push, and clockToleranceSeconds in src/lib/mcp/index.ts", () => {
+    expect(PRODUCT_5_PILLAR_SKILLS).toHaveLength(5);
+    const mcpIdx = read("src/lib/mcp/index.ts");
+    expect(mcpIdx).toContain("clockToleranceSeconds: 60");
+    expect(mcpIdx).toContain("storeGetProductSkillsTool");
+    expect(mcpIdx).toContain("storeListCustomersTool");
+    expect(mcpIdx).toContain("adminSendFcmPushTool");
   });
 });
