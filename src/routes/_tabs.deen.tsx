@@ -12,6 +12,7 @@ import {
 } from "@/lib/deen.functions";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
 import { formatPrayerTime12h, pickDailySalahQuote } from "@/lib/salah-quotes";
+import { sendTestPushToSelf } from "@/lib/push-test.functions";
 import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
 import { browserLocalDateKey } from "@/lib/time-zone";
 import { resolveJakimZoneDetailed } from "@/lib/prayer-reference";
@@ -1464,6 +1465,9 @@ function SettingsModal({
   const [duaOn, setDuaOn] = useState(settings.dua_reminder_enabled);
   const [target, setTarget] = useState(settings.dhikr_target);
   const [hapticOn, setHapticOn] = useState(settings.haptic_enabled);
+  const [closingAlertMin, setClosingAlertMin] = useState<number>(
+    Number((settings as { prayer_closing_alert_minutes?: number }).prayer_closing_alert_minutes ?? 15),
+  );
   const [sensitivity, setSensitivity] = useState<SwipeSensitivity>(
     (settings.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium",
   );
@@ -1473,38 +1477,50 @@ function SettingsModal({
       : "unsupported",
   );
   const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [testingPush, setTestingPush] = useState(false);
+  const sendTestPushFn = useServerFn(sendTestPushToSelf);
 
   const requestPerm = async () => {
     if (!isCurrent()) return;
     if (typeof window === "undefined" || !("Notification" in window)) return;
     const p = await Notification.requestPermission();
     if (isCurrent()) setPermission(p);
+    if (p === "granted") {
+      try {
+        const fcm = await import("@/lib/fcm");
+        await fcm.bootFcmAfterAuth();
+      } catch {
+        /* best effort */
+      }
+    }
   };
 
-  const testReminders = () => {
-    if (!isCurrent()) return;
+  const testReminders = async () => {
+    if (!isCurrent() || testingPush) return;
     if (permission !== "granted") {
-       setTestStatus(t("deen.settings.allowNotificationsFirst"));
+      setTestStatus(t("deen.settings.allowNotificationsFirst"));
       return;
     }
-    const items = [
-       prayerOn && { title: t("deen.reminder.prayerTracker"), body: t("deen.reminder.testPrayers") },
-       dhikrOn && { title: t("deen.reminder.dhikrReminder"), body: t("deen.reminder.testDhikr") },
-       duaOn && { title: t("deen.reminder.sportsDua"), body: t("deen.reminder.testDua") },
-    ].filter(Boolean) as { title: string; body: string }[];
-    if (items.length === 0) {
-       setTestStatus(t("deen.settings.turnOnReminder"));
-      return;
-    }
-    items.forEach((item, idx) => {
-      setTimeout(() => {
-        if (!isCurrent()) return;
+    setTestingPush(true);
+    setTestStatus("Sending real out-of-app FCM push…");
+    try {
+      const res = await sendTestPushFn();
+      if (!isCurrent()) return;
+      if (res.ok && res.pushed > 0) {
+        setTestStatus(`Delivered real FCM push to ${res.pushed} device${res.pushed === 1 ? "" : "s"} (works even with app closed).`);
+      } else if (res.reason === "no_devices_registered") {
+        setTestStatus("Browser allowed, but no FCM device token registered yet. Tap Enable Out-of-App Push or visit Settings → Notifications.");
+      } else {
+        setTestStatus(`Server push unavailable (${res.reason ?? "check FCM config"}). Firing local preview instead.`);
         try {
-          new Notification(`ILWIR · ${item.title}`, { body: item.body });
+          new Notification("ILWIR · Deen Reminder", { body: t("deen.reminder.testPrayers") });
         } catch {}
-      }, idx * 400);
-    });
-     setTestStatus(t("deen.settings.sentNotifications", { count: items.length }));
+      }
+    } catch {
+      if (isCurrent()) setTestStatus("Could not reach push server. Check your connection and try again.");
+    } finally {
+      if (isCurrent()) setTestingPush(false);
+    }
   };
 
   const save = () => {
@@ -1517,6 +1533,7 @@ function SettingsModal({
       prayer_reminder_enabled: prayerOn,
       dhikr_reminder_enabled: dhikrOn,
       dua_reminder_enabled: duaOn,
+      prayer_closing_alert_minutes: closingAlertMin,
       dhikr_target: target,
       haptic_enabled: hapticOn,
       dua_swipe_sensitivity: sensitivity,
@@ -1605,12 +1622,48 @@ function SettingsModal({
         />
       </div>
 
+      <div className="mt-5 rounded-2xl border border-gold/30 bg-gold/5 p-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-gold-ink">
+          Prayer Closing-Soon Alert (Closed-App Push)
+        </p>
+        <p className="mt-1 text-[11px] text-mist">
+          Get a lock-screen reminder before a prayer window (or Syuruk) closes.
+        </p>
+        <div className="mt-2.5 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Prayer closing alert lead time">
+          {[0, 10, 15, 20, 30].map((mins) => {
+            const active = closingAlertMin === mins;
+            return (
+              <button
+                key={mins}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-testid={`deen-closing-alert-${mins}`}
+                onClick={() => {
+                  setClosingAlertMin(mins);
+                  haptic(8);
+                }}
+                className={cn(
+                  "min-h-[38px] rounded-xl border px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider transition",
+                  active
+                    ? "border-gold/60 bg-gold/20 text-gold-ink"
+                    : "border-border bg-onyx text-mist hover:text-pearl",
+                )}
+              >
+                {mins === 0 ? "Off" : `${mins}m`}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <button
         onClick={testReminders}
-        disabled={!enabled}
-        className="mt-4 w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
+        disabled={!enabled || testingPush}
+        data-testid="deen-test-push-btn"
+        className="mt-4 min-h-[44px] w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
       >
-         {t("deen.settings.testReminders")}
+         {testingPush ? "Sending FCM Test…" : t("deen.settings.testReminders")}
       </button>
       {testStatus && <p className="mt-2 text-center text-[11px] text-mist">{testStatus}</p>}
 
@@ -1683,14 +1736,20 @@ function SettingsModal({
         </div>
       </div>
 
-      <PremiumButton
-        variant="primary"
-        size="lg"
-        onClick={save}
-        className="mt-6 w-full uppercase tracking-[0.22em]"
+      <div className="h-4" aria-hidden />
+      <div
+        data-testid="deen-save-reminders-footer"
+        className="sticky bottom-0 z-10 -mx-6 mt-4 border-t border-border/80 bg-card/95 px-6 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] backdrop-blur-md"
       >
-         {t("deen.settings.saveReminders")}
-      </PremiumButton>
+        <PremiumButton
+          variant="primary"
+          size="lg"
+          onClick={save}
+          className="w-full uppercase tracking-[0.22em]"
+        >
+          {t("deen.settings.saveReminders")}
+        </PremiumButton>
+      </div>
     </PremiumSheet>
   );
 }

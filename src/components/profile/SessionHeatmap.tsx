@@ -42,9 +42,10 @@ export function SessionHeatmap({ cells }: Props) {
         <div
           role="status"
           data-testid="session-heatmap-readout"
-          className="mb-2.5 flex items-center justify-between rounded-xl border border-emerald-glow/35 bg-emerald-glow/10 px-3 py-1.5 text-[11px] text-pearl"
+          className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-glow/35 bg-emerald-glow/10 px-3 py-1.5 text-[11px] text-pearl"
         >
           <span className="font-semibold">{selectedDateLabel(selectedIdx)}</span>
+          <span aria-hidden className="text-mist">·</span>
           <span className="font-mono tabular-nums text-emerald-ink">
             {cells[selectedIdx] ?? 0} {(cells[selectedIdx] ?? 0) === 1 ? "session" : "sessions"}
           </span>

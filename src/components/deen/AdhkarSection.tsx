@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, Moon, RotateCcw, Sun, Volume2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Loader2, Moon, RotateCcw, Square, Sun, Volume2 } from "lucide-react";
 import {
+  QURAN_SHEIKHS,
   getAdhkarForPeriod,
   readAdhkarProgress,
+  resolveAdhkarAudio,
   writeAdhkarProgress,
   type AdhkarPeriod,
+  type QuranSheikhId,
 } from "@/lib/adhkar-catalog";
 import { hapticSelection, hapticSuccess } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -21,14 +24,22 @@ function defaultAdhkarPeriod(): AdhkarPeriod {
 }
 
 /**
- * DEEN-09 — Morning & Evening Adhkar (Adhkar al-Sabah wal-Masa').
- * Account-scoped, local-day-scoped private repetition progress with authentic
- * Quran & Sahih Hadith sources and full Arabic RTL readability.
+ * DEEN-09 / R159 — Morning & Evening Adhkar (Adhkar al-Sabah wal-Masa').
+ * Streams verified HTTPS official Sheikh recitations (everyayah.com & Hisn al-Muslim)
+ * with Sheikh selector, sequential Three Quls playback, reciter attribution badge,
+ * and automatic offline Web Speech fallback.
  */
 export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
   const [period, setPeriod] = useState<AdhkarPeriod>(defaultAdhkarPeriod);
   const [showTranslit, setShowTranslit] = useState(true);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [sheikhId, setSheikhId] = useState<QuranSheikhId>("alafasy");
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
+  const [activeReciter, setActiveReciter] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playlistRef = useRef<string[]>([]);
+  const playlistIndexRef = useRef(0);
+
   const [progress, setProgress] = useState<Record<string, number>>(() =>
     readAdhkarProgress(actorId, localDateKey, defaultAdhkarPeriod()),
   );
@@ -37,30 +48,94 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
     setProgress(readAdhkarProgress(actorId, localDateKey, period));
   }, [actorId, localDateKey, period]);
 
+  const stopPlayback = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.onplaying = null;
+      audioRef.current = null;
+    }
+    playlistRef.current = [];
+    playlistIndexRef.current = 0;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setPlayingId(null);
+    setLoadingAudioId(null);
+    setActiveReciter(null);
+  };
+
   useEffect(() => {
-    return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
+    return () => stopPlayback();
   }, []);
 
-  const toggleSpeak = (id: string, arabic: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    if (speakingId === id) {
-      window.speechSynthesis.cancel();
-      setSpeakingId(null);
+  const fallbackSpeech = (id: string, arabic: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setPlayingId(null);
+      setLoadingAudioId(null);
       return;
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(arabic);
     utter.lang = "ar-SA";
     utter.rate = 0.85;
-    utter.onend = () => setSpeakingId((cur) => (cur === id ? null : cur));
-    utter.onerror = () => setSpeakingId((cur) => (cur === id ? null : cur));
-    setSpeakingId(id);
+    utter.onend = () => setPlayingId((cur) => (cur === id ? null : cur));
+    utter.onerror = () => setPlayingId((cur) => (cur === id ? null : cur));
+    setLoadingAudioId(null);
+    setPlayingId(id);
+    setActiveReciter("Offline Arabic Voice (fallback)");
     window.speechSynthesis.speak(utter);
+  };
+
+  const playTrackAt = (id: string, arabic: string, urls: string[], idx: number, reciter: string) => {
+    if (idx >= urls.length) {
+      stopPlayback();
+      return;
+    }
+    const audio = new Audio(urls[idx]);
+    audio.crossOrigin = "anonymous";
+    audioRef.current = audio;
+    playlistRef.current = urls;
+    playlistIndexRef.current = idx;
+
+    audio.onplaying = () => {
+      setLoadingAudioId(null);
+      setPlayingId(id);
+      setActiveReciter(reciter);
+    };
+    audio.onended = () => {
+      if (playlistIndexRef.current + 1 < playlistRef.current.length) {
+        playTrackAt(id, arabic, urls, idx + 1, reciter);
+      } else {
+        stopPlayback();
+      }
+    };
+    audio.onerror = () => {
+      // Offline or CDN error -> gracefully fall back to browser Arabic voice
+      audioRef.current = null;
+      fallbackSpeech(id, arabic);
+    };
+
+    setLoadingAudioId(id);
+    setPlayingId(id);
+    setActiveReciter(reciter);
+    void audio.play().catch(() => {
+      audioRef.current = null;
+      fallbackSpeech(id, arabic);
+    });
+  };
+
+  const toggleSpeak = (id: string, arabic: string) => {
+    if (typeof window === "undefined") return;
+    if (playingId === id) {
+      stopPlayback();
+      return;
+    }
+    stopPlayback();
     hapticSelection();
+    const { urls, reciter } = resolveAdhkarAudio(id, sheikhId);
+    playTrackAt(id, arabic, urls, 0, reciter);
   };
 
   const items = useMemo(() => getAdhkarForPeriod(period), [period]);
@@ -168,6 +243,49 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
         </div>
       </div>
 
+      {/* Official Qur'an Sheikh Selector */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/25 bg-gold/5 px-3 py-2 text-xs">
+        <label htmlFor="adhkar-sheikh-select" className="font-semibold text-gold-ink">
+          Qur&apos;an Sheikh
+        </label>
+        <select
+          id="adhkar-sheikh-select"
+          data-testid="adhkar-sheikh-selector"
+          value={sheikhId}
+          onChange={(e) => {
+            stopPlayback();
+            setSheikhId(e.target.value as QuranSheikhId);
+            hapticSelection();
+          }}
+          className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-pearl outline-none focus:border-gold"
+        >
+          {QURAN_SHEIKHS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {activeReciter && (
+        <div
+          data-testid="adhkar-reciter-badge"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-core/35 bg-emerald-core/10 px-3 py-1.5 text-[11px] text-emerald-ink"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Volume2 className="h-3.5 w-3.5" aria-hidden />
+            Reciting: {activeReciter}
+          </span>
+          <button
+            type="button"
+            onClick={stopPlayback}
+            className="rounded-full border border-emerald-core/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-core/20"
+          >
+            Stop
+          </button>
+        </div>
+      )}
+
       <div className="mt-3 flex items-center justify-between gap-2 text-xs">
         <button
           type="button"
@@ -178,7 +296,7 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
         </button>
         <span className="inline-flex items-center gap-1 text-[11px] text-mist">
           <Volume2 className="h-3 w-3" aria-hidden />
-          Verified Quran &amp; Hisn al-Muslim sources
+          Official Sheikh audio · Hisn al-Muslim
         </span>
       </div>
 
@@ -186,6 +304,9 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
         {items.map((item) => {
           const count = progress[item.id] ?? 0;
           const done = count >= item.targetCount;
+          const isPlaying = playingId === item.id;
+          const isLoading = loadingAudioId === item.id;
+          const { reciter } = resolveAdhkarAudio(item.id, sheikhId);
           return (
             <article
               key={item.id}
@@ -201,22 +322,29 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
                 <div>
                   <h3 className="text-sm font-semibold text-pearl">{item.title}</h3>
                   <p className="mt-0.5 text-[11px] text-gold-ink">{item.source}</p>
+                  <p className="mt-0.5 text-[10px] text-mist">{reciter}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     data-testid={`adhkar-speak-${item.id}`}
                     onClick={() => toggleSpeak(item.id, item.arabic)}
-                    aria-label={speakingId === item.id ? `Stop reading ${item.title}` : `Listen to ${item.title} in Arabic`}
-                    aria-pressed={speakingId === item.id}
+                    aria-label={isPlaying ? `Stop reading ${item.title}` : `Listen to ${item.title} by ${reciter}`}
+                    aria-pressed={isPlaying}
                     className={cn(
                       "grid h-10 w-10 place-items-center rounded-xl border transition active:scale-[0.95]",
-                      speakingId === item.id
+                      isPlaying
                         ? "border-gold/60 bg-gold/20 text-gold-ink"
                         : "border-border bg-card text-mist hover:border-gold/50 hover:text-pearl",
                     )}
                   >
-                    <Volume2 className="h-4 w-4" aria-hidden />
+                    {isLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : isPlaying ? (
+                      <Square className="h-3.5 w-3.5" aria-hidden />
+                    ) : (
+                      <Volume2 className="h-4 w-4" aria-hidden />
+                    )}
                   </button>
                   <button
                     type="button"

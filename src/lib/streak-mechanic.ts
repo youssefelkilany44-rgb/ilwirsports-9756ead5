@@ -105,23 +105,28 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
   const today = todayInTz(tz, now);
   const yesterday = addDays(today, -1);
 
-  // Inactive / unignited
+  // Inactive / unignited — compute real remaining time in today's local day
+  // so users never see a broken-looking "0h 0m left" badge.
   if (currentDays === 0 || !lastActiveDate) {
+    const todayDeadline = endOfDayInTz(tz, today);
+    const diffMs = Math.max(0, todayDeadline.getTime() - now.getTime());
+    const hoursRemaining = Math.floor(diffMs / (1000 * 60 * 60));
+    const minutesRemaining = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
     return {
       current_days: 0,
       longest_days: longestDays,
       freezes_available: freezesAvailable,
       freeze_cap: cap,
       last_active_date: lastActiveDate,
-      hours_remaining: 0,
-      minutes_remaining: 0,
-      expires_at: null,
+      hours_remaining: hoursRemaining,
+      minutes_remaining: minutesRemaining,
+      expires_at: todayDeadline.toISOString(),
       streak_status: "inactive",
-      what_breaks_it: "Attend or host a session each calendar day to start and build your streak.",
+      what_breaks_it: "Attend or host a session today before midnight to ignite Day 1 of your streak.",
       what_protects_it:
         freezesAvailable > 0
-          ? `${freezesAvailable} of ${cap} streak freezes available. Pro membership grants up to 2 streak freezes.`
-          : "Upgrade to Pro for 2 automatic streak freezes to protect your run.",
+          ? `${freezesAvailable} of ${cap} streak freeze${freezesAvailable > 1 ? "s" : ""} ready. Plus & Pro passes include 2 freezes per month.`
+          : "Upgrade to Plus or Pro for 2 automatic streak freezes to protect your run.",
       has_freeze_protection: freezesAvailable > 0,
       tier,
       is_active_today: false,
@@ -213,16 +218,21 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
     };
   }
 
-  // Broken
+  // Broken — compute real remaining time in today's local day so users see
+  // how long they have today to ignite a fresh Day 1 (never 0h 0m).
+  const brokenDeadline = endOfDayInTz(tz, today);
+  const brokenDiffMs = Math.max(0, brokenDeadline.getTime() - now.getTime());
+  const brokenHours = Math.floor(brokenDiffMs / (1000 * 60 * 60));
+  const brokenMinutes = Math.floor((brokenDiffMs % (1000 * 60 * 60)) / (1000 * 60));
   return {
     current_days: 0,
     longest_days: longestDays,
     freezes_available: freezesAvailable,
     freeze_cap: cap,
     last_active_date: lastActiveDate,
-    hours_remaining: 0,
-    minutes_remaining: 0,
-    expires_at: null,
+    hours_remaining: brokenHours,
+    minutes_remaining: brokenMinutes,
+    expires_at: brokenDeadline.toISOString(),
     streak_status: "broken",
     what_breaks_it: "Streak broke due to inactivity. Attend or host a session today to ignite a new streak!",
     what_protects_it:

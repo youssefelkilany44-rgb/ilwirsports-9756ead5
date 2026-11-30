@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flame, Shield, Clock, AlertTriangle, CheckCircle2, ChevronRight, X, Sparkles } from "lucide-react";
+import { Flame, Shield, Clock, AlertTriangle, CheckCircle2, ChevronRight, X, Sparkles, Crown, Award } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import type { UserStreak } from "@/lib/user-streaks.functions";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
@@ -24,7 +26,16 @@ export function StreakMechanicCard({
   className,
 }: Props) {
   const { t } = useI18n();
+  const { reduced } = useMotionPreference();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Live 1-minute tick while the modal is open so hours/minutes stay fresh.
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!detailsOpen) return;
+    setTickNow(Date.now());
+    const id = window.setInterval(() => setTickNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [detailsOpen]);
 
   if (isLoading) {
     return (
@@ -82,12 +93,30 @@ export function StreakMechanicCard({
   const longest = streak.longest_days ?? current;
   const freezes = streak.freezes_available ?? 1;
   const cap = streak.freeze_cap ?? 1;
-  const hoursRemaining = streak.hours_remaining ?? 0;
-  const minutesRemaining = streak.minutes_remaining ?? 0;
+  const liveDiffMs = streak.expires_at ? Math.max(0, new Date(streak.expires_at).getTime() - tickNow) : null;
+  const hoursRemaining = liveDiffMs !== null ? Math.floor(liveDiffMs / 3_600_000) : (streak.hours_remaining ?? 0);
+  const minutesRemaining = liveDiffMs !== null ? Math.floor((liveDiffMs % 3_600_000) / 60_000) : (streak.minutes_remaining ?? 0);
   const isActiveToday = streak.is_active_today ?? false;
   const status = streak.streak_status ?? "inactive";
-  const tier = streak.tier;
-  const isPro = tier === "pro" || tier === "plus" || tier === "elite";
+  const isUnstarted = current === 0 || status === "inactive" || status === "broken";
+  const tier = (streak.tier ?? "free") as MembershipTier;
+  const isPaidMember = tier === "plus" || tier === "pro" || tier === "elite";
+  const tierLabel = TIER_LABEL[tier] ?? "Free";
+  const tierSecondaryPerk =
+    tier === "elite"
+      ? {
+          title: "10% Store Discount + Free Shipping + 25% Comp Savings",
+          detail: "Every store order, shipping fee, and competition entry gets your Elite pass advantage.",
+        }
+      : tier === "pro"
+        ? {
+            title: "5% Store Discount + 10% Comp Savings + AI Insights",
+            detail: "Your Pro pass unlocks store savings, competition discounts, and AI match intelligence.",
+          }
+        : {
+            title: "Instant City Broadcast & Early Store Access",
+            detail: "Your ILWIR+ pass gives your hosted games priority reach and early drops access.",
+          };
 
   return (
     <>
@@ -219,55 +248,154 @@ export function StreakMechanicCard({
 
                 {/* Hours remaining countdown box */}
                 <div className="rounded-2xl border border-border/80 bg-background/60 p-4 space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 font-display text-xs font-bold text-pearl">
                       <Clock className="h-3.5 w-3.5 text-gold" />
-                      Hours Remaining
+                      {isUnstarted ? "Today's Window" : "Hours Remaining"}
                     </span>
                     <span
+                      data-testid="streak-status-pill"
                       className={cn(
-                        "rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider",
+                        "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider tabular-nums",
                         isActiveToday
                           ? "bg-emerald-500/15 text-emerald-glow border border-emerald-500/30"
-                          : "bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse",
+                          : isUnstarted
+                            ? "bg-gold/15 text-gold-ink border border-gold/40"
+                            : "bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse",
                       )}
                     >
-                      {isActiveToday ? "Secured for today" : `${hoursRemaining}h ${minutesRemaining}m left`}
+                      {isActiveToday
+                        ? "Secured Today"
+                        : isUnstarted
+                          ? `Ready to Start · ${hoursRemaining}h ${minutesRemaining}m left today`
+                          : `${hoursRemaining}h ${minutesRemaining}m left tonight`}
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-pearl/90">
-                    {streak?.what_breaks_it ??
-                      "Attend or host a session each calendar day before midnight to keep your run alive."}
+                    {isActiveToday
+                      ? "Secured Today · Protected until tomorrow midnight."
+                      : isUnstarted
+                        ? `${hoursRemaining}h ${minutesRemaining}m left today to ignite Day 1. Attend or host any session before midnight.`
+                        : streak?.what_breaks_it ??
+                          "Attend or host a session each calendar day before midnight to keep your run alive."}
                   </p>
                 </div>
 
-                {/* What protects it — Streak Freezes & Pro perk */}
-                <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-display text-xs font-bold text-gold">
-                      <Shield className="h-3.5 w-3.5" />
-                      Streak Protection
-                    </span>
-                    <span className="font-mono text-xs font-bold text-pearl">
-                      {freezes} / {cap} Freezes Available
-                    </span>
+                {/* Active Paid Pass Celebration OR Free Upgrade Guidance */}
+                {isPaidMember ? (
+                  <div
+                    data-testid="streak-active-pass-banner"
+                    className="rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 via-card to-emerald-core/10 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-gold-ink">
+                        <Crown className="h-3.5 w-3.5 text-gold" />
+                        Your {tierLabel} Pass is Active
+                      </span>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-ink">
+                        {freezes} / {cap} Freezes
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <motion.div
+                        initial={reduced ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="rounded-xl border border-gold/30 bg-background/70 p-3"
+                      >
+                        <p className="flex items-center gap-1.5 text-xs font-bold text-pearl">
+                          <Shield className="h-3.5 w-3.5 text-gold" />
+                          2 Streak Freezes Protected
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-mist">
+                          Protected automatically — if a match day slips by, your pass saves your streak. Refills on the 1st of each month.
+                        </p>
+                      </motion.div>
+                      <motion.div
+                        initial={reduced ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25, delay: 0.08 }}
+                        className="rounded-xl border border-emerald-core/30 bg-background/70 p-3"
+                      >
+                        <p className="flex items-center gap-1.5 text-xs font-bold text-pearl">
+                          <Award className="h-3.5 w-3.5 text-emerald-glow" />
+                          {tierSecondaryPerk.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-mist">
+                          {tierSecondaryPerk.detail}
+                        </p>
+                      </motion.div>
+                    </div>
+                    {tier === "plus" && (
+                      <Link
+                        to="/membership"
+                        search={{ highlight: "pro" } as never}
+                        data-testid="streak-go-pro-btn"
+                        onClick={() => setDetailsOpen(false)}
+                        className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#E6C987] via-[#D4AF37] to-[#F3DC9B] px-4 py-2.5 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-md transition hover:brightness-105"
+                      >
+                        <DiamondIcon className="h-3.5 w-3.5" />
+                        Go Pro · Unlock 5% Store &amp; AI Insights
+                      </Link>
+                    )}
                   </div>
-                  <p className="text-xs leading-relaxed text-pearl/90">
-                    {streak?.what_protects_it ??
-                      "Streak freezes automatically absorb 1 missed day without resetting your streak."}
-                  </p>
+                ) : (
+                  <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 font-display text-xs font-bold text-gold-ink">
+                        <Shield className="h-3.5 w-3.5 text-gold" />
+                        Streak Protection
+                      </span>
+                      <span className="font-mono text-xs font-bold text-pearl tabular-nums">
+                        {freezes} / {cap} Freezes Available
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-pearl/90">
+                      {streak?.what_protects_it ??
+                        "Streak freezes automatically absorb 1 missed day without resetting your streak."}
+                    </p>
 
-                  <div className="rounded-xl border border-gold/20 bg-graphite/40 p-2.5 text-[11px] text-mist">
-                    <p className="font-semibold text-pearl flex items-center gap-1">
-                      <Sparkles className="h-3 w-3 text-gold" />
-                      Pro Perk: 2 Streak Freezes
-                    </p>
-                    <p className="mt-0.5">
-                      Free accounts carry 1 freeze per month. Pro and Plus athletes carry 2 freezes per month,
-                      refilled on the 1st of each month.
-                    </p>
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-background/60 p-2.5 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Shield className="h-4 w-4 shrink-0 text-mist" />
+                        <div>
+                          <p className="font-bold text-pearl">1 Freeze</p>
+                          <p className="text-[10px] text-mist">Free account</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 shrink-0 text-gold" />
+                        <div>
+                          <p className="font-bold text-gold-ink">2 Freezes / mo</p>
+                          <p className="text-[10px] text-mist">ILWIR+ &amp; Pro</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <Link
+                        to="/membership"
+                        search={{ highlight: "plus" } as never}
+                        data-testid="streak-go-plus-btn"
+                        onClick={() => setDetailsOpen(false)}
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-slate-300/70 bg-gradient-to-r from-[#E5E9F0] via-[#CBD5E1] to-[#F1F5F9] px-3 py-2 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-sm transition hover:brightness-105"
+                      >
+                        <Shield className="h-3.5 w-3.5" />
+                        Go Plus
+                      </Link>
+                      <Link
+                        to="/membership"
+                        search={{ highlight: "pro" } as never}
+                        data-testid="streak-go-pro-btn"
+                        onClick={() => setDetailsOpen(false)}
+                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-[#E6C987] via-[#D4AF37] to-[#F3DC9B] px-3 py-2 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-md transition hover:brightness-105"
+                      >
+                        <DiamondIcon className="h-3.5 w-3.5" />
+                        Go Pro
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* What breaks it summary */}
                 <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-1.5">
@@ -280,19 +408,6 @@ export function StreakMechanicCard({
                     sports session AND no streak freezes remain in your reserve.
                   </p>
                 </div>
-
-                {!isPro && (
-                  <div className="pt-2">
-                    <Link
-                      to="/membership"
-                      onClick={() => setDetailsOpen(false)}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-gold py-2.5 text-center font-display text-xs font-bold uppercase tracking-wider text-obsidian shadow-lg hover:brightness-110 transition"
-                    >
-                      <DiamondIcon className="h-3.5 w-3.5" />
-                      Upgrade to Pro for 2 Freezes
-                    </Link>
-                  </div>
-                )}
               </div>
 
               <div className="sticky bottom-0 z-10 -mx-6 mt-auto border-t border-border/80 bg-card/95 px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end">

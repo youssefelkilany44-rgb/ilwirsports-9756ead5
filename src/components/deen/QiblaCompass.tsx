@@ -1,9 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Compass, Navigation, MapPin } from "lucide-react";
+import { Compass, Navigation, MapPin, Volume2, Square } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { milestoneHaptic } from "@/lib/haptics";
+import { milestoneHaptic, hapticSelection } from "@/lib/haptics";
 import { compassLabel16, formatQiblaDeg, isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
 import { cn } from "@/lib/utils";
+
+const QIBLA_DUAS = [
+  {
+    id: "opening-qibla",
+    label: "Facing the Qibla",
+    arabic:
+      "وَجَّهْتُ وَجْهِيَ لِلَّذِي فَطَرَ السَّمَوَاتِ وَالأَرْضَ حَنِيفًا وَمَا أَنَا مِنَ الْمُشْرِكِينَ",
+    translation:
+      "I have turned my face sincerely towards Him who originated the heavens and the earth, and I am not among the polytheists.",
+    source: "Sahih Muslim #771a",
+  },
+  {
+    id: "acceptance-prayer",
+    label: "Acceptance of Prayer",
+    arabic: "رَبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+    translation: "Our Lord, accept this from us. Indeed You are the All-Hearing, the All-Knowing.",
+    source: "Qur'an 2:127 (Al-Baqarah)",
+  },
+] as const;
 
 type Coords = { lat: number; lng: number } | null;
 
@@ -52,9 +71,37 @@ export function QiblaCompass({
   const [state, setState] = useState<CompassState>("idle");
   const [heading, setHeading] = useState<number | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [duaIdx, setDuaIdx] = useState(0);
+  const [speakingDua, setSpeakingDua] = useState(false);
   const cleanupRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(false);
   const enablingRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const toggleQiblaDuaAudio = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (speakingDua) {
+      window.speechSynthesis.cancel();
+      setSpeakingDua(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(QIBLA_DUAS[duaIdx].arabic);
+    u.lang = "ar-SA";
+    u.rate = 0.85;
+    u.onend = () => setSpeakingDua(false);
+    u.onerror = () => setSpeakingDua(false);
+    setSpeakingDua(true);
+    window.speechSynthesis.speak(u);
+    hapticSelection();
+  };
 
   const hasCoords = coords != null && isValidCoord(coords.lat, coords.lng);
   const bearing = hasCoords ? qiblaBearingDeg(coords!.lat, coords!.lng) : null;
@@ -350,6 +397,53 @@ export function QiblaCompass({
           </button>
         )}
       </p>
+
+      {/* Authentic Qibla / Opening Prayer Du'a Strip (R159) */}
+      <div
+        data-testid="qibla-dua-strip"
+        className="mt-4 rounded-2xl border border-gold/25 bg-gold/5 p-3.5 text-center"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-gold-ink">
+            {QIBLA_DUAS[duaIdx].label}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleQiblaDuaAudio}
+              aria-pressed={speakingDua}
+              aria-label={speakingDua ? "Stop Qibla du'a audio" : "Listen to Qibla du'a"}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-gold/40 bg-card/70 px-2.5 text-[10px] font-semibold text-gold-ink hover:bg-gold/15"
+            >
+              {speakingDua ? <Square className="h-2.5 w-2.5" /> : <Volume2 className="h-3 w-3" />}
+              {speakingDua ? "Stop" : "Listen"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                }
+                setSpeakingDua(false);
+                setDuaIdx((i) => (i + 1) % QIBLA_DUAS.length);
+                hapticSelection();
+              }}
+              className="inline-flex h-7 items-center rounded-full border border-border bg-card/60 px-2.5 text-[10px] font-semibold text-mist hover:text-pearl"
+            >
+              Next du&apos;a
+            </button>
+          </div>
+        </div>
+        <p dir="rtl" lang="ar" className="mt-2 font-serif text-sm leading-relaxed text-pearl">
+          {QIBLA_DUAS[duaIdx].arabic}
+        </p>
+        <p className="mt-1 text-[11px] leading-snug text-mist">
+          {QIBLA_DUAS[duaIdx].translation}
+        </p>
+        <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-gold-ink/80">
+          {QIBLA_DUAS[duaIdx].source}
+        </p>
+      </div>
 
       <p className="mt-3 text-center text-[10px] leading-relaxed text-mist">
         {t("deen.qibla.privacy")}

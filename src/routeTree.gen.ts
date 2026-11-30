@@ -391,6 +391,7 @@ import { Route as ApiPublicHooksArticleAutopilotRouteImport } from './routes/api
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
+import { Route as ApiPublicHooksDeenPushDispatchRouteImport } from './routes/api.public.hooks.deen-push-dispatch'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
@@ -2412,6 +2413,12 @@ const ApiPublicHooksCartAbandonmentRoute =
     path: '/api/public/hooks/cart-abandonment',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksDeenPushDispatchRoute =
+  ApiPublicHooksDeenPushDispatchRouteImport.update({
+    id: '/api/public/hooks/deen-push-dispatch',
+    path: '/api/public/hooks/deen-push-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDispatchScheduledCampaignsRoute =
   ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
     id: '/api/public/hooks/dispatch-scheduled-campaigns',
@@ -3089,6 +3096,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3518,6 +3526,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3954,6 +3963,7 @@ export interface FileRoutesById {
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
+  '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -4389,6 +4399,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
+    | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -4818,6 +4829,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
+    | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -5253,6 +5265,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
+    | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -5494,6 +5507,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
+  ApiPublicHooksDeenPushDispatchRoute: typeof ApiPublicHooksDeenPushDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -8219,6 +8233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/deen-push-dispatch': {
+      id: '/api/public/hooks/deen-push-dispatch'
+      path: '/api/public/hooks/deen-push-dispatch'
+      fullPath: '/api/public/hooks/deen-push-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksDeenPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/dispatch-scheduled-campaigns': {
       id: '/api/public/hooks/dispatch-scheduled-campaigns'
       path: '/api/public/hooks/dispatch-scheduled-campaigns'
@@ -9460,6 +9481,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
+  ApiPublicHooksDeenPushDispatchRoute: ApiPublicHooksDeenPushDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,

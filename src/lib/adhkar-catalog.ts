@@ -9,6 +9,92 @@
 
 export type AdhkarPeriod = "morning" | "evening";
 
+export type QuranSheikhId = "alafasy" | "husary" | "abdul_basit" | "ghamdi";
+
+export interface QuranSheikh {
+  id: QuranSheikhId;
+  name: string;
+  shortName: string;
+  everyAyahFolder: string;
+}
+
+/**
+ * R159 — Verified HTTPS open-source official Sheikh reciters (everyayah.com).
+ */
+export const QURAN_SHEIKHS: readonly QuranSheikh[] = [
+  {
+    id: "alafasy",
+    name: "Sheikh Mishary Rashid Alafasy",
+    shortName: "Alafasy",
+    everyAyahFolder: "Alafasy_128kbps",
+  },
+  {
+    id: "husary",
+    name: "Sheikh Mahmoud Khalil Al-Husary",
+    shortName: "Al-Husary",
+    everyAyahFolder: "Husary_128kbps",
+  },
+  {
+    id: "abdul_basit",
+    name: "Sheikh Abdul Basit 'Abd us-Samad",
+    shortName: "Abdul Basit",
+    everyAyahFolder: "Abdul_Basit_Murattal_192kbps",
+  },
+  {
+    id: "ghamdi",
+    name: "Sheikh Saad Al-Ghamdi",
+    shortName: "Al-Ghamdi",
+    everyAyahFolder: "Ghamadi_40kbps",
+  },
+];
+
+export const HISN_AL_MUSLIM_SHEIKH = "Sheikh Hamad Al-Durayhim · Hisn al-Muslim";
+
+/**
+ * Resolve verified HTTPS MP3 track list + reciter attribution for any Adhkar item.
+ * Qur'an entries (Ayat al-Kursi, Three Quls) stream from the user-selected official
+ * Qur'an Sheikh on everyayah.com; Hisn al-Muslim Adhkar stream Sheikh Hamad Al-Durayhim.
+ */
+export function resolveAdhkarAudio(
+  entryId: string,
+  sheikhId: QuranSheikhId = "alafasy",
+): { urls: string[]; reciter: string } {
+  const sheikh = QURAN_SHEIKHS.find((s) => s.id === sheikhId) ?? QURAN_SHEIKHS[0];
+  const base = `https://everyayah.com/data/${sheikh.everyAyahFolder}`;
+
+  if (entryId === "ayat-al-kursi") {
+    return {
+      urls: [`${base}/002255.mp3`],
+      reciter: sheikh.name,
+    };
+  }
+  if (entryId === "three-quls") {
+    return {
+      urls: [
+        `${base}/112001.mp3`, `${base}/112002.mp3`, `${base}/112003.mp3`, `${base}/112004.mp3`,
+        `${base}/113001.mp3`, `${base}/113002.mp3`, `${base}/113003.mp3`, `${base}/113004.mp3`, `${base}/113005.mp3`,
+        `${base}/114001.mp3`, `${base}/114002.mp3`, `${base}/114003.mp3`, `${base}/114004.mp3`, `${base}/114005.mp3`, `${base}/114006.mp3`,
+      ],
+      reciter: sheikh.name,
+    };
+  }
+
+  const hisnMap: Record<string, number> = {
+    "morning-asbahna": 77,
+    "evening-amsayna": 77,
+    "morning-bika-asbahna": 78,
+    "evening-bika-amsayna": 78,
+    "sayyid-al-istighfar": 81,
+    "bismillah-protection": 88,
+    "subhanallah-wa-bihamdihi": 92,
+  };
+  const trackNo = hisnMap[entryId] ?? 75;
+  return {
+    urls: [`https://www.hisnmuslim.com/audio/ar/${trackNo}.mp3`],
+    reciter: HISN_AL_MUSLIM_SHEIKH,
+  };
+}
+
 export interface AdhkarEntry {
   id: string;
   period: "both" | AdhkarPeriod;

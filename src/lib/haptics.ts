@@ -111,9 +111,14 @@ export function haptic(
 
   let vibrated = false;
   try {
-    const vib = (navigator as unknown as { vibrate?: (p: number | number[]) => boolean }).vibrate;
-    if (typeof vib === "function") {
-      vibrated = Boolean(vib.call(navigator, pattern));
+    const nav = navigator as unknown as {
+      vibrate?: (p: number | number[]) => boolean;
+      userActivation?: { hasBeenActive?: boolean };
+    };
+    // Avoid Chrome's "Blocked call to navigator.vibrate because user hasn't tapped" intervention
+    const canVibrate = nav.userActivation ? Boolean(nav.userActivation.hasBeenActive) : true;
+    if (canVibrate && typeof nav.vibrate === "function") {
+      vibrated = Boolean(nav.vibrate(pattern));
     }
   } catch {
     /* noop */

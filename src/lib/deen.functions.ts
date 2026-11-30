@@ -251,6 +251,7 @@ export const updateDeenSettings = createServerFn({ method: "POST" })
         prayer_reminder_enabled: z.boolean().optional(),
         dhikr_reminder_enabled: z.boolean().optional(),
         dua_reminder_enabled: z.boolean().optional(),
+        prayer_closing_alert_minutes: z.number().int().min(0).max(60).optional(),
         haptic_enabled: z.boolean().optional(),
         dua_swipe_sensitivity: z.enum(["low", "medium", "high"]).optional(),
         last_dua_index: z.number().int().min(0).max(10_000).optional(),
