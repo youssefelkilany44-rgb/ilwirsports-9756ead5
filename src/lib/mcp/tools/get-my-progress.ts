@@ -16,7 +16,11 @@ export default defineTool({
     const [xpRes, profileRes, streaksRes, achievementsRes, tierRes] = await Promise.all([
       excludeNonXpReasons(sb.from("xp_events").select("amount")).eq("user_id", userId).limit(2000),
       sb.from("profiles").select("is_verified").eq("id", userId).maybeSingle(),
-      sb.from("user_streaks").select("kind, current_streak, longest_streak").eq("user_id", userId),
+      sb
+        .from("user_streaks")
+        .select("current_days, longest_days, freezes_available")
+        .eq("user_id", userId)
+        .maybeSingle(),
       sb
         .from("user_achievements")
         .select("achievement_id, unlocked_at")

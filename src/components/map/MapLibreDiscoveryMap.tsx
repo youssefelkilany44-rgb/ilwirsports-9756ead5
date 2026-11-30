@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-csp-worker.js?url";
 import { buildSessionPinHtml } from "@/lib/map/pins";
 import { buildMapFitCoordinates, mapFitPadding, type SessionMapScope } from "@/lib/map/map-viewport-fit";
 import { useThemePrefsStore } from "@/lib/theme-prefs";
@@ -96,18 +97,9 @@ export function MapLibreDiscoveryMap({
         if (cancelled || !containerRef.current) return;
 
         const maplibregl = (mod as any).default ?? mod;
-        // R155: Point MapLibre at its explicit CSP-safe worker asset URL so strict
-        // worker-src CSP never triggers "Worker failed to load" black canvas.
-        if (typeof maplibregl.setWorkerUrl === "function") {
-          try {
-            const workerUrl = new URL(
-              "maplibre-gl/dist/maplibre-gl-csp-worker.js",
-              import.meta.url,
-            ).toString();
-            maplibregl.setWorkerUrl(workerUrl);
-          } catch {
-            /* keep default worker resolution */
-          }
+        // R156: Use Vite-bundled ?url worker asset so strict CSP never hits a 404 on /assets/maplibre-gl/...
+        if (typeof maplibregl.setWorkerUrl === "function" && typeof maplibreWorkerUrl === "string") {
+          maplibregl.setWorkerUrl(maplibreWorkerUrl);
         }
 
         const map = new maplibregl.Map({

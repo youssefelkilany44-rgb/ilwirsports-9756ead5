@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Flame, Shield, Clock, AlertTriangle, CheckCircle2, ChevronRight, X, Sparkles } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
@@ -155,20 +156,28 @@ export function StreakMechanicCard({
         )}
       </button>
 
-      {/* Interactive Details Modal */}
-      <AnimatePresence>
-        {detailsOpen && (
-          <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-obsidian/85 p-0 sm:p-4 backdrop-blur-md">
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="streak-modal-title"
-              initial={{ opacity: 0, y: 30, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.98 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-gold/30 bg-card p-6 shadow-2xl"
-            >
+      {/* Interactive Details Modal — portaled to document.body so parent Hero backdrop-filter/overflow never clips it */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {detailsOpen && (
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setDetailsOpen(false);
+                }}
+                data-testid="streak-mechanic-portal-modal"
+                className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-obsidian/85 p-0 sm:p-4 pt-[max(env(safe-area-inset-top),16px)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+              >
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="streak-modal-title"
+                  initial={{ opacity: 0, y: 30, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 20, scale: 0.98 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-gold/30 bg-card p-6 shadow-2xl"
+                >
               <div className="flex items-center justify-between pb-3 border-b border-border/50">
                 <div className="flex items-center gap-2">
                   <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/15 text-gold border border-gold/30">
@@ -295,10 +304,12 @@ export function StreakMechanicCard({
                   Close
                 </button>
               </div>
-            </motion.div>
-          </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </>
   );
 }

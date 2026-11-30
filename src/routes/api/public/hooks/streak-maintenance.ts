@@ -181,11 +181,24 @@ async function handler() {
         }
       | undefined;
 
-    // Monthly freeze refill (free-tier baseline; could be raised by membership-perks if/when added)
-    let freezesAvailable = prev?.freezes_available ?? DEFAULT_FREEZE_ALLOWANCE;
+    // Monthly freeze refill: 2 freezes/month for active Plus/Pro/Elite members, 1 for free baseline.
+    let userAllowance = DEFAULT_FREEZE_ALLOWANCE;
+    try {
+      const { data: tierRow } = await supabase
+        .from("memberships")
+        .select("tier,status")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .in("tier", ["plus", "pro", "elite"])
+        .maybeSingle();
+      if (tierRow) userAllowance = 2;
+    } catch {
+      /* keep baseline allowance on transient lookup failure */
+    }
+    let freezesAvailable = prev?.freezes_available ?? userAllowance;
     let refilledMonth = prev?.freezes_refilled_month ?? null;
     if (refilledMonth !== monthKey) {
-      freezesAvailable = Math.max(freezesAvailable, DEFAULT_FREEZE_ALLOWANCE);
+      freezesAvailable = Math.max(freezesAvailable, userAllowance);
       refilledMonth = monthKey;
     }
 

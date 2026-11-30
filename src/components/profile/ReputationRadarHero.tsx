@@ -173,8 +173,17 @@ function ReputationRadarHeroInner({
             >
               {tier.label}
             </span>
-            <span className="mt-2 text-[9px] font-bold uppercase tracking-[0.2em] text-gold/80">
-              Tap to inspect rating
+            <span
+              data-testid="reputation-ovr-inspect-pill"
+              className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-gold/45 bg-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-gold-ink transition group-hover:bg-gold/25"
+            >
+              <span>{ovrOpen ? "Hide breakdown" : "Inspect rating"}</span>
+              <span
+                aria-hidden="true"
+                className={cn("inline-block transition-transform duration-200", ovrOpen && "rotate-180")}
+              >
+                ▾
+              </span>
             </span>
           </button>
         </div>

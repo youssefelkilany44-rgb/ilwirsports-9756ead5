@@ -131,7 +131,7 @@ async function computeCanonicalReputationUncached(
     ),
     supabase
       .from("session_participants")
-      .select("status,joined_at,attended_at,session:session_id(start_at)")
+      .select("status,joined_at,attended_at,session:session_id(start_at,end_at,status)")
       .eq("user_id", userId)
       .gte("joined_at", since90)
       .limit(400),
@@ -174,11 +174,21 @@ async function computeCanonicalReputationUncached(
   for (const p of parts) {
     const t = new Date(p.joined_at).getTime();
     const attended = p.status === "attended" || Boolean(p.attended_at);
-    if (t >= since60Ms) {
+    const sessionStatus = String(p.session?.status ?? "").toLowerCase();
+    const sessionEndRaw = p.session?.end_at ?? p.session?.start_at ?? null;
+    const sessionEndMs = sessionEndRaw ? new Date(sessionEndRaw).getTime() : NaN;
+    const sessionEnded = !Number.isFinite(sessionEndMs) || sessionEndMs <= now;
+    const excludedStatus =
+      p.status === "left" || p.status === "waitlist" || p.status === "kicked";
+    const isCancelled = sessionStatus === "cancelled";
+
+    // R156: Only completed non-cancelled sessions where the player kept their seat
+    // count in the 60d attendance denominator & DIS no-show calculation.
+    if (t >= since60Ms && !excludedStatus && !isCancelled && (sessionEnded || attended)) {
       joined60++;
       if (attended) attended60++;
     }
-    if (t >= since30Ms) sessions30++;
+    if (t >= since30Ms && !excludedStatus && !isCancelled) sessions30++;
   }
   // This is the 60-day attended/joined ratio; 30-day activity is a separate signal.
   const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;

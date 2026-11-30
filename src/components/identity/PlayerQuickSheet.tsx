@@ -170,11 +170,17 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
         stats={{
           sessions_joined: profile.stats.sessions_joined,
           sessions_hosted: profile.stats.sessions_hosted,
+          attendance_rate: repQ.data?.public ? (repQ.data as any).consistency : undefined,
+          streak: repQ.data?.public ? (repQ.data as any).streak : undefined,
         }}
       />
 
       {/* Identity snapshot — Level / Tier / XP / Streak / Best rank. */}
-      <IdentityStatsStrip identity={profile.identity} tier={tier} />
+      <IdentityStatsStrip
+        identity={profile.identity}
+        tier={tier}
+        streak={repQ.data?.public ? (repQ.data as any).streak : undefined}
+      />
 
       {/* Dynamic sports title chip */}
       <div className="mt-3 flex items-center justify-center">
