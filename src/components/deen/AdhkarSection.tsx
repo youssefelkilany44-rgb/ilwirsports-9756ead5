@@ -132,9 +132,12 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
       stopPlayback();
       return;
     }
+    const { urls, reciter, audioMode } = resolveAdhkarAudio(id, sheikhId);
+    if (audioMode === "evening-text-only" || urls.length === 0) {
+      return;
+    }
     stopPlayback();
     hapticSelection();
-    const { urls, reciter } = resolveAdhkarAudio(id, sheikhId);
     playTrackAt(id, arabic, urls, 0, reciter);
   };
 
@@ -171,7 +174,7 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
     <section
       aria-labelledby="deen-adhkar-heading"
       data-testid="deen-adhkar-section"
-      className="rounded-2xl border border-border bg-card/85 p-4 shadow-sm backdrop-blur-sm sm:p-5"
+      className="ilwir-emerald-crystal rounded-2xl border p-4 shadow-sm backdrop-blur-sm sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -223,7 +226,7 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
               className={cn(
                 "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition",
                 period === "evening"
-                  ? "bg-gold/20 text-pearl ring-1 ring-gold/50"
+                  ? "bg-emerald-glow/20 text-pearl ring-1 ring-emerald-glow/50"
                   : "text-mist hover:text-pearl",
               )}
             >
@@ -306,16 +309,15 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
           const done = count >= item.targetCount;
           const isPlaying = playingId === item.id;
           const isLoading = loadingAudioId === item.id;
-          const { reciter } = resolveAdhkarAudio(item.id, sheikhId);
+          const { reciter, audioMode } = resolveAdhkarAudio(item.id, sheikhId);
+          const isTextOnlyEvening = audioMode === "evening-text-only";
           return (
             <article
               key={item.id}
               data-testid={`adhkar-item-${item.id}`}
               className={cn(
                 "rounded-xl border p-4 transition",
-                done
-                  ? "border-emerald-glow/45 bg-emerald-glow/[0.08]"
-                  : "border-border bg-obsidian/55",
+                done ? "ilwir-crystal-subcard-done" : "ilwir-crystal-subcard",
               )}
             >
               <div className="flex items-start justify-between gap-3">
@@ -325,27 +327,36 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
                   <p className="mt-0.5 text-[10px] text-mist">{reciter}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid={`adhkar-speak-${item.id}`}
-                    onClick={() => toggleSpeak(item.id, item.arabic)}
-                    aria-label={isPlaying ? `Stop reading ${item.title}` : `Listen to ${item.title} by ${reciter}`}
-                    aria-pressed={isPlaying}
-                    className={cn(
-                      "grid h-10 w-10 place-items-center rounded-xl border transition active:scale-[0.95]",
-                      isPlaying
-                        ? "border-gold/60 bg-gold/20 text-gold-ink"
-                        : "border-border bg-card text-mist hover:border-gold/50 hover:text-pearl",
-                    )}
-                  >
-                    {isLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    ) : isPlaying ? (
-                      <Square className="h-3.5 w-3.5" aria-hidden />
-                    ) : (
-                      <Volume2 className="h-4 w-4" aria-hidden />
-                    )}
-                  </button>
+                  {isTextOnlyEvening ? (
+                    <span
+                      data-testid={`adhkar-evening-text-only-${item.id}`}
+                      className="inline-flex min-h-10 items-center rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-2.5 text-[10px] font-semibold text-emerald-ink"
+                    >
+                      Read text
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`adhkar-speak-${item.id}`}
+                      onClick={() => toggleSpeak(item.id, item.arabic)}
+                      aria-label={isPlaying ? `Stop reading ${item.title}` : `Listen to ${item.title} by ${reciter}`}
+                      aria-pressed={isPlaying}
+                      className={cn(
+                        "grid h-10 w-10 place-items-center rounded-xl border transition active:scale-[0.95]",
+                        isPlaying
+                          ? "border-emerald-glow/60 bg-emerald-glow/20 text-emerald-ink"
+                          : "border-border bg-card text-mist hover:border-emerald-glow/50 hover:text-pearl",
+                      )}
+                    >
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : isPlaying ? (
+                        <Square className="h-3.5 w-3.5" aria-hidden />
+                      ) : (
+                        <Volume2 className="h-4 w-4" aria-hidden />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid={`adhkar-count-${item.id}`}
@@ -355,7 +366,7 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
                       "inline-flex min-h-10 min-w-[74px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold tabular-nums transition active:scale-[0.96]",
                       done
                         ? "border-emerald-glow/60 bg-emerald-glow/20 text-pearl"
-                        : "border-border bg-card text-pearl hover:border-gold/50",
+                        : "border-border bg-card text-pearl hover:border-emerald-glow/50",
                     )}
                   >
                     {done && <Check className="h-3.5 w-3.5 text-emerald-ink" aria-hidden />}
@@ -367,7 +378,7 @@ export function AdhkarSection({ actorId, localDateKey }: AdhkarSectionProps) {
               <p
                 dir="rtl"
                 lang="ar"
-                className="mt-3 text-right font-serif text-lg leading-[2.05] text-pearl sm:text-xl"
+                className="mt-3 whitespace-pre-line text-right font-arabic text-lg leading-[2.05] text-pearl sm:text-xl"
               >
                 {item.arabic}
               </p>

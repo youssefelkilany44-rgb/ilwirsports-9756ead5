@@ -1176,14 +1176,15 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
                 initial={{ opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.4 }}
-                className="relative mx-5 mt-4 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-emerald p-5 shadow-emerald-soft"
+                data-testid="deen-quran-reflection-card"
+                className="ilwir-emerald-crystal relative mx-5 mt-4 overflow-hidden rounded-3xl border p-5"
               >
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute -bottom-16 -left-12 h-40 w-40 rounded-full bg-emerald-glow/20 blur-3xl"
+                  className="pointer-events-none absolute -bottom-16 -left-12 h-40 w-40 rounded-full bg-emerald-glow/15 blur-3xl"
                 />
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pearl/70">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-ink">
                      {t("deen.quran.reflection")} {activeCard.theme ? `· ${activeCard.theme}` : ""}
                   </p>
                   <div className="flex gap-1">

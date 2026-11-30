@@ -296,7 +296,7 @@ function ChatsPage() {
         )}
         {tab === "requests" ? (
           requestCount > 0 ? (
-            <div className="max-w-[calc(100%-4.75rem)] sm:max-w-full">
+            <div className="w-full">
               <FriendRequestsCard />
             </div>
           ) : (
@@ -332,7 +332,7 @@ function ChatsPage() {
               <ChatsEmpty segment={segment} />
             ) : filtered.length === 0 ? null : (
               <ul
-                className="divide-y divide-white/5 max-w-[calc(100%-4.75rem)] sm:max-w-full"
+                className="w-full divide-y divide-border/40 pb-24"
                 data-testid="chats-card-list"
               >
                 {filtered.map((row) => (
@@ -464,7 +464,10 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           (row.kind === "session_dm" && row.contextTitle) ||
           (lc === "upcoming" && row.startAtMs) ||
           presence) && (
-          <div className="mt-1 flex items-center gap-1.5 overflow-hidden">
+          <div
+            data-testid="chat-row-chips"
+            className="mt-1 flex items-center gap-1.5 overflow-x-auto touch-pan-x scrollbar-hide whitespace-nowrap"
+          >
             {presence && (
               <span
                 className={cn(

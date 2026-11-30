@@ -11,16 +11,14 @@
  * luxurious locked tiles (code hidden). The lock decoration scales in
  * ornateness with tier level (Lv3 simple → Lv30 most ornate).
  */
-import { useEffect, useState } from "react";
-import { Info, X, Trophy, Moon } from "lucide-react";
+import { useState } from "react";
+import { Info, Trophy, Moon } from "lucide-react";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { levelFromXp } from "@/lib/xp-utils";
 import { cn } from "@/lib/utils";
 import { LockTile } from "@/components/rewards/LockTile";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-
-const STORAGE_PREFIX = "ilwir.xp-guide.dismissed.";
 
 type EarnRow = { label: string; xp: string; note?: string };
 type EarnGroup = { title: string; rows: EarnRow[] };
@@ -33,19 +31,19 @@ export const EARN_GROUPS: EarnGroup[] = [
     title: "Show up & play",
     rows: [
       { label: "Join a session", xp: "+20", note: "tap Join — instant" },
-      { label: "Attend (QR check-in)", xp: "+40", note: "scan at the venue" },
-      { label: "Host a session", xp: "+80", note: "create + run it" },
+      { label: "Attend (QR check-in)", xp: "+40", note: "QR scan (30m before kickoff) or Session Review auto-attendance" },
+      { label: "Host a session", xp: "+80", note: "host & at least 1 player joins" },
       { label: "Golden Session check-in", xp: "+60", note: "one glowing session per city / week" },
     ],
   },
   {
     title: "Win awards (count, not XP, ranks MVP board)",
     rows: [
-      { label: "MVP", xp: "+120" },
-      { label: "Leadership · Workrate", xp: "+80 each" },
-      { label: "Respect", xp: "+60" },
-      { label: "Most Improved", xp: "+50" },
-      { label: "Brotherhood", xp: "+40" },
+      { label: "MVP", xp: "+120", note: "most player votes in post-match Session Review / wrap-up" },
+      { label: "Leadership · Workrate", xp: "+80 each", note: "guiding the squad & relentless full-game effort" },
+      { label: "Respect", xp: "+60", note: "fair play, composure, honouring calls & adab" },
+      { label: "Most Improved", xp: "+50", note: "clear step up in skill, confidence or match impact" },
+      { label: "Brotherhood", xp: "+40", note: "welcoming newcomers, positive energy & lifting the team" },
     ],
   },
   {
@@ -65,7 +63,7 @@ export const EARN_GROUPS: EarnGroup[] = [
   },
   {
     title: "Bring the team",
-    rows: [{ label: "Invite a friend who joins", xp: "+50", note: "per friend, once" }],
+    rows: [{ label: "Invite a friend who joins", xp: "+50", note: "per friend, once (active session or personal app link)" }],
   },
   {
     title: "Personal Barakah (private, never ranked)",
@@ -74,47 +72,33 @@ export const EARN_GROUPS: EarnGroup[] = [
 ];
 
 type Props = {
-  /** Unique storage id so leaderboard + profile cards can be dismissed independently. */
+  /** Unique storage id (retained for API compatibility; R160 keeps The Loop permanently visible). */
   storageId: string;
   variant?: "card" | "inline";
 };
 
-export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
-  const key = STORAGE_PREFIX + storageId;
-  // Keep SSR and the first client render identical. Reading localStorage
-  // during render makes a previously dismissed card disappear before
-  // hydration, which triggers React 19's hydration recovery on profile.
-  const [dismissed, setDismissed] = useState(false);
+export function XpGuidanceCard({ storageId: _storageId, variant = "card" }: Props) {
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      setDismissed(window.localStorage.getItem(key) === "1");
-    } catch {
-      // Storage can be unavailable in private/webview contexts; keep visible.
-    }
-  }, [key]);
 
   const { totalXp } = useMyTotalXp();
   const myLevel = totalXp == null ? null : levelFromXp(totalXp).level;
 
-  if (dismissed) return null;
-
   return (
     <section
+      data-testid="xp-guidance-loop-card"
       className={
         variant === "card"
-          ? "mx-4 rounded-2xl border border-gold/25 bg-gradient-to-br from-card to-card/60 p-4 shadow-gold-soft"
-          : "rounded-2xl border border-gold/25 bg-card/60 p-4"
+          ? "mx-4 rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/10 via-card to-emerald-core/10 p-4 shadow-gold-soft"
+          : "rounded-2xl border border-gold/35 bg-gradient-to-br from-gold/10 via-card/90 to-emerald-core/5 p-4"
       }
       aria-label="How XP and rewards work"
     >
       <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 place-items-center rounded-xl bg-gold/15 text-gold">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gold/35 bg-gold/15 text-gold">
           <DiamondIcon className="h-4 w-4" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold-ink">
             The Loop
           </p>
           <p className="font-display text-[15px] font-bold text-pearl">
@@ -125,18 +109,6 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
             unlocks in the store.
           </p>
         </div>
-        <button
-          aria-label="Dismiss"
-          onClick={() => {
-            try {
-              window.localStorage.setItem(key, "1");
-            } catch {}
-            setDismissed(true);
-          }}
-          className="grid h-7 w-7 place-items-center rounded-full border border-border/60 text-mist hover:text-pearl"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
       </div>
 
       <button

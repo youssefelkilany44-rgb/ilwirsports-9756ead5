@@ -26,6 +26,8 @@ export function SplitHalvesEditView({
     queryKey: ["host-split-halves-settings",sessionId],
     queryFn: () => fetchSettings({data:{session_id:sessionId}}),
     retry: 1,
+    // R160: Never escalate Split-Halves read errors into the full Manage Session crash boundary.
+    throwOnError: false,
   });
   const [draft,setDraft] = useState<SplitHalvesConfig | null>(null);
   const [baseline,setBaseline] = useState<SplitHalvesConfig | null>(null);

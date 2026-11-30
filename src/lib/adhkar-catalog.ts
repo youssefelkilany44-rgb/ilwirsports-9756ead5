@@ -1,5 +1,5 @@
 /**
- * DEEN-09 — Verified Morning & Evening Adhkar (Adhkar al-Sabah wal-Masa')
+ * DEEN-09 / R160 — Verified Morning & Evening Adhkar (Adhkar al-Sabah wal-Masa')
  * and approved Quran reflection fallback cards.
  *
  * Every entry cites its exact canonical Quran or Sahih Hadith reference
@@ -50,15 +50,19 @@ export const QURAN_SHEIKHS: readonly QuranSheikh[] = [
 
 export const HISN_AL_MUSLIM_SHEIKH = "Sheikh Hamad Al-Durayhim · Hisn al-Muslim";
 
+export type AdhkarAudioMode = "sheikh" | "evening-text-only";
+
 /**
  * Resolve verified HTTPS MP3 track list + reciter attribution for any Adhkar item.
- * Qur'an entries (Ayat al-Kursi, Three Quls) stream from the user-selected official
- * Qur'an Sheikh on everyayah.com; Hisn al-Muslim Adhkar stream Sheikh Hamad Al-Durayhim.
+ * Qur'an entries (Ayat al-Kursi, Three Quls, Amanar-Rasulu) stream from the user-selected
+ * official Qur'an Sheikh on everyayah.com; Hisn al-Muslim Adhkar stream exact-match tracks
+ * from Sheikh Hamad Al-Durayhim. Evening wording entries whose Hisn MP3 only records
+ * morning wording ("asbahna") are truthfully gated as `evening-text-only`.
  */
 export function resolveAdhkarAudio(
   entryId: string,
   sheikhId: QuranSheikhId = "alafasy",
-): { urls: string[]; reciter: string } {
+): { urls: string[]; reciter: string; audioMode: AdhkarAudioMode } {
   const sheikh = QURAN_SHEIKHS.find((s) => s.id === sheikhId) ?? QURAN_SHEIKHS[0];
   const base = `https://everyayah.com/data/${sheikh.everyAyahFolder}`;
 
@@ -66,6 +70,7 @@ export function resolveAdhkarAudio(
     return {
       urls: [`${base}/002255.mp3`],
       reciter: sheikh.name,
+      audioMode: "sheikh",
     };
   }
   if (entryId === "three-quls") {
@@ -76,22 +81,44 @@ export function resolveAdhkarAudio(
         `${base}/114001.mp3`, `${base}/114002.mp3`, `${base}/114003.mp3`, `${base}/114004.mp3`, `${base}/114005.mp3`, `${base}/114006.mp3`,
       ],
       reciter: sheikh.name,
+      audioMode: "sheikh",
+    };
+  }
+  if (entryId === "evening-amanar-rasulu") {
+    return {
+      urls: [`${base}/002285.mp3`, `${base}/002286.mp3`],
+      reciter: sheikh.name,
+      audioMode: "sheikh",
     };
   }
 
+  // Truthful evening gate: Hisn al-Muslim #77 & #78 audio files recite morning wording ("asbahna").
+  if (entryId === "evening-amsayna" || entryId === "evening-bika-amsayna") {
+    return {
+      urls: [],
+      reciter: "Evening wording — read text (no mismatched morning audio)",
+      audioMode: "evening-text-only",
+    };
+  }
+
+  // Live-verified against https://www.hisnmuslim.com/api/ar/27.json
   const hisnMap: Record<string, number> = {
     "morning-asbahna": 77,
-    "evening-amsayna": 77,
     "morning-bika-asbahna": 78,
-    "evening-bika-amsayna": 78,
-    "sayyid-al-istighfar": 81,
-    "bismillah-protection": 88,
-    "subhanallah-wa-bihamdihi": 92,
+    "sayyid-al-istighfar": 79,
+    "radiytu-billahi-rabban": 82,
+    "bismillah-protection": 86,
+    "ya-hayyu-ya-qayyum": 87,
+    "allahumma-innee-asaluka-al-afiyah": 88,
+    "subhanallah-wa-bihamdihi": 91,
+    "la-ilaha-illallahu-wahdahu": 92,
+    "audhu-bikalimatillah": 98,
   };
   const trackNo = hisnMap[entryId] ?? 75;
   return {
     urls: [`https://www.hisnmuslim.com/audio/ar/${trackNo}.mp3`],
     reciter: HISN_AL_MUSLIM_SHEIKH,
+    audioMode: "sheikh",
   };
 }
 
@@ -115,9 +142,9 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     arabic:
       "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
     transliteration:
-      "Allahu la ilaha illa Huwal-Hayyul-Qayyum. La ta'khudhuhu sinatun wa la nawm. Lahu ma fis-samawati wa ma fil-ard...",
+      "Allahu la ilaha illa Huwal-Hayyul-Qayyum. La ta'khudhuhu sinatun wa la nawm. Lahu ma fis-samawati wa ma fil-ard. Man dhal-ladhi yashfa'u 'indahu illa bi-idhnih. Ya'lamu ma bayna aydihim wa ma khalfahum, wa la yuhituna bishay'in min 'ilmihi illa bima sha'. Wasi'a kursiyyuhus-samawati wal-ard, wa la ya'uduhu hifdhuhuma, wa Huwal-'Aliyyul-'Adhim.",
     translation:
-      "Allah — there is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep. To Him belongs whatever is in the heavens and whatever is on the earth.",
+      "Allah — there is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep. To Him belongs whatever is in the heavens and whatever is on the earth. Who is it that can intercede with Him except by His permission? He knows what is presently before them and what will be after them, and they encompass not a thing of His knowledge except for what He wills. His Kursi extends over the heavens and the earth, and their preservation tires Him not. And He is the Most High, the Most Great.",
     targetCount: 1,
     source: "Qur'an 2:255 (Al-Baqarah) · Hisn al-Muslim #75",
     benefit: "Recited once in the morning and once in the evening for protection until the next period.",
@@ -127,14 +154,28 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     period: "both",
     title: "Al-Ikhlas, Al-Falaq & An-Nas",
     arabic:
-      "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ",
+      "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ",
     transliteration:
-      "Qul Huwa Allahu Ahad, Allahus-Samad, lam yalid wa lam yulad, wa lam yakun lahu kufuwan ahad. (Followed by Al-Falaq & An-Nas)",
+      "Al-Ikhlas: Qul Huwa Allahu Ahad, Allahus-Samad, lam yalid wa lam yulad, wa lam yakun lahu kufuwan ahad. — Al-Falaq: Qul a'udhu bi-Rabbil-falaq, min sharri ma khalaq, wa min sharri ghasiqin idha waqab, wa min sharrin-naffathati fil-'uqad, wa min sharri hasidin idha hasad. — An-Nas: Qul a'udhu bi-Rabbin-nas, Malikin-nas, Ilahin-nas, min sharril-waswasil-khannas, alladhi yuwaswisu fi sudurin-nas, minal-jinnati wan-nas.",
     translation:
-      "Say, 'He is Allah, the One. Allah, the Eternal Refuge. He neither begets nor is born, nor is there to Him any equivalent.'",
+      "Al-Ikhlas: Say, 'He is Allah, the One. Allah, the Eternal Refuge. He neither begets nor is born, nor is there to Him any equivalent.' Al-Falaq: Say, 'I seek refuge in the Lord of daybreak, from the evil of that which He created, from the evil of darkness when it settles, from the evil of the blowers in knots, and from the evil of an envier when he envies.' An-Nas: Say, 'I seek refuge in the Lord of mankind, the Sovereign of mankind, the God of mankind, from the evil of the retreating whisperer who whispers into the breasts of mankind, from among the jinn and mankind.'",
     targetCount: 3,
     source: "Qur'an 112, 113, 114 · Sunan Abu Dawud #5082, Jami' at-Tirmidhi #3575",
     benefit: "Recited three times morning and evening; suffices as protection in all affairs.",
+  },
+  {
+    id: "evening-amanar-rasulu",
+    period: "evening",
+    title: "Last Two Verses of Al-Baqarah (Amanar-Rasulu)",
+    arabic:
+      "آمَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ ۚ كُلٌّ آمَنَ بِاللَّهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ ۚ وَقَالُوا سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ ۝ لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنتَ مَوْلَانَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ",
+    transliteration:
+      "Amanar-rasulu bima unzila ilayhi min Rabbihi wal-mu'minun. Kullun amana billahi wa mala'ikatihi wa kutubihi wa rusulih, la nufarriqu bayna ahadin min rusulih. Wa qalu sami'na wa ata'na, ghufranaka Rabbana wa ilaykal-masir. La yukallifullahu nafsan illa wus'aha, laha ma kasabat wa 'alayha maktasabat. Rabbana la tu'akhidhna in nasina aw akhta'na. Rabbana wa la tahmil 'alayna isran kama hamaltahu 'alal-ladhina min qablina. Rabbana wa la tuhammilna ma la taqata lana bih, wa'fu 'anna waghfir lana warhamna, Anta Mawlana fansurna 'alal-qawmil-kafirin.",
+    translation:
+      "The Messenger has believed in what was revealed to him from his Lord, and so have the believers. All of them have believed in Allah and His angels and His books and His messengers, saying, 'We make no distinction between any of His messengers.' And they say, 'We hear and we obey. We seek Your forgiveness, our Lord, and to You is the final destination.' Allah does not charge a soul except with that within its capacity. It will have the consequence of what good it has gained, and it will bear the consequence of what evil it has earned. 'Our Lord, do not impose blame upon us if we have forgotten or erred. Our Lord, and lay not upon us a burden like that which You laid upon those before us. Our Lord, and burden us not with that which we have no ability to bear. And pardon us; and forgive us; and have mercy upon us. You are our protector, so give us victory over the disbelieving people.'",
+    targetCount: 1,
+    source: "Qur'an 2:285–286 (Al-Baqarah) · Sahih al-Bukhari #5009, Sahih Muslim #807",
+    benefit: "Whoever recites these two verses at night, they will suffice him.",
   },
   {
     id: "sayyid-al-istighfar",
@@ -147,7 +188,7 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "O Allah, You are my Lord; none has the right to be worshipped except You. You created me and I am Your servant, and I abide by Your covenant and promise as best I can. I seek refuge in You from the evil of what I have done. I acknowledge Your favor upon me and I acknowledge my sin, so forgive me, for verily none can forgive sins except You.",
     targetCount: 1,
-    source: "Sahih al-Bukhari #6306 · Hisn al-Muslim #81",
+    source: "Sahih al-Bukhari #6306 · Hisn al-Muslim #79",
     benefit: "Recited with conviction in the morning and evening.",
   },
   {
@@ -155,11 +196,11 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     period: "morning",
     title: "Morning Entering the Sovereignty of Allah",
     arabic:
-      "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+      "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
     transliteration:
-      "Asbahna wa asbahal-mulku lillah, walhamdu lillah, la ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in Qadir.",
+      "Asbahna wa asbahal-mulku lillah, walhamdu lillah, la ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in Qadir. Rabbi as'aluka khayra ma fi hadhal-yawmi wa khayra ma ba'dahu, wa a'udhu bika min sharri ma fi hadhal-yawmi wa sharri ma ba'dahu. Rabbi a'udhu bika minal-kasali wa su'il-kibar. Rabbi a'udhu bika min 'adhabin fin-nari wa 'adhabin fil-qabr.",
     translation:
-      "We have reached the morning and at this very time unto Allah belongs all sovereignty, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent.",
+      "We have reached the morning and at this very time unto Allah belongs all sovereignty, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent. My Lord, I ask You for the good of this day and the good of what follows it, and I take refuge in You from the evil of this day and the evil of what follows it. My Lord, I take refuge in You from laziness and senility. My Lord, I take refuge in You from torment in the Fire and punishment in the grave.",
     targetCount: 1,
     source: "Sahih Muslim #2723 · Hisn al-Muslim #77",
     benefit: "Opening remembrance of the morning after Fajr.",
@@ -183,13 +224,13 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     period: "evening",
     title: "Evening Entering the Sovereignty of Allah",
     arabic:
-      "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+      "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
     transliteration:
-      "Amsayna wa amsal-mulku lillah, walhamdu lillah, la ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in Qadir.",
+      "Amsayna wa amsal-mulku lillah, walhamdu lillah, la ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in Qadir. Rabbi as'aluka khayra ma fi hadhihil-laylati wa khayra ma ba'daha, wa a'udhu bika min sharri ma fi hadhihil-laylati wa sharri ma ba'daha. Rabbi a'udhu bika minal-kasali wa su'il-kibar. Rabbi a'udhu bika min 'adhabin fin-nari wa 'adhabin fil-qabr.",
     translation:
-      "We have reached the evening and at this very time unto Allah belongs all sovereignty, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent.",
+      "We have reached the evening and at this very time unto Allah belongs all sovereignty, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent. My Lord, I ask You for the good of this night and the good of what follows it, and I take refuge in You from the evil of this night and the evil of what follows it. My Lord, I take refuge in You from laziness and senility. My Lord, I take refuge in You from torment in the Fire and punishment in the grave.",
     targetCount: 1,
-    source: "Sahih Muslim #2723 · Hisn al-Muslim #77",
+    source: "Sahih Muslim #2723 · Hisn al-Muslim #77 (Evening wording)",
     benefit: "Opening remembrance of the evening after Asr / Maghrib.",
   },
   {
@@ -203,8 +244,22 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "O Allah, by Your leave we have reached the evening and by Your leave we have reached the morning, by Your leave we live and die, and unto You is our return.",
     targetCount: 1,
-    source: "Jami' at-Tirmidhi #3391 · Hisn al-Muslim #78",
+    source: "Jami' at-Tirmidhi #3391 · Hisn al-Muslim #78 (Evening wording)",
     benefit: "Closes the day in serenity and tawakkul.",
+  },
+  {
+    id: "radiytu-billahi-rabban",
+    period: "both",
+    title: "Contentment with Allah, Islam & the Prophet",
+    arabic:
+      "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+    transliteration:
+      "Radiytu billahi Rabban, wa bil-Islami dinan, wa bi-Muhammadin sallallahu 'alayhi wa sallama nabiyya.",
+    translation:
+      "I am pleased with Allah as a Lord, and Islam as a religion, and Muhammad (peace and blessings of Allah be upon him) as a Prophet.",
+    targetCount: 3,
+    source: "Musnad Ahmad #18967, Sunan Abu Dawud #5072 · Hisn al-Muslim #82",
+    benefit: "Whoever recites this three times morning and evening, Allah has promised to please him on the Day of Resurrection.",
   },
   {
     id: "bismillah-protection",
@@ -217,8 +272,36 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     translation:
       "In the name of Allah, with whose name nothing can cause harm on earth or in the heavens, and He is the All-Hearing, the All-Knowing.",
     targetCount: 3,
-    source: "Sunan Abu Dawud #5088, Jami' at-Tirmidhi #3388 · Hisn al-Muslim #88",
+    source: "Sunan Abu Dawud #5088, Jami' at-Tirmidhi #3388 · Hisn al-Muslim #86",
     benefit: "Recited three times morning and evening for steadfast protection.",
+  },
+  {
+    id: "ya-hayyu-ya-qayyum",
+    period: "both",
+    title: "O Ever-Living, O Sustainer (Seeking Mercy)",
+    arabic:
+      "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+    transliteration:
+      "Ya Hayyu ya Qayyumu birahmatika astaghithu aslih li sha'ni kullahu wa la takilni ila nafsi tarfata 'ayn.",
+    translation:
+      "O Ever-Living, O Sustainer and Protector of all that exists, in Your mercy I seek relief; rectify for me all of my affairs and do not leave me to myself even for the blink of an eye.",
+    targetCount: 1,
+    source: "Al-Hakim #2000 · Hisn al-Muslim #87",
+    benefit: "Prophetic supplication for total guidance and reliance upon Allah.",
+  },
+  {
+    id: "allahumma-innee-asaluka-al-afiyah",
+    period: "both",
+    title: "Supplication for Pardon & Well-Being (Al-'Afiyah)",
+    arabic:
+      "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي، وَآمِنْ رَوْعَاتِي، اللَّهُمَّ احْفَظْنِي مِنْ بَيْنِ يَدَيَّ، وَمِنْ خَلْفِي، وَعَنْ يَمِينِي، وَعَنْ شِمَالِي، وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي",
+    transliteration:
+      "Allahumma inni as'alukal-'afwa wal-'afiyata fid-dunya wal-akhirah. Allahumma inni as'alukal-'afwa wal-'afiyata fi dini wa dunyaya wa ahli wa mali. Allahummastur 'awrati wa amin raw'ati. Allahummah-fadhni min bayni yadayya, wa min khalfi, wa 'an yamini, wa 'an shimali, wa min fawqi, wa a'udhu bi-'adhamatika an ughtala min tahti.",
+    translation:
+      "O Allah, I ask You for pardon and well-being in this life and the next. O Allah, I ask You for pardon and well-being in my religious and worldly affairs, and my family and my wealth. O Allah, veil my weaknesses and set at ease my dismay. O Allah, preserve me from the front and from behind and on my right and on my left and from above, and I take refuge with You lest I be swallowed up by the earth.",
+    targetCount: 1,
+    source: "Sunan Abu Dawud #5074, Sunan Ibn Majah #3871 · Hisn al-Muslim #88",
+    benefit: "Comprehensive Sunnah protection for faith, health, family, and livelihood.",
   },
   {
     id: "subhanallah-wa-bihamdihi",
@@ -228,8 +311,33 @@ export const ADHKAR_CATALOG: readonly AdhkarEntry[] = [
     transliteration: "SubhanAllahi wa bihamdihi.",
     translation: "Glory is to Allah and praise is to Him.",
     targetCount: 33,
-    source: "Sahih Muslim #2692 · Hisn al-Muslim #92 (full Sunnah 100×, quick set 33×)",
+    source: "Sahih Muslim #2692 · Hisn al-Muslim #91 (full Sunnah 100×, quick set 33×)",
     benefit: "Light on the tongue, heavy on the scale.",
+  },
+  {
+    id: "la-ilaha-illallahu-wahdahu",
+    period: "both",
+    title: "Tahlil of Sovereignty & Praise",
+    arabic:
+      "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+    transliteration:
+      "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in Qadir.",
+    translation:
+      "None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent.",
+    targetCount: 10,
+    source: "Sahih al-Bukhari #3293, Sahih Muslim #2691 · Hisn al-Muslim #92",
+    benefit: "Recited 10× (or 100×) morning and evening for immense reward and protection.",
+  },
+  {
+    id: "audhu-bikalimatillah",
+    period: "evening",
+    title: "Refuge in the Perfect Words of Allah",
+    arabic: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+    transliteration: "A'udhu bikalimatillahit-tammati min sharri ma khalaq.",
+    translation: "I take refuge in Allah's perfect words from the evil He has created.",
+    targetCount: 3,
+    source: "Sahih Muslim #2709 · Hisn al-Muslim #98",
+    benefit: "Recited three times in the evening for protection throughout the night.",
   },
 ];
 

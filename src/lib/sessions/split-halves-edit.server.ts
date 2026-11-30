@@ -57,8 +57,9 @@ export async function loadHostedSplitHalvesForActor(userId: string, sessionId: s
     ["cancelled","ended","completed"].includes(session.status ?? "");
   const hasHistory = (players?.length ?? 0) > 0 || (payments?.length ?? 0) > 0;
   const hostingAvailable = flags?.enabled === true;
-  const canChangePackages = !started && !hasHistory &&
-    !session.recurrence_rule && hostingAvailable;
+  // R160: Allow toggling Split-Halves ON/OFF on any eligible upcoming Football/Futsal
+  // session (including recurring occurrence instances) before players join/pay.
+  const canChangePackages = !started && !hasHistory && hostingAvailable;
   return { session,config,started,hasHistory,hostingAvailable,canChangePackages };
 }
 

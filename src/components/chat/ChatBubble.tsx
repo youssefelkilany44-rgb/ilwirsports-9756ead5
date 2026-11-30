@@ -42,7 +42,7 @@ export type ChatBubbleMsg = {
   user_id: string;
   body: string | null;
   media_url: string | null;
-  kind: "text" | "image" | "voice" | "system";
+  kind: "text" | "image" | "video" | "voice" | "system";
   duration_ms: number | null;
   media_width: number | null;
   media_height: number | null;
@@ -182,6 +182,35 @@ export function ChatBubble({
                         className="max-h-72 w-auto max-w-[260px] object-cover"
                       />
                     </a>
+                    <ReactionPill
+                      reactions={reactions}
+                      meId={meId}
+                      mine={mine}
+                      onToggle={onToggleReaction}
+                    />
+                  </div>
+                ) : msg.kind === "video" && mediaUrl ? (
+                  <div
+                    className={`relative overflow-hidden rounded-2xl border border-border bg-black/90 ${hasReactions ? "mb-3" : ""}`}
+                    data-testid="chat-video-bubble"
+                  >
+                    {quoted && (
+                      <div className="px-2 pt-2">
+                        <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
+                      </div>
+                    )}
+                    <video
+                      src={mediaUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-72 w-full max-w-[280px] rounded-2xl object-contain"
+                    />
+                    {msg.body ? (
+                      <p className="px-3 py-1.5 text-xs text-pearl whitespace-pre-wrap break-words">
+                        {msg.body}
+                      </p>
+                    ) : null}
                     <ReactionPill
                       reactions={reactions}
                       meId={meId}

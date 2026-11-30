@@ -118,7 +118,7 @@ async function computeCanonicalReputationUncached(
   const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
   const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
 
-  const [xpRes, xpAllRes, partsRes, todayRes, streakRes] = await Promise.all([
+  const [xpRes, xpAllRes, partsRes, todayRes, streakRes, mvpAwardsRes, attendanceClaimsRes] = await Promise.all([
     supabase
       .from("xp_events")
       .select("amount,reason,created_at")
@@ -131,7 +131,7 @@ async function computeCanonicalReputationUncached(
     ),
     supabase
       .from("session_participants")
-      .select("status,joined_at,attended_at,session:session_id(start_at,end_at,status)")
+      .select("session_id,status,joined_at,attended_at,session:session_id(start_at,end_at,status)")
       .eq("user_id", userId)
       .gte("joined_at", since90)
       .limit(400),
@@ -147,6 +147,18 @@ async function computeCanonicalReputationUncached(
       .select("current_days, longest_days")
       .eq("user_id", userId)
       .maybeSingle(),
+    // R160: Canonical MVP wins come strictly from session_mvp_awards — never +5 XP ballot votes.
+    supabase
+      .from("session_mvp_awards")
+      .select("id", { count: "exact", head: true })
+      .eq("winner_user_id", userId),
+    // R160: Include review auto-attendance claims so Profile 60d attendance matches Attended leaderboard.
+    supabase
+      .from("session_attendance_claims")
+      .select("session_id,created_at")
+      .eq("user_id", userId)
+      .gte("created_at", since90)
+      .limit(200),
   ]);
 
   if (streakRes.error) {
@@ -156,7 +168,7 @@ async function computeCanonicalReputationUncached(
   const xpEvents: any[] = xpRes.data ?? [];
   const parts: any[] = partsRes.data ?? [];
   const r = (k: string) => xpEvents.filter((e) => e.reason === k).length;
-  const mvp = r("mvp") + r("mvp_award");
+  const mvp = Number(mvpAwardsRes.count ?? 0);
   const hosted = r("session_hosted");
   const prayers = r("prayer") + r("prayer_streak_milestone");
   const referrals = r("share_referral_join") + r("friend_invite");
@@ -166,14 +178,20 @@ async function computeCanonicalReputationUncached(
   const noShowAvoided = r("no_show_avoided");
   const ratings = r("positive_rating");
 
+  const claimedSessionIds = new Set<string>(
+    (attendanceClaimsRes.data ?? []).map((c: any) => String(c.session_id)),
+  );
+  const seenParticipantSessionIds = new Set<string>();
   let joined60 = 0;
   let attended60 = 0;
   let sessions30 = 0;
   const since30Ms = now - 30 * 86400_000;
   const since60Ms = now - 60 * 86400_000;
   for (const p of parts) {
+    const sid = p.session_id ? String(p.session_id) : "";
+    if (sid) seenParticipantSessionIds.add(sid);
     const t = new Date(p.joined_at).getTime();
-    const attended = p.status === "attended" || Boolean(p.attended_at);
+    const attended = p.status === "attended" || Boolean(p.attended_at) || (sid !== "" && claimedSessionIds.has(sid));
     const sessionStatus = String(p.session?.status ?? "").toLowerCase();
     const sessionEndRaw = p.session?.end_at ?? p.session?.start_at ?? null;
     const sessionEndMs = sessionEndRaw ? new Date(sessionEndRaw).getTime() : NaN;
@@ -182,13 +200,24 @@ async function computeCanonicalReputationUncached(
       p.status === "left" || p.status === "waitlist" || p.status === "kicked";
     const isCancelled = sessionStatus === "cancelled";
 
-    // R156: Only completed non-cancelled sessions where the player kept their seat
+    // R156 / R160: Only completed non-cancelled sessions where the player kept their seat
     // count in the 60d attendance denominator & DIS no-show calculation.
     if (t >= since60Ms && !excludedStatus && !isCancelled && (sessionEnded || attended)) {
       joined60++;
       if (attended) attended60++;
     }
     if (t >= since30Ms && !excludedStatus && !isCancelled) sessions30++;
+  }
+  // R160: Also credit review-claimed sessions not present in recent participant rows
+  for (const claim of attendanceClaimsRes.data ?? []) {
+    const sid = String(claim.session_id ?? "");
+    if (!sid || seenParticipantSessionIds.has(sid)) continue;
+    const ct = new Date(claim.created_at).getTime();
+    if (ct >= since60Ms) {
+      joined60++;
+      attended60++;
+    }
+    if (ct >= since30Ms) sessions30++;
   }
   // This is the 60-day attended/joined ratio; 30-day activity is a separate signal.
   const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;

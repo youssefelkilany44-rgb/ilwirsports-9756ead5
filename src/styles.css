@@ -45,8 +45,10 @@
   --color-emerald-core: var(--emerald-core);
   --color-emerald-glow: var(--emerald-glow);
   --color-emerald-deep: var(--emerald-deep);
+  --color-emerald-ink: var(--emerald-ink);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
+  --color-gold-ink: var(--gold-ink);
   --color-pearl: var(--pearl);
   --color-mist: var(--mist);
 
@@ -141,9 +143,19 @@
   --emerald-core: oklch(0.68 0.16 158); /* #0FAE72 */
   --emerald-glow: oklch(0.78 0.17 156); /* #36D399 */
   --emerald-deep: oklch(0.42 0.12 160);
+  --emerald-ink: var(--emerald-glow);
 
   --gold: oklch(0.78 0.12 82); /* #D4A857 */
   --gold-soft: oklch(0.86 0.08 84);
+  --gold-ink: var(--gold);
+
+  /* R160: Ask ILWIR semantic surface & ink tokens (Night + Day + Barakah parity) */
+  --ask-sheet: oklch(0.135 0.015 162 / 0.98);
+  --ask-composer: oklch(0.155 0.016 162 / 0.98);
+  --ask-well: oklch(0.205 0.014 162 / 0.72);
+  --ask-border: oklch(0.78 0.17 156 / 0.34);
+  --ask-ink: oklch(0.97 0.005 90);
+  --ask-ink-muted: oklch(0.78 0.008 90);
 
   --pearl: oklch(0.97 0.005 90); /* #F5F5F2 */
   --mist: oklch(0.81 0.006 90); /* R146 dark-mode secondary copy clarity lift */
@@ -384,6 +396,14 @@ html.light[data-clarity="high"] .barakah {
   --emerald-ink: oklch(0.5 0.13 156);
   /* R150: High-contrast Day ink for session card sport-glow text & icons */
   --card-glow-ink: var(--emerald-ink);
+
+  /* R160: Ask ILWIR Day Mode semantic tokens (crisp alabaster + dark ink, >= 7:1 contrast) */
+  --ask-sheet: oklch(0.99 0.004 165 / 0.98);
+  --ask-composer: oklch(0.965 0.008 165 / 0.98);
+  --ask-well: oklch(0.935 0.012 165 / 0.92);
+  --ask-border: oklch(0.42 0.12 160 / 0.28);
+  --ask-ink: oklch(0.16 0.012 240);
+  --ask-ink-muted: oklch(0.42 0.012 240);
 
   /* Surfaces */
   --onyx: oklch(0.935 0.012 205); /* cool pearl page canvas */
@@ -1657,6 +1677,55 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
 .ilwir-live-shimmer {
   background-size: 200% 100%;
   animation: ilwir-live-glint 3.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilwir-live-shimmer {
+    animation: none;
+  }
+}
+
+/* R160: Barakah-immune Green Crystal Diamond surfaces for Deen Adhkar & Quran Reflection */
+.ilwir-emerald-crystal {
+  position: relative;
+  border-color: oklch(0.72 0.16 158 / 0.34);
+  background:
+    radial-gradient(110% 90% at 10% 0%, oklch(0.55 0.15 158 / 0.24), transparent 58%),
+    radial-gradient(90% 80% at 95% 100%, oklch(0.78 0.12 82 / 0.12), transparent 62%),
+    linear-gradient(155deg, oklch(0.18 0.032 162 / 0.96) 0%, oklch(0.14 0.022 164 / 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 oklch(0.85 0.12 158 / 0.18),
+    0 18px 44px -22px oklch(0.55 0.16 158 / 0.45);
+}
+.ilwir-crystal-subcard {
+  border-color: oklch(0.72 0.15 158 / 0.22);
+  background:
+    linear-gradient(160deg, oklch(0.21 0.028 162 / 0.88) 0%, oklch(0.16 0.02 164 / 0.94) 100%);
+  box-shadow: inset 0 1px 0 oklch(0.85 0.1 158 / 0.10);
+}
+.ilwir-crystal-subcard-done {
+  border-color: oklch(0.76 0.17 156 / 0.55);
+  background:
+    linear-gradient(160deg, oklch(0.25 0.055 158 / 0.92) 0%, oklch(0.18 0.035 162 / 0.96) 100%);
+  box-shadow: inset 0 1px 0 oklch(0.85 0.14 156 / 0.22);
+}
+html.light .ilwir-emerald-crystal {
+  border-color: oklch(0.45 0.13 158 / 0.34);
+  background:
+    radial-gradient(110% 90% at 10% 0%, oklch(0.86 0.08 158 / 0.42), transparent 58%),
+    radial-gradient(90% 80% at 95% 100%, oklch(0.90 0.06 82 / 0.24), transparent 62%),
+    linear-gradient(155deg, oklch(0.975 0.018 160) 0%, oklch(0.955 0.022 164) 100%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.85),
+    0 14px 36px -20px oklch(0.42 0.13 158 / 0.28);
+}
+html.light .ilwir-crystal-subcard {
+  border-color: oklch(0.45 0.12 158 / 0.22);
+  background: linear-gradient(160deg, oklch(0.995 0.008 160) 0%, oklch(0.97 0.014 162) 100%);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.9);
+}
+html.light .ilwir-crystal-subcard-done {
+  border-color: oklch(0.45 0.15 156 / 0.48);
+  background: linear-gradient(160deg, oklch(0.94 0.04 158) 0%, oklch(0.975 0.02 160) 100%);
 }
 
 /* R97: a real radar sector rotates only while the home card is visible;

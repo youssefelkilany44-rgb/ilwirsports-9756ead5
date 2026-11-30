@@ -147,7 +147,7 @@ export function AskMessageList({
       >
         {empty ? (
           <div className="space-y-3">
-            {greeting ? <p className="text-[13px] text-white/80">{greeting}</p> : null}
+            {greeting ? <p className="text-[13px] text-[var(--ask-ink-muted)]">{greeting}</p> : null}
             {prompts.length > 0 ? (
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {prompts.map((prompt) => (
@@ -156,7 +156,7 @@ export function AskMessageList({
                     type="button"
                     onClick={() => onPrompt(prompt)}
                     disabled={pending}
-                    className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
+                    className="rounded-xl border border-[var(--ask-border)] bg-[var(--ask-well)] px-3 py-2 text-left text-[12px] font-medium text-[var(--ask-ink)] transition hover:border-emerald-400/60 hover:bg-emerald-500/10 disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -174,7 +174,7 @@ export function AskMessageList({
                   "max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
                   m.role === "user"
                     ? "ml-auto bg-emerald-600 text-white"
-                    : "bg-white/[0.05] text-white/90",
+                    : "border border-[var(--ask-border)] bg-[var(--ask-well)] text-[var(--ask-ink)]",
                 )}
               >
                 {m.role === "assistant" ? (
@@ -186,7 +186,7 @@ export function AskMessageList({
                   dateTime={new Date(m.at).toISOString()}
                   className={cn(
                     "mt-1 block text-[10px] tabular-nums",
-                    m.role === "user" ? "text-white/60" : "text-white/40",
+                    m.role === "user" ? "text-white/75" : "text-[var(--ask-ink-muted)]",
                   )}
                 >
                   {clock(m.at, locale)}
@@ -198,7 +198,7 @@ export function AskMessageList({
 
         {!empty && showTopicActions && prompts.length > 0 ? (
           <section data-testid="ask-topic-actions" aria-label="Selected topic actions" className="mt-2 space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">Choose your next move</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-ink">Choose your next move</p>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {prompts.map((prompt) => (
                 <button
@@ -206,7 +206,7 @@ export function AskMessageList({
                   type="button"
                   disabled={pending}
                   onClick={() => onPrompt(prompt)}
-                  className="min-h-11 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3 py-2 text-left text-[12px] font-semibold text-white/90 transition-colors hover:border-emerald-300/60 hover:bg-emerald-500/15 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  className="min-h-11 rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-left text-[12px] font-semibold text-[var(--ask-ink)] transition-colors hover:border-emerald-core/60 hover:bg-emerald-core/15 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core"
                 >
                   {prompt}
                 </button>
@@ -224,7 +224,7 @@ export function AskMessageList({
                 key={suggestion.prompt}
                 type="button"
                 onClick={() => onPrompt(suggestion.prompt)}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                className="rounded-full border border-[var(--ask-border)] bg-[var(--ask-well)] px-2.5 py-1 text-[11px] font-medium text-[var(--ask-ink)] transition hover:border-emerald-core/50 hover:bg-emerald-core/10"
               >
                 {suggestion.label}
               </button>
@@ -241,7 +241,7 @@ export function AskMessageList({
           type="button"
           data-testid="ask-new-messages"
           onClick={jumpToEnd}
-          className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/40 bg-neutral-900/95 px-3 py-1 text-[11px] font-semibold text-emerald-200 shadow-lg backdrop-blur"
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-emerald-core/45 bg-[var(--ask-sheet)] px-3 py-1 text-[11px] font-semibold text-emerald-ink shadow-lg backdrop-blur"
         >
           {newMessagesLabel} ↓
         </button>

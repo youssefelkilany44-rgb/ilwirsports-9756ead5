@@ -4,6 +4,7 @@
  * gold underline header, accent halo. Centers on >=sm breakpoint.
  */
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -63,11 +64,21 @@ export function PremiumSheet({
     };
   }, [open]);
 
-  return (
+  // Escape-to-close for keyboard accessibility (R160)
+  React.useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const sheetNode = (
     <AnimatePresence>
       {open && (
         <motion.div
-          aria-modal
+          aria-modal="true"
           role="dialog"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -115,7 +126,7 @@ export function PremiumSheet({
                   e.stopPropagation();
                   onClose();
                 }}
-                className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+                className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -158,4 +169,7 @@ export function PremiumSheet({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(sheetNode, document.body);
 }

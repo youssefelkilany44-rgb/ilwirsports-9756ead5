@@ -63,7 +63,7 @@ export function SessionHeatmap({ cells }: Props) {
                 <motion.button
                   key={di}
                   type="button"
-                  onClick={() => setSelectedIdx((cur) => (cur === idx ? null : idx))}
+                  onClick={() => setSelectedIdx(idx)}
                   onMouseEnter={() => setSelectedIdx(idx)}
                   initial={reduced ? false : { opacity: 0, scale: 0.6 }}
                   animate={{ opacity: 1, scale: 1 }}

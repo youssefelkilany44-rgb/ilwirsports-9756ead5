@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Image as ImageIcon, X } from "lucide-react";
+import { Plus, Image as ImageIcon, Video, X } from "lucide-react";
 import { tap, transitions } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n";
 
 export function AttachmentMenu({
   onPickImage,
+  onPickVideo,
   disabled,
 }: {
   onPickImage: (file: File) => void;
+  onPickVideo?: (file: File) => void;
   disabled?: boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,6 +70,21 @@ export function AttachmentMenu({
             >
               <ImageIcon className="h-4 w-4 text-emerald-glow" /> {t("chats.attachment.photo")}
             </motion.button>
+            {onPickVideo && (
+              <motion.button
+                type="button"
+                data-testid="chat-attach-video-btn"
+                whileTap={tap}
+                transition={transitions.spring}
+                onClick={() => {
+                  setOpen(false);
+                  videoRef.current?.click();
+                }}
+                className="flex w-full items-center gap-2 border-t border-border/50 px-4 py-3 text-left text-sm text-pearl hover:bg-emerald-core/10"
+              >
+                <Video className="h-4 w-4 text-gold" /> Video
+              </motion.button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -79,6 +97,17 @@ export function AttachmentMenu({
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) onPickImage(f);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={videoRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f && onPickVideo) onPickVideo(f);
           e.target.value = "";
         }}
       />

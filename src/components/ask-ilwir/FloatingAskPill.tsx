@@ -414,6 +414,29 @@ function FloatingAskPillInner() {
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = React.useRef<HTMLElement | null>(null);
   const [footerLinkVisible, setFooterLinkVisible] = React.useState(false);
+  const [modalActive, setModalActive] = React.useState(false);
+
+  // R160: Auto-hide the closed Ask pill whenever another modal/sheet is open
+  // so it never overlaps modal close buttons, sticky footers, or action bars.
+  React.useEffect(() => {
+    if (!hydrated || !isBrowser()) return;
+    const checkModal = () => {
+      const hasBodyLock = document.body.classList.contains("modal-open");
+      const openExternalDialog = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+      ).some((el) => el.getAttribute("data-testid") !== "ask-sheet");
+      setModalActive(hasBodyLock || openExternalDialog);
+    };
+    checkModal();
+    const obs = new MutationObserver(checkModal);
+    obs.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+      childList: true,
+      subtree: true,
+    });
+    return () => obs.disconnect();
+  }, [hydrated]);
 
   const RecognitionCtor = React.useMemo(
     () => (hydrated ? detectSpeechRecognition() : null),
@@ -957,7 +980,7 @@ function FloatingAskPillInner() {
 
   return (
     <>
-      {!open && !footerLinkVisible && (
+      {!open && !footerLinkVisible && !modalActive && (
         <button
           type="button"
           onClick={openSheet}
@@ -965,7 +988,7 @@ function FloatingAskPillInner() {
           data-testid="floating-ask-pill"
           data-ask-pill
           className={cn(
-            "fixed z-[45] flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
+            "fixed z-[45] flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--ask-border)] bg-[var(--ask-sheet)] px-3 py-2 text-[13px] font-semibold text-[var(--ask-ink)] shadow-lg shadow-emerald-950/30 backdrop-blur-md transition active:scale-95 hover:border-emerald-core/60",
             pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
           )}
           style={{
@@ -992,7 +1015,7 @@ function FloatingAskPillInner() {
             aria-modal="true"
             aria-label={t("ask.pill.companion")}
             data-testid="ask-sheet"
-            className="pointer-events-auto flex w-full max-w-md min-h-0 flex-col overflow-hidden rounded-t-[28px] border border-emerald-400/35 bg-[#070d0c]/98 text-white shadow-[0_-15px_65px_rgba(0,0,0,0.72)]"
+            className="pointer-events-auto flex w-full max-w-md min-h-0 flex-col overflow-hidden rounded-t-[28px] border border-[var(--ask-border)] bg-[var(--ask-sheet)] text-[var(--ask-ink)] shadow-[0_-15px_65px_rgba(0,0,0,0.45)]"
             style={{
               maxHeight: expanded
                 ? "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 0.75rem)"
@@ -1021,11 +1044,11 @@ function FloatingAskPillInner() {
             {/* Header */}
             <div className="flex shrink-0 items-start justify-between gap-1.5 px-4 pt-2 sm:pt-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-ink">
                   Companion
                 </p>
-                <h2 className="font-display text-xl font-black leading-tight tracking-tight">Ask ILWIR</h2>
-                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                <h2 className="font-display text-xl font-black leading-tight tracking-tight text-[var(--ask-ink)]">Ask ILWIR</h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ask-ink-muted)] truncate">
                   {LOCALE_META[effectiveLocale].flag} {LOCALE_META[effectiveLocale].native}
                   {chatLocale ? " · custom" : ""}
                 </p>
@@ -1303,7 +1326,7 @@ function FloatingAskPillInner() {
                   footer={
                     guides.length > 0 ? (
                       <div data-testid="ask-guides" className="space-y-1.5">
-                        <p className="text-[11px] font-medium text-white/50">
+                        <p className="text-[11px] font-medium text-[var(--ask-ink-muted)]">
                           {t("ask.pill.guides")}
                         </p>
                         {guides.map((guide) => (
@@ -1311,12 +1334,12 @@ function FloatingAskPillInner() {
                             key={guide.destination.to}
                             to={guide.destination.to}
                             onClick={() => setOpen(false)}
-                            className="block rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition hover:border-emerald-400/40 hover:bg-emerald-500/10"
+                            className="block rounded-xl border border-[var(--ask-border)] bg-[var(--ask-well)] px-3 py-2 transition hover:border-emerald-core/50 hover:bg-emerald-core/10"
                           >
-                            <span className="block text-[12px] font-medium text-white/90">
+                            <span className="block text-[12px] font-medium text-[var(--ask-ink)]">
                               {guide.title}
                             </span>
-                            <span className="mt-0.5 block text-[11px] leading-snug text-white/55">
+                            <span className="mt-0.5 block text-[11px] leading-snug text-[var(--ask-ink-muted)]">
                               {guide.intro}
                             </span>
                           </Link>
@@ -1329,13 +1352,13 @@ function FloatingAskPillInner() {
             </div>
 
             {/* Composer & Footer */}
-            <div data-testid="ask-composer" className="z-10 shrink-0 border-t border-emerald-400/20 bg-[#08110f]/98 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
+            <div data-testid="ask-composer" className="z-10 shrink-0 border-t border-[var(--ask-border)] bg-[var(--ask-composer)] pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
               {pending && (
                 <div className="flex justify-end px-4 pt-2">
                   <button
                     type="button"
                     onClick={cancelSend}
-                    className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70 hover:border-white/30 hover:text-white"
+                    className="rounded-full border border-[var(--ask-border)] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ask-ink-muted)] hover:border-emerald-core/50 hover:text-[var(--ask-ink)]"
                   >
                     {t("ask.pill.cancel")}
                   </button>
@@ -1360,7 +1383,7 @@ function FloatingAskPillInner() {
                     "grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2.5 transition disabled:opacity-40",
                     listening
                       ? "bg-red-500 text-white"
-                      : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
+                      : "bg-[var(--ask-well)] text-[var(--ask-ink)] hover:bg-emerald-core/15",
                   )}
                 >
                   {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -1371,7 +1394,7 @@ function FloatingAskPillInner() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={t("ask.pill.inputPlaceholder")}
                   aria-label={t("ask.pill.inputPlaceholder")}
-                  className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-emerald-400/60"
+                  className="flex-1 rounded-full border border-[var(--ask-border)] bg-[var(--ask-well)] px-4 py-2 text-base sm:text-[13px] text-[var(--ask-ink)] outline-none placeholder:text-[var(--ask-ink-muted)] focus:border-emerald-core/60"
                 />
                 <button
                   type="submit"

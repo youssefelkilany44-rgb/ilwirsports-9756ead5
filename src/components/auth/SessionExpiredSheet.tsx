@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogIn, Loader2 } from "lucide-react";
+import { AlertTriangle, LogIn, Loader2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -13,6 +13,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { clearAuthLapse } from "@/lib/auth-lapse";
 import { reportClientError } from "@/lib/error-reporter";
+
+function isInAppWebView(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|WeChat|MicroMessenger|;\s*wv\)/i.test(
+    navigator.userAgent,
+  );
+}
 
 /**
  * Friendly "session expired" modal sheet.
@@ -72,21 +79,28 @@ export function SessionExpiredSheet() {
     }
   };
 
-  const signInGoogle = async () => {
+  const signInOAuth = async (provider: "google" | "apple") => {
     if (busy) return;
     setBusy(true);
     setErrorMsg(null);
     try {
       const callback = new URL("/auth/callback", window.location.origin);
       callback.searchParams.set("next", window.location.pathname + window.location.search);
-      const result = await lovable.auth.signInWithOAuth("google", {
+      const result = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: callback.toString(),
       });
-      if (result.error) setErrorMsg(result.error.message ?? "Google sign-in failed.");
+      if (result.error) {
+        setErrorMsg(
+          result.error.message ??
+            `${provider === "apple" ? "Apple" : "Google"} sign-in failed.`,
+        );
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  const inAppWebView = open && isInAppWebView();
 
   const goToLogin = () => {
     setOpen(false);
@@ -125,7 +139,7 @@ export function SessionExpiredSheet() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
-            className="w-full rounded-md border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full rounded-md border border-border bg-card px-3 py-2.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             aria-label="Email"
           />
           <input
@@ -135,11 +149,11 @@ export function SessionExpiredSheet() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
-            className="w-full rounded-md border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full rounded-md border border-border bg-card px-3 py-2.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             aria-label="Password"
           />
           {errorMsg && (
-            <p role="alert" className="text-xs text-red-400">
+            <p role="alert" className="text-xs text-destructive">
               {errorMsg}
             </p>
           )}
@@ -158,14 +172,40 @@ export function SessionExpiredSheet() {
           <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
         </div>
 
-        <button
-          type="button"
-          onClick={signInGoogle}
-          disabled={busy}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-60"
-        >
-          Continue with Google
-        </button>
+        {inAppWebView && (
+          <div
+            role="note"
+            data-testid="session-expired-webview-notice"
+            className="mt-3 flex items-start gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-foreground"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden />
+            <span>
+              In-app browsers may block Google or Apple sign-in. Open in Safari or Chrome, or sign
+              in with email above.
+            </span>
+          </div>
+        )}
+
+        <div className="mt-3 space-y-2">
+          <button
+            type="button"
+            data-testid="session-expired-google-btn"
+            onClick={() => void signInOAuth("google")}
+            disabled={busy}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-60"
+          >
+            Continue with Google
+          </button>
+          <button
+            type="button"
+            data-testid="session-expired-apple-btn"
+            onClick={() => void signInOAuth("apple")}
+            disabled={busy}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-60"
+          >
+            Continue with Apple
+          </button>
+        </div>
 
         <button
           type="button"

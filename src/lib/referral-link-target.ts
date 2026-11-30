@@ -110,18 +110,9 @@ export function pickReferralTarget(input: {
     };
   }
 
-  if (latestShare) {
-    return {
-      token: latestShare.token,
-      sessionId: latestShare.sessionId,
-      slug: latestShare.slug,
-      title: latestShare.title,
-      startAt: null,
-      mood: latestShare.mood,
-      source: "past_share",
-      needsShare: false,
-    };
-  }
-
+  // R160: Never fall back to a stale past/left session ("Past session").
+  // When no active/upcoming hosted or joined session exists, return EMPTY
+  // so Community Builder cleanly falls back to the user's personal app invite link.
+  void latestShare;
   return EMPTY;
 }

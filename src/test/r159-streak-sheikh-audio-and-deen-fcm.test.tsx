@@ -67,9 +67,17 @@ describe("R159 — Streak Modal, Official Sheikh Audio, Sticky Reminders & Close
 
     for (const entry of ADHKAR_CATALOG) {
       const audio = resolveAdhkarAudio(entry.id, "alafasy");
+      if (audio.audioMode === "evening-text-only") {
+        expect(audio.urls).toEqual([]);
+        continue;
+      }
       expect(audio.urls.length).toBeGreaterThanOrEqual(1);
       expect(audio.urls.every((u) => u.startsWith("https://"))).toBe(true);
-      if (entry.id !== "ayat-al-kursi" && entry.id !== "three-quls") {
+      if (
+        entry.id !== "ayat-al-kursi" &&
+        entry.id !== "three-quls" &&
+        entry.id !== "evening-amanar-rasulu"
+      ) {
         expect(audio.reciter).toBe(HISN_AL_MUSLIM_SHEIKH);
         expect(audio.urls[0]).toMatch(/^https:\/\/www\.hisnmuslim\.com\/audio\/ar\/\d+\.mp3$/);
       }
