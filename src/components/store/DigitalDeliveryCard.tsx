@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
+  BookOpen,
   Download,
   ExternalLink,
   Copy,
@@ -16,6 +17,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AsyncButton } from "@/components/ui/async-button";
+import {
+  canPreviewInDigitalReader,
+  DigitalReaderModal,
+  type DigitalReaderItem,
+} from "@/components/store/DigitalReaderModal";
 import { listOrderLicenseItems, revealOrderLicenseCode } from "@/lib/orders.functions";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";

@@ -120,7 +120,7 @@ describe("R154 — Article Brain Google Trends + GSC/GA4 Reflection & 14-Day Sam
       resolve(ROOT, "supabase/migrations/20261130073000_r154_free_reward_14d_loop_v1.sql"),
       "utf8",
     );
-    expect(autopilotSrc).toContain("pingSearchEnginesOnPublish");
+    expect(autopilotSrc).toContain("notifySearchEnginesOnArticlePublish");
     expect(autopilotSrc).toContain("runTrendsAndReflectionPulse");
     expect(sql).toContain("send_free_reward_14d_loop_reminders");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.send_free_reward_14d_loop_reminders() TO service_role");

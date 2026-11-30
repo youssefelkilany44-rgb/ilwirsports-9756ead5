@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, Globe2, Check, Info, Bookmark, Flame } from "lucide-react";
+import { MapPin, Search, Globe2, Check, ChevronDown, Info, Bookmark, Flame } from "lucide-react";
+import { CountryFlag } from "@/components/location/CountryFlag";
 import {
   flagEmoji,
   COUNTRY_NAMES,
@@ -126,47 +127,40 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
 
   return (
     <>
-      <TooltipProvider delayDuration={200}>
-        <Tooltip>
+      <TooltipProvider delayDuration={300}>
+        <Tooltip open={open ? false : undefined}>
           <TooltipTrigger asChild>
             <motion.button
               type="button"
               whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => setOpen(true)}
-              className="group inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-all hover:bg-emerald/10 hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]"
+              className="group inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-all hover:bg-emerald/10 hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]"
               aria-label={`${visibleChip} — Region: ${region.countryName ?? region.country} (${tooltip}). Discovery: ${discoveryMode === "device" ? "device GPS" : manualOverride ? "selected region" : "automatic location"}. Tap to change.`}
               data-source={region.source}
               data-confidence={region.confidence}
             >
-              <span aria-hidden className="text-base leading-none">
-                {flagEmoji(region.country)}
-              </span>
+              <CountryFlag code={region.country} />
               <span className="text-[11px] font-bold tracking-wide">{region.country}</span>
               {manualOverride && (
-                <span className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-emerald/40 bg-emerald/15 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.2em] text-emerald">
+                <span className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-emerald-ink/35 bg-emerald/15 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.2em] text-emerald-ink">
                   Saved
                 </span>
               )}
-              <Info className="h-3 w-3 text-mist" aria-hidden />
+              <ChevronDown className="h-3.5 w-3.5 text-mist transition-transform group-hover:translate-y-[1px]" aria-hidden />
             </motion.button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className="max-w-[240px] text-xs">
-            <p className="font-semibold text-pearl">
-              {region.countryName ?? region.country}
-              {region.city ? ` · ${region.city}` : ""}
-            </p>
-            <p className="mt-0.5 text-mist">
-              Source: <span className="text-pearl">{SOURCE_LABEL[region.source]}</span>
-            </p>
-            <p className="text-mist">
-              Confidence:{" "}
-              <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
-            </p>
-            <p className="mt-1 text-mist">
-              Tap to change region or restore GPS.{" "}
-              <span className="text-emerald">
-                {discoveryMode === "device" ? "Discovery follows GPS when available." : "Your region also controls nearby discovery."}
+          <TooltipContent side="bottom" align="end" sideOffset={8} collisionPadding={16} className="max-w-[260px] text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-popover-foreground">
+                {region.countryName ?? region.country}
+                {region.city ? ` · ${region.city}` : ""}
+              </p>
+              <span className="rounded-full border border-emerald-ink/30 bg-emerald/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-ink">
+                {discoveryMode === "device" ? "Using GPS" : "Saved region"}
               </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+              Shows nearby games &amp; venues · Click to change or restore GPS
             </p>
           </TooltipContent>
         </Tooltip>

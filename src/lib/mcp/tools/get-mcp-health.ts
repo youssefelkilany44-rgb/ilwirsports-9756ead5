@@ -1,12 +1,13 @@
 import {defineTool} from "@lovable.dev/mcp-js";
 import {z} from "zod";
-import {resolveVerifiedPrincipal} from "../domains/principal.server";
+import {resolveVerifiedPrincipal,verifyClientBinding,configuredBindingPolicy} from "../domains/principal.server";
 import {getVisibleOmniTools,omniRegisteredSnapshot} from "../domains/registry";
 import {OMNI_CONTRACT_VERSION} from "../domains/contracts";
 import {errorResult,jsonResult} from "./_admin";
 const output=z.object({
  schema_version:z.literal(OMNI_CONTRACT_VERSION),request_id:z.string().uuid(),
  checked_at:z.string().datetime(),resource:z.literal("https://ilwirsports.app/mcp"),
+ resource_binding:z.string(),
  authentication:z.literal("verified_sdk_identity"),role_lookup:z.literal("passed"),
  staff_roles:z.array(z.string()),host_eligible:z.boolean(),
  visible_tools:z.number().int().nonnegative(),typed_outputs:z.number().int().nonnegative(),

@@ -20,8 +20,8 @@ export const MAPLIBRE_STYLE_NIGHT = "https://tiles.openfreemap.org/styles/dark";
 export const MAPLIBRE_DEFAULT_PITCH_3D = 52;
 export const MAPLIBRE_DEFAULT_BEARING_3D = -12;
 
-export function resolveMapLibreStyle(mode: "dark" | "light"): string {
-  return mode === "light" ? MAPLIBRE_STYLE_DAY : MAPLIBRE_STYLE_NIGHT;
+export function resolveMapLibreStyle(mode: "day" | "night" | "dark" | "light"): string {
+  return mode === "day" || mode === "light" ? MAPLIBRE_STYLE_DAY : MAPLIBRE_STYLE_NIGHT;
 }
 
 export function hasWebGLSupport(): boolean {
@@ -87,6 +87,7 @@ export function MapLibreDiscoveryMap({
 
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
+    let loadWatchdog: ReturnType<typeof setTimeout> | null = null;
 
     (async () => {
       try {
@@ -95,6 +96,20 @@ export function MapLibreDiscoveryMap({
         if (cancelled || !containerRef.current) return;
 
         const maplibregl = (mod as any).default ?? mod;
+        // R155: Point MapLibre at its explicit CSP-safe worker asset URL so strict
+        // worker-src CSP never triggers "Worker failed to load" black canvas.
+        if (typeof maplibregl.setWorkerUrl === "function") {
+          try {
+            const workerUrl = new URL(
+              "maplibre-gl/dist/maplibre-gl-csp-worker.js",
+              import.meta.url,
+            ).toString();
+            maplibregl.setWorkerUrl(workerUrl);
+          } catch {
+            /* keep default worker resolution */
+          }
+        }
+
         const map = new maplibregl.Map({
           container: containerRef.current,
           style: targetStyle,
@@ -109,6 +124,23 @@ export function MapLibreDiscoveryMap({
         styleRef.current = targetStyle;
         mapRef.current = map;
 
+        let styleLoaded = false;
+        map.on("load", () => {
+          styleLoaded = true;
+          if (loadWatchdog) {
+            clearTimeout(loadWatchdog);
+            loadWatchdog = null;
+          }
+        });
+
+        // If CSP/worker/network blocks vector tiles from ever loading, fall back
+        // gracefully to DarkLeafletMap instead of showing a black canvas.
+        loadWatchdog = setTimeout(() => {
+          if (!cancelled && !styleLoaded) {
+            onFallbackRef.current();
+          }
+        }, 4000);
+
         map.addControl(
           new maplibregl.NavigationControl({
             showCompass: true,
@@ -119,8 +151,8 @@ export function MapLibreDiscoveryMap({
         );
 
         map.on("error", (ev: any) => {
-          const msg = String(ev?.error?.message ?? "");
-          if (/webgl|context/i.test(msg)) {
+          const msg = String(ev?.error?.message ?? ev?.message ?? "");
+          if (/webgl|context|worker|csp|blob|failed to load/i.test(msg)) {
             onFallbackRef.current();
           }
         });

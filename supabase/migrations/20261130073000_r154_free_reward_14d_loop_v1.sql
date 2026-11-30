@@ -1,6 +1,11 @@
--- R154: 14-day looping marketing reminder for unused account-bound 10% free-product reward codes.
--- Keeps the EXACT SAME code per user, never mints duplicate codes, and loops every 14 days
--- until redeemed or user opts out. Guarded with IF EXISTS so migration is safe across environments.
+-- R154/R155: 14-day looping marketing reminder for unused account-bound 10% free-product reward grants.
+-- Schema-verified against live Postgres:
+--   commerce_free_reward_grants: (id, user_id, source_claim_id, source_product_id, policy_revision,
+--     issued_targets, issued_min_margin_bps, percent, currency, issued_at, expires_at, issued_scope)
+--   notifications: (id, user_id, type, title, body, link, read_at, created_at)
+
+SET lock_timeout = '3s';
+SET statement_timeout = '30s';
 
 DO $$
 BEGIN
@@ -32,25 +37,20 @@ BEGIN
   END IF;
 
   FOR v_row IN
-    SELECT g.id, g.user_id, g.code, g.discount_percent, g.reminder_cycle_count
+    SELECT g.id, g.user_id, COALESCE(g.percent, 10) AS pct, g.reminder_cycle_count
     FROM public.commerce_free_reward_grants g
-    WHERE g.status = 'available'
-      AND g.user_id IS NOT NULL
-      AND COALESCE(g.last_reminder_sent_at, g.created_at) <= now() - interval '14 days'
+    WHERE g.user_id IS NOT NULL
+      AND (g.expires_at IS NULL OR g.expires_at > now())
+      AND COALESCE(g.last_reminder_sent_at, g.issued_at) <= now() - interval '14 days'
     LIMIT 100
   LOOP
-    INSERT INTO public.notifications (user_id, type, title, body, data)
+    INSERT INTO public.notifications (user_id, type, title, body, link)
     VALUES (
       v_row.user_id,
       'free_reward_14d_loop',
-      format('You still have a chance — %s%% off with %s', COALESCE(v_row.discount_percent, 10), v_row.code),
-      format('Your personal %s%% ILWIR Store reward code %s is still ready whenever you are. Same code, renewed for another 14 days.', COALESCE(v_row.discount_percent, 10), v_row.code),
-      jsonb_build_object(
-        'grant_id', v_row.id,
-        'code', v_row.code,
-        'discount_percent', COALESCE(v_row.discount_percent, 10),
-        'cycle', v_row.reminder_cycle_count + 1
-      )
+      format('You still have a chance — %s%% off your next ILWIR order', v_row.pct),
+      format('Your personal %s%% ILWIR Store reward code is still ready whenever you are. Same code, renewed for another 14 days.', v_row.pct),
+      '/store'
     );
 
     UPDATE public.commerce_free_reward_grants

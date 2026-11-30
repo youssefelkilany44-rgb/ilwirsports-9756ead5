@@ -27,11 +27,13 @@ export function ThemeSettings() {
   const setClarity = useThemePrefsStore((s) => s.setClarity);
   const toggleWithWave = useCircularWaveThemeToggle();
   const { t } = useI18n();
-  const [hydratedClarity, setHydratedClarity] = useState(clarity);
+  const [hydratedClarity, setHydratedClarity] = useState<"standard" | "high">("standard");
+  const [mounted, setMounted] = useState(false);
 
-  // Sync persisted DOM/cookie clarity on client mount so SSR skipHydration never
-  // leaves the switch visually OFF when <html data-clarity="high"> is active.
+  // Sync persisted DOM/cookie clarity on client mount so SSR and CSR render identically
+  // on initial hydration (preventing React #418) while syncing the switch right after mount.
   useEffect(() => {
+    setMounted(true);
     const domHigh = document.documentElement.getAttribute("data-clarity") === "high";
     const resolved = domHigh || clarity === "high" ? "high" : "standard";
     setHydratedClarity(resolved);
@@ -41,9 +43,10 @@ export function ThemeSettings() {
   }, []);
 
   useEffect(() => {
+    if (!mounted) return;
     setHydratedClarity(clarity);
     applyClarityMode(clarity);
-  }, [clarity]);
+  }, [clarity, mounted]);
 
   // Keep the document in sync whenever the store changes.
   useEffect(() => {

@@ -35,7 +35,7 @@ import { runWeeklyArticleReport, type AgentWeeklyResult } from "@/lib/article-ag
 import { sha256Hex } from "@/lib/sha256";
 import { runEditorialPublishingTick, type EditorialPublishingResult } from "@/lib/article-editorial-autopilot.server";
 import { eligibleUnwrittenProductId } from "@/lib/article-product-priority.server";
-import { pingSearchEnginesOnPublish } from "@/lib/article-indexing-ping.server";
+import { notifySearchEnginesOnArticlePublish } from "@/lib/article-indexing-ping.server";
 import { runTrendsAndReflectionPulse, type TrendsReflectionSummary } from "@/lib/article-trends-and-reflection.server";
 
 type Result = { skillReview?: unknown; publicEvidence?: unknown; workflows?: unknown; productEvents?: unknown; trendsReflection?: TrendsReflectionSummary | null; checked: number; published: string[]; blocked: string[]; generated: string[]; budget: string; search: string; sitemap: string; hero: HeroMaintenanceResult | null; weekly: AgentWeeklyResult | null; editorial?: EditorialPublishingResult; memory: { stored: number; unavailable: number } };
@@ -561,7 +561,7 @@ export async function runAutopilotTick(
         out.published.push(action.published);
         await remember("product", target.id, "published", "new_article_published", null, action.published);
         out.sitemap = await submitArticleSitemap(env);
-        await pingSearchEnginesOnPublish(
+        await notifySearchEnginesOnArticlePublish(
           { slug: action.published, indexNowKey: env.INDEXNOW_KEY, googleAccessToken: env.GOOGLE_INDEXING_ACCESS_TOKEN },
         ).catch(() => {});
       } else if (action.reason) {

@@ -553,6 +553,13 @@ html.light[data-clarity="high"] .barakah {
   color: var(--foreground) !important;
 }
 
+/* R155: Must sit AFTER the .light .text-onyx override above with higher specificity so
+   Day-mode active dark pills (bg-pearl text-onyx on /clubs, /clubs/$id) stay legible. */
+html.light body .bg-pearl.text-onyx,
+html.light body .bg-pearl .text-onyx {
+  color: var(--background) !important;
+}
+
 /*
  * Light-end Tailwind palette text in Day mode.
  *

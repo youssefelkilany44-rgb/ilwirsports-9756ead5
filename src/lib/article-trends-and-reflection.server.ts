@@ -218,10 +218,10 @@ export function buildArticleReflections(input: {
     }
 
     const geo = evaluateGeoAeoReadiness({
-      bodyMd: a.body_md ?? "",
-      faqCount: Array.isArray(a.faq) ? a.faq.length : 0,
+      body_md: a.body_md ?? "",
+      faq: Array.isArray(a.faq) ? a.faq : [],
     });
-    if (!geo.passes) {
+    if (!geo.pass) {
       const missingGates = Object.entries(geo.gates ?? {})
         .filter(([, ok]) => !ok)
         .map(([name]) => name);
