@@ -10,17 +10,33 @@ import { fcmConfigStatus, sendFcmMessage } from "@/lib/fcm.server";
 
 const MAX_TOKENS_PER_DISPATCH = 250;
 
+function isSafeIlwirDeepLink(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/")) {
+    return !trimmed.startsWith("//") && !trimmed.includes("\\");
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.origin === "https://ilwirsports.app";
+  } catch {
+    return false;
+  }
+}
+
 /**
- * R161 — Closed-App / Lock-Screen FCM Push MCP Tool (Admin only, preview -> confirm_token).
+ * R161b — Closed-App / Lock-Screen FCM Push MCP Tool (Admin only, preview -> confirm_token).
  * Dispatches real Firebase Cloud Messaging HTTP v1 notifications (with 24h TTL so phones
- * wake and receive even when the app or screen is closed) to a single user, a city cohort,
- * or all active opted-in tokens.
+ * wake and receive even when the app or screen is closed) while strictly enforcing
+ * `profiles_private` category opt-outs (`notif_promos`, `notif_sessions`, `notif_deen`,
+ * `notif_messages`, `notif_minimal_mode`), strict deep-link origin validation, and
+ * exact token-ID cohort binding in the single-use confirm_token.
  */
 export default defineTool({
   name: "admin_send_fcm_push",
   title: "Admin: send closed-app FCM push notification (preview -> confirm)",
   description:
-    "Admin only. Two-step (preview -> confirm_token) closed-app / lock-screen FCM push dispatcher. Targets a single user_id, a city, or all active push tokens (max 250 tokens per run). Always call without confirm_token first to inspect recipient count and FCM readiness, then confirm with the returned confirm_token after explicit owner approval.",
+    "Admin only. Two-step (preview -> confirm_token) closed-app / lock-screen FCM push dispatcher. Targets a single user_id, a city, or all active opted-in push tokens (max 250 tokens per run), honoring profiles_private opt-out preferences. Always call without confirm_token first to inspect recipient count and FCM readiness, then confirm with the returned confirm_token after explicit owner approval.",
   inputSchema: {
     target_mode: z.enum(["user", "city", "all_active_tokens"]),
     user_id: z.string().uuid().optional().describe("Required when target_mode='user'"),
@@ -43,14 +59,17 @@ export default defineTool({
     if (input.target_mode === "city" && !input.city) {
       return errorResult("city is required when target_mode='city'.", "validation_error");
     }
-    if (!input.deep_link.startsWith("/") && !input.deep_link.startsWith("https://ilwirsports.app")) {
-      return errorResult("deep_link must be an app-relative path (starting with '/') or https://ilwirsports.app URL.", "validation_error");
+    if (!isSafeIlwirDeepLink(input.deep_link)) {
+      return errorResult(
+        "deep_link must be a single-slash app-relative path (not '//') or an exact https://ilwirsports.app URL.",
+        "validation_error",
+      );
     }
 
     const fcmStatus = fcmConfigStatus();
-    if (!fcmStatus.configured) {
+    if (!fcmStatus.serviceAccount || !fcmStatus.projectId) {
       return errorResult(
-        `FCM is not configured on this server (${fcmStatus.reason ?? "missing_env"}).`,
+        `FCM is not configured on this server (${fcmStatus.serviceAccountErrorCode ?? "missing_env"}).`,
         "fcm_unconfigured",
       );
     }
@@ -85,6 +104,7 @@ export default defineTool({
           mode: input.confirm_token ? "executed" : "preview",
           recipient_users: 0,
           active_tokens: 0,
+          skipped_opted_out: 0,
           sent: 0,
           failed: 0,
           note: "No matching users with active FCM tokens.",
@@ -98,8 +118,34 @@ export default defineTool({
       return errorResult(`Could not load active FCM tokens: ${tokErr.message}`, "db_error");
     }
 
-    const activeTokens = (tokens ?? []) as Array<{ id: string; user_id: string; token: string }>;
+    const rawTokens = (tokens ?? []) as Array<{ id: string; user_id: string; token: string }>;
+    const candidateUserIds = Array.from(new Set(rawTokens.map((t) => t.user_id)));
+
+    // Enforce profiles_private opt-out preferences (never bypass user privacy settings)
+    const optedOutUsers = new Set<string>();
+    if (candidateUserIds.length > 0) {
+      const { data: prefs, error: prefErr } = await sb
+        .from("profiles_private")
+        .select("user_id, notif_promos, notif_sessions, notif_deen, notif_messages, notif_minimal_mode")
+        .in("user_id", candidateUserIds);
+      if (prefErr) {
+        return errorResult(`Could not verify notification preferences: ${prefErr.message}`, "db_error");
+      }
+      const prefCol = `notif_${input.category}` as const;
+      for (const p of prefs ?? []) {
+        const uid = String(p.user_id);
+        if (p[prefCol] === false) {
+          optedOutUsers.add(uid);
+        } else if (input.category === "promos" && p.notif_minimal_mode === true) {
+          optedOutUsers.add(uid);
+        }
+      }
+    }
+
+    const activeTokens = rawTokens.filter((t) => !optedOutUsers.has(t.user_id));
+    const skippedOptedOut = rawTokens.length - activeTokens.length;
     const uniqueUsers = new Set(activeTokens.map((t) => t.user_id));
+    const tokenIds = activeTokens.map((t) => t.id).sort();
 
     const targetKey =
       input.target_mode === "user"
@@ -114,7 +160,7 @@ export default defineTool({
       body: input.body,
       deep_link: input.deep_link,
       category: input.category,
-      tokenCount: activeTokens.length,
+      tokenIds,
     });
 
     if (!input.confirm_token) {
@@ -131,6 +177,7 @@ export default defineTool({
         target: targetKey,
         recipient_users: uniqueUsers.size,
         active_tokens: activeTokens.length,
+        skipped_opted_out: skippedOptedOut,
         capped_at: MAX_TOKENS_PER_DISPATCH,
         payload_preview: {
           title: input.title,
@@ -188,6 +235,7 @@ export default defineTool({
         deep_link: input.deep_link,
         recipient_users: uniqueUsers.size,
         active_tokens: activeTokens.length,
+        skipped_opted_out: skippedOptedOut,
         sent,
         failed,
         invalidTokensDeactivated,
@@ -199,6 +247,7 @@ export default defineTool({
       target: targetKey,
       recipient_users: uniqueUsers.size,
       active_tokens: activeTokens.length,
+      skipped_opted_out: skippedOptedOut,
       sent,
       failed,
       invalid_tokens_deactivated: invalidTokensDeactivated,

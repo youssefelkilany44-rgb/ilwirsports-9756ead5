@@ -24,7 +24,8 @@ describe("R160b Mega-Wave — Workstream A (Safe SQL, Deen FCM, Profile Sync, Sp
     expect(sql).toContain("s.status IS DISTINCT FROM 'cancelled'::public.session_status");
     expect(sql).not.toContain("COALESCE(s.status, 'open')");
     expect(sql).toContain("AND s.parent_session_id IS NULL");
-    expect(sql).toContain("PERFORM public.award_xp(v_host_id, 80, 'session_hosted', NEW.session_id);");
+    expect(sql).toContain("AND ref_type = 'session'");
+    expect(sql).toContain("PERFORM public.award_xp(v_host_id, 80, 'session_hosted', 'session', NEW.session_id);");
     expect(sql).not.toContain("NEW.session_id::text");
     expect(sql).toContain("RAISE EXCEPTION 'ilwir_deen_push_dispatch requires cron_secret");
   });
@@ -190,5 +191,12 @@ describe("R161 — 24/7 MCP Auth Resilience, 5-Pillar Product Skills, Closed-App
     expect(mcpIdx).toContain("storeGetProductSkillsTool");
     expect(mcpIdx).toContain("storeListCustomersTool");
     expect(mcpIdx).toContain("adminSendFcmPushTool");
+
+    const fcmTool = read("src/lib/mcp/tools/admin-send-fcm-push.ts");
+    expect(fcmTool).toContain("fcmStatus.serviceAccount");
+    expect(fcmTool).toContain("profiles_private");
+    expect(fcmTool).toContain("isSafeIlwirDeepLink");
+    expect(fcmTool).toContain("tokenIds");
+    expect(fcmTool).not.toContain("fcmStatus.configured");
   });
 });

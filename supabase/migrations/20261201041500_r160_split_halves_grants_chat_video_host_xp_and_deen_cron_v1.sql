@@ -69,11 +69,12 @@ BEGIN
     FROM public.xp_events
     WHERE user_id = v_host_id
       AND reason = 'session_hosted'
+      AND ref_type = 'session'
       AND ref_id = NEW.session_id
   ) INTO v_already_awarded;
 
   IF NOT v_already_awarded THEN
-    PERFORM public.award_xp(v_host_id, 80, 'session_hosted', NEW.session_id);
+    PERFORM public.award_xp(v_host_id, 80, 'session_hosted', 'session', NEW.session_id);
   END IF;
 
   RETURN NEW;
