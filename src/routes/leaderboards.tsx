@@ -530,13 +530,19 @@ function LeaderboardsPage() {
         <BoardGuide board={board} />
         {/* Board picker */}
 
-        <div className="flex gap-2 overflow-x-auto -mx-4 px-4 scrollbar-hide">
+        <div
+          role="tablist"
+          aria-label="Leaderboard categories"
+          className="flex gap-2 overflow-x-auto -mx-4 px-4 scrollbar-hide"
+        >
           {boardList.map((b) => {
             const Icon = b.icon;
             const active = board === b.id;
             return (
               <button
                 key={b.id}
+                role="tab"
+                aria-selected={active}
                 onClick={() => {
                   setBoard(b.id);
                   setVisibleCount(10);

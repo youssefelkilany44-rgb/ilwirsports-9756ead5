@@ -296,7 +296,8 @@ export const getRewards = createServerFn({ method: "GET" })
 const MISSION_XP_MIN = 15;
 const MISSION_XP_MAX = 25;
 const MILESTONE_XP = 150;
-const MAX_PLANS_PER_MONTH = 4;
+// R157: Allow 5 plans/month (1 per ISO week) so 5-Monday calendar months (e.g. Nov 2026) never dead-end users.
+const MAX_PLANS_PER_MONTH = 5;
 const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"] as const;
 
 function monthStartIso(d = new Date()) {

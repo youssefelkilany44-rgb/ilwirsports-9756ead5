@@ -67,6 +67,26 @@ export type SuggestedPerson = {
   last_seen_at: string | null;
 };
 
+/**
+ * R157 — Server-side exclusion of internal QA / E2E / smoke / throwaway accounts
+ * from "People you might know". Deliberately preserves real players such as
+ * `hamano_mcpe` (never filters `mcp`/`mcpe`/`mcb` handles).
+ */
+export function isInternalQaProfile(profile: {
+  username?: string | null;
+  display_name?: string | null;
+}): boolean {
+  const u = (profile.username ?? "").trim().toLowerCase();
+  const d = (profile.display_name ?? "").trim().toLowerCase();
+  if (/^(qa[_\-.]|e2e[_\-.]|ilwir_e2e|ilwir_test|throwaway|qa\.release|smoke[_\-.])/.test(u)) {
+    return true;
+  }
+  if (/^(qa\s+(buyer|player|club|admin|host|member|test|release)|e2e\s+|ilwir\s+e2e|throwaway\s+)/.test(d)) {
+    return true;
+  }
+  return false;
+}
+
 export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SuggestedPerson[]> => {
@@ -160,7 +180,8 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
       return { id, mf, sc, st, score };
     });
     scored.sort((a, b) => b.score - a.score);
-    const top = scored.slice(0, 12);
+    // Fetch a wider candidate window so filtering out internal QA/E2E accounts never starves real suggestions.
+    const top = scored.slice(0, 30);
     const ids = top.map((s) => s.id);
 
     const [profilesRes, presenceRes] = await Promise.all([
@@ -175,10 +196,10 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
       (presenceRes.data ?? []).map((p: any) => [p.user_id, p.last_seen_at]),
     );
 
-    return top
+    return (top
       .map((s): SuggestedPerson | null => {
         const p = pmap.get(s.id);
-        if (!p) return null;
+        if (!p || isInternalQaProfile(p)) return null;
         const reason =
           s.mf > 0
             ? `${s.mf} mutual friend${s.mf === 1 ? "" : "s"}`
@@ -198,7 +219,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
           last_seen_at: presence.get(s.id) ?? null,
         };
       })
-      .filter(Boolean) as SuggestedPerson[];
+      .filter(Boolean) as SuggestedPerson[]).slice(0, 12);
   });
 
 export type ActivityItem = {

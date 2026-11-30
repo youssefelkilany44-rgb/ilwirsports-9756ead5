@@ -6,11 +6,10 @@ import { resolve } from "node:path";
 const ROOT = resolve(process.cwd());
 
 describe("R156 — MapLibre ?url Worker, Portal Streak Modal, Reputation 60d/DIS Fix & Cross-App Avatar Sync", () => {
-  it("bundles MapLibre CSP worker via Vite ?url import instead of bare package specifier", () => {
+  it("bundles MapLibre worker via Vite ?url import instead of bare package specifier", () => {
     const src = readFileSync(resolve(ROOT, "src/components/map/MapLibreDiscoveryMap.tsx"), "utf8");
-    expect(src).toContain('import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-csp-worker.js?url"');
+    expect(src).toContain('import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"');
     expect(src).toContain("maplibregl.setWorkerUrl(maplibreWorkerUrl)");
-    expect(src).not.toContain('new URL(\n              "maplibre-gl/dist/maplibre-gl-csp-worker.js"');
   });
 
   it("portals StreakMechanicCard modal to document.body so parent Hero backdrop-filter never clips it", () => {

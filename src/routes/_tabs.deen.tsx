@@ -11,6 +11,7 @@ import {
   updateDeenSettings,
 } from "@/lib/deen.functions";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
+import { formatPrayerTime12h, pickDailySalahQuote } from "@/lib/salah-quotes";
 import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
 import { browserLocalDateKey } from "@/lib/time-zone";
 import { resolveJakimZoneDetailed } from "@/lib/prayer-reference";
@@ -507,30 +508,49 @@ function PrayerTimesGrid({
       </div>
     );
   }
+  const dailyQuote = pickDailySalahQuote(browserLocalDateKey());
   return (
-    <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
-      {prayers.map((p) => {
-        const isDone = done.find((x) => x.key === p.key)?.done ?? false;
-        return (
-          <button
-            key={p.key}
-            onClick={() => onToggle(p.key, isDone)}
-            disabled={!canToggle}
-            className={cn(
-              "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition active:scale-95 disabled:opacity-50",
-              isDone
-                ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
-                : "border-border bg-card text-mist",
-            )}
-            aria-pressed={isDone}
-             aria-label={t(isDone ? "deen.prayer.completedAria" : "deen.prayer.notCompletedAria", { name: p.label, time: p.time })}
-          >
-            {p.label}
-            <span className="text-[9px] text-mist">{p.time}</span>
-            {isDone && <Check className="h-3 w-3" />}
-          </button>
-        );
-      })}
+    <div className="mt-5 w-full space-y-3">
+      <div className="grid w-full grid-cols-5 gap-1.5">
+        {prayers.map((p) => {
+          const isDone = done.find((x) => x.key === p.key)?.done ?? false;
+          const displayTime = formatPrayerTime12h(p.time);
+          return (
+            <button
+              key={p.key}
+              onClick={() => onToggle(p.key, isDone)}
+              disabled={!canToggle}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition active:scale-95 disabled:opacity-50",
+                isDone
+                  ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                  : "border-border bg-card text-mist",
+              )}
+              aria-pressed={isDone}
+              aria-label={t(isDone ? "deen.prayer.completedAria" : "deen.prayer.notCompletedAria", { name: p.label, time: displayTime })}
+            >
+              {p.label}
+              <span className="text-[9px] tabular-nums text-mist">{displayTime}</span>
+              {isDone && <Check className="h-3 w-3" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <aside
+        data-testid="deen-daily-salah-quote"
+        className="rounded-2xl border border-gold/30 bg-gold/5 px-3.5 py-2.5 text-center"
+      >
+        <p dir="rtl" lang="ar" className="font-serif text-[13px] leading-relaxed text-gold-ink">
+          {dailyQuote.arabic}
+        </p>
+        <p className="mt-1 text-[11px] leading-snug text-pearl/90">
+          {dailyQuote.translation}
+        </p>
+        <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-mist">
+          {dailyQuote.source}
+        </p>
+      </aside>
     </div>
   );
 }
@@ -1055,12 +1075,13 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.05 }}
+            className="mt-5"
           >
             <div className="mb-2 flex justify-end px-5">
               <button
                 type="button"
                 onClick={() => setQiblaFull(true)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold transition hover:border-gold/60 active:scale-95"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-4 text-[10px] font-bold uppercase tracking-[0.22em] text-gold-ink shadow-xs transition hover:border-gold/70 active:scale-95"
               >
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden />
                 {t("tabs.deen.fullScreen")}
@@ -1082,14 +1103,15 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.08 }}
-            className="mx-5 mt-4 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft"
+            data-testid="deen-spiritual-streak-card"
+            className="mx-5 mt-5 rounded-3xl border border-gold/25 bg-card p-4 shadow-gold-soft"
           >
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
                 <Flame className="h-5 w-5 text-onyx" />
               </div>
               <div className="flex-1">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold-ink">
                    {t("deen.streak.title")}
                 </p>
                 <p className="font-display text-lg font-bold text-pearl">
@@ -1098,32 +1120,43 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
               </div>
             </div>
 
-            <div className="mt-4 flex h-16 items-end gap-1.5">
+            {/* R157: 5-segment daily prayer pillars with visible ghost tracks even at 0/5 */}
+            <div className="mt-4 grid grid-cols-7 gap-2">
               {weekly.map((w: any) => {
-                const h = Math.max(4, (w.count / weekMax) * 100);
-                const full = w.count === 5;
+                const count = Math.max(0, Math.min(5, Number(w.count ?? 0)));
+                const full = count === 5;
                 const label = new Date(w.date + "T00:00:00").toLocaleDateString(undefined, {
                   weekday: "narrow",
                 });
                 return (
-                  <div key={w.date} className="flex flex-1 flex-col items-center gap-1">
-                    <div
-                      className={cn(
-                        "w-full rounded-md transition-all",
-                        full
-                          ? "bg-gradient-to-t from-emerald-core/60 to-emerald-glow"
-                          : w.count > 0
-                            ? "bg-emerald-core/30"
-                            : "bg-border/40",
-                      )}
-                      style={{ height: `${h}%` }}
-                      title={`${w.count}/5`}
-                    />
-                    <span className="text-[9px] uppercase tracking-widest text-mist">{label}</span>
+                  <div key={w.date} className="flex flex-col items-center gap-1.5" title={`${count}/5 prayers logged`}>
+                    <div className="flex w-full flex-col-reverse gap-1 rounded-xl border border-border/50 bg-obsidian/45 p-1">
+                      {[1, 2, 3, 4, 5].map((seg) => (
+                        <span
+                          key={seg}
+                          className={cn(
+                            "h-2 w-full rounded-sm transition-colors",
+                            seg <= count
+                              ? full
+                                ? "bg-gold"
+                                : "bg-emerald-glow"
+                              : "bg-border/35",
+                          )}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-mono text-[9px] font-semibold uppercase tracking-widest text-mist">
+                      {label}
+                    </span>
                   </div>
                 );
               })}
             </div>
+            <p className="mt-3 text-[11px] text-mist">
+              {streak > 0
+                ? "Steady rhythm — keep your 5 daily prayers logged before midnight."
+                : "Log your first prayer above to light up today's pillar and start Day 1."}
+            </p>
           </motion.section>
 
           {/* Quran cards */}

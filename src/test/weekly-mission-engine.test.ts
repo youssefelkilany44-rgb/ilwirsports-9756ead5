@@ -33,8 +33,8 @@ beforeAll(() => {
 });
 
 describe("Weekly Mission Engine — monthly cap", () => {
-  it("declares MAX_PLANS_PER_MONTH = 4", () => {
-    expect(serverSrc).toMatch(/MAX_PLANS_PER_MONTH\s*=\s*4\b/);
+  it("declares MAX_PLANS_PER_MONTH = 5", () => {
+    expect(serverSrc).toMatch(/MAX_PLANS_PER_MONTH\s*=\s*5\b/);
   });
 
   it("returns source 'capped' when the cap is reached", () => {

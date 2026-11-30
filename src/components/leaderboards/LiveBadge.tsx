@@ -1,33 +1,36 @@
 /**
- * LIVE leaderboard indicator — pure-metal gold with a soft breathing
- * diamond-glint shimmer. Static gold when reduced-motion is active.
- *
- * Read-only presentation. Replaces the old "Updated N min ago" line —
- * the signed-in user's own row is recomputed live client-side, and the
- * snapshot refresh runs every ~5 min, so the indicator reads LIVE.
+ * R157 — Modern competitive LIVE leaderboard indicator.
+ * Replaces generic radio-tower icon with a dual-ring optical telemetry beacon
+ * in restrained emerald-gold, strictly respecting prefers-reduced-motion.
  */
-import { Radio } from "lucide-react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
 
-export function LiveBadge({ className }: { className?: string }) {
+export function LiveBadge({
+  className,
+  syncing = false,
+}: {
+  className?: string;
+  syncing?: boolean;
+}) {
   const { reduced } = useMotionPreference();
   return (
     <span
+      data-testid="leaderboard-live-badge"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.22em]",
+        "inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-gold/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold-ink",
         className,
       )}
-      aria-label="Live leaderboard"
+      aria-label={syncing ? "Syncing live leaderboard" : "Live leaderboard"}
     >
-      <Radio className={cn("h-3 w-3 text-gold", !reduced && "animate-pulse")} aria-hidden />
-      <span
-        className={cn(
-          "bg-gradient-to-r from-[#FFE07A] via-[#FFC542] to-[#B8860B] bg-clip-text text-transparent",
-          !reduced && "ilwir-live-shimmer",
+      <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+        {!reduced && (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-glow/75 opacity-75" />
         )}
-      >
-        Live
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-glow ring-1 ring-gold/60" />
+      </span>
+      <span className={cn("font-mono", !reduced && "ilwir-live-shimmer")}>
+        {syncing ? "Syncing" : "Live"}
       </span>
     </span>
   );

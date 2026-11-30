@@ -65,6 +65,7 @@ export function PlaybookPill() {
   if (pathname.startsWith("/membership/overview")) return null;
   if (pathname.startsWith("/clubs")) return null;
   if (pathname.startsWith("/profile")) return null;
+  if (pathname.startsWith("/deen")) return null;
   // D-321: the floating pill overlapped the checkout form fields.
   if (pathname.startsWith("/checkout") || pathname.startsWith("/cart")) return null;
 

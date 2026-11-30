@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-csp-worker.js?url";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { buildSessionPinHtml } from "@/lib/map/pins";
 import { buildMapFitCoordinates, mapFitPadding, type SessionMapScope } from "@/lib/map/map-viewport-fit";
 import { useThemePrefsStore } from "@/lib/theme-prefs";

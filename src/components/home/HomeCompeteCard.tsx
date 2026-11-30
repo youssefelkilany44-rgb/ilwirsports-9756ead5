@@ -5,10 +5,13 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Zap } from "lucide-react";
+import { Lock, ShieldCheck, Trophy, Zap } from "lucide-react";
 import { getHomeCompeteCounts } from "@/lib/leagues.functions";
 import { sportIcon } from "@/lib/sport-icons";
 import { useAuthReady } from "@/hooks/use-user-id";
+import { useAuth } from "@/lib/auth";
+import { useFeatureFlag } from "@/lib/feature-flags";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useI18n } from "@/lib/i18n";
 
 const HOME_COMPETE_COUNTS_REV = "server-fn-only-v2";
@@ -16,13 +19,19 @@ const HOME_COMPETE_COUNTS_REV = "server-fn-only-v2";
 export function HomeCompeteCard() {
   const { t } = useI18n();
   const { user, isReady } = useAuthReady();
+  const { isAdmin } = useAuth();
+  const { reduced } = useMotionPreference();
+  const competeFlag = useFeatureFlag("tournaments");
+  const competePublicEnabled = competeFlag.enabled;
+  const isLockedForPublic = !competePublicEnabled;
+  const canEnter = competePublicEnabled || isAdmin;
   const fn = useServerFn(getHomeCompeteCounts);
   const { data } = useQuery({
     // Signed-out visitors render the "New ladders dropping soon" fallback.
     // Query is gated so no raw /rest/v1/league_seasons request ever fires
     // before auth is confirmed. The protected server fn is a defence-in-depth
     // second layer — bearer middleware short-circuits any leak.
-    enabled: isReady && !!user,
+    enabled: isReady && !!user && canEnter,
     queryKey: ["home-compete-counts", HOME_COMPETE_COUNTS_REV, user?.id ?? null],
     staleTime: 60_000,
     retry: false,
@@ -30,6 +39,65 @@ export function HomeCompeteCard() {
   });
 
   const total = data?.total ?? 0;
+
+  if (!canEnter) {
+    return (
+      <section
+        aria-label="Compete arena — coming soon"
+        data-testid="home-compete-locked-card"
+        style={{ background: "var(--surface-card-emerald)" }}
+        className="relative mx-5 mt-3 overflow-hidden rounded-3xl border border-gold/40 shadow-[0_12px_36px_-10px_oklch(0.76_0.13_85_/_0.3)]"
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+          <div
+            className="absolute -right-10 -top-10 h-36 w-36 rounded-full blur-3xl"
+            style={{ background: "oklch(0.78 0.14 82 / 0.22)" }}
+          />
+        </div>
+        <div className="relative p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold-ink">
+              <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> {t("home.compete.label")}
+            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold-ink">
+              <Lock className="h-3 w-3" aria-hidden />
+              <span className={reduced ? undefined : "ilwir-live-shimmer"}>Coming Soon</span>
+            </span>
+          </div>
+
+          <h2 className="mt-2 font-display text-[22px] font-black leading-[1.05] text-pearl">
+            {t("home.compete.title")}
+          </h2>
+          <p className="mt-1 text-[12px] leading-relaxed text-mist">
+            Flex League, Team Leagues &amp; Tournaments are being tuned by the ILWIR arena team before public launch.
+          </p>
+
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gold/20 pt-3 opacity-80">
+            {[
+              { key: "home.compete.flexLeague", icon: sportIcon("tennis") },
+              { key: "home.compete.teamLeagues", icon: sportIcon("football") },
+              { key: "home.compete.tournaments", icon: null },
+            ].map(({ key, icon }) => (
+              <div
+                key={key}
+                className="flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-gold/25 bg-card/55 px-1 py-2 text-center"
+              >
+                <span
+                  aria-hidden
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-gold/30 bg-obsidian/70 text-[13px] leading-none"
+                >
+                  {icon ?? <Trophy className="h-3.5 w-3.5 text-gold" strokeWidth={2.2} />}
+                </span>
+                <span className="break-words text-center text-[10px] font-semibold leading-tight text-pearl/85 sm:text-[11px]">
+                  {t(key)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <Link
@@ -45,9 +113,20 @@ export function HomeCompeteCard() {
       </div>
 
       <div className="relative p-5">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> {t("home.compete.label")}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> {t("home.compete.label")}
+          </p>
+          {isLockedForPublic && isAdmin && (
+            <span
+              data-testid="home-compete-admin-preview-badge"
+              className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/15 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold-ink"
+            >
+              <ShieldCheck className="h-3 w-3" aria-hidden />
+              Admin Preview · Locked for Users
+            </span>
+          )}
+        </div>
 
         {/*
           D11-F6 (Phase D): this used to be an <h3>, which made it the second
