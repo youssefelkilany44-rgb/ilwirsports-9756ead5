@@ -18,6 +18,6 @@ export const getPublishedBranding = createServerFn({ method: "GET" }).handler(
 export const refreshPublishedBranding = createServerFn({ method: "POST" }).handler(
   async (): Promise<PublishedBranding> => {
     const mod = await import("@/lib/public-branding.server");
-    return mod.readPublishedBranding();
+    return mod.readPublishedBranding({ bypassCache: true });
   },
 );

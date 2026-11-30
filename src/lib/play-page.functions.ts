@@ -103,8 +103,14 @@ export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(async
  * Never expose arbitrary play_page_config rows to the app shell. This function
  * fails closed to the established AdSense review behavior on service outage.
  */
+const AD_SETTINGS_CACHE_TTL_MS = 60_000;
+let adSettingsCache: { value: PublicAdProviderSettings; expiresAt: number } | null = null;
+
 export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).handler(
   async (): Promise<PublicAdProviderSettings> => {
+    if (adSettingsCache && Date.now() < adSettingsCache.expiresAt) {
+      return adSettingsCache.value;
+    }
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const allowedKeys = [
@@ -123,7 +129,9 @@ export const getPublicAdProviderSettings = createServerFn({ method: "GET" }).han
       if (error) throw error;
       const raw: Record<string, unknown> = {};
       for (const item of data ?? []) raw[item.key] = item.value;
-      return resolvePublicAdSettings(raw);
+      const resolved = resolvePublicAdSettings(raw);
+      adSettingsCache = { value: resolved, expiresAt: Date.now() + AD_SETTINGS_CACHE_TTL_MS };
+      return resolved;
     } catch (err) {
       console.warn("[ad-provider] settings unavailable; preserving AdSense review defaults", err);
       return { ...DEFAULT_AD_PROVIDER_SETTINGS };

@@ -26,6 +26,8 @@ const OfflineStandaloneArena = lazy(() =>
 import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
 import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
+import { withTimeout } from "@/lib/timeout";
+import { releaseOrphanedScrollLocks } from "@/lib/scroll-unlock";
 
 import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
@@ -378,6 +380,7 @@ function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  staleTime: 5 * 60 * 1000,
   loader: async () => {
     const locale = getRequestLocale();
     const adCountry = getTrustedAdCountry();
@@ -389,12 +392,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }
     // Both requests are independent public settings reads. Awaiting them in
     // series added a full extra backend round trip to the SSR TTFB of every
-    // tab, including Home and Sessions. Start both reads before awaiting either.
-    // Keep the independent fail-safe defaults: a branding failure must not
-    // block a valid advertising policy, or vice versa.
+    // tab, including Home and Sessions. Start both reads before awaiting either,
+    // and bound each to 1500ms so a slow DB/network hiccup can never freeze app entry.
     const [branding, adNetwork] = await Promise.all([
-      getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
-      getPublicAdProviderSettings().catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
+      withTimeout(getPublishedBranding(), 1500, "root branding").catch(() => FALLBACK_PUBLIC_BRANDING),
+      withTimeout(getPublicAdProviderSettings(), 1500, "root ad settings").catch(() => DEFAULT_AD_PROVIDER_SETTINGS),
     ]);
     return {
       ...locale,
@@ -640,6 +642,17 @@ function RootComponent() {
   useEffect(() => {
     useThemePrefsStore.persist.rehydrate();
   }, []);
+  // R158: Ensure no orphaned modal/sheet scroll lock (`overflow: hidden`,
+  // `pointer-events: none`, Radix `data-scroll-locked`, `body.modal-open`)
+  // ever survives a route navigation and freezes vertical scrolling.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    releaseOrphanedScrollLocks();
+    const timer = window.setTimeout(() => {
+      releaseOrphanedScrollLocks();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
   useEffect(() => {
     const search = typeof window !== "undefined" ? window.location.search : "";
     const full = `${pathname}${search}`;

@@ -37,6 +37,7 @@ import { safeIsCapacitor } from "@/lib/native-bridge";
 import { useI18n } from "@/lib/i18n";
 
 import { resolveNextStep } from "@/lib/next-step";
+import { withTimeout } from "@/lib/timeout";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
@@ -381,9 +382,11 @@ function LoginPage() {
     track("auth.deeplink_login_landing", { scope: redirectScope(search.redirect) });
   }, [search.redirect]);
 
+  const successTriggeredRef = useRef(false);
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session?.user?.email_confirmed_at) {
+      if (session?.user?.email_confirmed_at && !successTriggeredRef.current) {
+        successTriggeredRef.current = true;
         setVerification({ state: "verified", email: session.user.email ?? "" });
         const name =
           (session.user.user_metadata?.display_name as string | undefined)?.split(" ")[0] ??
@@ -1074,25 +1077,27 @@ function LoginPage() {
         eyebrow="Welcome to ILWIR Sports"
         title={successScene ? `Let's go, ${successScene.name}.` : ""}
         subtitle="Your elite journey starts now."
-        autoCloseMs={2200}
+        autoCloseMs={900}
         onDone={async () => {
           setSuccessScene(null);
           // Resolve the real next step (onboarding gate + safe redirect)
-          // instead of trusting ?redirect= blindly — prevents redirect
-          // loops where a not-yet-onboarded user is dumped on a deep link.
-          // A failed profile read must still leave the page: the session is
-          // already authoritative, so fall back to the safe destination.
+          // with strict 2s timeout so a slow profile read can never freeze login.
           let dest: string;
           try {
             const { currentSession } = await import("@/lib/current-user");
-            const user = (await currentSession())?.user ?? null;
+            const session = await withTimeout(currentSession(), 2000, "login session");
+            const user = session?.user ?? null;
             let onboarded: boolean | null = null;
             if (user) {
-              const { data: profile } = await supabase
-                .from("profiles")
-                .select("onboarded")
-                .eq("id", user.id)
-                .maybeSingle();
+              const { data: profile } = await withTimeout(
+                supabase
+                  .from("profiles")
+                  .select("onboarded")
+                  .eq("id", user.id)
+                  .maybeSingle(),
+                2000,
+                "login profile check",
+              );
               onboarded = Boolean(profile?.onboarded);
             }
             dest = resolveNextStep({
@@ -1102,7 +1107,16 @@ function LoginPage() {
           } catch {
             dest = isSafeInternalPath(search.redirect) ? search.redirect : "/";
           }
-          navigate({ to: dest as never });
+          // Guarantee we leave /login even if soft router navigation stalls on mobile.
+          if (typeof window !== "undefined") {
+            const safeDest = isSafeInternalPath(dest) ? dest : "/";
+            window.setTimeout(() => {
+              if (window.location.pathname === "/login") {
+                window.location.replace(safeDest);
+              }
+            }, 1500);
+          }
+          navigate({ to: dest as never, replace: true });
         }}
       />
     </AuthShell>

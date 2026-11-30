@@ -97,13 +97,20 @@ export function CompletionScene({
     }
   }, [open]);
 
+  // Keep latest onDone in a ref so parent re-renders (e.g. auth state updates
+  // on /login) never cancel and restart the autoCloseMs countdown.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
   useEffect(() => {
     // While pending there is no countdown at all: the timer only starts once the
     // parent confirms the real result, so autoCloseMs always measures from success.
     if (!open || !autoCloseMs || pending) return;
-    const id = setTimeout(() => onDone?.(), autoCloseMs);
+    const id = setTimeout(() => onDoneRef.current?.(), autoCloseMs);
     return () => clearTimeout(id);
-  }, [open, autoCloseMs, onDone, pending]);
+  }, [open, autoCloseMs, pending]);
 
   // The scene is portaled to <body>: transformed route ancestors must not
   // turn a fixed viewport overlay into a tall, scrollable nested element.
@@ -112,7 +119,10 @@ export function CompletionScene({
     if (!open || typeof document === "undefined") return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+    return () => {
+      // Never leave body permanently locked if another overlay overlapped us.
+      document.body.style.overflow = previous === "hidden" ? "" : previous;
+    };
   }, [open]);
 
   // Sporty success chime + haptic — fire exactly once per open cycle.

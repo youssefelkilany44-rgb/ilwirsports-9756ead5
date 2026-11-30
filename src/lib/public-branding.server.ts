@@ -11,7 +11,13 @@ import {
   type PublishedBranding,
 } from "@/lib/public-branding";
 
-export async function readPublishedBranding(): Promise<PublishedBranding> {
+const BRANDING_CACHE_TTL_MS = 60_000;
+let brandingCache: { value: PublishedBranding; expiresAt: number } | null = null;
+
+export async function readPublishedBranding(opts?: { bypassCache?: boolean }): Promise<PublishedBranding> {
+  if (!opts?.bypassCache && brandingCache && Date.now() < brandingCache.expiresAt) {
+    return brandingCache.value;
+  }
   try {
     const [icons, social] = await Promise.all([
       supabaseAdmin
@@ -35,7 +41,7 @@ export async function readPublishedBranding(): Promise<PublishedBranding> {
     }
     const getPublicUrl = (path: string) =>
       supabaseAdmin.storage.from("branding").getPublicUrl(path).data.publicUrl;
-    return {
+    const resolved: PublishedBranding = {
       ...resolvePublicBranding(
         icons.data as IconAssetRow | null,
         (social.data ?? []) as SocialAssetRow[],
@@ -43,6 +49,8 @@ export async function readPublishedBranding(): Promise<PublishedBranding> {
       ),
       source: "database",
     };
+    brandingCache = { value: resolved, expiresAt: Date.now() + BRANDING_CACHE_TTL_MS };
+    return resolved;
   } catch {
     // A branding outage must not break navigation, sign-in or publishing.
     return FALLBACK_PUBLIC_BRANDING;
