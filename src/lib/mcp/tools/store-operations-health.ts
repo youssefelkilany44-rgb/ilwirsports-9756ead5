@@ -94,7 +94,8 @@ export default defineTool({
     "Staff-only read-only diagnostic. Inspect real product variant stock/reservations, package price mismatches and configured shipping regions (including destinations outside Malaysia). Does not update products, stock, checkout or shipping.",
   inputSchema: {
     product_id: z.string().uuid().optional(),
-    limit: z.number().int().min(1).max(25).default(10),
+    include_archived: z.boolean().default(false),
+    limit: z.number().int().min(1).max(50).default(25),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -104,8 +105,14 @@ export default defineTool({
       const sb = supabaseServiceRole();
       let productQuery = sb.from("products")
         .select("id,title,status,is_active,preorder,product_kind")
-        .order("title", { ascending: true }).limit(input.limit);
-      if (input.product_id) productQuery = productQuery.eq("id", input.product_id);
+        .order("is_active", { ascending: false })
+        .order("title", { ascending: true })
+        .limit(input.limit);
+      if (input.product_id) {
+        productQuery = productQuery.eq("id", input.product_id);
+      } else if (!input.include_archived) {
+        productQuery = productQuery.neq("status", "archived");
+      }
       const { data: products, error: productError } = await productQuery;
       if (productError) return safeStoreToolError("store_operations_health", "read products", productError, "read_failed");
       if (input.product_id && !(products ?? []).length) return errorResult("Product not found.", "not_found");

@@ -812,7 +812,16 @@ function FloatingAskPillInner() {
               }
             } else if (intent.action === "my_profile_summary") {
               const d = res.data ?? {};
-              answer = `${d.display_name ?? "Player"} · Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
+              const headline = `${d.display_name ?? "Player"}${d.username ? ` (@${d.username})` : ""}`;
+              const stats = `Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
+              answer = [
+                headline,
+                stats,
+                "",
+                "View full profile: https://ilwirsports.app/profile",
+                "Edit profile details: https://ilwirsports.app/settings/account/edit",
+                "Change profile photo guide: https://ilwirsports.app/deep/walkthrough/change_profile_photo",
+              ].join("\n");
             } else {
               answer = res.message ?? "Done.";
             }

@@ -690,7 +690,7 @@ function ProductsPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
-                <table className="w-full min-w-[1060px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[920px] border-collapse text-left text-sm">
                   <caption className="sr-only">Admin products and available row actions</caption>
                   <thead className="border-b border-border bg-foreground/5 text-xs text-muted-foreground">
                     <tr>
@@ -739,7 +739,7 @@ function ProductsPage() {
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           <span className="capitalize">{String(p.product_kind ?? "Not specified").replaceAll("_", " ")}</span>
                         </td>
-                        <td className="min-w-[210px] px-3 py-3 align-middle">
+                        <td className="min-w-[160px] px-3 py-3 align-middle">
                           {canEdit ? (
                             <ProductRailControls productId={p.id} catalogPaymentKind={merchantProductPaymentKind(p)} />
                           ) : (

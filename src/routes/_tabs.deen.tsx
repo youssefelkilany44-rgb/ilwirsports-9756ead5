@@ -6,10 +6,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   getDeenFeed,
+  getPublicDeenContent,
   togglePrayer,
   toggleDuaBookmark,
   updateDeenSettings,
 } from "@/lib/deen.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
 import { formatPrayerTime12h, pickDailySalahQuote } from "@/lib/salah-quotes";
 import { sendTestPushToSelf } from "@/lib/push-test.functions";
@@ -80,6 +82,14 @@ const DEEN_FAQ_EN = [
 ];
 
 export const Route = createFileRoute("/_tabs/deen")({
+  loader: async () => {
+    const publicDeen = await withDeadline(
+      () => getPublicDeenContent(),
+      SSR_LOADER_DEADLINE_MS,
+      { duas: [], cards: [] },
+    );
+    return { publicDeen };
+  },
   head: () => ({
     meta: [
       { title: "Deen — prayer times, sports duas & Quran reflections | ILWIR" },
@@ -127,7 +137,8 @@ function DeenRoute() {
   const { user, session, loading, authConfirmed, actorRevision } = useAuth();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (!mounted || loading || !authConfirmed || !user || session?.user.id !== user.id) return <PublicDeenView />;
+  const { publicDeen } = Route.useLoaderData();
+  if (!mounted || loading || !authConfirmed || !user || session?.user.id !== user.id) return <PublicDeenView initialData={publicDeen} />;
   return <DeenPage key={user.id + ":" + actorRevision} actor={user.id} actorRevision={actorRevision} />;
 }
 
@@ -1297,15 +1308,15 @@ function DeenPage({ actor, actorRevision }: { actor: string; actorRevision: numb
             </div>
           </motion.section>
 
+          {/* DEEN-09 — Morning & Evening Adhkar folded inside Barakah Mode */}
+          <div className="mx-5 mt-5">
+            <AdhkarSection actorId={actor} localDateKey={localDateKey} />
+          </div>
+
           {/* Weekly Momentum — relocated from Profile when Barakah is ON */}
           <AiPlanCard whyDeen={null} profile={null} />
         </>
       )}
-
-      {/* DEEN-09 — Morning & Evening Adhkar (private per-user repetition progress) */}
-      <div className="mx-5 mt-5">
-        <AdhkarSection actorId={actor} localDateKey={localDateKey} />
-      </div>
 
       {/* DEEN-05 — Recharts Consistency Stats (7d / 30d local-TZ private log) */}
       <div className="mx-5 mt-5">

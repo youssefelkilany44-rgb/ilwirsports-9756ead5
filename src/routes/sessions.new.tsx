@@ -1022,7 +1022,19 @@ function NewSessionEditor() {
 
   const next = () => {
     if (!canAdvance(step)) {
-      toast.error("Finish this step first");
+      const reason =
+        step === 0
+          ? !form.sport_id
+            ? "Pick a sport first."
+            : !form.start_at || !form.end_at || new Date(form.end_at).getTime() <= new Date(form.start_at).getTime()
+              ? "Choose a valid start and end time."
+              : "Pick a venue pin on the map to continue."
+          : step === 1
+            ? "Select your play format and capacity to continue."
+            : step === 2
+              ? "Add a verified DuitNow QR for paid sessions, or set fee to Free."
+              : "Finish the required fields in this step first.";
+      toast.error(reason);
       return;
     }
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -1055,9 +1067,8 @@ function NewSessionEditor() {
     navigate({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } });
   };
 
-  // Tap-lock the wizard's high-traffic buttons so a rapid double-tap never
-  // advances two steps or fires `submit` twice before `submitting` flips.
-  const onNext = useOnceAction(next, 500);
+  // R163: Keep synchronous step navigation snappy (0ms cooldown); keep double-tap lock only on async submit.
+  const onNext = next;
   const onSubmit = useOnceAction(submit, 1200);
 
   // Premium motion + a11y polish for step transitions.
@@ -1430,7 +1441,6 @@ function NewSessionEditor() {
             variant="primary"
             size="lg"
             onClick={onNext}
-            disabled={!canAdvance(step)}
             className="flex-[2]"
           >
             Next <ArrowRight className="h-4 w-4" />
@@ -1614,6 +1624,93 @@ function BasicsStep({
           className="premium-input resize-none"
         />
       </Field>
+
+      {/* R163: Fast 1-click PC & mobile date/time/duration preset chips */}
+      <div className="space-y-2 rounded-2xl border border-border bg-card/60 p-3" data-testid="wizard-quick-datetime">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          Quick schedule (1-click)
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { label: "Today", days: 0 },
+            { label: "Tomorrow", days: 1 },
+            { label: "+2 days", days: 2 },
+            { label: "This Sat", days: (6 - new Date().getDay() + 7) % 7 || 7 },
+            { label: "This Sun", days: (7 - new Date().getDay()) % 7 || 7 },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => {
+                const d = new Date();
+                d.setDate(d.getDate() + preset.days);
+                const base = form.start_at ? new Date(form.start_at) : null;
+                const hh = base && Number.isFinite(base.getTime()) ? base.getHours() : 21;
+                const mm = base && Number.isFinite(base.getTime()) ? base.getMinutes() : 0;
+                d.setHours(hh, mm, 0, 0);
+                const durMs =
+                  form.start_at && form.end_at && new Date(form.end_at).getTime() > new Date(form.start_at).getTime()
+                    ? new Date(form.end_at).getTime() - new Date(form.start_at).getTime()
+                    : (sportMeta?.defaultDurationMin ?? 90) * 60_000;
+                const end = new Date(d.getTime() + durMs);
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const fmt = (dt: Date) =>
+                  `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                update({ start_at: fmt(d), end_at: fmt(end) });
+              }}
+              className="min-h-9 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground hover:border-emerald-400/60"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { label: "8:00 PM", h: 20, m: 0 },
+            { label: "8:30 PM", h: 20, m: 30 },
+            { label: "9:00 PM", h: 21, m: 0 },
+            { label: "9:30 PM", h: 21, m: 30 },
+          ].map((slot) => (
+            <button
+              key={slot.label}
+              type="button"
+              onClick={() => {
+                const d = form.start_at ? new Date(form.start_at) : new Date();
+                if (!Number.isFinite(d.getTime())) d.setTime(Date.now());
+                d.setHours(slot.h, slot.m, 0, 0);
+                const durMs = (sportMeta?.defaultDurationMin ?? 90) * 60_000;
+                const end = new Date(d.getTime() + durMs);
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const fmt = (dt: Date) =>
+                  `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                update({ start_at: fmt(d), end_at: fmt(end) });
+              }}
+              className="min-h-9 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-ink hover:bg-emerald-500/20"
+            >
+              {slot.label}
+            </button>
+          ))}
+          {[60, 90, 120].map((mins) => (
+            <button
+              key={mins}
+              type="button"
+              onClick={() => {
+                if (!form.start_at) return;
+                const start = new Date(form.start_at);
+                if (!Number.isFinite(start.getTime())) return;
+                const end = new Date(start.getTime() + mins * 60_000);
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const fmt = (dt: Date) =>
+                  `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                update({ end_at: fmt(end) });
+              }}
+              className="min-h-9 rounded-full border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              {mins}m
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Keep native calendar/time pickers full-width on phones. Two cramped
           datetime-local fields side by side clipped the date at 493px. */}

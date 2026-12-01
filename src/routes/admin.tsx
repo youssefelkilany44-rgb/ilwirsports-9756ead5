@@ -489,7 +489,7 @@ export function useDiagnosticsCollapsed() {
     getPrefsFn({})
       .then((res: any) => {
         if (cancelled) return;
-        const remote = !!res?.diagnosticsCollapsed;
+        const remote = typeof res?.diagnosticsCollapsed === "boolean" ? res.diagnosticsCollapsed : true;
         setCollapsed(remote);
         writeLocalDiagCollapsed(remote);
       })

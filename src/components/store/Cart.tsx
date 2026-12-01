@@ -129,7 +129,11 @@ function normalizeLive(raw: any): NormalizedCart {
         image_url:
           (p?.product_images ?? [])
             .slice()
-            .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
+            .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
+          p?.image_url ??
+          p?.thumbnail_url ??
+          v?.image_url ??
+          null,
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
         slug: p?.slug ?? null,

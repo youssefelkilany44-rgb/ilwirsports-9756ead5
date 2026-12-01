@@ -79,19 +79,19 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
   return (
     <section
       aria-label="Prayer context used for reminders"
-      className="rounded-3xl border border-indigo-400/25 bg-indigo-500/5 p-4"
+      className="rounded-3xl border border-indigo-500/30 bg-indigo-500/10 p-4 [.light_&]:border-indigo-300 [.light_&]:bg-indigo-50"
     >
       <header className="flex items-center gap-2">
-        <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
-        <h3 className="font-display text-sm font-bold text-pearl">Prayer context</h3>
+        <Moon className="h-4 w-4 text-indigo-300 [.light_&]:text-indigo-700" aria-hidden />
+        <h3 className="font-display text-sm font-bold text-foreground">Prayer context</h3>
       </header>
-      <p className="mt-1 text-[11px] leading-relaxed text-indigo-100/90">
+      <p className="mt-1 text-[11px] leading-relaxed text-indigo-100/90 [.light_&]:text-indigo-950/85">
         We highlight the prayer closest to kickoff so players can pray before they play — this note
         rides along with your reminders, 90, 60 &amp; 45 minutes before kickoff.
       </p>
 
       {loading && (
-        <div className="mt-3 flex items-center gap-2 text-xs text-mist">
+        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2
             className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]"
             aria-hidden
@@ -113,7 +113,7 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
       )}
 
       {!loading && !error && ctx && (
-        <div className="mt-3 space-y-2 text-xs text-indigo-100/90">
+        <div className="mt-3 space-y-2 text-xs text-indigo-100/90 [.light_&]:text-indigo-950/90">
           <p data-testid="prayer-context-source">{describePrayerProvenance(ctx)}</p>
           {typeof ctx.fetched_at === "number" && Number.isFinite(ctx.fetched_at) && (
             <p data-testid="prayer-context-freshness" data-fetched-at={ctx.fetched_at}>
@@ -122,8 +122,8 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
           )}
           {ctx.before_kickoff && ctx.label && ctx.time ? (
             <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-indigo-50">
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Prayer</dt>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-indigo-50 [.light_&]:text-indigo-950">
+                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/75 [.light_&]:text-indigo-700">Prayer</dt>
                 <dd>
                   <NextPrayerLine
                     variant="inline"
@@ -139,10 +139,10 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                     }
                   />
                 </dd>
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
-                <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
+                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/75 [.light_&]:text-indigo-700">Venue</dt>
+                <dd className="text-indigo-50 [.light_&]:text-indigo-950">{ctx.venue_name ?? "—"}</dd>
               </dl>
-              <p className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-2 text-[11px] leading-relaxed text-indigo-50/90">
+              <p className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-2 text-[11px] leading-relaxed text-indigo-50/90 [.light_&]:border-indigo-200 [.light_&]:bg-indigo-100/70 [.light_&]:text-indigo-950">
                 {ctx.matched_reminder_window
                   ? friendlyWindow(ctx.matched_reminder_window)
                   : "Prayer reminders, when sent, are timed relative to kickoff."}

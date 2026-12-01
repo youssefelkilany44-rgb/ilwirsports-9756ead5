@@ -11,6 +11,7 @@ export type WalkthroughId =
   | "join_session"
   | "check_in_qr"
   | "update_profile"
+  | "change_profile_photo"
   | "find_mosque"
   | "sessions"
   | "profile"
@@ -22,6 +23,7 @@ export const WALKTHROUGH_IDS: readonly WalkthroughId[] = [
   "join_session",
   "check_in_qr",
   "update_profile",
+  "change_profile_photo",
   "find_mosque",
   "sessions",
   "profile",
@@ -78,6 +80,16 @@ const EN: Record<WalkthroughId, Guide> = {
       "Save — the tick confirms the format",
     ],
     destination: { to: "/settings/account/edit", label: "Edit profile" },
+  },
+  change_profile_photo: {
+    title: "Change profile photo",
+    intro: "Update your athlete avatar in seconds — your photo saves automatically.",
+    steps: [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    destination: { to: "/settings/account/edit", label: "Change photo now" },
   },
   find_mosque: {
     title: "Find the nearest mosque",

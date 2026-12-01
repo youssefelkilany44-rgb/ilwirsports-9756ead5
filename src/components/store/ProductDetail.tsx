@@ -722,6 +722,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
 
 
+  // R163: Shopify-parity ?variant=<id> URL deep-link hydration (takes precedence over saved jersey size).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const vs = data?.product?.product_variants ?? [];
+    if (variantId || vs.length === 0) return;
+    const requestedVariant = new URLSearchParams(window.location.search).get("variant");
+    if (!requestedVariant) return;
+    const match = vs.find((v) => v.id === requestedVariant);
+    if (match) {
+      setVariantId(match.id);
+      setAutoApplied(true);
+    }
+  }, [data?.product, variantId]);
+
   // Auto pre-select the saved jersey size once extras + product are ready.
   useEffect(() => {
     const size = extras.data?.jersey_size;
@@ -737,6 +751,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       setAutoApplied(true);
     }
   }, [extras.data?.jersey_size, data?.product, product?.preorder, variantId, autoApplied]);
+
+  // R163: Keep ?variant=<id> synced in the address bar for shareable Shopify-parity variant links.
+  useEffect(() => {
+    if (typeof window === "undefined" || source !== "live" || !variantId) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("variant") !== variantId) {
+        url.searchParams.set("variant", variantId);
+        window.history.replaceState(window.history.state, "", url.toString());
+      }
+    } catch {
+      /* noop */
+    }
+  }, [variantId, source]);
 
   // CH2: whenever the shopper picks a different variant, revalidate the
   // storefront product query so the "Only N left" badge and add-to-cart

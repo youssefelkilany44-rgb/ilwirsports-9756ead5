@@ -24,7 +24,8 @@ export const getHostedSplitHalvesSettings = createServerFn({method:"GET"})
       config:state.config, started:state.started,
       hasHistory:state.hasHistory, hostingAvailable:state.hostingAvailable,
       canChangePackages:state.canChangePackages,
-      recurrenceBlocked:!!state.session.recurrence_rule,
+      // R163: Series-safe editing is unlocked per occurrence (strictly gated on started/hasHistory).
+      recurrenceBlocked:false,
     };
   });
 

@@ -60,10 +60,18 @@ export default defineTool({
     patch: z
       .object({
         title: z.string().trim().min(1).max(150).optional(),
+        subtitle: z.string().trim().max(240).nullable().optional(),
         description: z.string().trim().max(5000).nullable().optional(),
         price_cents: z.number().int().min(0).optional(),
         compare_at_price_cents: z.number().int().min(0).nullable().optional(),
         product_kind: productKindSchema.optional(),
+        preorder: z.boolean().optional(),
+        weight_g: z.number().int().min(0).max(100_000).nullable().optional(),
+        length_cm: z.number().min(0).max(500).nullable().optional(),
+        width_cm: z.number().min(0).max(500).nullable().optional(),
+        height_cm: z.number().min(0).max(500).nullable().optional(),
+        inventory_policy: z.enum(["deny", "continue"]).optional(),
+        collection_id: z.string().uuid().nullable().optional(),
         seo_title: z.string().trim().max(70).nullable().optional(),
         seo_description: z.string().trim().max(170).nullable().optional(),
         seo_keywords: z.array(z.string().trim().min(1).max(60)).max(20).nullable().optional(),
@@ -91,7 +99,21 @@ export default defineTool({
     if (!before) return errorResult("Product not found", "not_found");
 
     const columns: Record<string, unknown> = {};
-    for (const k of ["title", "description", "price_cents", "compare_at_price_cents", "product_kind"] as const) {
+    for (const k of [
+      "title",
+      "subtitle",
+      "description",
+      "price_cents",
+      "compare_at_price_cents",
+      "product_kind",
+      "preorder",
+      "weight_g",
+      "length_cm",
+      "width_cm",
+      "height_cm",
+      "inventory_policy",
+      "collection_id",
+    ] as const) {
       if (patch[k] !== undefined) columns[k] = patch[k];
     }
     const seoPatch = SEO_KEYS.filter((k) => patch[k] !== undefined);
