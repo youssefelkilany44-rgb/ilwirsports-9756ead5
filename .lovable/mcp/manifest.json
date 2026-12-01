@@ -6,12 +6,15 @@
     "type": "oauth",
     "issuer": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1",
     "resource": "https://ilwirsports.app/mcp",
+    "resource_name": "ILWIR Sports",
+    "resource_documentation": "https://ilwirsports.app/about",
     "require_oauth_client_claim": true,
     "accepted_audiences": [
       "authenticated",
       "https://ilwirsports.app/mcp"
     ],
-    "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json"
+    "jwks_uri": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/.well-known/jwks.json",
+    "clock_tolerance_seconds": 60
   },
   "mcp": {
     "server": {
@@ -20,6 +23,146 @@
       "title": "ILWIR Sports"
     },
     "tools": [
+      {
+        "name": "store_get_product_skills",
+        "title": "Store: 5-Pillar product creation & page design skills",
+        "description": "Staff only (read-only). Returns the canonical ILWIR Sports 5-Pillar product creation, copy, media, pricing/rails, visual page design, and launch playbook plus the exact MCP tool sequence for agents.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "pillar": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "Optional pillar number (1–5) to filter"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_list_customers",
+        "title": "Store: list customers with order count & spend",
+        "description": "Staff only (read-only). Shopify-parity customer directory showing customers with order count, paid spend total (MYR cents), last order date, display name, and city. Supports search filter and limit (max 100).",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "search": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Filter by display name, username, or city"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "only_with_orders": {
+              "type": "boolean",
+              "default": true,
+              "description": "When true, returns customers who have placed >= 1 store order"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_send_fcm_push",
+        "title": "Admin: send closed-app FCM push notification (preview -> confirm)",
+        "description": "Admin only. Two-step (preview -> confirm_token) closed-app / lock-screen FCM push dispatcher. Targets a single user_id, a city, or all active opted-in push tokens (max 250 tokens per run), honoring profiles_private opt-out preferences. Always call without confirm_token first to inspect recipient count and FCM readiness, then confirm with the returned confirm_token after explicit owner approval.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "target_mode": {
+              "type": "string",
+              "enum": [
+                "user",
+                "city",
+                "all_active_tokens"
+              ]
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Required when target_mode='user'"
+            },
+            "city": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "description": "Required when target_mode='city'"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "body": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 240
+            },
+            "deep_link": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "default": "/"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "promos",
+                "sessions",
+                "deen",
+                "messages"
+              ],
+              "default": "promos"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200,
+              "description": "Audit reason (minimum 8 characters)"
+            },
+            "confirm_token": {
+              "type": "string",
+              "description": "Single-use confirm_token from preview step"
+            }
+          },
+          "required": [
+            "target_mode",
+            "title",
+            "body",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
       {
         "name": "store_adjust_inventory",
         "title": "Preview or confirm an audited physical inventory adjustment",
@@ -8277,7 +8420,10 @@
                 },
                 "receipt_state": {
                   "type": "string",
-                  "const": "readable"
+                  "enum": [
+                    "readable",
+                    "unavailable"
+                  ]
                 },
                 "receipts": {
                   "type": "array",
@@ -12364,6 +12510,9 @@
                   "type": "string",
                   "const": "https://ilwirsports.app/mcp"
                 },
+                "resource_binding": {
+                  "type": "string"
+                },
                 "authentication": {
                   "type": "string",
                   "const": "verified_sdk_identity"
@@ -12421,6 +12570,7 @@
                 "request_id",
                 "checked_at",
                 "resource",
+                "resource_binding",
                 "authentication",
                 "role_lookup",
                 "staff_roles",
@@ -13856,11 +14006,15 @@
               "type": "string",
               "format": "uuid"
             },
+            "include_archived": {
+              "type": "boolean",
+              "default": false
+            },
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 25,
-              "default": 10
+              "maximum": 50,
+              "default": 25
             }
           },
           "additionalProperties": false,
@@ -20058,6 +20212,17 @@
                   "minLength": 1,
                   "maxLength": 150
                 },
+                "subtitle": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 240
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "description": {
                   "anyOf": [
                     {
@@ -20091,6 +20256,75 @@
                     "power_up",
                     "digital_download",
                     "external_link"
+                  ]
+                },
+                "preorder": {
+                  "type": "boolean"
+                },
+                "weight_g": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "length_cm": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "width_cm": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height_cm": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "inventory_policy": {
+                  "type": "string",
+                  "enum": [
+                    "deny",
+                    "continue"
+                  ]
+                },
+                "collection_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "seo_title": {
@@ -23347,6 +23581,9 @@
                 "configured": {
                   "$ref": "#/properties/result/properties/enabled"
                 },
+                "ready": {
+                  "$ref": "#/properties/result/properties/enabled"
+                },
                 "accepting_domains": {
                   "type": "array",
                   "items": {
@@ -23359,9 +23596,6 @@
                       "team_league"
                     ]
                   }
-                },
-                "ready": {
-                  "$ref": "#/properties/result/properties/enabled"
                 },
                 "domain_rules": {
                   "type": "object",
@@ -23946,6 +24180,9 @@
                         "configured": {
                           "$ref": "#/properties/result/anyOf/0/properties/checks/properties/enabled"
                         },
+                        "ready": {
+                          "$ref": "#/properties/result/anyOf/0/properties/checks/properties/enabled"
+                        },
                         "accepting_domains": {
                           "type": "array",
                           "items": {
@@ -23958,9 +24195,6 @@
                               "team_league"
                             ]
                           }
-                        },
-                        "ready": {
-                          "$ref": "#/properties/result/anyOf/0/properties/checks/properties/enabled"
                         },
                         "domain_rules": {
                           "type": "object",
