@@ -84,9 +84,10 @@ const DEEN_FAQ_EN = [
 export const Route = createFileRoute("/_tabs/deen")({
   loader: async () => {
     const publicDeen = await withDeadline(
-      () => getPublicDeenContent(),
+      getPublicDeenContent(),
       SSR_LOADER_DEADLINE_MS,
       { duas: [], cards: [] },
+      "deen public content",
     );
     return { publicDeen };
   },
@@ -151,6 +152,7 @@ type Card = {
   theme: string | null;
 };
 type DeenSettings = {
+  prayer_closing_alert_minutes?: number | null;
   dhikr_count: number;
   dhikr_target: number;
   reminders_enabled: boolean;

@@ -291,11 +291,12 @@ function OverviewPage() {
     return "progress";
   };
 
-  const sections: { id: "hosting" | "progress" | "store"; title: string; items: typeof unlocked }[] = [
+  const allSections: { id: "hosting" | "progress" | "store"; title: string; items: typeof unlocked }[] = [
     { id: "hosting", title: "Hosting & Visibility", items: unlocked.filter((g) => perkGroup(g.key) === "hosting") },
     { id: "progress", title: "Matchday & Progress", items: unlocked.filter((g) => perkGroup(g.key) === "progress") },
     { id: "store", title: "Store & Identity", items: unlocked.filter((g) => perkGroup(g.key) === "store") },
-  ].filter((sec) => sec.items.length > 0);
+  ];
+  const sections = allSections.filter((sec) => sec.items.length > 0);
 
   return (
     <main className="min-h-dvh bg-background">

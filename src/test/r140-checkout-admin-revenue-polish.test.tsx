@@ -66,10 +66,10 @@ describe("R140 Workstream B: Admin Manual Rail Quick-Approval & Live vs Sandbox 
   });
 
   it("TransactionStream resolveRowMode surfaces immutable LIVE/SANDBOX/FREE mode for all rails", () => {
-    expect(resolveRowMode({ provider: "whatsapp", orders: { payment_mode: "sandbox" } }).label).toBe("SANDBOX");
-    expect(resolveRowMode({ provider: "duitnow", orders: { payment_mode: "live" } }).label).toBe("LIVE");
-    expect(resolveRowMode({ provider: "hitpay", orders: { payment_mode: "sandbox" } }).label).toBe("SANDBOX");
-    expect(resolveRowMode({ provider: "duitnow", orders: { payment_mode: "free" } }).label).toBe("FREE");
+    expect(resolveRowMode({ provider: "whatsapp", orders: { payment_mode: "sandbox" } } as unknown as Parameters<typeof resolveRowMode>[0]).label).toBe("SANDBOX");
+    expect(resolveRowMode({ provider: "duitnow", orders: { payment_mode: "live" } } as unknown as Parameters<typeof resolveRowMode>[0]).label).toBe("LIVE");
+    expect(resolveRowMode({ provider: "hitpay", orders: { payment_mode: "sandbox" } } as unknown as Parameters<typeof resolveRowMode>[0]).label).toBe("SANDBOX");
+    expect(resolveRowMode({ provider: "duitnow", orders: { payment_mode: "free" } } as unknown as Parameters<typeof resolveRowMode>[0]).label).toBe("FREE");
   });
 
   it("Store analytics separates Sandbox Volume into a dedicated non-financial ledger tab", () => {

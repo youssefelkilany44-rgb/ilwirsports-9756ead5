@@ -184,7 +184,7 @@ async function handler() {
     // Monthly freeze refill: 2 freezes/month for active Plus/Pro/Elite members, 1 for free baseline.
     let userAllowance = DEFAULT_FREEZE_ALLOWANCE;
     try {
-      const { data: tierRow } = await supabase
+      const { data: tierRow } = await supabaseAdmin
         .from("memberships")
         .select("tier,status")
         .eq("user_id", userId)

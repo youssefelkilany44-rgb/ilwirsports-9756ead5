@@ -221,7 +221,7 @@ export function buildArticleReflections(input: {
       body_md: a.body_md ?? "",
       faq: Array.isArray(a.faq) ? a.faq : [],
     });
-    if (!geo.pass) {
+    if (!geo.passes_gate) {
       const missingGates = Object.entries(geo.gates ?? {})
         .filter(([, ok]) => !ok)
         .map(([name]) => name);

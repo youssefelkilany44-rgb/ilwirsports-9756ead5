@@ -1090,11 +1090,11 @@ function LoginPage() {
             let onboarded: boolean | null = null;
             if (user) {
               const { data: profile } = await withTimeout(
-                supabase
+                Promise.resolve(supabase
                   .from("profiles")
                   .select("onboarded")
                   .eq("id", user.id)
-                  .maybeSingle(),
+                  .maybeSingle()),
                 2000,
                 "login profile check",
               );

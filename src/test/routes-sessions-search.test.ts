@@ -68,7 +68,7 @@ describe("route typing smoke", () => {
         to: "/login",
         search: { redirect: "/sessions" },
       } as const satisfies LinkProps<"a", RegisteredRouter, "/", "/login">,
-      { to: "/checkout/success" } as const satisfies LinkProps<
+      { to: "/checkout/success", search: { order_id: undefined } } as const satisfies LinkProps<
         "a",
         RegisteredRouter,
         "/",

@@ -935,7 +935,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
                 onChange={setSelectedGiftVariantId}
               />
             )}
-            <CheckoutItemsSummary cart={cart} />
+            {cart && <CheckoutItemsSummary cart={cart} />}
             {/* A failed refetch keeps stale data mounted but disables Continue;
                 say why and offer Retry instead of a silent dead button. */}
             {/* A personalised bag line needs its printing chosen (or re-chosen):
@@ -1115,7 +1115,7 @@ function PaymentStep({
   mode: CheckoutMode;
   source: CheckoutSource;
   form: any;
-  cart: NormalizedCart;
+  cart: NormalizedCart | null;
   digital: boolean;
   total: number;
   appliedReward: { code: string; percent: number } | null;
@@ -1851,7 +1851,7 @@ function SandboxPaymentStep({
   onComplete,
 }: {
   form: any;
-  cart: NormalizedCart;
+  cart: NormalizedCart | null;
   total: number;
   appliedReward: { code: string; percent: number } | null;
   expectedQuoteHash?: string;
@@ -1922,7 +1922,7 @@ function SandboxPaymentStep({
 
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.amount")}</p>
-        <p className="mt-1 text-2xl font-bold text-pearl">{fmt(total, cart.currency)}</p>
+        <p className="mt-1 text-2xl font-bold text-pearl">{fmt(total, cart?.currency ?? "MYR")}</p>
       </div>
 
       <div>
@@ -1956,7 +1956,7 @@ function SandboxPaymentStep({
       {terminal && (
         <HitPayTerminal
           total={terminal.total}
-          currency={cart.currency}
+          currency={cart?.currency ?? "MYR"}
           method={payMethod}
           state={terminalState}
           onApprove={() => pay.mutate("success")}

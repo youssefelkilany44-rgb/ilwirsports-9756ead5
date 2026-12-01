@@ -1,3 +1,4 @@
+import { useIsAdmin } from "@/lib/use-is-admin";
 /**
  * HomeCompeteCard — Compete arena entry on the home feed.
  * Premium emerald gradient card surfacing live + open Flex League seasons.
@@ -19,7 +20,7 @@ const HOME_COMPETE_COUNTS_REV = "server-fn-only-v2";
 export function HomeCompeteCard() {
   const { t } = useI18n();
   const { user, isReady } = useAuthReady();
-  const { isAdmin } = useAuth();
+  const isAdmin = useIsAdmin() === true;
   const { reduced } = useMotionPreference();
   const competeFlag = useFeatureFlag("tournaments");
   const competePublicEnabled = competeFlag.enabled;

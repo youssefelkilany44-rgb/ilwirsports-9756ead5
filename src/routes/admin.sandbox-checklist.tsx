@@ -191,7 +191,7 @@ function SandboxChecklist() {
         <ol className="mt-3 space-y-0">
           <Step done={!!latestHitpay}>
             Go to{" "}
-            <Link to="/checkout" className="text-emerald-300 underline">
+            <Link to="/checkout" search={{ order_id: undefined }} className="text-emerald-300 underline">
               /checkout
             </Link>
             , fill shipping, pick <b>Card / FPX / e-wallet</b>, hit <b>Pay securely</b>.

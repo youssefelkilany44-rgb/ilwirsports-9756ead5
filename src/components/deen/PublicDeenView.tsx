@@ -134,7 +134,7 @@ export function PublicDeenView({ initialData }: PublicDeenViewProps = {}) {
                     <p className="text-foreground/85">{item.translation}</p>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-emerald-ink">
-                    {item.target}×
+                    {item.targetCount}×
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{item.source}</td>
                 </tr>

@@ -38,7 +38,7 @@ describe("R145: Membership Overview Luxury Grouping, Light-Mode Dark-Spot Fixes,
   });
 
   it("customerCommerceInvalidation also refreshes waiting-payment Orders badge and league eligibility", () => {
-    const keys: readonly unknown[][] = [];
+    const keys: (readonly unknown[])[] = [];
     const inv = customerCommerceInvalidation("u1", 1, () => true, (k) => keys.push(k));
     inv.notify();
     expect(keys).toContainEqual(["customer-waiting-orders-count"]);

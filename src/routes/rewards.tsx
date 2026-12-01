@@ -508,6 +508,7 @@ function RewardRow({
       {reward.unlocked && !expired && (
         <Link
           to="/checkout"
+          search={{ order_id: undefined }}
           className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:text-emerald-400"
         >
           Use at checkout →
