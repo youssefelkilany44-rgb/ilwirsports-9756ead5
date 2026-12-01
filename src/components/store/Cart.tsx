@@ -42,6 +42,7 @@ import { computeGwpState, formatMoney } from "@/lib/store-offers";
 import { parseQuoteLineIssues, useCommerceQuote, type QuoteLineIssue } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/commerce-events";
@@ -270,6 +271,22 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
     if (!raw) return EMPTY;
     return source === "preview" ? normalizePreview(raw) : normalizeLive(raw);
   }, [raw, source]);
+  const cartProductIds = useMemo(
+    () => Array.from(new Set((data.items ?? []).map((it) => it.product.id).filter((id): id is string => Boolean(id)))),
+    [data.items],
+  );
+  const cartPaymentMethods = useRealtimePaymentMethods({
+    domain: "store",
+    productIds: cartProductIds,
+    errorToastHandledLocally: true,
+  });
+  const hasMixedRailConflict =
+    source === "live" &&
+    cartProductIds.length > 1 &&
+    !cartPaymentMethods.isRefreshing &&
+    !cartPaymentMethods.isError &&
+    Array.isArray(cartPaymentMethods.rails) &&
+    cartPaymentMethods.rails.length === 0;
   const quoteQuery = useCommerceQuote({
     items: cartRowsToQuoteItems(raw?.items ?? []),
     shipping_country: "MY",
@@ -683,10 +700,23 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
               </div>
             )}
 
+            {hasMixedRailConflict && (
+              <div
+                role="alert"
+                data-testid="cart-mixed-rail-conflict"
+                className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-left text-xs text-amber-100"
+              >
+                <p className="font-semibold">Mixed payment methods in your cart</p>
+                <p className="mt-1 text-amber-100/80">
+                  Some items in your bag require different payment methods and cannot be paid together in one checkout. Remove one item to continue.
+                </p>
+              </div>
+            )}
+
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
               onClick={() => { if (!editLock.current) goCheckout(); }}
-              disabled={!quoteQuery.data || quoteQuery.isError || editing}
+              disabled={!quoteQuery.data || quoteQuery.isError || editing || hasMixedRailConflict}
             >
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>

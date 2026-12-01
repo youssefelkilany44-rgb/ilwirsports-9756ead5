@@ -25,7 +25,11 @@ const OfflineStandaloneArena = lazy(() =>
   import("@/components/arena/StandaloneArenaPage").then((m) => ({ default: m.StandaloneArenaPage })),
 );
 import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
-import { isCommerceConversionRoute } from "@/lib/worship-privacy";
+import { isCommerceConversionRoute, isWorshipContext } from "@/lib/worship-privacy";
+import { captureCommerceAttribution } from "@/lib/commerce-attribution";
+import { getPublicAdPixels } from "@/lib/ad-tracking-settings.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
 import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
 import { withTimeout } from "@/lib/timeout";
@@ -157,9 +161,21 @@ type MetaPixelFunction = ((...args: unknown[]) => void) & {
 };
 
 function MetaPixelLoader() {
+  const fetchPixels = useServerFn(getPublicAdPixels);
+  const { data: pixels } = useQuery({
+    queryKey: ["public-ad-pixels"],
+    queryFn: () => fetchPixels(),
+    staleTime: 5 * 60_000,
+    enabled: typeof window !== "undefined" && !isWorshipContext(window.location.pathname),
+  });
+  const resolvedPixelId = String(
+    pixels?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID || "",
+  ).trim();
+
   useEffect(() => {
-    const pixelId = String(import.meta.env.VITE_META_PIXEL_ID ?? "").trim();
+    const pixelId = resolvedPixelId;
     if (!pixelId || typeof window === "undefined" || typeof document === "undefined") return;
+    if (isWorshipContext(window.location.pathname)) return;
 
     const w = window as Window & { fbq?: MetaPixelFunction };
     let installed: MetaPixelFunction | null = null;
@@ -540,17 +556,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // and personalisation were never actually gated.
       //
       // Both tags are now appended by the consent bootstrap in RootShell,
-      // immediately after the defaults are set. Site ownership for AdSense is
+      // immediately after the defaults are set (and omitted on /deen & worship
+      // routes for strict zero-tracker isolation). Site ownership for AdSense is
       // asserted by the `google-adsense-account` meta tag above, which is
       // Google's documented verification signal and does not depend on the
       // loader tag being present in the raw HTML.
-
-
-
-      {
-        children:
-          "window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', 'G-275K6EML37');",
-      },
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -609,6 +619,10 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // R166: Capture UTM/fbclid/ttclid/gclid attribution on non-worship landing routes
+  useEffect(() => {
+    captureCommerceAttribution();
+  }, [pathname]);
   // A publisher toggle is applied without a hard page refresh. Changes
   // broadcast to other same-origin tabs, while public /play also polls every
   // 45s to pick up edits from a different visitor/device.

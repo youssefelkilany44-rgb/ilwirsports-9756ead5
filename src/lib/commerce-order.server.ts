@@ -231,6 +231,20 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   const receipt=assertCheckoutCreationReceipt(raw,binding,"create");
   const saved={...receipt.order,creation_request_id:binding.p_request_id,creation_created:receipt.created} as SavedOrder;
   if(!receipt.created)return saved;
+  // R166: Persist validated first-party ad attribution post-RPC (preserving immutable quote hash)
+  try {
+    const { sanitizeCommerceAttribution } = await import("@/lib/commerce-attribution");
+    const attr = sanitizeCommerceAttribution((input as any)?.attribution);
+    if (attr) {
+      await (client as any)
+        .from("orders")
+        .update({ attribution: attr })
+        .eq("id", saved.id)
+        .is("attribution", null);
+    }
+  } catch {
+    // Non-fatal: never block order creation on attribution persistence
+  }
   try {
     const { recordStoreEvent } = await import("@/lib/store-events.server");
     await recordStoreEvent({ event: "checkout_start", order_id: saved.id, user_id: userId,

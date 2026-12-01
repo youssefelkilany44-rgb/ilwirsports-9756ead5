@@ -1,9 +1,13 @@
 /**
- * R165b — Server-side Conversion APIs (Meta CAPI + TikTok Events API).
+ * R165b + R166 — Server-side Conversion APIs (Meta CAPI + TikTok Events API).
  *
  * Fires idempotent `Purchase` / `CompletePayment` events on live paid store orders
  * using `event_id = orderId` so browser + server events deduplicate cleanly in
  * Meta Events Manager and TikTok Events Manager even under iOS ITP / ad blockers.
+ *
+ * Reads public Pixel IDs from `store_settings` (fallback: env) and private CAPI
+ * tokens from Supabase Vault via `ad_runtime_conversion_credentials_v1` (fallback: env).
+ * Sends Meta Graph API token via `Authorization: Bearer` header (never query string).
  * Never throws or blocks webhook settlement.
  */
 import { createHash } from "node:crypto";
@@ -29,6 +33,50 @@ export interface ServerPurchaseEvent {
   clientIp?: string | null;
   clientUserAgent?: string | null;
   contentIds?: string[];
+  testEventCode?: string | null;
+}
+
+export interface ResolvedAdConversionConfig {
+  metaPixelId: string;
+  metaToken: string;
+  tiktokPixelId: string;
+  tiktokToken: string;
+}
+
+export async function resolveAdConversionConfig(): Promise<ResolvedAdConversionConfig> {
+  let dbMetaPixel = "";
+  let dbTikTokPixel = "";
+  let vaultMetaToken = "";
+  let vaultTikTokToken = "";
+
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [settingsRes, credsRes] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("store_settings")
+        .select("meta_pixel_id, tiktok_pixel_id")
+        .limit(1)
+        .maybeSingle(),
+      (supabaseAdmin as any).rpc("ad_runtime_conversion_credentials_v1"),
+    ]);
+    if (settingsRes?.data) {
+      dbMetaPixel = String(settingsRes.data.meta_pixel_id ?? "").trim();
+      dbTikTokPixel = String(settingsRes.data.tiktok_pixel_id ?? "").trim();
+    }
+    if (credsRes?.data && typeof credsRes.data === "object") {
+      vaultMetaToken = String(credsRes.data.meta_capi_access_token ?? "").trim();
+      vaultTikTokToken = String(credsRes.data.tiktok_events_api_token ?? "").trim();
+    }
+  } catch {
+    // Fall back cleanly to process.env if DB/Vault is unavailable
+  }
+
+  return {
+    metaPixelId: dbMetaPixel || (process.env.VITE_META_PIXEL_ID || process.env.META_PIXEL_ID || "").trim(),
+    metaToken: vaultMetaToken || (process.env.META_CAPI_ACCESS_TOKEN || "").trim(),
+    tiktokPixelId: dbTikTokPixel || (process.env.VITE_TIKTOK_PIXEL_ID || process.env.TIKTOK_PIXEL_ID || "").trim(),
+    tiktokToken: vaultTikTokToken || (process.env.TIKTOK_EVENTS_API_TOKEN || "").trim(),
+  };
 }
 
 export async function dispatchServerPurchaseConversions(ev: ServerPurchaseEvent): Promise<{
@@ -39,22 +87,26 @@ export async function dispatchServerPurchaseConversions(ev: ServerPurchaseEvent)
     meta: "skipped",
     tiktok: "skipped",
   };
+  const cfg = await resolveAdConversionConfig();
   const eventTime = Math.floor(Date.now() / 1000);
   const em = sha256Norm(ev.email);
   const ph = sha256Norm(ev.phone?.replace(/[^\d+]/g, ""));
   const ext = sha256Norm(ev.externalId);
+  const testCode = (ev.testEventCode ?? "").trim();
 
-  // 1. Meta Conversions API (Graph v21.0)
-  const metaPixelId = (process.env.VITE_META_PIXEL_ID || process.env.META_PIXEL_ID || "").trim();
-  const metaToken = (process.env.META_CAPI_ACCESS_TOKEN || "").trim();
-  if (metaPixelId && metaToken) {
+  // 1. Meta Conversions API (Graph v21.0) — Authorization: Bearer header (never query string)
+  if (cfg.metaPixelId && cfg.metaToken) {
     try {
       const r = await fetch(
-        `https://graph.facebook.com/v21.0/${encodeURIComponent(metaPixelId)}/events?access_token=${encodeURIComponent(metaToken)}`,
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.metaPixelId)}/events`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cfg.metaToken}`,
+          },
           body: JSON.stringify({
+            ...(testCode ? { test_event_code: testCode } : {}),
             data: [
               {
                 event_name: "Purchase",
@@ -89,19 +141,18 @@ export async function dispatchServerPurchaseConversions(ev: ServerPurchaseEvent)
   }
 
   // 2. TikTok Events API (v1.3)
-  const ttPixelId = (process.env.VITE_TIKTOK_PIXEL_ID || process.env.TIKTOK_PIXEL_ID || "").trim();
-  const ttToken = (process.env.TIKTOK_EVENTS_API_TOKEN || "").trim();
-  if (ttPixelId && ttToken) {
+  if (cfg.tiktokPixelId && cfg.tiktokToken) {
     try {
       const r = await fetch("https://business-api.tiktok.com/open_api/v1.3/event/track/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Access-Token": ttToken,
+          "Access-Token": cfg.tiktokToken,
         },
         body: JSON.stringify({
           event_source: "web",
-          event_source_id: ttPixelId,
+          event_source_id: cfg.tiktokPixelId,
+          ...(testCode ? { test_event_code: testCode } : {}),
           data: [
             {
               event: "CompletePayment",
@@ -124,7 +175,7 @@ export async function dispatchServerPurchaseConversions(ev: ServerPurchaseEvent)
                 value: ev.value,
                 content_type: "product",
                 ...(ev.contentIds?.length
-                  ? { contents: ev.contentIds.map((id) => ({ content_id: id })) }
+                  ? { contents: ev.contentIds.map((id) => ({ content_id: id, content_type: "product" })) }
                   : {}),
               },
             },

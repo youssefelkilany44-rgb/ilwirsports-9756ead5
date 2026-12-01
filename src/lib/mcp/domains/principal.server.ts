@@ -34,6 +34,27 @@ export async function resolveVerifiedPrincipal(ctx:ToolContext,full:boolean):Pro
   let sb: ReturnType<typeof supabaseForUser>;
   try { sb=supabaseForUser(ctx); } catch { throw new Error("principal backend unavailable"); }
   const signal=AbortSignal.timeout(5000);
+  // R166: Fast 1-RTT service_role principal resolution via public.get_mcp_principal
+  // when available, falling back cleanly to user-scoped has_role + RLS host lookup.
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: fast, error: fastErr } = await (supabaseAdmin as any)
+      .rpc("get_mcp_principal", { _user_id: userId })
+      .abortSignal(signal);
+    if (!fastErr && fast && typeof fast === "object" && Array.isArray(fast.staff_roles)) {
+      const fastRoles = (fast.staff_roles as unknown[]).filter(
+        (r): r is string => typeof r === "string" && (STAFF_ROLES as readonly string[]).includes(r),
+      );
+      return {
+        authenticated: true,
+        staffRole: fastRoles[0] ?? null,
+        staffRoles: fastRoles,
+        isHost: fast.is_host === true,
+      };
+    }
+  } catch {
+    // Fallback to user-scoped checks below
+  }
   const [roles,host]=await Promise.all([
     Promise.all(STAFF_ROLES.map(async role=>{
       try {

@@ -22,6 +22,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
+import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
 import {
   PostPurchaseSuggestionsRail,
   pickPostPurchaseSuggestions,
@@ -933,6 +934,14 @@ function GuestReceiptView({
             Sign in to access my library
           </PremiumButton>
         )}
+        {/* R166: Guest receipt return / refund appeal & support card */}
+        {isGuestPaid && (
+          <GuestReceiptHelpCard
+            orderId={orderId}
+            guestToken={token}
+            status={guestStatus}
+          />
+        )}
         {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
         <PostPurchaseRail
           enabled={!isSandboxPayment && isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
@@ -940,6 +949,54 @@ function GuestReceiptView({
         />
       </div>
     </ConfirmationShell>
+  );
+}
+
+function GuestReceiptHelpCard({
+  orderId,
+  guestToken,
+  status,
+}: {
+  orderId: string;
+  guestToken: string;
+  status: string;
+}) {
+  const [appealOpen, setAppealOpen] = useState(false);
+  const orderRef = orderId.slice(0, 8).toUpperCase();
+  const canAppeal = ["paid", "packed", "shipped", "delivered"].includes(status);
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4 text-left" data-testid="guest-receipt-help-card">
+      <p className="text-xs font-semibold text-foreground">Need help with order #{orderRef}?</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {status === "refund_requested"
+          ? "Your refund appeal is under review by our store team."
+          : "Submit a return or refund appeal directly from this receipt, or contact support."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {canAppeal && (
+          <button
+            type="button"
+            onClick={() => setAppealOpen(true)}
+            className="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-emerald-400/50"
+          >
+            Request return / refund
+          </button>
+        )}
+        <a
+          href={`/settings/support/contact?order=${encodeURIComponent(orderId)}`}
+          className="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
+          Contact support
+        </a>
+      </div>
+      <OrderRefundAppealModal
+        open={appealOpen}
+        onClose={() => setAppealOpen(false)}
+        orderId={orderId}
+        orderRef={orderRef}
+        guestToken={guestToken}
+      />
+    </div>
   );
 }
 

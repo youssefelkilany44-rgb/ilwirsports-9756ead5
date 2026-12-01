@@ -15,6 +15,7 @@ import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-sett
 import { getStoreEarlyAccessPromoStatus, setFeatureFlags } from "@/lib/feature-flags.functions";
 import { getStoreTrustSettings, setStoreTrustSettings } from "@/lib/store-trust.functions";
 import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
+import { AdTrackingSettingsPanel } from "@/components/admin/AdTrackingSettingsPanel";
 
 // PaymentMethodsPanel superseded by PaymentCommandCenter for unified commerce (Spec 028)
 export const PaymentMethodsPanel = PaymentCommandCenter;
@@ -137,6 +138,7 @@ function StoreSettingsPage() {
       <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
+      <AdTrackingSettingsPanel />
     </div>
   );
 }

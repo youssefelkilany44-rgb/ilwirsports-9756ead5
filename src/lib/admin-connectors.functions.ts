@@ -80,18 +80,22 @@ export const getAdminConnectorStatuses = createServerFn({ method: "GET" })
       ),
     ]);
 
-    const [{ fcmConfigStatus }, { checkHitpayBootStatus }] = await Promise.all([
+    const [{ fcmConfigStatus }, { checkHitpayBootStatus }, { resolveAdConversionConfig }] = await Promise.all([
       import("@/lib/fcm.server"),
       import("@/lib/hitpay-mode"),
+      import("@/lib/commerce-capi.server"),
     ]);
     const fcm = fcmConfigStatus();
     const hitpay = checkHitpayBootStatus();
+    const adConfig = await resolveAdConversionConfig();
 
     const hasLovableKey = Boolean(process.env.LOVABLE_API_KEY);
     const hasGscKey = Boolean(process.env.GOOGLE_SEARCH_CONSOLE_API_KEY);
     const gscConfigured =
       hasLovableKey && hasGscKey ? true : hasLovableKey || hasGscKey ? null : false;
     const emailConfigured = Boolean(process.env.LOVABLE_API_KEY);
+    const metaConfigured = Boolean(adConfig.metaPixelId);
+    const tiktokConfigured = Boolean(adConfig.tiktokPixelId);
 
     const evidenceByConnector: Record<string, ConnectorEvidence> = {
       gsc: evidence(
@@ -102,11 +106,11 @@ export const getAdminConnectorStatuses = createServerFn({ method: "GET" })
         gscConfigured === null,
       ),
       ga4: evidence(true, true, false, []),
-      metaPixel: evidence(null, true, false, []),
-      tiktokPixel: evidence(false, true, false, []),
-      googleMerchant: evidence(null, true, false, []),
-      metaFeed: evidence(null, true, false, []),
-      tiktokFeed: evidence(null, true, false, []),
+      metaPixel: evidence(metaConfigured, true, false, [], !metaConfigured && Boolean(adConfig.metaToken)),
+      tiktokPixel: evidence(tiktokConfigured, true, false, [], !tiktokConfigured && Boolean(adConfig.tiktokToken)),
+      googleMerchant: evidence(true, true, false, []),
+      metaFeed: evidence(true, true, false, []),
+      tiktokFeed: evidence(true, true, false, []),
       hitpay: evidence(
         hitpay.ready ? true : hitpay.hasApiKey || hitpay.hasSalt ? null : false,
         hitpayRows.available,

@@ -704,51 +704,70 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
             const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
             if(!evidence){
-              // R165b: Handle subscription cancellation / expiry / suspension webhooks cleanly
+              // R166: Handle verified subscription cancellation / expiry / suspension webhooks
+              // using real membership_provider_subscriptions schema + dedupe BEFORE mutation.
               const rawStatus = String(payload?.status ?? headerType ?? "").toLowerCase();
               const isCancelOrExpire =
                 Boolean(recurringBillingId) &&
                 (rawStatus.includes("cancel") || rawStatus.includes("expir") || rawStatus.includes("suspend"));
-              if (isCancelOrExpire) {
+              if (isCancelOrExpire && recurringBillingId) {
                 const isExpired = rawStatus.includes("expir") || rawStatus.includes("suspend");
+                const cancelDedupeType = isExpired ? "membership_expired" : "membership_cancelled";
+                try {
+                  const { duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
+                    paymentRequestId: recurringBillingId,
+                    eventType: cancelDedupeType,
+                    payload,
+                  });
+                  if (duplicate) return new Response("ok", { status: 200 });
+                } catch {
+                  return new Response("Membership cancellation dedupe unavailable", { status: 503 });
+                }
                 const { data: subRow } = await (supabaseAdmin as any)
                   .from("membership_provider_subscriptions")
-                  .select("id, user_id, tier, status, current_period_end")
-                  .eq("provider", "hitpay")
-                  .eq("provider_subscription_id", recurringBillingId)
-                  .eq("payment_mode", mode)
+                  .select("id, user_id, tier, recurring_billing_id, status, notes")
+                  .eq("recurring_billing_id", recurringBillingId)
                   .maybeSingle();
-                if (subRow?.id) {
-                  await (supabaseAdmin as any)
-                    .from("membership_provider_subscriptions")
-                    .update({
-                      status: isExpired ? "expired" : "cancelled",
-                      cancelled_at: new Date().toISOString(),
-                    })
-                    .eq("id", subRow.id);
-                  if (subRow.user_id) {
+                if (subRow?.id && subRow?.user_id) {
+                  const { data: memRow } = await (supabaseAdmin as any)
+                    .from("memberships")
+                    .select("id, payment_mode, status")
+                    .eq("user_id", subRow.user_id)
+                    .eq("recurring_billing_id", recurringBillingId)
+                    .eq("payment_mode", mode)
+                    .maybeSingle();
+                  if (memRow?.id) {
+                    await (supabaseAdmin as any)
+                      .from("membership_provider_subscriptions")
+                      .update({
+                        status: isExpired ? "expired" : "cancelled",
+                        notes: `${subRow.notes ? `${subRow.notes} | ` : ""}hitpay_${isExpired ? "expired" : "cancelled"}_${new Date().toISOString()}`,
+                      })
+                      .eq("id", subRow.id);
                     await (supabaseAdmin as any)
                       .from("memberships")
                       .update(isExpired ? { status: "expired" } : { cancel_at_period_end: true })
                       .eq("user_id", subRow.user_id)
+                      .eq("recurring_billing_id", recurringBillingId)
+                      .eq("payment_mode", mode)
                       .eq("status", "active");
+                    await logEvent({
+                      event_type: eventType,
+                      order_id: null,
+                      payment_id: payload.id ?? null,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload: {
+                        body_sha256: evidenceHash,
+                        subscription_id: recurringBillingId,
+                        status: payload.status ?? null,
+                        mode,
+                        lifecycle_action: isExpired ? "expired" : "cancelled",
+                      },
+                      error: null,
+                    });
+                    return new Response("ok", { status: 200 });
                   }
-                  await logEvent({
-                    event_type: eventType,
-                    order_id: null,
-                    payment_id: payload.id ?? null,
-                    signature_valid: true,
-                    http_status: 200,
-                    payload: {
-                      body_sha256: evidenceHash,
-                      subscription_id: recurringBillingId,
-                      status: payload.status ?? null,
-                      mode,
-                      lifecycle_action: isExpired ? "expired" : "cancelled",
-                    },
-                    error: null,
-                  });
-                  return new Response("ok", { status: 200 });
                 }
               }
               return park("charge_evidence_unbound_or_non_charge");
@@ -1671,7 +1690,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // still comes from the single helper source of truth.
             .eq("status", paidTransitionStatusPredicate() as "pending")
             .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status, payment_mode",
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, shipping_phone, status, payment_mode",
             )
             .maybeSingle();
 
@@ -1913,31 +1932,57 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
           }
 
-          // R165b: Server-side Meta CAPI + TikTok Events API Purchase conversion
-          // (deduplicated with browser pixel via event_id = orderId; live mode only).
+          // R166: Server-side Meta CAPI + TikTok Events API Purchase conversion
+          // (deduplicated with browser pixel via event_id = orderId; live mode only;
+          // content_ids match Google/Meta/TikTok feeds via catalogVariantItemId).
           if (orderPaymentMode(order) !== "sandbox") {
             try {
-              const { dispatchServerPurchaseConversions } = await import("@/lib/commerce-capi.server");
-              const { data: itemRows } = await (supabaseAdmin as any)
-                .from("order_items")
-                .select("product_id")
-                .eq("order_id", orderId);
-              const productIds = Array.isArray(itemRows)
-                ? itemRows.map((r: any) => String(r?.product_id ?? "")).filter(Boolean)
+              const [{ dispatchServerPurchaseConversions }, { catalogVariantItemId }] = await Promise.all([
+                import("@/lib/commerce-capi.server"),
+                import("@/lib/store-catalog-event-id"),
+              ]);
+              const [{ data: itemRows }, { data: attrOrderRow }] = await Promise.all([
+                (supabaseAdmin as any)
+                  .from("order_items")
+                  .select("variant_id, product_variants(product_id)")
+                  .eq("order_id", orderId),
+                (supabaseAdmin as any)
+                  .from("orders")
+                  .select("shipping_phone, attribution")
+                  .eq("id", orderId)
+                  .maybeSingle(),
+              ]);
+              const contentIds: string[] = Array.isArray(itemRows)
+                ? itemRows
+                    .map((r: any) => {
+                      const vid = String(r?.variant_id ?? "").trim();
+                      const pid = String(r?.product_variants?.product_id ?? "").trim();
+                      return (pid && vid ? catalogVariantItemId(pid, vid) : vid) || "";
+                    })
+                    .filter((id): id is string => Boolean(id))
                 : [];
-              const attr = ((order as any)?.attribution ?? {}) as Record<string, any>;
+              let buyerEmail: string | null = (order as any)?.guest_email ?? null;
+              if (!buyerEmail && (order as any)?.user_id) {
+                try {
+                  const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(String((order as any).user_id));
+                  buyerEmail = authUser?.user?.email ?? null;
+                } catch {
+                  // Best-effort email lookup
+                }
+              }
+              const attr = ((attrOrderRow as any)?.attribution ?? {}) as Record<string, any>;
               await dispatchServerPurchaseConversions({
                 orderId,
                 value: Number((order as any)?.total_cents ?? 0) / 100,
                 currency: String((order as any)?.currency ?? "MYR"),
-                email: (order as any)?.customer_email ?? (order as any)?.shipping_email ?? null,
-                phone: (order as any)?.customer_phone ?? (order as any)?.shipping_phone ?? null,
+                email: buyerEmail,
+                phone: (attrOrderRow as any)?.shipping_phone ?? (order as any)?.shipping_phone ?? null,
                 externalId: (order as any)?.user_id ?? null,
                 fbc: typeof attr.fbc === "string" ? attr.fbc : null,
                 fbp: typeof attr.fbp === "string" ? attr.fbp : null,
                 ttclid: typeof attr.ttclid === "string" ? attr.ttclid : null,
                 ttp: typeof attr.ttp === "string" ? attr.ttp : null,
-                contentIds: productIds,
+                contentIds,
                 eventSourceUrl: "https://ilwirsports.app/checkout/success",
               });
             } catch (capiErr) {

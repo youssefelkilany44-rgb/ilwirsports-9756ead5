@@ -73,6 +73,53 @@ export async function updatePaymentStatusCore(
           const {recordStoreEvent}=await import("@/lib/store-events.server");
           await recordStoreEvent({event:"payment_success",order_id:priorPayment.order_id,user_id:priorPayment.user_id??null,amount_cents:priorPayment.amount_cents??null,currency:priorPayment.currency??null,mode:"live",event_id:priorPayment.order_id});
         }catch{console.warn("Store manual approval committed; analytics event unavailable.");}
+        try{
+          const {fulfilOrderCompetitionEntitlement}=await import("@/lib/order-paid-fulfilment.server");
+          await fulfilOrderCompetitionEntitlement(priorPayment.order_id, null, data.id, userId);
+        }catch{console.warn("Store manual approval committed; competition entitlement convergence skipped.");}
+        try{
+          const [{dispatchServerPurchaseConversions},{catalogVariantItemId}]=await Promise.all([
+            import("@/lib/commerce-capi.server"),
+            import("@/lib/store-catalog-event-id"),
+          ]);
+          const [{data:ordRow},{data:itemRows}]=await Promise.all([
+            (supabaseAdmin as any).from("orders").select("id,user_id,total_cents,currency,guest_email,shipping_phone,attribution").eq("id",priorPayment.order_id).maybeSingle(),
+            (supabaseAdmin as any).from("order_items").select("variant_id,product_variants(product_id)").eq("order_id",priorPayment.order_id),
+          ]);
+          const contentIds: string[] = Array.isArray(itemRows)
+            ? itemRows
+                .map((r: any) => {
+                  const vid = String(r?.variant_id ?? "").trim();
+                  const pid = String(r?.product_variants?.product_id ?? "").trim();
+                  return (pid && vid ? catalogVariantItemId(pid, vid) : vid) || "";
+                })
+                .filter((id): id is string => Boolean(id))
+            : [];
+          let buyerEmail: string | null = ordRow?.guest_email ?? null;
+          if (!buyerEmail && ordRow?.user_id) {
+            try {
+              const { data: u } = await supabaseAdmin.auth.admin.getUserById(String(ordRow.user_id));
+              buyerEmail = u?.user?.email ?? null;
+            } catch (emailErr) {
+              console.warn("Store manual approval CAPI email lookup skipped.", emailErr);
+            }
+          }
+          const attr=(ordRow?.attribution??{}) as Record<string,any>;
+          await dispatchServerPurchaseConversions({
+            orderId:priorPayment.order_id,
+            value:Number(ordRow?.total_cents??priorPayment.amount_cents??0)/100,
+            currency:String(ordRow?.currency??priorPayment.currency??"MYR"),
+            email:buyerEmail,
+            phone:ordRow?.shipping_phone??null,
+            externalId:ordRow?.user_id??priorPayment.user_id??null,
+            fbc:typeof attr.fbc==="string"?attr.fbc:null,
+            fbp:typeof attr.fbp==="string"?attr.fbp:null,
+            ttclid:typeof attr.ttclid==="string"?attr.ttclid:null,
+            ttp:typeof attr.ttp==="string"?attr.ttp:null,
+            contentIds,
+            eventSourceUrl:"https://ilwirsports.app/checkout/success",
+          });
+        }catch{console.warn("Store manual approval committed; server CAPI dispatch skipped.");}
         try{await notifyCustomerBestEffort(supabaseAdmin as any,{userId:priorPayment.user_id??null,type:"payment_update",title:"Payment succeeded",body:"Your payment was marked as succeeded.",link:"/orders",logTag:"storeManualApproval"});}catch{console.warn("Store manual approval committed; customer notification unavailable.");}
       }
       return {ok:true};

@@ -25,11 +25,14 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
 import { readUcpGuestCart } from "@/lib/ucp/guest-cart.functions";
 import {
+  attachOrderAttribution,
   createGuestOrder,
   type GuestCheckoutCreationRequest,
   startHitpayGuestCheckout,
   validateGuestRewardCode,
 } from "@/lib/guest-checkout.functions";
+import { trackBeginCheckout } from "@/lib/commerce-events";
+import { readStoredCommerceAttribution } from "@/lib/commerce-attribution";
 import { GuestManualPaymentPanel } from "@/components/store/GuestManualPaymentPanel";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
@@ -317,6 +320,13 @@ function GuestCheckoutPage() {
           const result=await create({data:request,fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
           assertCurrent();
           if(result.creation_request_id!==identity.creation_request_id||!result.id||!result.guest_token||result.total_cents!==quoteForSubmit.grand_total_cents||result.currency!==quoteForSubmit.currency)throw new GuestOrderCreationUncertain();
+          // R166: Persist first-party UTM / fbclid / ttclid / gclid attribution on guest order
+          const storedAttr = readStoredCommerceAttribution();
+          if (storedAttr) {
+            void attachOrderAttribution({
+              data: { order_id: result.id, guest_token: result.guest_token, attribution: storedAttr as Record<string, unknown> },
+            }).catch(() => {});
+          }
           rememberCheckoutCreation(window.sessionStorage,actor,true,identity,result.id);
           const replayed=await verifyExactGuest(request,result.id,result.guest_token);
           if(replayed.status!=="pending")throw new GuestOrderCreationUncertain();
@@ -424,6 +434,23 @@ function GuestCheckoutPage() {
 
   const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
   const isMulti = cart.length > 1;
+  // R166: Fire InitiateCheckout (GA4 / Meta / TikTok) once guest quote settles
+  const guestBeginTrackedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeQuote?.quote_hash || guestBeginTrackedRef.current === activeQuote.quote_hash) return;
+    guestBeginTrackedRef.current = activeQuote.quote_hash;
+    trackBeginCheckout({
+      value: activeQuote.grand_total_cents / 100,
+      currency: activeQuote.currency,
+      items: (activeQuote.lines ?? []).map((l: any) => ({
+        item_id: l.product_id && l.variant_id ? `${l.product_id}:${l.variant_id}` : String(l.variant_id ?? ""),
+        item_name: String(l.product_title ?? productTitle),
+        price: Number(l.unit_price_cents ?? 0) / 100,
+        quantity: Number(l.quantity ?? 1),
+        currency: activeQuote.currency,
+      })),
+    });
+  }, [activeQuote, productTitle]);
   const guestKit = cart.length === 1 ? cart[0].customization : null;
   const guestVariant = (productQ.data as any)?.product?.product_variants
     ?.find((item: any) => item.id === cart[0]?.variant_id);
@@ -467,11 +494,25 @@ function GuestCheckoutPage() {
             </p>
           ) : quoteQuery.isError ? (
             <p role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-rose-300">
-              <span>{t("commerce.quote.error")}</span>
-              <button type="button" onClick={() => quoteQuery.refetch()}
-                className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2">
-                {t("common.retry")}
-              </button>
+              <span>
+                {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
+                  ? "This kit requires custom printing options before checkout. Configure your kit on the product page first."
+                  : t("commerce.quote.error")}
+              </span>
+              {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && slug ? (
+                <button
+                  type="button"
+                  onClick={() => nav({ to: "/product/$slug", params: { slug } })}
+                  className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2"
+                >
+                  Configure kit
+                </button>
+              ) : (
+                <button type="button" onClick={() => quoteQuery.refetch()}
+                  className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2">
+                  {t("common.retry")}
+                </button>
+              )}
             </p>
           ) : (
             <p role="status" className="mt-2 font-semibold text-pearl/75">{t("commerce.quote.loading")}</p>

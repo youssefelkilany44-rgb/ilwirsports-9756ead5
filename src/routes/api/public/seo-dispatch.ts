@@ -39,7 +39,7 @@ const Body = z.object({
 
 const GH = "https://api.github.com";
 
-/** Extract rate-limit + scope metadata from a GitHub response. */
+/** Extract rate-limit metadata from a GitHub response (no token scopes exposed). */
 function ghMeta(
   res: Response,
   req: { method: string; url: string },
@@ -51,8 +51,6 @@ function ghMeta(
     response: {
       status: res.status,
       statusText: res.statusText,
-      tokenScopes: h.get("x-oauth-scopes") ?? "(none / fine-grained PAT)",
-      acceptedScopes: h.get("x-accepted-oauth-scopes") ?? null,
       rateLimit: h.get("x-ratelimit-limit"),
       rateRemaining: h.get("x-ratelimit-remaining"),
       rateReset: h.get("x-ratelimit-reset"),
@@ -86,11 +84,45 @@ function describeInputs(schema: Record<string, any>) {
 export const Route = createFileRoute("/api/public/seo-dispatch")({
   server: {
     handlers: {
-      // ---------------- GET (diagnostics + CSRF) ----------------
+      // ---------------- GET (diagnostics + CSRF — admin or dispatch key only) ----------------
       GET: async ({ request }) => {
+        const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
+        const suppliedKey =
+          request.headers.get("x-seo-dispatch-key") ??
+          request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
+          "";
+        const validKey =
+          keyCheck.ok &&
+          Boolean(process.env.SEO_DISPATCH_KEY) &&
+          timingSafeEqualStr(suppliedKey, process.env.SEO_DISPATCH_KEY!);
+
+        if (!validKey) {
+          let isAdmin = false;
+          try {
+            const authHeader = request.headers.get("authorization") ?? "";
+            const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+            if (bearer) {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { data: userRes } = await supabaseAdmin.auth.getUser(bearer);
+              if (userRes?.user?.id) {
+                const { assertAdmin } = await import("@/lib/staff-guard.server");
+                await assertAdmin(userRes.user.id);
+                isAdmin = true;
+              }
+            }
+          } catch {
+            isAdmin = false;
+          }
+          if (!isAdmin) {
+            return new Response(
+              JSON.stringify({ ok: false, error: "Unauthorized" }),
+              { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } },
+            );
+          }
+        }
+
         const repo = resolveRepo();
         const token = process.env.GITHUB_TOKEN;
-        const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
         const url = new URL(request.url);
         // Only the SEO workflow on a plain branch name may be inspected.
         const rawRef = url.searchParams.get("ref") || "main";

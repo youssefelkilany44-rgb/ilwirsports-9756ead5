@@ -465,11 +465,13 @@ export const getMyMembershipDetail = createServerFn({ method: "GET" })
       .limit(10);
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as any[];
-    // R165b: Align with _internal_membership_tier so stale sandbox rows never contradict
-    // a Free or Live status on /membership/billing.
+    // R165b + R166: Align with _internal_membership_tier so stale/expired or wrong-mode rows
+    // never contradict a Free or Live status on /membership/billing.
+    const nowMs = Date.now();
     const matching = rows.find(
       (r) =>
         r.status === "active" &&
+        (!r.period_end || new Date(r.period_end).getTime() > nowMs) &&
         (r.payment_mode === mode || r.payment_mode == null || r.provider !== "hitpay"),
     );
     return matching ?? null;

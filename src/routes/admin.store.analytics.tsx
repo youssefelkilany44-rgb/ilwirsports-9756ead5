@@ -419,9 +419,9 @@ function AnalyticsPage() {
                   {fmtMoney(metrics.net_gmv_cents)}
                 </p>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-1">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <DeltaBadge delta={deltas?.net_gmv_pct} />
-                <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                <span className="text-[10px] text-muted-foreground tabular-nums font-mono whitespace-nowrap">
                   -{fmtMoney(metrics.refund_cents)} ref
                 </span>
               </div>
@@ -435,9 +435,9 @@ function AnalyticsPage() {
                   {metrics.paid_revenue_orders}
                 </p>
               </div>
-              <div className="mt-3 flex items-center justify-between">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <DeltaBadge delta={deltas?.orders_pct} />
-                <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                <span className="text-[10px] text-muted-foreground tabular-nums font-mono whitespace-nowrap">
                   {metrics.units_sold} units
                 </span>
               </div>
@@ -672,6 +672,103 @@ function AnalyticsPage() {
                 Swipe sideways to see all columns.
               </p>
             </div>
+
+            {/* R166: Payment Rail Split, WhatsApp & DuitNow Clicks, and UTM Attribution ROI */}
+            {metrics && (
+              <div className="mt-5 grid gap-4 lg:grid-cols-2" data-testid="store-rail-utm-analytics">
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <h2 className="font-display text-sm font-semibold text-foreground">
+                    Payment Rails & Manual Clicks
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Settled orders by payment rail plus WhatsApp &amp; DuitNow QR interaction counts.
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                    {(["hitpay", "duitnow", "whatsapp"] as const).map((rail) => {
+                      const row = (metrics as any).rail_split?.[rail] ?? { orders: 0, revenue_cents: 0 };
+                      return (
+                        <div key={rail} className="rounded-xl border border-border bg-card/60 p-2.5">
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{rail}</p>
+                          <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+                            {fmtMoney(row.revenue_cents)}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                            {row.orders} paid
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs sm:grid-cols-4">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">WhatsApp clicks</p>
+                      <p className="font-mono font-bold text-foreground tabular-nums">
+                        {(metrics as any).manual_rail_clicks?.whatsapp_clicks ?? 0}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">QR views</p>
+                      <p className="font-mono font-bold text-foreground tabular-nums">
+                        {(metrics as any).manual_rail_clicks?.duitnow_qr_views ?? 0}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">QR downloads</p>
+                      <p className="font-mono font-bold text-foreground tabular-nums">
+                        {(metrics as any).manual_rail_clicks?.duitnow_qr_downloads ?? 0}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Proof submits</p>
+                      <p className="font-mono font-bold text-emerald-300 tabular-nums">
+                        {(metrics as any).manual_rail_clicks?.duitnow_proof_submits ?? 0}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <h2 className="font-display text-sm font-semibold text-foreground">
+                    Campaign &amp; UTM Attribution ROI
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Paid orders attributed via UTM / fbclid / ttclid / gclid persisted on checkout.
+                  </p>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                          <th className="py-1.5 text-left">Source</th>
+                          <th className="py-1.5 text-left">Campaign</th>
+                          <th className="py-1.5 text-right">Orders</th>
+                          <th className="py-1.5 text-right">Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(((metrics as any).utm_attribution ?? []) as any[]).length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="py-4 text-center text-muted-foreground">
+                              No attributed paid orders in this range yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          (((metrics as any).utm_attribution ?? []) as any[]).map((u, i) => (
+                            <tr key={`${u.source}-${u.campaign}-${i}`} className="border-t border-border">
+                              <td className="py-1.5 font-mono text-foreground">{u.source}</td>
+                              <td className="py-1.5 text-muted-foreground truncate max-w-[140px]">{u.campaign}</td>
+                              <td className="py-1.5 text-right font-mono tabular-nums text-foreground">{u.orders}</td>
+                              <td className="py-1.5 text-right font-mono tabular-nums text-emerald-300">
+                                {fmtMoney(u.revenue_cents)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
       </StoreAdminSurfaceState>

@@ -7,7 +7,7 @@ import {
   type RootDocumentAttributes,
 } from "@/lib/root-document-attrs";
 import { adsReviewMode, adsenseLoaderAllowed } from "@/lib/ads-config";
-import { isAdSenseVerificationRoute, isAdForbiddenRoute } from "@/lib/worship-privacy";
+import { isAdSenseVerificationRoute, isAdForbiddenRoute, isWorshipContext } from "@/lib/worship-privacy";
 import {
   ezoicConnectionAllowed, infolinksMayServe,
   type AdNetwork, type AdProvider,
@@ -179,30 +179,33 @@ export function RootShell({
 
             EEA/UK/CH default to denied; everywhere else granted;
             setAdsConsent() in AdSenseLoader issues the consent update. */}
-        <script
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{
-            __html:
-              "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}" +
-              "gtag('consent','default',{" +
-              "ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'," +
-              "analytics_storage:'denied',wait_for_update:500," +
-              "region:['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH']" +
-              "});" +
-              "gtag('consent','default',{" +
-              "ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'" +
-              "});" +
-              "gtag('js',new Date());gtag('config','G-275K6EML37');" +
-              "(function(){var d=document,h=d.head;" +
-              "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
-              "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
-              "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
-              (loadAdSenseCode
-                ? "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
-                  "})();"
-                : "})();"),
-          }}
-        />
+        {/* R166: Strict zero-GA4/GTM isolation on /deen and all worship routes */}
+        {!isWorshipContext(pathname) ? (
+          <script
+            // eslint-disable-next-line react/no-danger
+            dangerouslySetInnerHTML={{
+              __html:
+                "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}" +
+                "gtag('consent','default',{" +
+                "ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'," +
+                "analytics_storage:'denied',wait_for_update:500," +
+                "region:['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH']" +
+                "});" +
+                "gtag('consent','default',{" +
+                "ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'" +
+                "});" +
+                "gtag('js',new Date());gtag('config','G-275K6EML37');" +
+                "(function(){var d=document,h=d.head;" +
+                "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
+                "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
+                "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
+                (loadAdSenseCode
+                  ? "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
+                    "})();"
+                  : "})();"),
+            }}
+          />
+        ) : null}
         {headContent === undefined ? <HeadContent /> : headContent}
       </head>
       <body suppressHydrationWarning>

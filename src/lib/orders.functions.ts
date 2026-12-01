@@ -457,6 +457,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
 export const getMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
     const { supabase, userId } = context as any;
     const { data, error } = await supabase
       .from("orders")
@@ -540,6 +541,7 @@ export const getOrderDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
     const { supabase, userId } = context as any;
     const { data: order, error } = await supabase
       .from("orders")

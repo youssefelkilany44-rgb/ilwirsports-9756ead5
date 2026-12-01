@@ -198,12 +198,61 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
       `${origin}/checkout/success?order_id=${order.id}&token=${data.guest_token}`,data);
   });
 
+export const attachOrderAttribution = createServerFn({ method: "POST" })
+  .inputValidator((d: { order_id: string; guest_token?: string | null; attribution: Record<string, unknown> }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        guest_token: z.string().uuid().nullable().optional(),
+        attribution: z.record(z.string(), z.unknown()),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const [{ sanitizeCommerceAttribution }, { supabaseAdmin }, { getRequest }] = await Promise.all([
+      import("@/lib/commerce-attribution"),
+      import("@/integrations/supabase/client.server"),
+      import("@tanstack/react-start/server"),
+    ]);
+    const clean = sanitizeCommerceAttribution(data.attribution);
+    if (!clean) return { ok: false as const };
+    const { data: ord } = await (supabaseAdmin as any)
+      .from("orders")
+      .select("id, user_id, guest_token, attribution")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (!ord || ord.attribution) return { ok: false as const };
+
+    let allowed = Boolean(data.guest_token && ord.guest_token === data.guest_token);
+    if (!allowed && ord.user_id) {
+      try {
+        const authHeader = getRequest()?.headers?.get("authorization") ?? "";
+        const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        if (bearer) {
+          const { data: u } = await supabaseAdmin.auth.getUser(bearer);
+          if (u?.user?.id && u.user.id === ord.user_id) allowed = true;
+        }
+      } catch {
+        allowed = false;
+      }
+    }
+    if (!allowed) return { ok: false as const };
+    await (supabaseAdmin as any)
+      .from("orders")
+      .update({ attribution: clean })
+      .eq("id", data.order_id)
+      .is("attribution", null);
+    return { ok: true as const };
+  });
+
 /** Public receipt read — the guest confirmation page uses this. */
 export const getOrderByToken = createServerFn({ method: "GET" })
   .inputValidator((d: { order_id: string; token: string }) =>
     z.object({ order_id: z.string().uuid(), token: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
     const { checkRateLimit } = await import("@/lib/rate-limit.server");
     const rl = checkRateLimit(`guest-read:${data.order_id}`, { limit: 20, windowMs: 60_000 });
     if (!rl.ok) throw new Error("Too many requests. Please wait and try again.");

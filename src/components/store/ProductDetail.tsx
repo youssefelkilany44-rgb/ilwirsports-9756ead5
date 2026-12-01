@@ -495,7 +495,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       }
     } catch { /* Restricted storage leaves a fresh, still-valid form. */ }
     setInputDraft({ key: draftKey, values });
-    setVariantId(restoredVariant);
+    // R166: Preserve explicit ?variant=<uuid> ad-landing query param over stale draft variant
+    const urlVariant =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("variant") : null;
+    const hasValidUrlVariant =
+      Boolean(urlVariant) && Boolean(product?.product_variants?.some((v) => v.id === urlVariant));
+    if (!hasValidUrlVariant) {
+      setVariantId(restoredVariant);
+    }
     setQty(restoredQuantity);
   }, [draftKey]);
   useEffect(() => {
@@ -874,8 +881,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const catalogViewId = catalogVariantItemId(product?.id, quoteVariantId);
   useEffect(() => {
     if (!product?.id || !catalogViewId || source !== "live" || mode !== "real") return;
-    if (commerceViewTrackedFor.current === product.id) return;
-    commerceViewTrackedFor.current = product.id;
+    // R166: If URL specifies ?variant=<id> matching one of this product's variants,
+    // wait until variant selection has settled on it before firing ViewContent.
+    if (typeof window !== "undefined") {
+      const urlVariant = new URLSearchParams(window.location.search).get("variant");
+      if (urlVariant && Array.isArray(variants) && variants.some((v: any) => v.id === urlVariant) && quoteVariantId !== urlVariant) {
+        return;
+      }
+    }
+    if (commerceViewTrackedFor.current === catalogViewId) return;
+    commerceViewTrackedFor.current = catalogViewId;
     trackViewItem({
       item_id: catalogViewId,
       item_name: product.title,
@@ -884,7 +899,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       currency: product.currency,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product?.id, catalogViewId, source, mode]);
+  }, [product?.id, catalogViewId, quoteVariantId, source, mode]);
 
   if (isLoading) {
     return (

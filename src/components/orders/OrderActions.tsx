@@ -38,10 +38,13 @@
  *   contact` now declares `validateSearch`, so a typed `<Link search={…}>` is
  *   available and is used.
  */
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
+import { track } from "@/lib/analytics";
+import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
 
 /** Money has cleared: the states in which a download exists and a refund is a real request. */
 const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -163,16 +166,39 @@ export function OrderActions({
       </Link>
 
       {showRefund ? (
-        <Link
-          to="/settings/support/contact"
-          search={{ order: orderId, topic: "refund" }}
-          aria-label={`Request a refund — order ${orderRef}`}
-          className={QUIET_CONTROL}
-        >
-          <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-          Request a refund
-        </Link>
+        <RefundAppealTrigger orderId={orderId} orderRef={orderRef} className={QUIET_CONTROL} />
       ) : null}
     </div>
+  );
+}
+
+function RefundAppealTrigger({
+  orderId,
+  orderRef,
+  className,
+}: {
+  orderId: string;
+  orderRef: string;
+  className: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Request a refund — order ${orderRef}`}
+        className={className}
+      >
+        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+        Request a refund
+      </button>
+      <OrderRefundAppealModal
+        open={open}
+        onClose={() => setOpen(false)}
+        orderId={orderId}
+        orderRef={orderRef}
+      />
+    </>
   );
 }

@@ -819,6 +819,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       "checkout_start",
       "payment_success",
       "payment_failure",
+      "store_whatsapp_click",
+      "store_duitnow_qr_view",
+      "store_duitnow_qr_download",
+      "store_duitnow_proof_submit",
     ];
 
     type StoreAnalyticsFunnelEvent = {
@@ -1232,6 +1236,62 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       upt_pct: calcDeltaPct(currentUpt, prevSince ? prevUpt : null),
     };
 
+    // R166: Payment rail split (HitPay vs DuitNow vs WhatsApp) & UTM/Campaign Attribution ROI
+    const railSplit: Record<string, { orders: number; revenue_cents: number }> = {
+      hitpay: { orders: 0, revenue_cents: 0 },
+      duitnow: { orders: 0, revenue_cents: 0 },
+      whatsapp: { orders: 0, revenue_cents: 0 },
+      other: { orders: 0, revenue_cents: 0 },
+    };
+    const utmMap = new Map<string, { source: string; campaign: string; orders: number; revenue_cents: number }>();
+    if (currentPaidOrderIds.length > 0) {
+      const [{ data: paidPayments }, { data: attrRows }] = await Promise.all([
+        (supabaseAdmin as any)
+          .from("payments")
+          .select("order_id, provider, status, amount_cents")
+          .in("order_id", currentPaidOrderIds)
+          .eq("status", "succeeded"),
+        (supabaseAdmin as any)
+          .from("orders")
+          .select("id, total_cents, attribution")
+          .in("id", currentPaidOrderIds),
+      ]);
+      const seenRailOrder = new Set<string>();
+      for (const p of (paidPayments ?? []) as any[]) {
+        if (!p?.order_id || seenRailOrder.has(p.order_id)) continue;
+        seenRailOrder.add(p.order_id);
+        const prov = String(p.provider ?? "").toLowerCase();
+        const key = prov.includes("hitpay")
+          ? "hitpay"
+          : prov.includes("duitnow")
+            ? "duitnow"
+            : prov.includes("whatsapp")
+              ? "whatsapp"
+              : "other";
+        railSplit[key].orders += 1;
+        railSplit[key].revenue_cents += Number(p.amount_cents ?? 0);
+      }
+      for (const row of (attrRows ?? []) as any[]) {
+        const attr = (row?.attribution ?? {}) as Record<string, unknown>;
+        const src = String(attr.utm_source ?? (attr.fbclid ? "meta" : attr.ttclid ? "tiktok" : attr.gclid ? "google" : "direct")).trim() || "direct";
+        const camp = String(attr.utm_campaign ?? "—").trim() || "—";
+        const k = `${src}::${camp}`;
+        const cur = utmMap.get(k) ?? { source: src, campaign: camp, orders: 0, revenue_cents: 0 };
+        cur.orders += 1;
+        cur.revenue_cents += Number(row?.total_cents ?? 0);
+        utmMap.set(k, cur);
+      }
+    }
+    const utmAttribution = [...utmMap.values()]
+      .sort((a, b) => b.revenue_cents - a.revenue_cents)
+      .slice(0, 15);
+    const manualRailClicks = {
+      whatsapp_clicks: (buckets.store_whatsapp_click?.live ?? 0) + (buckets.store_whatsapp_click?.preview ?? 0),
+      duitnow_qr_views: (buckets.store_duitnow_qr_view?.live ?? 0) + (buckets.store_duitnow_qr_view?.preview ?? 0),
+      duitnow_qr_downloads: (buckets.store_duitnow_qr_download?.live ?? 0) + (buckets.store_duitnow_qr_download?.preview ?? 0),
+      duitnow_proof_submits: (buckets.store_duitnow_proof_submit?.live ?? 0) + (buckets.store_duitnow_proof_submit?.preview ?? 0),
+    };
+
     const metrics = {
       gmv_cents: currentGmv,
       net_gmv_cents: currentNetGmv,
@@ -1245,6 +1305,9 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       low_stock_total: typeof lowStock.count === "number" ? lowStock.count : null,
       deltas,
       sparkline,
+      rail_split: railSplit,
+      manual_rail_clicks: manualRailClicks,
+      utm_attribution: utmAttribution,
       guest_registered: {
         state: guestRegistrationState,
         total_guest_emails: uniqueGuestEmails.size,
