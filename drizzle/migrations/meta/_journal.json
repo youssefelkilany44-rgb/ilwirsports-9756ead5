@@ -71,6 +71,13 @@
       "when": 1795852280342,
       "tag": "0009_cascade_session_invite_revocation",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796140908440,
+      "tag": "0010_harden_membership_admin_and_share_referral",
+      "breakpoints": true
     }
   ]
 }

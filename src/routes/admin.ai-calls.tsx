@@ -1109,7 +1109,9 @@ function AuditPanel() {
     ];
     const esc = (v: any) => {
       if (v === null || v === undefined) return "";
-      const s = String(v).replace(/"/g, '""');
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      s = s.replace(/"/g, '""');
       return /[",\n]/.test(s) ? `"${s}"` : s;
     };
     const lines = [headers.join(",")];

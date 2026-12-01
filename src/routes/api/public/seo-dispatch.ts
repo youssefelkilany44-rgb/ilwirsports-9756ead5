@@ -92,8 +92,10 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         const token = process.env.GITHUB_TOKEN;
         const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
         const url = new URL(request.url);
-        const ref = url.searchParams.get("ref") || "main";
-        const workflow = url.searchParams.get("workflow") || "seo.yml";
+        // Only the SEO workflow on a plain branch name may be inspected.
+        const rawRef = url.searchParams.get("ref") || "main";
+        const ref = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(rawRef) ? rawRef : "main";
+        const workflow = "seo.yml";
 
         // Reuse existing CSRF cookie if present so repeat refreshes don't
         // invalidate the open tab; otherwise mint a new one.
