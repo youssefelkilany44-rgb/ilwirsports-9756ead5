@@ -102,7 +102,7 @@ describe("R164 — P0 R163b Hotfixes + Prayer Push Overhaul + XP Anti-Farm + Inv
     expect(gcal).toContain("https://calendar.google.com/calendar/render?");
     expect(gcal).toContain("action=TEMPLATE");
 
-    const qrRoute = read("src/routes/sessions.$sessionId.qr.tsx");
+    const qrRoute = read("src/routes/sessions_.$sessionId.qr.tsx");
     expect(qrRoute).toContain("ILWIR SPORTS");
     expect(qrRoute).toContain("IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT");
     expect(qrRoute).toContain("invite-qr-frame");

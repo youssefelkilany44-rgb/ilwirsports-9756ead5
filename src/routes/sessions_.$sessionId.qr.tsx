@@ -1,12 +1,8 @@
 /**
- * R164 — Branded ILWIR Sports QR Studio Page (`/sessions/$sessionId/qr`).
+ * R164 / R165 — Branded ILWIR Sports QR Studio Page (`/sessions/$sessionId/qr`).
  *
- * Replaces the dead redirect stub with a luxury downloadable QR card featuring:
- *  - ILWIR SPORTS header & Five Pillars (Iman · Leadership · Workrate · Ikhlas · Respect)
- *  - Session title, venue & date
- *  - High-contrast scannable QR frame (`invite-qr-frame`)
- *  - Bold metallic-gold short `/invite/<slug>/<shortCode>` URL
- *  - High-DPI PNG download button
+ * Uses TanStack flat-sibling pathless escape (`sessions_.$sessionId.qr.tsx`) so it
+ * renders as a dedicated top-level route rather than nesting under `sessions.$sessionId.tsx`.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -15,10 +11,14 @@ import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
 import { ArrowLeft, Copy, Download, Check } from "lucide-react";
 import { getSessionDetail } from "@/lib/sessions.functions";
-import { buildShortInviteUrl, buildJoinUrl } from "@/lib/routes";
+import { buildShortInviteUrl, buildJoinUrl, buildInviteUrl } from "@/lib/routes";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/sessions/$sessionId/qr")({
+export const Route = createFileRoute("/sessions_/$sessionId/qr")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    u: typeof search.u === "string" && search.u.startsWith("https://ilwirsports.app/") ? search.u : undefined,
+    token: typeof search.token === "string" && search.token.trim().length > 0 ? search.token.trim() : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Session QR Card · ILWIR Sports" }, { name: "robots", content: "noindex,nofollow" }],
   }),
@@ -29,6 +29,7 @@ const FIVE_PILLARS = "IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT";
 
 function SessionBrandedQrStudio() {
   const { sessionId } = Route.useParams();
+  const { u: searchUrl, token: searchToken } = Route.useSearch();
   const detailFn = useServerFn(getSessionDetail);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -42,19 +43,23 @@ function SessionBrandedQrStudio() {
   const s = (session as any)?.session ?? (session as any);
   const title: string = s?.title ?? "ILWIR Sports Session";
   const slug: string = s?.slug ?? title;
-  const inviteCode: string | null = s?.short_invite_code ?? s?.invite_token ?? null;
-  const shareUrl = inviteCode
-    ? buildShortInviteUrl(slug, inviteCode)
-    : s?.slug
-      ? buildJoinUrl(s.slug)
-      : `https://ilwirsports.app/sessions/${sessionId}`;
+  const isPublic = !s?.visibility || s.visibility === "public";
+  const shareUrl = searchUrl
+    ? searchUrl
+    : searchToken
+      ? isPublic && s?.slug
+        ? buildShortInviteUrl(slug, searchToken)
+        : buildInviteUrl(searchToken)
+      : s?.slug && isPublic
+        ? buildJoinUrl(s.slug)
+        : `https://ilwirsports.app/sessions/${sessionId}`;
 
   useEffect(() => {
     let active = true;
     QRCode.toDataURL(shareUrl, {
       width: 512,
-      margin: 2,
-      color: { dark: "#070B0E", light: "#FFFFFF" },
+      margin: 3,
+      color: { dark: "#050707", light: "#FFFFFF" },
       errorCorrectionLevel: "H",
     })
       .then((url) => {
@@ -87,7 +92,6 @@ function SessionBrandedQrStudio() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Obsidian luxury backdrop
     const grad = ctx.createLinearGradient(0, 0, 1080, 1440);
     grad.addColorStop(0, "#05090B");
     grad.addColorStop(0.55, "#0B1615");
@@ -95,12 +99,10 @@ function SessionBrandedQrStudio() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1080, 1440);
 
-    // Subtle gold border frame
     ctx.strokeStyle = "rgba(212, 175, 55, 0.45)";
     ctx.lineWidth = 4;
     ctx.strokeRect(48, 48, 984, 1344);
 
-    // Header
     ctx.textAlign = "center";
     ctx.fillStyle = "#D4AF37";
     ctx.font = "700 32px system-ui, -apple-system, sans-serif";
@@ -110,7 +112,6 @@ function SessionBrandedQrStudio() {
     ctx.font = "600 18px system-ui, -apple-system, sans-serif";
     ctx.fillText(FIVE_PILLARS, 540, 185);
 
-    // Session Title
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "800 44px system-ui, -apple-system, sans-serif";
     ctx.fillText(title.slice(0, 38), 540, 290);
@@ -121,7 +122,6 @@ function SessionBrandedQrStudio() {
       ctx.fillText(String(s.venue_name).slice(0, 48), 540, 340);
     }
 
-    // High-contrast white QR quiet-zone card
     const qrImg = new Image();
     qrImg.src = qrDataUrl;
     await new Promise<void>((resolve) => {
@@ -132,7 +132,6 @@ function SessionBrandedQrStudio() {
     ctx.fillRect(260, 420, 560, 560);
     ctx.drawImage(qrImg, 284, 444, 512, 512);
 
-    // Bold metallic gold short URL
     ctx.fillStyle = "#E5C158";
     ctx.font = "700 26px system-ui, -apple-system, sans-serif";
     ctx.fillText(shareUrl.replace(/^https?:\/\//, ""), 540, 1080);

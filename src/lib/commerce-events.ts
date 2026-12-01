@@ -48,7 +48,32 @@ type MetaPayload = {
 };
 
 type Gtag = (command: "event", eventName: string, payload: CommercePayload) => void;
-type Fbq = (command: "track", eventName: string, payload: MetaPayload) => void;
+type Fbq = (
+  command: "track",
+  eventName: string,
+  payload: MetaPayload,
+  options?: { eventID?: string },
+) => void;
+type Ttq = {
+  track?: (
+    eventName: string,
+    payload: {
+      content_id?: string;
+      content_type: "product";
+      contents: Array<{ content_id: string; quantity: number; price: number }>;
+      value: number;
+      currency: string;
+    },
+    options?: { event_id?: string },
+  ) => void;
+};
+
+const META_TO_TIKTOK: Record<MetaEventName, string> = {
+  ViewContent: "ViewContent",
+  AddToCart: "AddToCart",
+  InitiateCheckout: "InitiateCheckout",
+  Purchase: "CompletePayment",
+};
 
 function toMetaPayload(payload: CommercePayload): MetaPayload {
   return {
@@ -136,7 +161,8 @@ function dispatchCommerceEvent(
   const payload = normalizePayload(input);
   if (!payload) return false;
 
-  const w = window as Window & { gtag?: Gtag; fbq?: Fbq };
+  const w = window as Window & { gtag?: Gtag; fbq?: Fbq; ttq?: Ttq };
+  const eventId = payload.transaction_id || undefined;
   let dispatched = false;
   try {
     if (allowGa4 && typeof w.gtag === "function") {
@@ -148,7 +174,30 @@ function dispatchCommerceEvent(
   }
   try {
     if (allowMeta && typeof w.fbq === "function") {
-      w.fbq("track", metaEventName, toMetaPayload(payload));
+      w.fbq("track", metaEventName, toMetaPayload(payload), eventId ? { eventID: eventId } : undefined);
+      dispatched = true;
+    }
+  } catch {
+    // Analytics must never break commerce UI.
+  }
+  try {
+    if (allowMeta && typeof w.ttq?.track === "function") {
+      const ttEvent = META_TO_TIKTOK[metaEventName];
+      w.ttq.track(
+        ttEvent,
+        {
+          content_id: payload.items[0]?.item_id,
+          content_type: "product",
+          contents: payload.items.map((item) => ({
+            content_id: item.item_id,
+            quantity: item.quantity,
+            price: item.price,
+          })),
+          value: payload.value,
+          currency: payload.currency,
+        },
+        eventId ? { event_id: eventId } : undefined,
+      );
       dispatched = true;
     }
   } catch {

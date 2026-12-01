@@ -460,14 +460,20 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
           const M = MOOD_META[m];
           const Mi = M.icon;
           const active = mood === m;
+          const lastSpotsBlocked = m === "last_spots" && (spotsLeft === null || spotsLeft > 5);
           return (
             <button
               key={m}
-              onClick={() => setMood(m)}
+              type="button"
+              disabled={lastSpotsBlocked}
+              title={lastSpotsBlocked ? "Available when 5 or fewer spots remain" : undefined}
+              onClick={() => !lastSpotsBlocked && setMood(m)}
               className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] transition ${
                 active
                   ? "border-emerald-glow bg-emerald-core/20 text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.65)]"
-                  : "border-border text-mist hover:text-pearl"
+                  : lastSpotsBlocked
+                    ? "border-border/40 text-mist/40 cursor-not-allowed"
+                    : "border-border text-mist hover:text-pearl"
               }`}
             >
               <Mi className="h-3 w-3" />
@@ -755,7 +761,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   const headlines: Record<PlayerShareMood, string> = {
     joined: "I JOINED.",
     squad_needed: args.spotsLeft === null ? "JOIN THE SQUAD" : `NEED ${Math.max(1, args.spotsLeft)} PLAYERS`,
-    last_spots: `${args.spotsLeft} SPOTS LEFT`,
+    last_spots: args.spotsLeft === null ? "FINAL SPOTS." : `${Math.max(1, args.spotsLeft)} SPOTS LEFT`,
     live: "PLAYING NOW.",
     mvp_completed: "MVP. ALHAMDULILLAH.",
   };

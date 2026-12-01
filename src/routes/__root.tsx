@@ -24,6 +24,7 @@ const OfflineStandaloneArena = lazy(() =>
   import("@/components/arena/StandaloneArenaPage").then((m) => ({ default: m.StandaloneArenaPage })),
 );
 import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
+import { isCommerceConversionRoute } from "@/lib/worship-privacy";
 import { getPublishedBranding } from "@/lib/public-branding.functions";
 import { FALLBACK_PUBLIC_BRANDING, socialForRoute } from "@/lib/public-branding";
 import { withTimeout } from "@/lib/timeout";
@@ -957,7 +958,7 @@ function RootComponent() {
             <MembershipHydrator />
             <StaffLensBanner />
             <AdSenseLoader pathname={pathname} provider={adNetwork.provider} allowPublicReviewArticle={allowPublicReviewArticleAd} />
-            {adsAllowedOnRoute(pathname) ? <MetaPixelLoader /> : null}
+            {adsAllowedOnRoute(pathname) || isCommerceConversionRoute(pathname) ? <MetaPixelLoader /> : null}
 
             <MembershipBanner />
             <ReportingErrorBoundary

@@ -87,6 +87,31 @@ const CaptionInput = z.object({
   playerName: z.string().nullable().optional(),
 });
 
+/**
+ * R165: Deterministic post-validator for AI-generated share poster captions.
+ * Rejects markdown bleed (`*`, `**`, `:`, quotes), apparel hallucinations (`shirts`/`jerseys`),
+ * truncated dangling endings, and low-spot scarcity hallucinations when `spotsLeft > 10`.
+ */
+export function validateShareCaption(raw: string, spotsLeft: number | null | undefined): string | null {
+  if (!raw || /[*_`#:\[\]{}"“”]/.test(raw)) return null;
+  const line = raw
+    .replace(/^['\s]+|['\s.!?]+$/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 80)
+    .trim();
+  if (!line) return null;
+  const words = line.split(" ");
+  if (words.length < 2 || words.length > 9) return null;
+  if (/\b(shirt|shirts|jersey|jerseys|kit|kits)\b/i.test(line)) return null;
+  if (/\b(the|a|an|and|or|to|for|of|with|in|on|at)$/i.test(line)) return null;
+  if (typeof spotsLeft === "number" && spotsLeft > 10) {
+    if (/\b(only|just|last|final)\b/i.test(line) && /\b(one|two|three|four|five|1|2|3|4|5)\b/i.test(line)) {
+      return null;
+    }
+  }
+  return line;
+}
+
 export const generatePlayerShareCaption = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => CaptionInput.parse(d))
@@ -100,19 +125,21 @@ export const generatePlayerShareCaption = createServerFn({ method: "POST" })
     }
 
     const moodIntent: Record<PlayerShareMood, string> = {
-      joined: "the player just joined; tone = identity + brotherhood pride",
-      squad_needed: "session is low on players; tone = recruitment energy, call brothers",
+      joined: "the player just joined; tone = identity + squad pride",
+      squad_needed: "session needs more players; tone = recruitment energy, rally the squad",
       last_spots: "very few spots remain; tone = urgency, premium FOMO",
       live: "session is live right now; tone = action, on-the-pitch energy",
       mvp_completed: "session ended; tone = quiet prestige + gratitude",
     };
 
-    const prompt = `You write ONE short line (max 7 words) for ILWIR — a premium Muslim athlete movement.
-Identity: elite, brotherhood, workrate, calm power. No clichés. No hashtags. No emojis. No quotes. No period.
+    const prompt = `You write ONE short line (3 to 7 plain words) for ILWIR — a premium Muslim athlete movement.
+Identity: elite, squad unity, workrate, calm power.
+STRICT RULES: Plain words ONLY. No markdown (*, **, :), no quotes, no hashtags, no emojis, no trailing period.
+NEVER mention shirts, jerseys, or kits. NEVER confuse joined players with remaining spots.
 Mood: ${moodIntent[data.mood]}
-Sport: ${data.sport ?? "sport"} | Title: ${data.title ?? "session"} | Spots left: ${data.spotsLeft ?? "?"} of ${data.capacity ?? "?"}
+Sport: ${data.sport ?? "sport"} | Title: ${data.title ?? "session"} | Spots STILL OPEN: ${data.spotsLeft ?? "?"} of ${data.capacity ?? "?"}
 Player: ${data.playerName ?? "player"} | Host: ${data.hostName ?? "host"}
-Return ONLY the line, nothing else.`;
+Return ONLY the plain line, nothing else.`;
 
     try {
       const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -123,14 +150,11 @@ Return ONLY the line, nothing else.`;
         },
         body: JSON.stringify({
           model: "google/gemini-2.5-flash",
-          // Cost guard: a short share caption. Unbounded output was the default
-          // on every AI call in the app, so a runaway generation billed
-          // for tokens nobody reads.
-          max_tokens: 500,
+          max_tokens: 80,
           messages: [
             {
               role: "system",
-              content: "Return only the requested short line. No prose, no formatting.",
+              content: "Return only 3 to 7 plain words. No markdown, no colons, no quotes, no prose.",
             },
             { role: "user", content: prompt },
           ],
@@ -139,12 +163,8 @@ Return ONLY the line, nothing else.`;
       if (!r.ok) return { line: template, source: "template" as const };
       const j = await r.json();
       const raw: string = j?.choices?.[0]?.message?.content ?? "";
-      const line = raw
-        .replace(/^["'`\s]+|["'`\s.!?]+$/g, "")
-        .replace(/\s+/g, " ")
-        .slice(0, 80)
-        .trim();
-      if (!line || line.split(" ").length > 10) {
+      const line = validateShareCaption(raw, data.spotsLeft);
+      if (!line) {
         return { line: template, source: "template" as const };
       }
       return { line, source: "ai" as const };

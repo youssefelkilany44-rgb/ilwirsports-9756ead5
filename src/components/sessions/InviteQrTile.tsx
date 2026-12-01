@@ -26,11 +26,11 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
     if (!canvasRef.current || !url) return;
     QRCode.toCanvas(canvasRef.current, url, {
       width: size,
-      margin: 1,
+      margin: 3,
       errorCorrectionLevel: "M",
       color: {
-        dark: inactive ? "#3a4a44" : "#06120d",
-        light: "#00000000",
+        dark: inactive ? "#475569" : "#050707",
+        light: "#FFFFFF",
       },
     }).catch(() => {});
   }, [url, size, inactive]);
@@ -49,8 +49,8 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
         data-inactive={inactive ? "true" : "false"}
         className={`relative grid place-items-center rounded-2xl border p-2.5 transition-all ${
           inactive
-            ? "border-mist/20 bg-mist/5"
-            : "border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-emerald-core/5 to-gold/10 shadow-[0_0_18px_-6px_rgba(16,185,129,0.65)]"
+            ? "border-mist/20 bg-white/80"
+            : "border-gold/50 bg-white shadow-[0_0_20px_-6px_rgba(212,175,55,0.55)] ring-2 ring-gold/30"
         }`}
       >
         <canvas

@@ -457,7 +457,7 @@ export const getMyMembershipDetail = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const { data, error } = await supabase
       .from("memberships")
-      .select("id,tier,status,period_start,period_end,provider,cancel_at_period_end,updated_at")
+      .select("id,tier,status,period_start,period_end,provider,recurring_billing_id,cancel_at_period_end,updated_at")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(1)

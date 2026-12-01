@@ -275,6 +275,7 @@ import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournam
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp'
 import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
@@ -349,7 +350,6 @@ import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/e
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
 import { Route as SessionSlugReviewRouteImport } from './routes/session_.$slug.review'
-import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
@@ -357,6 +357,7 @@ import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions_
 import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
+import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions_.$sessionId.qr'
 import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
 import { Route as SessionsSessionIdRequestsRouteImport } from './routes/sessions_.$sessionId.requests'
 import { Route as SessionsSessionIdReviewRouteImport } from './routes/sessions_.$sessionId.review'
@@ -1803,6 +1804,12 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DotwellKnownOauthProtectedResourceMcpRoute =
+  DotwellKnownOauthProtectedResourceMcpRouteImport.update({
+    id: '/mcp',
+    path: '/mcp',
+    getParentRoute: () => Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  } as any)
 const AuthenticatedAdminDebugClubsRoute =
   AuthenticatedAdminDebugClubsRouteImport.update({
     id: '/admin/debug-clubs',
@@ -2185,11 +2192,6 @@ const SessionSlugReviewRoute = SessionSlugReviewRouteImport.update({
   path: '/session/$slug/review',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
-  id: '/qr',
-  path: '/qr',
-  getParentRoute: () => SessionsSessionIdRoute,
-} as any)
 const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
   id: '/pin',
   path: '/pin',
@@ -2227,6 +2229,11 @@ const SessionsSessionIdPaymentsRoute =
     path: '/sessions/$sessionId/payments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
+  id: '/sessions_/$sessionId/qr',
+  path: '/sessions/$sessionId/qr',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsSessionIdRecapRoute = SessionsSessionIdRecapRouteImport.update({
   id: '/sessions_/$sessionId/recap',
   path: '/sessions/$sessionId/recap',
@@ -2802,7 +2809,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
   '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
@@ -2949,7 +2956,7 @@ export interface FileRoutesByFullPath {
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
@@ -2987,6 +2994,7 @@ export interface FileRoutesByFullPath {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3059,7 +3067,6 @@ export interface FileRoutesByFullPath {
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/session/$slug/review': typeof SessionSlugReviewRoute
-  '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3067,6 +3074,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
+  '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
@@ -3235,7 +3243,7 @@ export interface FileRoutesByTo {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
   '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
@@ -3381,7 +3389,7 @@ export interface FileRoutesByTo {
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
@@ -3419,6 +3427,7 @@ export interface FileRoutesByTo {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3490,7 +3499,6 @@ export interface FileRoutesByTo {
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/session/$slug/review': typeof SessionSlugReviewRoute
-  '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3498,6 +3506,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
+  '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
@@ -3670,7 +3679,7 @@ export interface FileRoutesById {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
   '/.well-known/ucp': typeof DotwellKnownUcpRoute
   '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
@@ -3817,7 +3826,7 @@ export interface FileRoutesById {
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRouteWithChildren
+  '/sessions/$sessionId': typeof SessionsSessionIdRoute
   '/sessions/map': typeof SessionsMapRoute
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
@@ -3856,6 +3865,7 @@ export interface FileRoutesById {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/_authenticated/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3928,7 +3938,6 @@ export interface FileRoutesById {
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/session_/$slug/review': typeof SessionSlugReviewRoute
-  '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions_/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3936,6 +3945,7 @@ export interface FileRoutesById {
   '/sessions_/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions_/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
+  '/sessions_/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions_/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions_/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
   '/sessions_/$sessionId/review': typeof SessionsSessionIdReviewRoute
@@ -4293,6 +4303,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -4365,7 +4376,6 @@ export interface FileRouteTypes {
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/session/$slug/review'
-    | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
@@ -4373,6 +4383,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
+    | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/requests'
     | '/sessions/$sessionId/review'
@@ -4725,6 +4736,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -4796,7 +4808,6 @@ export interface FileRouteTypes {
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/session/$slug/review'
-    | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
@@ -4804,6 +4815,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
+    | '/sessions/$sessionId/qr'
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/requests'
     | '/sessions/$sessionId/review'
@@ -5161,6 +5173,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/_authenticated/admin/debug-clubs'
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
@@ -5233,7 +5246,6 @@ export interface FileRouteTypes {
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/session_/$slug/review'
-    | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions_/$sessionId/arena'
     | '/sessions_/$sessionId/chat'
@@ -5241,6 +5253,7 @@ export interface FileRouteTypes {
     | '/sessions_/$sessionId/host'
     | '/sessions_/$sessionId/info'
     | '/sessions_/$sessionId/payments'
+    | '/sessions_/$sessionId/qr'
     | '/sessions_/$sessionId/recap'
     | '/sessions_/$sessionId/requests'
     | '/sessions_/$sessionId/review'
@@ -5412,7 +5425,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
-  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
   DotwellKnownUcpRoute: typeof DotwellKnownUcpRoute
   ApiCrawlerHealthRoute: typeof ApiCrawlerHealthRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -5457,7 +5470,7 @@ export interface RootRouteChildren {
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
   SessionSlugRoute: typeof SessionSlugRoute
-  SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
+  SessionsSessionIdRoute: typeof SessionsSessionIdRoute
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRouteWithChildren
@@ -5509,6 +5522,7 @@ export interface RootRouteChildren {
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
+  SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
   SessionsSessionIdRecapRoute: typeof SessionsSessionIdRecapRoute
   SessionsSessionIdRequestsRoute: typeof SessionsSessionIdRequestsRoute
   SessionsSessionIdReviewRoute: typeof SessionsSessionIdReviewRoute
@@ -7434,6 +7448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-protected-resource/mcp': {
+      id: '/.well-known/oauth-protected-resource/mcp'
+      path: '/mcp'
+      fullPath: '/.well-known/oauth-protected-resource/mcp'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
+      parentRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+    }
     '/_authenticated/admin/debug-clubs': {
       id: '/_authenticated/admin/debug-clubs'
       path: '/admin/debug-clubs'
@@ -7952,13 +7973,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionSlugReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sessions/$sessionId/qr': {
-      id: '/sessions/$sessionId/qr'
-      path: '/qr'
-      fullPath: '/sessions/$sessionId/qr'
-      preLoaderRoute: typeof SessionsSessionIdQrRouteImport
-      parentRoute: typeof SessionsSessionIdRoute
-    }
     '/sessions/new/pin': {
       id: '/sessions/new/pin'
       path: '/pin'
@@ -8006,6 +8020,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions/$sessionId/payments'
       fullPath: '/sessions/$sessionId/payments'
       preLoaderRoute: typeof SessionsSessionIdPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/qr': {
+      id: '/sessions_/$sessionId/qr'
+      path: '/sessions/$sessionId/qr'
+      fullPath: '/sessions/$sessionId/qr'
+      preLoaderRoute: typeof SessionsSessionIdQrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions_/$sessionId/recap': {
@@ -9243,6 +9264,21 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
 
+interface Char91DotwellKnownChar93OauthProtectedResourceRouteChildren {
+  DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
+}
+
+const Char91DotwellKnownChar93OauthProtectedResourceRouteChildren: Char91DotwellKnownChar93OauthProtectedResourceRouteChildren =
+  {
+    DotwellKnownOauthProtectedResourceMcpRoute:
+      DotwellKnownOauthProtectedResourceMcpRoute,
+  }
+
+const Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren =
+  Char91DotwellKnownChar93OauthProtectedResourceRoute._addFileChildren(
+    Char91DotwellKnownChar93OauthProtectedResourceRouteChildren,
+  )
+
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdAdminRoute: typeof LeaguesLeagueIdAdminRoute
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
@@ -9260,17 +9296,6 @@ const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
 const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
   LeaguesLeagueIdRouteChildren,
 )
-
-interface SessionsSessionIdRouteChildren {
-  SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
-}
-
-const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
-  SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
-}
-
-const SessionsSessionIdRouteWithChildren =
-  SessionsSessionIdRoute._addFileChildren(SessionsSessionIdRouteChildren)
 
 interface SessionsNewRouteChildren {
   SessionsNewPinRoute: typeof SessionsNewPinRoute
@@ -9393,7 +9418,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
-    Char91DotwellKnownChar93OauthProtectedResourceRoute,
+    Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren,
   DotwellKnownUcpRoute: DotwellKnownUcpRoute,
   ApiCrawlerHealthRoute: ApiCrawlerHealthRoute,
   AuthCallbackRoute: AuthCallbackRoute,
@@ -9439,7 +9464,7 @@ const rootRouteChildren: RootRouteChildren = {
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,
   SessionSlugRoute: SessionSlugRoute,
-  SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
+  SessionsSessionIdRoute: SessionsSessionIdRoute,
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRouteWithChildren,
@@ -9491,6 +9516,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
+  SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
   SessionsSessionIdRecapRoute: SessionsSessionIdRecapRoute,
   SessionsSessionIdRequestsRoute: SessionsSessionIdRequestsRoute,
   SessionsSessionIdReviewRoute: SessionsSessionIdReviewRoute,

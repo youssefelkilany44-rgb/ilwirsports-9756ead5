@@ -707,7 +707,7 @@ function MembershipLanding() {
             const isCurrent = membershipKnown && currentTier === tier && !isTrial;
             const isLower =
               membershipKnown && currentTier && !isTrial ? TIER_RANK[currentTier] > TIER_RANK[tier] : false;
-            const ctaLabel = isCurrent ? "Current plan" : isLower ? "Manage" : d.cta;
+            const ctaLabel = isCurrent ? "Current plan" : isLower ? "Downgrade" : d.cta;
             const myDeltas = deltas[tier];
 
             return (

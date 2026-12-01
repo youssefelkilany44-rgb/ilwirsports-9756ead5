@@ -40,6 +40,17 @@ export function isAdForbiddenRoute(pathname: string): boolean {
   return isWorshipContext(pathname) || AD_FORBIDDEN.some((re) => re.test(p));
 }
 
+/**
+ * R165: Commerce conversion measurement routes (ViewContent, AddToCart, InitiateCheckout, Purchase).
+ * Decoupled from AdSense display ads so Meta/TikTok conversion pixels never unmount on
+ * `/checkout/success`, while worship (`/deen`), chat, settings, and admin routes stay 100% tracker-free.
+ */
+export function isCommerceConversionRoute(pathname: string): boolean {
+  if (isWorshipContext(pathname)) return false;
+  const p = stripLocale(pathname);
+  return /^\/(store|product|cart|checkout|membership)(\/|$)/i.test(p);
+}
+
 /** AdSense ownership-code review is for editorial/public discovery, not private
  * play, joining, payment, account or commerce workflows (including localized URLs).
  * It never grants ad-unit permission: adsAllowedOnRoute remains the separate gate.

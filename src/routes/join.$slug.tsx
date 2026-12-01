@@ -173,22 +173,27 @@ function JoinSlugPage() {
   // signed-in player must not wait on a second server-function round trip to
   // navigate to the real (server-authorized) participant/paid join route.
   const sessionId = (q.data?.found && q.data.id) || initialPreview?.id || null;
+  const refToken =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("r")?.trim() || null
+      : null;
   useEffect(() => {
     if (!authLoading && user && sessionId && resolvedOnce.current !== sessionId) {
       resolvedOnce.current = sessionId;
       track("deeplink.resolved", { surface: "join-slug", slug, sessionId });
     }
     if (!authLoading && !user && (q.data?.found || initialPreview?.id)) {
-      stashDeepLink({ kind: "join", slug, href: `/join/${slug}` });
+      const href = refToken ? `/join/${slug}?r=${encodeURIComponent(refToken)}` : `/join/${slug}`;
+      stashDeepLink({ kind: "join", slug, href });
     }
-  }, [authLoading, user, sessionId, q.data, slug, initialPreview]);
+  }, [authLoading, user, sessionId, q.data, slug, initialPreview, refToken]);
 
   if (!authLoading && user && sessionId) {
     return (
       <Navigate
         to="/sessions/$sessionId"
         params={{ sessionId }}
-        search={{ source: "join", join: slug } as never}
+        search={{ source: "join", join: slug, ...(refToken ? { r: refToken } : {}) } as never}
       />
     );
   }

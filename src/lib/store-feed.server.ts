@@ -308,7 +308,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           itemGroupId: v.product_packages?.code ? `${p.id}:${v.product_packages.code}` : p.id,
           title: [p.title, v.product_packages?.title, v.size, v.color].filter(Boolean).join(" \u00b7 "),
           description,
-          link,
+          link: `${link}?variant=${encodeURIComponent(v.id)}`,
           imageLink: primaryImage,
           additionalImages: images.slice(1, 11),
           availability,
@@ -438,6 +438,7 @@ const META_HEADERS = [
   "material",
   "gtin",
   "mpn",
+  "identifier_exists",
 ];
 
 export function toMetaCsv(items: FeedItem[]): string {
@@ -470,6 +471,7 @@ export function toMetaCsv(items: FeedItem[]): string {
         it.material,
         it.gtin,
         it.mpn,
+        it.identifierExists === false || (!it.gtin && !it.mpn) ? "no" : "yes",
       ]),
     );
   }
@@ -499,6 +501,7 @@ const TIKTOK_HEADERS = [
   "material",
   "gtin",
   "mpn",
+  "identifier_exists",
 ];
 
 export function toTikTokCsv(items: FeedItem[]): string {
