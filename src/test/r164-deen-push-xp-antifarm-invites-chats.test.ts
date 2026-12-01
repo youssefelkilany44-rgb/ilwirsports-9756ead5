@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { computeSolarClosingWindows, isWithinFiveMinWindow } from "@/routes/api.public.hooks.deen-push-dispatch";
+import {
+  computeSolarClosingWindows,
+  isWithinFiveMinWindow,
+  shiftDateKey,
+} from "@/routes/api.public.hooks.deen-push-dispatch";
 import { buildInviteUrl, buildShortInviteUrl } from "@/lib/routes";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 
@@ -37,6 +41,7 @@ describe("R164 — P0 R163b Hotfixes + Prayer Push Overhaul + XP Anti-Farm + Inv
     expect(isha.closesAtDisplay).toBe("12:21 AM");
     expect(isha.rollsPastMidnight).toBe(true);
     expect(isWithinFiveMinWindow(6, 6)).toBe(true);
+    expect(shiftDateKey("2026-12-02", -1)).toBe("2026-12-01");
 
     const fajrRule = computeSolarClosingWindows(klTimings, "fajr").find((w) => w.key === "isha")!;
     expect(fajrRule.closesAtDisplay).toBe("5:41 AM");
@@ -59,13 +64,25 @@ describe("R164 — P0 R163b Hotfixes + Prayer Push Overhaul + XP Anti-Farm + Inv
     expect(qibla).toContain("everyayah.com/data/Alafasy_128kbps/002127.mp3");
   });
 
-  it("SQL migration 20261202020000: +15/-15 prayer XP anti-farm, >=3 players host XP, location columns, case-insensitive invite index", () => {
+  it("SQL migrations 20261202015000 + 20261202020000 + 20261202021000 + 3D map pins fix", () => {
+    const enumSql = read("supabase/migrations/20261202015000_r164b_add_prayer_unlog_enum_v1.sql");
+    expect(enumSql).toContain("ALTER TYPE public.xp_reason ADD VALUE IF NOT EXISTS 'prayer_unlog'");
+    expect(enumSql).not.toContain("BEGIN;");
+
     const sql = read("supabase/migrations/20261202020000_r164_xp_antifarm_prayer_push_short_invites_and_dm_v1.sql");
     expect(sql).toContain("isha_closing_rule");
     expect(sql).toContain("PRAYER_DATE_OUT_OF_WINDOW");
     expect(sql).toContain("trg_xp_prayer_delete");
     expect(sql).toContain("v_non_host_count >= 3");
     expect(sql).toContain("idx_session_invites_token_lower");
+
+    const patchSql = read("supabase/migrations/20261202021000_r164b_prayer_xp_category_and_antifarm_patch_v1.sql");
+    expect(patchSql).toContain("WHEN 'prayer_unlog' THEN 'barakah'::xp_category");
+    expect(patchSql).toContain("COALESCE(metadata->>'prayer_date', metadata->>'date')");
+
+    const map3d = read("src/components/map/MapLibreDiscoveryMap.tsx");
+    expect(map3d).toContain("setMapReady(true)");
+    expect(map3d).toContain("mapReady,");
 
     const xpGuide = read("src/components/common/XpGuidanceCard.tsx");
     expect(xpGuide).toContain("host & at least 3 players join");

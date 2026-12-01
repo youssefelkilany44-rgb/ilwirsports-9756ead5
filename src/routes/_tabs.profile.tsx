@@ -363,7 +363,7 @@ function ProfilePage() {
           event: "*",
           schema: "public",
           table: "player_shares",
-          filter: `user_id=eq.${user.id}`,
+          filter: `sharer_user_id=eq.${user.id}`,
         },
         () => {
           queryClient.invalidateQueries({ queryKey: ["community-builder-stats", user.id] });

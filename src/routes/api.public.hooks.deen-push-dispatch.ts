@@ -98,6 +98,13 @@ export function formatMinutes12h(minOfDay: number): string {
   return `${h12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+/** R164b: Shift a YYYY-MM-DD local date key by N days without UTC off-by-1 drift. */
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
 /** Wrap-safe 5-minute cron window check (handles 23:56..23:59 -> 00:00 wrap cleanly). */
 export function isWithinFiveMinWindow(nowMin: number, targetMin: number): boolean {
   const delta = (nowMin - targetMin + 1440) % 1440;
@@ -269,7 +276,7 @@ export const Route = createFileRoute("/api/public/hooks/deen-push-dispatch")({
 
             if (
               priv?.notif_silent_prayer ||
-              isInQuietHours(now, priv?.notif_quiet_start ?? null, priv?.notif_quiet_end ?? null, local.zone)
+              isInQuietHours(priv?.notif_quiet_start ?? null, priv?.notif_quiet_end ?? null, now, local.zone)
             ) {
               skippedQuietHours += 1;
               continue;
@@ -333,10 +340,10 @@ export const Route = createFileRoute("/api/public/hooks/deen-push-dispatch")({
                 const triggerMin = (win.closesAtMin - leadMin + 1440) % 1440;
                 if (!isWithinFiveMinWindow(local.minutesOfDay, triggerMin)) continue;
 
-                // Determine which prayer_date this prayer belongs to (after midnight Isha belongs to yesterday's prayer_date).
+                // Determine which prayer_date this prayer belongs to (after midnight Isha belongs to local yesterday's prayer_date).
                 const prayerDateKey =
                   win.key === "isha" && win.rollsPastMidnight && local.minutesOfDay < 360
-                    ? new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10)
+                    ? shiftDateKey(local.dateKey, -1)
                     : local.dateKey;
 
                 if (loggedSet.has(`${row.user_id}:${prayerDateKey}:${win.key}`)) {

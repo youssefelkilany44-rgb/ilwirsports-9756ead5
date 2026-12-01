@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { buildSessionPinHtml } from "@/lib/map/pins";
 import { buildMapFitCoordinates, mapFitPadding, type SessionMapScope } from "@/lib/map/map-viewport-fit";
@@ -68,6 +68,7 @@ export function MapLibreDiscoveryMap({
 }: MapLibreDiscoveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const [mapReady, setMapReady] = useState(false);
   const markersRef = useRef<any[]>([]);
   const styleRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -115,6 +116,7 @@ export function MapLibreDiscoveryMap({
 
         styleRef.current = targetStyle;
         mapRef.current = map;
+        setMapReady(true);
 
         let styleLoaded = false;
         map.on("load", () => {
@@ -177,6 +179,7 @@ export function MapLibreDiscoveryMap({
         }
         mapRef.current = null;
       }
+      setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -289,7 +292,7 @@ export function MapLibreDiscoveryMap({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center.lat, center.lng, JSON.stringify(markers), selectedId, fitScope]);
+  }, [mapReady, center.lat, center.lng, JSON.stringify(markers), selectedId, fitScope]);
 
   return (
     <div

@@ -223,7 +223,7 @@ function ClubChatPage() {
         <div className="flex min-h-[64px] items-center gap-2 px-3 sm:px-4">
           <BackButton
             fallbackTo={`/clubs/${clubId}`}
-            ariaLabel="Back"
+            label="Back"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border/70 bg-card/60 text-mist transition hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
           />
           <div className="min-w-0 flex-1">
