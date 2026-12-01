@@ -294,6 +294,7 @@ function TeamHq() {
                 <Link
                   to="/sessions/$sessionId/qr"
                   params={{ sessionId: selected.session_id }}
+                  search={{ u: undefined, token: undefined }}
                   className="flex items-center gap-2.5 rounded-2xl border border-emerald-glow/35 bg-emerald-glow/5 px-4 py-3"
                 >
                   <QrCode className="size-4 shrink-0 text-emerald-glow" />

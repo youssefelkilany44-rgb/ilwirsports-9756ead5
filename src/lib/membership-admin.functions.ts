@@ -455,13 +455,22 @@ export const getMyMembershipDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
+    const { resolveHitpayCurrentMode } = await import("./hitpay-runtime.server");
+    const { mode } = await resolveHitpayCurrentMode();
     const { data, error } = await supabase
       .from("memberships")
-      .select("id,tier,status,period_start,period_end,provider,recurring_billing_id,cancel_at_period_end,updated_at")
+      .select("id,tier,status,period_start,period_end,provider,payment_mode,recurring_billing_id,cancel_at_period_end,updated_at")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(10);
     if (error) throw new Error(error.message);
-    return data;
+    const rows = (data ?? []) as any[];
+    // R165b: Align with _internal_membership_tier so stale sandbox rows never contradict
+    // a Free or Live status on /membership/billing.
+    const matching = rows.find(
+      (r) =>
+        r.status === "active" &&
+        (r.payment_mode === mode || r.payment_mode == null || r.provider !== "hitpay"),
+    );
+    return matching ?? null;
   });

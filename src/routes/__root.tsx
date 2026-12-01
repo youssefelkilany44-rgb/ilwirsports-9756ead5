@@ -12,6 +12,7 @@ import {
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
+import { TikTokPixelLoader } from "@/components/ads/TikTokPixelLoader";
 import { MonetagVignetteLive } from "@/components/ads/MonetagVignetteLive";
 import { MonetagDirectLinkCard, isMonetagPublicFooterRoute } from "@/components/ads/MonetagDirectLinkCard";
 import { HilltopAdsLiveBanner } from "@/components/ads/HilltopAdsSandboxPreview";
@@ -959,6 +960,7 @@ function RootComponent() {
             <StaffLensBanner />
             <AdSenseLoader pathname={pathname} provider={adNetwork.provider} allowPublicReviewArticle={allowPublicReviewArticleAd} />
             {adsAllowedOnRoute(pathname) || isCommerceConversionRoute(pathname) ? <MetaPixelLoader /> : null}
+            {adsAllowedOnRoute(pathname) || isCommerceConversionRoute(pathname) ? <TikTokPixelLoader /> : null}
 
             <MembershipBanner />
             <ReportingErrorBoundary

@@ -534,6 +534,7 @@ export function toTikTokCsv(items: FeedItem[]): string {
         it.material,
         it.gtin,
         it.mpn,
+        it.identifierExists === false || (!it.gtin && !it.mpn) ? "no" : "yes",
       ]),
     );
   }

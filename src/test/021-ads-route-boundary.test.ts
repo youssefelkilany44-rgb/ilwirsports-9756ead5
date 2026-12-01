@@ -38,7 +38,7 @@ describe("021 T016 ad route boundary", () => {
     expect(src).toContain("<AdSenseLoader pathname={pathname} provider={adNetwork.provider} allowPublicReviewArticle={allowPublicReviewArticleAd} />");
     expect(src).toContain("getPublicAdProviderSettings()");
     expect(src).toContain("adProvider={data?.adNetwork?.provider");
-    expect(src).toMatch(/\{adsAllowedOnRoute\(pathname\) \? <MetaPixelLoader \/> : null\}/);
+    expect(src).toMatch(/\{adsAllowedOnRoute\(pathname\) \|\| isCommerceConversionRoute\(pathname\) \? <MetaPixelLoader \/> : null\}/);
   });
 
   it("AdSlot renders nothing on a forbidden route for non-staff", () => {

@@ -703,7 +703,56 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               return park("environment_unverified");
             }
             const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
-            if(!evidence)return park("charge_evidence_unbound_or_non_charge");
+            if(!evidence){
+              // R165b: Handle subscription cancellation / expiry / suspension webhooks cleanly
+              const rawStatus = String(payload?.status ?? headerType ?? "").toLowerCase();
+              const isCancelOrExpire =
+                Boolean(recurringBillingId) &&
+                (rawStatus.includes("cancel") || rawStatus.includes("expir") || rawStatus.includes("suspend"));
+              if (isCancelOrExpire) {
+                const isExpired = rawStatus.includes("expir") || rawStatus.includes("suspend");
+                const { data: subRow } = await (supabaseAdmin as any)
+                  .from("membership_provider_subscriptions")
+                  .select("id, user_id, tier, status, current_period_end")
+                  .eq("provider", "hitpay")
+                  .eq("provider_subscription_id", recurringBillingId)
+                  .eq("payment_mode", mode)
+                  .maybeSingle();
+                if (subRow?.id) {
+                  await (supabaseAdmin as any)
+                    .from("membership_provider_subscriptions")
+                    .update({
+                      status: isExpired ? "expired" : "cancelled",
+                      cancelled_at: new Date().toISOString(),
+                    })
+                    .eq("id", subRow.id);
+                  if (subRow.user_id) {
+                    await (supabaseAdmin as any)
+                      .from("memberships")
+                      .update(isExpired ? { status: "expired" } : { cancel_at_period_end: true })
+                      .eq("user_id", subRow.user_id)
+                      .eq("status", "active");
+                  }
+                  await logEvent({
+                    event_type: eventType,
+                    order_id: null,
+                    payment_id: payload.id ?? null,
+                    signature_valid: true,
+                    http_status: 200,
+                    payload: {
+                      body_sha256: evidenceHash,
+                      subscription_id: recurringBillingId,
+                      status: payload.status ?? null,
+                      mode,
+                      lifecycle_action: isExpired ? "expired" : "cancelled",
+                    },
+                    error: null,
+                  });
+                  return new Response("ok", { status: 200 });
+                }
+              }
+              return park("charge_evidence_unbound_or_non_charge");
+            }
             const result=await applyBoundMembershipCharge(evidence,
               (name,args)=>(supabaseAdmin as any).rpc(name,args));
             if(result.state==="held")return park(result.reason);
@@ -1861,6 +1910,38 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               });
             } catch (e) {
               await reportNonFatal("participant_notify", orderId, e, eventType);
+            }
+          }
+
+          // R165b: Server-side Meta CAPI + TikTok Events API Purchase conversion
+          // (deduplicated with browser pixel via event_id = orderId; live mode only).
+          if (orderPaymentMode(order) !== "sandbox") {
+            try {
+              const { dispatchServerPurchaseConversions } = await import("@/lib/commerce-capi.server");
+              const { data: itemRows } = await (supabaseAdmin as any)
+                .from("order_items")
+                .select("product_id")
+                .eq("order_id", orderId);
+              const productIds = Array.isArray(itemRows)
+                ? itemRows.map((r: any) => String(r?.product_id ?? "")).filter(Boolean)
+                : [];
+              const attr = ((order as any)?.attribution ?? {}) as Record<string, any>;
+              await dispatchServerPurchaseConversions({
+                orderId,
+                value: Number((order as any)?.total_cents ?? 0) / 100,
+                currency: String((order as any)?.currency ?? "MYR"),
+                email: (order as any)?.customer_email ?? (order as any)?.shipping_email ?? null,
+                phone: (order as any)?.customer_phone ?? (order as any)?.shipping_phone ?? null,
+                externalId: (order as any)?.user_id ?? null,
+                fbc: typeof attr.fbc === "string" ? attr.fbc : null,
+                fbp: typeof attr.fbp === "string" ? attr.fbp : null,
+                ttclid: typeof attr.ttclid === "string" ? attr.ttclid : null,
+                ttp: typeof attr.ttp === "string" ? attr.ttp : null,
+                contentIds: productIds,
+                eventSourceUrl: "https://ilwirsports.app/checkout/success",
+              });
+            } catch (capiErr) {
+              await reportNonFatal("commerce_capi", orderId, capiErr, eventType);
             }
           }
         } else if (newPaymentStatus === "failed") {

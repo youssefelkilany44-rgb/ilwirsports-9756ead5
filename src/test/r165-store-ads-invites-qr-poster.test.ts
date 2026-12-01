@@ -67,4 +67,27 @@ describe("R165 — Memberships Live Blockers, Meta/TikTok Ads & Feeds, QR Contra
     expect(sheet).toContain("lastSpotsBlocked");
     expect(sheet).toContain('args.spotsLeft === null ? "FINAL SPOTS."');
   });
+
+  it("R165b Live-Switch & Ads Readiness: TikTok CSV 21/21 parity, mode-aligned membership detail, TikTokPixelLoader, Server CAPI, HitPay cancel webhook, and 20261202030000 migration", () => {
+    const feed = read("src/lib/store-feed.server.ts");
+    expect(feed).toContain('it.identifierExists === false || (!it.gtin && !it.mpn) ? "no" : "yes"');
+
+    const adminFn = read("src/lib/membership-admin.functions.ts");
+    expect(adminFn).toContain("resolveHitpayCurrentMode");
+    expect(adminFn).toContain("payment_mode");
+
+    const rootTsx = read("src/routes/__root.tsx");
+    expect(rootTsx).toContain("<TikTokPixelLoader />");
+    expect(fs.existsSync(path.join(ROOT, "src/components/ads/TikTokPixelLoader.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT, "src/lib/commerce-capi.server.ts"))).toBe(true);
+
+    const webhook = read("src/routes/api.public.webhooks.hitpay.ts");
+    expect(webhook).toContain("dispatchServerPurchaseConversions");
+    expect(webhook).toContain("lifecycle_action");
+
+    const mig = read("supabase/migrations/20261202030000_r165b_orders_attribution_and_mcp_principal_v1.sql");
+    expect(mig).toContain("ADD COLUMN IF NOT EXISTS attribution jsonb");
+    expect(mig).toContain("public.get_mcp_principal");
+    expect(mig).toContain("GRANT EXECUTE ON FUNCTION public.get_mcp_principal(uuid) TO service_role");
+  });
 });
