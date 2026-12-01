@@ -13,14 +13,16 @@ const QIBLA_DUAS = [
       "وَجَّهْتُ وَجْهِيَ لِلَّذِي فَطَرَ السَّمَوَاتِ وَالأَرْضَ حَنِيفًا وَمَا أَنَا مِنَ الْمُشْرِكِينَ",
     translation:
       "I have turned my face sincerely towards Him who originated the heavens and the earth, and I am not among the polytheists.",
-    source: "Sahih Muslim #771a",
+    source: "Sahih Muslim #771a · Hisn al-Muslim #29",
+    audioUrl: "https://www.hisnmuslim.com/audio/ar/29.mp3",
   },
   {
     id: "acceptance-prayer",
     label: "Acceptance of Prayer",
-    arabic: "رَبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+    arabic: "رَبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ ﴿١٢٧﴾",
     translation: "Our Lord, accept this from us. Indeed You are the All-Hearing, the All-Knowing.",
-    source: "Qur'an 2:127 (Al-Baqarah)",
+    source: "Qur'an 2:127 (Al-Baqarah) · Sheikh Mishary Alafasy",
+    audioUrl: "https://everyayah.com/data/Alafasy_128kbps/002127.mp3",
   },
 ] as const;
 
@@ -73,33 +75,56 @@ export function QiblaCompass({
   const [reduceMotion, setReduceMotion] = useState(false);
   const [duaIdx, setDuaIdx] = useState(0);
   const [speakingDua, setSpeakingDua] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(false);
   const enablingRef = useRef(false);
 
+  const stopQiblaAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setSpeakingDua(false);
+  }, []);
+
   useEffect(() => {
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
     };
   }, []);
 
   const toggleQiblaDuaAudio = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (typeof window === "undefined") return;
+    setAudioError(null);
     if (speakingDua) {
-      window.speechSynthesis.cancel();
-      setSpeakingDua(false);
+      stopQiblaAudio();
       return;
     }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(QIBLA_DUAS[duaIdx].arabic);
-    u.lang = "ar-SA";
-    u.rate = 0.85;
-    u.onend = () => setSpeakingDua(false);
-    u.onerror = () => setSpeakingDua(false);
+    stopQiblaAudio();
+    const audio = new Audio(QIBLA_DUAS[duaIdx].audioUrl);
+    audio.preload = "auto";
+    audioRef.current = audio;
+    audio.onended = () => {
+      audioRef.current = null;
+      setSpeakingDua(false);
+    };
+    audio.onerror = () => {
+      audioRef.current = null;
+      setSpeakingDua(false);
+      setAudioError("Recitation audio unavailable right now.");
+    };
     setSpeakingDua(true);
-    window.speechSynthesis.speak(u);
+    void audio.play().catch(() => {
+      audioRef.current = null;
+      setSpeakingDua(false);
+      setAudioError("Tap again to play recitation audio.");
+    });
     hapticSelection();
   };
 
@@ -413,27 +438,48 @@ export function QiblaCompass({
               onClick={toggleQiblaDuaAudio}
               aria-pressed={speakingDua}
               aria-label={speakingDua ? "Stop Qibla du'a audio" : "Listen to Qibla du'a"}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-gold/40 bg-card/70 px-2.5 text-[10px] font-semibold text-gold-ink hover:bg-gold/15"
+              data-testid="qibla-dua-listen-btn"
+              className={cn(
+                "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition",
+                speakingDua
+                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.28)]"
+                  : "border-gold/40 bg-card/70 text-gold-ink hover:bg-gold/15",
+              )}
             >
-              {speakingDua ? <Square className="h-2.5 w-2.5" /> : <Volume2 className="h-3 w-3" />}
-              {speakingDua ? "Stop" : "Listen"}
+              {speakingDua ? (
+                <>
+                  <span className="inline-flex h-3 items-end gap-[2px]" aria-hidden>
+                    <span className={cn("w-[2px] rounded-full bg-emerald-300", reduceMotion ? "h-2" : "h-3 animate-pulse")} />
+                    <span className={cn("w-[2px] rounded-full bg-gold", reduceMotion ? "h-3" : "h-2 animate-bounce")} />
+                    <span className={cn("w-[2px] rounded-full bg-emerald-300", reduceMotion ? "h-1.5" : "h-3 animate-pulse")} />
+                  </span>
+                  <Square className="h-2.5 w-2.5" />
+                  Stop
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Listen
+                </>
+              )}
             </button>
             <button
               type="button"
               onClick={() => {
-                if (typeof window !== "undefined" && "speechSynthesis" in window) {
-                  window.speechSynthesis.cancel();
-                }
-                setSpeakingDua(false);
+                stopQiblaAudio();
+                setAudioError(null);
                 setDuaIdx((i) => (i + 1) % QIBLA_DUAS.length);
                 hapticSelection();
               }}
-              className="inline-flex h-7 items-center rounded-full border border-border bg-card/60 px-2.5 text-[10px] font-semibold text-mist hover:text-pearl"
+              className="inline-flex min-h-[36px] items-center rounded-full border border-border bg-card/60 px-3 text-[11px] font-semibold text-mist hover:text-pearl"
             >
               Next du&apos;a
             </button>
           </div>
         </div>
+        {audioError ? (
+          <p className="mt-1.5 text-[10px] font-medium text-amber-400">{audioError}</p>
+        ) : null}
         <p dir="rtl" lang="ar" className="mt-2 font-serif text-sm leading-relaxed text-pearl">
           {QIBLA_DUAS[duaIdx].arabic}
         </p>

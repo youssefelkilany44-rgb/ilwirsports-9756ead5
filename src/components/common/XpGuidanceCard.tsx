@@ -32,7 +32,7 @@ export const EARN_GROUPS: EarnGroup[] = [
     rows: [
       { label: "Join a session", xp: "+20", note: "tap Join — instant" },
       { label: "Attend (QR check-in)", xp: "+40", note: "QR scan (30m before kickoff) or Session Review auto-attendance" },
-      { label: "Host a session", xp: "+80", note: "host & at least 1 player joins" },
+      { label: "Host a session", xp: "+80", note: "host & at least 3 players join" },
       { label: "Golden Session check-in", xp: "+60", note: "one glowing session per city / week" },
     ],
   },

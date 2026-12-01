@@ -23,6 +23,9 @@ import {
 import { cn } from "@/lib/utils";
 import { useUserId } from "@/hooks/use-user-id";
 import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
+import { BackButton } from "@/components/navigation/BackButton";
+import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 
 export const Route = createFileRoute("/clubs_/$clubId/chat")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -104,8 +107,31 @@ function ClubChatPage() {
       if (!actorId) throw new Error("Sign in required");
       return readForActor(actorId, () => getClubChatMessages({ data: { clubId } }));
     },
-    refetchInterval: 10_000, // gentle polling
+    staleTime: 30_000,
   });
+
+  // R164: Replace 10s polling with real Supabase Realtime postgres_changes delivery.
+  useEffect(() => {
+    if (!actorId || !clubId) return;
+    const ch = supabase
+      .channel(`club-chat-${clubId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "club_chat_messages",
+          filter: `club_id=eq.${clubId}`,
+        },
+        () => {
+          qc.invalidateQueries({ queryKey: ["club-chat", clubId, actorId] });
+        },
+      );
+    safeSubscribe(ch);
+    return () => {
+      safeRemoveChannel(ch);
+    };
+  }, [actorId, clubId, qc]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -195,14 +221,11 @@ function ClubChatPage() {
           hide the fixed tab bar on /clubs/:id/chat, exactly as for session DM. */}
       <header className="z-20 shrink-0 border-b border-border/60 bg-background/95 backdrop-blur-md">
         <div className="flex min-h-[64px] items-center gap-2 px-3 sm:px-4">
-          <Link
-            to="/clubs/$clubId"
-            params={{ clubId }}
+          <BackButton
+            fallbackTo={`/clubs/${clubId}`}
+            ariaLabel="Back"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border/70 bg-card/60 text-mist transition hover:text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
-            aria-label="Back to club"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-          </Link>
+          />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[15px] font-bold text-pearl">{clubName}</h1>
             <p className="flex items-center gap-1.5 truncate text-xs text-mist">

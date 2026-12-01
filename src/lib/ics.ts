@@ -89,14 +89,51 @@ function fmtLocal(d: Date, tzid: string) {
   return `${get("year")}${get("month")}${get("day")}T${get("hour") === "24" ? "00" : get("hour")}${get("minute")}${get("second")}`;
 }
 
+/**
+ * R164: Direct Google Calendar template URL — opens Google Calendar app cleanly
+ * on Android & iOS without raw .ics download friction.
+ */
+export function buildGoogleCalendarUrl(args: {
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  start: Date;
+  end?: Date | null;
+  url?: string;
+  tzid?: string | null;
+}): string {
+  const start = args.start;
+  const end = args.end ?? new Date(args.start.getTime() + 90 * 60 * 1000);
+  const detailsParts = [args.description?.trim(), args.url ? `Session link: ${args.url}` : null].filter(Boolean);
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: args.title,
+    dates: `${fmt(start)}/${fmt(end)}`,
+  });
+  if (detailsParts.length > 0) params.set("details", detailsParts.join("\n\n"));
+  if (args.location?.trim()) params.set("location", args.location.trim());
+  if (args.tzid?.trim()) params.set("ctz", args.tzid.trim());
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export function downloadIcs(filename: string, content: string) {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename.endsWith(".ics") ? filename : `${filename}.ics`;
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  // R164: Delay revocation so async iOS Safari / Android Chrome downloads finish cleanly.
+  setTimeout(() => {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      /* noop */
+    }
+  }, 10_000);
 }
 
 function escapeIcs(v: string) {

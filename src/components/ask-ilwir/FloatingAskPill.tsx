@@ -919,16 +919,32 @@ function FloatingAskPillInner() {
     }
     try {
       rec.lang = recognizerLangFor(effectiveLocale, navigator?.language);
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
     } catch {
       /* noop */
     }
 
+    const normalizeDomainTerms = (raw: string) =>
+      raw
+        .replace(/\bil[\s-]?wear\b/gi, "ILWIR")
+        .replace(/\bbaraka\b/gi, "Barakah")
+        .replace(/\bwhisper\s*flow\b/gi, "Whisper Flow")
+        .replace(/\bduit\s*now\b/gi, "DuitNow")
+        .trim();
+
     rec.onresult = (e: any) => {
       try {
-        const heard = e?.results?.[0]?.[0]?.transcript ?? "";
-        if (heard) send(heard);
+        const res = e?.results?.[e.results.length - 1];
+        const heard = normalizeDomainTerms(res?.[0]?.transcript ?? "");
+        if (!heard) return;
+        if (res?.isFinal) {
+          setInput("");
+          send(heard);
+        } else {
+          // Live interim transcript preview in composer while speaking
+          setInput(heard);
+        }
       } catch (err) {
         logCompanion("onresult_failed", { error: String(err) });
       }
@@ -939,7 +955,9 @@ function FloatingAskPillInner() {
       if (code === "not-allowed" || code === "service-not-allowed") {
         setStatusNote("Microphone access is blocked. Allow this site in browser permissions, or type below.");
       } else if (code === "network") {
-        setStatusNote("Speech recognition needs a working connection on this browser. Reconnect or type below.");
+        setStatusNote(
+          "Your browser's built-in speech service is blocked on this network — type below or switch browser/enable mic permissions.",
+        );
       } else if (code === "audio-capture") {
         setStatusNote("No microphone was detected. Check your device microphone or type below.");
       } else if (code === "no-speech") {

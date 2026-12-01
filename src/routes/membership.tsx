@@ -593,7 +593,7 @@ function MembershipLanding() {
         </p>
       )}
       {/* Ended-state banner — graceful state when last paid tier lapsed to free. */}
-      {ended ? (
+      {ended && typeof ended.tier === "string" && ended.tier.length > 0 ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">
           <div className="rounded-2xl border border-amber-400/30 bg-amber-400/5 px-5 py-4 text-sm text-amber-100">
             <p className="font-semibold">

@@ -1,7 +1,9 @@
 ﻿import React, { useState, useRef, useEffect } from "react";
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2, Smile } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+const QUICK_CHAT_EMOJIS = ["🔥", "⚽", "🤲", "👏", "💪", "❤️", "😂", "🕌", "🏆", "👍"] as const;
 
 export interface ChatMessageComposerProps {
   onSend: (body: string) => Promise<void>;
@@ -20,6 +22,7 @@ export function ChatMessageComposer({
 }: ChatMessageComposerProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [failedText, setFailedText] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -125,6 +128,20 @@ export function ChatMessageComposer({
 
             <button
               type="button"
+              onClick={() => setEmojiOpen((o) => !o)}
+              disabled={isMuted}
+              aria-label="Toggle emoji picker"
+              data-testid="chat-emoji-picker-btn"
+              className={cn(
+                "grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl border border-border/60 bg-card/60 text-mist transition hover:text-pearl",
+                emojiOpen && "border-emerald-glow/50 text-emerald-glow",
+              )}
+            >
+              <Smile className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => void handleSubmit()}
               disabled={!canSend}
               aria-label={t("club.chat.send")}
@@ -143,6 +160,26 @@ export function ChatMessageComposer({
               )}
             </button>
           </div>
+        </div>
+      )}
+      {emojiOpen && !isMuted && (
+        <div
+          data-testid="chat-emoji-tray"
+          className="mt-2 flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2"
+        >
+          {QUICK_CHAT_EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              onClick={() => {
+                setText((prev) => `${prev}${em}`);
+                textareaRef.current?.focus();
+              }}
+              className="grid h-10 w-10 place-items-center rounded-xl text-lg transition hover:bg-emerald-core/15 active:scale-95"
+            >
+              {em}
+            </button>
+          ))}
         </div>
       )}
       {failedText !== null && (

@@ -196,6 +196,10 @@ export type FcmSendInput = {
   category?: string | null;
   /** Time-to-live in seconds (defaults to 86400 = 24h). Ensures delivery when device wakes up. */
   ttlSeconds?: number;
+  /** R164: Optional collapse tag so reminders replace rather than stack. */
+  tag?: string | null;
+  /** R164: Optional epoch-ms expiry timestamp checked by SW to drop late queued pushes. */
+  expiresAtMs?: number | null;
   /**
    * Lane C urgent-attendance extension. ONLY set for server-flagged urgent
    * attendance checks (session_reminder RSVP asks). The SW shows YES /
@@ -229,6 +233,10 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
   }
   if (input.iconUrl) data.icon = input.iconUrl;
   if (input.category) data.category = input.category;
+  if (input.tag) data.tag = input.tag;
+  if (typeof input.expiresAtMs === "number" && Number.isFinite(input.expiresAtMs)) {
+    data.expiresAtMs = String(Math.floor(input.expiresAtMs));
+  }
   // Urgent-attendance one-tap actions (Lane C). Present ONLY when the
   // caller flagged this push urgent — the SW gates actions on these keys.
   if (input.sessionId) data.sessionId = input.sessionId;

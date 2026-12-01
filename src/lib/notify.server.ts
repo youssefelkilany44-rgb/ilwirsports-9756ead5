@@ -299,6 +299,12 @@ type NotifyArgs = {
   emailDataBuilder?: (userId: string) => Record<string, unknown>;
   /** Caller sends its own independent email leg for this event. */
   suppressEmailFallback?: boolean;
+  /** R164: Optional FCM TTL in seconds (bounded for time-sensitive reminders). */
+  ttlSeconds?: number;
+  /** R164: Optional collapse tag so reminders replace rather than stack. */
+  tag?: string | null;
+  /** R164: Optional epoch-ms expiry timestamp checked by SW to drop late queued pushes. */
+  expiresAtMs?: number | null;
 };
 
 export type NotifyStep = {
@@ -649,6 +655,9 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
           iconUrl: args.iconUrl ?? null,
           notificationId: historyByUser.get(row.user_id) ?? null,
           category: args.category,
+          ttlSeconds: args.ttlSeconds,
+          tag: args.tag ?? null,
+          expiresAtMs: args.expiresAtMs ?? null,
         })
           .then((r) => ({ row, r }))
           .catch((err) => ({

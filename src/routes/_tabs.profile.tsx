@@ -338,9 +338,52 @@ function ProfilePage() {
           filter: `user_id=eq.${user.id}`,
         },
         () => {
-          queryClient.invalidateQueries({
-            queryKey: ["athlete-stats", user.id],
-          });
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-latest-link", user.id] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "sessions",
+          filter: `host_id=eq.${user.id}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-latest-link", user.id] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "player_shares",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["community-builder-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-breakdown", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-timeline", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-latest-link", user.id] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "share_referral_joins",
+          filter: `sharer_user_id=eq.${user.id}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["community-builder-stats", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["community-builder-timeline", user.id] });
+          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
         },
       );
     safeSubscribe(ch);

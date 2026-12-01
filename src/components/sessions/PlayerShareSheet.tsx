@@ -60,7 +60,7 @@ const MOOD_META: Record<
   PlayerShareMood,
   { label: string; icon: typeof Flame; tone: string; subline: string }
 > = {
-  joined: { label: "I JOINED", icon: Heart, tone: "Identity · Brotherhood", subline: "Pulled up." },
+  joined: { label: "I JOINED", icon: Heart, tone: "Identity · Squad", subline: "Pulled up." },
   squad_needed: {
     label: "SQUAD NEEDED",
     icon: Users,
@@ -344,30 +344,70 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
     }
   }
 
-  function handleWhatsApp() {
-    openWhatsAppShare(whatsappText, { context: "player_share_sheet", title: session.title });
-
-    void shareMut
-      .mutateAsync("whatsapp")
-      .then((res) => {
-        const trackedLink = buildDeepLink(sessionWithInvite, res.token);
-        if (posterBlob) return posterBlob;
-        return renderPoster({
+  async function handleWhatsApp() {
+    try {
+      const res = await shareMut.mutateAsync("whatsapp");
+      const trackedLink = buildDeepLink(sessionWithInvite, res.token);
+      const caption = `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${trackedLink}`;
+      const blob =
+        posterBlob ??
+        (await renderPoster({
           session,
           mood,
           caption: captionQ.data?.line ?? MOOD_META[mood].subline,
-          playerName: player.displayName ?? "Brother",
+          playerName: player.displayName ?? "Player",
           avatarUrl: player.avatarUrl ?? null,
           joinedCount,
           spotsLeft,
           capacity,
           deepLink: trackedLink,
-        });
-      })
-      .then((blob) => {
-        if (!posterBlob) setPosterBlob(blob);
-      })
-      .catch((e) => console.error("[player.whatsapp.background]", e));
+        }));
+      if (!posterBlob && blob) setPosterBlob(blob);
+
+      // Copy caption to clipboard first so iOS/desktop users always have the invite text ready.
+      try {
+        await navigator.clipboard.writeText(caption);
+      } catch {
+        /* ignore clipboard denial */
+      }
+
+      if (blob && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        const file = new File([blob], `ilwir-${mood}.png`, { type: "image/png" });
+        const canShareFiles =
+          typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+        if (canShareFiles) {
+          const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+          try {
+            // On iOS Safari, omitting `text` when sharing `files` prevents Safari from dropping the PNG.
+            await navigator.share(
+              isIOS ? { files: [file] } : { title: session.title, text: caption, files: [file] },
+            );
+            if (isIOS) toast.success("Poster ready — caption copied to paste in WhatsApp");
+            return;
+          } catch {
+            /* user cancelled or fell back */
+          }
+        }
+      }
+
+      // Desktop / fallback: download PNG poster directly + open WhatsApp with caption copied.
+      if (blob) {
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = `ilwir-${mood}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 10_000);
+        toast.success("Poster downloaded & caption copied — attach it in WhatsApp");
+      } else {
+        openWhatsAppShare(caption, { context: "player_share_sheet", title: session.title });
+      }
+    } catch (e) {
+      console.error("[player.whatsapp]", e);
+      openWhatsAppShare(whatsappText, { context: "player_share_sheet", title: session.title });
+    }
   }
 
   async function handleNative() {
@@ -519,11 +559,14 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
 
       <motion.button
         whileTap={{ scale: 0.96 }}
-        onClick={handleWhatsApp}
-        className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] active:shadow-[0_0_34px_-4px_rgba(37,211,102,0.9)]"
+        onClick={() => void handleWhatsApp()}
+        data-testid="player-share-whatsapp-btn"
+        className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] active:shadow-[0_0_34px_-4px_rgba(37,211,102,0.9)]"
       >
-        <Share2 className="h-4 w-4" />
-        Send to brotherhood
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.6 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.18-3.47-8.42ZM12.07 21.8h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7.01c0 5.46-4.45 9.87-9.91 9.87Zm5.44-7.43c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+        </svg>
+        Share to WhatsApp
       </motion.button>
 
       <p className="mt-2 text-center text-[10px] uppercase tracking-[0.22em] text-mist">
@@ -711,7 +754,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.textAlign = "left";
   const headlines: Record<PlayerShareMood, string> = {
     joined: "I JOINED.",
-    squad_needed: args.spotsLeft === null ? "JOIN THE SQUAD" : `NEED ${Math.max(1, args.spotsLeft)} BROTHERS`,
+    squad_needed: args.spotsLeft === null ? "JOIN THE SQUAD" : `NEED ${Math.max(1, args.spotsLeft)} PLAYERS`,
     last_spots: `${args.spotsLeft} SPOTS LEFT`,
     live: "PLAYING NOW.",
     mvp_completed: "MVP. ALHAMDULILLAH.",
@@ -832,7 +875,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.fillStyle = "rgba(255,255,255,0.55)";
   g.font = "600 18px 'Space Grotesk', sans-serif";
   g.fillText(
-    `Hosted by ${args.session.host?.display_name ?? "your brother"}`,
+    `Hosted by ${args.session.host?.display_name ?? "your host"}`,
     ctaX + 8,
     ctaY + ctaH + 32,
   );

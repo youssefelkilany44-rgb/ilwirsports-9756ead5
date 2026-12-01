@@ -214,6 +214,12 @@ bootstrap().then((messaging) => {
     try {
       const n = payload.notification || {};
       const data = payload.data || {};
+      // R164: Silently drop expired time-sensitive pushes (e.g. prayer closing alerts
+      // queued while a device was asleep/offline past the closing boundary).
+      const expiresAtMs = data.expiresAtMs ? Number(data.expiresAtMs) : 0;
+      if (Number.isFinite(expiresAtMs) && expiresAtMs > 0 && Date.now() > expiresAtMs) {
+        return;
+      }
       const title = n.title || data.title || "ILWIR Sports";
       const body = n.body || data.body || "";
       const url = data.url || n.click_action || "/";

@@ -341,6 +341,7 @@ function ChatsPage() {
                       <Link
                         to="/sessions/$sessionId/chat"
                         params={{ sessionId: row.refId }}
+                        state={{ from: "/chats" } as never}
                         className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                       >
                         <ChatRowBody row={row} />
@@ -349,6 +350,7 @@ function ChatsPage() {
                       <Link
                         to="/clubs/$clubId/chat"
                         params={{ clubId: row.refId }}
+                        state={{ from: "/chats" } as never}
                         className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                       >
                         <ChatRowBody row={row} />

@@ -50,6 +50,7 @@ export type PrayerZoneAssignment = {
 
 export type CanonicalTimings = {
   Fajr: string;
+  Syuruk?: string;
   Dhuhr: string;
   Asr: string;
   Maghrib: string;
@@ -115,12 +116,13 @@ async function tryJakim(zoneCode: string, targetKl: string, signal?: AbortSignal
   if (!row) return null;
   const t: CanonicalTimings | null = (() => {
     const f = HHmm(row.fajr),
+      sy = HHmm(row.syuruk),
       d = HHmm(row.dhuhr),
       a = HHmm(row.asr),
       m = HHmm(row.maghrib),
       i = HHmm(row.isha);
     if (!f || !d || !a || !m || !i) return null;
-    return { Fajr: f, Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
+    return { Fajr: f, ...(sy ? { Syuruk: sy } : {}), Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
   })();
   return t;
 }
@@ -193,6 +195,7 @@ async function tryAladhan(
   if (!raw) return null;
   const timings: CanonicalTimings = {
     Fajr: String(raw.Fajr ?? "").split(" ")[0] || "--:--",
+    ...(raw.Sunrise ? { Syuruk: String(raw.Sunrise).split(" ")[0] } : {}),
     Dhuhr: String(raw.Dhuhr ?? "").split(" ")[0] || "--:--",
     Asr: String(raw.Asr ?? "").split(" ")[0] || "--:--",
     Maghrib: String(raw.Maghrib ?? "").split(" ")[0] || "--:--",

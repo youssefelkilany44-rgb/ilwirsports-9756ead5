@@ -224,9 +224,22 @@ export function buildJoinUrl(slug: string): string {
   return abs(`${PREMIUM_PATHS.join}/${slug.trim()}`);
 }
 
-/** `/invite/<CODE>` — the canonical PRIVATE / CLUB / UNLISTED share URL. */
+/** `/invite/<CODE>` — preserves exact token case so mixed-case DB tokens never 404. */
 export function buildInviteUrl(code: string): string {
-  return abs(`${PREMIUM_PATHS.invite}/${code.trim().toUpperCase()}`);
+  return abs(`${PREMIUM_PATHS.invite}/${code.trim()}`);
+}
+
+/** R164: Clean short invite URL `/invite/<slug>/<shortCode>` with Community Builder attribution. */
+export function buildShortInviteUrl(slug: string, code: string): string {
+  const cleanSlug = slug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  const cleanCode = code.trim();
+  if (!cleanSlug) return buildInviteUrl(cleanCode);
+  return abs(`${PREMIUM_PATHS.invite}/${cleanSlug}/${cleanCode}`);
 }
 
 /**

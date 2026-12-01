@@ -33,6 +33,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { friendlyError } from "@/lib/friendly-error";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
+import { buildGoogleCalendarUrl, buildIcs, downloadIcs } from "@/lib/ics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
@@ -2588,6 +2589,46 @@ function SessionDetailPageInner() {
                 <ArrowRight className="h-5 w-5 text-mist transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
+            <div className="mt-2.5 grid grid-cols-2 gap-2" data-testid="joined-player-calendar-strip">
+              <a
+                href={buildGoogleCalendarUrl({
+                  title: s.title,
+                  description: s.notes ?? undefined,
+                  location: s.venue_name ?? s.address ?? undefined,
+                  start: new Date(s.start_at),
+                  end: s.end_at ? new Date(s.end_at) : null,
+                  url: `https://ilwirsports.app/sessions/${s.id}`,
+                  tzid: (s as any).timezone ?? "Asia/Kuala_Lumpur",
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-border bg-card px-3 text-xs font-semibold text-pearl transition hover:border-emerald-core/50"
+              >
+                <Calendar className="h-3.5 w-3.5 text-emerald-glow" />
+                Google Calendar
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const ics = buildIcs({
+                    uid: s.id,
+                    title: s.title,
+                    description: s.notes ?? undefined,
+                    location: s.venue_name ?? s.address ?? undefined,
+                    start: new Date(s.start_at),
+                    end: s.end_at ? new Date(s.end_at) : null,
+                    url: `https://ilwirsports.app/sessions/${s.id}`,
+                    tzid: (s as any).timezone ?? "Asia/Kuala_Lumpur",
+                  });
+                  downloadIcs(`ilwir-${s.id.slice(0, 8)}`, ics);
+                  toast.success("Calendar file (.ics) downloaded");
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-border bg-card px-3 text-xs font-semibold text-pearl transition hover:border-gold/50"
+              >
+                <Calendar className="h-3.5 w-3.5 text-gold" />
+                Apple / .ics
+              </button>
+            </div>
             <PlayerShareSheet
               open={playerShareOpen}
               onClose={() => setPlayerShareOpen(false)}
