@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 import { isAllowedHitpayCheckoutUrl, HITPAY_LIVE_CHECKOUT_HOSTS, HITPAY_SANDBOX_CHECKOUT_HOSTS } from "@/lib/hitpay-hosts";
 import { membershipHostedUrl } from "@/lib/membership-checkout-client";
+import { strictMembershipSignedMode } from "@/lib/membership-charge.server";
+import { mergeHitpayCredentialPresence } from "@/lib/hitpay-runtime.server";
 import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
@@ -81,5 +84,30 @@ describe("R162 — Live Membership, Store Checkout, Guide Removal & Admin Orders
     expect(hubSrc).not.toContain("{statByKey[c.key].ms}ms");
     expect(hubSrc).toContain('to: "/admin/store"');
     expect(hubSrc).toContain('to: "/admin/orders"');
+  });
+
+  it("recognizes Live & Sandbox Vault webhook salts as endpoint-bound for Membership webhooks while rejecting cross-mode collisions", () => {
+    const raw = JSON.stringify({ id: "chg_1", status: "succeeded" });
+    const liveSalt = "live_vault_webhook_salt_value_1234567890";
+    const sig = createHmac("sha256", liveSalt).update(raw).digest("hex");
+
+    expect(
+      strictMembershipSignedMode(raw, sig, [{ mode: "live", value: liveSalt, endpoint: true }]),
+    ).toBe("live");
+    // Cross-mode collision must still fail closed
+    expect(
+      strictMembershipSignedMode(raw, sig, [
+        { mode: "live", value: liveSalt, endpoint: true },
+        { mode: "sandbox", value: liveSalt, endpoint: true },
+      ]),
+    ).toBeNull();
+
+    const presence = mergeHitpayCredentialPresence(
+      "live",
+      { live_api_key: { last4: "df80" }, live_salt: { last4: "UkRP" } },
+      {},
+    );
+    expect(presence.environments.live.webhookSalt).toBe(true);
+    expect(presence.ready).toBe(true);
   });
 });

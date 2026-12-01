@@ -262,7 +262,7 @@ export async function membershipWebhookSaltEvidence(options: Pick<ResolveHitpayR
       const value=String(env[key as keyof HitpayEnv]??"").trim();
       if(value)out.push({mode,value,endpoint:false});
     }
-    for(const candidate of await readVaultSaltCandidates(db,mode))out.push({mode,value:candidate.value,endpoint:false});
+    for(const candidate of await readVaultSaltCandidates(db,mode))out.push({mode,value:candidate.value,endpoint:true});
   }
   // A shared alias is not proof of environment, even if ambient mode is known.
   for(const key of ["HITPAY_SALT","HITPAY_WEBHOOK_SALT"])
@@ -369,12 +369,12 @@ export function mergeHitpayCredentialPresence(
   const sandboxVault = {
     apiKey: slotSet(slots, "sandbox_api_key"),
     salt: slotSet(slots, "sandbox_salt"),
-    webhookSalt: envHas(env, ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"]),
+    webhookSalt: slotSet(slots, "sandbox_salt") || envHas(env, ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"]),
   };
   const liveVault = {
     apiKey: slotSet(slots, "live_api_key"),
     salt: slotSet(slots, "live_salt"),
-    webhookSalt: envHas(env, ["HITPAY_LIVE_WEBHOOK_SALT"]),
+    webhookSalt: slotSet(slots, "live_salt") || envHas(env, ["HITPAY_LIVE_WEBHOOK_SALT"]),
   };
   const sandboxEnvKey = envHas(env, ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"]);
   const sandboxEnvSalt = envHas(env, ["HITPAY_SANDBOX_SALT", "HITPAY_SALT"]);
