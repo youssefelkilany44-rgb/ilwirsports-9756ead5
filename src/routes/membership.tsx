@@ -226,7 +226,7 @@ function MembershipLanding() {
   const flag = useFeatureFlag("memberships");
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const paymentMethods = useRealtimePaymentMethods("memberships");
-  const { tier: currentTier, isResolved, isError } = useMembership();
+  const { tier: currentTier, isResolved, isError, isTrial, trialUsed } = useMembership();
   const membershipKnown = isResolved && currentTier !== null;
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
@@ -404,19 +404,27 @@ function MembershipLanding() {
       if (!scope()) return;
       setHandoff(null);
       const rawMsg = err instanceof Error ? err.message : "";
+      console.error("[membership] checkout failed", rawMsg);
       const friendly =
         /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
           ? "Sandbox checkout is currently restricted to authorized test or admin accounts."
           : /already_subscribed/.test(rawMsg)
-            ? "You already have an active subscription on this plan. Refresh to see your current status."
-            : /rail_not_allowed|hitpay_not_configured/.test(rawMsg)
-              ? "HitPay checkout is currently unavailable for memberships."
-              : null;
+            ? "You already have an active subscription on this plan. Open Billing to manage or switch plans."
+            : /subscription_reconciliation_required|historical_subscription_reconciliation|historical_intent_reconciliation|pending_outcome_reconciliation|membership_checkout_requires_reconciliation/.test(rawMsg)
+              ? "An earlier checkout or subscription needs attention before starting a new one. Review it in Billing, then retry."
+              : /price_changed/.test(rawMsg)
+                ? "Plan pricing was updated. Refresh this page and try again."
+                : /cancellation_pending/.test(rawMsg)
+                  ? "Your previous plan cancellation is still finishing. Please wait a moment and check Billing."
+                  : /rail_not_allowed|hitpay_not_configured/.test(rawMsg)
+                    ? "HitPay checkout is currently unavailable for memberships."
+                    : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
-        // Nothing was created server-side or at HitPay: clear the sessionStorage
-        // lock so the user is never deadlocked on other plans or the cycle toggle.
-        try { retireMembershipCreationAttempt(window.sessionStorage, retained); } catch { /* ignore */ }
+        // R162: Nothing was created server-side or at HitPay — call dismissMembershipAttempt
+        // (not retireMembershipCreationAttempt, which throws when !intentId) so sessionStorage
+        // is cleanly cleared and never deadlocks the user.
+        try { dismissMembershipAttempt(window.sessionStorage, retained); } catch (dismissErr) { console.warn("[membership] dismiss pre-intent attempt failed", dismissErr); }
         attemptRef.current = null;
       } else {
         try { persistMembershipAttempt(window.sessionStorage,retained); } catch { setRecoveryUnavailable(true); }
@@ -498,21 +506,28 @@ function MembershipLanding() {
           className="mx-auto mt-4 max-w-3xl px-6"
           data-testid="membership-checkout-error"
         >
-          <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between">
-            <p role="status" className="flex-1">
-              {checkoutErrorMessage ??
-                (checkoutError.intentId
-                  ? `${t("membership.checkoutUnavailable")} Retry the original ${TIER_LABEL[checkoutError.tier]} ${checkoutError.cycle} checkout or dismiss to choose another plan.`
-                  : /not been charged/i.test(t("membership.checkoutUnavailable"))
-                    ? t("membership.checkoutUnavailable")
-                    : `${t("membership.checkoutUnavailable")} You have not been charged.`)}
-            </p>
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--banner-danger-border)] bg-[var(--banner-danger-bg)] px-5 py-4 text-sm text-[var(--banner-danger-fg)] sm:flex-row sm:items-center sm:justify-between">
+            <div role="status" className="flex-1 space-y-1">
+              <p>
+                {checkoutErrorMessage ??
+                  (checkoutError.intentId
+                    ? `${t("membership.checkoutUnavailable")} Retry the original ${TIER_LABEL[checkoutError.tier]} ${checkoutError.cycle} checkout or dismiss to choose another plan.`
+                    : /not been charged/i.test(t("membership.checkoutUnavailable"))
+                      ? t("membership.checkoutUnavailable")
+                      : `${t("membership.checkoutUnavailable")} You have not been charged.`)}
+              </p>
+              {checkoutErrorMessage && /Billing/.test(checkoutErrorMessage) && (
+                <Link to={"/membership/billing" as any} className="inline-flex min-h-11 items-center text-xs font-semibold underline">
+                  Open Billing &amp; subscription status →
+                </Link>
+              )}
+            </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => subscribe(checkoutError.tier, checkoutError.cycle, Boolean(checkoutError.intentId))}
                 disabled={!!busy || recoveryUnavailable || !hitpayAvailable}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-rose-400 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-rose-300 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-rose-500 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-rose-400 disabled:opacity-60"
               >
                 {t("membership.checkoutRetry")}
               </button>
@@ -526,7 +541,7 @@ function MembershipLanding() {
                   setCheckoutErrorMessage(null);
                 }}
                 disabled={!!busy}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-rose-300/40 px-4 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-400/15 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--banner-danger-border)] px-4 py-2 text-xs font-semibold text-[var(--banner-danger-fg)] transition hover:bg-rose-500/15 disabled:opacity-60"
               >
                 Choose another plan
               </button>
@@ -600,15 +615,15 @@ function MembershipLanding() {
         </section>
       ) : null}
 
-      {/* Free-user 7-day trial CTA — one tap, no card. */}
-      {!ended && membershipKnown && currentTier === "free" ? (
+      {/* Free-user 7-day trial CTA — one tap, no card. Hidden once trial_used or active. */}
+      {!ended && membershipKnown && currentTier === "free" && !trialUsed ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">
-          <div className="flex flex-col items-start gap-3 rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/10 to-transparent px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-[var(--banner-emerald-border)] bg-[var(--banner-emerald-bg)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-100 [.light_&]:text-emerald-800">
+              <p className="flex items-center gap-2 text-sm font-semibold text-[var(--banner-emerald-fg)]">
                 <DiamondIcon className="h-4 w-4" /> Try ILWIR+ free for 7 days
               </p>
-              <p className="mt-1 text-[13px] text-emerald-100/70 [.light_&]:text-emerald-800/80">
+              <p className="mt-1 text-[13px] text-[var(--banner-emerald-fg)]/80">
                 Unlock every ILWIR+ perk instantly — no card, no commitment.
               </p>
             </div>
@@ -616,10 +631,20 @@ function MembershipLanding() {
               type="button"
               onClick={startFreeTrial}
               disabled={trialBusy}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-emerald-300 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-emerald-200 disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[var(--cta-emerald-bg)] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[var(--cta-emerald-fg)] transition hover:opacity-90 disabled:opacity-60"
             >
               {trialBusy ? "Starting…" : "Start free trial"}
             </button>
+          </div>
+        </section>
+      ) : null}
+
+      {membershipKnown && isTrial ? (
+        <section className="mx-auto mt-6 max-w-3xl px-6" data-testid="membership-active-trial-banner">
+          <div className="flex flex-col items-start gap-2 rounded-2xl border border-[var(--banner-emerald-border)] bg-[var(--banner-emerald-bg)] px-5 py-4 text-sm text-[var(--banner-emerald-fg)] sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-medium">
+              Your 7-day ILWIR+ free trial is active. Choose any paid plan below to lock in uninterrupted access.
+            </p>
           </div>
         </section>
       ) : null}
@@ -652,7 +677,7 @@ function MembershipLanding() {
             >
               {c === "monthly" ? "Monthly" : "Yearly"}
               {c === "yearly" && (
-                <span className="inline-flex items-center rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold tracking-wider text-emerald-300 uppercase whitespace-nowrap">
+                <span className="inline-flex items-center rounded-full border border-[var(--badge-emerald-border)] bg-[var(--badge-emerald-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--badge-emerald-fg)] uppercase whitespace-nowrap">
                   2 MONTHS FREE
                 </span>
               )}
@@ -679,9 +704,9 @@ function MembershipLanding() {
             const price = cycle === "yearly" ? d.yearly : d.monthly;
             const perMo = cycle === "yearly" ? Math.round((d.yearly / 12) * 10) / 10 : d.monthly;
             const yearlySave = d.monthly * 12 - d.yearly;
-            const isCurrent = membershipKnown && currentTier === tier;
+            const isCurrent = membershipKnown && currentTier === tier && !isTrial;
             const isLower =
-              membershipKnown && currentTier ? TIER_RANK[currentTier] > TIER_RANK[tier] : false;
+              membershipKnown && currentTier && !isTrial ? TIER_RANK[currentTier] > TIER_RANK[tier] : false;
             const ctaLabel = isCurrent ? "Current plan" : isLower ? "Manage" : d.cta;
             const myDeltas = deltas[tier];
 

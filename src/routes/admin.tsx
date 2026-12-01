@@ -176,6 +176,7 @@ export const Route = createFileRoute("/admin")({
 
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { HitpayLiveBanner } from "@/components/admin/HitpayLiveBanner";
+import { useAdminRealtimeCoordinator } from "@/lib/admin-realtime-invalidate";
 import {
   AdminAccessDeniedNotice,
   isAdminDenied,
@@ -216,6 +217,7 @@ const NAV_SECTIONS: {
       { to: "/admin/store/feed-diff", label: "Feed Diff", icon: Receipt },
       { to: "/admin/store/audit", label: "Store Audit", icon: Receipt },
       { to: "/admin/store/versions", label: "Store Versions", icon: Receipt },
+      { to: "/admin/store/media", label: "Media Library", icon: ShoppingBag },
       { to: "/admin/store/settings", label: "Store Settings", icon: ShieldCheck },
     ],
   },
@@ -227,7 +229,6 @@ const NAV_SECTIONS: {
       { to: "/admin/payments-health", label: "Payments Health", icon: Activity },
       { to: "/admin/payouts", label: "Payouts", icon: CreditCard },
       { to: "/admin/webhook-logs", label: "Webhook Logs", icon: ScrollText },
-      { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
       { to: "/admin/sandbox-checklist", label: "Sandbox Checklist", icon: ShieldCheck },
     ],
   },
@@ -298,6 +299,7 @@ const NAV_SECTIONS: {
       { to: "/admin/notifications/deep-link-tester", label: "Deep-Link Tester", icon: Activity },
       { to: "/admin/session-edit-emails", label: "Session Edit Emails", icon: Bell },
       { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
+      { to: "/admin/qr", label: "Share & Promo QR Codes", icon: QrCode },
       { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
 
     ],
@@ -518,53 +520,23 @@ export function useDiagnosticsCollapsed() {
 }
 
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
-  { label: "New product", to: "/admin/store", icon: Plus },
+  { label: "New product", to: "/admin/store/products", icon: Plus },
   { label: "New announcement", to: "/admin/announcements", icon: Megaphone },
   { label: "New sponsor", to: "/admin/sponsors", icon: Building2 },
   { label: "Review reports", to: "/admin/reports", icon: Flag },
 ];
 
-// The global admin sidebar is the primary cross-app navigation. Once inside
-// merchant screens the contextual merchant menu owns the 25 store subroutes;
-// showing all those same links again in the sidebar creates two competing IAs.
-const MERCHANT_SIDEBAR_PRIMARY = new Set([
-  "/admin/store", "/admin/orders", "/admin/promo-codes", "/admin/shipping",
-]);
-
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
   const { t } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const getStorePermissions = useServerFn(getMyStorePerms);
-  const inMerchantWorkspace =
-    pathname.startsWith("/admin/store") || pathname.startsWith("/admin/orders");
-  const storePermissions = useQuery({
-    queryKey: ["store-perms"],
-    queryFn: () => getStorePermissions(),
-    enabled: inMerchantWorkspace,
-  });
-  const canViewStore = storePermissions.data?.perms.view === true;
-  const canEditStore = storePermissions.data?.perms.edit === true;
   const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
   const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
   const diagOpen = !diagCollapsed;
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const sections = inMerchantWorkspace
-      ? NAV_SECTIONS.map((section) =>
-          section.label === "Store"
-            ? {
-                ...section,
-                items: section.items.filter((item) =>
-                  canViewStore &&
-                  (canEditStore || item.to === "/admin/store") &&
-                  (q || MERCHANT_SIDEBAR_PRIMARY.has(item.to))
-                ),
-              }
-            : section,
-        )
-      : NAV_SECTIONS;
+    const sections = NAV_SECTIONS;
     if (!q) return sections.filter((section) => section.items.length > 0);
     return sections.map((s) => ({
       ...s,
@@ -576,7 +548,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           s.label.toLowerCase().includes(q),
       ),
     })).filter((s) => s.items.length > 0);
-  }, [q, t, inMerchantWorkspace, canViewStore, canEditStore]);
+  }, [q, t]);
 
   const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
   const pinnedItems = pinned
@@ -640,8 +612,11 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           </p>
         )}
         {filtered.map((section) => {
-          const isDiag = section.label === "Diagnostics";
-          const showItems = !isDiag || diagOpen || !!q;
+          const isDiag = section.label === "Ops";
+          const hasActiveRoute = section.items.some(
+            (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
+          );
+          const showItems = !isDiag || diagOpen || hasActiveRoute || !!q;
           return (
             <div key={section.label}>
               {isDiag ? (
@@ -760,6 +735,7 @@ function AdminShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useAdminRealtimeCoordinator();
 
   // Close mobile sheet on route change
   useEffect(() => {
@@ -867,7 +843,7 @@ function AdminShell() {
 
             <div className="ml-auto flex items-center gap-2">
               <Link
-                to="/admin/notifications"
+                to="/admin/notifications/campaigns"
                 aria-label="Open notification center"
                 title="Notification center"
                 className="relative grid min-h-11 min-w-11 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-emerald-core/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"

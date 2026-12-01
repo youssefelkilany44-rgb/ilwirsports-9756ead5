@@ -65,7 +65,7 @@ const inputSchema = z
 
 const PROJECTION =
   "id, created_at, status, payment_mode, shipping_name, guest_email, shipping_phone, shipping_city, total_cents, commerce_quote, order_items(id,order_id,variant_id,quantity,unit_price_cents), order_entitlements(id,kind), free_claims!free_claims_order_id_fkey(id,order_id,variant_id)";
-const DETAILS = "*, order_items(*), order_entitlements(id,kind,state), free_claims!free_claims_order_id_fkey(id,order_id,variant_id)";
+const DETAILS = "*, order_items(*), order_entitlements(id,kind,state), free_claims!free_claims_order_id_fkey(id,order_id,variant_id), payments(id,provider,status,provider_ref,amount_cents,currency,receipt_status,receipt_confidence,receipt_url)";
 /** Bounded fail-closed fallback. An incomplete read throws; never present an estimated total. */
 const MAX_FILTER_SCAN = 25000;
 

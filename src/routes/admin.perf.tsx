@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { getAnalyticsEventsAdmin } from "@/lib/admin-telemetry.functions";
 import { Loader2, Image as ImageIcon, MoveRight, Activity, RefreshCw } from "lucide-react";
 
 /**
@@ -53,6 +54,7 @@ function aggregate(values: number[]) {
 }
 
 function AdminPerfPage() {
+  const fetchEvents = useServerFn(getAnalyticsEventsAdmin);
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("24h");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -61,18 +63,22 @@ function AdminPerfPage() {
   async function load() {
     setLoading(true);
     setErr(null);
-    const hours = RANGES.find((r) => r.id === range)!.hours;
-    const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-    const { data, error } = await supabase
-      .from("analytics_events")
-      .select("name, props, created_at")
-      .in("name", ["perf.image_load", "perf.scroll_fps", "perf.tab_switch_tti"])
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(10000);
-    if (error) setErr(error.message);
-    else setRows((data ?? []) as Row[]);
-    setLoading(false);
+    try {
+      const hours = RANGES.find((r) => r.id === range)!.hours;
+      const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+      const res = (await fetchEvents({
+        data: {
+          names: ["perf.image_load", "perf.scroll_fps", "perf.tab_switch_tti"],
+          fromISO: since,
+          limit: 10000,
+        },
+      })) as { rows?: Row[] };
+      setRows((res?.rows ?? []) as Row[]);
+    } catch (e: any) {
+      setErr(e?.message ?? "Failed to load performance telemetry");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {

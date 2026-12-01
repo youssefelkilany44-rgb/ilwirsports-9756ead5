@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { ManualReviewQueue } from "@/components/admin/payments/ManualReviewQueue";
 import { TransactionStream } from "@/components/admin/payments/TransactionStream";
@@ -20,7 +19,20 @@ function AdminPaymentsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-5 pb-24">
-      <TabGuide tab="payments" />
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/70">
+            Payments &amp; HitPay
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-black text-foreground">Payments</h1>
+        </div>
+        <Link
+          to="/admin/store/settings"
+          className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:border-emerald-400/40"
+        >
+          DuitNow QR &amp; Store Payment Settings →
+        </Link>
+      </header>
 
       <div
         role="tablist"

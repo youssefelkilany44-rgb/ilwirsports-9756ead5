@@ -91,6 +91,21 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   }
   const provider = await response.json().catch(() => null);
   if (!response.ok || !provider?.id || !provider?.url) {
+    // R162: On deterministic HitPay 4xx (400/401/403/404/422), HitPay did not create
+    // a payment request. Release the 'creating' lock so the buyer can retry or switch
+    // to DuitNow/WhatsApp immediately instead of being deadlocked.
+    if ([400, 401, 403, 404, 422].includes(response.status)) {
+      try {
+        await (client.rpc as any)("release_store_payment_attempt_on_4xx_v1", {
+          _order_id: order.id,
+          _mode: mode,
+          _attempt_token: data.attempt_token,
+        });
+      } catch (releaseErr) {
+        console.warn("[store-payment] 4xx attempt release failed", { orderId: order.id, error: releaseErr instanceof Error ? releaseErr.message : String(releaseErr) });
+      }
+      throw new Error("Payment provider rejected this request. You were not charged — please retry or choose another payment method.");
+    }
     throw new Error("Payment could not be confirmed with the provider. This order needs reconciliation before retrying.");
   }
   const { error: completeError, data: completed } = await (client.rpc as any)("complete_store_payment_attempt", {

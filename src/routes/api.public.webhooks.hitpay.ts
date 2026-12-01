@@ -687,8 +687,21 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           try{
             if(!isHeaderDelivery)return park("raw_signature_required");
             const {membershipWebhookSaltEvidence}=await import("@/lib/hitpay-runtime.server");
-            const mode=strictMembershipSignedMode(rawBody,headerSig,await membershipWebhookSaltEvidence());
-            if(!mode)return park("environment_unverified");
+            const saltEvidence=await membershipWebhookSaltEvidence();
+            const mode=strictMembershipSignedMode(rawBody,headerSig,saltEvidence);
+            if(!mode){
+              const hasLiveKeys=saltEvidence.some(e=>e.mode==="live");
+              if(hasLiveKeys){
+                await logEvent({
+                  event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
+                  http_status:503,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
+                    charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null},
+                  error:"membership_environment_unverified_retry",
+                });
+                return new Response("Membership webhook environment unverified — retry",{status:503});
+              }
+              return park("environment_unverified");
+            }
             const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
             if(!evidence)return park("charge_evidence_unbound_or_non_charge");
             const result=await applyBoundMembershipCharge(evidence,
@@ -1598,9 +1611,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // the event is settled and stops the retries. Six verified webhooks
           // between 2026-08-20 and 2026-09-03 returned 200 while their orders
           // stayed `pending`, and nobody could see it.
+          const settledOrderStatus = "paid" as const;
           const { data: order, error: orderUpdateError } = await supabaseAdmin
             .from("orders")
-            .update({ status: "paid" })
+            .update({ status: settledOrderStatus, paid_at: new Date().toISOString() })
             .eq("id", orderId)
             // Paid compare-and-set: only pending may become paid, so a
             // concurrent success topic cannot overwrite paid/packed/shipped.

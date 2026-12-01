@@ -157,6 +157,25 @@
   --ask-ink: oklch(0.97 0.005 90);
   --ask-ink-muted: oklch(0.78 0.008 90);
 
+  /* R162: High-contrast semantic badge, banner, CTA & track tokens (Night/Barakah/Day/Clarity) */
+  --badge-emerald-bg: oklch(0.32 0.09 158);
+  --badge-emerald-border: oklch(0.68 0.16 158 / 0.65);
+  --badge-emerald-fg: oklch(0.96 0.04 156);
+  --banner-danger-bg: oklch(0.24 0.08 20);
+  --banner-danger-border: oklch(0.62 0.18 20 / 0.55);
+  --banner-danger-fg: oklch(0.95 0.03 20);
+  --banner-emerald-bg: oklch(0.22 0.06 158);
+  --banner-emerald-border: oklch(0.68 0.16 158 / 0.45);
+  --banner-emerald-fg: oklch(0.94 0.04 156);
+  --banner-warning-bg: oklch(0.25 0.07 78);
+  --banner-warning-border: oklch(0.75 0.14 78 / 0.5);
+  --banner-warning-fg: oklch(0.95 0.04 82);
+  --cta-emerald-bg: oklch(0.68 0.16 158);
+  --cta-emerald-fg: oklch(0.11 0.01 160);
+  --track-complete: oklch(0.72 0.16 158);
+  --track-active: oklch(0.78 0.14 82);
+  --track-pending: oklch(1 0 0 / 0.22);
+
   --pearl: oklch(0.97 0.005 90); /* #F5F5F2 */
   --mist: oklch(0.81 0.006 90); /* R146 dark-mode secondary copy clarity lift */
 
@@ -404,6 +423,25 @@ html.light[data-clarity="high"] .barakah {
   --ask-border: oklch(0.42 0.12 160 / 0.28);
   --ask-ink: oklch(0.16 0.012 240);
   --ask-ink-muted: oklch(0.42 0.012 240);
+
+  /* R162: Day-mode high-contrast semantic badge, banner, CTA & track tokens (>= 4.5:1 AA) */
+  --badge-emerald-bg: oklch(0.36 0.11 158);
+  --badge-emerald-border: oklch(0.30 0.10 158);
+  --badge-emerald-fg: oklch(0.99 0.005 158);
+  --banner-danger-bg: oklch(0.95 0.03 20);
+  --banner-danger-border: oklch(0.55 0.19 22 / 0.55);
+  --banner-danger-fg: oklch(0.34 0.15 22);
+  --banner-emerald-bg: oklch(0.94 0.035 158);
+  --banner-emerald-border: oklch(0.45 0.13 158 / 0.5);
+  --banner-emerald-fg: oklch(0.26 0.09 158);
+  --banner-warning-bg: oklch(0.95 0.04 82);
+  --banner-warning-border: oklch(0.58 0.14 76 / 0.55);
+  --banner-warning-fg: oklch(0.33 0.10 68);
+  --cta-emerald-bg: oklch(0.42 0.13 158);
+  --cta-emerald-fg: oklch(0.99 0 0);
+  --track-complete: oklch(0.45 0.13 158);
+  --track-active: oklch(0.54 0.14 75);
+  --track-pending: oklch(0.27 0.02 210 / 0.24);
 
   /* Surfaces */
   --onyx: oklch(0.935 0.012 205); /* cool pearl page canvas */

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Smartphone,
@@ -12,7 +13,7 @@ import {
   Repeat,
   ShieldAlert,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getAdminPwaConfig, saveAdminPwaConfig } from "@/lib/admin-telemetry.functions";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 
@@ -44,6 +45,8 @@ const FIELDS =
   "enabled,delay_seconds,min_sessions,min_page_views,cooldown_days,max_reminders,reminder_interval_hours,every_visit,platform_filter,aggressive_mode,title,subtitle,update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle";
 
 function AdminPwaPage() {
+  const loadCfg = useServerFn(getAdminPwaConfig);
+  const saveCfg = useServerFn(saveAdminPwaConfig);
   const [cfg, setCfg] = useState<Config | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -51,35 +54,32 @@ function AdminPwaPage() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data, error } = await supabase
-        .from("pwa_install_config")
-        .select(FIELDS)
-        .maybeSingle();
-      if (!alive) return;
-      if (error) {
-        toast.error("Failed to load PWA config");
+      try {
+        const data = await loadCfg();
+        if (!alive) return;
+        setCfg((data as unknown as Config) ?? null);
+      } catch {
+        if (alive) toast.error("Failed to load PWA config");
+      } finally {
+        if (alive) setLoading(false);
       }
-      setCfg((data as unknown as Config) ?? null);
-      setLoading(false);
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [loadCfg]);
 
   const save = async () => {
     if (!cfg) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("pwa_install_config")
-      .update({ ...cfg, updated_at: new Date().toISOString() })
-      .eq("id", true);
-    setSaving(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      await saveCfg({ data: { patch: cfg as unknown as Record<string, string | number | boolean | null> } });
+      toast.success("PWA install settings saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save PWA config");
+    } finally {
+      setSaving(false);
     }
-    toast.success("PWA install settings saved");
   };
 
   if (loading || !cfg) {

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Loader2, BarChart3, TrendingUp, Download, X, RefreshCw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getInstallAnalyticsAdmin } from "@/lib/admin-telemetry.functions";
 
 export const Route = createFileRoute("/admin/installs")({
   head: () => ({ meta: [{ title: "Install Analytics · ILWIR Admin" }] }),
@@ -18,6 +19,7 @@ type EventRow = {
 const WINDOWS = [7, 30, 90] as const;
 
 function InstallAnalyticsPage() {
+  const fetchInstalls = useServerFn(getInstallAnalyticsAdmin);
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -34,20 +36,13 @@ function InstallAnalyticsPage() {
     setEventTotal(null);
     void (async () => {
       try {
-        const since = new Date(Date.now() - windowDays * 86400_000).toISOString();
-        const { data, error: queryError, count } = await supabase
-          .from("pwa_install_events")
-          .select("event,platform,browser,created_at", { count: "exact" })
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .limit(5000);
+        const res = (await fetchInstalls({ data: { days: windowDays, limit: 5000 } })) as {
+          rows?: EventRow[];
+          count?: number | null;
+        };
         if (cancelled) return;
-        if (queryError) {
-          setError(true);
-          return;
-        }
-        setEvents((data as EventRow[]) ?? []);
-        setEventTotal(count ?? null);
+        setEvents((res?.rows ?? []) as EventRow[]);
+        setEventTotal(res?.count ?? null);
       } catch {
         if (!cancelled) setError(true);
       } finally {
@@ -57,7 +52,7 @@ function InstallAnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [windowDays, tick]);
+  }, [windowDays, tick, fetchInstalls]);
 
   const stats = useMemo(() => {
     if (!events) return null;

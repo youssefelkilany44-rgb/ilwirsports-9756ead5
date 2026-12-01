@@ -23,6 +23,7 @@ export function merchantOrderPrimaryAction(order: MerchantOrderPresentationInput
     case "physical": return order.status === "shipped" ? "Track shipment" : "Order details";
     case "digital": return "Review digital delivery";
     case "xp": return "Review benefit";
+    case "external_link": return "Review external order";
     case "membership": return "Review membership";
     case "competition": return "Review registration";
     case "competition_mixed":

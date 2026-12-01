@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { getAnalyticsEventsAdmin } from "@/lib/admin-telemetry.functions";
 import { Loader2, RefreshCw, Search, Filter, Download } from "lucide-react";
 
 export const Route = createFileRoute("/admin/invite-analytics")({
@@ -65,6 +66,7 @@ function toCsv(rows: Row[]) {
 }
 
 function InviteShareAnalyticsPage() {
+  const fetchEvents = useServerFn(getAnalyticsEventsAdmin);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -81,15 +83,11 @@ function InviteShareAnalyticsPage() {
     setRows(null);
     (async () => {
       try {
-        const { data, error: queryError } = await supabase
-          .from("analytics_events")
-          .select("id, name, props, user_id, path, created_at")
-          .eq("name", "invite_share")
-          .order("created_at", { ascending: false })
-          .limit(500);
+        const res = (await fetchEvents({
+          data: { names: ["invite_share"], limit: 500 },
+        })) as { rows?: Row[] };
         if (cancelled) return;
-        if (queryError) setError(true);
-        else setRows((data ?? []) as unknown as Row[]);
+        setRows((res?.rows ?? []) as Row[]);
       } catch {
         if (!cancelled) setError(true);
       } finally {

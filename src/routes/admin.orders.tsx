@@ -14,8 +14,10 @@ import { orderIsFree } from "@/lib/store/order-free";
 import type { Database } from "@/integrations/supabase/types";
 import { listMerchantOrdersFiltered } from "@/lib/store/merchant-orders-query.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
+import { AdminOrderStatusTrack } from "@/components/admin/AdminOrderStatusTrack";
+import { invalidateAdminCommerceQueries } from "@/lib/admin-realtime-invalidate";
 import { requiresCompetitionReview } from "@/lib/store/order-business-domain";
-import { merchantOrderPresentationKind } from "@/lib/store/merchant-order-presentation";
+import { merchantOrderPresentationKind, MERCHANT_ORDER_KIND_COPY } from "@/lib/store/merchant-order-presentation";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { parseSavedMerchantOrderViews } from "@/lib/store/merchant-order-views";
@@ -791,15 +793,17 @@ function OrdersPage() {
           emptyIcon={<Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />}
           onRetry={() => refetch()}
         >
-          <div className="space-y-3">
+          <div className="space-y-4">
             {shown.map((o: AdminOrderRow) => {
-              const physicalOrder = merchantOrderPresentationKind(o) === "physical";
-              const action = physicalOrder ? nextOrderAction(o.status) : null;
+              const kind = merchantOrderPresentationKind(o);
+              const physicalOrder = kind === "physical";
+              const isSandbox = o.payment_mode === "sandbox";
+              const action = physicalOrder && !isSandbox ? nextOrderAction(o.status) : null;
               const isNew = newRowIds.has(o.id);
               return (
                 <div
                   key={o.id}
-                  className={`rounded-2xl border p-4 sm:p-5 transition-all ${
+                  className={`rounded-2xl border p-4 sm:p-6 transition-all space-y-4 ${
                     isNew
                       ? prefersReducedMotion
                         ? "border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400"
@@ -807,136 +811,161 @@ function OrdersPage() {
                       : "border-border bg-card hover:border-emerald-500/30"
                   }`}
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isNew && (
-                          <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-black">
-                            New
-                          </span>
-                        )}
-                        <a
-                          href={`/admin/orders/${o.id}`}
-                          className="font-display text-sm uppercase tracking-widest text-muted-foreground/80 hover:text-foreground"
-                        >
-                          #{o.id.slice(0, 8)}
-                        </a>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
-                        >
-                          {o.status}
+                  {/* Zone 1: Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      {isNew && (
+                        <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-black">
+                          New
                         </span>
-                        <PaymentModeBadge order={o} />
-                        <OrderFreeChip order={o} />
-                        {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (
-                          <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
-                            title="Product variants could not all be verified; parcel controls are disabled until the order is reviewed.">
-                            Product types unverified
-                          </span>
-                        )}
-                        {requiresCompetitionReview(o) && (
-                          <span
-                            data-testid="competition-entitlement-badge"
-                            className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200"
-                          >
-                            {o.business_domain === "mixed"
-                              ? "Mixed competition basket"
-                              : o.order_entitlements?.some(
-                                    (ent: { kind: string }) => ent.kind === "flex_entry",
-                                  )
-                                ? "Flex League entitlement"
-                                : "Competition entitlement"}
-                          </span>
-                        )}
-                        {o.has_refund_drift && (
-                          <span
-                            title={
-                              o.refund_drift_message ||
-                              "Refund drift detected between ledger and payment row"
-                            }
-                            className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
-                          >
-                            Refund Drift
-                          </span>
-                        )}
-                        {(() => {
-                          if (o.status === "pending" || o.reservation_expires_at) {
-                            if (o.reservation_released) {
-                              return (
-                                <span
-                                  title="Hold released"
-                                  className="rounded-full bg-zinc-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-300 ring-1 ring-zinc-400/30"
-                                >
-                                  Hold released
-                                </span>
-                              );
-                            }
-                            if (o.reservation_expires_at) {
-                              const diff =
-                                new Date(o.reservation_expires_at).getTime() - Date.now();
-                              const expired = diff <= 0;
-                              const mins = Math.max(0, Math.floor(diff / 60000));
-                              return (
-                                <span
-                                  title={
-                                    expired
-                                      ? "Hold expired — pending release"
-                                      : `Hold active: ${mins}m remaining`
-                                  }
-                                  className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
-                                    expired
-                                      ? "bg-amber-500/20 text-amber-200 ring-amber-400/40"
-                                      : "bg-emerald-500/20 text-muted-foreground ring-emerald-400/40"
-                                  }`}
-                                >
-                                  {expired ? "Hold expired" : `Hold ${mins}m`}
-                                </span>
-                              );
-                            }
+                      )}
+                      <a
+                        href={`/admin/orders/${o.id}`}
+                        className="font-display text-base font-bold uppercase tracking-widest text-foreground hover:text-emerald-300"
+                      >
+                        #{o.id.slice(0, 8)}
+                      </a>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
+                      >
+                        {o.status}
+                      </span>
+                      <span className="rounded-full border border-border bg-background/70 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {MERCHANT_ORDER_KIND_COPY[kind]?.title ?? kind}
+                      </span>
+                      <PaymentModeBadge order={o} />
+                      <OrderFreeChip order={o} />
+                      {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (
+                        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                          title="Product variants could not all be verified; parcel controls are disabled until the order is reviewed.">
+                          Product types unverified
+                        </span>
+                      )}
+                      {requiresCompetitionReview(o) && (
+                        <span
+                          data-testid="competition-entitlement-badge"
+                          className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200"
+                        >
+                          {o.business_domain === "mixed"
+                            ? "Mixed competition basket"
+                            : o.order_entitlements?.some(
+                                  (ent: { kind: string }) => ent.kind === "flex_entry",
+                                )
+                              ? "Flex League entitlement"
+                              : "Competition entitlement"}
+                        </span>
+                      )}
+                      {o.has_refund_drift && (
+                        <span
+                          title={
+                            o.refund_drift_message ||
+                            "Refund drift detected between ledger and payment row"
                           }
-                          return null;
-                        })()}
-                        {(() => {
-                          if (!physicalOrder) return null;
-                          const u = fulfilmentUrgency(o);
-                          if (!u.badge) return null;
-                          return (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${u.badge}`}
-                            >
-                              {u.label}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {new Date(o.created_at).toLocaleString()} ·{" "}
+                          className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
+                        >
+                          Refund Drift
+                        </span>
+                      )}
+                      {(() => {
+                        if (o.status === "pending" || o.reservation_expires_at) {
+                          if (o.reservation_released) {
+                            return (
+                              <span
+                                title="Hold released"
+                                className="rounded-full bg-zinc-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-300 ring-1 ring-zinc-400/30"
+                              >
+                                Hold released
+                              </span>
+                            );
+                          }
+                          if (o.reservation_expires_at) {
+                            const diff =
+                              new Date(o.reservation_expires_at).getTime() - Date.now();
+                            const expired = diff <= 0;
+                            const mins = Math.max(0, Math.floor(diff / 60000));
+                            return (
+                              <span
+                                title={
+                                  expired
+                                    ? "Hold expired — pending release"
+                                    : `Hold active: ${mins}m remaining`
+                                }
+                                className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
+                                  expired
+                                    ? "bg-amber-500/20 text-amber-200 ring-amber-400/40"
+                                    : "bg-emerald-500/20 text-muted-foreground ring-emerald-400/40"
+                                }`}
+                              >
+                                {expired ? "Hold expired" : `Hold ${mins}m`}
+                              </span>
+                            );
+                          }
+                        }
+                        return null;
+                      })()}
+                      {(() => {
+                        if (!physicalOrder) return null;
+                        const u = fulfilmentUrgency(o);
+                        if (!u.badge) return null;
+                        return (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${u.badge}`}
+                          >
+                            {u.label}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-display text-base font-bold tabular-nums text-foreground">
                         {money(o.total_cents, o.currency)}
                       </p>
-                      <div className="mt-2 flex items-center gap-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        {new Date(o.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Zone 2: Full-width Customer-Parity Admin Progress Track */}
+                  <AdminOrderStatusTrack
+                    status={o.status}
+                    kind={kind}
+                    paymentMode={o.payment_mode}
+                    productionLocked={Boolean((o as any).production_locked_at)}
+                    isFree={orderIsFree(o)}
+                  />
+
+                  {/* Zone 3: Spacious 12-col Body Grid (Customer + Items/Personalization) */}
+                  <div className="grid gap-4 md:grid-cols-12">
+                    <div className="md:col-span-5 space-y-1.5">
+                      <div className="flex items-center gap-2.5">
                         <AvatarTier
                           userId={o.user_id}
                           avatarUrl={o.customer_avatar_url}
                           displayName={o.customer_name ?? o.shipping_name ?? "Customer"}
                           tier={asDisplayTier(o.customer_tier)}
-                          size={28}
+                          size={32}
                           noOpen
                         />
-                        <span className="text-sm text-foreground/80">
-                          {o.shipping_name} · {o.shipping_phone}
-                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {o.shipping_name || o.customer_name || "Customer"}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[o.shipping_phone, o.guest_email].filter(Boolean).join(" · ") || "No contact info"}
+                          </p>
+                        </div>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {[
-                          o.shipping_address,
-                          o.shipping_city,
-                          o.shipping_postcode,
-                          o.shipping_country,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
+                        {physicalOrder
+                          ? [o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
+                              .filter(Boolean)
+                              .join(", ") || "Shipping address not recorded"
+                          : "Account delivery — no physical parcel needed"}
                       </p>
-                      <ul className="mt-3 space-y-1 text-xs text-foreground/70">
+                    </div>
+                    <div className="md:col-span-7">
+                      <ul className="space-y-1.5 text-xs text-foreground/85">
                         {requiresCompetitionReview(o) && (
                           <li className="text-amber-200">
                             No merchandise to ship — competition access is handled separately
@@ -944,59 +973,85 @@ function OrdersPage() {
                         )}
                         {(o.order_items ?? []).map(
                           (it: Database["public"]["Tables"]["order_items"]["Row"]) => (
-                            <li key={it.id}>
-                              {it.quantity}× {it.product_title}
-                              {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
-                              {money(it.unit_price_cents * it.quantity, o.currency)}
+                            <li key={it.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-background/50 px-2.5 py-1.5">
+                              <span>
+                                <strong className="font-semibold">{it.quantity}×</strong> {it.product_title}
+                                {it.variant_label ? ` (${it.variant_label})` : ""}
+                                {(it as any).personalization_text ? (
+                                  <span className="ml-1.5 inline-flex rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                                    Print: {String((it as any).personalization_text)}
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="tabular-nums text-muted-foreground">
+                                {money(it.unit_price_cents * it.quantity, o.currency)}
+                              </span>
                             </li>
                           ),
                         )}
                       </ul>
                     </div>
-                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[144px] sm:items-stretch">
+                  </div>
+
+                  {/* Zone 4: Full-width Horizontal Fast-Actions Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {action && (
+                        <button
+                          type="button"
+                          onClick={() => advance(o)}
+                          disabled={mutation.isPending}
+                          className="inline-flex min-h-11 items-center rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black hover:bg-emerald-400 disabled:opacity-50"
+                        >
+                          {mutation.isPending ? "Updating…" : action.label}
+                        </button>
+                      )}
+                      {physicalOrder && !isSandbox && orderWaitingReason(o.status) && (
+                        <span className="text-xs text-muted-foreground">
+                          {orderWaitingReason(o.status)}
+                        </span>
+                      )}
                       <a
                         href={`/admin/orders/${o.id}`}
                         aria-label={`Open order ${o.id.slice(0, 8)}`}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 text-xs font-semibold text-pearl hover:border-gold"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3.5 text-xs font-semibold text-pearl hover:border-gold"
                       >
                         {merchantOrderPrimaryAction(o)} <ExternalLink className="h-3.5 w-3.5" />
                       </a>
+                      {physicalOrder && !isSandbox && (
+                        <Link
+                          to="/admin/orders/$id/slip"
+                          params={{ id: o.id }}
+                          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-3 text-xs font-medium text-foreground hover:border-emerald-400/40"
+                        >
+                          Packing slip
+                        </Link>
+                      )}
                       {o.user_id && (
-                        <Link to="/dm/$userId" params={{userId:o.user_id}} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold text-pearl">Message customer</Link>
+                        <Link to="/dm/$userId" params={{userId:o.user_id}} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-pearl hover:border-emerald-400/40">
+                          Message customer
+                        </Link>
                       )}
                       {mailtoLink(o.guest_email, o.id) && (
                         <a
                           href={mailtoLink(o.guest_email, o.id) as string}
                           aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
-                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-foreground hover:border-emerald-400/40"
                         >
                           <Mail className="h-3.5 w-3.5" /> Email buyer
                         </a>
                       )}
-                      {action && (
-                        <button
-                          onClick={() => advance(o)}
-                          disabled={mutation.isPending}
-                          className="min-h-11 rounded-xl bg-emerald-500/20 px-4 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
-                        >
-                          {mutation.isPending ? "Updating…" : action.label}
-                        </button>
-                      )}
-                      {physicalOrder && orderWaitingReason(o.status) && (
-                        <span className="text-[11px] text-muted-foreground">
-                          {orderWaitingReason(o.status)}
-                        </span>
-                      )}
-                      {physicalOrder && canCancelOrder(o.status) && (
-                        <button
-                          onClick={() => cancelOrder(o)}
-                          disabled={mutation.isPending}
-                          className="inline-flex min-h-11 items-center justify-center gap-1 text-xs text-red-300 hover:text-red-200 disabled:opacity-50"
-                        >
-                          <X className="h-3.5 w-3.5" /> Cancel
-                        </button>
-                      )}
                     </div>
+                    {canCancelOrder(o.status) && (
+                      <button
+                        type="button"
+                        onClick={() => cancelOrder(o)}
+                        disabled={mutation.isPending}
+                        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-red-500/30 px-3 text-xs font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" /> {isSandbox ? "Cancel Test Order" : "Cancel"}
+                      </button>
+                    )}
                   </div>
                 </div>
               );

@@ -28,6 +28,8 @@ type MembershipQueryData = {
   status: string | null;
   /** D8-F2: end of the paid period the current tier is entitled to. */
   period_end: string | null;
+  is_trial: boolean;
+  trial_used: boolean;
   ok: boolean;
   reason?: string;
 };
@@ -49,6 +51,8 @@ export function useMembership() {
           period_start: r?.period_start ?? null,
           status: r?.status ?? null,
           period_end: r?.period_end ?? null,
+          is_trial: r?.is_trial === true,
+          trial_used: r?.trial_used === true,
           ok,
           reason: ok ? undefined : "Membership status unavailable",
         };
@@ -59,6 +63,8 @@ export function useMembership() {
           period_start: null,
           status: null,
           period_end: null,
+          is_trial: false,
+          trial_used: false,
           ok: false,
           reason: "Membership status unavailable",
         };
@@ -121,6 +127,8 @@ export function useMembership() {
     status: q.data?.status ?? null,
     /** D8-F2: ISO end of the paid period, for honest end-date copy. */
     periodEnd: q.data?.period_end ?? null,
+    isTrial: q.data?.is_trial === true,
+    trialUsed: q.data?.trial_used === true,
     isReady: isReadyForMembership,
     isResolved,
     isError,

@@ -116,13 +116,50 @@ async function checkOne(entry: { kind: Kind; path: string }) {
   }
 }
 
+const SEO_COVERAGE_CACHE_TTL_MS = 120_000;
+const seoCoverageCache = new Map<string, { at: number; body: string }>();
+
 export const Route = createFileRoute("/api/public/seo-coverage")({
   server: {
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
+        // Require staff/admin bearer auth or shared audit token unless ?only is a single static path
+        const authHeader = request.headers.get("authorization") ?? "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        let isStaff = false;
+        if (token) {
+          try {
+            const { data } = await supabaseAdmin.auth.getUser(token);
+            if (data?.user?.id) {
+              const { data: role } = await (supabaseAdmin as any).rpc("has_role", {
+                _user_id: data.user.id,
+                _role: "admin",
+              });
+              isStaff = role === true;
+            }
+          } catch {
+            isStaff = false;
+          }
+        }
+        if (!isStaff) {
+          return Response.json(
+            { ok: false, error: "Staff authentication required for SEO coverage crawl." },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
+          );
+        }
         // ?only=/blog,/sports-malaysia,/tournament/*,/u/*
         const onlyParam = url.searchParams.get("only");
+        const cacheKey = onlyParam ?? "__all__";
+        const cached = seoCoverageCache.get(cacheKey);
+        if (cached && Date.now() - cached.at < SEO_COVERAGE_CACHE_TTL_MS) {
+          return new Response(cached.body, {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "private, max-age=120",
+            },
+          });
+        }
         const allow = onlyParam
           ? onlyParam
               .split(",")
@@ -137,15 +174,14 @@ export const Route = createFileRoute("/api/public/seo-coverage")({
         const all = [...STATIC_ROUTES, ...dynamic].filter((r) => matches(r.path));
         const results = await Promise.all(all.map(checkOne));
         const passing = results.filter((r) => r.ok).length;
-        return Response.json(
-          { ok: passing === results.length, count: results.length, passing, results, allow },
-          {
-            headers: {
-              "Cache-Control": "public, max-age=120",
-              "Access-Control-Allow-Origin": "*",
-            },
+        const payload = JSON.stringify({ ok: passing === results.length, count: results.length, passing, results, allow });
+        seoCoverageCache.set(cacheKey, { at: Date.now(), body: payload });
+        return new Response(payload, {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "private, max-age=120",
           },
-        );
+        });
       },
     },
   },

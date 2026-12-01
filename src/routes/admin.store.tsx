@@ -92,10 +92,7 @@ function StoreShell() {
         {isRoot ? (
           <StoreOverview />
         ) : (
-          <>
-            <SubTabGuidance pathname={pathname} />
-            <Outlet />
-          </>
+          <Outlet />
         )}
       </div>
     </div>

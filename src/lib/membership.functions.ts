@@ -24,6 +24,10 @@ const MEMBERSHIP_UNAVAILABLE = {
   // D8-F2: present on every branch so callers can read them unconditionally.
   status: null as string | null,
   period_end: null as string | null,
+  provider: null as string | null,
+  provider_ref: null as string | null,
+  is_trial: false,
+  trial_used: false,
   ok: false as const,
   reason: "Membership status unavailable",
 };
@@ -111,10 +115,19 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
     // that as "Active". Without the status the badge can only hard-code it.
     let status: string | null = null;
     let period_end: string | null = null;
+    let provider: string | null = null;
+    let provider_ref: string | null = null;
+    const { data: trialRows } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("provider_ref", "trial")
+      .limit(1);
+    const trial_used = Array.isArray(trialRows) && trialRows.length > 0;
     if (tier !== "free") {
       const { data: row } = await supabase
         .from("memberships")
-        .select("id,period_start,status,period_end")
+        .select("id,period_start,status,period_end,provider,provider_ref")
         .eq("user_id", userId)
         .eq("tier", tier)
         .in("status", ["active", "cancelled"])
@@ -125,8 +138,11 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
       period_start = row?.period_start ?? null;
       status = row?.status ?? null;
       period_end = row?.period_end ?? null;
+      provider = row?.provider ?? null;
+      provider_ref = row?.provider_ref ?? null;
     }
-    return { tier, membership_id, period_start, status, period_end, ok: true as const };
+    const is_trial = tier === "plus" && provider === "manual" && provider_ref === "trial" && status === "active";
+    return { tier, membership_id, period_start, status, period_end, provider, provider_ref, is_trial, trial_used, ok: true as const };
   } catch (error) {
     console.warn("[membership] getMyMembership could not resolve membership", {
       message: error instanceof Error ? error.message : String(error),

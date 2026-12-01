@@ -66,10 +66,16 @@ const TILES: Tile[] = [
     icon: Trophy,
   },
   {
-    to: "/admin/orders",
+    to: "/admin/store",
     title: "Store",
-    desc: "Products, orders, fulfilment.",
+    desc: "Products, collections, offers, storefront.",
     icon: ShoppingBag,
+  },
+  {
+    to: "/admin/orders",
+    title: "Orders & Dispatch",
+    desc: "Order fulfilment, receipts, tracking, refunds.",
+    icon: Receipt,
   },
   {
     to: "/admin/memberships",
@@ -326,10 +332,6 @@ function KpiCards() {
                   title={statByKey[c.key].error ?? undefined}
                 >
                   {statByKey[c.key].error}
-                </p>
-              ) : statByKey[c.key] ? (
-                <p className="mt-2 text-[10px] tracking-wide text-muted-foreground">
-                  {statByKey[c.key].ms}ms · {statByKey[c.key].rows ?? "?"} rows
                 </p>
               ) : null}
             </div>

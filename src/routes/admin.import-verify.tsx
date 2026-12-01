@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { getAnalyticsEventsAdmin } from "@/lib/admin-telemetry.functions";
 import { Loader2, RefreshCcw, BarChart3 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/import-verify")({
@@ -25,6 +26,7 @@ function todayISO(offsetDays = 0) {
 }
 
 function ImportVerifyPage() {
+  const fetchEvents = useServerFn(getAnalyticsEventsAdmin);
   const [from, setFrom] = useState(todayISO(-30));
   const [to, setTo] = useState(todayISO(1));
   const [count, setCount] = useState<number | null>(null);
@@ -38,25 +40,14 @@ function ImportVerifyPage() {
     try {
       const fromISO = new Date(from + "T00:00:00Z").toISOString();
       const toISO = new Date(to + "T23:59:59Z").toISOString();
-      const { count: c, error: ce } = await supabase
-        .from("analytics_events")
-        .select("*", { count: "exact", head: true })
-        .gte("created_at", fromISO)
-        .lte("created_at", toISO);
-      if (ce) throw ce;
-      setCount(c ?? 0);
-
-      const { data, error } = await supabase
-        .from("analytics_events")
-        .select("id,name,path,user_id,session_id,props,created_at")
-        .gte("created_at", fromISO)
-        .lte("created_at", toISO)
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      setRows((data ?? []) as EventRow[]);
+      const res = (await fetchEvents({
+        data: { fromISO, toISO, limit: 200, includeCount: true },
+      })) as { rows?: EventRow[]; count?: number | null };
+      const list = (res?.rows ?? []) as EventRow[];
+      setCount(res?.count ?? list.length);
+      setRows(list);
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e?.message ?? "Failed to load imported analytics events");
     } finally {
       setLoading(false);
     }

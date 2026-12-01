@@ -520,7 +520,7 @@ function OrderDetailPage() {
             <Printer className="h-3.5 w-3.5" />
             Packing slip
           </Link>
-          {productionRows.length > 1 && (
+          {productionRows.length >= 1 && (
             <div className="w-full space-y-1.5 rounded-xl border border-border p-3">
               <button type="button"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:border-gold/40"
@@ -652,6 +652,12 @@ function OrderDetailPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {o.payment_mode === "sandbox" ? (
+                    <span className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 text-xs font-semibold text-amber-200">
+                      <Lock className="h-3.5 w-3.5" /> Test Order · Fulfilment Locked
+                    </span>
+                  ) : (
+                    <>
                   {currentStepIdx === 0 && status === "pending_review" && payments?.[0]?.id && (
                     <button
                       type="button"
@@ -741,6 +747,8 @@ function OrderDetailPage() {
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
                       <Check className="h-4 w-4" /> Completed
                     </span>
+                  )}
+                    </>
                   )}
                 </div>
               </div>

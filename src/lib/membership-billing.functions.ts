@@ -32,6 +32,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recurringRailFor } from "@/lib/membership-recurring-rail";
 import { membershipReturnPresentation } from "@/lib/membership-checkout-presentation";
 import { isMembershipSandboxActorAllowed } from "@/lib/membership-sandbox-actor";
+import { isAllowedHitpayCheckoutUrl } from "@/lib/hitpay-hosts";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
@@ -111,13 +112,9 @@ const paidTier = (v: unknown): v is PaidTier => v === "plus" || v === "pro" || v
 function resolveHitPayCheckoutUrl(response: any, mode: HitpayMode): string {
   const values = [response?.checkout_url,response?.payment_url,response?.url].filter(v=>v!=null);
   if (!values.length || values.some(v=>typeof v!=="string" || v!==values[0])) throw Error("checkout_url_unverified");
-  if (values[0]!==values[0].trim() || /\s/.test(values[0])) throw Error("checkout_url_unverified");
-  const url = new URL(values[0]);
-  const h = url.hostname.toLowerCase();
-  const sandbox = h==="sandbox.hit-pay.com" || h==="hitpay-billing-sandbox.fly.dev" || h==="billing.sandbox.hit-pay.com";
-  const live = h==="hit-pay.com" || h==="pay.hit-pay.com" || h==="billing.hit-pay.com";
-  if (url.protocol!=="https:" || url.username || url.password || url.port || url.hash || !(mode==="sandbox"?sandbox:live)) throw Error("checkout_url_unverified");
-  return url.toString();
+  const verified = isAllowedHitpayCheckoutUrl(values[0], mode);
+  if (!verified) throw Error("checkout_url_unverified");
+  return verified;
 }
 function verifiedProviderSubscription(raw:any, expected:{id:string; email:string; amount:number; currency:string; cycle:string; mode:HitpayMode}) {
   const rawCurrency = typeof raw?.currency === "string" ? raw.currency.trim().toUpperCase() : "";
@@ -193,7 +190,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     c=await claim();
   }
   if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state)){
-    const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
+    const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation|subscription_reconciliation_required|pending_outcome_reconciliation|price_changed|cancellation_pending)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
     throw Error(knownReason);
   }
   const id=c.intent_id;
@@ -241,9 +238,10 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
         redirect_url:origin+"/membership/success?intent="+id,webhook:origin+"/api/public/webhooks/hitpay"
       });
     } catch (err) {
-      // R141: In sandbox, a definite HTTP 4xx rejection means HitPay did not
-      // create a subscription — mark failed so the tester is never locked in in_progress.
-      if (mode === "sandbox" && err instanceof ProviderHttpError && err.status >= 400 && err.status < 500) {
+      // R162: In BOTH sandbox and live, a definite HTTP 4xx rejection (400/401/403/404/422)
+      // proves HitPay did not create a subscription — mark failed so the user is never
+      // trapped in in_progress for 10 minutes -> permanent recover failure.
+      if (err instanceof ProviderHttpError && [400, 401, 403, 404, 422].includes(err.status)) {
         try {
           await db
             .from("membership_billing_intents")

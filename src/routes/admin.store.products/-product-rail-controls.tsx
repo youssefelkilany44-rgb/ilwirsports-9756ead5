@@ -120,8 +120,13 @@ function PaidProductRailControls({ productId }: { productId: string }) {
       if(!current||result.current.product_id!==productId||
         result.current.revision!==view.revision||result.current.configuration_revision!==view.configuration_revision||
         current.revision!==view.revision||current.configuration_revision!==view.configuration_revision||
-        (["hitpay","whatsapp","duitnow"] as const).some(rail=>result.proposed.saved[rail]!==next[rail]))
-        throw Error("Payment settings changed elsewhere. Try the switch again.");
+        (["hitpay","whatsapp","duitnow"] as const).some(rail=>result.proposed.saved[rail]!==next[rail])) {
+        const modeDelta = result.current.mode !== view.mode
+          ? `Global payment mode changed (${view.mode} → ${result.current.mode}). Latest settings refreshed — toggle again to confirm.`
+          : "Global payment settings changed elsewhere. Refreshed latest settings — toggle again to confirm.";
+        await qc.invalidateQueries({ queryKey: ["product-rail-management", productId] });
+        throw Error(modeDelta);
+      }
       if(result.blockers.length)throw Error(result.blockers.join(" "));
       const confirmed=await command({data:{product_id:productId,payment_rails:next,revision:result.current.revision,configuration_revision:result.current.configuration_revision,confirm_token:result.confirm_token}});
       if(!actorIsCurrent())return;

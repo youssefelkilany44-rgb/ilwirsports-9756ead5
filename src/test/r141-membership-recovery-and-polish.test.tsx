@@ -16,7 +16,7 @@ describe("R141: Membership Sandbox Checkout Recovery, Paid-At Backfill & Motivat
     expect(src).toContain("res.status>=300&&res.status<400");
     expect(src).toContain("rawCurrency!==expected.currency.toUpperCase()");
     expect(src).toContain("rawCycle!==expected.cycle.toLowerCase()");
-    expect(src).toContain('mode === "sandbox" && err instanceof ProviderHttpError && err.status >= 400 && err.status < 500');
+    expect(src).toContain("err instanceof ProviderHttpError && [400, 401, 403, 404, 422].includes(err.status)");
     expect(src).toContain("provider_outcome_proven_absent: true");
   });
 

@@ -8,6 +8,7 @@ export type MerchantOrderPresentation =
   | "physical"
   | "digital"
   | "xp"
+  | "external_link"
   | "membership"
   | "competition"
   | "competition_mixed"
@@ -63,6 +64,7 @@ export function merchantOrderPresentationKind(
   if (kinds.has("physical")) return "physical";
   if (kinds.has("digital_download")) return "digital";
   if (kinds.has("power_up")) return "xp";
+  if (kinds.has("external_link")) return "external_link";
   return "unclassified";
 }
 
@@ -84,6 +86,11 @@ export const MERCHANT_ORDER_KIND_COPY: Record<
     title: "XP / virtual benefit",
     explanation:
       "Check the account benefit grant and any expiry or usage record. No packing or shipping is appropriate.",
+  },
+  external_link: {
+    title: "External partner checkout",
+    explanation:
+      "Checkout and fulfilment occur on an external merchant site. No ILWIR parcel workflow applies.",
   },
   membership: {
     title: "Membership entitlement",

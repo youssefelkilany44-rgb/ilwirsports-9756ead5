@@ -1,5 +1,6 @@
 import { isReceiptIdentifier } from "@/lib/store/digital-journey-evidence";
 import { readForCustomer, type CustomerActorSnapshot } from "@/lib/store/customer-read-scope";
+import { isAllowedHitpayCheckoutUrl } from "@/lib/hitpay-hosts";
 
 export type MembershipPurchaseTier = "plus" | "pro" | "elite";
 export type MembershipPurchaseCycle = "monthly" | "yearly";
@@ -15,21 +16,7 @@ export type MembershipAttempt = {
 export type MembershipTransport = { signal?: AbortSignal; fetch: typeof globalThis.fetch };
 
 export function membershipHostedUrl(raw: unknown, mode: unknown): string | null {
-  // Narrow explicit hosted origins. Sandbox fly.dev is evidenced in L4 checkout QA.
-  // No arbitrary subdomain, credentials, control characters, port or fragment.
-  if (typeof raw !== "string" || /[\s\\\u0000-\u001f\u007f]/.test(raw) ||
-      (mode !== "sandbox" && mode !== "live")) return null;
-  const authority = /^https:\/\/([^/?#]+)(?:[/?#]|$)/.exec(raw)?.[1];
-  const allowed = mode === "sandbox"
-    ? ["sandbox.hit-pay.com", "hitpay-billing-sandbox.fly.dev"]
-    : ["hit-pay.com", "pay.hit-pay.com"];
-  if (!authority || !allowed.includes(authority)) return null;
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:" || u.username || u.password || u.port || u.hash ||
-        !allowed.includes(u.hostname)) return null;
-    return u.href;
-  } catch { return null; }
+  return isAllowedHitpayCheckoutUrl(raw, mode);
 }
 
 export function membershipAttemptCurrent(attempt: MembershipAttempt, now: CustomerActorSnapshot, signal?: AbortSignal) {

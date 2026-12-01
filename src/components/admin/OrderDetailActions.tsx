@@ -184,15 +184,28 @@ export function OrderActions({
             </div>
           )}
 
-          {canRefund && (status === "paid" || status === "packed" || status === "shipped") && (
+          {canRefund &&
+            order.payment_mode !== "sandbox" &&
+            (status === "paid" || status === "packed" || status === "shipped" || status === "delivered" || status === "refund_requested") && (
             !showRefund ? (
-              <ActionBtn
-                color="orange"
-                onClick={() => setShowRefund(true)}
-                pending={pending}
-              >
-                Refund Order
-              </ActionBtn>
+              <div className="flex flex-wrap gap-2">
+                <ActionBtn
+                  color="orange"
+                  onClick={() => setShowRefund(true)}
+                  pending={pending}
+                >
+                  {status === "refund_requested" ? "Approve & Issue Refund" : "Refund Order"}
+                </ActionBtn>
+                {status === "refund_requested" && (
+                  <ActionBtn
+                    color="emerald"
+                    onClick={() => onAction("status", { id: order.id, status: "paid", from_status: "refund_requested" })}
+                    pending={pending}
+                  >
+                    Decline Refund Request
+                  </ActionBtn>
+                )}
+              </div>
             ) : (
               <div className="w-full space-y-2 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3">
                 <p className="text-xs text-orange-300">Issue refund for this order?</p>

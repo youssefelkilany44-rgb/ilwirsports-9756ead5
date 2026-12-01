@@ -3089,15 +3089,18 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
           supabaseAdmin
             .from("orders")
             .select("*", { count: "exact", head: true })
+            .eq("payment_mode", "live")
             .gte("created_at", today),
         ),
-        timed("gmv_7d_cents", () =>
-          supabaseAdmin
+        timed("gmv_7d_cents", () => {
+          const settledStatuses = ["paid", "packed", "shipped", "delivered"] as const;
+          return supabaseAdmin
             .from("orders")
             .select("total_cents")
-            .eq("status", "paid")
-            .gte("created_at", since7),
-        ),
+            .eq("payment_mode", "live")
+            .in("status", [...settledStatuses])
+            .gte("paid_at", since7);
+        }),
         timed("open_reports", () =>
           supabaseAdmin
             .from("reports")

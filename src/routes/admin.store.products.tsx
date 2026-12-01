@@ -698,6 +698,7 @@ function ProductsPage() {
                       <th scope="col" className="px-3 py-3">Product</th>
                       <th scope="col" className="px-3 py-3">Publication</th>
                       <th scope="col" className="px-3 py-3">Type</th>
+                      <th scope="col" className="px-3 py-3">Payment methods</th>
                       <th scope="col" className="px-3 py-3">Variants and stock</th>
                       <th scope="col" className="px-3 py-3 text-right">Listed price</th>
                       <th scope="col" className="px-3 py-3 text-right">Actions</th>
@@ -736,8 +737,14 @@ function ProductsPage() {
                           {draftSet.has(p.id) && <span className="mt-2 block text-[11px] text-amber-200">Content draft awaiting review</span>}
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
-                          {String(p.product_kind ?? "Not specified").replaceAll("_", " ")}
-                          {canEdit && <ProductRailControls productId={p.id} catalogPaymentKind={merchantProductPaymentKind(p)}/>}
+                          <span className="capitalize">{String(p.product_kind ?? "Not specified").replaceAll("_", " ")}</span>
+                        </td>
+                        <td className="min-w-[210px] px-3 py-3 align-middle">
+                          {canEdit ? (
+                            <ProductRailControls productId={p.id} catalogPaymentKind={merchantProductPaymentKind(p)} />
+                          ) : (
+                            <span className="text-xs text-muted-foreground capitalize">{merchantProductPaymentKind(p)}</span>
+                          )}
                         </td>
                         <td className="px-3 py-3 align-middle text-muted-foreground">
                           <span>{p.product_variants?.length ?? 0} variants</span>
