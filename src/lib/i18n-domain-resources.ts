@@ -105,7 +105,10 @@ type DomainDictionary = Record<DomainTranslationKey, string>;
 
 function localeOverrides(locale: Exclude<Locale, "en">): Partial<DomainDictionary> {
   const out: Partial<DomainDictionary> = {};
-  for (const domain of DOMAIN_FILES) Object.assign(out, domain[locale]);
+  for (const domain of DOMAIN_FILES) {
+    const block = (domain as Record<string, Partial<DomainDictionary> | undefined>)[locale];
+    if (block) Object.assign(out, block);
+  }
   return out;
 }
 
@@ -117,4 +120,5 @@ export const DOMAIN_DICTIONARIES: Record<Locale, DomainDictionary> = {
   tr: { ...en, ...localeOverrides("tr") } as DomainDictionary,
   ur: { ...en, ...localeOverrides("ur") } as DomainDictionary,
   fr: { ...en, ...localeOverrides("fr") } as DomainDictionary,
+  zh: { ...en, ...localeOverrides("zh") } as DomainDictionary,
 };

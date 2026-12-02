@@ -1495,6 +1495,7 @@ export function PremiumSessionMap(props: Props) {
             lat={lat as number}
             lng={lng as number}
             title={title}
+            sport={(props as { sport?: string | null }).sport ?? null}
             userLat={qiblaGpsPos?.lat ?? null}
             userLng={qiblaGpsPos?.lng ?? null}
             routeCoords={
@@ -1705,20 +1706,20 @@ export function PremiumSessionMap(props: Props) {
         )}
       </div>
 
-      <div data-testid="map-attribution" className="mt-1 flex flex-wrap items-center justify-end gap-1 rounded-lg bg-[#0a1114] px-2 py-1.5 text-[11px] font-medium text-pearl">
+      <div data-testid="map-attribution" className="mt-1 flex flex-wrap items-center justify-end gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         {tileProvider === "mapbox" && <span>© Mapbox ·</span>}
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
           rel="noopener noreferrer"
-          className="underline underline-offset-2 text-emerald-glow hover:text-pearl"
+          className="underline underline-offset-2 text-emerald-700 hover:text-emerald-900 dark:text-emerald-glow dark:hover:text-pearl"
         >
           © OpenStreetMap contributors
         </a>
         {tileProvider === "carto-dark" && (
           <>
             <span>· © CARTO</span>
-            <span data-testid="basic-map-label" className="rounded bg-white/10 px-1 font-semibold">Basic map</span>
+            <span data-testid="basic-map-label" className="rounded bg-muted px-1 font-semibold">Basic map</span>
           </>
         )}
       </div>
@@ -1727,11 +1728,11 @@ export function PremiumSessionMap(props: Props) {
       {current && (
         <div
           data-testid="map-weather-summary"
-          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-core/35 bg-[#0b1716] px-3.5 py-3 text-xs font-medium leading-relaxed text-pearl shadow-[0_8px_22px_rgba(0,0,0,0.25)]"
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-emerald-600/30 bg-card px-3.5 py-3 text-xs font-medium leading-relaxed text-foreground shadow-sm dark:border-emerald-core/35 dark:bg-[#0b1716] dark:text-pearl dark:shadow-[0_8px_22px_rgba(0,0,0,0.25)]"
           role="group"
           aria-label="Weather at session venue"
         >
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-glow">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-glow">
             {wxKind && <WeatherGlyph kind={wxKind} className="" />}
             {current.temp}° {wxLabel}
           </span>
@@ -1741,7 +1742,7 @@ export function PremiumSessionMap(props: Props) {
           {current.windDirection !== null && (
             <span
               data-testid="wind-direction"
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2 py-1 text-emerald-glow"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:border-emerald-core/25 dark:bg-emerald-core/10 dark:text-emerald-glow"
               aria-label={`Wind from ${windCardinal(current.windDirection)} (${Math.round(current.windDirection)} degrees)`}
               title="Wind direction shows where the wind comes from"
             >
@@ -1749,7 +1750,7 @@ export function PremiumSessionMap(props: Props) {
               from {windCardinal(current.windDirection)}
             </span>
           )}
-          <span className="w-full text-[11px] text-pearl/85 sm:w-auto" data-weather-observed-at={current.observedAt}>
+          <span className="w-full text-[11px] text-muted-foreground sm:w-auto dark:text-pearl/85" data-weather-observed-at={current.observedAt}>
             Observed at {new Date(current.observedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
           </span>
         </div>

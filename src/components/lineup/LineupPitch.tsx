@@ -314,10 +314,10 @@ export function LineupPitch({
                     </span>
                   )}
                 </div>
-                <span className="max-w-full truncate text-[11px] font-semibold text-pearl">
+                <span className="max-w-full truncate rounded-full bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white">
                   {name}
                 </span>
-                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
+                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/20 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
                   {shortLabel}
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
@@ -344,20 +344,20 @@ export function LineupPitch({
                   aria-pressed={selectedHere}
                   style={{ width: BADGE, height: BADGE }}
                   className={selectedHere
-                    ? "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-solid border-emerald-glow bg-emerald-core/30 text-xl font-bold text-emerald-glow shadow-[0_0_0_3px_rgba(52,211,153,0.18),0_0_24px_rgba(16,185,129,0.35)] motion-safe:animate-[pulse_1.5s_ease-in-out_1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-                    : "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-xl text-pearl motion-safe:transition-colors motion-safe:active:scale-95 hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"}
+                    ? "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-solid border-emerald-400 bg-emerald-500/30 text-xl font-bold text-emerald-200 shadow-[0_0_0_3px_rgba(52,211,153,0.18),0_0_24px_rgba(16,185,129,0.35)] motion-safe:animate-[pulse_1.5s_ease-in-out_1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                    : "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-white/45 bg-black/30 text-xl text-white motion-safe:transition-colors motion-safe:active:scale-95 hover:border-amber-300 hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"}
                 >
                   <span aria-hidden="true">{selectedHere ? "✓" : "+"}</span>
                 </button>
               ) : (
                 <span
                   style={{ width: BADGE, height: BADGE }}
-                  className="grid place-items-center rounded-full border-2 border-dashed border-pearl/30 text-[10px] text-mist"
+                  className="grid place-items-center rounded-full border-2 border-dashed border-white/35 bg-black/30 text-[10px] font-medium text-slate-200"
                 >
                   {t("sessions.lineup.open")}
                 </span>
               )}
-              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-emerald-glow/50 bg-emerald-glow/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist"}>
+              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-emerald-400/60 bg-emerald-950/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-200 motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-white/20 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200"}>
                 {shortLabel}
               </span>
             </div>

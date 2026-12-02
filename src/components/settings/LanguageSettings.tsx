@@ -87,8 +87,14 @@ export function LanguageSettings() {
                 <span className="flex items-center gap-3">
                   <span className="text-lg leading-none">{meta.flag}</span>
                   <span>
-                    <span className="block text-sm font-medium text-pearl">{meta.native}</span>
-                    <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
+                    <span className="block text-sm font-medium text-pearl notranslate" translate="no">
+                      {meta.native}
+                    </span>
+                    <span
+                      lang="en"
+                      translate="no"
+                      className="block text-[10px] uppercase tracking-[0.2em] text-mist notranslate"
+                    >
                       {meta.label} · {meta.dir.toUpperCase()}
                     </span>
                   </span>

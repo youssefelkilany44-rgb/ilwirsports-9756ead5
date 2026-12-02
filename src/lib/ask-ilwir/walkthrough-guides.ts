@@ -516,6 +516,15 @@ const FR: LocaleDict = {
   },
 };
 
+const ZH: LocaleDict = {
+  deen: { ...EN.deen, title: "信仰与礼拜", intro: "礼拜时间、朝向与附近清真寺一站查看。" },
+  store: {
+    ...EN.store,
+    title: "商店与装备",
+    intro: "ILWIR 球友严选球衣与运动装备。",
+  },
+};
+
 const DICTS: Record<Locale, LocaleDict> = {
   en: EN,
   ms: MS,
@@ -524,6 +533,7 @@ const DICTS: Record<Locale, LocaleDict> = {
   tr: TR,
   ur: UR,
   fr: FR,
+  zh: ZH,
 };
 
 export function isWalkthroughId(x: string): x is WalkthroughId {

@@ -16,7 +16,7 @@ import { persist } from "zustand/middleware";
 import { parseLocale as parseRouteLocale } from "@/lib/locales";
 import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
 
-export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
+export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr", "zh"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_STORAGE_KEY = "ilwir.locale";
@@ -121,6 +121,7 @@ export const LOCALE_META: Record<
   tr: { label: "Turkish", native: "Türkçe", dir: "ltr", flag: "🇹🇷" },
   ur: { label: "Urdu", native: "اردو", dir: "rtl", flag: "🇵🇰" },
   fr: { label: "French", native: "Français", dir: "ltr", flag: "🇫🇷" },
+  zh: { label: "Chinese (Simplified)", native: "中文（简体）", dir: "ltr", flag: "🇨🇳" },
 };
 
 type Dict = Record<string, string>;
@@ -6888,10 +6889,17 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "notifications.banner.iosInstallGuide": ["Tap Share in Safari, then select 'Add to Home Screen'.", "Tekan Kongsi di Safari, kemudian pilih 'Tambah ke Skrin Utama'.", "اضغط على مشاركة في Safari، ثم اختر 'إضافة إلى الشاشة الرئيسية'.", "Ketuk Bagikan di Safari, lalu pilih 'Tambahkan ke Layar Utama'.", "Safari'de Paylaş'a dokunun, ardından 'Ana Ekrana Ekle'yi seçin.", "سفاری میں شیئر پر ٹیپ کریں، پھر 'ہوم اسکرین پر شامل کریں' منتخب کریں۔", "Touchez Partager dans Safari, puis sélectionnez 'Ajouter à l’écran d’accueil'."],
   "notifications.banner.aria": ["Enable notifications", "Dayakan pemberitahuan", "تفعيل الإشعارات", "Aktifkan notifikasi", "Bildirimleri etkinleştir", "اطلاعات فعال کریں", "Activer les notifications"],
   "notifications.banner.dismissAria": ["Dismiss", "Tolak", "إغلاق", "Tutup", "Kapat", "رد کریں", "Fermer"],
+  "orders.eyebrow": ["Your ILWIR purchases", "Pembelian ILWIR anda", "مشترياتك من ILWIR", "Pembelian ILWIR Anda", "ILWIR alışverişlerin", "آپ کی ILWIR خریداریاں", "Vos achats ILWIR"],
+  "orders.filter.all": ["All orders", "Semua pesanan", "جميع الطلبات", "Semua pesanan", "Tüm siparişler", "تمام آرڈرز", "Toutes les commandes"],
+  "orders.filter.awaitingPayment": ["Awaiting payment or review", "Menunggu bayaran atau semakan", "بانتظار الدفع أو المراجعة", "Menunggu pembayaran atau tinjauan", "Ödeme veya inceleme bekleniyor", "ادائیگی یا جائزے کا انتظار", "En attente de paiement ou de vérification"],
+  "orders.filter.active": ["Paid / in progress", "Dibayar / sedang diproses", "مدفوع / قيد التنفيذ", "Dibayar / diproses", "Ödendi / işleniyor", "ادا شدہ / زیر عمل", "Payée / en cours"],
+  "orders.filter.complete": ["Delivered", "Dihantar", "تم التسليم", "Terkirim", "Teslim edildi", "ڈیلیور ہو گیا", "Livrée"],
+  "orders.filter.refunds": ["Refunds, cancellations and failures", "Bayaran balik, pembatalan dan kegagalan", "المبالغ المستردة والإلغاءات والإخفاقات", "Pengembalian dana, pembatalan, dan kegagalan", "İadeler, iptaller ve başarısızlıklar", "ریفنڈز، منسوخیاں اور ناکامیاں", "Remboursements, annulations et échecs"],
+  "orders.holdExpired": ["Hold expired", "Tempahan tamat", "انتهت مهلة الحجز", "Penahanan kedaluwarsa", "Bekletme süresi doldu", "ہولڈ کی مدت ختم", "Réservation expirée"],
 };
 
 const STORE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
-  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(STORE_ROWS).map(([key, values]) => [key, values[index]]))]),
+  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(STORE_ROWS).map(([key, values]) => [key, values[index] ?? values[0]]))]),
 ) as Record<Locale, Dict>;
 
 // Profile is a wide surface shared by the private tab and its supporting cards.
@@ -7236,16 +7244,16 @@ const CONDUCT_ROWS: Record<string, readonly [string, string, string, string, str
 const CONDUCT_MESSAGES = Object.fromEntries(
   LOCALES.map((locale, index) => [
     locale,
-    Object.fromEntries(Object.entries(CONDUCT_ROWS).map(([key, values]) => [key, values[index]])),
+    Object.fromEntries(Object.entries(CONDUCT_ROWS).map(([key, values]) => [key, values[index] ?? values[0]])),
   ]),
 ) as Record<Locale, Dict>;
 
 const RELEASE_021_MESSAGES = Object.fromEntries(LOCALES.map((locale, index) => [locale,
-  Object.fromEntries(Object.entries(RELEASE_021_ROWS).map(([key, values]) => [key, values[index]])),
+  Object.fromEntries(Object.entries(RELEASE_021_ROWS).map(([key, values]) => [key, values[index] ?? values[0]])),
 ])) as Record<Locale, Dict>;
 
 const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
-  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(PROFILE_ROWS).map(([key, values]) => [key, values[index]]))]),
+  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(PROFILE_ROWS).map(([key, values]) => [key, values[index] ?? values[0]]))]),
 ) as Record<Locale, Dict>;
 
 /**
@@ -7331,9 +7339,71 @@ const TEAM_ROWS: Record<string, readonly [string, string, string, string, string
 const TEAM_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
   LOCALES.map((locale, index) => [
     locale,
-    Object.fromEntries(Object.entries(TEAM_ROWS).map(([key, values]) => [key, values[index]])),
+    Object.fromEntries(Object.entries(TEAM_ROWS).map(([key, values]) => [key, values[index] ?? values[0]])),
   ]),
 ) as Record<Locale, Dict>;
+
+const ZH_CORE_OVERRIDES: Dict = {
+  "nav.home": "首页",
+  "nav.sessions": "活动",
+  "nav.chats": "聊天",
+  "nav.clubs": "俱乐部",
+  "nav.deen": "信仰",
+  "nav.store": "商店",
+  "nav.profile": "我的",
+  "settings.title": "设置",
+  "settings.eyebrow": "账户",
+  "settings.signedInAs": "当前登录",
+  "settings.signOut": "退出登录",
+  "settings.section.account": "账户",
+  "settings.section.sportsIdentity": "运动档案",
+  "settings.section.barakah": "信仰与礼拜",
+  "settings.section.notifications": "通知",
+  "settings.section.privacy": "隐私",
+  "settings.section.data": "数据与导出",
+  "settings.section.language": "语言",
+  "settings.section.support": "支持与帮助",
+  "settings.row.privacyPolicy": "隐私政策",
+  "settings.row.terms": "服务条款",
+  "lang.helper": "选择您偏好的应用语言。",
+  "lang.suggested": "推荐语言",
+  "theme.title": "外观",
+  "theme.helper": "选择明亮珍珠日间模式或标志性哑光黑夜间模式。",
+  "theme.night": "夜间",
+  "theme.nightHint": "哑光黑奢华风",
+  "theme.day": "日间",
+  "theme.dayHint": "温润珍珠白",
+  "store.cart": "购物袋",
+  "cart.bag": "购物袋",
+  "cart.subtotal": "小计",
+  "cart.shipping": "配送费",
+  "cart.total": "总计",
+  "cart.checkout": "前往结账",
+  "cart.empty": "您的购物袋还是空的",
+  "cart.browse": "浏览商店",
+  "cart.remove": "移除",
+  "checkout.title": "结账",
+  "checkout.ship": "配送信息",
+  "checkout.pay": "安全支付",
+  "checkout.fullName": "姓名",
+  "checkout.phone": "联系电话",
+  "checkout.address": "收货地址",
+  "checkout.city": "城市",
+  "checkout.postcode": "邮编",
+  "checkout.country": "国家 / 地区",
+  "checkout.notes": "备注（选填）",
+  "checkout.reward": "优惠码 / 奖励码",
+  "checkout.apply": "使用",
+  "checkout.remove": "移除",
+  "checkout.continue": "继续支付",
+  "common.signIn": "登录",
+  "common.loading": "加载中…",
+  "common.retry": "重试",
+  "common.tryAgain": "再试一次",
+  "wizard.back": "返回",
+  "wizard.continue": "继续",
+  "home.browseStore": "浏览商店",
+};
 
 const BASE_DICTIONARIES: Record<Locale, Dict> = {
   en: { ...en, ...STORE_MESSAGES.en, ...PROFILE_MESSAGES.en, ...TEAM_MESSAGES.en },
@@ -7343,6 +7413,7 @@ const BASE_DICTIONARIES: Record<Locale, Dict> = {
   tr: { ...tr, ...STORE_MESSAGES.tr, ...PROFILE_MESSAGES.tr, ...TEAM_MESSAGES.tr },
   ur: { ...ur, ...STORE_MESSAGES.ur, ...PROFILE_MESSAGES.ur, ...TEAM_MESSAGES.ur },
   fr: { ...fr, ...STORE_MESSAGES.fr, ...PROFILE_MESSAGES.fr, ...TEAM_MESSAGES.fr },
+  zh: { ...en, ...STORE_MESSAGES.en, ...PROFILE_MESSAGES.en, ...TEAM_MESSAGES.en, ...ZH_CORE_OVERRIDES },
 };
 /**
  * 022 / Phase C W5 — staff-only copy: Staff Lens banner, the diagnostics card and
@@ -7485,10 +7556,10 @@ const ADMIN_CONNECTOR_ROWS: Record<string, readonly [string, string, string, str
   "admin.connectors.note.fcmWebConfigurationIncomplete": ["Web push configuration is incomplete. Dispatch history shows request outcomes, not device delivery.", "Konfigurasi push web tidak lengkap. Sejarah penghantaran menunjukkan hasil permintaan, bukan penghantaran ke peranti.", "إعداد إشعارات الويب غير مكتمل. يعرض سجل الإرسال نتائج الطلبات لا وصولها إلى الجهاز.", "Konfigurasi push web belum lengkap. Riwayat dispatch menunjukkan hasil permintaan, bukan pengiriman ke perangkat.", "Web push yapılandırması eksik. Gönderim geçmişi istek sonuçlarını gösterir, cihaza teslimi değil.", "ویب پش کنفیگریشن نامکمل ہے۔ ڈسپیچ ہسٹری درخواست کے نتائج دکھاتی ہے، ڈیوائس تک ترسیل نہیں۔", "La configuration push web est incomplète. L’historique montre les requêtes, pas la livraison sur l’appareil."],
 };
 const ADMIN_CONNECTOR_MESSAGES = Object.fromEntries(
-  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(ADMIN_CONNECTOR_ROWS).map(([key, values]) => [key, values[index]]))]),
+  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(ADMIN_CONNECTOR_ROWS).map(([key, values]) => [key, values[index] ?? values[0]]))]),
 ) as Record<Locale, Dict>;
 const STAFF_LENS_MESSAGES = Object.fromEntries(
-  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(STAFF_LENS_ROWS).map(([key, values]) => [key, values[index]]))]),
+  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(STAFF_LENS_ROWS).map(([key, values]) => [key, values[index] ?? values[0]]))]),
 ) as Record<Locale, Dict>;
 
 const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
@@ -7555,9 +7626,13 @@ export function LocaleStoreProvider({
   children: React.ReactNode;
 }) {
   const [store] = React.useState<LocaleStore>(() => createLocaleStore(initial));
+  const hydratedRef = React.useRef(false);
   React.useEffect(() => {
-    store.persist.rehydrate();
-    store.setState({ locale: initial });
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      store.persist.rehydrate();
+      store.setState({ locale: initial });
+    }
   }, [store, initial]);
   return <LocaleStoreContext.Provider value={store}>{children}</LocaleStoreContext.Provider>;
 }
@@ -7586,8 +7661,8 @@ export function parsePersistedLocale(raw: string | null | undefined): Locale | n
   }
 }
 
-export function getLocaleDocumentAttributes(locale: Locale): { lang: Locale; dir: "ltr" | "rtl" } {
-  return { lang: locale, dir: LOCALE_META[locale].dir };
+export function getLocaleDocumentAttributes(locale: Locale): { lang: string; dir: "ltr" | "rtl" } {
+  return { lang: locale === "zh" ? "zh-Hans" : locale, dir: LOCALE_META[locale].dir };
 }
 
 export function persistLocaleCookie(locale: Locale) {
@@ -7619,6 +7694,7 @@ export function inferLocale(opts?: { navigatorLanguage?: string }): Locale {
     case "ur":
     case "fr":
     case "ar":
+    case "zh":
     case "en":
       return lang as Locale;
     default:

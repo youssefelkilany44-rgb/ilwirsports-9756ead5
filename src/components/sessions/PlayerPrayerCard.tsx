@@ -331,16 +331,16 @@ export function PlayerPrayerCard({
   return (
     <section
       aria-label="Prayer guidance for this session"
-      className="rounded-3xl border border-indigo-400/25 bg-indigo-500/5 p-4"
+      className="rounded-3xl border border-indigo-500/30 bg-indigo-50/85 p-4 dark:border-indigo-400/25 dark:bg-indigo-500/5"
     >
       <header className="flex items-center gap-2">
-        <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
-        <h2 className="font-display text-sm font-bold text-pearl">Prayer &amp; nearest mosque</h2>
+        <Moon className="h-4 w-4 text-indigo-700 dark:text-indigo-200" aria-hidden />
+        <h2 className="font-display text-sm font-bold text-indigo-950 dark:text-pearl">Prayer &amp; nearest mosque</h2>
       </header>
 
       <p
         data-testid="prayer-source-attribution"
-        className="mt-1 text-[10px] leading-relaxed text-indigo-200/80"
+        className="mt-1 text-[10px] leading-relaxed text-indigo-800/90 dark:text-indigo-200/80"
       >
         {prayer ? describePrayerProvenance(prayer) : "Approximate — prayer source unavailable"}
         {coordsLabel ? ` · venue coordinates (${coordsLabel})` : ""}
@@ -350,7 +350,7 @@ export function PlayerPrayerCard({
         data-testid="prayer-data-freshness"
         data-fetched-at={prayer?.fetched_at}
         data-cache-state={prayerSaved ? "saved" : "fresh"}
-        className="text-[10px] text-indigo-200/80"
+        className="text-[10px] text-indigo-800/90 dark:text-indigo-200/80"
       >
         {fetchedLabel
           ? `Fetched ${fetchedLabel}.`
@@ -364,18 +364,18 @@ export function PlayerPrayerCard({
       <section aria-labelledby="prayer-near-kickoff-heading" className="mt-3">
         <h3
           id="prayer-near-kickoff-heading"
-          className="text-[10px] uppercase tracking-wider text-indigo-200/70"
+          className="text-[10px] uppercase tracking-wider text-indigo-700 dark:text-indigo-200/70"
         >
           Prayer near kickoff
         </h3>
-        <div className="mt-1 text-xs text-indigo-100/90">
+        <div className="mt-1 text-xs text-indigo-950 dark:text-indigo-100/90">
           {prayerLoading ? (
             <div className="space-y-2" aria-live="polite" aria-busy="true">
               <Skeleton className="h-3 w-2/3" />
               <Skeleton className="h-3 w-1/2" />
             </div>
           ) : prayerError ? (
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-indigo-900/80 dark:text-mist">
               <span>Prayer times unavailable right now.</span>
               {!embedded && (<button
                 type="button"
@@ -387,7 +387,7 @@ export function PlayerPrayerCard({
                     ? `Retry loading prayer times. Last attempted at ${formatAttempt(prayerAttemptAt)}.`
                     : "Retry loading prayer times"
                 }
-                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-500/35 px-2 py-0.5 text-[11px] font-medium text-indigo-900 hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-300/30 dark:text-indigo-100 dark:hover:bg-indigo-400/10"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${prayerLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
@@ -396,14 +396,14 @@ export function PlayerPrayerCard({
                 {prayerLoading ? "Retrying…" : "Retry"}
               </button>)}
               {prayerAttemptAt ? (
-                <span className="text-[10px] text-indigo-200/70">
+                <span className="text-[10px] text-indigo-700/80 dark:text-indigo-200/70">
                   Last tried {formatAttempt(prayerAttemptAt)}
                 </span>
               ) : null}
             </div>
           ) : hasPrayerLine ? (
             <p
-              className="text-indigo-50"
+              className="text-indigo-950 dark:text-indigo-50"
               aria-label={`${prayer!.label} at ${timeLabel}${tzLabel ? ` ${tzLabel}` : ""}${
                 typeof prayer!.minutes_before_kickoff === "number" &&
                 prayer!.minutes_before_kickoff > 0
@@ -414,7 +414,7 @@ export function PlayerPrayerCard({
               <span className="font-semibold">{prayer!.label}</span> at{" "}
               <span className="tabular-nums">{timeLabel}</span>
               {tzLabel ? (
-                <span className="ml-1 text-[10px] text-indigo-100/70">{tzLabel}</span>
+                <span className="ml-1 text-[10px] text-indigo-700 dark:text-indigo-100/70">{tzLabel}</span>
               ) : null}
               {typeof prayer!.minutes_before_kickoff === "number" &&
               prayer!.minutes_before_kickoff > 0
@@ -423,32 +423,32 @@ export function PlayerPrayerCard({
               . Pray before you play.
             </p>
           ) : prayer?.reason === "no_coords" ? (
-            <p className="text-mist">
+            <p className="text-indigo-900/80 dark:text-mist">
               Venue coordinates are unavailable, so prayer times cannot be determined yet.
             </p>
           ) : prayer?.reason === "no_venue" ? (
-            <p className="text-mist">Venue or kickoff details are unavailable.</p>
+            <p className="text-indigo-900/80 dark:text-mist">Venue or kickoff details are unavailable.</p>
           ) : (
-            <p className="text-mist">No fard prayer falls near kickoff.</p>
+            <p className="text-indigo-900/80 dark:text-mist">No fard prayer falls near kickoff.</p>
           )}
         </div>
       </section>
 
       {venueHasPrayerSpace && (
-        <p className="mt-2 text-[11px] text-indigo-100/90">Prayer space available at this venue.</p>
+        <p className="mt-2 text-[11px] font-medium text-indigo-900 dark:text-indigo-100/90">Prayer space available at this venue.</p>
       )}
 
       {/* Nearest mosque */}
       {canLoadMosque && (hasCoords || mosque !== null) && (
         <section
           aria-labelledby="nearest-mosque-heading"
-          className="mt-3 flex items-start gap-2 text-xs text-indigo-100/90"
+          className="mt-3 flex items-start gap-2 text-xs text-indigo-950 dark:text-indigo-100/90"
         >
-          <MapPin className="mt-[2px] h-3.5 w-3.5 shrink-0 text-indigo-200" aria-hidden />
+          <MapPin className="mt-[2px] h-3.5 w-3.5 shrink-0 text-indigo-700 dark:text-indigo-200" aria-hidden />
           <div className="min-w-0 flex-1">
             <h3
               id="nearest-mosque-heading"
-              className="text-[10px] uppercase tracking-wider text-indigo-200/70"
+              className="text-[10px] uppercase tracking-wider text-indigo-700 dark:text-indigo-200/70"
             >
               Nearest mosque
             </h3>
@@ -458,7 +458,7 @@ export function PlayerPrayerCard({
                 <Skeleton className="h-3 w-1/3" />
               </div>
             ) : mosqueError ? (
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-indigo-900/80 dark:text-mist">
                 <span>Couldn’t reach the mosque directory.</span>
                 {!embedded && (<button
                   type="button"
@@ -470,7 +470,7 @@ export function PlayerPrayerCard({
                       ? `Retry nearest mosque lookup. Last attempted at ${formatAttempt(mosqueAttemptAt)}.`
                       : "Retry nearest mosque lookup"
                   }
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-indigo-500/35 px-2 py-0.5 text-[11px] font-medium text-indigo-900 hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-300/30 dark:text-indigo-100 dark:hover:bg-indigo-400/10"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${mosqueLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
@@ -479,7 +479,7 @@ export function PlayerPrayerCard({
                   {mosqueLoading ? "Retrying…" : "Retry"}
                 </button>)}
                 {mosqueAttemptAt ? (
-                  <span className="text-[10px] text-indigo-200/70">
+                  <span className="text-[10px] text-indigo-700/80 dark:text-indigo-200/70">
                     Last tried {formatAttempt(mosqueAttemptAt)}
                   </span>
                 ) : null}
@@ -490,15 +490,15 @@ export function PlayerPrayerCard({
                 href={mosque.osm_url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-1 block text-indigo-50 hover:underline"
+                className="mt-1 block text-indigo-950 hover:underline dark:text-indigo-50"
                 aria-label={`${mosque.name}. ${distanceAriaLabel(mosque.distance_m)}. Opens on OpenStreetMap.`}
               >
                 <span className="font-semibold break-words">{mosque.name}</span>
-                <span className="ml-1 text-indigo-100/80">
+                <span className="ml-1 text-indigo-800 dark:text-indigo-100/80">
                   · {formatDistance(mosque.distance_m)}
                 </span>
                 {mosque.address ? (
-                  <div className="text-[11px] text-indigo-100/70 break-words">{mosque.address}</div>
+                  <div className="text-[11px] text-indigo-800/80 break-words dark:text-indigo-100/70">{mosque.address}</div>
                 ) : null}
               </a>
               {buildVenueDirectionsUrl({
@@ -515,13 +515,13 @@ export function PlayerPrayerCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="nearest-mosque-google-directions"
-                  className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border border-indigo-200/30 px-3 text-[11px] font-semibold text-indigo-100 hover:bg-indigo-200/10"
+                  className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-3 text-[11px] font-semibold text-indigo-900 hover:bg-indigo-500/15 dark:border-indigo-200/30 dark:bg-transparent dark:text-indigo-100 dark:hover:bg-indigo-200/10"
                 >
                   Walking directions in Google Maps
                 </a>
               )}
               {mosque.stale_since && (
-                <p className="mt-1 text-[10px] text-amber-200" data-testid="nearest-mosque-saved-result">
+                <p className="mt-1 text-[10px] text-amber-800 dark:text-amber-200" data-testid="nearest-mosque-saved-result">
                   Saved OSM result from {new Date(mosque.stale_since).toLocaleDateString()}.
                   Please verify before travel.
                 </p>

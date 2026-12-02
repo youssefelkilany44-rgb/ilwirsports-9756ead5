@@ -14,6 +14,7 @@ export const LOCALE_TO_BCP47: Record<Locale, string> = {
   tr: "tr-TR",
   ur: "ur-PK",
   fr: "fr-FR",
+  zh: "zh-CN",
 };
 
 /** Ordered list of language-tag regex prefixes to try when picking a voice. */

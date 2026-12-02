@@ -46,14 +46,27 @@ export const submitProductReview = createServerFn({ method: "POST" })
       throw new Error("Only verified buyers or claimants can review this product.");
     }
 
-    // Restrict optional photo_url strictly to this user's own store-assets review-photos folder
+    // [SEC-01] Restrict optional photo_url strictly to HTTPS + project Supabase origin + caller's own review-photos path + raster ext
     let safePhotoUrl: string | null = null;
     if (data.photo_url) {
-      const ownPrefix = `/storage/v1/object/public/store-assets/review-photos/${userId}/`;
-      if (!data.photo_url.includes(ownPrefix)) {
+      let parsed: URL;
+      try {
+        parsed = new URL(data.photo_url);
+      } catch {
         throw new Error("Invalid review photo URL.");
       }
-      safePhotoUrl = data.photo_url;
+      const ownPrefix = `/storage/v1/object/public/store-assets/review-photos/${userId}/`;
+      const expectedOrigin = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : null;
+      const validOrigin = expectedOrigin ? parsed.origin === expectedOrigin : parsed.hostname.endsWith(".supabase.co");
+      if (
+        parsed.protocol !== "https:" ||
+        !validOrigin ||
+        !parsed.pathname.startsWith(ownPrefix) ||
+        !/\.(jpe?g|png|webp)$/i.test(parsed.pathname)
+      ) {
+        throw new Error("Invalid review photo URL.");
+      }
+      safePhotoUrl = parsed.toString();
     }
 
     const matchedRow =

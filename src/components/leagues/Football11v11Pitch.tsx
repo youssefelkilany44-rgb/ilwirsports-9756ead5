@@ -99,11 +99,11 @@ export function Football11v11Pitch({
             isStarter ? "size-10" : "size-8 text-[11px]"
           } ${
             active
-              ? "bg-gold text-onyx ring-2 ring-gold ring-offset-2 ring-offset-onyx shadow-[0_0_16px_oklch(0.78_0.12_82/0.6)]"
-              : `bg-obsidian text-pearl ring-1 ${
+              ? "bg-amber-400 text-slate-950 ring-2 ring-amber-300 ring-offset-2 ring-offset-[#0b1310] shadow-[0_0_16px_oklch(0.78_0.12_82/0.6)]"
+              : `bg-[#0e1916] text-white ring-1 ${
                   isStarter
-                    ? ROW_RING[(p.position as SquadPosition) ?? "DEF"] ?? "ring-border"
-                    : "ring-border/60"
+                    ? ROW_RING[(p.position as SquadPosition) ?? "DEF"] ?? "ring-white/25"
+                    : "ring-white/20"
                 }`
           }`}
         >
@@ -114,7 +114,7 @@ export function Football11v11Pitch({
                 alt=""
                 className="absolute inset-0 size-full object-cover opacity-80"
               />
-              <span className="relative rounded-full bg-onyx/50 px-1 text-pearl">
+              <span className="relative rounded-full bg-black/65 px-1 text-white">
                 {p.shirt_number ?? "·"}
               </span>
             </>
@@ -123,14 +123,14 @@ export function Football11v11Pitch({
           )}
         </span>
         <span
-          className={`w-full truncate text-center leading-tight text-mist ${
+          className={`w-full truncate text-center leading-tight text-slate-200 ${
             isStarter ? "text-[9px]" : "text-[8px]"
           }`}
         >
           {p.display_name}
         </span>
         {isStarter && p.position && (
-          <span className="font-mono text-[7px] font-bold uppercase tracking-[0.2em] text-emerald-glow/70">
+          <span className="font-mono text-[7px] font-bold uppercase tracking-[0.2em] text-emerald-300">
             {p.position}
           </span>
         )}
@@ -139,13 +139,13 @@ export function Football11v11Pitch({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-emerald-deep/40 bg-gradient-to-b from-[oklch(0.16_0.05_158)] via-onyx to-[oklch(0.12_0.04_160)] shadow-[inset_0_0_60px_oklch(0.42_0.12_160/0.12)]">
+    <div className="overflow-hidden rounded-2xl border border-emerald-700/40 bg-gradient-to-b from-[#0f241c] via-[#0a1411] to-[#08120f] text-white shadow-[inset_0_0_60px_oklch(0.42_0.12_160/0.12)]">
       {/* Markings: halfway line + centre circle + boxes, in emerald mist. */}
       <div className="relative px-3 pb-2 pt-3" aria-hidden>
-        <div className="pointer-events-none absolute inset-x-6 top-1/2 h-px bg-emerald-glow/15" />
-        <div className="pointer-events-none absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-emerald-glow/15" />
-        <div className="pointer-events-none absolute inset-x-10 -top-px h-8 rounded-b-xl border border-t-0 border-emerald-glow/12" />
-        <div className="pointer-events-none absolute inset-x-10 -bottom-px h-8 rounded-t-xl border border-b-0 border-emerald-glow/12" />
+        <div className="pointer-events-none absolute inset-x-6 top-1/2 h-px bg-emerald-400/20" />
+        <div className="pointer-events-none absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-emerald-400/20" />
+        <div className="pointer-events-none absolute inset-x-10 -top-px h-8 rounded-b-xl border border-t-0 border-emerald-400/15" />
+        <div className="pointer-events-none absolute inset-x-10 -bottom-px h-8 rounded-t-xl border border-b-0 border-emerald-400/15" />
       </div>
 
       <div className="relative -mt-1 space-y-3 px-3 pb-3">
@@ -159,7 +159,7 @@ export function Football11v11Pitch({
               {line.length > 0 ? (
                 line.map((p) => renderBadge(p, true))
               ) : (
-                <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist">
+                <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-slate-300/80">
                   {row}
                 </span>
               )}
@@ -169,13 +169,13 @@ export function Football11v11Pitch({
       </div>
 
       {/* Bench rail — the seven (or however many) who are not starting. */}
-      <div className="border-t border-emerald-glow/10 bg-onyx/60 px-3 py-2.5">
+      <div className="border-t border-emerald-400/15 bg-black/45 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between">
-          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
+          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.28em] text-slate-300">
             Bench · {bench.length}
           </p>
           {canEdit && (
-            <p className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.2em] text-gold/80">
+            <p className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.2em] text-amber-300">
               <Hand className="size-3" />
               {picked ? "Tap a second player to swap" : "Tap two to swap"}
             </p>
@@ -186,11 +186,11 @@ export function Football11v11Pitch({
             {bench.map((p) => renderBadge(p, false))}
           </div>
         ) : (
-          <p className="text-[11px] text-mist">Nobody on the bench.</p>
+          <p className="text-[11px] text-slate-300">Nobody on the bench.</p>
         )}
       </div>
 
-      <p className="border-t border-emerald-glow/10 bg-onyx/80 px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+      <p className="border-t border-emerald-400/15 bg-black/60 px-3 py-2 text-center font-mono text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-300">
         {formationLabel(starters)}
       </p>
     </div>

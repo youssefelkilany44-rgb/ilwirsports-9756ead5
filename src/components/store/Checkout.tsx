@@ -63,8 +63,13 @@ import { formatPriceCents } from "@/lib/store-pricing";
 import {
   SUPPORTED_SHIPPING_COUNTRIES,
   postcodeValidationMessage,
+  resolveShippingRegion,
   type ShippingRate,
 } from "@/lib/store-shipping";
+import { DeliveryCountrySelect } from "./DeliveryCountrySelect";
+import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
+import { attachOrderAttribution } from "@/lib/guest-checkout.functions";
+import { readStoredCommerceAttribution } from "@/lib/commerce-attribution";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
@@ -480,6 +485,13 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
         read: (transport) => createOrder({ data:request, ...transport }) });
       if (!result?.id || result.user_id !== actor || result.guest_token !== null || result.commerce_quote?.quote_hash !== data.expected_quote_hash || result.creation_request_id!==identity.creation_request_id) throw new Error("order_confirmation_unavailable");
       if(!isCurrent())throw new Error("checkout_scope_changed");
+      // R168 [ATTR-01]: Persist first-party UTM / fbclid / ttclid / gclid attribution on member order
+      const storedAttr = readStoredCommerceAttribution();
+      if (storedAttr) {
+        void attachOrderAttribution({
+          data: { order_id: result.id, attribution: storedAttr as Record<string, unknown> },
+        }).catch(() => {});
+      }
       rememberCheckoutCreation(window.localStorage,actor,false,identity,result.id);
       exactPaymentRequest.current=Object.freeze({...request});
       return result;
@@ -846,7 +858,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
                   }}
                 />
               </div>
-              <CountrySelect
+              <DeliveryCountrySelect
                 id="country"
                 label={t("checkout.country")}
                 value={form.shipping_country}
@@ -971,7 +983,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
               // a size-matched skeleton so skeleton→content has no layout shift
               // at 360px. Error keeps the same reserved height.
               quoteQuery.isError && parseQuoteLineIssues(quoteQuery.error).length > 0 ? null :
-              quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
+              quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} displayCountry={form.shipping_country} /> :
               quoteQuery.isError ? (
               <div role="alert" data-testid={refusal ? `checkout-quote-refusal-${refusal}` : "commerce-quote-error"} className="min-h-[160px] space-y-2 text-sm">
                 <p className="text-mist">{t(quoteErrorKey)}</p>
@@ -1055,18 +1067,12 @@ export function CheckoutItemsSummary({ cart }: { cart: NormalizedCart }) {
           </p>
           {cart.items.map((it) => (
             <div key={`${it.id}:${it.line_key}`} className="flex items-center gap-3">
-              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
-                {it.image_url ? (
-                  <img src={it.image_url} alt={it.title} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="grid h-full w-full place-items-center text-mist">
-                    <ShoppingBag className="h-5 w-5" />
-                  </div>
-                )}
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 items-center justify-center rounded-full bg-gradient-gold px-1 text-center font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-card">
-                  {it.quantity}
-                </span>
-              </div>
+              <LuxuryMediaThumb
+                src={it.image_url}
+                alt={it.title}
+                size="md"
+                badge={it.quantity}
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-pearl">{it.title}</p>
                 {it.variant_label && (
@@ -1252,8 +1258,12 @@ function RealPaymentStep({
   const modeChanged = railsVerified && resolvedQuery.data?.hold_reason === "mode_changed";
   const railsEmpty = !modeChanged && !railsLoading && !railResolutionFailed && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
 
+  // R168: DuitNow QR is strictly MYR / Malaysia-only; hide it for international or non-MYR orders
+  const duitNowEligible =
+    (order?.currency ?? "MYR").toUpperCase() === "MYR" &&
+    (!order?.shipping_country || resolveShippingRegion(order.shipping_country) === "MY");
   const showHitpay = displayRails.includes("hitpay");
-  const showDuitNow = displayRails.includes("duitnow");
+  const showDuitNow = duitNowEligible && displayRails.includes("duitnow");
   const showWhatsApp = displayRails.includes("whatsapp");
 
   // A server refusal means the rail matrix moved under the shopper. Say so and

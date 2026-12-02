@@ -148,7 +148,7 @@ export function BottomNav() {
                   : "coming_soon";
 
             return (
-              <li key={to} className="flex flex-1 shrink-0 snap-start justify-center min-w-[44px]" data-tab-accent={accent}>
+              <li key={to} className="flex flex-1 shrink-0 snap-start justify-center min-w-[42px]" data-tab-accent={accent}>
                 <Link
                   to={to}
                   onClick={() => {
@@ -163,7 +163,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[10px] font-semibold uppercase tracking-normal transition-colors",
+                    "group relative flex w-full min-h-[44px] min-w-[42px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] leading-tight font-semibold uppercase tracking-normal transition-colors sm:text-[10px]",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}

@@ -64,6 +64,13 @@
   --z-toast: 200;
 }
 
+/* Simplified Chinese (zh-Hans) system CJK typography stack */
+:lang(zh-Hans),
+:lang(zh) {
+  --font-display: "Space Grotesk", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+}
+
 /* Default = dark luxury theme. Day mode overrides the same semantic roles. */
 :root {
   --radius: 1rem;

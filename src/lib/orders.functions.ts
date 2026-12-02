@@ -252,7 +252,12 @@ export async function resolveDiscountCode(
     dc.notes?.match(/(?:currency|curr)[:=]\s*([a-zA-Z]{3})/i)?.[1]
   )?.trim()?.toUpperCase();
 
-  if (codeCurrency && targetCurrency && codeCurrency !== targetCurrency) {
+  if (
+    codeCurrency &&
+    targetCurrency &&
+    codeCurrency !== targetCurrency &&
+    codeCurrency !== "MYR"
+  ) {
     return {
       ok: false,
       reason: "locked",

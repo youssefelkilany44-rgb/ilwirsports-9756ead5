@@ -1004,8 +1004,6 @@ export function VenueLiveMapCard({
           100% { background-position: 0% 0%; }
         }
         .leaflet-container { background: oklch(0.14 0.015 240) !important; }
-        .leaflet-marker-icon { transition: transform 180ms ease; }
-        .leaflet-marker-icon:hover { transform: translate(-50%, -50%) scale(1.08); }
       `}</style>
       </div>
     </Sheet>

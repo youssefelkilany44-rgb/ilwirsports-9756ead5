@@ -1935,7 +1935,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // R166: Server-side Meta CAPI + TikTok Events API Purchase conversion
           // (deduplicated with browser pixel via event_id = orderId; live mode only;
           // content_ids match Google/Meta/TikTok feeds via catalogVariantItemId).
-          if (orderPaymentMode(order) !== "sandbox") {
+          if (orderPaymentMode(order) === "live") {
             try {
               const [{ dispatchServerPurchaseConversions }, { catalogVariantItemId }] = await Promise.all([
                 import("@/lib/commerce-capi.server"),

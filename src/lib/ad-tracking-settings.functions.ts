@@ -152,7 +152,15 @@ export const saveAdminAdTrackingSettings = createServerFn({ method: "POST" })
 export const sendTestAdConversionEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { test_event_code?: string | null }) =>
-    z.object({ test_event_code: z.string().trim().max(80).nullable().optional() }).parse(d),
+    z
+      .object({
+        test_event_code: z
+          .string()
+          .trim()
+          .min(2, "Enter a Meta/TikTok Test Event Code before sending a test event.")
+          .max(80),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as { userId: string };
@@ -165,6 +173,6 @@ export const sendTestAdConversionEvent = createServerFn({ method: "POST" })
       currency: "MYR",
       externalId: userId,
       eventSourceUrl: "https://ilwirsports.app/checkout/success",
-      testEventCode: data.test_event_code ?? null,
+      testEventCode: data.test_event_code,
     });
   });

@@ -15,12 +15,13 @@ import {openWhatsAppChat} from "@/lib/external-open";
 import {track} from "@/lib/analytics";
 import {trackAddPaymentInfo} from "@/lib/commerce-events";
 import {readStoredCommerceAttribution} from "@/lib/commerce-attribution";
+import {resolveShippingRegion} from "@/lib/store-shipping";
 import type {GuestOrderResult} from "@/lib/store/guest-checkout-attempt";
 
 type Rail="hitpay"|"whatsapp"|"duitnow";
-type Props={order:GuestOrderResult;productIds?:readonly string[];mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:(mode:"sandbox"|"live")=>Promise<void>;hitpayBusy:boolean;onHitpay:(mode:"sandbox"|"live",revision?:number)=>void;onReceipt:()=>void};
+type Props={order:GuestOrderResult;shippingCountry?:string;productIds?:readonly string[];mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:(mode:"sandbox"|"live")=>Promise<void>;hitpayBusy:boolean;onHitpay:(mode:"sandbox"|"live",revision?:number)=>void;onReceipt:()=>void};
 const labels:Record<Rail,string>={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
-export function GuestManualPaymentPanel({order,productIds,mode:initialMode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
+export function GuestManualPaymentPanel({order,shippingCountry,productIds,mode:initialMode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
  const methods=useRealtimePaymentMethods({domain:"store",productIds,errorToastHandledLocally:true});
  const resolve=useServerFn(getOrderCheckoutRails),getQr=useServerFn(getDuitnowQrPublicUrl),upload=useServerFn(getGuestStoreReceiptUploadUrl),proof=useServerFn(submitGuestStoreDuitNowProof),claim=useServerFn(submitWhatsAppOrderClaim);
  const data={order_id:order.id,guest_token:order.guest_token};
@@ -34,8 +35,9 @@ export function GuestManualPaymentPanel({order,productIds,mode:initialMode,actor
  const active=useRef(false);
  const [submitting,setSubmitting]=useState(false);
  useEffect(()=>{try{const prior=readPendingManualProof(window.localStorage,order.id,order.id);if(prior){setPath(prior);setHold(true);setSelected("duitnow");}}catch{setHold(true);setError("Check your saved order before starting another payment.");}},[order.id]);
- const available=(rails.data?.rails??[]) as Rail[];
- const displayed=(rails.data?.selected_rails??available) as Rail[];
+ const duitNowEligible=(order.currency??"MYR").toUpperCase()==="MYR"&&(!shippingCountry||resolveShippingRegion(shippingCountry)==="MY");
+ const available=((rails.data?.rails??[]) as Rail[]).filter(r=>r!=="duitnow"||duitNowEligible);
+ const displayed=((rails.data?.selected_rails??available) as Rail[]).filter(r=>r!=="duitnow"||duitNowEligible);
  const verified=methods.isOnline&&!methods.isRefreshing&&!methods.isError&&rails.isSuccess&&rails.fetchStatus==="idle";
  const chosen=selected&&displayed.includes(selected)?selected:displayed[0]??null;
  const qr=useQuery({throwOnError:false,meta:{errorToastHandledLocally:true},queryKey:["duitnow-qr","guest",actorRevision,order.id,mode,binding.payment_revision],queryFn:async()=>{assertCurrent();const res=await getQr({data:{...data,...binding}});assertCurrent();return res;},enabled:chosen==="duitnow"&&verified&&available.includes("duitnow")&&!hold&&!recorded,staleTime:0,retry:false,refetchOnMount:"always",refetchOnWindowFocus:"always",refetchOnReconnect:"always"});

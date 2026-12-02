@@ -42,6 +42,7 @@ import { computeGwpState, formatMoney } from "@/lib/store-offers";
 import { parseQuoteLineIssues, useCommerceQuote, type QuoteLineIssue } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
@@ -560,54 +561,64 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             return (
             <div key={it.id} data-testid={issue ? "cart-line-needs-printing" : undefined}
               className={`rounded-2xl border bg-gradient-to-br from-card to-muted/40 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20 ${issue ? "border-amber-400/50" : "border-border"}`}>
-            <div className="flex gap-3">
-              <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
-                {it.product.image_url && (
-                  <img
-                    src={it.product.image_url}
-                    alt={it.product.title}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-              </div>
-              <div className="flex flex-1 flex-col">
-                <p className="font-semibold text-pearl">
-                  {it.product.title}
-                  {it.product.kind === "power_up" && (
-                    <span className="ml-2 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-200">
-                      {t("store.cart.digitalNoShipping")}
-                    </span>
-                  )}
-                </p>
-                <p className="text-xs text-mist">
-                  {it.product.kind === "power_up"
-                    ? t("store.cart.powerUpAfterPayment")
-                    : [it.variant.package_title, it.variant.size, it.variant.color]
-                        .filter(Boolean)
-                        .join(" / ") || t("store.cart.defaultVariant")}
-                </p>
-                {it.customization?.display?.length ? (
-                  <p className="mt-1 text-xs text-gold/90">
-                    {it.customization.display.map((part) => part.value).join(" / ")}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <LuxuryMediaThumb
+                  src={it.product.image_url}
+                  alt={it.product.title}
+                  size="lg"
+                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 break-words font-semibold leading-snug text-pearl">
+                      {it.product.title}
+                      {it.product.kind === "power_up" && (
+                        <span className="ml-2 inline-block rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-200">
+                          {t("store.cart.digitalNoShipping")}
+                        </span>
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => updateLine({ id: it.id, quantity: 0 })}
+                      disabled={editing}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-mist transition hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50 sm:hidden"
+                      aria-label={`${t("cart.remove")}: ${it.product.title}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="mt-0.5 text-xs text-mist">
+                    {it.product.kind === "power_up"
+                      ? t("store.cart.powerUpAfterPayment")
+                      : [it.variant.package_title, it.variant.size, it.variant.color]
+                          .filter(Boolean)
+                          .join(" / ") || t("store.cart.defaultVariant")}
                   </p>
-                ) : null}
-                <p className="mt-auto text-sm font-bold text-pearl">
-                  {fmt(it.line_cents, it.product.currency)}
-                </p>
+                  {it.customization?.display?.length ? (
+                    <p className="mt-1 text-xs text-gold/90">
+                      {it.customization.display.map((part) => part.value).join(" / ")}
+                    </p>
+                  ) : null}
+                  <p className="mt-2 text-sm font-bold tabular-nums text-pearl notranslate" translate="no">
+                    {fmt(it.line_cents, it.product.currency)}
+                  </p>
+                </div>
               </div>
-              <div className="flex flex-col items-end gap-2">
+              <div className="flex items-center justify-between border-t border-border/60 pt-2.5 sm:flex-col sm:items-end sm:justify-center sm:gap-2 sm:border-t-0 sm:pt-0">
+                <span className="text-[11px] font-medium text-mist sm:hidden">Quantity</span>
                 <button
                   type="button"
                   onClick={() => updateLine({ id: it.id, quantity: 0 })}
                   disabled={editing}
-                  className="grid h-11 w-11 place-items-center rounded-full text-mist transition hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50"
+                  className="hidden h-10 w-10 place-items-center rounded-full text-mist transition hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50 sm:grid"
                   aria-label={`${t("cart.remove")}: ${it.product.title}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
-                <div className="flex items-center gap-2 rounded-full border border-border px-1">
+                <div className="flex items-center gap-1.5 rounded-full border border-border px-1">
                   <button
-                    className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
+                    className="grid h-10 w-10 place-items-center text-mist disabled:opacity-50"
                     type="button"
                     disabled={editing || it.quantity <= 1}
                     onClick={() => updateLine({ id: it.id, quantity: it.quantity - 1 })}
@@ -615,9 +626,9 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                   >
                     <Minus className="h-3 w-3" />
                   </button>
-                  <span className="text-sm text-pearl tabular-nums" aria-live="polite">{it.quantity}</span>
+                  <span className="min-w-5 text-center text-sm text-pearl tabular-nums" aria-live="polite">{it.quantity}</span>
                   <button
-                    className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
+                    className="grid h-10 w-10 place-items-center text-mist disabled:opacity-50"
                     type="button"
                     disabled={editing || it.quantity >= 20}
                     onClick={() => updateLine({ id: it.id, quantity: it.quantity + 1 })}
@@ -681,12 +692,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
             )}
             {lineIssues.length > 0 ? null : (
               quoteQuery.data && !quoteQuery.isError ? <>
-                {quoteQuery.data.shipping_region && <FreeShipBar
-                  subtotalCents={quoteQuery.data.shipping_qualifying_subtotal_cents}
-                  freeAboveCents={data?.free_above_cents ?? null}
-                  currency={quoteQuery.data.currency}
-                />}
-                <CommerceQuoteSummary quote={quoteQuery.data} />
+                <CommerceQuoteSummary quote={quoteQuery.data} hideShipping />
               </> : <div role={quoteQuery.isError ? "alert" : "status"} data-testid={refusal ? `cart-quote-refusal-${refusal}` : undefined} className="space-y-2 py-2 text-center text-sm">
                 {items.every(it=>it.product.currency===currency) && <div className="flex items-center justify-between gap-4 text-left" data-testid="cart-provisional-subtotal">
                   <span>{t("cart.subtotal")}</span><span className="font-semibold tabular-nums">{fmt(items.reduce((sum,it)=>sum+it.line_cents,0),currency)}</span>
@@ -721,7 +727,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
 
-            <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-mist">
+            <div className="mt-3 grid grid-cols-1 gap-2 text-[10px] text-mist sm:grid-cols-3">
               <TrustChip icon={ShieldCheck} label={t("store.cart.securePay")} />
               <TrustChip icon={Truck} label={t("store.cart.trackedShip")} />
               <TrustChip icon={MessageCircle} label={t("store.cart.whatsappCare")} />

@@ -111,8 +111,13 @@ function animateFlyToCart(from: DOMRect, imageUrl: string) {
     ],
     { duration: 820, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   );
-  animation.addEventListener("finish", () => image.remove(), { once: true });
-  animation.addEventListener("cancel", () => image.remove(), { once: true });
+  const cleanup = () => {
+    clearTimeout(fallbackTimer);
+    if (image.isConnected) image.remove();
+  };
+  const fallbackTimer = window.setTimeout(cleanup, 1100);
+  animation.addEventListener("finish", cleanup, { once: true });
+  animation.addEventListener("cancel", cleanup, { once: true });
 }
 
 export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCartFlowInput) {

@@ -2,9 +2,20 @@ import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
 import { BENEFIT_LABEL_KEYS as labels } from "@/lib/commerce-benefit-label";
+import { formatIndicativeCurrencyFromMyr } from "./DeliveryCountrySelect";
 
 /** Presentation only: every displayed amount comes from the server quote (Spec 028 T033). */
-export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) {
+export function CommerceQuoteSummary({
+  quote,
+  hideShipping = false,
+  displayCountry,
+}: {
+  quote: HashedCommerceQuote;
+  /** On `/cart`, hide shipping row & defer delivery calculation to `/checkout` where country is chosen. */
+  hideShipping?: boolean;
+  /** Optional selected delivery country to display an indicative multi-currency estimate alongside MYR. */
+  displayCountry?: string;
+}) {
   const { t } = useI18n();
   const money = (value: number) => formatPriceCents(value, quote.currency);
 
@@ -16,6 +27,13 @@ export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) 
     (d) => d.source === "member",
   );
   const totalMemberSavingsCents = memberDiscounts.reduce((sum, d) => sum + d.amount_cents, 0);
+  const displayedTotalCents = hideShipping
+    ? Math.max(0, quote.grand_total_cents - quote.payable_shipping_cents)
+    : quote.grand_total_cents;
+  const indicativeFx =
+    !hideShipping && quote.currency === "MYR" && displayCountry
+      ? formatIndicativeCurrencyFromMyr(displayedTotalCents, displayCountry)
+      : null;
 
   return (
     <dl
@@ -26,35 +44,48 @@ export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) 
       {memberTier && totalMemberSavingsCents > 0 && (
         <div
           data-testid="commerce-quote-tier-savings"
-          className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200"
+          className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200"
         >
           {`${memberTier.charAt(0).toUpperCase() + memberTier.slice(1)} Member Savings Applied (${money(totalMemberSavingsCents)})`}
         </div>
       )}
       <div className="flex justify-between gap-4">
         <dt>{t("cart.subtotal")}</dt>
-        <dd className="shrink-0 tabular-nums">{money(quote.base_subtotal_cents)}</dd>
+        <dd className="shrink-0 tabular-nums notranslate" translate="no">{money(quote.base_subtotal_cents)}</dd>
       </div>
       {[...quote.product_discounts, ...quote.order_discounts].map((discount, index) => (
         <div className="flex justify-between gap-4" key={`${discount.rule_id}:${index}`}>
           <dt className="min-w-0 break-words">{discount.rule_id.startsWith("welcome:free-claim:") ? "Free-product account reward" : t(labels[discount.source] ?? discount.source)}</dt>
-          <dd className="shrink-0 tabular-nums">-{money(discount.amount_cents)}</dd>
+          <dd className="shrink-0 tabular-nums notranslate" translate="no">-{money(discount.amount_cents)}</dd>
         </div>
       ))}
-      {quote.shipping_region && (
+      {!hideShipping && quote.shipping_region && (
         <div className="flex justify-between gap-4">
           <dt>{t("cart.shipping")}</dt>
-          <dd className="shrink-0 tabular-nums">{money(quote.payable_shipping_cents)}</dd>
+          <dd className="shrink-0 tabular-nums notranslate" translate="no">{money(quote.payable_shipping_cents)}</dd>
         </div>
       )}
-      <div className="flex justify-between gap-4">
-        <dt>{t("commerce.quote.tax")}</dt>
-        <dd className="shrink-0 tabular-nums">{money(quote.tax_cents)}</dd>
-      </div>
+      {hideShipping && quote.shipping_region && (
+        <div className="flex justify-between gap-4 text-xs text-muted-foreground" data-testid="cart-shipping-deferred">
+          <dt>{t("cart.shipping")}</dt>
+          <dd className="shrink-0 text-right">Calculated at checkout</dd>
+        </div>
+      )}
+      {!hideShipping && (
+        <div className="flex justify-between gap-4">
+          <dt>{t("commerce.quote.tax")}</dt>
+          <dd className="shrink-0 tabular-nums notranslate" translate="no">{money(quote.tax_cents)}</dd>
+        </div>
+      )}
       <div className="flex justify-between gap-4 border-t border-border pt-3 font-semibold">
-        <dt>{t("cart.total")}</dt>
-        <dd className="shrink-0 tabular-nums" data-testid="commerce-grand-total">
-          {money(quote.grand_total_cents)}
+        <dt>{hideShipping ? "Estimated total" : t("cart.total")}</dt>
+        <dd className="shrink-0 text-right tabular-nums notranslate" translate="no" data-testid="commerce-grand-total">
+          <span>{money(displayedTotalCents)}</span>
+          {indicativeFx && (
+            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+              ≈ {indicativeFx.formatted} (billed in MYR)
+            </span>
+          )}
         </dd>
       </div>
     </dl>

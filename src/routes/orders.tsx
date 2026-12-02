@@ -214,7 +214,7 @@ function OrdersPage() {
       <div className="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">Your ILWIR purchases</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">{t("orders.eyebrow")}</p>
           <h1 className="font-display text-lg font-bold text-pearl">{t("orders.title")}</h1>
         </div>
         <Link
@@ -262,11 +262,11 @@ function OrdersPage() {
                   onChange={(event) => setHistoryView(event.target.value as CustomerOrderView)}
                   className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
                 >
-                  <option value="all">All orders</option>
-                  <option value="awaiting_payment">Awaiting payment or review</option>
-                  <option value="active">Paid / in progress</option>
-                  <option value="complete">Delivered</option>
-                  <option value="refunds">Refunds, cancellations and failures</option>
+                  <option value="all">{t("orders.filter.all")}</option>
+                  <option value="awaiting_payment">{t("orders.filter.awaitingPayment")}</option>
+                  <option value="active">{t("orders.filter.active")}</option>
+                  <option value="complete">{t("orders.filter.complete")}</option>
+                  <option value="refunds">{t("orders.filter.refunds")}</option>
                 </select>
               </label>
               <p role="status" className="text-xs text-mist">
@@ -502,7 +502,7 @@ function OrdersVirtualList({
                         Hold: {holdMinutesLeft}m left
                       </span>
                     ) : o.status === "pending" && holdExpired ? (
-                      <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-rose-300">Hold expired</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-rose-300">{t("orders.holdExpired")}</span>
                     ) : null}
                     <p
                       className={`shrink-0 whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.2em] ${
@@ -591,12 +591,12 @@ function OrdersVirtualList({
                   ))}
                   {(o.member_shipping_discount_cents ?? 0) > 0 && (o.shipping_cents ?? 0) === 0 ? (
                     <div className="flex justify-between text-gold">
-                      <span>Shipping</span>
+                      <span>{t("cart.shipping")}</span>
                       <span>Free (Elite perk)</span>
                     </div>
                   ) : (o.shipping_cents ?? 0) > 0 ? (
                     <div className="flex justify-between text-mist">
-                      <span>Shipping</span>
+                      <span>{t("cart.shipping")}</span>
                       <span>{formatPriceCents(o.shipping_cents, o.currency)}</span>
                     </div>
                   ) : null}

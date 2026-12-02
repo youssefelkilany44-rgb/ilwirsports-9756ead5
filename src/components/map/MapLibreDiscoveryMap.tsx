@@ -168,6 +168,10 @@ export function MapLibreDiscoveryMap({
 
     return () => {
       cancelled = true;
+      if (loadWatchdog) {
+        clearTimeout(loadWatchdog);
+        loadWatchdog = null;
+      }
       resizeObserver?.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];

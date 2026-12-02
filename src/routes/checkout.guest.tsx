@@ -39,6 +39,7 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { DeliveryCountrySelect } from "@/components/store/DeliveryCountrySelect";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
@@ -646,8 +647,8 @@ function GuestCheckoutPage() {
         </div>
       ) : orderAttempt && previousPaymentMode.current ? (
         <div className="mt-6 space-y-4">
-          <CommerceQuoteSummary quote={orderAttempt.quote} />
-          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
+          <CommerceQuoteSummary quote={orderAttempt.quote} displayCountry={country} />
+          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} shippingCountry={country} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
             verifyOriginal={async(mode)=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==mode)throw new GuestOrderCreationUncertain();}}
             hitpayBusy={submit.isPending} onHitpay={(mode,revision)=>{if(!isCurrent()||submitInFlight.current)return;previousPaymentMode.current=mode;paymentRevision.current=revision;submitInFlight.current=true;submit.mutate("hitpay");}}
             onReceipt={()=>nav({to:"/checkout/success",search:{order_id:orderAttempt.order.id,token:orderAttempt.order.guest_token}})} />
@@ -734,14 +735,14 @@ function GuestCheckoutPage() {
               disabled={!!orderAttempt || creationUncertain || submit.isPending}
             />
           </div>
-          <GuestCheckoutField
+          <DeliveryCountrySelect
             id="guest-country"
-            name="country"
             label="Country"
-            autoComplete="shipping country"
             value={country}
-            onChange={(v)=>{setCountry(v);setPostcodeError(null);}}
-            required
+            onChange={(v) => {
+              setCountry(v);
+              setPostcodeError(null);
+            }}
             disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           </>}
@@ -820,7 +821,7 @@ function GuestCheckoutPage() {
           selectedId={selectedGiftVariantId}
           onChange={setSelectedGiftVariantId}
         />}
-        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} /> :
+        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} displayCountry={country} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>
                 {quoteQuery.isError

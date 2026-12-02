@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useAuth } from "@/lib/auth";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyStorePerms } from "@/lib/store-admin.functions";
@@ -109,12 +110,17 @@ const base = "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm fo
 export function StoreMerchantNav({ pathname, guideTab = "store" }: { pathname: string; guideTab?: "store" | "orders" }) {
   const { group, item } = merchantNavLocation(pathname);
   const root = pathname === "/admin/store" || pathname === "/admin/store/";
+  const { authConfirmed, session } = useAuth();
   const getPerms = useServerFn(getMyStorePerms);
-  const permissions = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms() });
+  const permissions = useQuery({
+    queryKey: ["store-perms"],
+    queryFn: () => getPerms(),
+    enabled: authConfirmed && !!session?.access_token,
+  });
   const groups = permittedMerchantGroups(
     permissions.data?.roles ?? [],
-    permissions.data?.perms.view === true,
-    permissions.data?.perms.edit === true,
+    permissions.data?.perms?.view === true,
+    permissions.data?.perms?.edit === true,
   );
   const accessibleCurrentGroup = groups.find((entry) => entry.group === group.group);
   const visibleItems = accessibleCurrentGroup?.items ?? [];
