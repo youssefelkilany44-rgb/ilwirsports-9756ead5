@@ -832,14 +832,20 @@ function GuestCheckoutPage() {
               {quoteQuery.isError && !String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && (
                 <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>
               )}
-              {quoteQuery.isError && slug && (
+              {quoteQuery.isError && (slug || String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")) && (
                 <button
                   type="button"
-                  onClick={() => nav({ to: "/product/$slug", params: { slug } })}
+                  onClick={() =>
+                    slug
+                      ? nav({ to: "/product/$slug", params: { slug } })
+                      : nav({ to: "/store" })
+                  }
                   className="ml-3 min-h-11 font-semibold text-amber-300 underline"
                 >
                   {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
-                    ? "Configure kit"
+                    ? slug
+                      ? "Configure kit"
+                      : "Browse & configure kit"
                     : "Review kit"}
                 </button>
               )}

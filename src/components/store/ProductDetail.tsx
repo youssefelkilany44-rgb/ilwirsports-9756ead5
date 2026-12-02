@@ -22,7 +22,13 @@ import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
 import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
-import { submitProductReview } from "@/lib/store-reviews.functions";
+import {
+  getReviewPhotoUploadUrl,
+  submitProductReview,
+  toggleReviewHelpful,
+} from "@/lib/store-reviews.functions";
+import { getProductReviewCopy } from "@/lib/store/review-copy";
+import { useProductReviewsRealtime } from "@/hooks/use-product-reviews-realtime";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { trackViewItem } from "@/lib/commerce-events";
@@ -2476,62 +2482,22 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         </div>
       </motion.section>}
 
-      {/* === Reviews (read-only list) === */}
-      <motion.section {...reveal} data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
-            {t("product.reviews")}
-          </h2>
-          <span className="text-xs text-mist">
-            {t("product.reviewTotal", { count: reviews.length })}
-          </span>
-        </div>
-        {reviews.length === 0 ? (
-          <p className="mt-3 text-sm text-pearl/55">{t("product.noReviews")}</p>
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {reviews.slice(0, 6).map((r) => {
-              const verified =
-                source === "live" && extras.data?.verified_reviewer_ids?.includes(r.user_id);
-              return (
-                <li key={r.id} className="rounded-2xl border border-border bg-card/50 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-                    <span className="flex min-w-0 flex-wrap items-center gap-2 font-display text-sm font-semibold text-pearl">
-                      <span className="truncate">
-                        {r.profiles?.display_name ?? t("store.pdp.ilwirPlayer")}
-                      </span>
-                      {verified && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
-                          <BadgeCheck className="h-3 w-3" /> {t("store.pdp.verified")}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-xs text-amber-300">{"★".repeat(r.rating)}</span>
-                  </div>
-
-                  {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
-                  {r.photo_url && (
-                    <img
-                      src={r.photo_url}
-                      alt=""
-                      loading="lazy"
-                      className="mt-3 max-h-64 w-auto rounded-xl object-cover ring-1 ring-border"
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {source === "live" && user && (
-          <ReviewComposer
-            productId={(product as any).id}
-            onSubmitted={() =>
-              qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] })
-            }
-          />
-        )}
-      </motion.section>
+      {/* === Reviews (Shopify-parity interactive + real-time) === */}
+      <PdpReviewsSection
+        product={product as any}
+        slug={slug}
+        source={source}
+        reviews={reviews as any[]}
+        verifiedIds={extras.data?.verified_reviewer_ids ?? []}
+        user={user}
+        reveal={reveal}
+        onSubmitted={() => {
+          void qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] });
+          void qc.invalidateQueries({ queryKey: ["product-reviews", slug] });
+          void qc.invalidateQueries({ queryKey: ["my-orders"] });
+          void qc.invalidateQueries({ queryKey: ["xp"] });
+        }}
+      />
 
       {/* === FAQ === */}
       <motion.section {...reveal} data-testid="pdp-faq" className="relative mx-4 mt-10 md:mx-10">
@@ -3030,38 +2996,398 @@ export function RatingSummary({
   );
 }
 
+function PdpReviewsSection({
+  product,
+  slug,
+  source,
+  reviews,
+  verifiedIds,
+  user,
+  reveal,
+  onSubmitted,
+}: {
+  product: any;
+  slug: string;
+  source: StorefrontSource;
+  reviews: any[];
+  verifiedIds: string[];
+  user: any;
+  reveal: any;
+  onSubmitted: () => void;
+}) {
+  const { t } = useI18n();
+  const helpfulFn = useServerFn(toggleReviewHelpful);
+  const [starFilter, setStarFilter] = useState<number | null>(null);
+  const [photosOnly, setPhotosOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"recent" | "highest" | "lowest" | "helpful">("recent");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [helpfulBusyId, setHelpfulBusyId] = useState<string | null>(null);
+  const [helpfulDelta, setHelpfulDelta] = useState<Record<string, number>>({});
+
+  useProductReviewsRealtime(source === "live" ? product?.id : null, slug);
+
+  const reviewCopy = useMemo(
+    () =>
+      getProductReviewCopy({
+        product_kind: product?.product_kind,
+        delivery_method: product?.delivery_method,
+        category: product?.category,
+        title: product?.title,
+      }),
+    [product?.product_kind, product?.delivery_method, product?.category, product?.title],
+  );
+
+  const visibleReviews = useMemo(
+    () => (reviews ?? []).filter((r) => !r.status || r.status === "visible"),
+    [reviews],
+  );
+
+  const totalCount = visibleReviews.length;
+  const avgRating =
+    totalCount > 0
+      ? visibleReviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0) / totalCount
+      : 0;
+  const distribution = useMemo(() => {
+    const counts = [0, 0, 0, 0, 0];
+    for (const r of visibleReviews) {
+      const idx = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 0))) - 1;
+      counts[idx] += 1;
+    }
+    return counts;
+  }, [visibleReviews]);
+
+  const filteredReviews = useMemo(() => {
+    let list = [...visibleReviews];
+    if (starFilter !== null) {
+      list = list.filter((r) => Math.round(Number(r.rating) || 0) === starFilter);
+    }
+    if (photosOnly) {
+      list = list.filter((r) => Boolean(r.photo_url));
+    }
+    if (sortBy === "highest") {
+      list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    } else if (sortBy === "lowest") {
+      list.sort((a, b) => (Number(a.rating) || 0) - (Number(b.rating) || 0));
+    } else if (sortBy === "helpful") {
+      list.sort(
+        (a, b) =>
+          (Number(b.helpful_count) || 0) +
+          (helpfulDelta[b.id] ?? 0) -
+          ((Number(a.helpful_count) || 0) + (helpfulDelta[a.id] ?? 0)),
+      );
+    } else {
+      list.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+    }
+    return list;
+  }, [visibleReviews, starFilter, photosOnly, sortBy, helpfulDelta]);
+
+  const autoOpenReview =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("review") === "1";
+
+  async function handleHelpful(reviewId: string) {
+    if (!user) return;
+    setHelpfulBusyId(reviewId);
+    try {
+      const res = await helpfulFn({ data: { review_id: reviewId } });
+      setHelpfulDelta((prev) => ({
+        ...prev,
+        [reviewId]: (prev[reviewId] ?? 0) + (res.voted ? 1 : -1),
+      }));
+    } catch {
+      /* ignore transient vote error */
+    } finally {
+      setHelpfulBusyId(null);
+    }
+  }
+
+  return (
+    <motion.section {...reveal} id="pdp-reviews" data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+          {reviewCopy.sectionTitle}
+        </h2>
+        <div className="flex items-center gap-3 text-xs text-mist">
+          <span>{t("product.reviewTotal", { count: totalCount })}</span>
+          {totalCount > 0 && (
+            <Link
+              to={"/product/$slug/reviews" as any}
+              params={{ slug } as any}
+              className="font-semibold text-gold hover:underline"
+            >
+              All reviews →
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {totalCount === 0 ? (
+        <p className="mt-3 text-sm text-pearl/60">{reviewCopy.emptyCopy}</p>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-4 rounded-2xl border border-border bg-card/45 p-4 sm:grid-cols-[auto_1fr] sm:items-center">
+            <div className="text-center sm:pr-4 sm:text-left">
+              <p className="font-display text-3xl font-bold tabular-nums text-amber-300">
+                {avgRating.toFixed(1)}
+              </p>
+              <div className="mt-1 flex justify-center gap-0.5 sm:justify-start">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star
+                    key={n}
+                    className={`h-3.5 w-3.5 ${
+                      n <= Math.round(avgRating) ? "fill-amber-400 text-amber-400" : "text-mist/50"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="mt-1 text-[11px] text-mist">{totalCount} verified</p>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              {[5, 4, 3, 2, 1].map((n) => {
+                const c = distribution[n - 1];
+                const pct = totalCount > 0 ? Math.round((c / totalCount) * 100) : 0;
+                const active = starFilter === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setStarFilter((prev) => (prev === n ? null : n))}
+                    className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-0.5 text-left transition ${
+                      active ? "bg-amber-400/15 text-amber-200" : "hover:bg-card/70"
+                    }`}
+                  >
+                    <span className="w-7 shrink-0 font-mono text-mist">{n}★</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-background/80">
+                      <div className="h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="w-8 shrink-0 text-right tabular-nums text-mist">{c}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {starFilter !== null && (
+                <button
+                  type="button"
+                  onClick={() => setStarFilter(null)}
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 text-xs font-medium text-amber-200"
+                >
+                  {starFilter}★ only ×
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPhotosOnly((v) => !v)}
+                className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
+                  photosOnly
+                    ? "border-gold/50 bg-gold/15 text-gold"
+                    : "border-border bg-card/50 text-mist hover:text-pearl"
+                }`}
+              >
+                With photos
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-mist">
+              <span>Sort</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="h-8 rounded-full border border-border bg-card px-3 text-xs text-pearl focus:border-gold focus:outline-none"
+              >
+                <option value="recent">Most recent</option>
+                <option value="highest">Highest rated</option>
+                <option value="lowest">Lowest rated</option>
+                <option value="helpful">Most helpful</option>
+              </select>
+            </label>
+          </div>
+
+          {filteredReviews.length === 0 ? (
+            <p className="mt-4 text-sm text-mist">No reviews match this filter yet.</p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {filteredReviews.slice(0, 8).map((r) => {
+                const isFreeClaim = r.verified_kind === "free_claim";
+                const verified =
+                  source === "live" &&
+                  (isFreeClaim ||
+                    r.verified_kind === "paid" ||
+                    verifiedIds.includes(r.user_id));
+                const helpfulCount = Math.max(
+                  0,
+                  (Number(r.helpful_count) || 0) + (helpfulDelta[r.id] ?? 0),
+                );
+                return (
+                  <li key={r.id} className="rounded-2xl border border-border bg-card/50 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2 font-display text-sm font-semibold text-pearl">
+                        <span className="truncate">
+                          {r.profiles?.display_name ?? t("store.pdp.ilwirPlayer")}
+                        </span>
+                        {verified && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-200 ring-1 ring-emerald-400/30">
+                            <BadgeCheck className="h-3 w-3" />
+                            {isFreeClaim ? "Verified free claim" : t("store.pdp.verified")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs text-amber-300">
+                        {"★".repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)))}
+                      </span>
+                    </div>
+
+                    {r.body && <p className="mt-2 text-sm text-pearl/80">{r.body}</p>}
+                    {r.photo_url && (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxUrl(r.photo_url)}
+                        className="mt-3 block overflow-hidden rounded-xl ring-1 ring-border transition hover:ring-gold/50"
+                      >
+                        <img
+                          src={r.photo_url}
+                          alt="Customer review photo"
+                          loading="lazy"
+                          className="max-h-60 w-auto object-cover"
+                        />
+                      </button>
+                    )}
+
+                    {r.admin_reply && (
+                      <div className="mt-3 rounded-xl border border-gold/25 bg-gold/[0.06] px-3 py-2 text-xs text-pearl/85">
+                        <p className="font-semibold text-gold">ILWIR Store reply</p>
+                        <p className="mt-0.5 leading-relaxed">{r.admin_reply}</p>
+                      </div>
+                    )}
+
+                    <div className="mt-3 flex items-center justify-between text-[11px] text-mist">
+                      <span>{String(r.created_at ?? "").slice(0, 10)}</span>
+                      {source === "live" && (
+                        <button
+                          type="button"
+                          disabled={!user || helpfulBusyId === r.id}
+                          onClick={() => void handleHelpful(r.id)}
+                          className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-[11px] text-mist hover:border-gold/40 hover:text-pearl disabled:opacity-50"
+                        >
+                          Helpful{helpfulCount > 0 ? ` (${helpfulCount})` : ""}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+
+      {source === "live" && user && (
+        <ReviewComposer
+          productId={product.id}
+          reviewCopy={reviewCopy}
+          defaultOpen={autoOpenReview}
+          onSubmitted={onSubmitted}
+        />
+      )}
+
+      {lightboxUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[130] grid place-items-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <img
+            src={lightboxUrl}
+            alt="Customer review photo enlarged"
+            className="max-h-[85dvh] max-w-full rounded-2xl object-contain"
+          />
+        </div>
+      )}
+    </motion.section>
+  );
+}
+
 /**
- * ReviewComposer — verified-buyer review submission. The server fn rejects
- * anyone without a fulfilled order of this product, so the wall only ever fills
- * with real buyers (no fabricated social proof). Shown to signed-in users; a
- * non-buyer sees a clear "verified buyers only" message on submit.
+ * ReviewComposer — verified-buyer review submission with photo upload + XP badge.
  */
 function ReviewComposer({
   productId,
+  reviewCopy,
+  defaultOpen = false,
   onSubmitted,
 }: {
   productId: string;
+  reviewCopy: ReturnType<typeof getProductReviewCopy>;
+  defaultOpen?: boolean;
   onSubmitted: () => void;
 }) {
   const { t } = useI18n();
   const submitFn = useServerFn(submitProductReview);
-  const [open, setOpen] = useState(false);
+  const uploadUrlFn = useServerFn(getReviewPhotoUploadUrl);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [open, setOpen] = useState(defaultOpen);
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
-  const [done, setDone] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [doneXp, setDoneXp] = useState<number | null>(null);
+
   const submit = useMutation({
     mutationFn: () =>
-      submitFn({ data: { product_id: productId, rating, body: body.trim() || null } }),
-    onSuccess: () => {
-      setDone(true);
+      submitFn({
+        data: {
+          product_id: productId,
+          rating,
+          body: body.trim() || null,
+          photo_url: photoUrl,
+        },
+      }),
+    onSuccess: (res) => {
+      setDoneXp(res?.xpAwarded ?? 0);
       onSubmitted();
     },
   });
 
-  if (done) {
+  async function handleFileChange(file: File | null) {
+    if (!file) return;
+    setUploadError(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setUploadError("Only JPEG, PNG, or WebP images are supported.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("Photo must be 5 MB or smaller.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const { signedUrl, publicUrl } = await uploadUrlFn({ data: { product_id: productId, ext } });
+      const putRes = await fetch(signedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Upload failed.");
+      setPhotoUrl(publicUrl);
+    } catch (e: any) {
+      setUploadError(e?.message ?? "Photo upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  if (doneXp !== null) {
     return (
       <div className="mt-6 flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-         <Check className="h-4 w-4" /> {t("store.product.reviewLive")}
+        <Check className="h-4 w-4" />
+        {doneXp > 0
+          ? `${t("store.product.reviewLive")} · +${doneXp} XP awarded`
+          : t("store.product.reviewLive")}
       </div>
     );
   }
@@ -3072,23 +3398,38 @@ function ReviewComposer({
         onClick={() => setOpen(true)}
         className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
       >
-         <Star className="h-4 w-4" /> {t("store.product.rateKit")}
+        <Star className="h-4 w-4" /> {reviewCopy.rateCta} · +10 XP
       </button>
     );
   }
 
   return (
     <div className="mt-6 rounded-2xl border border-border bg-card/60 p-4">
-       <p className="font-display text-sm font-semibold text-pearl">{t("store.product.rateKit")}</p>
+      <p className="font-display text-sm font-semibold text-pearl">{reviewCopy.rateCta}</p>
       <p className="mt-0.5 text-[11px] text-mist">
-         {t("store.product.verifiedBuyers")}
+        {t("store.product.verifiedBuyers")} · {reviewCopy.xpNote}
       </p>
-      <div className="mt-3 flex gap-1.5">
+      <div
+        role="radiogroup"
+        aria-label="Star rating"
+        className="mt-3 flex gap-1.5"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setRating((r) => Math.min(5, Math.max(1, r + 1)));
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            setRating((r) => Math.max(1, r - 1));
+          }
+        }}
+      >
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             type="button"
-             aria-label={t("store.product.starAria", { count: n })}
+            role="radio"
+            aria-checked={rating === n}
+            aria-label={t("store.product.starAria", { count: n })}
             onClick={() => setRating(n)}
             className="grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           >
@@ -3105,25 +3446,63 @@ function ReviewComposer({
         onChange={(e) => setBody(e.target.value)}
         maxLength={1000}
         rows={3}
-         placeholder={t("store.product.reviewPlaceholder")}
+        placeholder={reviewCopy.placeholder}
         className="mt-3 w-full resize-none rounded-xl border border-border bg-onyx/60 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-amber-400/40 focus:outline-none"
       />
+      <div className="mt-3">
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            void handleFileChange(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
+        />
+        {photoUrl ? (
+          <div className="flex items-center gap-3">
+            <img
+              src={photoUrl}
+              alt="Review upload preview"
+              className="h-16 w-16 rounded-xl object-cover ring-1 ring-border"
+            />
+            <button
+              type="button"
+              onClick={() => setPhotoUrl(null)}
+              className="rounded-full border border-border px-3 py-1 text-xs text-rose-300 hover:border-rose-400/50"
+            >
+              Remove photo
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => photoInputRef.current?.click()}
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 text-xs font-medium text-mist hover:border-gold/40 hover:text-pearl disabled:opacity-50"
+          >
+            {uploading ? "Uploading photo…" : "Add a photo (optional)"}
+          </button>
+        )}
+        {uploadError && <p className="mt-1 text-xs text-rose-400">{uploadError}</p>}
+      </div>
       {submit.error && (
         <p className="mt-2 text-xs text-rose-400">{(submit.error as Error).message}</p>
       )}
       <div className="mt-3 flex items-center gap-2">
         <button
           onClick={() => submit.mutate()}
-          disabled={rating === 0 || submit.isPending}
+          disabled={rating === 0 || submit.isPending || uploading}
           className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-amber-400 px-5 py-2 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
         >
-           {submit.isPending ? t("store.product.posting") : t("store.product.postReview")}
+          {submit.isPending ? t("store.product.posting") : t("store.product.postReview")}
         </button>
         <button
           onClick={() => setOpen(false)}
           className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-sm text-mist hover:text-pearl"
         >
-           {t("store.product.cancel")}
+          {t("store.product.cancel")}
         </button>
       </div>
     </div>

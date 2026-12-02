@@ -72,6 +72,14 @@ function renderOrderLine(it: any, currency: string) {
 
 function OrdersPage() {
   const { t } = useI18n();
+  const search = (() => {
+    if (typeof window === "undefined") return { order: undefined, review: undefined };
+    const sp = new URLSearchParams(window.location.search);
+    return {
+      order: sp.get("order") || undefined,
+      review: sp.get("review") || undefined,
+    };
+  })();
   const [historyView, setHistoryView] = useState<CustomerOrderView>("all");
   const authLapsed = useIsAuthLapsed();
   const { user, authConfirmed, actorRevision } = useAuth();
@@ -269,6 +277,8 @@ function OrdersPage() {
               orders={visibleOrders}
               whatsappNumber={whatsappNumber}
               storeContactSettled={storeContactSettled}
+              deepLinkOrderId={search.order ?? null}
+              deepLinkReviewId={search.review ?? null}
             /> : (
               <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-mist">
                 No orders in this status. Choose another view to see your history.
@@ -303,6 +313,7 @@ function OrderActionsReservation({
   isFree = false,
   totalCents,
   canContinueCheckout = false,
+  hasReviewable = false,
 }: {
   status: string;
   hasDownload: boolean;
@@ -310,6 +321,7 @@ function OrderActionsReservation({
   isFree?: boolean;
   totalCents?: number;
   canContinueCheckout?: boolean;
+  hasReviewable?: boolean;
 }) {
   const settled = ["paid", "packed", "shipped", "delivered"].includes(status);
   const cells: string[] = [];
@@ -317,6 +329,7 @@ function OrderActionsReservation({
   if (hasDownload && settled) cells.push("download");
   if (!isFree) cells.push("whatsapp");
   cells.push("support");
+  if (settled && hasReviewable) cells.push("review");
   if (settled && !isFree && (totalCents === undefined || totalCents > 0)) cells.push("refund");
   return (
     <div
@@ -340,10 +353,14 @@ function OrdersVirtualList({
   orders,
   whatsappNumber,
   storeContactSettled,
+  deepLinkOrderId = null,
+  deepLinkReviewId = null,
 }: {
   orders: any[];
   whatsappNumber: string | null;
   storeContactSettled: boolean;
+  deepLinkOrderId?: string | null;
+  deepLinkReviewId?: string | null;
 }) {
   const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -604,6 +621,10 @@ function OrdersVirtualList({
                   isFree={isFree}
                   totalCents={o.total_cents}
                   canContinueCheckout={canContinueCheckout}
+                  reviewableProducts={o.reviewable_products ?? []}
+                  autoOpenReviewProductId={
+                    deepLinkOrderId && deepLinkOrderId === o.id ? deepLinkReviewId : null
+                  }
                 />
               ) : (
                 // Same grid, same cell count as the settled row below: the
@@ -617,6 +638,7 @@ function OrdersVirtualList({
                   isFree={isFree}
                   totalCents={o.total_cents}
                   canContinueCheckout={canContinueCheckout}
+                  hasReviewable={(o.reviewable_products?.length ?? 0) > 0}
                 />
               )}
               <details className="mt-3 rounded-lg border border-border/80 bg-background/30 px-3 py-2">

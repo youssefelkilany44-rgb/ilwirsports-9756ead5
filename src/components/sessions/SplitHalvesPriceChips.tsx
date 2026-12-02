@@ -11,7 +11,7 @@ export function SplitHalvesPriceChips({ config, compact = false }: {
     <div
       data-testid="session-detail-split-prices"
       aria-label="Pay as you play package prices"
-      className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-gold/25 bg-gold/[0.055] ${compact ? "mt-2 px-2 py-1.5" : "px-3 py-2"}`}
+      className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-gold/25 bg-gold/[0.055] ${compact ? "mt-2 px-2 py-1.5" : "mt-2.5 px-3 py-2"}`}
     >
       <span className="mr-1 text-[9px] font-black uppercase tracking-[0.14em] text-gold">Pay as you play</span>
       {[...config.tiers].sort((a, b) => a.halves - b.halves).map((tier) => (

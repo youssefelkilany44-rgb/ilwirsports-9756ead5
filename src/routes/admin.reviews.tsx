@@ -10,6 +10,11 @@ import {
   moderateSessionReview,
   type AdminReviewQueueItem,
 } from "@/lib/session-reviews.functions";
+import {
+  listAdminProductReviews,
+  moderateAdminProductReview,
+  type AdminProductReviewItem,
+} from "@/lib/store-reviews.functions";
 import { ReviewStaffChip } from "@/components/reviews/ReviewStaffChip";
 import {
   AlertDialog,
@@ -59,8 +64,13 @@ export function AdminReviewsModerationPage() {
   const listFn = useServerFn(listModeratedReviews);
   const modReviewFn = useServerFn(moderateSessionReview);
   const modCommentFn = useServerFn(moderateArticleComment);
+  const listStoreReviewsFn = useServerFn(listAdminProductReviews);
+  const modStoreReviewFn = useServerFn(moderateAdminProductReview);
   const qc = useQueryClient();
 
+  const [section, setSection] = useState<"community" | "store">("community");
+  const [storeStatusFilter, setStoreStatusFilter] = useState<"all" | "visible" | "hidden">("all");
+  const [storeReplyById, setStoreReplyById] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<ReviewModerationFilter>("pending");
   const [reasonById, setReasonById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -72,7 +82,46 @@ export function AdminReviewsModerationPage() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-reviews-queue", filter],
     queryFn: () => listFn({ data: { filter } }),
+    enabled: section === "community",
   });
+
+  const storeQ = useQuery({
+    queryKey: ["admin-product-reviews", storeStatusFilter],
+    queryFn: () => listStoreReviewsFn({ data: { status: storeStatusFilter } }),
+    enabled: section === "store",
+  });
+
+  async function handleStoreReviewAction(
+    item: AdminProductReviewItem,
+    action: "hide" | "restore" | "reply",
+  ) {
+    setBusyId(item.id);
+    try {
+      if (action === "reply") {
+        const reply_text = (storeReplyById[item.id] ?? "").trim();
+        if (reply_text.length < 2) {
+          toast.error("Write a store reply first.");
+          return;
+        }
+        await modStoreReviewFn({ data: { review_id: item.id, action: "reply", reply_text } });
+        toast.success("Store reply saved");
+        setStoreReplyById((prev) => ({ ...prev, [item.id]: "" }));
+      } else {
+        const reason = (reasonById[item.id] ?? "").trim();
+        if (!isModerationReasonValid(reason)) {
+          toast.error(`Write a moderation reason of at least ${MIN_MODERATION_REASON_LENGTH} characters.`);
+          return;
+        }
+        await modStoreReviewFn({ data: { review_id: item.id, action, reason } });
+        toast.success(action === "hide" ? "Product review hidden" : "Product review restored");
+      }
+      void qc.invalidateQueries({ queryKey: ["admin-product-reviews"] });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : "Action failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const items: AdminReviewQueueItem[] = data?.items ?? [];
   const isAdmin = Boolean(data?.isAdmin);
@@ -122,13 +171,169 @@ export function AdminReviewsModerationPage() {
         </div>
         <button
           type="button"
-          onClick={() => void refetch()}
+          onClick={() => void (section === "store" ? storeQ.refetch() : refetch())}
           className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:border-primary"
         >
           Refresh queue
         </button>
       </div>
 
+      <div className="mt-4 flex flex-wrap gap-2 border-b border-border pb-3">
+        <button
+          type="button"
+          onClick={() => setSection("community")}
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            section === "community"
+              ? "bg-primary text-primary-foreground"
+              : "border border-border bg-card/40 text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Sessions &amp; Articles
+        </button>
+        <button
+          type="button"
+          data-testid="admin-store-reviews-tab"
+          onClick={() => setSection("store")}
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            section === "store"
+              ? "bg-primary text-primary-foreground"
+              : "border border-border bg-card/40 text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Store Product Reviews
+        </button>
+      </div>
+
+      {section === "store" ? (
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(["all", "visible", "hidden"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStoreStatusFilter(st)}
+                className={`rounded-full border px-3 py-1 text-xs capitalize transition ${
+                  storeStatusFilter === st
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card/40 text-muted-foreground hover:border-primary/60"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          {storeQ.isLoading && (
+            <p className="text-sm text-muted-foreground">Loading store product reviews…</p>
+          )}
+          {storeQ.error && (
+            <p role="alert" className="text-sm text-rose-400">
+              {(storeQ.error as Error).message || "Failed to load store product reviews."}
+            </p>
+          )}
+          {!storeQ.isLoading && !storeQ.error && (storeQ.data?.items?.length ?? 0) === 0 && (
+            <div className="rounded-xl border border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
+              No store product reviews found.
+            </div>
+          )}
+
+          {(storeQ.data?.items ?? []).map((item) => (
+            <article
+              key={item.id}
+              className="rounded-xl border border-border bg-card/40 p-4 text-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-card px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">
+                    {item.product_title}
+                  </span>
+                  <span className="font-medium text-foreground">{item.author_name}</span>
+                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">
+                    {item.verified_kind === "free_claim" ? "Verified Free Claim" : "Verified Purchase"}
+                  </span>
+                  <span className="text-xs text-amber-300">{item.rating} ★</span>
+                  <span className="rounded border border-border px-2 py-0.5 text-xs capitalize">
+                    {item.status}
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground">{item.created_at?.slice(0, 10)}</span>
+              </div>
+
+              <p className="mt-2 whitespace-pre-wrap text-foreground">
+                {item.body || "(Star rating only)"}
+              </p>
+
+              {item.photo_url && (
+                <img
+                  src={item.photo_url}
+                  alt="Customer review attachment"
+                  className="mt-2 max-h-40 rounded-lg object-cover ring-1 ring-border"
+                />
+              )}
+
+              {item.admin_reply && (
+                <div className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-xs">
+                  <span className="font-semibold text-amber-300">Official Store Reply: </span>
+                  <span>{item.admin_reply}</span>
+                </div>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={storeReplyById[item.id] ?? ""}
+                  onChange={(e) =>
+                    setStoreReplyById((prev) => ({ ...prev, [item.id]: e.target.value }))
+                  }
+                  placeholder="Write an official ILWIR Store reply…"
+                  className="min-w-[200px] flex-1 rounded-md border border-border bg-background/60 px-2.5 py-1 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={busyId === item.id || (storeReplyById[item.id] ?? "").trim().length < 2}
+                  onClick={() => void handleStoreReviewAction(item, "reply")}
+                  className="rounded-md border border-primary/40 bg-primary/15 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/25 disabled:opacity-50"
+                >
+                  Save reply
+                </button>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={reasonById[item.id] ?? ""}
+                  onChange={(e) =>
+                    setReasonById((prev) => ({ ...prev, [item.id]: e.target.value }))
+                  }
+                  placeholder={`Moderation reason (min ${MIN_MODERATION_REASON_LENGTH} chars)…`}
+                  className="min-w-[200px] flex-1 rounded-md border border-border bg-background/60 px-2.5 py-1 text-xs"
+                />
+                {item.status !== "visible" && (
+                  <button
+                    type="button"
+                    disabled={busyId === item.id || !isModerationReasonValid(reasonById[item.id] ?? "")}
+                    onClick={() => void handleStoreReviewAction(item, "restore")}
+                    className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                  >
+                    Restore
+                  </button>
+                )}
+                {item.status !== "hidden" && (
+                  <button
+                    type="button"
+                    disabled={busyId === item.id || !isModerationReasonValid(reasonById[item.id] ?? "")}
+                    onClick={() => void handleStoreReviewAction(item, "hide")}
+                    className="rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                  >
+                    Hide
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+      <>
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Moderation queue filters">
         {FILTERS.map((f) => (
           <button
@@ -323,6 +528,8 @@ export function AdminReviewsModerationPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      </>
+      )}
     </div>
   );
 }

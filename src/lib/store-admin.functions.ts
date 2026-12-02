@@ -2170,18 +2170,62 @@ export const transitionOrder = createServerFn({ method: "POST" })
 
         if (recipientEmail) {
           const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
-          await sendTransactionalEmailServer({
-            templateName: to === "paid" ? "order-receipt" : "event-notification",
-            recipientEmail,
-            idempotencyKey,
-            templateData: {
-              title,
-              body: `${body} Order reference: #${data.order_id.slice(0, 8).toUpperCase()}.`,
-              linkText: "View order",
-              linkUrl: finalTrackingUrl || "https://ilwirsports.app/orders",
-              orderId: data.order_id,
-            },
-          });
+          if (to === "shipped") {
+            await sendTransactionalEmailServer({
+              templateName: "order-shipped",
+              recipientEmail,
+              idempotencyKey,
+              templateData: {
+                orderId: data.order_id,
+                customerName: (updatedOrder as any)?.shipping_name || "there",
+                carrier: (updatedOrder as any)?.carrier || null,
+                trackingNumber: (updatedOrder as any)?.tracking_number || null,
+                trackingUrl: finalTrackingUrl || null,
+              },
+            });
+          } else {
+            await sendTransactionalEmailServer({
+              templateName: to === "paid" ? "order-receipt" : "event-notification",
+              recipientEmail,
+              idempotencyKey,
+              templateData: {
+                title,
+                body: `${body} Order reference: #${data.order_id.slice(0, 8).toUpperCase()}.`,
+                linkText: "View order",
+                linkUrl: finalTrackingUrl || `https://ilwirsports.app/orders?order=${data.order_id}`,
+                orderId: data.order_id,
+              },
+            });
+          }
+
+          // When a physical order is marked delivered, send an idempotent review invite
+          if (to === "delivered" && targetUserId) {
+            try {
+              const { data: items } = await (supabaseAdmin as any)
+                .from("order_items")
+                .select("product_title, product_variants:variant_id(product_id, products:product_id(id, title, slug))")
+                .eq("order_id", data.order_id)
+                .limit(1);
+              const firstProd = items?.[0]?.product_variants?.products;
+              if (firstProd?.id) {
+                await sendTransactionalEmailServer({
+                  templateName: "product-review-request",
+                  recipientEmail,
+                  idempotencyKey: `product-review-invite:${data.order_id}:${firstProd.id}`,
+                  templateData: {
+                    orderId: data.order_id,
+                    productId: firstProd.id,
+                    productTitle: firstProd.title || items?.[0]?.product_title || "your ILWIR item",
+                    productSlug: firstProd.slug ?? null,
+                    customerName: (updatedOrder as any)?.shipping_name || "there",
+                    isFreeClaim: (updatedOrder as any)?.payment_mode === "free",
+                  },
+                });
+              }
+            } catch (reviewMailErr) {
+              console.warn("[transitionOrder.reviewInvite] warning", (reviewMailErr as Error).message);
+            }
+          }
         }
       } catch (e) {
         console.warn("[transitionOrder.sendTransactionalEmailServer] warning", e);

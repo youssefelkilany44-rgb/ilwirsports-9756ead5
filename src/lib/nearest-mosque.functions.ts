@@ -25,6 +25,9 @@ export type NearestMosqueHit = {
   lng: number;
   address: string | null;
   osm_url: string;
+  kind?: "mosque" | "surau";
+  level?: string | null;
+  indoor?: boolean;
   /** Where this response was served from — useful for reliability dashboards. */
   cache_source?: "memory" | "db" | "overpass";
   /** Overpass round-trip time in ms (null when served from cache). */
@@ -198,6 +201,34 @@ export type OverpassElement = {
   tags?: Record<string, string>;
 };
 
+export function classifyPrayerSpaceKind(
+  name: string,
+  tags?: Record<string, string>,
+): "mosque" | "surau" {
+  if (
+    tags?.place_of_worship === "musalla" ||
+    tags?.amenity === "prayer_room" ||
+    /\b(surau|musalla|musholla|prayer room|solat)\b/i.test(name)
+  ) {
+    return "surau";
+  }
+  return "mosque";
+}
+
+export function buildPrayerSpaceOverpassQuery(radius: number, lat: number, lng: number): string {
+  return `
+    [out:json][timeout:10];
+    (
+      nwr["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
+      nwr["place_of_worship"="musalla"](around:${radius},${lat},${lng});
+      nwr["amenity"="prayer_room"]["religion"!~"^(christian|buddhist|hindu|jewish|sikh|taoist)$",i](around:${radius},${lat},${lng});
+      nwr["building"="mosque"](around:${radius},${lat},${lng});
+      nwr["name"~"^(masjid|surau|musalla|musholla)\\\\b|\\\\b(surau|musalla|musholla)\\\\b|solat",i]["amenity"!~"^(restaurant|cafe|fast_food|bar|pub|hotel)$"](around:${radius},${lat},${lng});
+    );
+    out center tags 120;
+  `.trim();
+}
+
 function buildAddress(tags: Record<string, string> | undefined): string | null {
   if (!tags) return null;
   const parts = [
@@ -287,15 +318,8 @@ async function runLookup(
     // DB unavailable — fall through to Overpass.
   }
 
-  // 3. Overpass fetch
-  const query = `
-      [out:json][timeout:10];
-      (
-        nwr["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${data.lat},${data.lng});
-        nwr["building"="mosque"](around:${radius},${data.lat},${data.lng});
-      );
-      out center tags 100;
-    `.trim();
+  // 3. Overpass fetch (includes masjids, suraus, musallas & mall prayer rooms)
+  const query = buildPrayerSpaceOverpassQuery(radius, data.lat, data.lng);
 
   let json: { elements?: OverpassElement[] } | null = null;
   const startedAt = Date.now();
@@ -350,6 +374,9 @@ async function runLookup(
         lng,
         address: buildAddress(el.tags),
         osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+        kind: classifyPrayerSpaceKind(name, el.tags),
+        ...(el.tags?.level ? { level: el.tags.level } : {}),
+        ...(el.tags?.indoor === "yes" ? { indoor: true } : {}),
       };
     }
   }
@@ -395,6 +422,9 @@ export type NearbyMosque = {
   distance_m: number;
   osm_url: string;
   address: string | null;
+  kind?: "mosque" | "surau";
+  level?: string | null;
+  indoor?: boolean;
 };
 export type NearbyMosquesResult = {
   mosques: NearbyMosque[];
@@ -439,6 +469,9 @@ export function normaliseNearbyMosques(
       distance_m: Math.round(haversineMeters(lat, lng, mlat, mlng)),
       osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
       address: buildAddress(el.tags),
+      kind: classifyPrayerSpaceKind(name, el.tags),
+      ...(el.tags?.level ? { level: el.tags.level } : {}),
+      ...(el.tags?.indoor === "yes" ? { indoor: true } : {}),
     });
   }
   mosques.sort((a, b) => a.distance_m - b.distance_m);
@@ -525,14 +558,7 @@ async function runList(
     /* fall through */
   }
 
-  const query = `
-    [out:json][timeout:10];
-    (
-      nwr["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
-      nwr["building"="mosque"](around:${radius},${lat},${lng});
-    );
-    out center tags 100;
-  `.trim();
+  const query = buildPrayerSpaceOverpassQuery(radius, lat, lng);
 
   const startedAt = Date.now();
   let latencyMs = 0;

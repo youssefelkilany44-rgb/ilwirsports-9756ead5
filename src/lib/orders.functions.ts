@@ -495,6 +495,8 @@ export const getMyOrders = createServerFn({ method: "GET" })
     // forget to. `commerce_quote` is deleted, not overwritten, so a stale
     // consumer fails loudly instead of silently reading an empty object.
     const rows = [];
+    const rawVariantIdsByOrder = new Map<string, Array<{ variant_id: string; product_title: string }>>();
+    const allVariantIds = new Set<string>();
     for (const row of data ?? []) {
       const { commerce_quote, ...rest } = row;
       let quote_lines = quoteLinesForCard(commerce_quote);
@@ -504,9 +506,67 @@ export const getMyOrders = createServerFn({ method: "GET" })
         const lines = await orderFulfilmentLinesById(row.id);
         quote_lines = lines === null ? null : quoteLinesForCard({ lines });
       }
+      const linePairs: Array<{ variant_id: string; product_title: string }> = [];
+      for (const it of (rest.order_items ?? []) as any[]) {
+        if (typeof it?.variant_id === "string" && it.variant_id) {
+          allVariantIds.add(it.variant_id);
+          linePairs.push({ variant_id: it.variant_id, product_title: String(it.product_title ?? "Product") });
+        }
+      }
+      rawVariantIdsByOrder.set(row.id, linePairs);
       // C2-02: each item carries its own delivery read from its quote line, and
       // `variant_id` is dropped here so it never leaves the server.
       rows.push({ ...rest, quote_lines, order_items: cardOrderItems(rest.order_items, commerce_quote) });
+    }
+
+    // Resolve safe product review targets (productId, slug, title, kind) + caller's own reviews.
+    const variantMetaById = new Map<
+      string,
+      { productId: string; productSlug: string | null; productTitle: string; productKind: string | null; deliveryMethod: string | null }
+    >();
+    const myReviewsByProduct = new Map<
+      string,
+      { id: string; rating: number; body: string | null; photo_url: string | null }
+    >();
+    if (allVariantIds.size > 0) {
+      try {
+        const { data: vRows } = await (supabaseAdmin as any)
+          .from("product_variants")
+          .select("id, product_id, products:product_id(id, slug, title, product_kind, delivery_method)")
+          .in("id", Array.from(allVariantIds));
+        const productIds = new Set<string>();
+        for (const v of (vRows ?? []) as any[]) {
+          const p = v.products;
+          if (!v.id || !v.product_id) continue;
+          productIds.add(v.product_id);
+          variantMetaById.set(v.id, {
+            productId: v.product_id,
+            productSlug: p?.slug ?? null,
+            productTitle: p?.title ?? "Product",
+            productKind: p?.product_kind ?? null,
+            deliveryMethod: p?.delivery_method ?? null,
+          });
+        }
+        if (productIds.size > 0) {
+          const { data: myRevRows } = await supabase
+            .from("reviews")
+            .select("id, product_id, rating, body, photo_url")
+            .eq("user_id", userId)
+            .in("product_id", Array.from(productIds));
+          for (const rv of (myRevRows ?? []) as any[]) {
+            if (rv.product_id) {
+              myReviewsByProduct.set(rv.product_id, {
+                id: rv.id,
+                rating: Number(rv.rating) || 0,
+                body: rv.body ?? null,
+                photo_url: rv.photo_url ?? null,
+              });
+            }
+          }
+        }
+      } catch (revErr) {
+        console.warn("[getMyOrders] review target hydration failed", (revErr as Error).message);
+      }
     }
 
     // carrier / tracking_url arrive with migration 20260828170000. Naming a
@@ -527,12 +587,27 @@ export const getMyOrders = createServerFn({ method: "GET" })
       ]);
       const shipById = !shipErr && shipments ? new Map(shipments.map((sRow: any) => [sRow.id, sRow])) : null;
       const priceById = !priceErr && pricing ? new Map(pricing.map((pRow: any) => [pRow.id, pRow])) : null;
-      enriched = rows.map((r: any) => ({
-        ...r,
-        carrier: (shipById?.get(r.id) as any)?.carrier ?? null,
-        tracking_url: (shipById?.get(r.id) as any)?.tracking_url ?? null,
-        ...(priceById?.get(r.id) ?? {}),
-      }));
+      enriched = rows.map((r: any) => {
+        const seenProd = new Set<string>();
+        const reviewable_products = [];
+        for (const pair of rawVariantIdsByOrder.get(r.id) ?? []) {
+          const meta = variantMetaById.get(pair.variant_id);
+          if (!meta || seenProd.has(meta.productId)) continue;
+          seenProd.add(meta.productId);
+          reviewable_products.push({
+            ...meta,
+            productTitle: meta.productTitle || pair.product_title,
+            existingReview: myReviewsByProduct.get(meta.productId) ?? null,
+          });
+        }
+        return {
+          ...r,
+          reviewable_products,
+          carrier: (shipById?.get(r.id) as any)?.carrier ?? null,
+          tracking_url: (shipById?.get(r.id) as any)?.tracking_url ?? null,
+          ...(priceById?.get(r.id) ?? {}),
+        };
+      });
     }
     return enriched;
   });

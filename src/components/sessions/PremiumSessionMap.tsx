@@ -17,6 +17,8 @@ import {
 } from "@/lib/map/session-map-links";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
+import { IlwirLuxuryMap } from "@/components/map/IlwirLuxuryMap";
+import { hasWebGLSupport } from "@/components/map/MapLibreDiscoveryMap";
 import { selectVenueRainWindow } from "@/lib/session-rain-window";
 import { validWindDirection, windCardinal } from "@/lib/wind-direction";
 import { isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
@@ -1474,34 +1476,59 @@ export function PremiumSessionMap(props: Props) {
         .psm-meter-track { background: linear-gradient(90deg, rgba(244,63,94,0.45), rgba(245,200,99,0.45), rgba(52,211,153,0.55)); }
       `}</style>
 
-      {/* Map shell */}
+      {/* Map shell — strictly isolated stacking context so map HUD never bleeds over sticky CTA (z-30) or BottomNav (z-40) */}
       <div
-        className="psm-shell relative w-full overflow-hidden rounded-3xl border border-border bg-card"
+        className="psm-shell relative isolate z-0 w-full overflow-hidden rounded-3xl border border-border bg-card"
         style={{ height, minHeight: 300 }}
         data-tile-status={tileStatus}
       >
-        <div
-          ref={ref}
-          className={"ilwir-dark-map ilwir-map-provider-" + tileProvider}
-          style={{ height: "100%", width: "100%" }}
-          role="region"
-          aria-label={`Live map for ${title}`}
-        />
+        {hasVenueCoords && typeof window !== "undefined" && hasWebGLSupport() ? (
+          <IlwirLuxuryMap
+            lat={lat as number}
+            lng={lng as number}
+            title={title}
+            userLat={qiblaGpsPos?.lat ?? null}
+            userLng={qiblaGpsPos?.lng ?? null}
+            routeCoords={
+              route && Array.isArray((route as any).coords)
+                ? ((route as any).coords as Array<[number, number]>).map(([rlat, rlng]) => [rlng, rlat] as [number, number])
+                : null
+            }
+            prayerPins={mosques.map((m) => ({
+              name: m.name,
+              lat: m.lat,
+              lng: m.lng,
+              distance_m: Math.round((m.km ?? 0) * 1000),
+              kind: (m as any).kind,
+              level: (m as any).level ?? null,
+              osm_url: m.osm_url,
+            }))}
+            showPrayerPins={showMosques}
+          />
+        ) : (
+          <div
+            ref={ref}
+            className={"ilwir-dark-map ilwir-map-provider-" + tileProvider}
+            style={{ height: "100%", width: "100%" }}
+            role="region"
+            aria-label={`Live map for ${title}`}
+          />
+        )}
 
         {/* Attribution sits immediately under the map, instead of covering an active marker. */}
 
-        {/* Loading pill — appears while nearby mosques are being fetched */}
+        {/* Loading pill — appears while nearby mosques & suraus are being fetched */}
         {hasVenueCoords && mosquesLoading && (
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute left-3 bottom-3 z-[800] inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-mist backdrop-blur-md"
+            className="pointer-events-none absolute left-3 bottom-3 z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3 py-1.5 text-[11px] font-medium text-mist backdrop-blur-md"
           >
             <span
               aria-hidden
               className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-gold/40 border-t-gold"
             />
-            <span>Loading nearby mosques…</span>
+            <span>Loading nearby mosques &amp; suraus…</span>
           </div>
         )}
 
@@ -1512,12 +1539,12 @@ export function PremiumSessionMap(props: Props) {
             href={nearbyMosquesSearchUrl(lat, lng) as string}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Search mosques near the venue on Google Maps; results are not verified by ILWIR"
+            aria-label="Search mosques and suraus near the venue on Google Maps; results are not verified by ILWIR"
             data-testid="psm-map-mosque-search"
-            className="pointer-events-auto absolute bottom-3 left-3 z-[800] inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/70 bg-[#101b1d]/95 px-3 py-2 text-[11px] font-semibold text-amber-100 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+            className="pointer-events-auto absolute bottom-3 left-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/70 bg-[#101b1d]/95 px-3 py-2 text-[11px] font-semibold text-amber-100 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
           >
             <MapPin className="h-4 w-4" aria-hidden="true" />
-            Find mosques · Google Maps
+            Find surau &amp; mosques · Google Maps
           </a>
         )}
 
@@ -1526,7 +1553,7 @@ export function PremiumSessionMap(props: Props) {
           {mosquesStatus}
         </span>
 
-        {/* Mosque layer toggle (venue marker always visible) */}
+        {/* Mosque & Surau layer toggle (venue marker always visible) */}
         {hasVenueCoords && !mosquesLoading && mosques.length > 0 && (
           <button
             type="button"
@@ -1535,8 +1562,8 @@ export function PremiumSessionMap(props: Props) {
                 const next = !v;
                 setMosquesStatus(
                   next
-                    ? `Showing ${mosques.length} mosque marker${mosques.length === 1 ? "" : "s"}.`
-                    : "Mosque markers hidden.",
+                    ? `Showing ${mosques.length} mosque & surau marker${mosques.length === 1 ? "" : "s"}.`
+                    : "Mosque & surau markers hidden.",
                 );
                 return next;
               });
@@ -1545,23 +1572,23 @@ export function PremiumSessionMap(props: Props) {
             aria-checked={showMosques}
             aria-label={
               showMosques
-                ? `Hide ${mosques.length} nearby mosque markers`
-                : `Show ${mosques.length} nearby mosque markers`
+                ? `Hide ${mosques.length} nearby mosque and surau markers`
+                : `Show ${mosques.length} nearby mosque and surau markers`
             }
-            title={showMosques ? "Hide mosque markers" : "Show mosque markers"}
-            className={`absolute left-3 bottom-3 z-[800] pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+            title={showMosques ? "Hide prayer space markers" : "Show prayer space markers"}
+            className={`absolute left-3 bottom-3 z-10 pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
               showMosques
                 ? "border-gold/40 bg-gold/15 text-gold"
                 : "border-white/15 bg-black/50 text-mist"
             }`}
           >
             <MoonStar className="h-3 w-3" aria-hidden />
-            <span>{showMosques ? "Mosques on" : "Mosques off"}</span>
+            <span>{showMosques ? "Surau & Mosques on" : "Surau & Mosques off"}</span>
           </button>
         )}
 
         {/* Top-right chips */}
-        <div className="pointer-events-none absolute right-3 top-12 z-[800] flex max-w-[calc(100%_-_1.5rem)] flex-col items-end gap-2">
+        <div className="pointer-events-none absolute right-3 top-14 z-10 flex max-w-[calc(100%_-_1.5rem)] flex-col items-end gap-2">
           {current && wxKind && (
             <div
               className={`hidden pointer-events-auto items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}
@@ -1643,7 +1670,7 @@ export function PremiumSessionMap(props: Props) {
           <div
             role="status"
             data-testid="psm-tile-fallback"
-            className="absolute inset-0 z-[850] grid place-items-center bg-card p-5 text-center"
+            className="absolute inset-0 z-20 grid place-items-center bg-card p-5 text-center"
           >
             <div className="max-w-xs">
               <MapPin className="mx-auto h-6 w-6 text-gold" aria-hidden />

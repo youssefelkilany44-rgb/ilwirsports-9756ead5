@@ -38,13 +38,17 @@
  *   contact` now declares `validateSearch`, so a typed `<Link search={…}>` is
  *   available and is used.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
+import { ArrowRight, BookOpen, Download, LifeBuoy, MessageCircle, Receipt, Star } from "lucide-react";
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { track } from "@/lib/analytics";
 import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
+import {
+  OrderReviewModal,
+  type ReviewableOrderProduct,
+} from "@/components/orders/OrderReviewModal";
 
 /** Money has cleared: the states in which a download exists and a refund is a real request. */
 const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -77,6 +81,10 @@ export interface OrderActionsProps {
   totalCents?: number;
   /** True when an unpaid pending order still has an active reservation and can resume checkout. */
   canContinueCheckout?: boolean;
+  /** Reviewable products resolved for this order (paid or free claim). */
+  reviewableProducts?: ReviewableOrderProduct[];
+  /** Optional product id from `?review=<productId>` deep link to auto-open the modal. */
+  autoOpenReviewProductId?: string | null;
 }
 
 export function OrderActions({
@@ -88,12 +96,15 @@ export function OrderActions({
   isFree = false,
   totalCents,
   canContinueCheckout = false,
+  reviewableProducts = [],
+  autoOpenReviewProductId = null,
 }: OrderActionsProps) {
   const settled = SETTLED_STATUSES.has(status);
   const inquiry = isFree ? null : whatsappOrderInquiry(whatsappNumber, orderId);
   const showDownload = hasDownload && settled;
   const showRefund = settled && !isFree && (totalCents === undefined || totalCents > 0);
   const showContinue = canContinueCheckout && status === "pending" && !isFree;
+  const showReview = settled && reviewableProducts.length > 0;
 
   return (
     // No `border-t` on the row: the card's Total line above already draws one
@@ -165,10 +176,82 @@ export function OrderActions({
         Ask support
       </Link>
 
+      {showReview ? (
+        <OrderReviewTrigger
+          orderId={orderId}
+          orderRef={orderRef}
+          isFree={isFree}
+          products={reviewableProducts}
+          autoOpenProductId={autoOpenReviewProductId}
+        />
+      ) : null}
+
       {showRefund ? (
         <RefundAppealTrigger orderId={orderId} orderRef={orderRef} className={QUIET_CONTROL} />
       ) : null}
     </div>
+  );
+}
+
+function OrderReviewTrigger({
+  orderId,
+  orderRef,
+  isFree,
+  products,
+  autoOpenProductId,
+}: {
+  orderId: string;
+  orderRef: string;
+  isFree: boolean;
+  products: ReviewableOrderProduct[];
+  autoOpenProductId?: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenProductId && products.some((p) => p.productId === autoOpenProductId)) {
+      setOpen(true);
+    }
+  }, [autoOpenProductId, products]);
+
+  const reviewedCount = products.filter((p) => Boolean(p.existingReview)).length;
+  const allReviewed = reviewedCount === products.length && products.length > 0;
+  const firstRating = products[0]?.existingReview?.rating;
+  const label = allReviewed
+    ? products.length === 1 && firstRating
+      ? `Reviewed (${firstRating}★)`
+      : `Reviewed (${reviewedCount}/${products.length})`
+    : "Review · +10 XP";
+
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="order-review-trigger"
+        onClick={() => setOpen(true)}
+        aria-label={`${allReviewed ? "Edit review" : "Leave review"} — order ${orderRef}`}
+        className={`${CONTROL_CLASS} ${
+          allReviewed
+            ? "border-gold/30 bg-gold/10 text-gold hover:bg-gold/20"
+            : "border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
+        }`}
+      >
+        <Star
+          className={`h-3.5 w-3.5 ${allReviewed ? "fill-amber-400 text-amber-400" : ""}`}
+          aria-hidden="true"
+        />
+        {label}
+      </button>
+      <OrderReviewModal
+        open={open}
+        onClose={() => setOpen(false)}
+        orderId={orderId}
+        orderRef={orderRef}
+        isFree={isFree}
+        products={products}
+        initialProductId={autoOpenProductId}
+      />
+    </>
   );
 }
 

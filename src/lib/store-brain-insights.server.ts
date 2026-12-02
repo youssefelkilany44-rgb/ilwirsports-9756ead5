@@ -154,6 +154,39 @@ export async function readStoreBrainInsights(actorId:string,weeksAgo:number,now=
       // feed loader is best-effort here
     }
 
+    // --- Verified product review intelligence -----------------------------
+    let reviewIntelligence: {
+      visibleReviewCount: number;
+      averageRating: number | null;
+      reviewedProductCount: number;
+      fulfilledOrdersInWindow: number;
+      basis: "recorded_visible_product_reviews";
+    } | undefined;
+    try {
+      const { data: revRows, error: revErr } = await (supabaseAdmin as any)
+        .from("reviews")
+        .select("id, product_id, rating, status")
+        .limit(2000);
+      if (!revErr && Array.isArray(revRows)) {
+        const visible = revRows.filter((r: any) => !r.status || r.status === "visible");
+        const count = visible.length;
+        const avg =
+          count > 0
+            ? Math.round((visible.reduce((acc: number, r: any) => acc + (Number(r.rating) || 0), 0) / count) * 100) / 100
+            : null;
+        const reviewedProductCount = new Set(visible.map((r: any) => r.product_id).filter(Boolean)).size;
+        reviewIntelligence = {
+          visibleReviewCount: count,
+          averageRating: avg,
+          reviewedProductCount,
+          fulfilledOrdersInWindow: orders.length,
+          basis: "recorded_visible_product_reviews",
+        };
+      }
+    } catch {
+      /* best-effort review intelligence */
+    }
+
     // --- Sparsity heuristic -----------------------------------------------
     const dataIsLimited = views < 50 && checkoutStarts < 5 && paidOrders < 3 && addToCart < 10;
 
@@ -188,6 +221,7 @@ export async function readStoreBrainInsights(actorId:string,weeksAgo:number,now=
       topProducts,
       lowPerformers,
       wishlistDemand,
+      ...(reviewIntelligence ? { reviewIntelligence } : {}),
       feed: { included: feedIncluded, skipped: feedSkipped, available: feedAvailable, basis: "local_generated_not_provider_accepted" as const },
       experiments: experiments.slice(0, 3),
       dataSources: [
@@ -197,6 +231,7 @@ export async function readStoreBrainInsights(actorId:string,weeksAgo:number,now=
         "order_items",
         "products",
         "wishlists",
+        "reviews",
         "store_feed.loadFeedItems",
       ],
     });

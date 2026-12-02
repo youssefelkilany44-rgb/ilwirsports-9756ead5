@@ -72,8 +72,43 @@ function fallbackCaption(mood: PlayerShareMood, seed: string): string {
   return pool[Math.abs(h) % pool.length];
 }
 
+export function buildDeterministicShareCaption(input: {
+  sessionId: string;
+  mood: PlayerShareMood;
+  sport?: string | null;
+  spotsLeft?: number | null;
+  variantIndex?: number;
+}): string {
+  const pool = [...TEMPLATES[input.mood]];
+  const sport = (input.sport ?? "").trim();
+  if (sport && input.mood === "joined") {
+    pool.unshift(`Locked in for ${sport}. Let's move.`);
+  } else if (sport && input.mood === "squad_needed") {
+    pool.unshift(`${sport} squad needed — pull up.`);
+  } else if (
+    typeof input.spotsLeft === "number" &&
+    input.spotsLeft > 0 &&
+    input.spotsLeft <= 5 &&
+    input.mood === "last_spots"
+  ) {
+    pool.unshift(`Only ${input.spotsLeft} spot${input.spotsLeft === 1 ? "" : "s"} left — lock in.`);
+  }
+  const seed = `${input.sessionId}:${input.mood}`;
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h << 5) - h + seed.charCodeAt(i);
+  const idx = (Math.abs(h) + (input.variantIndex ?? 0)) % pool.length;
+  return pool[idx];
+}
+
+// 7-day in-process cache + per-user daily cap (max 3 AI refinements/day) so
+// opening the share sheet or toggling moods NEVER burns Lovable AI credits.
+const AI_CAPTION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const aiCaptionCache = new Map<string, { line: string; at: number }>();
+const aiUserDailyUsage = new Map<string, { day: string; count: number }>();
+const MAX_AI_REFINEMENTS_PER_DAY = 3;
+
 // ─────────────────────────────────────────────────────────────────────────
-// 1. AI caption (hybrid — Lovable AI with template fallback)
+// 1. Share caption (0-credit deterministic by default; opt-in cached AI polish)
 // ─────────────────────────────────────────────────────────────────────────
 const CaptionInput = z.object({
   sessionId: z.string().uuid(),
@@ -85,6 +120,9 @@ const CaptionInput = z.object({
   joined: z.number().nullable().optional(),
   hostName: z.string().nullable().optional(),
   playerName: z.string().nullable().optional(),
+  /** Explicitly opt in to Lovable AI polish; defaults to false (0 AI credits). */
+  useAi: z.boolean().optional().default(false),
+  variantIndex: z.number().int().min(0).max(50).optional(),
 });
 
 /**
@@ -115,9 +153,34 @@ export function validateShareCaption(raw: string, spotsLeft: number | null | und
 export const generatePlayerShareCaption = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => CaptionInput.parse(d))
-  .handler(async ({ data }) => {
-    const seed = `${data.sessionId}:${data.mood}`;
-    const template = fallbackCaption(data.mood, seed);
+  .handler(async ({ data, context }) => {
+    const template = buildDeterministicShareCaption({
+      sessionId: data.sessionId,
+      mood: data.mood,
+      sport: data.sport,
+      spotsLeft: data.spotsLeft,
+      variantIndex: data.variantIndex,
+    });
+
+    // Zero-AI-credit default path: deterministic contextual captions cost 0 credits.
+    if (!data.useAi) {
+      return { line: template, source: "template" as const };
+    }
+
+    const spotsBucket =
+      data.spotsLeft == null ? "u" : data.spotsLeft <= 3 ? "low" : data.spotsLeft <= 10 ? "mid" : "high";
+    const cacheKey = `${data.sessionId}:${data.mood}:${spotsBucket}`;
+    const cached = aiCaptionCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < AI_CAPTION_CACHE_TTL_MS) {
+      return { line: cached.line, source: "ai" as const };
+    }
+
+    const userId = String((context as any)?.userId ?? "anon");
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = aiUserDailyUsage.get(userId);
+    if (usage && usage.day === today && usage.count >= MAX_AI_REFINEMENTS_PER_DAY) {
+      return { line: template, source: "template" as const };
+    }
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
@@ -167,6 +230,11 @@ Return ONLY the plain line, nothing else.`;
       if (!line) {
         return { line: template, source: "template" as const };
       }
+      aiCaptionCache.set(cacheKey, { line, at: Date.now() });
+      aiUserDailyUsage.set(userId, {
+        day: today,
+        count: usage && usage.day === today ? usage.count + 1 : 1,
+      });
       return { line, source: "ai" as const };
     } catch {
       return { line: template, source: "template" as const };

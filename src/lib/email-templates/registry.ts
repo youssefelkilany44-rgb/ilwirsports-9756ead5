@@ -3,6 +3,8 @@ import { template as eventNotificationTemplate } from "./event-notification";
 import { template as membershipReceiptTemplate } from "./membership-receipt";
 import { template as reversalFailureAlertTemplate } from "./reversal-failure-alert";
 import { template as orderReceiptTemplate } from "./order-receipt";
+import { template as orderShippedTemplate } from "./order-shipped";
+import { template as productReviewRequestTemplate } from "./product-review-request";
 import { template as guestWelcomeTemplate } from "./guest-welcome";
 import { template as wishlistBackInStockTemplate } from "./wishlist-back-in-stock";
 import { template as wishlistPriceDropTemplate } from "./wishlist-price-drop";
@@ -36,6 +38,8 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "membership-receipt": membershipReceiptTemplate,
   "reversal-failure-alert": reversalFailureAlertTemplate,
   "order-receipt": orderReceiptTemplate,
+  "order-shipped": orderShippedTemplate,
+  "product-review-request": productReviewRequestTemplate,
   "guest-welcome": guestWelcomeTemplate,
   "wishlist-back-in-stock": wishlistBackInStockTemplate,
   "wishlist-price-drop": wishlistPriceDropTemplate,

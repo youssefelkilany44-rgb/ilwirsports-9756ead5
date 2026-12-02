@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Star, ImageIcon, BadgeCheck, ArrowLeft } from "lucide-react";
 import { getProduct } from "@/lib/store.functions";
+import { useProductReviewsRealtime } from "@/hooks/use-product-reviews-realtime";
 
 // Cache reviews for 60s per product slug so filter toggles are instant on
 // mobile — no refetch, no layout jump. Loader primes the cache; component
@@ -131,6 +132,7 @@ function ReviewsPage() {
   const product = data?.product;
   const reviews: any[] = data?.reviews ?? [];
   const [filter, setFilter] = useState<Filter>("recent");
+  useProductReviewsRealtime(product?.id, slug);
 
   const count = reviews.length;
   const avg = count > 0 ? reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / count : 0;

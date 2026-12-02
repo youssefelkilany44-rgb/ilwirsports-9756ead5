@@ -20,7 +20,8 @@ export const brainInsightsSchema=z.object({
  topProducts:z.array(z.object({...named,key:z.string(),kind:z.enum(["paid","free"]),currency:currency.nullable(),units:count,revenueCents:money,invalidLines:count}).strict()).max(10),
  lowPerformers:z.array(z.object({...named,priceCents:money}).strict()).max(5),
  wishlistDemand:z.array(z.object({...named,saves:count}).strict()).max(5),
+ reviewIntelligence:z.object({visibleReviewCount:count,averageRating:ratio,reviewedProductCount:count,fulfilledOrdersInWindow:count,basis:z.literal("recorded_visible_product_reviews")}).strict().optional(),
  feed:z.object({included:count,skipped:z.array(z.object({slug:z.string().nullable(),title:z.string().nullable(),reason:z.string()}).strict()).max(8),available:z.boolean(),basis:z.literal("local_generated_not_provider_accepted")}).strict(),
- experiments:z.array(draft).max(3),dataSources:z.array(z.string()).max(8)
+ experiments:z.array(draft).max(3),dataSources:z.array(z.string()).max(10)
 }).strict();
 export type BrainInsightsReport=z.infer<typeof brainInsightsSchema>;

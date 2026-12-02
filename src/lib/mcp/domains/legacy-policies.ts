@@ -77,7 +77,7 @@ add(["admin_get_recent_store_errors","ilwir_generate_product_page_draft","ilwir_
   "admin_user_action","admin_payments_action","admin_payments_health","admin_security_findings"],
   {domain:"merchant",access:"admin",audience:ADMIN,authority:"requireAdmin or request-context-bound listUserJourney admin authority",resource_scope:"admin-only operations; existing allowlists, redaction, and action-specific restrictions"});
 add(["admin_sessions","admin_session_action","staff_club_action","seo_route_audit","site_adsense_readiness",
-  "admin_reviews_moderate","admin_article_comments_moderate","admin_live_pulse","admin_recent_signups"],
+  "admin_reviews_moderate","store_moderate_product_reviews","admin_article_comments_moderate","admin_live_pulse","admin_recent_signups"],
   {domain:"merchant",access:"staff",audience:STAFF,authority:"requireStaff(STAFF_ROLES) or request-context-bound assertStaffRole",resource_scope:"staff operations; role-specific projections and actions remain enforced"});
 add(["admin_season_close_readiness","admin_standings_review","admin_close_season","competition_staff_action",
   "staff_flex_match_action","staff_close_flex_season","staff_set_season_playoff_size",

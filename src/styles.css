@@ -2069,4 +2069,13 @@ html.light .ilwir-crystal-subcard-done {
     .ilwir-product-buy::after { display: none; }
     .ilwir-product-buy:hover, .ilwir-product-buy:active { transform: none; }
   }
+
+  /* R167: Trap all map panes and HUD badges in an isolated z-0 stacking context
+     so map overlays never bleed above sticky action bars (z-30) or BottomNav (z-40). */
+  .psm-shell,
+  .leaflet-container,
+  .maplibregl-map {
+    isolation: isolate;
+    z-index: 0;
+  }
 }

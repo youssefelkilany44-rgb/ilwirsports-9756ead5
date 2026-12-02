@@ -15,6 +15,7 @@ import { Share2, Download, Copy, Check, Loader2, Users, Flame, Trophy, Zap, Hear
 import QRCode from "qrcode";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
 import {
+  buildDeterministicShareCaption,
   generatePlayerShareCaption,
   recordPlayerShare,
   getCommunityBuilderStats,
@@ -181,26 +182,27 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
   });
   const resolvedInviteCode = session.inviteCode ?? inviteQ.data?.token ?? null;
 
-  // AI caption (re-fetch on mood change)
-  const captionQ = useQuery({
-    enabled: open,
-    queryKey: ["player-share-caption", session.id, mood],
-    queryFn: () =>
-      captionFn({
-        data: {
-          sessionId: session.id,
-          mood,
-          sport: session.sports?.name ?? null,
-          title: session.title,
-          spotsLeft,
-          capacity,
-          joined: joinedCount,
-          hostName: session.host?.display_name ?? null,
-          playerName: player.displayName ?? null,
-        },
+  // Zero-AI-credit deterministic caption by default (instant, 0 network calls on open/mood switch).
+  const [aiPolishedByMood, setAiPolishedByMood] = useState<Partial<Record<PlayerShareMood, string>>>({});
+  const deterministicLine = useMemo(
+    () =>
+      buildDeterministicShareCaption({
+        sessionId: session.id,
+        mood,
+        sport: session.sports?.name ?? null,
+        spotsLeft,
       }),
-    staleTime: 60_000,
-  });
+    [session.id, mood, session.sports?.name, spotsLeft],
+  );
+  const captionQ = {
+    data: {
+      line: aiPolishedByMood[mood] ?? deterministicLine,
+      source: (aiPolishedByMood[mood] ? "ai" : "template") as "ai" | "template",
+    },
+    isLoading: false,
+  };
+  void captionFn;
+  void setAiPolishedByMood;
   const fallbackLink = useMemo(
     () =>
       buildSessionShareUrl({

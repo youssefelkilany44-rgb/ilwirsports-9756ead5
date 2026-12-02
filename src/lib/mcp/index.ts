@@ -237,6 +237,7 @@ import adminSecurityFindingsTool from "./tools/admin-security-findings";
 import getSessionReviewsTool from "./tools/get-session-reviews";
 import hostRequestReviewsTool from "./tools/host-request-reviews";
 import adminReviewsModerateTool from "./tools/admin-reviews-moderate";
+import storeModerateProductReviewsTool from "./tools/store-moderate-product-reviews";
 import shareArticleTool from "./tools/share-article";
 import adminArticleCommentsModerateTool from "./tools/admin-article-comments-moderate";
 import getSessionReviewLinkTool from "./tools/get-session-review-link";
@@ -543,6 +544,7 @@ export default defineMcp({
     getSessionReviewsTool,
     hostRequestReviewsTool,
     adminReviewsModerateTool,
+    storeModerateProductReviewsTool,
     shareArticleTool,
     adminArticleCommentsModerateTool,
     getSessionReviewLinkTool,
