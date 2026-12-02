@@ -12,7 +12,7 @@ import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 
-export const Route = createFileRoute("/api/public/hooks/product-review-reminders" as any)({
+export const Route = createFileRoute("/api/public/hooks/product-review-reminders")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {

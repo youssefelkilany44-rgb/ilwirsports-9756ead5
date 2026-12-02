@@ -403,6 +403,7 @@ import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
 import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
+import { Route as ApiPublicHooksProductReviewRemindersRouteImport } from './routes/api/public/hooks/product-review-reminders'
 import { Route as ApiPublicHooksPublishDueProductsRouteImport } from './routes/api/public/hooks/publish-due-products'
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
 import { Route as ApiPublicHooksSeasonCloseSchedulerRouteImport } from './routes/api/public/hooks/season-close-scheduler'
@@ -2486,6 +2487,12 @@ const ApiPublicHooksPayoutCronRoute =
     path: '/api/public/hooks/payout-cron',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksProductReviewRemindersRoute =
+  ApiPublicHooksProductReviewRemindersRouteImport.update({
+    id: '/api/public/hooks/product-review-reminders',
+    path: '/api/public/hooks/product-review-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPublishDueProductsRoute =
   ApiPublicHooksPublishDueProductsRouteImport.update({
     id: '/api/public/hooks/publish-due-products',
@@ -3121,6 +3128,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/product-review-reminders': typeof ApiPublicHooksProductReviewRemindersRoute
   '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
@@ -3553,6 +3561,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/product-review-reminders': typeof ApiPublicHooksProductReviewRemindersRoute
   '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
@@ -3992,6 +4001,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/product-review-reminders': typeof ApiPublicHooksProductReviewRemindersRoute
   '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
@@ -4430,6 +4440,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/product-review-reminders'
     | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
@@ -4862,6 +4873,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/product-review-reminders'
     | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
@@ -5300,6 +5312,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/product-review-reminders'
     | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
@@ -5544,6 +5557,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
   ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
+  ApiPublicHooksProductReviewRemindersRoute: typeof ApiPublicHooksProductReviewRemindersRoute
   ApiPublicHooksPublishDueProductsRoute: typeof ApiPublicHooksPublishDueProductsRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
   ApiPublicHooksSeasonCloseSchedulerRoute: typeof ApiPublicHooksSeasonCloseSchedulerRoute
@@ -8344,6 +8358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/product-review-reminders': {
+      id: '/api/public/hooks/product-review-reminders'
+      path: '/api/public/hooks/product-review-reminders'
+      fullPath: '/api/public/hooks/product-review-reminders'
+      preLoaderRoute: typeof ApiPublicHooksProductReviewRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/publish-due-products': {
       id: '/api/public/hooks/publish-due-products'
       path: '/api/public/hooks/publish-due-products'
@@ -9540,6 +9561,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksMembershipRemindersRoute:
     ApiPublicHooksMembershipRemindersRoute,
   ApiPublicHooksPayoutCronRoute: ApiPublicHooksPayoutCronRoute,
+  ApiPublicHooksProductReviewRemindersRoute:
+    ApiPublicHooksProductReviewRemindersRoute,
   ApiPublicHooksPublishDueProductsRoute: ApiPublicHooksPublishDueProductsRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
   ApiPublicHooksSeasonCloseSchedulerRoute:
@@ -9588,13 +9611,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

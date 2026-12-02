@@ -199,7 +199,20 @@ export function OrderActions({
                 {status === "refund_requested" && (
                   <ActionBtn
                     color="emerald"
-                    onClick={() => onAction("status", { id: order.id, status: "paid", from_status: "refund_requested" })}
+                    onClick={() => {
+                      const restoredStatus = order.delivered_at
+                        ? "delivered"
+                        : order.shipped_at || order.tracking_number
+                          ? "shipped"
+                          : order.packed_at
+                            ? "packed"
+                            : "paid";
+                      onAction("status", {
+                        id: order.id,
+                        status: restoredStatus,
+                        from_status: "refund_requested",
+                      });
+                    }}
                     pending={pending}
                   >
                     Decline Refund Request

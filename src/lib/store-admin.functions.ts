@@ -2170,7 +2170,23 @@ export const transitionOrder = createServerFn({ method: "POST" })
 
         if (recipientEmail) {
           const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
-          if (to === "shipped") {
+          const isRefundDecline =
+            from === "refund_requested" &&
+            ["paid", "packed", "shipped", "delivered"].includes(to);
+          if (isRefundDecline) {
+            await sendTransactionalEmailServer({
+              templateName: "event-notification",
+              recipientEmail,
+              idempotencyKey,
+              templateData: {
+                title: "Refund request update",
+                body: `Your refund request for order #${data.order_id.slice(0, 8).toUpperCase()} was declined and your order remains ${to}.`,
+                linkText: "View order",
+                linkUrl: `https://ilwirsports.app/orders?order=${data.order_id}`,
+                orderId: data.order_id,
+              },
+            });
+          } else if (to === "shipped") {
             await sendTransactionalEmailServer({
               templateName: "order-shipped",
               recipientEmail,
@@ -2198,8 +2214,8 @@ export const transitionOrder = createServerFn({ method: "POST" })
             });
           }
 
-          // When a physical order is marked delivered, send an idempotent review invite
-          if (to === "delivered" && targetUserId) {
+          // When a physical order is marked delivered (not a refund decline), send an idempotent review invite
+          if (to === "delivered" && !isRefundDecline && targetUserId) {
             try {
               const { data: items } = await (supabaseAdmin as any)
                 .from("order_items")
