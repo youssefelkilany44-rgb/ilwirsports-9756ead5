@@ -743,11 +743,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     }
   }, [data?.product, variantId]);
 
-  // Auto pre-select the saved jersey size once extras + product are ready.
+  // Auto pre-select the saved jersey size once extras + product are ready
+  // (R166b: never overwrite an explicit valid ?variant=<id> deep link).
   useEffect(() => {
     const size = extras.data?.jersey_size;
     const vs = data?.product?.product_variants ?? [];
     if (!size || variantId || autoApplied || vs.length === 0) return;
+    if (typeof window !== "undefined") {
+      const requestedVariant = new URLSearchParams(window.location.search).get("variant");
+      if (requestedVariant && vs.some((v) => v.id === requestedVariant)) return;
+    }
     const match = vs.find(
       (v) =>
         (v.size ?? "").toUpperCase() === size.toUpperCase() &&

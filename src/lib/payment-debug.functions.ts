@@ -55,6 +55,8 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
     const { supabase, userId } = context as any;
     const { data: order } = await supabase
       .from("orders")

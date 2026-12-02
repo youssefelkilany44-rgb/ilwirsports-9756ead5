@@ -75,21 +75,36 @@ export const submitStoreRefundAppeal = createServerFn({ method: "POST" })
     // Physical vs digital/instant eligibility check (billing_duplicate always allowed for review)
     if (data.reason_category !== "billing_duplicate") {
       const lines = Array.isArray(order.commerce_quote?.lines) ? order.commerce_quote.lines : [];
-      const hasDigitalOrInstant = lines.some((l: any) => {
-        const kind = String(l?.product_kind ?? l?.fulfilment_type ?? "").toLowerCase();
-        return kind.includes("digital") || kind.includes("boost") || kind.includes("competition") || kind.includes("entry");
-      });
+      const isNonPhysicalLine = (l: any) => {
+        const dm = String(l?.delivery_method ?? "").toLowerCase();
+        const pk = String(l?.product_kind ?? "").toLowerCase();
+        return (
+          ["instant_power_up", "digital_download", "competition_entry", "external_link"].includes(dm) ||
+          pk === "power_up" ||
+          pk.includes("digital") ||
+          pk.includes("boost") ||
+          pk.includes("competition")
+        );
+      };
+      const hasDigitalOrInstant = lines.some(isNonPhysicalLine);
       if (hasDigitalOrInstant) {
-        // Check if digital download was already redeemed
-        const { count: dlCount } = await (supabaseAdmin as any)
-          .from("product_download_events")
-          .select("id", { count: "exact", head: true })
+        // Resolve download events via product_entitlements.order_id (real schema)
+        const { data: entRows } = await (supabaseAdmin as any)
+          .from("product_entitlements")
+          .select("id")
           .eq("order_id", order.id);
-        const allDigitalOrInstant = lines.length > 0 && lines.every((l: any) => {
-          const kind = String(l?.product_kind ?? l?.fulfilment_type ?? "").toLowerCase();
-          return kind.includes("digital") || kind.includes("boost") || kind.includes("competition") || kind.includes("entry");
-        });
-        if ((dlCount ?? 0) > 0 || allDigitalOrInstant) {
+        const entIds = Array.isArray(entRows) ? entRows.map((r: any) => r?.id).filter(Boolean) : [];
+        let dlCount = 0;
+        if (entIds.length > 0) {
+          const { count } = await (supabaseAdmin as any)
+            .from("product_download_events")
+            .select("id", { count: "exact", head: true })
+            .in("entitlement_id", entIds)
+            .eq("allowed", true);
+          dlCount = count ?? 0;
+        }
+        const allDigitalOrInstant = lines.length > 0 && lines.every(isNonPhysicalLine);
+        if (dlCount > 0 || allDigitalOrInstant) {
           throw new Error(
             "Digital downloads, XP boosts, and competition entries are non-refundable once delivered or activated. For duplicate charges, choose 'Billing duplicate' or contact support.",
           );
@@ -108,14 +123,14 @@ export const submitStoreRefundAppeal = createServerFn({ method: "POST" })
 
     if (updErr) throw new Error(updErr.message);
 
-    // Best-effort audit log entry for staff visibility
+    // Best-effort audit log entry using real store_audit_log columns (entity, entity_id, action, actor, after)
     try {
       await (supabaseAdmin as any).from("store_audit_log").insert({
-        entity_type: "order",
+        entity: "order",
         entity_id: order.id,
         action: "customer_refund_appeal_submitted",
-        actor_id: authedUserId,
-        details: {
+        actor: authedUserId,
+        after: {
           reason_category: data.reason_category,
           is_guest: !authedUserId,
         },

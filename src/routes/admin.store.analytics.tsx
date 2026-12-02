@@ -102,7 +102,7 @@ function DeltaBadge({ delta }: { delta: number | null | undefined }) {
       : "bg-rose-500/15 text-rose-300 border-rose-500/30";
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.2 text-[10px] font-semibold tabular-nums font-mono ${cls}`}
+      className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums font-mono ${cls}`}
     >
       {isPositive ? `+${delta}%` : `${delta}%`} vs prev
     </span>
@@ -405,7 +405,7 @@ function AnalyticsPage() {
                   {fmtMoney(metrics.gmv_cents)}
                 </p>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <DeltaBadge delta={deltas?.gmv_pct} />
                 <SvgSparkline data={metrics.sparkline} stroke="#10b981" />
               </div>

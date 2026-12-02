@@ -619,8 +619,24 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // R166: Capture UTM/fbclid/ttclid/gclid attribution on non-worship landing routes
+  // R166 + R166b: Capture UTM/fbclid/ttclid/gclid on non-worship routes, and
+  // strictly disable GA4/GTM when SPA-navigating onto /deen or any worship route.
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const worship = isWorshipContext(pathname);
+      (window as any)["ga-disable-G-275K6EML37"] = worship;
+      if (worship) {
+        const hadGtm = Boolean(
+          (window as any).google_tag_manager ||
+            document.querySelector('script[src*="googletagmanager.com"]'),
+        );
+        document.querySelectorAll('script[src*="googletagmanager.com"]').forEach((s) => s.remove());
+        if (hadGtm) {
+          window.location.replace(window.location.href);
+          return;
+        }
+      }
+    }
     captureCommerceAttribution();
   }, [pathname]);
   // A publisher toggle is applied without a hard page refresh. Changes

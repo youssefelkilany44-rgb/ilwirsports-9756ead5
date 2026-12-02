@@ -111,5 +111,28 @@ describe("R166 — Pre-Live Security, Vault Ads UI, Guest Funnel, Analytics & Re
 
     const principal = read("src/lib/mcp/domains/principal.server.ts");
     expect(principal).toContain("get_mcp_principal");
+    expect(principal).toContain("(fast as any).roles");
+
+    // R166b regressions: hoisted hook above early returns, portal modal + cleanRef,
+    // real product_entitlements/delivery_method/store_audit_log columns, SPA /deen GA4 teardown
+    const guestIdx = guestCheckout.indexOf("guestBeginTrackedRef");
+    const recoveryReturnIdx = guestCheckout.indexOf("if(!orderAttempt&&!pay&&recovery.held)return");
+    expect(guestIdx).toBeGreaterThan(-1);
+    expect(guestIdx).toBeLessThan(recoveryReturnIdx);
+
+    const modal = read("src/components/orders/OrderRefundAppealModal.tsx");
+    expect(modal).toContain("createPortal(");
+    expect(modal).toContain('orderRef.replace(/^#+/, "")');
+
+    expect(appeal).toContain("product_entitlements");
+    expect(appeal).toContain("delivery_method");
+    expect(appeal).toContain('entity: "order"');
+    expect(appeal).not.toContain("entity_type");
+
+    const root = read("src/routes/__root.tsx");
+    expect(root).toContain("ga-disable-G-275K6EML37");
+
+    const payDebug = read("src/lib/payment-debug.functions.ts");
+    expect(payDebug).toContain('setResponseHeader("Cache-Control", "private, no-store")');
   });
 });

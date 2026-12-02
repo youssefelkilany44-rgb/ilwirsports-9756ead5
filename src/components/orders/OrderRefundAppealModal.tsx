@@ -5,6 +5,7 @@
  * admin review inside `/admin/orders`. Never executes HitPay refunds directly.
  */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -64,9 +65,10 @@ export function OrderRefundAppealModal({
     },
   });
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
+  const cleanRef = orderRef.replace(/^#+/, "");
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
@@ -74,12 +76,12 @@ export function OrderRefundAppealModal({
       aria-labelledby="refund-appeal-title"
       data-testid="refund-appeal-modal"
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <Receipt className="h-4 w-4 text-emerald-400" />
             <h2 id="refund-appeal-title" className="font-display text-base font-semibold text-foreground">
-              Request Return / Refund — #{orderRef}
+              Request Return / Refund — #{cleanRef}
             </h2>
           </div>
           <button
@@ -145,6 +147,7 @@ export function OrderRefundAppealModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

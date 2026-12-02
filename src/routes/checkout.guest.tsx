@@ -400,6 +400,25 @@ function GuestCheckoutPage() {
     setEmail(request.email);setShippingName(request.shipping_name);setPhone(request.shipping_phone);setAddress(request.shipping_address);setCity(request.shipping_city);setPostcode(request.shipping_postcode);setCountry(request.shipping_country);
     setCart(request.items);
   };
+  const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
+  // R166b: Hoist hook above all conditional early returns (fixes React error #310)
+  const guestBeginTrackedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeQuote?.quote_hash || guestBeginTrackedRef.current === activeQuote.quote_hash) return;
+    guestBeginTrackedRef.current = activeQuote.quote_hash;
+    trackBeginCheckout({
+      value: activeQuote.grand_total_cents / 100,
+      currency: activeQuote.currency,
+      items: (activeQuote.lines ?? []).map((l: any) => ({
+        item_id: l.product_id && l.variant_id ? `${l.product_id}:${l.variant_id}` : String(l.variant_id ?? ""),
+        item_name: String(l.product_title ?? productTitle),
+        price: Number(l.unit_price_cents ?? 0) / 100,
+        quantity: Number(l.quantity ?? 1),
+        currency: activeQuote.currency,
+      })),
+    });
+  }, [activeQuote, productTitle]);
+
   if(!orderAttempt&&!pay&&recovery.held)return <CheckoutCreationRecovery recovery={recovery} itemsReady={!missingKit&&items.length>0}
     currentQuoteHash={items.length>0?(!missingKit&&quoteQuery.data&&!quoteQuery.isFetching&&!quoteQuery.isError?quoteQuery.data.quote_hash:null):undefined}
     onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)} onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}}/>;
@@ -432,25 +451,7 @@ function GuestCheckoutPage() {
     );
   }
 
-  const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
   const isMulti = cart.length > 1;
-  // R166: Fire InitiateCheckout (GA4 / Meta / TikTok) once guest quote settles
-  const guestBeginTrackedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!activeQuote?.quote_hash || guestBeginTrackedRef.current === activeQuote.quote_hash) return;
-    guestBeginTrackedRef.current = activeQuote.quote_hash;
-    trackBeginCheckout({
-      value: activeQuote.grand_total_cents / 100,
-      currency: activeQuote.currency,
-      items: (activeQuote.lines ?? []).map((l: any) => ({
-        item_id: l.product_id && l.variant_id ? `${l.product_id}:${l.variant_id}` : String(l.variant_id ?? ""),
-        item_name: String(l.product_title ?? productTitle),
-        price: Number(l.unit_price_cents ?? 0) / 100,
-        quantity: Number(l.quantity ?? 1),
-        currency: activeQuote.currency,
-      })),
-    });
-  }, [activeQuote, productTitle]);
   const guestKit = cart.length === 1 ? cart[0].customization : null;
   const guestVariant = (productQ.data as any)?.product?.product_variants
     ?.find((item: any) => item.id === cart[0]?.variant_id);
@@ -821,11 +822,27 @@ function GuestCheckoutPage() {
         />}
         {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
-              <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
-              {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
-              {quoteQuery.isError && slug && <button type="button"
-                onClick={() => nav({ to: "/product/$slug", params: { slug } })}
-                className="ml-3 min-h-11 font-semibold underline">Review kit</button>}
+              <p>
+                {quoteQuery.isError
+                  ? String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
+                    ? "This kit requires custom printing options before checkout. Configure your kit on the product page first."
+                    : t("commerce.quote.error")
+                  : t("commerce.quote.loading")}
+              </p>
+              {quoteQuery.isError && !String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION") && (
+                <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>
+              )}
+              {quoteQuery.isError && slug && (
+                <button
+                  type="button"
+                  onClick={() => nav({ to: "/product/$slug", params: { slug } })}
+                  className="ml-3 min-h-11 font-semibold text-amber-300 underline"
+                >
+                  {String((quoteQuery.error as any)?.message ?? "").includes("QUOTE_LINE_NEEDS_CONFIGURATION")
+                    ? "Configure kit"
+                    : "Review kit"}
+                </button>
+              )}
             </div>)}
           <AsyncButton
             type="submit"

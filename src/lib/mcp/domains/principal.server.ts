@@ -41,15 +41,23 @@ export async function resolveVerifiedPrincipal(ctx:ToolContext,full:boolean):Pro
     const { data: fast, error: fastErr } = await (supabaseAdmin as any)
       .rpc("get_mcp_principal", { _user_id: userId })
       .abortSignal(signal);
-    if (!fastErr && fast && typeof fast === "object" && Array.isArray(fast.staff_roles)) {
-      const fastRoles = (fast.staff_roles as unknown[]).filter(
+    const rawRoles =
+      !fastErr && fast && typeof fast === "object"
+        ? Array.isArray((fast as any).roles)
+          ? (fast as any).roles
+          : Array.isArray((fast as any).staff_roles)
+            ? (fast as any).staff_roles
+            : null
+        : null;
+    if (rawRoles) {
+      const fastRoles = (rawRoles as unknown[]).filter(
         (r): r is string => typeof r === "string" && (STAFF_ROLES as readonly string[]).includes(r),
       );
       return {
         authenticated: true,
         staffRole: fastRoles[0] ?? null,
         staffRoles: fastRoles,
-        isHost: fast.is_host === true,
+        isHost: (fast as any).is_host === true,
       };
     }
   } catch {
