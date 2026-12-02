@@ -96,7 +96,7 @@ describe("R167 — Store Reviews, Map Overhaul, Poster 0-AI & Session Chips", ()
     expect(list[0].indoor).toBe(true);
   });
 
-  it("isolates PremiumSessionMap overlays so they never bleed over sticky CTA or BottomNav", () => {
+  it("isolates PremiumSessionMap overlays and wires MapLibre load, route coords & style persistence", () => {
     const mapSrc = readFileSync(
       resolve(ROOT, "src/components/sessions/PremiumSessionMap.tsx"),
       "utf8",
@@ -104,6 +104,21 @@ describe("R167 — Store Reviews, Map Overhaul, Poster 0-AI & Session Chips", ()
     expect(mapSrc).toContain("psm-shell relative isolate z-0");
     expect(mapSrc).not.toContain("z-[800]");
     expect(mapSrc).not.toContain("z-[850]");
+    expect(mapSrc).toContain('onLoad={() => setTileStatus("ready")}');
+    expect(mapSrc).toContain("setRoute({ distanceM: res.distanceM, durationS: res.durationS, coords: res.coords })");
+
+    const luxSrc = readFileSync(
+      resolve(ROOT, "src/components/map/IlwirLuxuryMap.tsx"),
+      "utf8",
+    );
+    expect(luxSrc).toContain('mapInstance.on("style.load"');
+    expect(luxSrc).toContain("onLoadRef.current?.()");
+
+    const rlsSql = readFileSync(
+      resolve(ROOT, "supabase/migrations/20261202051000_r167b_drop_legacy_reviews_read_policy_v1.sql"),
+      "utf8",
+    );
+    expect(rlsSql).toContain('DROP POLICY IF EXISTS "reviews read" ON public.reviews');
   });
 
   it("fixes SplitHalvesPriceChips spacing and documents Pay as you play in SessionBadgeLegend", () => {

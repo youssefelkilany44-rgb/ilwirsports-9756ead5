@@ -33,6 +33,7 @@ export interface IlwirLuxuryMapProps {
   showPrayerPins?: boolean;
   draggableVenue?: boolean;
   onVenueDragEnd?: (lat: number, lng: number) => void;
+  onLoad?: () => void;
   onFallback?: () => void;
   className?: string;
 }
@@ -93,6 +94,7 @@ export function IlwirLuxuryMap({
   showPrayerPins = true,
   draggableVenue = false,
   onVenueDragEnd,
+  onLoad,
   onFallback,
   className = "",
 }: IlwirLuxuryMapProps) {
@@ -110,8 +112,12 @@ export function IlwirLuxuryMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
+  const routeCoordsRef = useRef<Array<[number, number]> | null>(routeCoords ?? null);
+  routeCoordsRef.current = routeCoords ?? null;
   const onDragRef = useRef(onVenueDragEnd);
   onDragRef.current = onVenueDragEnd;
+  const onLoadRef = useRef(onLoad);
+  onLoadRef.current = onLoad;
   const onFallbackRef = useRef(onFallback);
   onFallbackRef.current = onFallback;
 
@@ -176,6 +182,52 @@ export function IlwirLuxuryMap({
         mapInstance.on("load", () => {
           if (cancelled) return;
           setReady(true);
+          onLoadRef.current?.();
+        });
+
+        // Re-apply glowing Emerald route after any setStyle() switch (2D/3D/Earth or Dark/Light)
+        mapInstance.on("style.load", () => {
+          if (cancelled) return;
+          const coords = routeCoordsRef.current;
+          if (!Array.isArray(coords) || coords.length < 2) return;
+          try {
+            const geojson = {
+              type: "Feature" as const,
+              properties: {},
+              geometry: { type: "LineString" as const, coordinates: coords },
+            };
+            const existingSrc = mapInstance.getSource("ilwir-route");
+            if (existingSrc) {
+              existingSrc.setData(geojson);
+            } else {
+              mapInstance.addSource("ilwir-route", { type: "geojson", data: geojson });
+              mapInstance.addLayer({
+                id: "ilwir-route-glow",
+                type: "line",
+                source: "ilwir-route",
+                layout: { "line-cap": "round", "line-join": "round" },
+                paint: {
+                  "line-color": "#10b981",
+                  "line-width": 11,
+                  "line-opacity": 0.32,
+                  "line-blur": 5,
+                },
+              });
+              mapInstance.addLayer({
+                id: "ilwir-route-core",
+                type: "line",
+                source: "ilwir-route",
+                layout: { "line-cap": "round", "line-join": "round" },
+                paint: {
+                  "line-color": "#34d399",
+                  "line-width": 4.5,
+                  "line-opacity": 0.98,
+                },
+              });
+            }
+          } catch {
+            /* ignore style race */
+          }
         });
 
         mapRef.current = mapInstance;

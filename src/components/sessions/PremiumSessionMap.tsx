@@ -528,11 +528,16 @@ export function PremiumSessionMap(props: Props) {
   const [mapInitialized, setMapInitialized] = useState(false);
   const [tileProvider, setTileProvider] = useState<MapTileProvider>("osm");
   const [tileStatus, setTileStatus] = useState<BaseLayerStatus>("loading");
+  const [webglFailed, setWebglFailed] = useState(false);
   const routeLayerRef = useRef<import("leaflet").Polyline | null>(null);
   const gpsMarkerRef = useRef<import("leaflet").CircleMarker | null>(null);
   const leafletLibRef = useRef<typeof import("leaflet") | null>(null);
   const fetchRoute = useServerFn(getMapDirections);
-  const [route, setRoute] = useState<{ distanceM: number; durationS: number } | null>(null);
+  const [route, setRoute] = useState<{
+    distanceM: number;
+    durationS: number;
+    coords?: Array<[number, number]>;
+  } | null>(null);
 
   // userPos is derived from the explicit Qibla GPS opt-in below — see
   // `qiblaGpsPos`. Kept as a variable so distance-to-venue math still works
@@ -766,6 +771,8 @@ export function PremiumSessionMap(props: Props) {
           data: { from: qiblaGpsPos, to: { lat, lng }, profile: "driving" },
         });
         if (cancelled || !res?.ok || res.coords.length < 2) return;
+        setRoute({ distanceM: res.distanceM, durationS: res.durationS, coords: res.coords });
+        if (!mapRef.current) return;
         const L = (await import("leaflet")).default;
         if (cancelled || !mapRef.current) return;
         routeLayerRef.current?.remove();
@@ -776,7 +783,6 @@ export function PremiumSessionMap(props: Props) {
           className: "psm-route",
         }).addTo(mapRef.current);
         mapRef.current.fitBounds(routeLayerRef.current.getBounds(), { padding: [32, 32] });
-        setRoute({ distanceM: res.distanceM, durationS: res.durationS });
       } catch {
         // Signed-out viewers and provider failures simply get no route.
       }
@@ -969,6 +975,8 @@ export function PremiumSessionMap(props: Props) {
           km: m.distance_m / 1000,
           osm_url: m.osm_url,
           address: m.address,
+          kind: m.kind,
+          level: m.level ?? null,
         }));
         // Anchor the nearest-mosque selection to the SESSION coordinates, not
         // merely to the provider's ordering. Pure + testable via the helper.
@@ -1482,7 +1490,7 @@ export function PremiumSessionMap(props: Props) {
         style={{ height, minHeight: 300 }}
         data-tile-status={tileStatus}
       >
-        {hasVenueCoords && typeof window !== "undefined" && hasWebGLSupport() ? (
+        {hasVenueCoords && typeof window !== "undefined" && !webglFailed && hasWebGLSupport() ? (
           <IlwirLuxuryMap
             lat={lat as number}
             lng={lng as number}
@@ -1490,8 +1498,8 @@ export function PremiumSessionMap(props: Props) {
             userLat={qiblaGpsPos?.lat ?? null}
             userLng={qiblaGpsPos?.lng ?? null}
             routeCoords={
-              route && Array.isArray((route as any).coords)
-                ? ((route as any).coords as Array<[number, number]>).map(([rlat, rlng]) => [rlng, rlat] as [number, number])
+              route?.coords
+                ? route.coords.map(([rlat, rlng]) => [rlng, rlat] as [number, number])
                 : null
             }
             prayerPins={mosques.map((m) => ({
@@ -1504,6 +1512,8 @@ export function PremiumSessionMap(props: Props) {
               osm_url: m.osm_url,
             }))}
             showPrayerPins={showMosques}
+            onLoad={() => setTileStatus("ready")}
+            onFallback={() => setWebglFailed(true)}
           />
         ) : (
           <div
@@ -1544,7 +1554,7 @@ export function PremiumSessionMap(props: Props) {
             className="pointer-events-auto absolute bottom-3 left-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/70 bg-[#101b1d]/95 px-3 py-2 text-[11px] font-semibold text-amber-100 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
           >
             <MapPin className="h-4 w-4" aria-hidden="true" />
-            Find surau &amp; mosques · Google Maps
+            Find mosques · Google Maps
           </a>
         )}
 
