@@ -20,7 +20,7 @@ export function useProductReviewsRealtime(productId: string | null | undefined, 
         {
           event: "*",
           schema: "public",
-          table: "reviews",
+          table: "store_review_change_hints_v1",
           filter: `product_id=eq.${productId}`,
         },
         () => {

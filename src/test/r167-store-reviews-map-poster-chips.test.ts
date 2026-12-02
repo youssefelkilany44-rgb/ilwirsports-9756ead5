@@ -152,5 +152,24 @@ describe("R167 — Store Reviews, Map Overhaul, Poster 0-AI & Session Chips", ()
     expect(sql).toContain("https://ilwirsports.app/api/public/hooks/sweep-pending-orders");
     expect(sql).toContain("https://ilwirsports.app/api/public/hooks/wishlist-alerts");
     expect(sql).toContain("https://ilwirsports.app/api/public/hooks/product-review-reminders");
+
+    // R167d security hardening & schema fixes
+    const r167dSql = readFileSync(
+      resolve(
+        ROOT,
+        "supabase/migrations/20261202060000_r167d_reviews_security_hardening_and_order_timestamps_v1.sql",
+      ),
+      "utf8",
+    );
+    expect(r167dSql).toContain("REVOKE ALL ON public.reviews FROM PUBLIC, anon, authenticated");
+    expect(r167dSql).toContain("store_review_change_hints_v1");
+    expect(r167dSql).toContain("ADD COLUMN IF NOT EXISTS packed_at timestamptz");
+    expect(r167dSql).toContain("ADD COLUMN IF NOT EXISTS shipped_at timestamptz");
+    expect(r167dSql).toContain("ADD COLUMN IF NOT EXISTS delivered_at timestamptz");
+
+    const storeReviewsSrc = readFileSync(resolve(ROOT, "src/lib/store-reviews.functions.ts"), "utf8");
+    expect(storeReviewsSrc).not.toContain("profiles:user_id");
+    const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf8");
+    expect(rootSrc).toContain("}, [resolvedPixelId]);");
   });
 });

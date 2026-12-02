@@ -1997,11 +1997,14 @@ export const transitionOrder = createServerFn({ method: "POST" })
       }
     }
 
+    const isRefundDecline =
+      from === "refund_requested" &&
+      ["paid", "packed", "shipped", "delivered"].includes(to);
     const cleanCarrier = data.carrier?.trim() || null;
     const cleanTracking = data.tracking_number?.trim() || null;
     let finalTrackingUrl = data.tracking_url?.trim() || null;
 
-    if (to === "shipped") {
+    if (to === "shipped" && !isRefundDecline) {
       if (!cleanCarrier || !cleanTracking) {
         throw new Error(
           "[carrier_and_tracking_required] Carrier and tracking number are required to ship — enter courier and tracking number",
@@ -2022,8 +2025,11 @@ export const transitionOrder = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
     if (cleanTracking) updatePayload.tracking_number = cleanTracking;
-    if (to === "shipped") updatePayload.shipped_at = new Date().toISOString();
-    if (to === "delivered") updatePayload.delivered_at = new Date().toISOString();
+    if (!isRefundDecline) {
+      if (to === "packed") updatePayload.packed_at = new Date().toISOString();
+      if (to === "shipped") updatePayload.shipped_at = new Date().toISOString();
+      if (to === "delivered") updatePayload.delivered_at = new Date().toISOString();
+    }
 
     // SQL CAS: WHERE id = data.order_id AND status = from
     const { data: updatedOrder, error } = await supabaseAdmin

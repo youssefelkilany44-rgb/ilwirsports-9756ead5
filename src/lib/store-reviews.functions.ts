@@ -27,7 +27,7 @@ export const submitProductReview = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { userId } = context as { userId: string };
 
     // Verified-buyer gate: a settled order (paid or free claim) of this user
     // containing a variant whose product is the one being reviewed.
@@ -46,6 +46,16 @@ export const submitProductReview = createServerFn({ method: "POST" })
       throw new Error("Only verified buyers or claimants can review this product.");
     }
 
+    // Restrict optional photo_url strictly to this user's own store-assets review-photos folder
+    let safePhotoUrl: string | null = null;
+    if (data.photo_url) {
+      const ownPrefix = `/storage/v1/object/public/store-assets/review-photos/${userId}/`;
+      if (!data.photo_url.includes(ownPrefix)) {
+        throw new Error("Invalid review photo URL.");
+      }
+      safePhotoUrl = data.photo_url;
+    }
+
     const matchedRow =
       (data.order_id
         ? (bought as any[]).find((b) => b.order_id === data.order_id)
@@ -55,9 +65,10 @@ export const submitProductReview = createServerFn({ method: "POST" })
       matchedOrder.payment_mode === "free" || Number(matchedOrder.total_cents ?? 0) === 0
         ? "free_claim"
         : "paid";
+    const isSandboxOrder = matchedOrder.payment_mode === "sandbox";
 
     // Check if this user already reviewed this product (for honest XP toast feedback)
-    const { data: existing } = await supabase
+    const { data: existing } = await (supabaseAdmin as any)
       .from("reviews")
       .select("id")
       .eq("product_id", data.product_id)
@@ -65,41 +76,28 @@ export const submitProductReview = createServerFn({ method: "POST" })
       .maybeSingle();
     const isFirstReview = !existing?.id;
 
-    // One review per (product, user) — upsert so a buyer can refine their take.
+    const cleanBody = data.body?.trim() ? maskContact(data.body.trim()) : null;
+
+    // One review per (product, user) — upsert via supabaseAdmin (client DML revoked in R167d).
     const fullPayload: Record<string, unknown> = {
       product_id: data.product_id,
       user_id: userId,
       rating: data.rating,
-      body: data.body?.trim() || null,
-      photo_url: data.photo_url || null,
+      body: cleanBody,
+      photo_url: safePhotoUrl,
       order_id: matchedRow?.order_id ?? data.order_id ?? null,
       verified_kind: verifiedKind,
       updated_at: new Date().toISOString(),
     };
 
-    let { error } = await supabase
+    const { error } = await (supabaseAdmin as any)
       .from("reviews")
       .upsert(fullPayload, { onConflict: "product_id,user_id" });
-
-    // Graceful fallback if R167 columns have not been migrated yet
-    if (error && /column .* does not exist/i.test(error.message ?? "")) {
-      const retry = await supabase.from("reviews").upsert(
-        {
-          product_id: data.product_id,
-          user_id: userId,
-          rating: data.rating,
-          body: data.body?.trim() || null,
-          photo_url: data.photo_url || null,
-        },
-        { onConflict: "product_id,user_id" },
-      );
-      error = retry.error;
-    }
 
     if (error) throw new Error(error.message ?? "Couldn't save your review.");
     return {
       ok: true as const,
-      xpAwarded: isFirstReview ? 10 : 0,
+      xpAwarded: isFirstReview && !isSandboxOrder ? 10 : 0,
       verifiedKind,
     };
   });
@@ -207,7 +205,7 @@ export const listAdminProductReviews = createServerFn({ method: "POST" })
     let q = (supabaseAdmin as any)
       .from("reviews")
       .select(
-        "id, product_id, user_id, rating, body, photo_url, verified_kind, status, admin_reply, replied_at, helpful_count, moderation_reason, created_at, products:product_id(title, slug), profiles:user_id(display_name)",
+        "id, product_id, user_id, rating, body, photo_url, verified_kind, status, admin_reply, replied_at, helpful_count, moderation_reason, created_at, products:product_id(title, slug)",
       )
       .order("created_at", { ascending: false })
       .limit(data.limit);
@@ -218,13 +216,28 @@ export const listAdminProductReviews = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message ?? "Failed to load store product reviews.");
 
+    // public.reviews.user_id references auth.users(id), not public.profiles(id) — batch lookup profiles cleanly
+    const userIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.user_id).filter(Boolean)),
+    ) as string[];
+    const profileById = new Map<string, string>();
+    if (userIds.length > 0) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", userIds);
+      for (const p of (profs ?? []) as any[]) {
+        if (p?.id && p?.display_name) profileById.set(p.id, String(p.display_name));
+      }
+    }
+
     const items: AdminProductReviewItem[] = (rows ?? []).map((r: any) => ({
       id: r.id,
       product_id: r.product_id,
       product_title: r.products?.title ?? "Product",
       product_slug: r.products?.slug ?? null,
       user_id: r.user_id,
-      author_name: r.profiles?.display_name ?? "ILWIR Member",
+      author_name: profileById.get(r.user_id) ?? "ILWIR Member",
       rating: Number(r.rating) || 0,
       body: r.body ? maskContact(String(r.body)) : null,
       photo_url: r.photo_url ?? null,

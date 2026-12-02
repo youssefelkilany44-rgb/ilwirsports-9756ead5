@@ -110,28 +110,42 @@ export const getProduct = createServerFn({ method: "GET" })
     // the PDP into an "Unavailable/Not found" state.
     let reviews: any[] = [];
     try {
-      const { data: r, error: rErr } = await (publicClient as any)
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: r } = await (supabaseAdmin as any)
         .from("reviews")
         .select(
-          "id, rating, body, photo_url, created_at, user_id, verified_kind, status, admin_reply, replied_at, helpful_count, profiles:user_id(display_name, avatar_url)",
+          "id, rating, body, photo_url, created_at, user_id, verified_kind, status, admin_reply, replied_at, helpful_count",
         )
         .eq("product_id", (product as any).id)
         .eq("status", "visible")
         .order("created_at", { ascending: false })
         .limit(50);
-      if (rErr && /column .* does not exist/i.test(rErr.message ?? "")) {
-        const { data: fallbackR } = await publicClient
-          .from("reviews")
-          .select(
-            "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
-          )
-          .eq("product_id", (product as any).id)
-          .order("created_at", { ascending: false })
-          .limit(50);
-        reviews = fallbackR ?? [];
-      } else {
-        reviews = r ?? [];
+      const rawRows = (r ?? []) as any[];
+      const reviewerIds = Array.from(new Set(rawRows.map((x) => x.user_id).filter(Boolean))) as string[];
+      const profMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
+      if (reviewerIds.length > 0) {
+        const { data: profs } = await supabaseAdmin
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", reviewerIds);
+        for (const p of (profs ?? []) as any[]) {
+          if (p?.id) profMap.set(p.id, { display_name: p.display_name ?? null, avatar_url: p.avatar_url ?? null });
+        }
       }
+      reviews = rawRows.map((x) => ({
+        id: x.id,
+        rating: x.rating,
+        body: x.body,
+        photo_url: x.photo_url,
+        created_at: x.created_at,
+        user_id: x.user_id,
+        verified_kind: x.verified_kind ?? "paid",
+        status: x.status ?? "visible",
+        admin_reply: x.admin_reply ?? null,
+        replied_at: x.replied_at ?? null,
+        helpful_count: Number(x.helpful_count) || 0,
+        profiles: profMap.get(x.user_id) ?? null,
+      }));
     } catch {
       reviews = [];
     }

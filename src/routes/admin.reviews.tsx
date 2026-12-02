@@ -89,6 +89,7 @@ export function AdminReviewsModerationPage() {
     queryKey: ["admin-product-reviews", storeStatusFilter],
     queryFn: () => listStoreReviewsFn({ data: { status: storeStatusFilter } }),
     enabled: section === "store",
+    throwOnError: false,
   });
 
   async function handleStoreReviewAction(

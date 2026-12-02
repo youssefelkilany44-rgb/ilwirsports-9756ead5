@@ -220,7 +220,7 @@ function MetaPixelLoader() {
       window.removeEventListener("ilwir:ads-consent", onConsent);
       remove();
     };
-  }, []);
+  }, [resolvedPixelId]);
 
   return null;
 }

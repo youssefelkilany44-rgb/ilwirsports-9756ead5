@@ -106,14 +106,27 @@ export const getProductSeo = createServerFn({ method: "GET" })
     // availability, so advertising reserved units as purchasable would also
     // make the merchant feed disagree with what the server will accept.
     const totalStock = sumAvailable(activeVariants) ?? 0;
-    // Reviews aggregate — REAL data only. Never fake a rating.
-    const { data: reviewRows } = await publicClient
+    // Reviews aggregate — REAL visible reviews only. Batch-lookup profiles because reviews.user_id -> auth.users(id).
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reviewRows } = await (supabaseAdmin as any)
       .from("reviews")
-      .select("rating, body, created_at, profiles:user_id(display_name)")
+      .select("rating, body, created_at, user_id")
       .eq("product_id", publicProduct.id)
+      .eq("status", "visible")
       .order("created_at", { ascending: false })
       .limit(50);
     const reviews = (reviewRows ?? []) as any[];
+    const seoReviewerIds = Array.from(new Set(reviews.map((r) => r.user_id).filter(Boolean))) as string[];
+    const seoProfMap = new Map<string, string>();
+    if (seoReviewerIds.length > 0) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", seoReviewerIds);
+      for (const p of (profs ?? []) as any[]) {
+        if (p?.id && p?.display_name) seoProfMap.set(p.id, String(p.display_name));
+      }
+    }
     const rating_count = reviews.length;
     const rating_average =
       rating_count > 0
@@ -124,7 +137,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
     const reviews_sample: ProductSeoReview[] = reviews.slice(0, 5).map((r) => ({
       rating: Number(r.rating) || 0,
       body: r.body ?? null,
-      author: r.profiles?.display_name ?? "ILWIR player",
+      author: seoProfMap.get(r.user_id) ?? "ILWIR player",
       created_at: r.created_at,
     }));
 

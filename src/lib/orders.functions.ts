@@ -548,7 +548,7 @@ export const getMyOrders = createServerFn({ method: "GET" })
           });
         }
         if (productIds.size > 0) {
-          const { data: myRevRows } = await supabase
+          const { data: myRevRows } = await (supabaseAdmin as any)
             .from("reviews")
             .select("id, product_id, rating, body, photo_url")
             .eq("user_id", userId)
