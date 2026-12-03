@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
 import { ORDER_FAMILIES } from "@/lib/store/order-family";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import { HITPAY_CHECKOUT_CURRENCIES } from "@/lib/store-currencies";
 import { isOrderReadTimestamp } from "@/lib/store/order-read-timestamp";
 import { MCP_MERCHANT_ORDER_CATEGORIES } from "@/lib/store/merchant-order-views";
 
@@ -100,7 +100,7 @@ const reportCommon = z.object({
   money_basis: z.literal("captured_payment_ledger_confirmed_refunds_not_bank_payout"),
   period_basis: z.literal("order_created_at_half_open_cohort_current_ledger_snapshot"),
 });
-const currency = z.enum(ALLOWED_STORE_CURRENCIES);
+const currency = z.enum(HITPAY_CHECKOUT_CURRENCIES as [string, ...string[]]);
 const total = z
   .object({
     currency,
@@ -122,7 +122,7 @@ const empty = reportCommon
 const complete = reportCommon.extend({
   basis: z.string(),
   truncated: z.literal(false),
-  totals: z.array(total).max(3),
+  totals: z.array(total).max(134),
 });
 const day = complete
   .extend({

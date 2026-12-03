@@ -237,8 +237,13 @@ function GuestCheckoutPage() {
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
   const quoteQuery = useCommerceQuote(
-    { items, shipping_country: country, checkout_currency: undefined, reward_code: appliedReward?.code ?? null,
-      selected_gift_variant_id: selectedGiftVariantId },
+    {
+      items,
+      shipping_country: country,
+      checkout_currency: digitalCurrency !== "MYR" ? digitalCurrency : undefined,
+      reward_code: appliedReward?.code ?? null,
+      selected_gift_variant_id: selectedGiftVariantId,
+    },
     null,
     !pay && !orderAttempt && !missingKit,
   );
@@ -318,7 +323,12 @@ function GuestCheckoutPage() {
           assertCurrent();
           const identity=recovery.identityForSubmit(args.data.expected_quote_hash);
           if(!identity.creation_secret)throw new GuestOrderCreationUncertain();
-          const request:GuestCheckoutCreationRequest=freezeCheckoutRequest({...args.data,creation_request_id:identity.creation_request_id,creation_secret:identity.creation_secret});
+          const request:GuestCheckoutCreationRequest=freezeCheckoutRequest({
+            ...args.data,
+            ...(digitalCurrency !== "MYR" ? { checkout_currency: digitalCurrency } : {}),
+            creation_request_id:identity.creation_request_id,
+            creation_secret:identity.creation_secret,
+          });
           setOriginalCreationRequest(request);
           const result=await create({data:request,fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
           assertCurrent();
@@ -574,7 +584,7 @@ function GuestCheckoutPage() {
           <Lock className="h-3.5 w-3.5 text-emerald-300" /> Encrypted payment
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> HitPay · DuitNow
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> {(activeQuote?.currency ?? (digitalOnly ? digitalCurrency : REGION_DISPLAY_CURRENCY[resolveShippingRegion(country)])) === "MYR" ? "HitPay · DuitNow" : "HitPay · Cards"}
         </div>
         {/*
           Was: "Barakah portion funds free sessions". Removed 2026-09-06 - a

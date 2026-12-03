@@ -250,5 +250,17 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
     expect(mig170).toContain("IF _fx_rate IS NOT NULL OR COALESCE(UPPER(_currency), 'MYR') <> 'MYR' THEN");
     expect(mig170).toContain("o.base_currency, o.fx_rate_snapshot");
     expect(mig170).toContain("GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)");
+    // R170b: Guest digital checkout currency parity, 134-currency MCP sales report, zh tabs.*, jsonb _fx_rate & RLS hardening
+    const guestSrc = read("src/routes/checkout.guest.tsx");
+    expect(guestSrc).toContain('checkout_currency: digitalCurrency !== "MYR" ? digitalCurrency : undefined');
+    expect(guestSrc).toContain('? "HitPay · DuitNow" : "HitPay · Cards"');
+    expect(read("src/lib/store-sales-snapshot-reconcile.ts")).toContain("HITPAY_CHECKOUT_CURRENCIES");
+    expect(read("src/lib/mcp/order-read-contracts.server.ts")).toContain("HITPAY_CHECKOUT_CURRENCIES");
+    expect(translate("zh", "tabs.clubs.label")).toBe("俱乐部");
+
+    const mig170b = read("supabase/migrations/20261204010000_r170b_fx_trigger_jsonb_and_rls_hardening_v1.sql");
+    expect(mig170b).toContain("_fx_rate jsonb;");
+    expect(mig170b).toContain("USING (auth.uid() = user_id)");
+    expect(mig170b).not.toMatch(/USING\s*\(\s*true\s*\)/i);
   });
 });

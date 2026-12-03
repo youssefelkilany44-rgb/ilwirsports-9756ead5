@@ -11,7 +11,7 @@ import {
   type StoreAnalyticsPayment,
   type StoreAnalyticsRefund,
 } from "@/lib/store-analytics-revenue";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import { HITPAY_CHECKOUT_CURRENCIES } from "@/lib/store-currencies";
 
 const MAX_CHILD_ROWS = 100;
 const PAYABLE_STATUSES = new Set(["paid", "packed", "shipped", "delivered", "refunded"]);
@@ -24,7 +24,7 @@ const PAYMENT_STATUSES = new Set(["pending", "pending_review", "failed", ...CAPT
 const CONFIRMED_REFUND = "refunded";
 const OTHER_REFUND_STATUSES = new Set(["processing", "failed"]);
 const SUPPORTED_CAPTURE_PROVIDERS = new Set(["hitpay"]); // ILWIR actual verified gateway; no guessed Stripe capture authority
-const ACCEPTED_CURRENCIES = new Set<string>(ALLOWED_STORE_CURRENCIES);
+const ACCEPTED_CURRENCIES = new Set<string>(HITPAY_CHECKOUT_CURRENCIES);
 
 export type MoneyRow = {
   id: string;
