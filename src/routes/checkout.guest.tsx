@@ -44,7 +44,12 @@ import { DigitalCurrencySelect } from "@/components/store/DigitalCurrencySelect"
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
-import { postcodeValidationMessage, resolveShippingRegion } from "@/lib/store-shipping";
+import {
+  SUPPORTED_SHIPPING_COUNTRIES,
+  postcodeValidationMessage,
+  resolveShippingRegion,
+} from "@/lib/store-shipping";
+import { readCountryOverrideFromSearch } from "@/lib/location";
 import { useI18n } from "@/lib/i18n";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
@@ -136,7 +141,17 @@ function GuestCheckoutPage() {
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
   const [postcodeError, setPostcodeError] = useState<string|null>(null);
-  const [country, setCountry] = useState("Malaysia");
+  const [country, setCountry] = useState(() => {
+    if (typeof window !== "undefined") {
+      const ov = readCountryOverrideFromSearch(window.location.search);
+      if (ov && ov !== "RESET") {
+        const reg = resolveShippingRegion(ov);
+        const matched = SUPPORTED_SHIPPING_COUNTRIES.find((c) => c.region === reg);
+        if (matched) return matched.label;
+      }
+    }
+    return "Malaysia";
+  });
   const [digitalCurrency, setDigitalCurrency] = useState("MYR");
   const [cart, setCart] = useState<CartLine[]>(() => {
     if (ucp_cart || ucp_token) return [];

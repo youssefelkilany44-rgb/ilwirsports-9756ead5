@@ -50,7 +50,7 @@ export function LanguageSettings() {
   }, [suggested]);
 
   return (
-    <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
+    <section id="language-settings" className="mt-4 scroll-mt-20 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
       <header className="flex items-center gap-2">
         <Globe className="h-4 w-4 text-emerald-glow" />
         <h2 className="font-display text-sm font-bold text-pearl">

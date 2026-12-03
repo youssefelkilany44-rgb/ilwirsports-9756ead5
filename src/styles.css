@@ -2086,3 +2086,8 @@ html.light .ilwir-crystal-subcard-done {
     z-index: 0;
   }
 }
+
+/* R171a: Preserve Arabic & Urdu cursive letter joining in RTL by resetting wide uppercase tracking on non-mono text */
+[dir="rtl"] :not(.font-mono):not([dir="ltr"]) {
+  letter-spacing: 0 !important;
+}

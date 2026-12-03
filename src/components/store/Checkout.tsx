@@ -66,6 +66,7 @@ import {
   resolveShippingRegion,
   type ShippingRate,
 } from "@/lib/store-shipping";
+import { readCountryOverrideFromSearch } from "@/lib/location";
 import { DeliveryCountrySelect, REGION_DISPLAY_CURRENCY } from "./DeliveryCountrySelect";
 import { DigitalCurrencySelect } from "./DigitalCurrencySelect";
 import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
@@ -400,14 +401,25 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   const createPreviewOrder = useServerFn(createPreviewCheckout);
   const fetchOffers = useServerFn(getStoreOffersPublic);
 
-  const [form, setForm] = useState({
-    shipping_name: "",
-    shipping_phone: "",
-    shipping_address: "",
-    shipping_city: "",
-    shipping_postcode: "",
-    shipping_country: "Malaysia",
-    notes: "",
+  const [form, setForm] = useState(() => {
+    let initialCountry = "Malaysia";
+    if (typeof window !== "undefined") {
+      const ov = readCountryOverrideFromSearch(window.location.search);
+      if (ov && ov !== "RESET") {
+        const reg = resolveShippingRegion(ov);
+        const matched = SUPPORTED_SHIPPING_COUNTRIES.find((c) => c.region === reg);
+        if (matched) initialCountry = matched.label;
+      }
+    }
+    return {
+      shipping_name: "",
+      shipping_phone: "",
+      shipping_address: "",
+      shipping_city: "",
+      shipping_postcode: "",
+      shipping_country: initialCountry,
+      notes: "",
+    };
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [rewardInput, setRewardInput] = useState("");
@@ -426,10 +438,13 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
     enabled: source === "live" && step === "ship",
     staleTime: 60_000, retry: false, throwOnError: false,
   });
+  const isRawCartDigital =
+    (cartQuery.data as { all_digital?: boolean; digital?: boolean } | null | undefined)?.all_digital === true ||
+    (cartQuery.data as { all_digital?: boolean; digital?: boolean } | null | undefined)?.digital === true;
   const quoteQuery = useCommerceQuote({
     items: cartRowsToQuoteItems(cartQuery.data?.items ?? []),
     shipping_country: form.shipping_country,
-    checkout_currency: cartQuery.data?.digital ? digitalCurrency : undefined,
+    checkout_currency: isRawCartDigital ? digitalCurrency : undefined,
     reward_code: appliedReward?.code ?? null,
     selected_gift_variant_id: selectedGiftVariantId,
   }, actor, !!actor && step === "ship", source);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { orderReadTimestampMicros, isOrderReadTimestamp } from "@/lib/store/order-read-timestamp";
 import { reconcileStoreMerchandiseSnapshot, type VerifiedMoneyRow } from "@/lib/store-sales-snapshot-reconcile";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import { HITPAY_CHECKOUT_CURRENCIES } from "@/lib/store-currencies";
 
 export const brainFinanceInput = z.object({weeks_ago:z.number().int().min(0).max(3).default(0)}).strict();
 const timestamp=z.string().max(40).refine(isOrderReadTimestamp);
@@ -14,7 +14,7 @@ const totals=z.object({orders:cents,gross_cents:cents,confirmed_refunds_cents:ce
 export const brainFinanceSchema=z.object({
   state:z.enum(["reconciled","empty"]),
   window:weekWindow,statement_at:timestamp,
-  rows:z.array(z.object({currency:z.enum(ALLOWED_STORE_CURRENCIES),current:totals,previous:totals,
+  rows:z.array(z.object({currency:z.enum(HITPAY_CHECKOUT_CURRENCIES as [string, ...string[]]),current:totals,previous:totals,
     net_delta_ratio:z.number().finite().nullable(),gross_aov_cents:cents.nullable()}).strict()),
   source_order_count:cents,
   excluded:z.object({sandbox:cents,free:cents,mixed:cents,entitlement:cents,unclassified:cents,unpaid:cents}).strict(),

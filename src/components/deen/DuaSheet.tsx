@@ -394,14 +394,14 @@ export function DuaSheet({
                       transition={{ duration: 0.35 }}
                       className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card/60 p-5 backdrop-blur-sm"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-emerald-glow">
-                          <DiamondIcon className="h-4 w-4" />
-                          <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 text-emerald-glow">
+                          <DiamondIcon className="h-4 w-4 shrink-0" />
+                          <span className="min-w-0 break-words text-[10px] font-bold uppercase tracking-[0.22em] rtl:normal-case rtl:tracking-normal">
                             {d.title}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           {d.audio_url && (
                             <button
                               onClick={() => {
@@ -409,7 +409,7 @@ export function DuaSheet({
                                 playAudio(d);
                               }}
                               className={cn(
-                                "grid h-8 w-8 place-items-center rounded-full border transition",
+                                "grid h-11 w-11 place-items-center rounded-full border transition",
                                 playing
                                   ? "border-emerald-core/50 bg-emerald-core/20 text-emerald-glow"
                                   : "border-border bg-card text-mist",
@@ -430,7 +430,7 @@ export function DuaSheet({
                               haptic(8);
                               shareDua(d);
                             }}
-                            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
+                            className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
                             aria-label={t("deen.dua.share", { name: d.title })}
                           >
                             <Share2 className="h-4 w-4" />
@@ -441,10 +441,10 @@ export function DuaSheet({
                               onToggleBookmark(d.id, !saved);
                             }}
                             className={cn(
-                              "grid h-8 w-8 place-items-center rounded-full border transition",
+                              "grid h-11 w-11 place-items-center rounded-full border transition",
                               saved
                                 ? "border-gold/50 bg-gold/15 text-gold"
-                                : "border-border bg-card text-mist",
+                                : "border-border bg-card text-mist hover:text-pearl",
                             )}
                             aria-pressed={saved}
                             aria-label={

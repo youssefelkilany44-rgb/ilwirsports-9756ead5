@@ -262,5 +262,20 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
     expect(mig170b).toContain("_fx_rate jsonb;");
     expect(mig170b).toContain("USING (auth.uid() = user_id)");
     expect(mig170b).not.toMatch(/USING\s*\(\s*true\s*\)/i);
+
+    // R171a: Paid Digital all_digital quote fix, 134-currency brain-finance, zh /store & pillars, RTL PremiumSheet/DuaSheet/SettingsHint, ?country= preselect
+    expect(read("src/components/store/Checkout.tsx")).toContain("all_digital === true");
+    expect(read("src/components/store/Checkout.tsx")).toContain("readCountryOverrideFromSearch");
+    expect(read("src/routes/checkout.guest.tsx")).toContain("readCountryOverrideFromSearch");
+    expect(read("src/lib/store-brain-finance.ts")).toContain("HITPAY_CHECKOUT_CURRENCIES");
+    expect(translate("zh", "store.title")).toBe("官方商店");
+    expect(translate("zh", "store.dropTitle")).toBe("最新发售");
+    expect(translate("zh", "store.pdp.pillar.iman")).toBe("信仰");
+    expect(translate("ar", "store.pdp.pillar.leadership")).toBe("القيادة");
+    expect(read("src/components/ui/ilwir/PremiumSheet.tsx")).toContain("end-3 top-3");
+    expect(read("src/components/ui/ilwir/PremiumSheet.tsx")).toContain("pe-14");
+    expect(read("src/components/deen/DuaSheet.tsx")).toContain("h-11 w-11");
+    expect(read("src/components/profile/SettingsHint.tsx")).toContain("end-0 top-12");
+    expect(read("src/components/settings/LanguageSettings.tsx")).toContain('id="language-settings"');
   });
 });

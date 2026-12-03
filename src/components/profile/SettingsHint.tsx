@@ -45,9 +45,9 @@ export function SettingsHint() {
     <div
       role="status"
       data-testid="profile-settings-hint"
-      className="absolute right-0 top-12 z-30 w-56 rounded-2xl border border-gold/40 bg-ink/95 p-3 text-left shadow-elegant transition-opacity duration-300 motion-reduce:transition-none"
+      className="absolute end-0 top-12 z-30 w-56 rounded-2xl border border-gold/40 bg-ink/95 p-3 text-start shadow-elegant transition-opacity duration-300 motion-reduce:transition-none"
     >
-      <span aria-hidden className="absolute -top-1.5 right-4 h-3 w-3 rotate-45 border-l border-t border-gold/40 bg-ink/95" />
+      <span aria-hidden className="absolute -top-1.5 end-4 h-3 w-3 rotate-45 border-s border-t border-gold/40 bg-ink/95" />
       <div className="flex items-start gap-2">
         <p className="flex-1 text-xs leading-relaxed text-pearl">{t("profile.settingsHint")}</p>
         <button
