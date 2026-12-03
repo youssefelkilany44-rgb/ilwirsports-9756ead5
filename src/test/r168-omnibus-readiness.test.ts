@@ -149,5 +149,18 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
     );
     expect(migration).toContain("SET lock_timeout = '8s'");
     expect(migration).not.toMatch(/\bTRUNCATE\b/i);
+
+    const mig169b = read(
+      "supabase/migrations/20261203190000_r169b_link_obsidian_package_media_v1.sql",
+    );
+    expect(mig169b).toContain("SET lock_timeout = '8s'");
+    expect(mig169b).toContain("ilwir-obsidian-energy");
+    expect(read("src/lib/cart.functions.ts")).toContain("product_packages:package_id(code, title, included_items, campaign_eligible, image_id)");
+    expect(read("src/components/layout/BottomNav.tsx")).toContain("normal-case");
+    expect(translate("tr", "nav.home")).toBe("Ana");
+    expect(translate("fr", "nav.chats")).toBe("Chats");
+    expect(translate("tr", "settings.resetAll")).toBe("Tüm ayarları sıfırla");
+    expect(read("src/components/settings/ConsentManagementSettings.tsx")).toContain('<p lang="en"');
+    expect(read("src/components/orders/OrderStatusTrack.tsx")).toContain('lang="en"');
   });
 });

@@ -163,7 +163,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex w-full min-h-[44px] min-w-[42px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] leading-tight font-semibold uppercase tracking-normal transition-colors sm:text-[10px]",
+                    "group relative flex w-full min-h-[44px] min-w-[42px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] leading-tight font-semibold normal-case tracking-[-0.015em] transition-colors sm:text-[10px] sm:tracking-normal",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}

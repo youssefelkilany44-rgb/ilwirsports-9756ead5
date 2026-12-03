@@ -14,7 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { resetAllSettings } from "@/lib/account.functions";
-import { clearLocaleCookie } from "@/lib/i18n";
+import { clearLocaleCookie, useI18n } from "@/lib/i18n";
 import { clearThemeModeCookie } from "@/lib/theme-prefs";
 
 /**
@@ -24,6 +24,7 @@ import { clearThemeModeCookie } from "@/lib/theme-prefs";
  * the account-deletion grace marker are intentionally preserved.
  */
 export function ResetAllSettings() {
+  const { t } = useI18n();
   const reset = useServerFn(resetAllSettings);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -58,10 +59,10 @@ export function ResetAllSettings() {
       <AlertDialogTrigger asChild>
         <button
           type="button"
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-6 py-3.5 font-display text-sm font-bold tracking-[0.14em] text-mist transition hover:text-pearl"
         >
           <RotateCcw className="h-4 w-4" />
-          Reset all settings
+          {t("settings.resetAll")}
         </button>
       </AlertDialogTrigger>
       <AlertDialogContent>

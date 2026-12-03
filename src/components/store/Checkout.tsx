@@ -212,8 +212,16 @@ function normalizeLive(raw: any): NormalizedCart {
       const p = v?.products ?? it.product;
       const unit = v?.price_cents ?? p?.price_cents ?? it.unit_price_cents ?? 0;
       const qty = it.quantity ?? 1;
+      const preferredImgId = v?.image_id ?? v?.product_packages?.image_id ?? null;
+      const preferredImgUrl = preferredImgId
+        ? ((p?.product_images ?? []) as Array<{ id?: string; url?: string }>).find(
+            (img) => img.id === preferredImgId && img.url,
+          )?.url
+        : null;
       const image =
-        resolveProductMedia(p ?? {}).cart ?? publicMediaUrl(it.product?.image_url);
+        publicMediaUrl(preferredImgUrl) ??
+        resolveProductMedia(p ?? {}).cart ??
+        publicMediaUrl(it.product?.image_url);
       const variantLabel =
         [
           v?.product_packages?.title ?? it.variant?.package_title,

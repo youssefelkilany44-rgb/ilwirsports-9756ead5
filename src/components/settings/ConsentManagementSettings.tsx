@@ -263,7 +263,7 @@ export function ConsentManagementSettings() {
         </button>
       )}
 
-      <p className="mt-4 text-center text-[10px] uppercase tracking-[0.25em] text-mist/80">
+      <p lang="en" className="mt-4 text-center text-[10px] uppercase tracking-[0.25em] text-mist/80">
         {COMPANY.ownership}
       </p>
     </section>

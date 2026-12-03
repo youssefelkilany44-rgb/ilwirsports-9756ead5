@@ -143,6 +143,7 @@ export function OrderStatusTrack({ status, track, orderRef, isFree = false }: Or
   if (terminal) {
     return (
       <p
+        lang="en"
         data-testid="order-status-terminal"
         className="mt-3 inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-rose-200"
       >
@@ -203,6 +204,7 @@ export function OrderStatusTrack({ status, track, orderRef, isFree = false }: Or
               />
             </div>
             <span
+              lang="en"
               className={`text-center text-[9px] font-semibold uppercase leading-tight tracking-[0.08em] ${text}`}
             >
               {label}

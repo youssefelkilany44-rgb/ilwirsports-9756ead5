@@ -125,17 +125,25 @@ function normalizeLive(raw: any): NormalizedCart {
       line_cents: unit * it.quantity,
       product: {
         title: p?.title ?? "Item",
-        // Sort by position before picking the primary — same rule as the feed,
-        // SEO, bundles, offers, and preview-cart readers. Taking [0] raw showed
-        // a non-primary image in the cart whenever admin reorders images.
-        image_url:
-          (p?.product_images ?? [])
-            .slice()
-            .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
-          p?.image_url ??
-          p?.thumbnail_url ??
-          v?.image_url ??
-          null,
+        // Prefer variant-specific or package-specific image_id first (e.g. Match Kit vs Signal Jersey),
+        // then sort product_images by position before picking the primary.
+        image_url: (() => {
+          const imgs = (p?.product_images ?? []) as Array<{ id?: string; url?: string; position?: number }>;
+          const preferredId = v?.image_id ?? v?.product_packages?.image_id ?? null;
+          if (preferredId) {
+            const matched = imgs.find((img) => img.id === preferredId && img.url);
+            if (matched?.url) return matched.url;
+          }
+          return (
+            v?.image_url ??
+            imgs
+              .slice()
+              .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
+            p?.image_url ??
+            p?.thumbnail_url ??
+            null
+          );
+        })(),
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
         slug: p?.slug ?? null,
