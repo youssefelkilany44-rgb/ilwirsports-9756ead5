@@ -16,12 +16,13 @@ import {track} from "@/lib/analytics";
 import {trackAddPaymentInfo} from "@/lib/commerce-events";
 import {readStoredCommerceAttribution} from "@/lib/commerce-attribution";
 import {resolveShippingRegion} from "@/lib/store-shipping";
+import {REGION_DISPLAY_CURRENCY} from "./DeliveryCountrySelect";
 import type {GuestOrderResult} from "@/lib/store/guest-checkout-attempt";
 
 type Rail="hitpay"|"whatsapp"|"duitnow";
-type Props={order:GuestOrderResult;shippingCountry?:string;productIds?:readonly string[];mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:(mode:"sandbox"|"live")=>Promise<void>;hitpayBusy:boolean;onHitpay:(mode:"sandbox"|"live",revision?:number)=>void;onReceipt:()=>void};
+type Props={order:GuestOrderResult;shippingCountry?:string;selectedCurrency?:string;productIds?:readonly string[];mode:"sandbox"|"live";actorRevision:number;assertCurrent:()=>void;verifyOriginal:(mode:"sandbox"|"live")=>Promise<void>;hitpayBusy:boolean;onHitpay:(mode:"sandbox"|"live",revision?:number)=>void;onReceipt:()=>void};
 const labels:Record<Rail,string>={hitpay:"HitPay",whatsapp:"WhatsApp",duitnow:"DuitNow QR"};
-export function GuestManualPaymentPanel({order,shippingCountry,productIds,mode:initialMode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
+export function GuestManualPaymentPanel({order,shippingCountry,selectedCurrency,productIds,mode:initialMode,actorRevision,assertCurrent,verifyOriginal,hitpayBusy,onHitpay,onReceipt}:Props){
  const methods=useRealtimePaymentMethods({domain:"store",productIds,errorToastHandledLocally:true});
  const resolve=useServerFn(getOrderCheckoutRails),getQr=useServerFn(getDuitnowQrPublicUrl),upload=useServerFn(getGuestStoreReceiptUploadUrl),proof=useServerFn(submitGuestStoreDuitNowProof),claim=useServerFn(submitWhatsAppOrderClaim);
  const data={order_id:order.id,guest_token:order.guest_token};
@@ -35,7 +36,8 @@ export function GuestManualPaymentPanel({order,shippingCountry,productIds,mode:i
  const active=useRef(false);
  const [submitting,setSubmitting]=useState(false);
  useEffect(()=>{try{const prior=readPendingManualProof(window.localStorage,order.id,order.id);if(prior){setPath(prior);setHold(true);setSelected("duitnow");}}catch{setHold(true);setError("Check your saved order before starting another payment.");}},[order.id]);
- const duitNowEligible=(order.currency??"MYR").toUpperCase()==="MYR"&&(!shippingCountry||resolveShippingRegion(shippingCountry)==="MY");
+ const effectiveCurrency=(selectedCurrency||(shippingCountry?REGION_DISPLAY_CURRENCY[resolveShippingRegion(shippingCountry)]:order.currency)||"MYR").trim().toUpperCase();
+ const duitNowEligible=effectiveCurrency==="MYR"&&(order.currency??"MYR").toUpperCase()==="MYR"&&(!shippingCountry||resolveShippingRegion(shippingCountry)==="MY");
  const available=((rails.data?.rails??[]) as Rail[]).filter(r=>r!=="duitnow"||duitNowEligible);
  const displayed=((rails.data?.selected_rails??available) as Rail[]).filter(r=>r!=="duitnow"||duitNowEligible);
  const verified=methods.isOnline&&!methods.isRefreshing&&!methods.isError&&rails.isSuccess&&rails.fetchStatus==="idle";
@@ -61,7 +63,7 @@ export function GuestManualPaymentPanel({order,shippingCountry,productIds,mode:i
   {!recorded&&!hold&&rails.data?.hold_reason==="mode_changed"&&<div role="status" className="space-y-2 rounded-xl border border-[var(--banner-warning-border)] bg-[var(--banner-warning-bg)] p-3 text-xs text-[var(--banner-warning-fg)]"><p>An earlier payment is still linked to this order in a previous payment mode. Check its status before making another payment.</p><button type="button" onClick={()=>{assertCurrent();onReceipt();}} className="inline-flex min-h-11 items-center rounded-lg border border-current/30 px-3 font-semibold underline">Check existing payment status</button></div>}
   {!recorded&&!hold&&!available.length&&!rails.data?.hold_reason&&<div className="space-y-2"><p className="text-sm text-mist">{rails.isPending||rails.isFetching?"Checking payment options":rails.isError?"Payment options unavailable. Try again.":Array.isArray((rails.data as any)?.limited_by)&&(rails.data as any).limited_by.length>0?"Items in this order require different payment methods and cannot be paid together in one checkout.":"No payment method is currently available for this order."}</p>{Array.isArray((rails.data as any)?.limited_by)&&(rails.data as any).limited_by.length>0&&<ul className="list-disc pl-5 text-xs text-mist">{((rails.data as any).limited_by as Array<{title?:string;product_id?:string;reason?:string}>).map((item,idx)=><li key={item.product_id??idx}>{item.title??"Item"}{item.reason?` — ${item.reason}`:""}</li>)}</ul>}</div>}
   {rails.isError&&!recorded&&!hold&&<button type="button" onClick={()=>void rails.refetch()} className="inline-flex min-h-11 items-center text-sm underline">Try again</button>}
-  {!recorded&&!hold&&displayed.includes("hitpay")&&<PaymentProviderBranding/>}
+  {!recorded&&!hold&&displayed.includes("hitpay")&&<PaymentProviderBranding currency={effectiveCurrency}/>}
   {!recorded&&!hold&&chosen==="hitpay"&&<button type="button" disabled={disabled||!available.includes("hitpay")} className="min-h-12 w-full rounded-xl bg-emerald-500 p-3 font-semibold text-black disabled:opacity-50" onClick={()=>{try{ready("hitpay");trackAddPaymentInfo({value:order.total_cents/100,currency:order.currency,items:[]});onHitpay(mode,binding.payment_revision);}catch(e){setError(e instanceof Error?e.message:"Payment unavailable");}}}>{hitpayBusy?"Preparing payment":"Continue to secure payment"}</button>}
   {!recorded&&!hold&&chosen==="whatsapp"&&<button type="button" disabled={disabled||!available.includes("whatsapp")} onClick={()=>void sendWhatsApp()} className="min-h-12 w-full rounded-xl bg-emerald-500 p-3 font-semibold text-black disabled:opacity-50">Continue with WhatsApp</button>}
   {!recorded&&!hold&&mode==="sandbox"&&!rails.data?.hold_reason&&chosen!=="duitnow"&&available.length>0&&<p className="text-center text-[11px] text-mist">Test payment · no real charge</p>}

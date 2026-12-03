@@ -66,7 +66,8 @@ import {
   resolveShippingRegion,
   type ShippingRate,
 } from "@/lib/store-shipping";
-import { DeliveryCountrySelect } from "./DeliveryCountrySelect";
+import { DeliveryCountrySelect, REGION_DISPLAY_CURRENCY } from "./DeliveryCountrySelect";
+import { DigitalCurrencySelect } from "./DigitalCurrencySelect";
 import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
 import { attachOrderAttribution } from "@/lib/guest-checkout.functions";
 import { readStoredCommerceAttribution } from "@/lib/commerce-attribution";
@@ -306,6 +307,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
       now.user?.id === actor && now.session?.user.id === actor && !!now.session.access_token;
   };
   const [step, setStep] = useState<"ship" | "pay">("ship");
+  const [digitalCurrency, setDigitalCurrency] = useState("MYR");
   useCustomerCommerceRealtime(source === "live" && step === "ship" ? actor : null, actorRevision);
   const [order, setOrder] = useState<any>(null);
   const exactPaymentRequest=useRef<MemberCheckoutCreationRequest|null>(null);
@@ -801,18 +803,25 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
           />
 
           {digital ? (
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-500/5 p-4">
-              <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-pearl">{t("checkout.instantDelivery")}</p>
-                <p className="text-[11px] leading-relaxed text-mist">{t("checkout.digitalNote")}</p>
-                {user?.email && (
-                  <p className="inline-flex items-center gap-1.5 text-[11px] text-amber-200/80">
-                    <Mail className="h-3 w-3" />
-                    {t("checkout.emailNote", { email: user.email })}
-                  </p>
-                )}
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-500/5 p-4">
+                <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-pearl">{t("checkout.instantDelivery")}</p>
+                  <p className="text-[11px] leading-relaxed text-mist">{t("checkout.digitalNote")}</p>
+                  {user?.email && (
+                    <p className="inline-flex items-center gap-1.5 text-[11px] text-amber-200/80">
+                      <Mail className="h-3 w-3" />
+                      {t("checkout.emailNote", { email: user.email })}
+                    </p>
+                  )}
+                </div>
               </div>
+              <DigitalCurrencySelect
+                id="digital-currency"
+                value={digitalCurrency}
+                onChange={setDigitalCurrency}
+              />
             </div>
           ) : (
             <>
@@ -983,7 +992,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
               // a size-matched skeleton so skeleton→content has no layout shift
               // at 360px. Error keeps the same reserved height.
               quoteQuery.isError && parseQuoteLineIssues(quoteQuery.error).length > 0 ? null :
-              quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} displayCountry={form.shipping_country} /> :
+              quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} displayCountry={digital ? undefined : form.shipping_country} displayCurrency={digital ? digitalCurrency : undefined} /> :
               quoteQuery.isError ? (
               <div role="alert" data-testid={refusal ? `checkout-quote-refusal-${refusal}` : "commerce-quote-error"} className="min-h-[160px] space-y-2 text-sm">
                 <p className="text-mist">{t(quoteErrorKey)}</p>
@@ -1022,6 +1031,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
           form={form}
           cart={cart}
           digital={digital}
+          selectedCurrency={digital ? digitalCurrency : REGION_DISPLAY_CURRENCY[resolveShippingRegion(form.shipping_country)]}
           total={total}
           appliedReward={appliedReward}
           liveOrder={order}
@@ -1107,6 +1117,7 @@ function PaymentStep({
   form,
   cart,
   digital,
+  selectedCurrency,
   total,
   appliedReward,
   liveOrder,
@@ -1123,6 +1134,7 @@ function PaymentStep({
   form: any;
   cart: NormalizedCart | null;
   digital: boolean;
+  selectedCurrency?: string;
   total: number;
   appliedReward: { code: string; percent: number } | null;
   liveOrder: any;
@@ -1141,6 +1153,7 @@ function PaymentStep({
         order={liveOrder}
         checkoutRequest={checkoutRequest}
         digital={digital}
+        selectedCurrency={selectedCurrency}
         method={method}
         setMethod={setMethod}
         onDuitNowComplete={onLiveDuitNowComplete}
@@ -1175,6 +1188,7 @@ function RealPaymentStep({
   order,
   checkoutRequest,
   digital,
+  selectedCurrency,
   method,
   setMethod,
   onDuitNowComplete,
@@ -1183,6 +1197,7 @@ function RealPaymentStep({
   order: any;
   checkoutRequest:MemberCheckoutCreationRequest|null;
   digital: boolean;
+  selectedCurrency?: string;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
   onDuitNowComplete: (orderId: string) => void;
@@ -1258,8 +1273,18 @@ function RealPaymentStep({
   const modeChanged = railsVerified && resolvedQuery.data?.hold_reason === "mode_changed";
   const railsEmpty = !modeChanged && !railsLoading && !railResolutionFailed && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
 
-  // R168: DuitNow QR is strictly MYR / Malaysia-only; hide it for international or non-MYR orders
+  // R168/R169: DuitNow QR is strictly MYR / Malaysia-only; hide it for international or non-MYR orders
+  const effectiveCurrency = (
+    selectedCurrency ||
+    (order?.shipping_country
+      ? REGION_DISPLAY_CURRENCY[resolveShippingRegion(order.shipping_country)]
+      : order?.currency) ||
+    "MYR"
+  )
+    .trim()
+    .toUpperCase();
   const duitNowEligible =
+    effectiveCurrency === "MYR" &&
     (order?.currency ?? "MYR").toUpperCase() === "MYR" &&
     (!order?.shipping_country || resolveShippingRegion(order.shipping_country) === "MY");
   const showHitpay = displayRails.includes("hitpay");
@@ -1672,7 +1697,9 @@ function RealPaymentStep({
           )}
         </div>
       ))}
-      {showHitpay && !embed && !startHitpayMut.isPending && <PaymentProviderBranding />}
+      {showHitpay && !embed && !startHitpayMut.isPending && (
+        <PaymentProviderBranding currency={effectiveCurrency} />
+      )}
       {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
         <div className="space-y-2">
           <Button

@@ -135,7 +135,7 @@ export function BottomNav() {
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
         >
           {PRIMARY_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
-            const localizedLabel = accent === "arena" ? "Arena" : t(`nav.${accent}`);
+            const localizedLabel = accent === "arena" ? t("nav.arena") : t(`nav.${accent}`);
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = hydrated && fk ? flags[fk] : null;

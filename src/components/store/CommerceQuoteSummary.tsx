@@ -3,18 +3,22 @@ import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
 import { BENEFIT_LABEL_KEYS as labels } from "@/lib/commerce-benefit-label";
 import { formatIndicativeCurrencyFromMyr } from "./DeliveryCountrySelect";
+import { formatIndicativeCurrencyCodeFromMyr } from "./DigitalCurrencySelect";
 
 /** Presentation only: every displayed amount comes from the server quote (Spec 028 T033). */
 export function CommerceQuoteSummary({
   quote,
   hideShipping = false,
   displayCountry,
+  displayCurrency,
 }: {
   quote: HashedCommerceQuote;
   /** On `/cart`, hide shipping row & defer delivery calculation to `/checkout` where country is chosen. */
   hideShipping?: boolean;
   /** Optional selected delivery country to display an indicative multi-currency estimate alongside MYR. */
   displayCountry?: string;
+  /** Optional selected currency code (used on digital-only checkout with no shipping). */
+  displayCurrency?: string;
 }) {
   const { t } = useI18n();
   const money = (value: number) => formatPriceCents(value, quote.currency);
@@ -31,8 +35,12 @@ export function CommerceQuoteSummary({
     ? Math.max(0, quote.grand_total_cents - quote.payable_shipping_cents)
     : quote.grand_total_cents;
   const indicativeFx =
-    !hideShipping && quote.currency === "MYR" && displayCountry
-      ? formatIndicativeCurrencyFromMyr(displayedTotalCents, displayCountry)
+    !hideShipping && quote.currency === "MYR"
+      ? displayCurrency
+        ? formatIndicativeCurrencyCodeFromMyr(displayedTotalCents, displayCurrency)
+        : displayCountry
+          ? formatIndicativeCurrencyFromMyr(displayedTotalCents, displayCountry)
+          : null
       : null;
 
   return (
@@ -68,7 +76,7 @@ export function CommerceQuoteSummary({
       {hideShipping && quote.shipping_region && (
         <div className="flex justify-between gap-4 text-xs text-muted-foreground" data-testid="cart-shipping-deferred">
           <dt>{t("cart.shipping")}</dt>
-          <dd className="shrink-0 text-right">Calculated at checkout</dd>
+          <dd className="shrink-0 text-right">{t("cart.shippingCalculatedAtCheckout")}</dd>
         </div>
       )}
       {!hideShipping && (
@@ -78,12 +86,12 @@ export function CommerceQuoteSummary({
         </div>
       )}
       <div className="flex justify-between gap-4 border-t border-border pt-3 font-semibold">
-        <dt>{hideShipping ? "Estimated total" : t("cart.total")}</dt>
+        <dt>{hideShipping ? t("cart.estimatedTotal") : t("cart.total")}</dt>
         <dd className="shrink-0 text-right tabular-nums notranslate" translate="no" data-testid="commerce-grand-total">
           <span>{money(displayedTotalCents)}</span>
           {indicativeFx && (
             <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
-              ≈ {indicativeFx.formatted} (billed in MYR)
+              ≈ {indicativeFx.formatted} ({t("checkout.billedInMyr")})
             </span>
           )}
         </dd>

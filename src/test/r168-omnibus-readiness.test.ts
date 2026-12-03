@@ -13,6 +13,10 @@ import {
   REGION_DISPLAY_CURRENCY,
   formatIndicativeCurrencyFromMyr,
 } from "@/components/store/DeliveryCountrySelect";
+import {
+  HITPAY_SUPPORTED_CURRENCIES,
+  formatIndicativeCurrencyCodeFromMyr,
+} from "@/components/store/DigitalCurrencySelect";
 
 const ROOT = join(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -45,8 +49,32 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
     expect(cart).not.toContain("<FreeShipBar");
 
     const summary = read("src/components/store/CommerceQuoteSummary.tsx");
-    expect(summary).toContain("Calculated at checkout");
+    expect(summary).toContain("cart.shippingCalculatedAtCheckout");
     expect(summary).toContain("formatIndicativeCurrencyFromMyr");
+    expect(summary).toContain("formatIndicativeCurrencyCodeFromMyr");
+
+    expect(HITPAY_SUPPORTED_CURRENCIES.length).toBeGreaterThanOrEqual(134);
+    expect(HITPAY_SUPPORTED_CURRENCIES[0].code).toBe("MYR");
+    expect(formatIndicativeCurrencyCodeFromMyr(10000, "MYR")).toBeNull();
+    expect(formatIndicativeCurrencyCodeFromMyr(10000, "USD")?.currency).toBe("USD");
+    expect(formatIndicativeCurrencyCodeFromMyr(10000, "SGD")?.currency).toBe("SGD");
+
+    const branding = read("src/components/store/PaymentProviderBranding.tsx");
+    expect(branding).toContain("PayNow QR");
+    expect(branding).toContain("payment-badge-upi");
+    expect(branding).not.toContain("Apple Pay");
+    expect(branding).not.toContain("MayBank");
+    expect(branding).not.toContain("Atome");
+    expect(branding).not.toContain("WeChat");
+    expect(branding).not.toContain("Alipay");
+
+    for (const loc of ["ar", "tr", "fr", "zh", "ms", "id", "ur"] as const) {
+      expect(translate(loc, "checkout.digitalCurrency")).not.toBe("Payment currency");
+      expect(translate(loc, "cart.shippingCalculatedAtCheckout")).not.toBe("Calculated at checkout");
+      expect(translate(loc, "checkout.hitpayBrandingNote")).not.toBe(
+        "Payment options are confirmed at secure checkout by",
+      );
+    }
 
     expect(REGION_DISPLAY_CURRENCY.MY).toBe("MYR");
     expect(REGION_DISPLAY_CURRENCY.SG).toBe("SGD");
@@ -61,7 +89,8 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
 
     const guestCheckout = read("src/routes/checkout.guest.tsx");
     expect(guestCheckout).toContain("DeliveryCountrySelect");
-    expect(guestCheckout).toContain("shippingCountry={country}");
+    expect(guestCheckout).toContain("DigitalCurrencySelect");
+    expect(guestCheckout).toContain("selectedCurrency={digitalOnly ? digitalCurrency");
 
     const guestManual = read("src/components/store/GuestManualPaymentPanel.tsx");
     expect(guestManual).toContain("duitNowEligible");

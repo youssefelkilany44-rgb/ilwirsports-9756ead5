@@ -606,7 +606,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-border/60 pt-2.5 sm:flex-col sm:items-end sm:justify-center sm:gap-2 sm:border-t-0 sm:pt-0">
-                <span className="text-[11px] font-medium text-mist sm:hidden">Quantity</span>
+                <span className="text-[11px] font-medium text-mist sm:hidden">{t("cart.quantity")}</span>
                 <button
                   type="button"
                   onClick={() => updateLine({ id: it.id, quantity: 0 })}

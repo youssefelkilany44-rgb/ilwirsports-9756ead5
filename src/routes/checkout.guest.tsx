@@ -39,11 +39,12 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
-import { DeliveryCountrySelect } from "@/components/store/DeliveryCountrySelect";
+import { DeliveryCountrySelect, REGION_DISPLAY_CURRENCY } from "@/components/store/DeliveryCountrySelect";
+import { DigitalCurrencySelect } from "@/components/store/DigitalCurrencySelect";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { GwpGiftPicker } from "@/components/store/GwpGiftPicker";
 import { formatPriceCents } from "@/lib/store-pricing";
-import { postcodeValidationMessage } from "@/lib/store-shipping";
+import { postcodeValidationMessage, resolveShippingRegion } from "@/lib/store-shipping";
 import { useI18n } from "@/lib/i18n";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
@@ -136,6 +137,7 @@ function GuestCheckoutPage() {
   const [postcode, setPostcode] = useState("");
   const [postcodeError, setPostcodeError] = useState<string|null>(null);
   const [country, setCountry] = useState("Malaysia");
+  const [digitalCurrency, setDigitalCurrency] = useState("MYR");
   const [cart, setCart] = useState<CartLine[]>(() => {
     if (ucp_cart || ucp_token) return [];
     if (variant) {
@@ -647,8 +649,8 @@ function GuestCheckoutPage() {
         </div>
       ) : orderAttempt && previousPaymentMode.current ? (
         <div className="mt-6 space-y-4">
-          <CommerceQuoteSummary quote={orderAttempt.quote} displayCountry={country} />
-          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} shippingCountry={country} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
+          <CommerceQuoteSummary quote={orderAttempt.quote} displayCountry={digitalOnly ? undefined : country} displayCurrency={digitalOnly ? digitalCurrency : undefined} />
+          <GuestManualPaymentPanel key={orderAttempt.order.id} order={orderAttempt.order} shippingCountry={digitalOnly ? undefined : country} selectedCurrency={digitalOnly ? digitalCurrency : REGION_DISPLAY_CURRENCY[resolveShippingRegion(country)]} productIds={orderAttempt.quote.lines.map(line=>line.product_id)} mode={previousPaymentMode.current} actorRevision={actorRevision} assertCurrent={assertCurrent}
             verifyOriginal={async(mode)=>{const req=exactPaymentRequest.current;if(!req)throw new GuestOrderCreationUncertain();const result=await verifyExactGuest(req,orderAttempt.order.id,orderAttempt.order.guest_token);if(result.status!=="pending"||result.payment_mode!==mode)throw new GuestOrderCreationUncertain();}}
             hitpayBusy={submit.isPending} onHitpay={(mode,revision)=>{if(!isCurrent()||submitInFlight.current)return;previousPaymentMode.current=mode;paymentRevision.current=revision;submitInFlight.current=true;submit.mutate("hitpay");}}
             onReceipt={()=>nav({to:"/checkout/success",search:{order_id:orderAttempt.order.id,token:orderAttempt.order.guest_token}})} />
@@ -671,7 +673,7 @@ function GuestCheckoutPage() {
           <GuestCheckoutField
             id="guest-email"
             name="email"
-            label="Email"
+            label={t("checkout.email")}
             autoComplete="email"
             value={email}
             onChange={setEmail}
@@ -682,7 +684,7 @@ function GuestCheckoutPage() {
           <GuestCheckoutField
             id="guest-name"
             name="name"
-            label="Full name"
+            label={t("checkout.fullName")}
             autoComplete="shipping name"
             value={shippingName}
             onChange={setShippingName}
@@ -692,7 +694,7 @@ function GuestCheckoutPage() {
           <GuestCheckoutField
             id="guest-phone"
             name="phone"
-            label="Phone"
+            label={t("checkout.phone")}
             autoComplete="shipping tel"
             inputMode="tel"
             value={phone}
@@ -704,7 +706,7 @@ function GuestCheckoutPage() {
           <GuestCheckoutField
             id="guest-address"
             name="address"
-            label="Address"
+            label={t("checkout.address")}
             autoComplete="shipping address-line1"
             value={address}
             onChange={setAddress}
@@ -715,7 +717,7 @@ function GuestCheckoutPage() {
             <GuestCheckoutField
               id="guest-city"
               name="city"
-              label="City"
+              label={t("checkout.city")}
               autoComplete="shipping address-level2"
               value={city}
               onChange={setCity}
@@ -725,7 +727,7 @@ function GuestCheckoutPage() {
             <GuestCheckoutField
               id="guest-postcode"
               name="postcode"
-              label="Postcode"
+              label={t("checkout.postcode")}
               autoComplete="shipping postal-code"
               inputMode="numeric"
               value={postcode}
@@ -737,7 +739,7 @@ function GuestCheckoutPage() {
           </div>
           <DeliveryCountrySelect
             id="guest-country"
-            label="Country"
+            label={t("checkout.country")}
             value={country}
             onChange={(v) => {
               setCountry(v);
@@ -746,6 +748,14 @@ function GuestCheckoutPage() {
             disabled={!!orderAttempt || creationUncertain || submit.isPending}
           />
           </>}
+          {digitalOnly && (
+            <DigitalCurrencySelect
+              id="guest-digital-currency"
+              value={digitalCurrency}
+              onChange={setDigitalCurrency}
+              disabled={!!orderAttempt || creationUncertain || submit.isPending}
+            />
+          )}
 
           {/* Guest promo redemption. The signed-in checkout has had this since
               launch; the guest form shipped without it, so an amount or
@@ -754,7 +764,7 @@ function GuestCheckoutPage() {
               stay account-only, because they are unlocked per user. */}
           <div className="pt-1">
             <label htmlFor="guest-reward" className="block text-xs uppercase tracking-widest text-pearl/60">
-              Promo code <span className="normal-case tracking-normal text-pearl/60">(optional)</span>
+              {t("checkout.promoCode")} <span className="normal-case tracking-normal text-pearl/60">({t("checkout.optional")})</span>
             </label>
             <div className="mt-1 flex gap-2">
               <input
@@ -821,7 +831,7 @@ function GuestCheckoutPage() {
           selectedId={selectedGiftVariantId}
           onChange={setSelectedGiftVariantId}
         />}
-        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} displayCountry={country} /> :
+        {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isError) ? <CommerceQuoteSummary quote={activeQuote} displayCountry={digitalOnly ? undefined : country} displayCurrency={digitalOnly ? digitalCurrency : undefined} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>
                 {quoteQuery.isError
