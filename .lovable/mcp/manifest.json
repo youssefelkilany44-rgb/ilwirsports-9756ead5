@@ -11090,8 +11090,139 @@
                                 "type": "string",
                                 "enum": [
                                   "MYR",
+                                  "USD",
                                   "SGD",
-                                  "USD"
+                                  "EUR",
+                                  "GBP",
+                                  "AUD",
+                                  "SAR",
+                                  "AED",
+                                  "QAR",
+                                  "IDR",
+                                  "BND",
+                                  "THB",
+                                  "TRY",
+                                  "CNY",
+                                  "PKR",
+                                  "INR",
+                                  "PHP",
+                                  "VND",
+                                  "KRW",
+                                  "JPY",
+                                  "ALL",
+                                  "AMD",
+                                  "ANG",
+                                  "AOA",
+                                  "ARS",
+                                  "AWG",
+                                  "AZN",
+                                  "BAM",
+                                  "BBD",
+                                  "BDT",
+                                  "BGN",
+                                  "BIF",
+                                  "BMD",
+                                  "BOB",
+                                  "BRL",
+                                  "BSD",
+                                  "BWP",
+                                  "BZD",
+                                  "CAD",
+                                  "CDF",
+                                  "CHF",
+                                  "CLP",
+                                  "COP",
+                                  "CRC",
+                                  "CVE",
+                                  "CZK",
+                                  "DJF",
+                                  "DKK",
+                                  "DOP",
+                                  "DZD",
+                                  "EGP",
+                                  "ETB",
+                                  "FJD",
+                                  "FKP",
+                                  "GEL",
+                                  "GIP",
+                                  "GMD",
+                                  "GNF",
+                                  "GTQ",
+                                  "GYD",
+                                  "HKD",
+                                  "HNL",
+                                  "HRK",
+                                  "HTG",
+                                  "HUF",
+                                  "ILS",
+                                  "ISK",
+                                  "JMD",
+                                  "KES",
+                                  "KGS",
+                                  "KHR",
+                                  "KMF",
+                                  "KYD",
+                                  "KZT",
+                                  "LAK",
+                                  "LBP",
+                                  "LKR",
+                                  "LRD",
+                                  "LSL",
+                                  "MAD",
+                                  "MDL",
+                                  "MGA",
+                                  "MKD",
+                                  "MMK",
+                                  "MNT",
+                                  "MOP",
+                                  "MRO",
+                                  "MUR",
+                                  "MVR",
+                                  "MWK",
+                                  "MXN",
+                                  "MZN",
+                                  "NAD",
+                                  "NGN",
+                                  "NIO",
+                                  "NOK",
+                                  "NPR",
+                                  "NZD",
+                                  "PAB",
+                                  "PEN",
+                                  "PGK",
+                                  "PLN",
+                                  "PYG",
+                                  "RON",
+                                  "RSD",
+                                  "RUB",
+                                  "RWF",
+                                  "SBD",
+                                  "SCR",
+                                  "SEK",
+                                  "SHP",
+                                  "SLL",
+                                  "SOS",
+                                  "SRD",
+                                  "STD",
+                                  "SZL",
+                                  "TJS",
+                                  "TOP",
+                                  "TTD",
+                                  "TWD",
+                                  "TZS",
+                                  "UAH",
+                                  "UGX",
+                                  "UYU",
+                                  "UZS",
+                                  "VUV",
+                                  "WST",
+                                  "XAF",
+                                  "XCD",
+                                  "XOF",
+                                  "XPF",
+                                  "YER",
+                                  "ZAR",
+                                  "ZMW"
                                 ]
                               },
                               "current": {
@@ -11594,6 +11725,35 @@
                   },
                   "maxItems": 5
                 },
+                "reviewIntelligence": {
+                  "type": "object",
+                  "properties": {
+                    "visibleReviewCount": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "averageRating": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/conversionRate"
+                    },
+                    "reviewedProductCount": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "fulfilledOrdersInWindow": {
+                      "$ref": "#/properties/brain_insights/properties/kpi/properties/views"
+                    },
+                    "basis": {
+                      "type": "string",
+                      "const": "recorded_visible_product_reviews"
+                    }
+                  },
+                  "required": [
+                    "visibleReviewCount",
+                    "averageRating",
+                    "reviewedProductCount",
+                    "fulfilledOrdersInWindow",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                },
                 "feed": {
                   "type": "object",
                   "properties": {
@@ -11730,7 +11890,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "maxItems": 8
+                  "maxItems": 10
                 }
               },
               "required": [
@@ -25053,8 +25213,139 @@
                         "type": "string",
                         "enum": [
                           "MYR",
+                          "USD",
                           "SGD",
-                          "USD"
+                          "EUR",
+                          "GBP",
+                          "AUD",
+                          "SAR",
+                          "AED",
+                          "QAR",
+                          "IDR",
+                          "BND",
+                          "THB",
+                          "TRY",
+                          "CNY",
+                          "PKR",
+                          "INR",
+                          "PHP",
+                          "VND",
+                          "KRW",
+                          "JPY",
+                          "ALL",
+                          "AMD",
+                          "ANG",
+                          "AOA",
+                          "ARS",
+                          "AWG",
+                          "AZN",
+                          "BAM",
+                          "BBD",
+                          "BDT",
+                          "BGN",
+                          "BIF",
+                          "BMD",
+                          "BOB",
+                          "BRL",
+                          "BSD",
+                          "BWP",
+                          "BZD",
+                          "CAD",
+                          "CDF",
+                          "CHF",
+                          "CLP",
+                          "COP",
+                          "CRC",
+                          "CVE",
+                          "CZK",
+                          "DJF",
+                          "DKK",
+                          "DOP",
+                          "DZD",
+                          "EGP",
+                          "ETB",
+                          "FJD",
+                          "FKP",
+                          "GEL",
+                          "GIP",
+                          "GMD",
+                          "GNF",
+                          "GTQ",
+                          "GYD",
+                          "HKD",
+                          "HNL",
+                          "HRK",
+                          "HTG",
+                          "HUF",
+                          "ILS",
+                          "ISK",
+                          "JMD",
+                          "KES",
+                          "KGS",
+                          "KHR",
+                          "KMF",
+                          "KYD",
+                          "KZT",
+                          "LAK",
+                          "LBP",
+                          "LKR",
+                          "LRD",
+                          "LSL",
+                          "MAD",
+                          "MDL",
+                          "MGA",
+                          "MKD",
+                          "MMK",
+                          "MNT",
+                          "MOP",
+                          "MRO",
+                          "MUR",
+                          "MVR",
+                          "MWK",
+                          "MXN",
+                          "MZN",
+                          "NAD",
+                          "NGN",
+                          "NIO",
+                          "NOK",
+                          "NPR",
+                          "NZD",
+                          "PAB",
+                          "PEN",
+                          "PGK",
+                          "PLN",
+                          "PYG",
+                          "RON",
+                          "RSD",
+                          "RUB",
+                          "RWF",
+                          "SBD",
+                          "SCR",
+                          "SEK",
+                          "SHP",
+                          "SLL",
+                          "SOS",
+                          "SRD",
+                          "STD",
+                          "SZL",
+                          "TJS",
+                          "TOP",
+                          "TTD",
+                          "TWD",
+                          "TZS",
+                          "UAH",
+                          "UGX",
+                          "UYU",
+                          "UZS",
+                          "VUV",
+                          "WST",
+                          "XAF",
+                          "XCD",
+                          "XOF",
+                          "XPF",
+                          "YER",
+                          "ZAR",
+                          "ZMW"
                         ]
                       },
                       "current": {
@@ -26291,6 +26582,17 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 80
+            },
+            "checkout_currency": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z]{3}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "reward_code": {
               "anyOf": [
@@ -30613,6 +30915,69 @@
           "required": [
             "action",
             "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_moderate_product_reviews",
+        "title": "Store: product review moderation & replies",
+        "description": "Staff/Store Manager tool to list store product reviews, hide or restore a review (with reason >= 8 chars), or post an official ILWIR Store reply. Contact details in review text are masked and all writes are audited in store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "hide",
+                "restore",
+                "reply"
+              ]
+            },
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "review_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "all",
+                "visible",
+                "pending",
+                "hidden"
+              ],
+              "default": "all"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "reply_text": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "required": [
+            "action"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
