@@ -91,6 +91,28 @@ export type Database = {
         }
         Relationships: []
       }
+      ad_secret_meta: {
+        Row: {
+          last4: string | null
+          set_at: string
+          set_by: string | null
+          slot: string
+        }
+        ComputedFields: never
+        Insert: {
+          last4?: string | null
+          set_at?: string
+          set_by?: string | null
+          slot: string
+        }
+        Update: {
+          last4?: string | null
+          set_at?: string
+          set_by?: string | null
+          slot?: string
+        }
+        Relationships: []
+      }
       admin_audit_log: {
         Row: {
           action: string
@@ -6891,7 +6913,9 @@ export type Database = {
       }
       orders: {
         Row: {
+          attribution: Json | null
           barakah_contribution_cents: number
+          base_currency: string
           bundle_discount_cents: number
           carrier: string | null
           commerce_quote: Json | null
@@ -6899,8 +6923,10 @@ export type Database = {
           commission_rate_bps_snapshot: number | null
           created_at: string
           currency: string
+          delivered_at: string | null
           discount_code_id: string | null
           discount_released: boolean
+          fx_rate_snapshot: Json | null
           guest_email: string | null
           guest_expires_at: string | null
           guest_token: string | null
@@ -6913,6 +6939,7 @@ export type Database = {
           net_to_organizer_cents: number | null
           notes: string | null
           organizer_user_id: string | null
+          packed_at: string | null
           paid_at: string | null
           payment_mode: string | null
           production_locked_at: string | null
@@ -6925,6 +6952,7 @@ export type Database = {
           reward_free_shipping: boolean
           reward_percent: number | null
           reward_shipping_discount_cents: number
+          shipped_at: string | null
           shipping_address: string | null
           shipping_cents: number
           shipping_city: string | null
@@ -6947,7 +6975,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attribution?: Json | null
           barakah_contribution_cents?: number
+          base_currency?: string
           bundle_discount_cents?: number
           carrier?: string | null
           commerce_quote?: Json | null
@@ -6955,8 +6985,10 @@ export type Database = {
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          delivered_at?: string | null
           discount_code_id?: string | null
           discount_released?: boolean
+          fx_rate_snapshot?: Json | null
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
@@ -6969,6 +7001,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          packed_at?: string | null
           paid_at?: string | null
           payment_mode?: string | null
           production_locked_at?: string | null
@@ -6981,6 +7014,7 @@ export type Database = {
           reward_free_shipping?: boolean
           reward_percent?: number | null
           reward_shipping_discount_cents?: number
+          shipped_at?: string | null
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
@@ -7002,7 +7036,9 @@ export type Database = {
           volume_discount_cents?: number
         }
         Update: {
+          attribution?: Json | null
           barakah_contribution_cents?: number
+          base_currency?: string
           bundle_discount_cents?: number
           carrier?: string | null
           commerce_quote?: Json | null
@@ -7010,8 +7046,10 @@ export type Database = {
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          delivered_at?: string | null
           discount_code_id?: string | null
           discount_released?: boolean
+          fx_rate_snapshot?: Json | null
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
@@ -7024,6 +7062,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          packed_at?: string | null
           paid_at?: string | null
           payment_mode?: string | null
           production_locked_at?: string | null
@@ -7036,6 +7075,7 @@ export type Database = {
           reward_free_shipping?: boolean
           reward_percent?: number | null
           reward_shipping_discount_cents?: number
+          shipped_at?: string | null
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
@@ -8586,6 +8626,7 @@ export type Database = {
           campaign_eligible: boolean
           code: string
           id: string
+          image_id: string | null
           included_items: NonNullable<Json>
           price_cents: number
           product_id: string
@@ -8597,6 +8638,7 @@ export type Database = {
           campaign_eligible?: boolean
           code: string
           id?: string
+          image_id?: string | null
           included_items?: NonNullable<Json>
           price_cents: number
           product_id: string
@@ -8607,6 +8649,7 @@ export type Database = {
           campaign_eligible?: boolean
           code?: string
           id?: string
+          image_id?: string | null
           included_items?: NonNullable<Json>
           price_cents?: number
           product_id?: string
@@ -8614,6 +8657,20 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "product_packages_image_id_fkey"
+            columns: ["image_id"]
+            isOneToOne: false
+            referencedRelation: "product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_packages_image_id_fkey"
+            columns: ["image_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_images"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_packages_product_id_fkey"
             columns: ["product_id"]
@@ -8676,6 +8733,7 @@ export type Database = {
           gtin: string | null
           height_cm: number | null
           id: string
+          image_id: string | null
           length_cm: number | null
           mpn: string | null
           package_id: string | null
@@ -8695,6 +8753,7 @@ export type Database = {
           gtin?: string | null
           height_cm?: number | null
           id?: string
+          image_id?: string | null
           length_cm?: number | null
           mpn?: string | null
           package_id?: string | null
@@ -8713,6 +8772,7 @@ export type Database = {
           gtin?: string | null
           height_cm?: number | null
           id?: string
+          image_id?: string | null
           length_cm?: number | null
           mpn?: string | null
           package_id?: string | null
@@ -8727,6 +8787,20 @@ export type Database = {
           width_cm?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "product_variants_image_id_fkey"
+            columns: ["image_id"]
+            isOneToOne: false
+            referencedRelation: "product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_image_id_fkey"
+            columns: ["image_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_images"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_variants_package_id_fkey"
             columns: ["package_id"]
@@ -10050,34 +10124,85 @@ export type Database = {
       }
       reviews: {
         Row: {
+          admin_reply: string | null
+          admin_reply_by: string | null
           body: string | null
           created_at: string
+          helpful_count: number
           id: string
+          moderated_at: string | null
+          moderation_reason: string | null
+          order_id: string | null
           photo_url: string | null
           product_id: string
           rating: number
+          replied_at: string | null
+          status: string
+          updated_at: string
           user_id: string
+          verified_kind: string
         }
         ComputedFields: never
         Insert: {
+          admin_reply?: string | null
+          admin_reply_by?: string | null
           body?: string | null
           created_at?: string
+          helpful_count?: number
           id?: string
+          moderated_at?: string | null
+          moderation_reason?: string | null
+          order_id?: string | null
           photo_url?: string | null
           product_id: string
           rating: number
+          replied_at?: string | null
+          status?: string
+          updated_at?: string
           user_id: string
+          verified_kind?: string
         }
         Update: {
+          admin_reply?: string | null
+          admin_reply_by?: string | null
           body?: string | null
           created_at?: string
+          helpful_count?: number
           id?: string
+          moderated_at?: string | null
+          moderation_reason?: string | null
+          order_id?: string | null
           photo_url?: string | null
           product_id?: string
           rating?: number
+          replied_at?: string | null
+          status?: string
+          updated_at?: string
           user_id?: string
+          verified_kind?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reviews_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commerce_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reviews_product_id_fkey"
             columns: ["product_id"]
@@ -10090,6 +10215,33 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reviews_helpful_votes: {
+        Row: {
+          created_at: string
+          review_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          review_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          review_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_helpful_votes_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "reviews"
             referencedColumns: ["id"]
           },
         ]
@@ -14834,6 +14986,89 @@ export type Database = {
           },
         ]
       }
+      store_product_media_slots: {
+        Row: {
+          alt_text: string | null
+          created_at: string
+          id: string
+          media_url: string
+          package_id: string | null
+          position: number
+          product_id: string
+          slot_key: string
+          updated_at: string
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          media_url: string
+          package_id?: string | null
+          position?: number
+          product_id: string
+          slot_key: string
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Update: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          media_url?: string
+          package_id?: string | null
+          position?: number
+          product_id?: string
+          slot_key?: string
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_product_media_slots_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "product_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_promo_banners: {
         Row: {
           active: boolean
@@ -14882,6 +15117,40 @@ export type Database = {
           variant?: string
         }
         Relationships: []
+      }
+      store_review_change_hints_v1: {
+        Row: {
+          product_id: string
+          revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          product_id: string
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          product_id?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_review_change_hints_v1_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_review_change_hints_v1_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       store_sandbox_release_v1: {
         Row: {
@@ -14944,8 +15213,10 @@ export type Database = {
         Row: {
           delivery_window_text: Json | null
           id: boolean
+          meta_pixel_id: string | null
           min_badge_paid_units: number
           returns_policy_text: Json | null
+          tiktok_pixel_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -14953,16 +15224,20 @@ export type Database = {
         Insert: {
           delivery_window_text?: Json | null
           id?: boolean
+          meta_pixel_id?: string | null
           min_badge_paid_units?: number
           returns_policy_text?: Json | null
+          tiktok_pixel_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           delivery_window_text?: Json | null
           id?: boolean
+          meta_pixel_id?: string | null
           min_badge_paid_units?: number
           returns_policy_text?: Json | null
+          tiktok_pixel_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -15981,9 +16256,15 @@ export type Database = {
           dua_reminder_time: string
           dua_swipe_sensitivity: string
           haptic_enabled: boolean
+          isha_closing_rule: string
+          jakim_zone: string | null
           last_dua_category: string
           last_dua_index: number
+          prayer_city: string | null
           prayer_closing_alert_minutes: number
+          prayer_country: string | null
+          prayer_lat: number | null
+          prayer_lng: number | null
           prayer_reminder_enabled: boolean
           prayer_reminder_time: string
           reminders_enabled: boolean
@@ -16000,9 +16281,15 @@ export type Database = {
           dua_reminder_time?: string
           dua_swipe_sensitivity?: string
           haptic_enabled?: boolean
+          isha_closing_rule?: string
+          jakim_zone?: string | null
           last_dua_category?: string
           last_dua_index?: number
+          prayer_city?: string | null
           prayer_closing_alert_minutes?: number
+          prayer_country?: string | null
+          prayer_lat?: number | null
+          prayer_lng?: number | null
           prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
@@ -16018,9 +16305,15 @@ export type Database = {
           dua_reminder_time?: string
           dua_swipe_sensitivity?: string
           haptic_enabled?: boolean
+          isha_closing_rule?: string
+          jakim_zone?: string | null
           last_dua_category?: string
           last_dua_index?: number
+          prayer_city?: string | null
           prayer_closing_alert_minutes?: number
+          prayer_country?: string | null
+          prayer_lat?: number | null
+          prayer_lng?: number | null
           prayer_reminder_enabled?: boolean
           prayer_reminder_time?: string
           reminders_enabled?: boolean
@@ -17822,6 +18115,10 @@ export type Database = {
         Args: { _order_id: string }
         Returns: undefined
       }
+      ad_runtime_conversion_credentials_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       add_store_cart_line: {
         Args: {
           _cart_id: string
@@ -18014,6 +18311,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_set_ad_conversion_secret_v1: {
+        Args: { p_actor: string; p_slot: string; p_value: string }
+        Returns: Json
+      }
       admin_set_order_production_lock:
         | {
             Args: {
@@ -18023,7 +18324,9 @@ export type Database = {
               p_order_id: string
             }
             Returns: {
+              attribution: Json | null
               barakah_contribution_cents: number
+              base_currency: string
               bundle_discount_cents: number
               carrier: string | null
               commerce_quote: Json | null
@@ -18031,8 +18334,10 @@ export type Database = {
               commission_rate_bps_snapshot: number | null
               created_at: string
               currency: string
+              delivered_at: string | null
               discount_code_id: string | null
               discount_released: boolean
+              fx_rate_snapshot: Json | null
               guest_email: string | null
               guest_expires_at: string | null
               guest_token: string | null
@@ -18045,6 +18350,7 @@ export type Database = {
               net_to_organizer_cents: number | null
               notes: string | null
               organizer_user_id: string | null
+              packed_at: string | null
               paid_at: string | null
               payment_mode: string | null
               production_locked_at: string | null
@@ -18057,6 +18363,7 @@ export type Database = {
               reward_free_shipping: boolean
               reward_percent: number | null
               reward_shipping_discount_cents: number
+              shipped_at: string | null
               shipping_address: string | null
               shipping_cents: number
               shipping_city: string | null
@@ -18087,7 +18394,9 @@ export type Database = {
         | {
             Args: { p_locked: boolean; p_note?: string; p_order_id: string }
             Returns: {
+              attribution: Json | null
               barakah_contribution_cents: number
+              base_currency: string
               bundle_discount_cents: number
               carrier: string | null
               commerce_quote: Json | null
@@ -18095,8 +18404,10 @@ export type Database = {
               commission_rate_bps_snapshot: number | null
               created_at: string
               currency: string
+              delivered_at: string | null
               discount_code_id: string | null
               discount_released: boolean
+              fx_rate_snapshot: Json | null
               guest_email: string | null
               guest_expires_at: string | null
               guest_token: string | null
@@ -18109,6 +18420,7 @@ export type Database = {
               net_to_organizer_cents: number | null
               notes: string | null
               organizer_user_id: string | null
+              packed_at: string | null
               paid_at: string | null
               payment_mode: string | null
               production_locked_at: string | null
@@ -18121,6 +18433,7 @@ export type Database = {
               reward_free_shipping: boolean
               reward_percent: number | null
               reward_shipping_discount_cents: number
+              shipped_at: string | null
               shipping_address: string | null
               shipping_cents: number
               shipping_city: string | null
@@ -19301,6 +19614,7 @@ export type Database = {
       get_cron_secret: { Args: Record<PropertyKey, never>; Returns: string }
       get_flex_match_qr_token: { Args: { _match_id: string }; Returns: string }
       get_flex_scan_code: { Args: { _match_id: string }; Returns: Json }
+      get_mcp_principal: { Args: { _user_id: string }; Returns: Json }
       get_my_chat_inbox_page: {
         Args: { p_after?: string; p_limit?: number }
         Returns: Json
@@ -21193,6 +21507,7 @@ export type Database = {
         | "flex_honours"
         | "review_submitted"
         | "review_attendance"
+        | "prayer_unlog"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -21528,6 +21843,7 @@ export const Constants = {
         "flex_honours",
         "review_submitted",
         "review_attendance",
+        "prayer_unlog",
       ],
     },
   },
