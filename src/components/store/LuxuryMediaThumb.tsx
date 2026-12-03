@@ -8,6 +8,13 @@ export interface LuxuryMediaThumbProps {
   className?: string;
   badge?: string | number | null;
   active?: boolean;
+  /**
+   * "photo" (default): edge-to-edge full-bleed product photography merged with
+   *   a subtle obsidian edge vignette + glass inner rim (zero dark padding gap).
+   * "transparent_emblem": sculpted studio radial spotlight pedestal for
+   *   alpha-transparent PNG emblems (e.g. XP boost crests & digital badges).
+   */
+  surfaceVariant?: "photo" | "transparent_emblem" | "auto";
 }
 
 const SIZE_CLASSES: Record<NonNullable<LuxuryMediaThumbProps["size"]>, string> = {
@@ -16,10 +23,17 @@ const SIZE_CLASSES: Record<NonNullable<LuxuryMediaThumbProps["size"]>, string> =
   lg: "h-20 w-20 rounded-2xl",
 };
 
+function isTransparentEmblemUrl(src?: string | null): boolean {
+  if (!src) return false;
+  return /\/icon-(?:192|512|1024)(?:\.display)?\.(?:png|webp)(?:\?|$)/i.test(src);
+}
+
 /**
- * Gold-framed obsidian studio thumbnail for storefront variant, package,
- * cart, and checkout item imagery. Uses `object-contain` so kits and
- * packages are never harshly cropped.
+ * Seamless luxury thumbnail for storefront, cart, and checkout imagery.
+ * Product photos bleed edge-to-edge into the rounded gold-rimmed frame with an
+ * obsidian edge vignette so photo and container read as one crafted object.
+ * Alpha-transparent PNG crests (such as XP Boost emblems) render on a radial
+ * obsidian-gold studio pedestal with zero hard black square box.
  */
 export function LuxuryMediaThumb({
   src,
@@ -28,29 +42,55 @@ export function LuxuryMediaThumb({
   className,
   badge,
   active = false,
+  surfaceVariant = "auto",
 }: LuxuryMediaThumbProps) {
+  const resolvedVariant =
+    surfaceVariant === "auto"
+      ? isTransparentEmblemUrl(src)
+        ? "transparent_emblem"
+        : "photo"
+      : surfaceVariant;
+
+  const isEmblem = resolvedVariant === "transparent_emblem";
+
   return (
     <div
+      data-thumb-surface={resolvedVariant}
       className={cn(
         "relative shrink-0 overflow-hidden border transition-all",
-        "bg-[radial-gradient(circle_at_50%_30%,rgba(212,175,55,0.14),rgba(10,14,13,0.96)_74%)]",
+        isEmblem
+          ? "bg-[radial-gradient(circle_at_50%_42%,rgba(212,175,55,0.22),rgba(16,185,129,0.10)_42%,rgba(10,14,13,0.96)_78%)]"
+          : "bg-onyx",
         active
-          ? "border-gold/80 ring-2 ring-gold/40 shadow-[0_0_20px_rgba(212,175,55,0.22)]"
-          : "border-gold/30 ring-1 ring-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+          ? "border-gold/80 ring-2 ring-gold/40 shadow-[0_0_20px_rgba(212,175,55,0.24)]"
+          : "border-gold/30 ring-1 ring-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.32)]",
         SIZE_CLASSES[size],
         className,
       )}
     >
       {src ? (
-        <img
-          src={src}
-          alt={alt}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-contain p-1.5"
-        />
+        <>
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            className={cn(
+              "h-full w-full transition-transform duration-300",
+              isEmblem
+                ? "object-contain p-1.5 drop-shadow-[0_4px_12px_rgba(212,175,55,0.28)]"
+                : "object-cover",
+            )}
+          />
+          {!isEmblem && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_50%_45%,transparent_54%,rgba(8,10,10,0.42)_100%)] ring-1 ring-inset ring-white/10"
+            />
+          )}
+        </>
       ) : (
-        <div className="grid h-full w-full place-items-center text-gold/50">
+        <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_50%_30%,rgba(212,175,55,0.14),rgba(10,14,13,0.96)_74%)] text-gold/50">
           <ShoppingBag className="h-5 w-5" />
         </div>
       )}

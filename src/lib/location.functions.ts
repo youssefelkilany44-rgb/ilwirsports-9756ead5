@@ -2,12 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isSearchCrawlerUserAgent } from "@/lib/location";
 
 /**
  * Resolve country + city from the incoming request headers.
  * Cloudflare Workers inject `cf-ipcountry` / `cf-ipcity`; some hosts use
  * `x-vercel-ip-country` / `x-vercel-ip-city`.
- * Returns nulls when no header is present (local dev).
+ * Search engine crawlers always resolve to MY so SEO JSON-LD stays in MYR.
  */
 export const resolveLocationFn = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -15,6 +16,9 @@ export const resolveLocationFn = createServerFn({ method: "GET" }).handler(async
     const headers = req?.headers;
     if (!headers)
       return { country: null as string | null, city: null as string | null, source: "ip" as const };
+    if (isSearchCrawlerUserAgent(headers.get("user-agent"))) {
+      return { country: "MY", city: null as string | null, source: "ip" as const };
+    }
     const cc =
       headers.get("cf-ipcountry") ||
       headers.get("x-vercel-ip-country") ||

@@ -231,19 +231,24 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   const receipt=assertCheckoutCreationReceipt(raw,binding,"create");
   const saved={...receipt.order,creation_request_id:binding.p_request_id,creation_created:receipt.created} as SavedOrder;
   if(!receipt.created)return saved;
-  // R166: Persist validated first-party ad attribution post-RPC (preserving immutable quote hash)
+  // R166 + R170: Persist validated first-party ad attribution & immutable FX snapshot post-RPC
   try {
     const { sanitizeCommerceAttribution } = await import("@/lib/commerce-attribution");
     const attr = sanitizeCommerceAttribution((input as any)?.attribution);
-    if (attr) {
+    const postPatch: Record<string, unknown> = {};
+    if (attr) postPatch.attribution = attr;
+    if (quote.base_currency) postPatch.base_currency = quote.base_currency;
+    if (typeof quote.fx_rate_snapshot === "number" && Number.isFinite(quote.fx_rate_snapshot)) {
+      postPatch.fx_rate_snapshot = quote.fx_rate_snapshot;
+    }
+    if (Object.keys(postPatch).length > 0) {
       await (client as any)
         .from("orders")
-        .update({ attribution: attr })
-        .eq("id", saved.id)
-        .is("attribution", null);
+        .update(postPatch)
+        .eq("id", saved.id);
     }
   } catch {
-    // Non-fatal: never block order creation on attribution persistence
+    // Non-fatal: never block order creation on post-RPC metadata persistence
   }
   try {
     const { recordStoreEvent } = await import("@/lib/store-events.server");

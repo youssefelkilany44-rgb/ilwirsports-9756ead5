@@ -34,14 +34,19 @@ export function CommerceQuoteSummary({
   const displayedTotalCents = hideShipping
     ? Math.max(0, quote.grand_total_cents - quote.payable_shipping_cents)
     : quote.grand_total_cents;
+  // R170: When checkout is settled directly in a non-MYR currency, quote.currency
+  // IS already the target currency and every line/total is converted server-side —
+  // never render a contradictory "billed in MYR" subtitle.
   const indicativeFx =
-    !hideShipping && quote.currency === "MYR"
-      ? displayCurrency
-        ? formatIndicativeCurrencyCodeFromMyr(displayedTotalCents, displayCurrency)
-        : displayCountry
-          ? formatIndicativeCurrencyFromMyr(displayedTotalCents, displayCountry)
-          : null
-      : null;
+    !hideShipping && quote.currency === "MYR" && !displayCurrency && !displayCountry
+      ? null
+      : !hideShipping && quote.currency === "MYR"
+        ? displayCurrency && displayCurrency.toUpperCase() !== "MYR"
+          ? formatIndicativeCurrencyCodeFromMyr(displayedTotalCents, displayCurrency)
+          : displayCountry
+            ? formatIndicativeCurrencyFromMyr(displayedTotalCents, displayCountry)
+            : null
+        : null;
 
   return (
     <dl

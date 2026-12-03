@@ -7,43 +7,46 @@ import {
 } from "@/lib/store-shipping";
 import { cn } from "@/lib/utils";
 
-export const REGION_DISPLAY_CURRENCY: Record<ShippingRegion, "MYR" | "SGD" | "BND" | "USD"> = {
+export const REGION_DISPLAY_CURRENCY: Record<ShippingRegion, "MYR" | "SGD" | "BND" | "THB" | "IDR" | "USD"> = {
   MY: "MYR",
   SG: "SGD",
   BN: "BND",
-  TH: "USD",
-  ID: "USD",
+  TH: "THB",
+  ID: "IDR",
   INTL: "USD",
 };
 
-/** Indicative display FX rates relative to 1 MYR (server quote & HitPay remain authoritative in MYR). */
-export const MYR_INDICATIVE_FX: Record<"MYR" | "SGD" | "BND" | "USD", number> = {
+/** Fallback FX rates relative to 1 MYR (server FX resolver is authoritative). */
+export const MYR_INDICATIVE_FX: Record<"MYR" | "SGD" | "BND" | "THB" | "IDR" | "USD", number> = {
   MYR: 1,
   SGD: 0.3,
   BND: 0.3,
+  THB: 7.75,
+  IDR: 3560,
   USD: 0.225,
 };
 
 const REGION_META: Record<ShippingRegion, { flag: string; subtitle: string }> = {
   MY: { flag: "MY", subtitle: "MYR · HitPay, FPX, Cards & DuitNow QR" },
-  SG: { flag: "SG", subtitle: "SGD · HitPay Cards, Apple Pay & PayNow" },
-  BN: { flag: "BN", subtitle: "BND · International Cards & Apple Pay" },
-  TH: { flag: "TH", subtitle: "USD · International Cards & Apple Pay" },
-  ID: { flag: "ID", subtitle: "USD · International Cards & Apple Pay" },
-  INTL: { flag: "GL", subtitle: "USD · Worldwide Tracked Courier" },
+  SG: { flag: "SG", subtitle: "SGD · Cards & PayNow" },
+  BN: { flag: "BN", subtitle: "BND · International Cards" },
+  TH: { flag: "TH", subtitle: "THB · International Cards" },
+  ID: { flag: "ID", subtitle: "IDR · International Cards" },
+  INTL: { flag: "GL", subtitle: "USD · International Cards · Worldwide Tracked Courier" },
 };
 
 export function formatIndicativeCurrencyFromMyr(
   myrCents: number,
   countryText: string | null | undefined,
-): { currency: "MYR" | "SGD" | "BND" | "USD"; formatted: string } | null {
+): { currency: "MYR" | "SGD" | "BND" | "THB" | "IDR" | "USD"; formatted: string } | null {
   const region = resolveShippingRegion(countryText);
   const currency = REGION_DISPLAY_CURRENCY[region];
   if (currency === "MYR") return null;
   const converted = (myrCents / 100) * MYR_INDICATIVE_FX[currency];
+  const decimals = currency === "IDR" ? 0 : 2;
   return {
     currency,
-    formatted: `${currency} ${converted.toFixed(2)}`,
+    formatted: `${currency} ${decimals === 0 ? Math.round(converted).toLocaleString("en-US") : converted.toFixed(2)}`,
   };
 }
 

@@ -10,7 +10,7 @@
  * `fixed − round(fixed × (1 − pct))`.
  */
 import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL } from "@/lib/membership-perks";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import { isSupportedHitpayCurrency, isZeroDecimalCurrency } from "@/lib/store-currencies";
 
 export function memberDiscountPct(tier: MembershipTier): number {
   if (tier === "elite") return 10;
@@ -37,7 +37,10 @@ export function applyMemberPrice(priceCents: number, tier: MembershipTier): numb
 
 export function formatPriceCents(cents: number, currency = "MYR"): string {
   const cur = (currency || "MYR").trim().toUpperCase();
-  const safeCur = (ALLOWED_STORE_CURRENCIES as readonly string[]).includes(cur) ? cur : "MYR";
+  const safeCur = isSupportedHitpayCurrency(cur) ? cur : "MYR";
+  if (isZeroDecimalCurrency(safeCur)) {
+    return `${safeCur} ${Math.round(cents / 100).toLocaleString("en-US")}`;
+  }
   return `${safeCur} ${(cents / 100).toFixed(2)}`;
 }
 

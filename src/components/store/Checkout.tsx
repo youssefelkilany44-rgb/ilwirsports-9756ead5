@@ -429,6 +429,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   const quoteQuery = useCommerceQuote({
     items: cartRowsToQuoteItems(cartQuery.data?.items ?? []),
     shipping_country: form.shipping_country,
+    checkout_currency: cartQuery.data?.digital ? digitalCurrency : undefined,
     reward_code: appliedReward?.code ?? null,
     selected_gift_variant_id: selectedGiftVariantId,
   }, actor, !!actor && step === "ship", source);
@@ -618,6 +619,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
       creationInFlight.current = true;
       liveOrderMut.mutate({
         ...parsed.data,
+        ...(digital ? { checkout_currency: digitalCurrency } : {}),
         reward_code: appliedReward?.code ?? null,
         selected_gift_variant_id: selectedGiftVariantId,
         expected_quote_hash: quoteQuery.data.quote_hash,

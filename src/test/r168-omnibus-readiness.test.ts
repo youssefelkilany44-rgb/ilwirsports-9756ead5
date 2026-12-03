@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   LOCALES,
   LOCALE_META,
@@ -162,5 +162,93 @@ describe("R168 Omnibus Launch-Readiness Regression Guards", () => {
     expect(translate("tr", "settings.resetAll")).toBe("Tüm ayarları sıfırla");
     expect(read("src/components/settings/ConsentManagementSettings.tsx")).toContain('<p lang="en"');
     expect(read("src/components/orders/OrderStatusTrack.tsx")).toContain('lang="en"');
+  });
+
+  it("R170: Global 134-currency settlement, CF-IPCountry priority + crawler guard, seamless LuxuryMediaThumb, transparent crest + badge-96, fast IntroSplash & FX migration", async () => {
+    const {
+      HITPAY_CHECKOUT_CURRENCIES,
+      PHYSICAL_REGION_CURRENCY,
+      convertMyrCentsToCurrency,
+      formatHitpayPaymentAmount,
+      normalizeCentsToMyr,
+      resolvePhysicalCurrencyForCountry,
+      resolveDigitalCurrencyForCountry,
+    } = await import("@/lib/store-currencies");
+    const { isSearchCrawlerUserAgent, readCountryOverrideFromSearch, resolveRegion } = await import("@/lib/location");
+    const { getStoreAnalyticsMoneyScopeError } = await import("@/lib/store-analytics-revenue");
+
+    expect(HITPAY_CHECKOUT_CURRENCIES.length).toBeGreaterThanOrEqual(134);
+    expect(PHYSICAL_REGION_CURRENCY).toEqual({
+      MY: "MYR",
+      SG: "SGD",
+      BN: "BND",
+      TH: "THB",
+      ID: "IDR",
+      INTL: "USD",
+    });
+    expect(resolvePhysicalCurrencyForCountry("TH")).toBe("THB");
+    expect(resolvePhysicalCurrencyForCountry("ID")).toBe("IDR");
+    expect(resolvePhysicalCurrencyForCountry("US")).toBe("USD");
+    expect(resolveDigitalCurrencyForCountry("SA")).toBe("SAR");
+    expect(resolveDigitalCurrencyForCountry("MY")).toBe("MYR");
+    expect(formatHitpayPaymentAmount(150000, "JPY")).toBe("1500");
+    expect(formatHitpayPaymentAmount(2850, "SGD")).toBe("28.50");
+    expect(convertMyrCentsToCurrency(10000, "JPY", 34.2)).toBe(342000);
+    expect(normalizeCentsToMyr(2850, "SGD", 0.3)).toBe(9500);
+
+    expect(isSearchCrawlerUserAgent("Mozilla/5.0 (compatible; Googlebot/2.1)")).toBe(true);
+    expect(isSearchCrawlerUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)")).toBe(false);
+    expect(readCountryOverrideFromSearch("?country=sg")).toBe("SG");
+    expect(readCountryOverrideFromSearch("?country=reset")).toBe("RESET");
+    expect(resolveRegion({ ipCountry: "MY" }).country).toBe("MY");
+
+    // Non-MYR live orders with immutable fx_rate_snapshot are valid in RM analytics
+    expect(
+      getStoreAnalyticsMoneyScopeError(
+        [{ id: "o1", status: "paid", total_cents: 2850, created_at: "2026-12-03T00:00:00Z", payment_mode: "live", currency: "SGD", base_currency: "MYR", fx_rate_snapshot: 0.3 }],
+        [],
+        [],
+      ),
+    ).toBeNull();
+    // Un-snapshotted foreign live orders still fail closed
+    expect(
+      getStoreAnalyticsMoneyScopeError(
+        [{ id: "o2", status: "paid", total_cents: 2850, created_at: "2026-12-03T00:00:00Z", payment_mode: "live", currency: "SGD" }],
+        [],
+        [],
+      ),
+    ).toContain("explicit MYR currency");
+
+    // DeliveryCountrySelect has zero unverified Apple Pay strings and includes THB/IDR
+    const deliverySelect = read("src/components/store/DeliveryCountrySelect.tsx");
+    expect(deliverySelect).not.toContain("Apple Pay");
+    expect(deliverySelect).toContain("THB · International Cards");
+    expect(deliverySelect).toContain("IDR · International Cards");
+
+    // LuxuryMediaThumb edge-to-edge photo blending + transparent emblem spotlight
+    const thumb = read("src/components/store/LuxuryMediaThumb.tsx");
+    expect(thumb).toContain("object-cover");
+    expect(thumb).toContain("transparent_emblem");
+
+    // IntroSplash unified fast choreography (<= 950ms, no >1s delays)
+    const splash = read("src/components/intro/IntroSplash.tsx");
+    expect(splash).toContain("const MIN_MS = 850;");
+    expect(splash).toContain("const MAX_MS = 950;");
+    expect(splash).toContain("/icon-intro.webp");
+    expect(splash).not.toMatch(/delay:\s*[123]\.\d/);
+
+    // FCM monochrome badge-96.png + SW version bump
+    expect(read("public/firebase-messaging-sw.js")).toContain('badge: "/badge-96.png"');
+    expect(read("src/lib/fcm.server.ts")).toContain('badge: "/badge-96.png"');
+    expect(existsSync(resolve(process.cwd(), "public/badge-96.png"))).toBe(true);
+    expect(existsSync(resolve(process.cwd(), "public/icon-intro.webp"))).toBe(true);
+
+    // R170 forward-only SQL migration invariants
+    const mig170 = read("supabase/migrations/20261204000000_r170_multicurrency_checkout_and_analytics_fx_v1.sql");
+    expect(mig170).toContain("SET lock_timeout = '8s'");
+    expect(mig170).not.toMatch(/\bTRUNCATE\b/i);
+    expect(mig170).toContain("IF _fx_rate IS NOT NULL OR COALESCE(UPPER(_currency), 'MYR') <> 'MYR' THEN");
+    expect(mig170).toContain("o.base_currency, o.fx_rate_snapshot");
+    expect(mig170).toContain("GRANT EXECUTE ON FUNCTION public.store_merchandise_sales_snapshot_v1(timestamptz,timestamptz)");
   });
 });

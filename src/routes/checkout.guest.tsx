@@ -237,7 +237,7 @@ function GuestCheckoutPage() {
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
   const quoteQuery = useCommerceQuote(
-    { items, shipping_country: country, reward_code: appliedReward?.code ?? null,
+    { items, shipping_country: country, checkout_currency: undefined, reward_code: appliedReward?.code ?? null,
       selected_gift_variant_id: selectedGiftVariantId },
     null,
     !pay && !orderAttempt && !missingKit,

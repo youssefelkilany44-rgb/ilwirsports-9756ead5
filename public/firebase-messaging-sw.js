@@ -4,7 +4,7 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 // Bump on every SW change so error reports are versioned end-to-end.
-const SW_VERSION = "fcm-sw@2026.09.09-4";
+const SW_VERSION = "fcm-sw@2026.12.03-r170";
 const OFFLINE_CACHE = "ilwir-offline-v1";
 const OFFLINE_URL = "/offline.html";
 
@@ -230,7 +230,7 @@ bootstrap().then((messaging) => {
         body,
         icon,
         image,
-        badge: "/icon-192.png",
+        badge: "/badge-96.png",
         data: {
           url,
           campaignId: data.campaignId || null,
@@ -374,7 +374,7 @@ self.addEventListener("notificationclick", (event) => {
           await self.registration.showNotification("ILWIR Sports", {
             body: "We couldn't open that notification. Tap to try again.",
             icon: "/icon-192.png",
-            badge: "/icon-192.png",
+            badge: "/badge-96.png",
             tag: "sw-notif-fallback",
             data: { url },
           });

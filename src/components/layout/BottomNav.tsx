@@ -151,6 +151,7 @@ export function BottomNav() {
               <li key={to} className="flex flex-1 shrink-0 snap-start justify-center min-w-[42px]" data-tab-accent={accent}>
                 <Link
                   to={to}
+                  preload="intent"
                   onClick={() => {
                     setIsMoreOpen(false);
                     navLog("tab", `click ${label}`, { to, from: path, disabled });
@@ -159,8 +160,8 @@ export function BottomNav() {
                   aria-current={active ? "page" : undefined}
                   aria-label={
                     disabled
-                      ? `${label} — ${status === "maintenance" ? t("nav.statusMaintenance") : t("nav.statusComingSoon")}`
-                      : (ariaLabel ?? label)
+                      ? `${localizedLabel} — ${status === "maintenance" ? t("nav.statusMaintenance") : t("nav.statusComingSoon")}`
+                      : localizedLabel
                   }
                   className={cn(
                     "group relative flex w-full min-h-[44px] min-w-[42px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] leading-tight font-semibold normal-case tracking-[-0.015em] transition-colors sm:text-[10px] sm:tracking-normal",
@@ -187,7 +188,7 @@ export function BottomNav() {
                     {status !== "live" && (
                       <span
                         aria-hidden
-                        title={status === "maintenance" ? "Under maintenance" : "Coming soon"}
+                        title={status === "maintenance" ? t("nav.statusMaintenance") : t("nav.statusComingSoon")}
                         className={cn(
                           "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background",
                           status === "maintenance" ? "bg-amber-400" : "bg-rose-400",

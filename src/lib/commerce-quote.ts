@@ -1,5 +1,5 @@
 import type { MembershipTier } from "@/lib/membership-perks";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import { isSupportedHitpayCurrency } from "@/lib/store-currencies";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { resolveCapabilities } from "@/lib/product-capabilities";
 
@@ -114,6 +114,8 @@ export type CommerceQuote = {
   merchandise_total_cents: number;
   payable_shipping_cents: number;
   currency: string;
+  base_currency?: string;
+  fx_rate_snapshot?: number | null;
   applied_rule_ids: string[];
   membership_snapshot: CommerceQuoteInput["membership"];
   quote_version: typeof COMMERCE_QUOTE_VERSION | typeof PERSONALIZED_COMMERCE_QUOTE_VERSION;
@@ -163,7 +165,7 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
   if (!["free", "plus", "pro", "elite"].includes(input.membership.tier) ||
       typeof input.membership.welcome_eligible !== "boolean") throw new Error("QUOTE_INVALID_MEMBERSHIP");
   const currency = input.lines[0].currency;
-  if (!(ALLOWED_STORE_CURRENCIES as readonly string[]).includes(currency)) throw new Error("QUOTE_INVALID_CURRENCY");
+  if (!isSupportedHitpayCurrency(currency)) throw new Error("QUOTE_INVALID_CURRENCY");
   const seen = new Set<string>();
   const personalized = input.lines.some((line) => line.customization !== undefined);
   const lines = [...input.lines].sort((a, b) =>

@@ -2,6 +2,11 @@ import {hasCheckoutPaymentBinding,type CheckoutPaymentBinding} from "@/lib/store
 import { COMMERCE_QUOTE_VERSION, PERSONALIZED_COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { hitpayPaymentRequestsUrl } from "@/lib/hitpay-mode";
 import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
+import {
+  INT4_SAFE_MONEY_MAX_CENTS,
+  formatHitpayPaymentAmount,
+  getHitpayMinAmountCents,
+} from "@/lib/store-currencies";
 
 export async function requirePayableQuote(order: any, now = Date.now()): Promise<HashedCommerceQuote> {
   const quote = order.commerce_quote as HashedCommerceQuote | undefined;
@@ -69,6 +74,13 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
     throw new Error("Your payment is already being prepared or needs reconciliation. Please check this order before retrying.");
   }
   // Never retry an uncertain provider response automatically: a request may already exist.
+  const minAmountCents = getHitpayMinAmountCents(quote.currency);
+  if (quote.grand_total_cents < minAmountCents) {
+    throw new Error(`Order total is below the HitPay minimum for ${quote.currency}.`);
+  }
+  if (quote.grand_total_cents > INT4_SAFE_MONEY_MAX_CENTS) {
+    throw new Error(`Order total exceeds the single-transaction limit for ${quote.currency}. Please switch to USD or MYR.`);
+  }
   let response: Response;
   try {
     // T190: no `webhook` parameter on the create call. HitPay deprecated it —
@@ -79,7 +91,7 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
       method: "POST", signal: AbortSignal.timeout(30000),
       headers: { "Content-Type": "application/x-www-form-urlencoded", "X-BUSINESS-API-KEY": apiKey, "X-Requested-With": "XMLHttpRequest" },
       body: new URLSearchParams({
-        amount: (quote.grand_total_cents / 100).toFixed(2), currency: quote.currency,
+        amount: formatHitpayPaymentAmount(quote.grand_total_cents, quote.currency), currency: quote.currency,
         reference_number: order.id, redirect_url: redirectUrl,
         name: order.shipping_name || "ILWIR Order",
         email: email.trim().toLowerCase(), phone: order.shipping_phone || "",

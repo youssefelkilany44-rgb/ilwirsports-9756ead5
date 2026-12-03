@@ -9,6 +9,13 @@ import { buildProductCustomization, parsePublishedProductInput } from "@/lib/pro
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { productTierAccess } from "@/lib/store/product-tier-restriction";
 import { canBypassGiftStock, evaluateGiftPolicy, selectGiftVariant } from "@/lib/store-gift-policy";
+import {
+  INT4_SAFE_MONEY_MAX_CENTS,
+  PHYSICAL_REGION_CURRENCY,
+  convertMyrCentsToCurrency,
+  isSupportedHitpayCurrency,
+} from "@/lib/store-currencies";
+import { resolveMyrFxRate } from "@/lib/fx-rates.server";
 
 /**
  * Spec 015 T024 — project the catalogue kind onto the two inventory kinds the
@@ -97,6 +104,7 @@ function membershipUnavailable(reason: string): MembershipUnavailableError {
 export type QuoteRequest = {
   items: CommerceLineRequest[];
   shipping_country?: string;
+  checkout_currency?: string | null;
   reward_code?: string | null;
   selected_gift_variant_id?: string | null;
 };
@@ -375,6 +383,76 @@ export async function resolveCommerceQuote(
   // A MYR 0 cart completes through the free-claim rail, never the payment rail
   // (FR-D01). Surface the mapped code so the UI sends the shopper there.
   if (calculated.grand_total_cents === 0) throw new Error("QUOTE_ZERO_TOTAL_USE_FREE_CLAIM");
+
+  // R170: Multi-currency settlement conversion from MYR base.
+  // Physical orders follow shipping region (MY->MYR, SG->SGD, BN->BND, TH->THB, ID->IDR, INTL->USD)
+  // unless an explicit supported checkout_currency is requested (e.g. Paid Digital 134 currencies).
+  const requestedCur = (request.checkout_currency ?? "").trim().toUpperCase();
+  const targetCurrency =
+    requestedCur && isSupportedHitpayCurrency(requestedCur)
+      ? requestedCur
+      : calculated.shipping_region
+        ? PHYSICAL_REGION_CURRENCY[region]
+        : calculated.currency;
+
+  if (calculated.currency === "MYR" && targetCurrency !== "MYR") {
+    const fx = await resolveMyrFxRate(targetCurrency);
+    const conv = (myrCents: number) => convertMyrCentsToCurrency(myrCents, targetCurrency, fx.rate);
+    const convLines = calculated.lines.map((line) => {
+      const unit = conv(line.unit_price_cents);
+      const baseLine = unit * line.quantity;
+      const prodDisc = conv(line.product_discount_cents);
+      return {
+        ...line,
+        currency: targetCurrency,
+        unit_price_cents: unit,
+        base_line_cents: baseLine,
+        product_discount_cents: prodDisc,
+        eligible_line_cents: Math.max(0, baseLine - prodDisc),
+      };
+    });
+    const baseSubtotal = convLines.reduce((sum, l) => sum + l.base_line_cents, 0);
+    const prodDiscounts = calculated.product_discounts.map((d) => ({ ...d, amount_cents: conv(d.amount_cents) }));
+    const eligibleSubtotal = Math.max(0, baseSubtotal - prodDiscounts.reduce((s, d) => s + d.amount_cents, 0));
+    const orderDiscounts = calculated.order_discounts.map((d) => ({
+      ...d,
+      amount_cents: Math.min(eligibleSubtotal, conv(d.amount_cents)),
+    }));
+    const orderDiscountTotal = orderDiscounts.reduce((s, d) => s + d.amount_cents, 0);
+    const merchandiseTotal = Math.max(0, eligibleSubtotal - orderDiscountTotal);
+    const shippingCents = conv(calculated.shipping_cents);
+    const shippingDiscountCents = Math.min(shippingCents, conv(calculated.shipping_discount_cents));
+    const shippingDiscounts = calculated.shipping_discounts.map((d) => ({
+      ...d,
+      amount_cents: Math.min(shippingCents, conv(d.amount_cents)),
+    }));
+    const payableShipping = Math.max(0, shippingCents - shippingDiscountCents);
+    const taxCents = conv(calculated.tax_cents);
+    const grandTotal = merchandiseTotal + payableShipping + taxCents;
+    if (grandTotal > INT4_SAFE_MONEY_MAX_CENTS) {
+      throw new Error(`QUOTE_CURRENCY_LIMIT_EXCEEDED:${targetCurrency}`);
+    }
+    calculated = {
+      ...calculated,
+      lines: convLines,
+      base_subtotal_cents: baseSubtotal,
+      product_discounts: prodDiscounts,
+      eligible_order_subtotal_cents: eligibleSubtotal,
+      order_discounts: orderDiscounts,
+      shipping_qualifying_subtotal_cents: conv(calculated.shipping_qualifying_subtotal_cents),
+      shipping_cents: shippingCents,
+      shipping_discount_cents: shippingDiscountCents,
+      shipping_discounts: shippingDiscounts,
+      tax_cents: taxCents,
+      merchandise_total_cents: merchandiseTotal,
+      payable_shipping_cents: payableShipping,
+      grand_total_cents: grandTotal,
+      currency: targetCurrency,
+      base_currency: "MYR",
+      fx_rate_snapshot: fx.rate,
+    };
+  }
+
   return hashCommerceQuote(calculated);
 }
 

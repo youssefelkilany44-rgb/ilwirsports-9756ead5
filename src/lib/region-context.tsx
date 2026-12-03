@@ -29,9 +29,11 @@ import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
 import {
   buildRegion,
+  clearRegionCache,
   resolveRegion,
   detectFromLocale,
   detectFromTimezone,
+  readCountryOverrideFromSearch,
   COUNTRY_CURRENCY,
   DEFAULT_REGION,
   type Region,
@@ -267,8 +269,33 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
 
-  // Re-resolve whenever any input signal changes.
+  // Re-resolve whenever any input signal changes (also honoring ?country=SG|BN|TH|ID|US|MY|reset).
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const override = readCountryOverrideFromSearch(window.location.search);
+      if (override === "RESET") {
+        clearRegionCache();
+        writeJson(MANUAL_KEY, false);
+        setLocalManual(false);
+        try {
+          document.cookie = "ilwir_market=; Path=/; Max-Age=0; SameSite=Lax";
+        } catch {
+          /* ignore */
+        }
+      } else if (override) {
+        const next = buildRegion(override, "user", null);
+        setRegionState(next);
+        try {
+          localStorage.setItem("ilwir.region.v1", JSON.stringify({ region: next, ts: Date.now() }));
+          document.cookie = `ilwir_market=${encodeURIComponent(override)}; Path=/; Max-Age=2592000; SameSite=Lax`;
+        } catch {
+          /* ignore */
+        }
+        writeJson(MANUAL_KEY, true);
+        setLocalManual(true);
+        return;
+      }
+    }
     const next = resolveRegion({
       userPreferredCountry,
       userPreferredCity,

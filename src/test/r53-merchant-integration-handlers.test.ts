@@ -10,7 +10,7 @@ import channel from "@/lib/mcp/tools/store-reconcile-channel-prices";
 import tax from "@/lib/mcp/tools/store-preview-tax";
 const ctx={isAuthenticated:()=>true,getUserId:()=>"actor"} as any;
 const item:feeds.FeedItem={id:"item",itemGroupId:"product",title:"Kit",description:"Fixture",link:"https://ilwirsports.app/product/kit",imageLink:"https://example.com/kit.jpg",additionalImages:[],availability:"in_stock",price:"79.05 MYR",condition:"new",brand:"ILWIR"};
-const request={items:[{variant_id:"00000000-0000-4000-8000-000000000001",quantity:1}],shipping_country:"MY",reward_code:undefined,selected_gift_variant_id:undefined};
+const request={items:[{variant_id:"00000000-0000-4000-8000-000000000001",quantity:1}],shipping_country:"MY",checkout_currency:undefined,reward_code:undefined,selected_gift_variant_id:undefined};
 const check=(tool:any,r:any)=>expect(z.object(tool.outputSchema).strict().safeParse(r.structuredContent).success).toBe(true);
 beforeEach(()=>{
  vi.restoreAllMocks();

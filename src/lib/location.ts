@@ -291,6 +291,32 @@ export type ResolveOptions = {
   ipCountry?: string | null;
 };
 
+/** Detect known search engine / social preview crawlers so SEO HTML defaults to MYR. */
+export function isSearchCrawlerUserAgent(ua: string | null | undefined): boolean {
+  if (!ua) return false;
+  return /googlebot|bingbot|yandex|baiduspider|duckduckbot|slurp|facebookexternalhit|twitterbot|linkedinbot|applebot|semrushbot|ahrefsbot|gptbot|claudebot|perplexitybot/i.test(
+    ua,
+  );
+}
+
+/**
+ * Parse `?country=SG|BN|TH|ID|US|MY|reset` preview override from URL search string
+ * so Malaysian operators can test every regional storefront & checkout flow from KL.
+ */
+export function readCountryOverrideFromSearch(search: string | null | undefined): string | "RESET" | null {
+  if (!search) return null;
+  try {
+    const params = new URLSearchParams(search);
+    const raw = (params.get("country") ?? "").trim().toUpperCase();
+    if (!raw) return null;
+    if (raw === "RESET") return "RESET";
+    if (/^[A-Z]{2}$/.test(raw)) return raw;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function resolveRegion(opts: ResolveOptions = {}): Region {
   // 1. User saved preference always wins.
   if (opts.userPreferredCountry) {
@@ -307,12 +333,11 @@ export function resolveRegion(opts: ResolveOptions = {}): Region {
     return buildRegion(cached.country, "saved", cached.city);
   }
 
-  // 3. Locale.
-  const locale = typeof navigator !== "undefined" ? navigator.language : null;
-  const localeCountry = detectFromLocale(locale);
-  if (localeCountry) return buildRegion(localeCountry, "locale");
+  // 3. Server CF-IPCountry takes priority over browser locale (many Malaysian &
+  // SEA phones report navigator.language === "en-US").
+  if (opts.ipCountry) return buildRegion(opts.ipCountry, "ip");
 
-  // 4. Timezone.
+  // 4. Timezone (more reliable than generic en-US locale).
   let tz: string | null = null;
   try {
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
@@ -322,8 +347,10 @@ export function resolveRegion(opts: ResolveOptions = {}): Region {
   const tzCountry = detectFromTimezone(tz);
   if (tzCountry) return buildRegion(tzCountry, "timezone");
 
-  // 5. IP fallback.
-  if (opts.ipCountry) return buildRegion(opts.ipCountry, "ip");
+  // 5. Locale fallback.
+  const locale = typeof navigator !== "undefined" ? navigator.language : null;
+  const localeCountry = detectFromLocale(locale);
+  if (localeCountry) return buildRegion(localeCountry, "locale");
 
   // 6. Default.
   return DEFAULT_REGION;

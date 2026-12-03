@@ -1,3 +1,5 @@
+import { normalizeCentsToMyr } from "@/lib/store-currencies";
+
 export type StoreAnalyticsOrder = {
   id?: string | null;
   status: string;
@@ -5,6 +7,8 @@ export type StoreAnalyticsOrder = {
   created_at: string;
   payment_mode?: string | null;
   currency?: string | null;
+  base_currency?: string | null;
+  fx_rate_snapshot?: number | null;
   guest_email?: string | null;
   user_id?: string | null;
 };
@@ -119,7 +123,15 @@ export function getStoreAnalyticsMoneyScopeError(
       o.status === "refund_requested" || financialIds.has(o.id ?? "");
     if (!financial) continue;
     if (!isLiveOrder(o)) return "Financial analytics unavailable: order payment mode is unverified.";
-    if (o.currency !== "MYR") return "Financial analytics unavailable: the RM report requires an explicit MYR currency; use a currency-specific reconciliation.";
+    if (o.currency !== "MYR") {
+      const hasValidFx =
+        typeof o.fx_rate_snapshot === "number" &&
+        Number.isFinite(o.fx_rate_snapshot) &&
+        o.fx_rate_snapshot > 0;
+      if (!hasValidFx) {
+        return "Financial analytics unavailable: the RM report requires an explicit MYR currency; use a currency-specific reconciliation.";
+      }
+    }
   }
   for (const p of payments) {
     const o = byId.get(p.order_id);
@@ -148,8 +160,14 @@ function isValidCents(amount: number | null): amount is number {
   return Number.isSafeInteger(amount) && (amount ?? 0) > 0;
 }
 
+function orderTotalMyrCents(order: StoreAnalyticsOrder): number {
+  const raw = order.total_cents ?? 0;
+  if (!raw) return 0;
+  return normalizeCentsToMyr(raw, order.currency, order.fx_rate_snapshot) ?? raw;
+}
+
 function sumOrders(orders: StoreAnalyticsOrder[]): number {
-  return orders.reduce((sum, order) => sum + (order.total_cents ?? 0), 0);
+  return orders.reduce((sum, order) => sum + orderTotalMyrCents(order), 0);
 }
 
 /** Read a complete query in stable, bounded PostgREST pages. */

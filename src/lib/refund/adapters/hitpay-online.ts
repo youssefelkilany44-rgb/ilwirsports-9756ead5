@@ -1,4 +1,5 @@
 import { hitpayApiBase, resolveHitpayCredentials, type HitpayMode } from "@/lib/hitpay-mode";
+import { formatHitpayPaymentAmount } from "@/lib/store-currencies";
 import type { PaymentRow, RefundAdapterResult, RefundRailAdapter } from "../rail";
 
 export interface HitpayOnlineAdapterOptions {
@@ -69,7 +70,7 @@ export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
     }
     const paymentId = explicitChargeId || (await this.resolveChargeId(String(requestId)));
 
-    const amountDecimal = (amount / 100).toFixed(2);
+    const amountDecimal = formatHitpayPaymentAmount(amount, (paymentRow as { currency?: string | null }).currency || "MYR");
 
     const response = await this.fetch(this.baseUrl, {
       method: "POST",

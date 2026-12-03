@@ -366,6 +366,9 @@ export function DigitalCurrencySelect({
           </ul>
         </div>
       )}
+      <p className="mt-1.5 text-[11px] font-medium text-amber-600 dark:text-gold/90" data-testid="digital-currency-helper">
+        {t("checkout.digitalCurrencyHelper")}
+      </p>
     </div>
   );
 }

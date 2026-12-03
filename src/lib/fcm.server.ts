@@ -268,7 +268,7 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
       fcm_options: input.url ? { link: input.url } : undefined,
       notification: {
         icon: input.iconUrl || "/icon-192.png",
-        badge: "/icon-192.png",
+        badge: "/badge-96.png",
       },
     },
     // Spec 017 FR-017-40: native apps (Capacitor) show these on the LOCK
