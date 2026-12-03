@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, User, Trophy, Moon, Bell, ShieldAlert, Lock, LifeBuoy, ShieldCheck, FileText, KeyRound, Link2, Smartphone, Eye, EyeOff, AtSign, Users, CloudMoon, CalendarDays, Sun, Languages, Globe, Download, Trash2, type LucideIcon } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 type Entry = {
   label: string;
@@ -216,6 +217,7 @@ const ENTRIES: Entry[] = [
 ];
 
 export function SettingsSearch() {
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const trimmed = q.trim().toLowerCase();
 
@@ -224,21 +226,21 @@ export function SettingsSearch() {
     const tokens = trimmed.split(/\s+/);
     return ENTRIES.filter((e) => {
       const hay = `${e.label} ${e.hint} ${e.keywords}`.toLowerCase();
-      return tokens.every((t) => hay.includes(t));
+      return tokens.every((tok) => hay.includes(tok));
     }).slice(0, 12);
   }, [trimmed]);
 
   return (
     <section className="mt-5">
       <label className="relative block">
-        <span className="sr-only">Search settings</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist" />
+        <span className="sr-only">{t("settings.search.label")}</span>
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist" />
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search settings…"
-          className="w-full rounded-full border border-border bg-card/60 py-3 pl-10 pr-4 text-sm text-pearl placeholder:text-mist backdrop-blur-xl focus:border-emerald-glow/60 focus:outline-none focus:ring-2 focus:ring-emerald-glow/20"
+          placeholder={t("settings.search.placeholder")}
+          className="w-full rounded-full border border-border bg-card/60 py-3 ps-10 pe-4 text-sm text-pearl placeholder:text-mist backdrop-blur-xl focus:border-emerald-glow/60 focus:outline-none focus:ring-2 focus:ring-emerald-glow/20"
         />
       </label>
 
@@ -246,9 +248,9 @@ export function SettingsSearch() {
         <div className="mt-3 overflow-hidden rounded-3xl border border-border bg-card/70 backdrop-blur-xl">
           {results.length === 0 ? (
             <div className="px-5 py-6 text-center">
-              <p className="text-sm text-mist">No matching settings</p>
+              <p className="text-sm text-mist">{t("settings.search.empty")}</p>
               <p className="mt-1 text-[11px] text-mist">
-                Try "password", "ramadan", "notifications"…
+                {t("settings.search.hint")}
               </p>
             </div>
           ) : (

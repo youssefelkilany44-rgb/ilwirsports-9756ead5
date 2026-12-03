@@ -16,7 +16,8 @@ export type WalkthroughId =
   | "sessions"
   | "profile"
   | "deen"
-  | "store";
+  | "store"
+  | "language_settings";
 
 export const WALKTHROUGH_IDS: readonly WalkthroughId[] = [
   "create_session",
@@ -29,6 +30,7 @@ export const WALKTHROUGH_IDS: readonly WalkthroughId[] = [
   "profile",
   "deen",
   "store",
+  "language_settings",
 ];
 
 export type Guide = {
@@ -141,6 +143,16 @@ const EN: Record<WalkthroughId, Guide> = {
     ],
     destination: { to: "/_tabs/store", label: "Open Store" },
   },
+  language_settings: {
+    title: "Change app language",
+    intro: "Switch ILWIR between English, Malay, Arabic, Indonesian, Turkish, Urdu, French, and Chinese.",
+    steps: [
+      "Open Settings and scroll to Language",
+      "Tap your preferred language",
+      "Every tab updates immediately — including RTL layout for Arabic & Urdu",
+    ],
+    destination: { to: "/settings#language-settings", label: "Open Language settings" },
+  },
 };
 
 // Concise translations for the top-level metadata (title + intro).
@@ -217,6 +229,16 @@ const MS: LocaleDict = {
     title: "Kedai & boost",
     intro: "Peralatan pilihan pemain ILWIR & XP boost aktif.",
   },
+  language_settings: {
+    title: "Tukar bahasa aplikasi",
+    intro: "Tukar ILWIR antara Bahasa Inggeris, Melayu, Arab, Indonesia, Turki, Urdu, Perancis, dan Cina.",
+    steps: [
+      "Buka Tetapan dan tatal ke Bahasa",
+      "Ketuk bahasa pilihan anda",
+      "Semua tab dikemas kini serta-merta — termasuk susun atur RTL untuk Arab & Urdu",
+    ],
+    destination: { to: "/settings#language-settings", label: "Buka Tetapan Bahasa" },
+  },
 };
 
 const AR: LocaleDict = {
@@ -266,6 +288,16 @@ const AR: LocaleDict = {
   profile: { ...EN.profile, title: "حسّن ملفك", intro: "الملف الكامل يبني الثقة بسرعة." },
   deen: { ...EN.deen, title: "أساسيات الدين", intro: "الأوقات، القبلة، أقرب مسجد — تبويب واحد." },
   store: { ...EN.store, title: "المتجر والدفعات", intro: "معدات يختارها لاعبو ILWIR." },
+  language_settings: {
+    title: "تغيير لغة التطبيق",
+    intro: "بدّل ILWIR بين العربية والإنجليزية والماليزية والإندونيسية والتركية والأردية والفرنسية والصينية.",
+    steps: [
+      "افتح الإعدادات وانتقل إلى اللغة",
+      "اضغط على لغتك المفضلة",
+      "تتحدث جميع التبويبات فوراً مع دعم اتجاه اليمين إلى اليسار",
+    ],
+    destination: { to: "/settings#language-settings", label: "افتح إعدادات اللغة" },
+  },
 };
 
 const ID: LocaleDict = {
@@ -331,6 +363,16 @@ const ID: LocaleDict = {
   },
   deen: { ...EN.deen, title: "Deen esensial", intro: "Salat, kiblat, masjid — satu tab." },
   store: { ...EN.store, title: "Toko & boost", intro: "Perlengkapan pilihan pemain ILWIR." },
+  language_settings: {
+    title: "Ubah bahasa aplikasi",
+    intro: "Ganti ILWIR antara Inggris, Melayu, Arab, Indonesia, Turki, Urdu, Prancis, dan Mandarin.",
+    steps: [
+      "Buka Pengaturan lalu gulir ke Bahasa",
+      "Ketuk bahasa pilihan Anda",
+      "Semua tab langsung diperbarui termasuk tata letak RTL untuk Arab & Urdu",
+    ],
+    destination: { to: "/settings#language-settings", label: "Buka Pengaturan Bahasa" },
+  },
 };
 
 const TR: LocaleDict = {
@@ -384,6 +426,16 @@ const TR: LocaleDict = {
   profile: { ...EN.profile, title: "Profilini parlat", intro: "Tam profil hızlı güven yaratır." },
   deen: { ...EN.deen, title: "Deen temelleri", intro: "Vakitler, kıble, cami — tek sekmede." },
   store: { ...EN.store, title: "Mağaza & boost", intro: "ILWIR oyuncularının seçtiği ekipman." },
+  language_settings: {
+    title: "Uygulama dilini değiştir",
+    intro: "ILWIR uygulamasını Türkçe, İngilizce, Arapça, Malayca, Endonezce, Urduca, Fransızca ve Çince arasında değiştirin.",
+    steps: [
+      "Ayarlar sayfasını açın ve Dil bölümüne gidin",
+      "Tercih ettiğiniz dile dokunun",
+      "Tüm sekmeler anında güncellenir",
+    ],
+    destination: { to: "/settings#language-settings", label: "Dil ayarlarını aç" },
+  },
 };
 
 const UR: LocaleDict = {
@@ -445,6 +497,16 @@ const UR: LocaleDict = {
   },
   deen: { ...EN.deen, title: "دین بنیادیں", intro: "اوقات، قبلہ، مسجد — ایک ٹیب۔" },
   store: { ...EN.store, title: "اسٹور اور بوسٹ", intro: "ILWIR کھلاڑیوں کا منتخب سامان۔" },
+  language_settings: {
+    title: "ایپ کی زبان تبدیل کریں",
+    intro: "ILWIR کو اردو، عربی، انگریزی، ملائی، انڈونیشی، ترکی، فرانسیسی اور چینی میں تبدیل کریں۔",
+    steps: [
+      "سیٹنگز کھولیں اور زبان کے حصے پر جائیں",
+      "اپنی پسندیدہ زبان منتخب کریں",
+      "تمام ٹیبز فوری طور پر اپ ڈیٹ ہو جائیں گے",
+    ],
+    destination: { to: "/settings#language-settings", label: "زبان کی سیٹنگز کھولیں" },
+  },
 };
 
 const FR: LocaleDict = {
@@ -514,14 +576,128 @@ const FR: LocaleDict = {
     title: "Boutique & boosts",
     intro: "Équipements choisis par les joueurs ILWIR.",
   },
+  language_settings: {
+    title: "Changer la langue",
+    intro: "Basculez ILWIR entre français, anglais, arabe, malais, indonésien, turc, ourdou et chinois.",
+    steps: [
+      "Ouvrez Paramètres puis allez sur Langue",
+      "Touchez votre langue préférée",
+      "Tous les onglets se mettent à jour immédiatement",
+    ],
+    destination: { to: "/settings#language-settings", label: "Ouvrir les paramètres de langue" },
+  },
 };
 
 const ZH: LocaleDict = {
-  deen: { ...EN.deen, title: "信仰与礼拜", intro: "礼拜时间、朝向与附近清真寺一站查看。" },
+  create_session: {
+    title: "发起你的第一场球局",
+    intro: "设置运动项目、场馆、日期与人数，约 90 秒即可完成。",
+    steps: [
+      "在目标页点击发起球局",
+      "选择运动 → 场馆 → 日期 → 人数",
+      "核对信息并发布",
+    ],
+    destination: { to: "/sessions/new", label: "打开发起球局" },
+  },
+  join_session: {
+    title: "加入一场球局",
+    intro: "查找附近的球局，一键报名并获取签到二维码。",
+    steps: [
+      "浏览球局列表",
+      "点击感兴趣的场次卡片",
+      "点击加入——系统将为你生成签到二维码",
+    ],
+    destination: { to: "/discover", label: "探索球局" },
+  },
+  check_in_qr: {
+    title: "二维码签到",
+    intro: "到场后向主办人出示二维码即可完成出勤签到。",
+    steps: [
+      "从首页或球局标签页打开你的场次",
+      "点击显示二维码 / 签到",
+      "让主办人扫码，页面将即时显示确认",
+    ],
+    destination: { to: "/sessions/mine", label: "我的球局" },
+  },
+  update_profile: {
+    title: "完善个人资料",
+    intro: "补充手机号、城市与头像，让主办人和队友快速认出你。",
+    steps: [
+      "打开编辑资料",
+      "填写或更新手机号与所在城市",
+      "保存——勾选标记会确认格式正确",
+    ],
+    destination: { to: "/settings/account/edit", label: "编辑资料" },
+  },
+  change_profile_photo: {
+    title: "更换头像",
+    intro: "几秒钟即可更新你的运动头像——裁剪后自动保存。",
+    steps: [
+      "打开个人页 → 编辑资料",
+      "在头像上点击相机或相册",
+      "裁剪调整后点击确认——系统自动保存",
+    ],
+    destination: { to: "/settings/account/edit", label: "立即更换头像" },
+  },
+  find_mosque: {
+    title: "查找最近的清真寺",
+    intro: "信仰标签页提供礼拜时间、朝向与附近清真寺信息。",
+    steps: [
+      "打开信仰标签页",
+      "按提示开启定位权限",
+      "查看距离、礼拜时间与克尔白朝向",
+    ],
+    destination: { to: "/_tabs/deen", label: "打开信仰页" },
+  },
+  sessions: {
+    title: "寻找下一场球局",
+    intro: "球局标签页展示今晚与本周末你附近的活动。",
+    steps: [
+      "打开球局标签页",
+      "按运动项目或空闲时间筛选",
+      "点击场次查看主办人、场馆与礼拜时间提示",
+    ],
+    destination: { to: "/discover", label: "打开球局" },
+  },
+  profile: {
+    title: "打磨你的个人资料",
+    intro: "完整的资料有助于主办人和队友更快建立信任。",
+    steps: [
+      "打开编辑资料",
+      "完善头像、手机号与城市",
+      "保存——你的等级光环会自动更新",
+    ],
+    destination: { to: "/settings/account/edit", label: "编辑资料" },
+  },
+  deen: {
+    title: "信仰与礼拜",
+    intro: "礼拜时间、朝向与附近清真寺一站查看。",
+    steps: [
+      "打开信仰标签页",
+      "开启定位以获取当地礼拜时间",
+      "点击清真寺卡片查看路线导航",
+    ],
+    destination: { to: "/_tabs/deen", label: "打开信仰页" },
+  },
   store: {
-    ...EN.store,
     title: "商店与装备",
-    intro: "ILWIR 球友严选球衣与运动装备。",
+    intro: "ILWIR 球友严选球衣、装备与经验值加速。",
+    steps: [
+      "打开商店标签页",
+      "浏览社区精选与热门装备",
+      "生效中的加速会在个人页横幅显示",
+    ],
+    destination: { to: "/_tabs/store", label: "打开商店" },
+  },
+  language_settings: {
+    title: "切换应用语言",
+    intro: "在中文、英文、阿拉伯语、马来语、印尼语、土耳其语、乌尔都语与法语之间自由切换。",
+    steps: [
+      "打开设置并滚动到语言区域",
+      "点击你想使用的语言",
+      "所有标签页立即更新，阿拉伯语与乌尔都语自动启用 RTL 布局",
+    ],
+    destination: { to: "/settings#language-settings", label: "打开语言设置" },
   },
 };
 

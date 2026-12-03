@@ -9,6 +9,7 @@ import {
   type HapticCapability,
 } from "@/lib/haptics";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const CAPABILITY_LABEL: Record<HapticCapability, string> = {
@@ -19,6 +20,7 @@ const CAPABILITY_LABEL: Record<HapticCapability, string> = {
 };
 
 export function HapticsSettings() {
+  const { t } = useI18n();
   const enabled = useHapticsPrefsStore((s) => s.enabled);
   const setEnabled = useHapticsPrefsStore((s) => s.setEnabled);
   const [capability, setCapability] = useState<HapticCapability>("visual");
@@ -48,7 +50,7 @@ export function HapticsSettings() {
           <Vibrate className="h-4 w-4 shrink-0 text-emerald-glow" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-sm font-bold text-pearl">Reward haptics</h2>
+              <h2 className="font-display text-sm font-bold text-pearl">{t("settings.haptics.title")}</h2>
               <span
                 data-testid="haptic-capability-badge"
                 className="rounded-full border border-border bg-onyx/40 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gold"
@@ -57,7 +59,7 @@ export function HapticsSettings() {
               </span>
             </div>
             <p className="mt-0.5 text-[11px] text-mist">
-              Tactile feedback for Barakah mode, session joins, XP unlocks, streak hits &amp; coupon copies.
+              {t("settings.haptics.desc")}
             </p>
           </div>
         </div>
@@ -65,7 +67,7 @@ export function HapticsSettings() {
           type="button"
           role="switch"
           aria-checked={enabled}
-          aria-label="Toggle reward haptics"
+          aria-label={t("settings.haptics.toggleAria")}
           onClick={toggle}
           className={cn(
             "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition",
@@ -75,7 +77,7 @@ export function HapticsSettings() {
           <span
             className={cn(
               "inline-block h-4 w-4 transform rounded-full bg-white shadow transition",
-              enabled ? "translate-x-5" : "translate-x-1",
+              enabled ? "translate-x-5 rtl:-translate-x-5" : "translate-x-1 rtl:-translate-x-1",
             )}
           />
         </button>

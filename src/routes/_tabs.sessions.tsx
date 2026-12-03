@@ -1075,7 +1075,7 @@ function SessionsPage() {
           {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyUnavailable && (
             <div role="alert" className="mx-5 my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               Session history is temporarily unavailable. Your current and hosted games are still visible.
-              <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={() => void refetchGrouped()}>Retry history</button>
+              <button type="button" className="ms-2 min-h-11 font-semibold underline" onClick={() => void refetchGrouped()}>{t("sessions.retryHistory")}</button>
             </div>
           )}
           {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyTruncated && (
@@ -1091,7 +1091,7 @@ function SessionsPage() {
             <section role="alert" data-testid="my-sessions-load-error" className="mx-5 my-5 rounded-2xl border border-amber-400/40 bg-card p-5 text-sm text-pearl">
               <p className="font-semibold">Couldn’t load My Sessions.</p>
               <p className="mt-2 text-mist">Your sessions haven’t been deleted. Check your connection and try again.</p>
-              <button type="button" className="mt-3 min-h-11 rounded-full border border-emerald-core/50 px-4 text-emerald-glow" onClick={() => void refetchGrouped()}>Try again</button>
+              <button type="button" className="mt-3 min-h-11 rounded-full border border-emerald-core/50 px-4 text-emerald-glow" onClick={() => void refetchGrouped()}>{t("sessions.tryAgain")}</button>
             </section>
           ) : <SessionsList
             list={displayList}

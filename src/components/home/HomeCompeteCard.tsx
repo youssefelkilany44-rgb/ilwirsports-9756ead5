@@ -44,7 +44,7 @@ export function HomeCompeteCard() {
   if (!canEnter) {
     return (
       <section
-        aria-label="Compete arena — coming soon"
+        aria-label={t("home.compete.comingSoonAria")}
         data-testid="home-compete-locked-card"
         style={{ background: "var(--surface-card-emerald)" }}
         className="relative mx-5 mt-3 overflow-hidden rounded-3xl border border-gold/40 shadow-[0_12px_36px_-10px_oklch(0.76_0.13_85_/_0.3)]"
@@ -62,7 +62,7 @@ export function HomeCompeteCard() {
             </p>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold-ink">
               <Lock className="h-3 w-3" aria-hidden />
-              <span className={reduced ? undefined : "ilwir-live-shimmer"}>Coming Soon</span>
+              <span className={reduced ? undefined : "ilwir-live-shimmer"}>{t("home.compete.comingSoon")}</span>
             </span>
           </div>
 
@@ -70,7 +70,7 @@ export function HomeCompeteCard() {
             {t("home.compete.title")}
           </h2>
           <p className="mt-1 text-[12px] leading-relaxed text-mist">
-            Flex League, Team Leagues &amp; Tournaments are being tuned by the ILWIR arena team before public launch.
+            {t("home.compete.tuningDesc")}
           </p>
 
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gold/20 pt-3 opacity-80">

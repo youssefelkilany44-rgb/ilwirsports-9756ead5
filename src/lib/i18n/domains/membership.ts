@@ -29,6 +29,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Confirm switch",
   },
   ms: {
+    "membership.statusUnavailable": "Status keahlian tidak tersedia",
+    "membership.statusUnavailableRetry": "Status keahlian tidak tersedia. Cuba lagi.",
+    "membership.statusChecking": "Menyemak status keahlian…",
+    "membership.statusBeforeClub":
+      "Status keahlian tidak tersedia. Cuba lagi sebelum mencipta kelab.",
+    "membership.statusBeforeTeam":
+      "Status keahlian tidak tersedia. Cuba lagi sebelum mencipta pasukan.",
+    "membership.statusBeforeRegister":
+      "Status keahlian tidak tersedia. Cuba lagi sebelum mendaftar.",
+    "membership.statusBeforeAi":
+      "Status keahlian tidak tersedia. Cuba lagi sebelum menggunakan Panggilan Pengesahan AI.",
+    "membership.statusBeforeFixtures":
+      "Status keahlian tidak tersedia. Cuba lagi untuk membuka alat jadual peringkat.",
+    "membership.statusBeforePlaybook": "Cuba lagi sebelum membuka Playbook ahli.",
+    "membership.statusBeforeOverview": "Cuba lagi sebelum membuka ringkasan keahlian anda.",
+    "membership.statusCardPending": "Kad akan sedia selepas keahlian disahkan.",
+    "membership.insightsHidden":
+      "Cerapan AI kekal tersembunyi sehingga status keahlian dapat disahkan.",
     "membership.checkoutUnavailable":
       "Pembayaran tidak tersedia buat sementara waktu. Anda tidak dicaj.",
     "membership.checkoutRetry": "Cuba lagi",
@@ -39,6 +57,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Sahkan pertukaran",
   },
   ar: {
+    "membership.statusUnavailable": "حالة العضوية غير متاحة",
+    "membership.statusUnavailableRetry": "حالة العضوية غير متاحة. أعد المحاولة.",
+    "membership.statusChecking": "جارٍ التحقق من حالة العضوية…",
+    "membership.statusBeforeClub":
+      "حالة العضوية غير متاحة. أعد المحاولة قبل إنشاء نادٍ.",
+    "membership.statusBeforeTeam":
+      "حالة العضوية غير متاحة. أعد المحاولة قبل إنشاء فريق.",
+    "membership.statusBeforeRegister":
+      "حالة العضوية غير متاحة. أعد المحاولة قبل التسجيل.",
+    "membership.statusBeforeAi":
+      "حالة العضوية غير متاحة. أعد المحاولة قبل استخدام مكالمات التأكيد الذكية.",
+    "membership.statusBeforeFixtures":
+      "حالة العضوية غير متاحة. أعد المحاولة لفتح أدوات الجدول حسب الفئة.",
+    "membership.statusBeforePlaybook": "أعد المحاولة قبل فتح دليل الأعضاء.",
+    "membership.statusBeforeOverview": "أعد المحاولة قبل فتح ملخص عضويتك.",
+    "membership.statusCardPending": "ستكون البطاقة جاهزة بعد التحقق من العضوية.",
+    "membership.insightsHidden":
+      "تبقى تحليلات الذكاء الاصطناعي مخفية حتى يتم التحقق من حالة العضوية.",
     "membership.checkoutUnavailable": "الدفع غير متاح مؤقتًا. لم يتم خصم أي مبلغ منك.",
     "membership.checkoutRetry": "أعد المحاولة",
     "membership.downgradeConfirmTitle": "التبديل إلى {tier}؟",
@@ -48,6 +84,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "تأكيد التبديل",
   },
   id: {
+    "membership.statusUnavailable": "Status keanggotaan tidak tersedia",
+    "membership.statusUnavailableRetry": "Status keanggotaan tidak tersedia. Coba lagi.",
+    "membership.statusChecking": "Memeriksa status keanggotaan…",
+    "membership.statusBeforeClub":
+      "Status keanggotaan tidak tersedia. Coba lagi sebelum membuat klub.",
+    "membership.statusBeforeTeam":
+      "Status keanggotaan tidak tersedia. Coba lagi sebelum membuat tim.",
+    "membership.statusBeforeRegister":
+      "Status keanggotaan tidak tersedia. Coba lagi sebelum mendaftar.",
+    "membership.statusBeforeAi":
+      "Status keanggotaan tidak tersedia. Coba lagi sebelum menggunakan Panggilan Konfirmasi AI.",
+    "membership.statusBeforeFixtures":
+      "Status keanggotaan tidak tersedia. Coba lagi untuk membuka alat jadwal tingkat.",
+    "membership.statusBeforePlaybook": "Coba lagi sebelum membuka Playbook anggota.",
+    "membership.statusBeforeOverview": "Coba lagi sebelum membuka ringkasan keanggotaan Anda.",
+    "membership.statusCardPending": "Kartu akan siap setelah keanggotaan diverifikasi.",
+    "membership.insightsHidden":
+      "Wawasan AI tetap tersembunyi hingga status keanggotaan dapat diverifikasi.",
     "membership.checkoutUnavailable":
       "Pembayaran sementara tidak tersedia. Anda tidak dikenakan biaya.",
     "membership.checkoutRetry": "Coba lagi",
@@ -58,6 +112,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Konfirmasi peralihan",
   },
   tr: {
+    "membership.statusUnavailable": "Üyelik durumu kullanılamıyor",
+    "membership.statusUnavailableRetry": "Üyelik durumu kullanılamıyor. Tekrar deneyin.",
+    "membership.statusChecking": "Üyelik durumu kontrol ediliyor…",
+    "membership.statusBeforeClub":
+      "Üyelik durumu kullanılamıyor. Kulüp oluşturmadan önce tekrar deneyin.",
+    "membership.statusBeforeTeam":
+      "Üyelik durumu kullanılamıyor. Takım oluşturmadan önce tekrar deneyin.",
+    "membership.statusBeforeRegister":
+      "Üyelik durumu kullanılamıyor. Kaydolmadan önce tekrar deneyin.",
+    "membership.statusBeforeAi":
+      "Üyelik durumu kullanılamıyor. Yapay zeka onay aramalarını kullanmadan önce tekrar deneyin.",
+    "membership.statusBeforeFixtures":
+      "Üyelik durumu kullanılamıyor. Kademe fikstür araçlarını açmak için tekrar deneyin.",
+    "membership.statusBeforePlaybook": "Üye rehberini açmadan önce tekrar deneyin.",
+    "membership.statusBeforeOverview": "Üyelik özetinizi açmadan önce tekrar deneyin.",
+    "membership.statusCardPending": "Üyelik doğrulandıktan sonra kart hazır olacak.",
+    "membership.insightsHidden":
+      "Üyelik durumu doğrulanana kadar yapay zeka analizleri gizli kalır.",
     "membership.checkoutUnavailable":
       "Ödemeler geçici olarak kullanılamıyor. Sizden ücret alınmadı.",
     "membership.checkoutRetry": "Tekrar dene",
@@ -68,6 +140,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Geçişi onayla",
   },
   ur: {
+    "membership.statusUnavailable": "رکنیت کی حیثیت دستیاب نہیں",
+    "membership.statusUnavailableRetry": "رکنیت کی حیثیت دستیاب نہیں۔ دوبارہ کوشش کریں۔",
+    "membership.statusChecking": "رکنیت کی حیثیت چیک کی جا رہی ہے…",
+    "membership.statusBeforeClub":
+      "رکنیت کی حیثیت دستیاب نہیں۔ کلب بنانے سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusBeforeTeam":
+      "رکنیت کی حیثیت دستیاب نہیں۔ ٹیم بنانے سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusBeforeRegister":
+      "رکنیت کی حیثیت دستیاب نہیں۔ رجسٹریشن سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusBeforeAi":
+      "رکنیت کی حیثیت دستیاب نہیں۔ AI تصدیقی کالز استعمال کرنے سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusBeforeFixtures":
+      "رکنیت کی حیثیت دستیاب نہیں۔ درجے کے فکسچر ٹولز کھولنے کے لیے دوبارہ کوشش کریں۔",
+    "membership.statusBeforePlaybook": "ممبر پلے بک کھولنے سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusBeforeOverview": "اپنی رکنیت کا خلاصہ کھولنے سے پہلے دوبارہ کوشش کریں۔",
+    "membership.statusCardPending": "رکنیت کی تصدیق کے بعد کارڈ تیار ہو جائے گا۔",
+    "membership.insightsHidden":
+      "رکنیت کی تصدیق ہونے تک AI بصیرت پوشیدہ رہتی ہے۔",
     "membership.checkoutUnavailable":
       "ادائیگیاں عارضی طور پر دستیاب نہیں ہیں۔ آپ سے کوئی رقم نہیں لی گئی۔",
     "membership.checkoutRetry": "دوبارہ کوشش کریں",
@@ -78,6 +168,24 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "تبدیلی کی تصدیق کریں",
   },
   fr: {
+    "membership.statusUnavailable": "Statut d'adhésion indisponible",
+    "membership.statusUnavailableRetry": "Statut d'adhésion indisponible. Réessayez.",
+    "membership.statusChecking": "Vérification du statut d'adhésion…",
+    "membership.statusBeforeClub":
+      "Statut d'adhésion indisponible. Réessayez avant de créer un club.",
+    "membership.statusBeforeTeam":
+      "Statut d'adhésion indisponible. Réessayez avant de créer une équipe.",
+    "membership.statusBeforeRegister":
+      "Statut d'adhésion indisponible. Réessayez avant de vous inscrire.",
+    "membership.statusBeforeAi":
+      "Statut d'adhésion indisponible. Réessayez avant d'utiliser les appels de confirmation IA.",
+    "membership.statusBeforeFixtures":
+      "Statut d'adhésion indisponible. Réessayez pour débloquer les outils de calendrier.",
+    "membership.statusBeforePlaybook": "Réessayez avant d'ouvrir le Playbook membre.",
+    "membership.statusBeforeOverview": "Réessayez avant d'ouvrir l'aperçu de votre adhésion.",
+    "membership.statusCardPending": "La carte sera prête après vérification de l'adhésion.",
+    "membership.insightsHidden":
+      "Les analyses IA restent masquées jusqu'à la vérification du statut d'adhésion.",
     "membership.checkoutUnavailable":
       "Les paiements sont temporairement indisponibles. Vous n'avez pas été débité.",
     "membership.checkoutRetry": "Réessayer",

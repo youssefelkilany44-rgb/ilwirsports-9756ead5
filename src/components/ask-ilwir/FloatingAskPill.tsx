@@ -43,6 +43,7 @@ import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessa
 import { AskVoicePicker } from "@/components/ask-ilwir/AskVoicePicker";
 import { redactRoute, worshipSafeDetails } from "@/lib/privacy/worship-boundary";
 import { parseAskDeepLink } from "@/lib/ask-ilwir/deep-link";
+import { transcribeAskVoiceFn } from "@/lib/ask-voice-transcribe.functions";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -410,7 +411,12 @@ function FloatingAskPillInner() {
   const [expanded, setExpanded] = React.useState(false);
   const [showLangMenu, setShowLangMenu] = React.useState(false);
   const [showVoiceSettings, setShowVoiceSettings] = React.useState(false);
+  const [transcribing, setTranscribing] = React.useState(false);
   const recRef = React.useRef<any>(null);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = React.useRef<MediaStream | null>(null);
+  const mediaChunksRef = React.useRef<Blob[]>([]);
+  const mediaTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = React.useRef<HTMLElement | null>(null);
   const [footerLinkVisible, setFooterLinkVisible] = React.useState(false);
@@ -879,11 +885,149 @@ function FloatingAskPillInner() {
     [classify, speak, pending, t],
   );
 
+  const normalizeDomainTerms = React.useCallback(
+    (raw: string) =>
+      raw
+        .replace(/\bil[\s-]?wear\b/gi, "ILWIR")
+        .replace(/\bbaraka\b/gi, "Barakah")
+        .replace(/\bwhisper\s*flow\b/gi, "Whisper Flow")
+        .replace(/\bduit\s*now\b/gi, "DuitNow")
+        .trim(),
+    [],
+  );
+
+  const releaseMediaCapture = React.useCallback(() => {
+    if (mediaTimerRef.current) {
+      clearTimeout(mediaTimerRef.current);
+      mediaTimerRef.current = null;
+    }
+    try {
+      mediaStreamRef.current?.getTracks().forEach((tr) => tr.stop());
+    } catch {
+      /* noop */
+    }
+    mediaStreamRef.current = null;
+  }, []);
+
+  const startMediaRecorderFallback = React.useCallback(async (): Promise<boolean> => {
+    if (
+      !isBrowser() ||
+      typeof MediaRecorder === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      return false;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      mediaChunksRef.current = [];
+      const preferredMime =
+        typeof MediaRecorder.isTypeSupported === "function" &&
+        MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : typeof MediaRecorder.isTypeSupported === "function" &&
+              MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : "";
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) mediaChunksRef.current.push(ev.data);
+      };
+      recorder.onerror = () => {
+        releaseMediaCapture();
+        setListening(false);
+        setTranscribing(false);
+        setStatusNote(t("ask.voice.unavailable"));
+      };
+      recorder.onstop = async () => {
+        const mime = recorder.mimeType || preferredMime || "audio/webm";
+        const blob = new Blob(mediaChunksRef.current, { type: mime });
+        mediaChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        releaseMediaCapture();
+        setListening(false);
+        if (blob.size < 128) {
+          setStatusNote(t("ask.voice.noSpeech"));
+          return;
+        }
+        setTranscribing(true);
+        setStatusNote(t("ask.voice.transcribing"));
+        try {
+          const audioBase64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result ?? ""));
+            reader.onerror = () => reject(new Error("read_failed"));
+            reader.readAsDataURL(blob);
+          });
+          const res = await transcribeAskVoiceFn({
+            data: {
+              audioBase64,
+              mimeType: mime,
+              language: effectiveLocale,
+            },
+          });
+          if (res.ok && res.text) {
+            const heard = normalizeDomainTerms(res.text);
+            setStatusNote(null);
+            if (heard) {
+              setInput("");
+              send(heard);
+            }
+          } else {
+            setStatusNote(
+              !res.ok && res.reason === "empty"
+                ? t("ask.voice.noSpeech")
+                : t("ask.voice.unavailable"),
+            );
+          }
+        } catch {
+          setStatusNote(t("ask.voice.unavailable"));
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+      setStatusNote(t("ask.voice.recordingFallback"));
+      logCompanion("mediarecorder_fallback_started");
+      mediaTimerRef.current = setTimeout(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+          try {
+            mediaRecorderRef.current.stop();
+          } catch {
+            /* noop */
+          }
+        }
+      }, 20_000);
+      return true;
+    } catch (err) {
+      releaseMediaCapture();
+      logCompanion("mediarecorder_fallback_failed", { error: String(err) });
+      return false;
+    }
+  }, [effectiveLocale, normalizeDomainTerms, releaseMediaCapture, send, t]);
+
   const toggleMic = React.useCallback(async () => {
+    if (transcribing) return;
     setStatusNote(null);
+    if (listening && mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        releaseMediaCapture();
+        setListening(false);
+      }
+      return;
+    }
     if (!RecognitionCtor) {
-      setStatusNote("Voice input isn't supported on this device — please type.");
-      logCompanion("recognition_unavailable");
+      const started = await startMediaRecorderFallback();
+      if (!started) {
+        setStatusNote(t("ask.voice.notSupported"));
+        logCompanion("recognition_unavailable");
+      }
       return;
     }
     if (listening && recRef.current) {
@@ -900,7 +1044,7 @@ function FloatingAskPillInner() {
       if (perms?.query) {
         const status = await perms.query({ name: "microphone" as PermissionName });
         if (status.state === "denied") {
-          setStatusNote("Microphone is blocked — enable it in browser settings.");
+          setStatusNote(t("ask.voice.micBlocked"));
           logCompanion("mic_denied");
           return;
         }
@@ -913,8 +1057,11 @@ function FloatingAskPillInner() {
     try {
       rec = new RecognitionCtor();
     } catch (err) {
-      setStatusNote("Voice input couldn't start.");
-      logCompanion("recognition_ctor_failed", { error: String(err) });
+      const started = await startMediaRecorderFallback();
+      if (!started) {
+        setStatusNote(t("ask.voice.couldNotStart"));
+        logCompanion("recognition_ctor_failed", { error: String(err) });
+      }
       return;
     }
     try {
@@ -924,14 +1071,6 @@ function FloatingAskPillInner() {
     } catch {
       /* noop */
     }
-
-    const normalizeDomainTerms = (raw: string) =>
-      raw
-        .replace(/\bil[\s-]?wear\b/gi, "ILWIR")
-        .replace(/\bbaraka\b/gi, "Barakah")
-        .replace(/\bwhisper\s*flow\b/gi, "Whisper Flow")
-        .replace(/\bduit\s*now\b/gi, "DuitNow")
-        .trim();
 
     rec.onresult = (e: any) => {
       try {
@@ -952,21 +1091,25 @@ function FloatingAskPillInner() {
     rec.onend = () => setListening(false);
     rec.onerror = (e: any) => {
       const code = e?.error ?? "unknown";
-      if (code === "not-allowed" || code === "service-not-allowed") {
-        setStatusNote("Microphone access is blocked. Allow this site in browser permissions, or type below.");
-      } else if (code === "network") {
-        setStatusNote(
-          "Your browser's built-in speech service is blocked on this network — type below or switch browser/enable mic permissions.",
-        );
-      } else if (code === "audio-capture") {
-        setStatusNote("No microphone was detected. Check your device microphone or type below.");
-      } else if (code === "no-speech") {
-        setStatusNote("I didn't hear speech. Tap the mic and speak clearly, or type below.");
-      } else if (code !== "aborted") {
-        setStatusNote("Voice input isn't available right now. Type your question below or try again.");
-      }
       logCompanion("recognition_error", { code });
       setListening(false);
+      if (code === "network" || code === "service-not-allowed") {
+        void startMediaRecorderFallback().then((started) => {
+          if (!started) {
+            setStatusNote(t("ask.voice.networkBlocked"));
+          }
+        });
+        return;
+      }
+      if (code === "not-allowed") {
+        setStatusNote(t("ask.voice.micBlocked"));
+      } else if (code === "audio-capture") {
+        setStatusNote(t("ask.voice.noMic"));
+      } else if (code === "no-speech") {
+        setStatusNote(t("ask.voice.noSpeech"));
+      } else if (code !== "aborted") {
+        setStatusNote(t("ask.voice.unavailable"));
+      }
     };
     recRef.current = rec;
     try {
@@ -974,10 +1117,23 @@ function FloatingAskPillInner() {
       setListening(true);
     } catch (err) {
       setListening(false);
-      setStatusNote("Couldn't start voice input.");
-      logCompanion("recognition_start_failed", { error: String(err) });
+      const started = await startMediaRecorderFallback();
+      if (!started) {
+        setStatusNote(t("ask.voice.couldNotStart"));
+        logCompanion("recognition_start_failed", { error: String(err) });
+      }
     }
-  }, [RecognitionCtor, listening, send, effectiveLocale]);
+  }, [
+    RecognitionCtor,
+    listening,
+    transcribing,
+    send,
+    effectiveLocale,
+    normalizeDomainTerms,
+    releaseMediaCapture,
+    startMediaRecorderFallback,
+    t,
+  ]);
 
   React.useEffect(() => {
     return () => {
@@ -986,6 +1142,14 @@ function FloatingAskPillInner() {
       } catch {
         /* noop */
       }
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        /* noop */
+      }
+      releaseMediaCapture();
       if (isBrowser()) {
         try {
           window.speechSynthesis?.cancel?.();
@@ -994,7 +1158,7 @@ function FloatingAskPillInner() {
         }
       }
     };
-  }, []);
+  }, [releaseMediaCapture]);
 
   // SSR-safe render gate + route guards.
   if (!hydrated) return null;
@@ -1087,7 +1251,7 @@ function FloatingAskPillInner() {
                   speaking &&
                   (prefersReducedMotion ? (
                     <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                      Speaking
+                      {t("ask.voice.speaking")}
                     </span>
                   ) : (
                     <span aria-hidden className="flex h-5 items-end gap-[2px] px-1">
@@ -1183,11 +1347,11 @@ function FloatingAskPillInner() {
                 )} aria-hidden />
                 {speakOn
                   ? speaking
-                    ? "Speaking · browser voice"
-                    : "Voice on · browser speech"
+                    ? t("ask.voice.speakingBrowser")
+                    : t("ask.voice.onBrowser")
                   : synthesisAvailable
-                    ? "Voice off · tap speaker to hear replies"
-                    : "Voice output unavailable on this device"}
+                    ? t("ask.voice.offHint")
+                    : t("ask.voice.outputUnavailable")}
               </span>
               {speakOn && (
                 <button
@@ -1196,7 +1360,7 @@ function FloatingAskPillInner() {
                   onClick={() => setShowVoiceSettings((v) => !v)}
                   className="min-h-9 shrink-0 rounded-full border border-emerald-400/30 px-3 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                 >
-                  {showVoiceSettings ? "Done" : "Choose voice"}
+                  {showVoiceSettings ? t("ask.voice.done") : t("ask.voice.choose")}
                 </button>
               )}
             </div>

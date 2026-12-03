@@ -275,7 +275,7 @@ export function ChatBubble({
               <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] uppercase tracking-[0.2em]">
                 {msg.failed ? (
                   <span className="flex items-center gap-1 text-rose-400 normal-case tracking-normal">
-                    <span className="text-[10px] font-medium">Failed</span>
+                    <span className="text-[10px] font-medium">{t("chats.status.failed")}</span>
                     <span>·</span>
                     {onRetry && (
                       <button
@@ -283,13 +283,13 @@ export function ChatBubble({
                         onClick={onRetry}
                         className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-rose-300 cursor-pointer"
                       >
-                        Tap to retry
+                        {t("chats.status.tapRetry")}
                       </button>
                     )}
                   </span>
                 ) : msg.deliveryUnknown ? (
                   <span className="flex items-center gap-1 text-amber-300 normal-case tracking-normal">
-                    <span className="text-[10px] font-medium">Delivery not confirmed</span>
+                    <span className="text-[10px] font-medium">{t("chats.status.deliveryUnknown")}</span>
                     <span>·</span>
                     {onRetry && (
                       <button
@@ -297,14 +297,14 @@ export function ChatBubble({
                         onClick={onRetry}
                         className="inline-flex min-h-11 items-center px-1.5 text-[10px] font-semibold underline underline-offset-2 hover:text-amber-200 cursor-pointer"
                       >
-                        Retry safely
+                        {t("chats.status.retrySafely")}
                       </button>
                     )}
                   </span>
                 ) : msg.pending ? (
                   <span className="flex items-center gap-1 text-mist">
                     <Clock className="h-3 w-3 animate-pulse motion-reduce:animate-none" />
-                    <span>Sending</span>
+                    <span>{t("chats.status.sending")}</span>
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-mist">

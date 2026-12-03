@@ -43,12 +43,12 @@ export function ResetAllSettings() {
       }
       clearLocaleCookie();
       clearThemeModeCookie();
-      toast.success("All settings reset to defaults.");
+      toast.success(t("settings.reset.success"));
       setOpen(false);
       // Hard reload so every store re-hydrates fresh.
       setTimeout(() => window.location.reload(), 400);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Couldn't reset settings.");
+      toast.error(e instanceof Error ? e.message : t("settings.reset.error"));
     } finally {
       setBusy(false);
     }
@@ -67,14 +67,13 @@ export function ResetAllSettings() {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Reset every preference?</AlertDialogTitle>
+          <AlertDialogTitle>{t("settings.reset.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Theme, language, region, motion, haptics, notifications, Barakah, and privacy choices
-            will return to ILWIR defaults. Your account, data, and legal consent stay intact.
+            {t("settings.reset.desc")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{t("settings.reset.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               e.preventDefault();
@@ -88,7 +87,7 @@ export function ResetAllSettings() {
             ) : (
               <RotateCcw className="h-4 w-4" />
             )}
-            {busy ? "Resetting…" : "Reset everything"}
+            {busy ? t("settings.reset.busy") : t("settings.reset.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

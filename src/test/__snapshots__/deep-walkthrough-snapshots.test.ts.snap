@@ -59,6 +59,19 @@ exports[`walkthrough guide snapshots > alias ids resolve to the same guide shape
 
 exports[`walkthrough guide snapshots > matches snapshot for locale ar 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -124,6 +137,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale ar 1`] = `
     ],
     "title": "انضم إلى جلسة",
   },
+  "language_settings": {
+    "destination": {
+      "label": "افتح إعدادات اللغة",
+      "to": "/settings#language-settings",
+    },
+    "intro": "بدّل ILWIR بين العربية والإنجليزية والماليزية والإندونيسية والتركية والأردية والفرنسية والصينية.",
+    "steps": [
+      "افتح الإعدادات وانتقل إلى اللغة",
+      "اضغط على لغتك المفضلة",
+      "تتحدث جميع التبويبات فوراً مع دعم اتجاه اليمين إلى اليسار",
+    ],
+    "title": "تغيير لغة التطبيق",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -181,6 +207,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale ar 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale en 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -246,6 +285,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale en 1`] = `
     ],
     "title": "Join a session",
   },
+  "language_settings": {
+    "destination": {
+      "label": "Open Language settings",
+      "to": "/settings#language-settings",
+    },
+    "intro": "Switch ILWIR between English, Malay, Arabic, Indonesian, Turkish, Urdu, French, and Chinese.",
+    "steps": [
+      "Open Settings and scroll to Language",
+      "Tap your preferred language",
+      "Every tab updates immediately — including RTL layout for Arabic & Urdu",
+    ],
+    "title": "Change app language",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -303,6 +355,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale en 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale fr 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -368,6 +433,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale fr 1`] = `
     ],
     "title": "Rejoindre une session",
   },
+  "language_settings": {
+    "destination": {
+      "label": "Ouvrir les paramètres de langue",
+      "to": "/settings#language-settings",
+    },
+    "intro": "Basculez ILWIR entre français, anglais, arabe, malais, indonésien, turc, ourdou et chinois.",
+    "steps": [
+      "Ouvrez Paramètres puis allez sur Langue",
+      "Touchez votre langue préférée",
+      "Tous les onglets se mettent à jour immédiatement",
+    ],
+    "title": "Changer la langue",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -425,6 +503,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale fr 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale id 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -490,6 +581,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale id 1`] = `
     ],
     "title": "Ikut sesi",
   },
+  "language_settings": {
+    "destination": {
+      "label": "Buka Pengaturan Bahasa",
+      "to": "/settings#language-settings",
+    },
+    "intro": "Ganti ILWIR antara Inggris, Melayu, Arab, Indonesia, Turki, Urdu, Prancis, dan Mandarin.",
+    "steps": [
+      "Buka Pengaturan lalu gulir ke Bahasa",
+      "Ketuk bahasa pilihan Anda",
+      "Semua tab langsung diperbarui termasuk tata letak RTL untuk Arab & Urdu",
+    ],
+    "title": "Ubah bahasa aplikasi",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -547,6 +651,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale id 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale ms 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -612,6 +729,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale ms 1`] = `
     ],
     "title": "Sertai sesi",
   },
+  "language_settings": {
+    "destination": {
+      "label": "Buka Tetapan Bahasa",
+      "to": "/settings#language-settings",
+    },
+    "intro": "Tukar ILWIR antara Bahasa Inggeris, Melayu, Arab, Indonesia, Turki, Urdu, Perancis, dan Cina.",
+    "steps": [
+      "Buka Tetapan dan tatal ke Bahasa",
+      "Ketuk bahasa pilihan anda",
+      "Semua tab dikemas kini serta-merta — termasuk susun atur RTL untuk Arab & Urdu",
+    ],
+    "title": "Tukar bahasa aplikasi",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -669,6 +799,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale ms 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale tr 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -734,6 +877,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale tr 1`] = `
     ],
     "title": "Bir seansa katıl",
   },
+  "language_settings": {
+    "destination": {
+      "label": "Dil ayarlarını aç",
+      "to": "/settings#language-settings",
+    },
+    "intro": "ILWIR uygulamasını Türkçe, İngilizce, Arapça, Malayca, Endonezce, Urduca, Fransızca ve Çince arasında değiştirin.",
+    "steps": [
+      "Ayarlar sayfasını açın ve Dil bölümüne gidin",
+      "Tercih ettiğiniz dile dokunun",
+      "Tüm sekmeler anında güncellenir",
+    ],
+    "title": "Uygulama dilini değiştir",
+  },
   "profile": {
     "destination": {
       "label": "Edit profile",
@@ -791,6 +947,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale tr 1`] = `
 
 exports[`walkthrough guide snapshots > matches snapshot for locale ur 1`] = `
 {
+  "change_profile_photo": {
+    "destination": {
+      "label": "Change photo now",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Update your athlete avatar in seconds — your photo saves automatically.",
+    "steps": [
+      "Open Profile → Edit profile",
+      "Tap Camera or Gallery on your avatar",
+      "Crop to frame your face and tap Confirm — it saves automatically",
+    ],
+    "title": "Change profile photo",
+  },
   "check_in_qr": {
     "destination": {
       "label": "My sessions",
@@ -855,6 +1024,19 @@ exports[`walkthrough guide snapshots > matches snapshot for locale ur 1`] = `
       "'شامل ہوں' دبائیں — QR ملے گا",
     ],
     "title": "سیشن میں شامل ہوں",
+  },
+  "language_settings": {
+    "destination": {
+      "label": "زبان کی سیٹنگز کھولیں",
+      "to": "/settings#language-settings",
+    },
+    "intro": "ILWIR کو اردو، عربی، انگریزی، ملائی، انڈونیشی، ترکی، فرانسیسی اور چینی میں تبدیل کریں۔",
+    "steps": [
+      "سیٹنگز کھولیں اور زبان کے حصے پر جائیں",
+      "اپنی پسندیدہ زبان منتخب کریں",
+      "تمام ٹیبز فوری طور پر اپ ڈیٹ ہو جائیں گے",
+    ],
+    "title": "ایپ کی زبان تبدیل کریں",
   },
   "profile": {
     "destination": {

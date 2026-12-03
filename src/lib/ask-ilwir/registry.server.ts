@@ -94,6 +94,7 @@ const walkthroughSchema = z.object({
     "check_in_qr",
     "update_profile",
     "find_mosque",
+    "language_settings",
   ]),
   /** Optional target for context (e.g. session id when walking through join). */
   target_id: z.string().max(128).optional(),
