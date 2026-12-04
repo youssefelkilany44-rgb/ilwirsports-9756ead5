@@ -140,8 +140,8 @@ export function ThemeSettings() {
             className={cn(
               "inline-block h-4 w-4 rounded-full transition-transform",
               highClarity
-                ? "translate-x-5 bg-gold shadow-sm"
-                : "translate-x-1 bg-mist",
+                ? "translate-x-5 rtl:-translate-x-5 bg-gold shadow-sm"
+                : "translate-x-1 rtl:-translate-x-1 bg-mist",
             )}
           />
         </button>

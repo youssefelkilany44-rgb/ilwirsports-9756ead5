@@ -59,10 +59,16 @@ function hoursBetween(fromIso: string, now: Date): number | null {
  * flagging every legacy row red would make the signal worthless.
  */
 export function fulfilmentUrgency(
-  order: { status?: string | null; paid_at?: string | null; created_at?: string | null },
+  order: {
+    status?: string | null;
+    paid_at?: string | null;
+    created_at?: string | null;
+    payment_mode?: string | null;
+  },
   now: Date = new Date(),
   slaHours: number = DISPATCH_SLA_HOURS,
 ): FulfilmentUrgency {
+  if ((order.payment_mode ?? "").trim().toLowerCase() === "sandbox") return NOT_WAITING;
   const status = (order.status ?? "").trim().toLowerCase();
   if (!AWAITING_DISPATCH.has(status)) return NOT_WAITING;
 
@@ -107,7 +113,14 @@ export function fulfilmentUrgency(
  * tab does — late first, then due soon, then everything else newest-first.
  * Stable: equal urgency keeps recency order.
  */
-export function sortByUrgency<T extends { status?: string | null; paid_at?: string | null; created_at?: string | null }>(
+export function sortByUrgency<
+  T extends {
+    status?: string | null;
+    paid_at?: string | null;
+    created_at?: string | null;
+    payment_mode?: string | null;
+  },
+>(
   orders: T[],
   now: Date = new Date(),
 ): T[] {
@@ -119,7 +132,12 @@ export function sortByUrgency<T extends { status?: string | null; paid_at?: stri
 
 /** How many orders are past their dispatch deadline. */
 export function lateCount(
-  orders: Array<{ status?: string | null; paid_at?: string | null; created_at?: string | null }>,
+  orders: Array<{
+    status?: string | null;
+    paid_at?: string | null;
+    created_at?: string | null;
+    payment_mode?: string | null;
+  }>,
   now: Date = new Date(),
 ): number {
   return orders.filter((o) => fulfilmentUrgency(o, now).state === "late").length;

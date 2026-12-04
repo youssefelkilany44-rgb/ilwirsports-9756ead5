@@ -41,12 +41,16 @@ export const Route = createFileRoute("/orders")({
 });
 
 const STATUS_COLOR: Record<string, string> = {
-  pending: "text-mist",
+  pending: "text-amber-300",
   pending_review: "text-amber-400",
   paid: "text-emerald-400",
   packed: "text-emerald-400",
   shipped: "text-emerald-400",
   delivered: "text-emerald-400",
+  abandoned: "text-amber-300/80",
+  failed: "text-rose-400",
+  refund_requested: "text-amber-300",
+  refunded: "text-mist",
   cancelled: "text-rose-400",
 };
 
@@ -254,22 +258,53 @@ function OrdersPage() {
                 </span>
               </div>
             )}
-            <section aria-label="Order history filters" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-              <label className="text-xs font-semibold text-mist">
-                View orders
-                <select
-                  value={historyView}
-                  onChange={(event) => setHistoryView(event.target.value as CustomerOrderView)}
-                  className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
-                >
-                  <option value="all">{t("orders.filter.all")}</option>
-                  <option value="awaiting_payment">{t("orders.filter.awaitingPayment")}</option>
-                  <option value="active">{t("orders.filter.active")}</option>
-                  <option value="complete">{t("orders.filter.complete")}</option>
-                  <option value="refunds">{t("orders.filter.refunds")}</option>
-                </select>
-              </label>
-              <p role="status" className="text-xs text-mist">
+            <section
+              aria-label="Order history filters"
+              className="mb-4 space-y-2.5 rounded-2xl border border-border bg-card/80 p-3 backdrop-blur-xl"
+            >
+              <div
+                role="tablist"
+                aria-label="Filter orders by status"
+                data-testid="orders-filter-pills"
+                className="flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {(
+                  [
+                    { id: "all", label: t("orders.filter.all") },
+                    { id: "awaiting_payment", label: t("orders.filter.awaitingPayment") },
+                    { id: "active", label: t("orders.filter.active") },
+                    { id: "complete", label: t("orders.filter.complete") },
+                    { id: "refunds", label: t("orders.filter.refunds") },
+                  ] as const
+                ).map((tab) => {
+                  const count = filterCustomerOrderHistory(orders, tab.id).length;
+                  const active = historyView === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setHistoryView(tab.id)}
+                      className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                        active
+                          ? "border-gold/60 bg-emerald-glow/15 text-pearl shadow-[0_0_16px_-6px_var(--gold)]"
+                          : "border-border bg-background/60 text-mist hover:border-gold/35 hover:text-pearl"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                          active ? "bg-gold/20 text-gold" : "bg-card text-mist"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p role="status" className="px-1 text-[11px] text-mist">
                 {visibleOrders.length} of {orders.length} orders
               </p>
             </section>
@@ -485,7 +520,19 @@ function OrdersVirtualList({
               <div className="flex items-center justify-between gap-2">
                 {/* A bare 8-char id fragment read as debug output. `#A099BD6D`
                     is something a customer can quote down the phone. */}
-                <p className="font-mono text-xs tracking-wider text-mist">{orderRef}</p>
+                <div className="min-w-0">
+                  <p className="font-mono text-xs tracking-wider text-mist">{orderRef}</p>
+                  {o.created_at && (
+                    <p className="mt-0.5 text-[11px] text-mist/80">
+                      {new Date(o.created_at).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
+                </div>
                 {/* A terminal order states itself once, in the chip below —
                     printing "CANCELLED" twice is noise, not emphasis. */}
                 {isTerminalOrderStatus(o.status) ? null : isFree && o.status === "paid" ? (
@@ -518,6 +565,16 @@ function OrdersVirtualList({
               <p data-testid="order-payment-explanation" className="mt-2 text-xs leading-relaxed text-mist">
                 {customerPaymentExplanation(o)}
               </p>
+              {o.status === "abandoned" && (
+                <div className="mt-3">
+                  <Link
+                    to="/store"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/45 bg-gold/10 px-4 text-xs font-semibold text-gold transition hover:bg-gold/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  >
+                    Order expired — shop again
+                  </Link>
+                </div>
+              )}
               {o.status === "pending_review" || o.status === "pending" ? (
                 <div className="mt-3">
                   <ReceiptStatusIndicator orderId={o.id} />

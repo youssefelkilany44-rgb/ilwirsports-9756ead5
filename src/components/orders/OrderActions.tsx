@@ -54,7 +54,7 @@ import {
 const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 
 const CONTROL_CLASS =
-  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
 const QUIET_CONTROL = `${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`;
 
@@ -62,7 +62,7 @@ const QUIET_CONTROL = `${CONTROL_CLASS} border-border bg-card/60 text-mist hover
  * The reserved height of the row, so the card measures the same before and
  * after the store contact number resolves (review finding MINOR C).
  */
-export const ORDER_ACTIONS_GRID_CLASS = "mt-3 grid grid-cols-2 auto-rows-[36px] items-center gap-2";
+export const ORDER_ACTIONS_GRID_CLASS = "mt-3 grid grid-cols-2 auto-rows-[44px] items-center gap-2";
 
 export const ORDER_ACTIONS_RESERVED_CLASS = ORDER_ACTIONS_GRID_CLASS;
 

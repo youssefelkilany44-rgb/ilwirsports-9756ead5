@@ -283,7 +283,7 @@ export function DuaSheet({
         <div className="h-1 w-12 rounded-full bg-pearl/20" />
       </div>
 
-      <div className="relative z-10 px-6 pt-3">
+      <div className="relative z-10 px-6 pe-14 pt-3">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           {t("deen.dua.sportsDuas")}
         </p>

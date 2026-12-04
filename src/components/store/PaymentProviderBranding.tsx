@@ -50,7 +50,8 @@ export function PaymentProviderBranding({ currency = "MYR" }: { currency?: strin
               className="max-h-7 w-full object-contain"
               width={70}
               height={28}
-              decoding="async"
+              loading="eager"
+              decoding="sync"
             />
           </span>
         ))}

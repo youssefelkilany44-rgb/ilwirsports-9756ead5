@@ -53,6 +53,8 @@ const inputSchema = z
       .default("all"),
     paymentMode: z.enum(["all", "live", "sandbox", "free", "unknown"]).default("all"),
     action: z.enum(["all", "payment_review", "refund_review", "parcel_review"]).default("all"),
+    sortBy: z.enum(["recent_activity", "newest_placed", "urgent_live_dispatch"]).default("recent_activity"),
+    excludeSandbox: z.boolean().default(false),
     search: z.string().trim().max(120).default(""),
     fromDate: dateSchema.optional(),
     throughDate: dateSchema.optional(),
@@ -64,7 +66,7 @@ const inputSchema = z
   });
 
 const PROJECTION =
-  "id, created_at, status, payment_mode, shipping_name, guest_email, shipping_phone, shipping_city, total_cents, commerce_quote, order_items(id,order_id,variant_id,quantity,unit_price_cents), order_entitlements(id,kind), free_claims!free_claims_order_id_fkey(id,order_id,variant_id)";
+  "id, created_at, updated_at, status, payment_mode, shipping_name, guest_email, shipping_phone, shipping_city, total_cents, commerce_quote, order_items(id,order_id,variant_id,quantity,unit_price_cents), order_entitlements(id,kind), free_claims!free_claims_order_id_fkey(id,order_id,variant_id)";
 const DETAILS = "*, order_items(*), order_entitlements(id,kind,state), free_claims!free_claims_order_id_fkey(id,order_id,variant_id), payments(id,provider,status,provider_ref,amount_cents,currency,receipt_status,receipt_confidence)";
 /** Bounded fail-closed fallback. An incomplete read throws; never present an estimated total. */
 const MAX_FILTER_SCAN = 25000;
@@ -191,14 +193,16 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
       data.category !== "all" ||
       data.paymentMode !== "all" ||
       data.action !== "all" ||
+      data.excludeSandbox ||
       data.search.length > 0 ||
       Boolean(data.fromDate || data.throughDate);
     if (!scanNeeded) {
       let query = supabaseAdmin.from("orders").select(DETAILS, { count: "exact" });
       if (data.status) query = query.eq("status", data.status);
+      const sortColumn = data.sortBy === "newest_placed" ? "created_at" : "updated_at";
       const page = toListPage(
         await applyStablePage(query, {
-          column: "created_at",
+          column: sortColumn,
           offset: data.offset,
           limit: data.limit,
         }),
@@ -223,7 +227,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
         if (data.paymentMode !== "unknown" && data.paymentMode !== "all") query = query.eq("payment_mode", data.paymentMode);
         if (data.fromDate) query = query.gte("created_at", startMYT(data.fromDate));
         if (data.throughDate) query = query.lt("created_at", afterMYT(data.throughDate));
-        return query.order("created_at", { ascending: false }).order("id", { ascending: false });
+        return query.order("updated_at", { ascending: false }).order("id", { ascending: false });
       },
       500,
       MAX_FILTER_SCAN,
@@ -236,6 +240,8 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
         category: data.category,
         paymentMode: data.paymentMode,
         action: data.action,
+        sortBy: data.sortBy,
+        excludeSandbox: data.excludeSandbox,
         search: data.search,
         offset: data.offset,
         limit: data.limit,

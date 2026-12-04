@@ -14,9 +14,12 @@ import { filterOrders } from "@/lib/order-search";
 import { ORDER_STATUSES } from "@/lib/order-transitions";
 import { compareOrderReadPosition, isOrderReadTimestamp } from "./order-read-timestamp";
 
+export type MerchantOrderSortBy = "recent_activity" | "newest_placed" | "urgent_live_dispatch";
+
 export type MerchantOrderCandidate = {
   id: string;
   created_at: string;
+  updated_at?: string | null;
   status: string;
   payment_mode: string | null;
   total_cents?: number | null;
@@ -36,6 +39,8 @@ export type MerchantOrderSelection = Omit<MerchantOrderFilters, "category"> & {
   paymentStatus?: string;
   status?: string;
   search?: string;
+  sortBy?: MerchantOrderSortBy;
+  excludeSandbox?: boolean;
   offset: number;
   limit: number;
 };
@@ -75,10 +80,12 @@ function selectPage<T extends MerchantOrderCandidate>(
     );
   const byFacet = applyMerchantOrderFilters(
     filterOrders(
-      allCandidates.map((row) => {
-        const normalized = { ...row, order_entitlements: normalizeMerchantOrderEntitlements(row.order_entitlements) };
-        return { ...normalized, ...classifyOrderBusinessDomain(normalized), ...classifyFamily(normalized) };
-      }),
+      allCandidates
+        .filter((row) => !selection.excludeSandbox || (row.payment_mode ?? "").toLowerCase() !== "sandbox")
+        .map((row) => {
+          const normalized = { ...row, order_entitlements: normalizeMerchantOrderEntitlements(row.order_entitlements) };
+          return { ...normalized, ...classifyOrderBusinessDomain(normalized), ...classifyFamily(normalized) };
+        }),
       selection.search ?? "",
     ),
     { category: selection.category, paymentMode: selection.paymentMode, action: selection.action },
@@ -95,7 +102,17 @@ function selectPage<T extends MerchantOrderCandidate>(
     ? byFacet.filter((row) => row.status === selection.status)
     : byFacet;
   // Equal timestamps require a unique, repeatable id tiebreaker.
-  const ordered = [...matching].sort((a, b) => compareOrderReadPosition(b, a));
+  const sortBy = selection.sortBy ?? "recent_activity";
+  const ordered = [...matching].sort((a, b) => {
+    if (sortBy === "newest_placed") {
+      return compareOrderReadPosition(b, a);
+    }
+    const aTime = isOrderReadTimestamp(a.updated_at ?? "") ? (a.updated_at as string) : a.created_at;
+    const bTime = isOrderReadTimestamp(b.updated_at ?? "") ? (b.updated_at as string) : b.created_at;
+    const cmp = compareOrderReadPosition({ id: b.id, created_at: bTime }, { id: a.id, created_at: aTime });
+    if (cmp !== 0) return cmp;
+    return compareOrderReadPosition(b, a);
+  });
   return {
     ids: ordered.slice(selection.offset, selection.offset + selection.limit).map((row) => row.id),
     total: matching.length,

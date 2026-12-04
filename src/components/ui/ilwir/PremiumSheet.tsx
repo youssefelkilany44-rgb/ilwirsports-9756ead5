@@ -126,7 +126,7 @@ export function PremiumSheet({
                   e.stopPropagation();
                   onClose();
                 }}
-                className="absolute end-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                className="absolute end-3 top-3 z-20 grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />

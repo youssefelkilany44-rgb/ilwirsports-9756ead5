@@ -219,6 +219,10 @@ function OrdersPage() {
     }
   }
 
+  const [sortBy, setSortBy] = useState<"recent_activity" | "newest_placed" | "urgent_live_dispatch">(
+    "recent_activity",
+  );
+  const [excludeSandbox, setExcludeSandbox] = useState(false);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [newRowIds, setNewRowIds] = useState<Set<string>>(new Set());
   const [isMuted, setIsMuted] = useState(() => {
@@ -318,6 +322,8 @@ function OrdersPage() {
       category,
       paymentModeFilter,
       actionFilter,
+      sortBy,
+      excludeSandbox,
       submittedSearch,
       fromDate,
       throughDate,
@@ -330,6 +336,8 @@ function OrdersPage() {
           category,
           paymentMode: paymentModeFilter,
           action: actionFilter,
+          sortBy,
+          excludeSandbox,
           search: submittedSearch,
           ...(fromDate ? { fromDate } : {}),
           ...(throughDate ? { throughDate } : {}),
@@ -342,6 +350,17 @@ function OrdersPage() {
   const qc = useQueryClient();
 
   useEffect(() => {
+    const highlightRow = (orderId: string) => {
+      setNewRowIds((prev) => new Set([...prev, orderId]));
+      setTimeout(() => {
+        setNewRowIds((prev) => {
+          const next = new Set(prev);
+          next.delete(orderId);
+          return next;
+        });
+      }, 2400);
+    };
+
     const cleanup = createSafeChannel(
       "admin:orders",
       (ch) =>
@@ -350,25 +369,51 @@ function OrdersPage() {
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "orders" },
             (payload) => {
-              const newOrderId = (payload.new as { id?: unknown }).id;
+              const row = payload.new as { id?: unknown; status?: unknown; payment_mode?: unknown };
+              const newOrderId = row?.id;
+              const isSandbox = String(row?.payment_mode ?? "").toLowerCase() === "sandbox";
+              const rowStatus = String(row?.status ?? "").toLowerCase();
               if (typeof newOrderId === "string" && newOrderId.length > 0) {
-                setNewRowIds((prev) => new Set([...prev, newOrderId]));
+                highlightRow(newOrderId);
                 setNewOrdersCount((c) => c + 1);
-                playDing();
-                setTimeout(() => {
-                  setNewRowIds((prev) => {
-                    const next = new Set(prev);
-                    next.delete(newOrderId);
-                    return next;
-                  });
-                }, 1200);
+                if (!isSandbox && (rowStatus === "paid" || rowStatus === "pending_review")) {
+                  playDing();
+                  toast.success(
+                    `New live order #${newOrderId.slice(0, 8).toUpperCase()} (${rowStatus.replace("_", " ")})`,
+                  );
+                }
               }
               void qc.invalidateQueries({ queryKey: ["admin-orders"] });
             },
           )
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, () => {
-            void qc.invalidateQueries({ queryKey: ["admin-orders"] });
-          }),
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "orders" },
+            (payload) => {
+              const row = payload.new as { id?: unknown; status?: unknown; payment_mode?: unknown };
+              const oldRow = payload.old as { status?: unknown } | null;
+              const orderId = row?.id;
+              const nextStatus = String(row?.status ?? "").toLowerCase();
+              const prevStatus = String(oldRow?.status ?? "").toLowerCase();
+              const isSandbox = String(row?.payment_mode ?? "").toLowerCase() === "sandbox";
+              if (typeof orderId === "string" && orderId.length > 0) {
+                highlightRow(orderId);
+                if (nextStatus && nextStatus !== prevStatus) {
+                  if (!isSandbox && (nextStatus === "paid" || nextStatus === "pending_review")) {
+                    playDing();
+                    toast.success(
+                      `Order #${orderId.slice(0, 8).toUpperCase()} → ${nextStatus.replace("_", " ")}`,
+                    );
+                  } else {
+                    toast.info(
+                      `Order #${orderId.slice(0, 8).toUpperCase()} → ${nextStatus.replace("_", " ")}`,
+                    );
+                  }
+                }
+              }
+              void qc.invalidateQueries({ queryKey: ["admin-orders"] });
+            },
+          ),
       (channelStatus) => {
         if (channelStatus === "SUBSCRIBED")
           void qc.invalidateQueries({ queryKey: ["admin-orders"] });
@@ -433,16 +478,11 @@ function OrdersPage() {
   }
 
   // Only the server may determine which rows match the entire dataset.
-  // This ordering is visual within one exact, server-filtered page.
+  // Unify all product kinds chronologically by default so digital/XP orders
+  // never sink below older physical orders; urgent dispatch is opt-in.
   const pageRows = (data?.rows ?? []) as AdminOrderRow[];
   const matching = pageRows;
-  // Keep competition receipts visible for audit but below merchandise in the dispatch queue.
-  const shown = [
-    ...sortByUrgency(
-      matching.filter((o: AdminOrderRow) => merchantOrderPresentationKind(o) === "physical"),
-    ),
-    ...matching.filter((o: AdminOrderRow) => merchantOrderPresentationKind(o) !== "physical"),
-  ];
+  const shown = sortBy === "urgent_live_dispatch" ? sortByUrgency(matching) : matching;
   const statusCounts = (data?.status_counts ?? {}) as Record<string, number>;
   const total = data?.total ?? 0;
   // T032: free claims are real orders but not revenue — count them in the list
@@ -506,6 +546,68 @@ function OrdersPage() {
             <Volume2 className="h-4 w-4 text-emerald-400" />
           )}
           <span>{isMuted ? "Sound Muted" : "Alert Ding On"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            userInteractedRef.current = true;
+            if (isMutedRef.current) {
+              toast.info("Unmute Alert Ding to test chime");
+              return;
+            }
+            playDing();
+          }}
+          className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          Test chime
+        </button>
+      </div>
+
+      <div
+        className="mt-4 flex flex-wrap items-center justify-between gap-2"
+        aria-label="Order sort and mode controls"
+      >
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Sort orders">
+          {(
+            [
+              { id: "recent_activity", label: "Recent activity" },
+              { id: "newest_placed", label: "Newest placed" },
+              { id: "urgent_live_dispatch", label: "Urgent live dispatch" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setSortBy(opt.id);
+                setOffset(0);
+              }}
+              aria-pressed={sortBy === opt.id}
+              className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
+                sortBy === opt.id
+                  ? "bg-emerald-500/20 text-foreground ring-1 ring-emerald-400/50"
+                  : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setExcludeSandbox((v) => !v);
+            setOffset(0);
+          }}
+          aria-pressed={excludeSandbox}
+          data-testid="admin-orders-exclude-sandbox"
+          className={`min-h-11 rounded-full px-3.5 text-xs font-semibold transition ${
+            excludeSandbox
+              ? "bg-gold/20 text-gold ring-1 ring-gold/50"
+              : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground"
+          }`}
+        >
+          {excludeSandbox ? "Live & Free only" : "Showing Live + Sandbox"}
         </button>
       </div>
 
@@ -920,9 +1022,27 @@ function OrdersPage() {
                       <p className="font-display text-base font-bold tabular-nums text-foreground">
                         {money(o.total_cents, o.currency)}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {new Date(o.created_at).toLocaleString()}
-                      </p>
+                      {(() => {
+                        const createdMs = Date.parse(o.created_at);
+                        const updatedIso = (o as any).updated_at as string | null | undefined;
+                        const updatedMs = updatedIso ? Date.parse(updatedIso) : NaN;
+                        const hasDistinctUpdate =
+                          Number.isFinite(updatedMs) &&
+                          Number.isFinite(createdMs) &&
+                          Math.abs(updatedMs - createdMs) > 60_000;
+                        return hasDistinctUpdate && updatedIso ? (
+                          <div className="text-[11px] text-muted-foreground">
+                            <p className="text-foreground/85">
+                              Updated {new Date(updatedIso).toLocaleString()}
+                            </p>
+                            <p>Placed {new Date(o.created_at).toLocaleString()}</p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            Placed {new Date(o.created_at).toLocaleString()}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
 
