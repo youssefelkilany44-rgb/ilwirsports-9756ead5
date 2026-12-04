@@ -39,8 +39,8 @@ async function renderRequest(headers: HeadersInit) {
 
 describe("021 T003 actual root request locale (PHD5-003)", () => {
   it.each([
-    ["ar", "الرئيسية", "rtl"],
-    ["ur", "ہوم", "rtl"],
+    ["ar", "الرئيسية", "ltr"],
+    ["ur", "ہوم", "ltr"],
   ])("server-renders the %s request heading and matching document attributes", async (locale, heading, dir) => {
     const { status, html } = await renderRequest({ cookie: `ilwir_locale=${locale}` });
     expect(status).toBe(200);
@@ -54,7 +54,7 @@ describe("021 T003 actual root request locale (PHD5-003)", () => {
     const { html } = await renderRequest({ "accept-language": "ar;q=1, en;q=0.5" });
     expect(html).toContain("<h1>الرئيسية</h1>");
     expect(html).toMatch(/<html[^>]*lang="ar"/);
-    expect(html).toMatch(/<html[^>]*dir="rtl"/);
+    expect(html).toMatch(/<html[^>]*dir="ltr"/);
   });
 
   it("isolates 50 overlapping requests without a caller-created locale store", async () => {
@@ -66,9 +66,9 @@ describe("021 T003 actual root request locale (PHD5-003)", () => {
       expect(result.status).toBe(200);
       expect(result.html).toContain(`<h1>${cases[index].heading}</h1>`);
       expect(result.html).toContain(`data-request-locale="${cases[index].locale}"`);
-      expect(result.html).toContain('data-request-dir="rtl"');
+      expect(result.html).toContain('data-request-dir="ltr"');
       expect(result.html).toMatch(new RegExp(`<html[^>]*lang="${cases[index].locale}"`));
-      expect(result.html).toMatch(/<html[^>]*dir="rtl"/);
+      expect(result.html).toMatch(/<html[^>]*dir="ltr"/);
     }
   });
 });

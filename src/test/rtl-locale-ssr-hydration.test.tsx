@@ -63,8 +63,8 @@ function shell(
 }
 
 const CASES = [
-  { name: "Arabic", cookie: "ilwir_locale=ar; ilwir_theme=night", lang: "ar", dir: "rtl" },
-  { name: "Urdu", cookie: "ilwir_locale=ur; ilwir_theme=night", lang: "ur", dir: "rtl" },
+  { name: "Arabic", cookie: "ilwir_locale=ar; ilwir_theme=night", lang: "ar", dir: "ltr" },
+  { name: "Urdu", cookie: "ilwir_locale=ur; ilwir_theme=night", lang: "ur", dir: "ltr" },
   { name: "French", cookie: "ilwir_locale=fr; ilwir_theme=night", lang: "fr", dir: "ltr" },
 ] as const;
 

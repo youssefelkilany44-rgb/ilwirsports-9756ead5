@@ -13,7 +13,9 @@ export interface ResolvedLocale {
   source: LocaleSource;
 }
 
-const RTL: ReadonlySet<Locale> = new Set<Locale>(["ar", "ur"]);
+// R174: Text-only localization — lock global layout direction permanently LTR
+// across all 8 locales (including Arabic & Urdu) while preserving localized lang.
+const RTL: ReadonlySet<Locale> = new Set<Locale>();
 
 function supported(value: string | null | undefined): Locale | null {
   if (!value) return null;

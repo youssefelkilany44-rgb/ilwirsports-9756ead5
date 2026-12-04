@@ -6,13 +6,13 @@ describe("021 T007 resolveRequestLocale", () => {
   it("route wins over cookie, profile and header", () => {
     expect(
       resolveRequestLocale({ routeLocale: "ar", cookie: "fr", profileLocale: "tr", acceptLanguage: "id" }),
-    ).toEqual({ locale: "ar", dir: "rtl", source: "route" });
+    ).toEqual({ locale: "ar", dir: "ltr", source: "route" });
   });
 
   it("explicit cookie wins over profile and header when there is no route locale", () => {
     expect(
       resolveRequestLocale({ routeLocale: null, cookie: "ur", profileLocale: "fr", acceptLanguage: "en" }),
-    ).toEqual({ locale: "ur", dir: "rtl", source: "cookie" });
+    ).toEqual({ locale: "ur", dir: "ltr", source: "cookie" });
   });
 
   it("profile applies when route and cookie are absent", () => {
@@ -30,7 +30,7 @@ describe("021 T007 resolveRequestLocale", () => {
   it("weighted Accept-Language picks the highest q among supported locales", () => {
     expect(
       resolveRequestLocale({ routeLocale: null, cookie: null, profileLocale: null, acceptLanguage: "de;q=0.9,fr;q=0.8,ar;q=0.95" }),
-    ).toEqual({ locale: "ar", dir: "rtl", source: "header" });
+    ).toEqual({ locale: "ar", dir: "ltr", source: "header" });
   });
 
   it.each(["ar;q=2,fr;q=0.8", "ar;q=-1,fr;q=0.8", "ar;q=no,fr;q=0.8", "ar;q=0,fr;q=0.8"])("ignores unacceptable weights: %s", (acceptLanguage) => {

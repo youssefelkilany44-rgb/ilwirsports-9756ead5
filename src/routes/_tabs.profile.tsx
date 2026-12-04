@@ -261,6 +261,23 @@ function ProfilePage() {
     retryDelay: serverFnRetryDelay,
   });
 
+  const signOutSectionRef = useRef<HTMLDivElement | null>(null);
+  const signOutButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [highlightSignOut, setHighlightSignOut] = useState(false);
+
+  const scrollToSignOut = () => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    signOutSectionRef.current?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "center",
+    });
+    signOutButtonRef.current?.focus({ preventScroll: true });
+    setHighlightSignOut(true);
+    window.setTimeout(() => setHighlightSignOut(false), 1500);
+  };
+
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
@@ -571,6 +588,15 @@ function ProfilePage() {
           </Link>
           <SettingsHint />
         </div>
+        <button
+          type="button"
+          data-testid="profile-header-logout-jump"
+          onClick={scrollToSignOut}
+          aria-label={t("profile.action.scrollToSignOut")}
+          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-rose-400/50 hover:text-rose-300"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </header>
 
       <div className="mt-3 flex justify-center px-5">
@@ -1075,10 +1101,15 @@ function ProfilePage() {
         })}
       </section>
 
-      <div className="mx-5 mt-4">
+      <div ref={signOutSectionRef} className="mx-5 mt-4 scroll-mt-24">
         <button
+          ref={signOutButtonRef}
           onClick={signOut}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+          className={`flex w-full items-center justify-center gap-2 rounded-2xl border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist transition hover:text-pearl ${
+            highlightSignOut
+              ? "border-gold ring-2 ring-gold text-pearl"
+              : "border-border"
+          }`}
         >
           <LogOut className="h-4 w-4" /> {t("profile.action.signOut")}
         </button>

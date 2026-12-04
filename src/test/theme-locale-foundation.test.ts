@@ -32,10 +32,11 @@ describe("theme and locale foundations", () => {
     }
   });
 
-  it("changes text direction without changing theme or route", () => {
-    expect(getLocaleDocumentAttributes("ar")).toEqual({ lang: "ar", dir: "rtl" });
-    expect(getLocaleDocumentAttributes("ur")).toEqual({ lang: "ur", dir: "rtl" });
+  it("keeps layout direction permanently ltr while updating lang cleanly (R174)", () => {
+    expect(getLocaleDocumentAttributes("ar")).toEqual({ lang: "ar", dir: "ltr" });
+    expect(getLocaleDocumentAttributes("ur")).toEqual({ lang: "ur", dir: "ltr" });
     expect(getLocaleDocumentAttributes("ms")).toEqual({ lang: "ms", dir: "ltr" });
+    expect(getLocaleDocumentAttributes("zh")).toEqual({ lang: "zh-Hans", dir: "ltr" });
   });
 
   it("emits deterministic document attributes for both themes", () => {

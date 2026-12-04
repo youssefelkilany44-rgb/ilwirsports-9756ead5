@@ -278,9 +278,11 @@ const COUNTRY_BY_CODE: Record<string, CountryProfile> = Object.fromEntries(
   COUNTRIES.map((c) => [c.country, c]),
 );
 
+// R174: Text-only localization — keep global document layout permanently LTR
+// across all markets while preserving localized lang, hreflang, and og:locale.
 const LANG_DIR: Partial<Record<Lang, "ltr" | "rtl">> = {
-  ar: "rtl",
-  ur: "rtl",
+  ar: "ltr",
+  ur: "ltr",
 };
 
 function buildLocale(country: CountryProfile, lang: Lang): Locale {

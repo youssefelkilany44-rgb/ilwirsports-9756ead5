@@ -78,9 +78,16 @@ export function PushPromptBanner() {
         return;
       }
       const hasToken = !!getCachedFcmToken();
+      const regErr = getLastFcmRegistrationError();
+      // R174: Never surface raw browser/FCM technical errors (e.g.
+      // "Registration failed - push service not available") to end users.
+      if (!hasToken && regErr && /push service not available|registration failed|not supported|permission denied/i.test(regErr)) {
+        setVisible(false);
+        return;
+      }
       setVisible(!hasToken);
-      if (!hasToken && getLastFcmRegistrationError()) {
-        setStatus(getLastFcmRegistrationError());
+      if (!hasToken && regErr) {
+        setStatus(t("notifications.banner.desc"));
       }
     };
 
@@ -139,10 +146,7 @@ export function PushPromptBanner() {
         setStatus(null);
         setVisible(false);
       } else {
-        setStatus(
-          getLastFcmRegistrationError() ??
-            "Setup paused. Retry here or open Settings → Notifications.",
-        );
+        setStatus(t("notifications.banner.desc"));
       }
     } finally {
       setBusy(false);

@@ -95,7 +95,7 @@ export function LanguageSettings() {
                       translate="no"
                       className="block text-[10px] uppercase tracking-[0.2em] text-mist notranslate"
                     >
-                      {meta.label} · {meta.dir.toUpperCase()}
+                      {meta.label}
                     </span>
                   </span>
                 </span>

@@ -167,19 +167,19 @@ describe("ERR-1 · unhandled-error safety net", () => {
 
 // ─── 4. RTL layout rules ────────────────────────────────────────────────────
 
-describe("RTL-1 · Arabic & Urdu directionality", () => {
-  it("locale registry marks ar and ur as rtl, everything else ltr", () => {
+describe("RTL-1 · Arabic & Urdu directionality (R174 LTR layout lock)", () => {
+  it("locale registry locks all 8 locales to ltr layout shell", () => {
     const meta = readFileSync(join(SRC, "lib/i18n.tsx"), "utf8");
-    expect(meta).toMatch(/ar: \{ label: "Arabic"[^\n]*dir: "rtl"/);
-    expect(meta).toMatch(/ur: \{ label: "Urdu"[^\n]*dir: "rtl"/);
-    for (const ltr of ["en", "ms", "id", "tr", "fr"]) {
+    expect(meta).toMatch(/ar: \{ label: "Arabic"[^\n]*dir: "ltr"/);
+    expect(meta).toMatch(/ur: \{ label: "Urdu"[^\n]*dir: "ltr"/);
+    for (const ltr of ["en", "ms", "id", "tr", "fr", "zh"]) {
       expect(meta).toMatch(new RegExp(`${ltr}: \\{ label:[^\\n]*dir: "ltr"`));
     }
   });
 
   it("route-level locale registry agrees (LANG_DIR)", () => {
     const locales = readFileSync(join(SRC, "lib/locales.ts"), "utf8");
-    expect(locales).toMatch(/LANG_DIR[^=]*= \{\s*ar: "rtl",\s*ur: "rtl",\s*\}/);
+    expect(locales).toMatch(/LANG_DIR[^=]*= \{\s*ar: "ltr",\s*ur: "ltr",\s*\}/);
   });
 
   it("<html dir> is rendered server-side from cookies (no flash of wrong direction)", () => {

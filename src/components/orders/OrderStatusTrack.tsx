@@ -41,6 +41,8 @@
  * horizontal scroll or fixed-width connector to overflow.
  */
 
+import { useI18n } from "@/lib/i18n";
+
 /** Statuses that END the journey — a progress line would misrepresent them. */
 const TERMINAL_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
@@ -50,6 +52,27 @@ const TERMINAL_LABELS: Record<string, string> = {
   // refund request are not positions on the fulfilment line.
   failed: "Payment failed",
   refund_requested: "Refund requested",
+};
+
+const LABEL_TO_I18N_KEY: Record<string, string> = {
+  Placed: "orders.track.placed",
+  Paid: "orders.track.paid",
+  Pay: "orders.track.paid",
+  Packed: "orders.track.packed",
+  Shipped: "orders.track.shipped",
+  Delivered: "orders.track.delivered",
+  Cancelled: "orders.track.cancelled",
+  Refunded: "orders.track.refunded",
+  Abandoned: "orders.track.abandoned",
+  "Payment failed": "orders.track.failed",
+  "Refund requested": "orders.track.refundRequested",
+  Claimed: "orders.track.claimed",
+  Verified: "orders.track.verified",
+  "Ready in library": "orders.track.readyInLibrary",
+  Activated: "orders.track.activated",
+  Confirmed: "orders.track.confirmed",
+  "Check library": "orders.track.checkLibrary",
+  "Check benefits": "orders.track.checkBenefits",
 };
 
 /**
@@ -139,16 +162,21 @@ export interface OrderStatusTrackProps {
 }
 
 export function OrderStatusTrack({ status, track, orderRef, isFree = false }: OrderStatusTrackProps) {
+  const { t } = useI18n();
+  const localizeLabel = (raw: string) => {
+    const key = LABEL_TO_I18N_KEY[raw];
+    return key ? t(key) : raw;
+  };
   const terminal = TERMINAL_LABELS[status];
   if (terminal) {
+    const localizedTerminal = localizeLabel(terminal);
     return (
       <p
-        lang="en"
         data-testid="order-status-terminal"
         className="mt-3 inline-flex items-center gap-2 rounded-full border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-rose-200"
       >
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-rose-300" />
-        {terminal}
+        {localizedTerminal}
       </p>
     );
   }
@@ -204,10 +232,9 @@ export function OrderStatusTrack({ status, track, orderRef, isFree = false }: Or
               />
             </div>
             <span
-              lang="en"
               className={`text-center text-[9px] font-semibold uppercase leading-tight tracking-[0.08em] ${text}`}
             >
-              {label}
+              {localizeLabel(label)}
             </span>
           </div>
         );

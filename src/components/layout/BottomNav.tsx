@@ -122,6 +122,7 @@ export function BottomNav() {
   return (
     <nav
       ref={navRef}
+      dir="ltr"
       aria-label={t("nav.primary")}
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-[var(--z-nav,40)] border-t border-border/60 bg-background/95 backdrop-blur-md"

@@ -39,7 +39,7 @@ function LocaleLayout() {
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.lang = locale.code;
-    document.documentElement.dir = locale.dir;
+    document.documentElement.dir = "ltr";
     return () => {
       document.documentElement.dir = "ltr";
     };

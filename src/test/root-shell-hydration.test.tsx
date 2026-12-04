@@ -15,12 +15,12 @@ const CASES = [
   {
     name: "Arabic day",
     cookie: "ilwir_locale=ar; ilwir_theme=day",
-    expected: { lang: "ar", dir: "rtl", className: "light", colorScheme: "light" },
+    expected: { lang: "ar", dir: "ltr", className: "light", colorScheme: "light" },
   },
   {
     name: "Urdu night",
     cookie: "ilwir_locale=ur; ilwir_theme=night",
-    expected: { lang: "ur", dir: "rtl", className: "", colorScheme: "dark" },
+    expected: { lang: "ur", dir: "ltr", className: "", colorScheme: "dark" },
   },
   {
     name: "Malay day",
@@ -31,7 +31,7 @@ const CASES = [
     name: "localized route Arabic day",
     cookie: "ilwir_locale=en; ilwir_theme=day",
     pathname: "/ar-ae",
-    expected: { lang: "ar-AE", dir: "rtl", className: "light", colorScheme: "light" },
+    expected: { lang: "ar-AE", dir: "ltr", className: "light", colorScheme: "light" },
   },
 ] as const;
 
