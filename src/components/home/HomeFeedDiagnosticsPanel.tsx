@@ -100,9 +100,15 @@ export function StaffPulsePanel() {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="staff-pulse-title" className="text-sm font-semibold">
-            {t("staff.pulse.title")}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="staff-pulse-title" className="text-sm font-semibold">
+              {t("staff.pulse.title")}
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              {q.isFetching ? "Syncing…" : "Live · 60s"}
+            </span>
+          </div>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
             {t("staff.pulse.summary")} Auto-updates every minute while this panel is open.
           </p>
@@ -449,11 +455,17 @@ function AuthGateTile({ section }: { section: PulseSection<AuthGatePulse> }) {
       : v.confirmedBoots > 0
       ? "Auth gate responding"
       : "Awaiting auth-boot measurements";
+  const dotColor = issues > 0
+    ? "bg-amber-400"
+    : v.confirmedBoots > 0 && !v.truncated
+      ? "bg-emerald-400"
+      : "bg-muted-foreground";
   return (
     <Tile testId="staff-pulse-auth-gate" label="Authentication gate · 24h">
       <div className="space-y-2" data-testid="staff-auth-gate-signal">
-        <p className={issues > 0 ? "text-amber-400" : "text-muted-foreground"}>
-          {status}
+        <p className={`flex items-center gap-2 ${issues > 0 ? "text-amber-400" : v.confirmedBoots > 0 && !v.truncated ? "text-emerald-300" : "text-muted-foreground"}`}>
+          <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
+          <span>{status}</span>
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
           <span>Boot confirmed <strong>{v.confirmedBoots}</strong></span>
@@ -481,11 +493,15 @@ function JoinSpeedTile({ section }: { section: PulseSection<JoinSpeedPulse> }) {
     : v.unavailable > 0 || v.fast / Math.max(1, v.measured) < .8
       ? "Slow or failed join previews detected"
       : "Join link previews are responding quickly";
+  const speedWarn = v.tracked && (v.unavailable > 0 || v.fast / Math.max(1, v.measured) < 0.8);
+  const speedGood = v.tracked && !speedWarn;
+  const speedDot = speedWarn ? "bg-amber-400" : speedGood ? "bg-emerald-400" : "bg-muted-foreground";
   return (
     <Tile testId="staff-pulse-join-speed" label="Session join speed · 24h">
       <div className="space-y-2" data-testid="staff-join-speed-signal">
-        <p className={v.tracked && v.unavailable > 0 ? "text-amber-400" : "text-muted-foreground"}>
-          {status}
+        <p className={`flex items-center gap-2 ${speedWarn ? "text-amber-400" : speedGood ? "text-emerald-300" : "text-muted-foreground"}`}>
+          <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${speedDot}`} />
+          <span>{status}</span>
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
           <span>Ready within 3s <strong>{v.fast}/{v.measured}</strong></span>
@@ -563,9 +579,13 @@ function AuthMethodsTile({ section, locale }: { section?: PulseSection<AuthMetho
 
 function PerformanceTile({ section, showAdminLink }: { section?: PulseSection<PerformancePulse>; showAdminLink: boolean }) {
   const value = section?.ok ? section.value : null;
+  const perfDot = value?.p95Ms == null ? "bg-muted-foreground" : value.p95Ms <= 500 ? "bg-emerald-400" : "bg-amber-400";
   return (
     <Tile testId="staff-pulse-performance" label="App responsiveness · 24h">
-      <p className="text-xs">{value?.p95Ms != null ? "Tab-switch p95: " + value.p95Ms + " ms" : "Awaiting tab-switch timings"}</p>
+      <p className="flex items-center gap-2 text-xs">
+        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${perfDot}`} />
+        <span>{value?.p95Ms != null ? "Tab-switch p95: " + value.p95Ms + " ms" : "Awaiting tab-switch timings"}</span>
+      </p>
       {value && <p className="mt-1 text-[10px] text-muted-foreground">{value.samples} sampled timings{value.truncated ? " · Partial sample" : ""}. Not a full-page load or memory-leak check.</p>}
       {showAdminLink && <a href="/admin/perf" className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-300 underline underline-offset-2">Review performance measurements</a>}
     </Tile>

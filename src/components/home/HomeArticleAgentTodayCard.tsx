@@ -5,18 +5,36 @@ import { useCallback } from "react";
 import { BookOpen, RefreshCw } from "lucide-react";
 import { getHomeArticleAgentPulse } from "@/lib/article-agent-home-pulse.functions";
 
+function nextHourlyAutopilotWindowMyt(nowIso: string): string {
+  const now = new Date(nowIso);
+  if (Number.isNaN(now.getTime())) return ":17 hourly MYT";
+  const next = new Date(now.getTime());
+  if (next.getUTCMinutes() >= 17) {
+    next.setUTCHours(next.getUTCHours() + 1, 17, 0, 0);
+  } else {
+    next.setUTCMinutes(17, 0, 0);
+  }
+  return next.toLocaleTimeString("en-MY", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Kuala_Lumpur",
+  }) + " MYT";
+}
+
 export function HomeArticleAgentTodayCard() {
   const read = useServerFn(getHomeArticleAgentPulse);
   const run = useCallback(() => read(), [read]);
   const q = useQuery({
     queryKey: ["home-staff-article-agent-day"],
     queryFn: run,
-    staleTime: 120_000,
+    staleTime: 30_000,
     gcTime: 300_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: false,
     retry: false,
   });
   const data = q.data;
+  const activeRuns = data?.runs.ok ? data.runs.value.total : 0;
   return (
     <section
       data-testid="home-article-agent-pulse"
@@ -25,13 +43,18 @@ export function HomeArticleAgentTodayCard() {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <BookOpen aria-hidden className="h-4 w-4 text-emerald-300" />
-            Article Agent · Today
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <BookOpen aria-hidden className="h-4 w-4 text-emerald-300" />
+              Article Agent · Today
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              {q.isFetching ? "Syncing…" : activeRuns > 0 ? "Active today" : "Live · Standby"}
+            </span>
+          </div>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            Actual saved database receipts for Malaysia's calendar day; not a promise of 10
-            publications.
+            Actual saved database receipts for Malaysia's calendar day · auto-syncs every 60s.
           </p>
         </div>
         <button
@@ -120,6 +143,16 @@ export function HomeArticleAgentTodayCard() {
                   )}
                 </p>
               )}
+            </div>
+          </div>
+          <div className="rounded-xl border border-emerald-400/15 bg-emerald-500/5 px-3 py-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-foreground">
+                24/7 Pipeline: GSC &amp; Topic Research → 2,000–3,000w GEO/AEO Writer (Lovable AI) → Quality &amp; Sitemap Gate
+              </span>
+              <span className="tabular-nums text-emerald-300">
+                Next hourly tick: {nextHourlyAutopilotWindowMyt(data.checkedAt)}
+              </span>
             </div>
           </div>
           <p className="text-[11px] leading-5 text-amber-100">

@@ -83,9 +83,10 @@ export async function runEditorialPublishingTick(
   const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
   if (dailyLimit <= 0) return empty("disabled");
   if (env.ILWIR_AGENT_DRY_RUN === "1") return empty("dry_run");
-  const directGeminiKey = env.GEMINI_API_KEY?.trim();
   const lovableKey = env.LOVABLE_API_KEY?.trim();
-  if (!directGeminiKey && !lovableKey) return empty("gateway_missing");
+  const directGeminiKey = env.GEMINI_API_KEY?.trim();
+  const preferDirectGemini = env.ILWIR_ARTICLE_USE_DIRECT_GEMINI === "1" && Boolean(directGeminiKey);
+  if (!lovableKey && !directGeminiKey) return empty("gateway_missing");
   // Read all title/slug identities, INCLUDING manual content and drafts.
   // Never adopt, rewrite, change authorship or auto-publish any existing row.
   const { data: existing, error: listError } = await db.from("articles")
@@ -137,11 +138,12 @@ export async function runEditorialPublishingTick(
   };
   try {
     const instructions = editorialPrompt(candidate);
-    const endpoint = directGeminiKey
+    const useDirectGemini = preferDirectGemini || (!lovableKey && Boolean(directGeminiKey));
+    const endpoint = useDirectGemini
       ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
       : "https://ai.gateway.lovable.dev/v1/chat/completions";
-    const apiKey = directGeminiKey || lovableKey!;
-    const model = directGeminiKey ? "gemini-2.5-flash" : "google/gemini-2.5-flash";
+    const apiKey = useDirectGemini ? directGeminiKey! : lovableKey!;
+    const model = useDirectGemini ? "gemini-2.5-flash" : "google/gemini-2.5-flash";
     const response = await providerFetch(endpoint, {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
