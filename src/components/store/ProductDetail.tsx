@@ -546,6 +546,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const [added, setAdded] = useState(false);
   const [kitEditing, setKitEditing] = useState(false);
   const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   // Auto-reset the share confirmation. This hook MUST sit above the early
   // returns (loading / error / empty) below — when it lived after them, the
   // loading render ran fewer hooks than the loaded render, throwing "Rendered
@@ -1101,7 +1102,6 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       ? `${product.currency.toUpperCase()} ${(price / 100).toFixed(2)}`
       : t("store.share.pricePending"),
   });
-  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const manualShareText = `${shareCaption}\n${canonicalUrl}`;
   const handleShare = async () => {
     // Native app shell first: the Capacitor share plugin opens the real
