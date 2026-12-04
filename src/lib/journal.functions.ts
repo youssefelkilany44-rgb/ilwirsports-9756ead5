@@ -168,7 +168,7 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
           // Phase C: verified reviews only (guest/member never count), paged.
           fetchVerifiedReviewRows(supabaseAdmin as any, sessionIds),
           (supabaseAdmin as any)
-            .from("gallery_photos")
+            .from("gallery_items")
             .select("session_id")
             .in("session_id", sessionIds),
         ]);

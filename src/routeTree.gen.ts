@@ -44,6 +44,7 @@ import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
@@ -88,6 +89,7 @@ import { Route as UcpSkillDottxtRouteImport } from './routes/ucp-skill[.]txt'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as DotwellKnownAcpDotjsonRouteImport } from './routes/[.]well-known.acp[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -621,6 +623,11 @@ const LibraryRoute = LibraryRouteImport.update({
   path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
@@ -842,6 +849,11 @@ const Char91DotmcpChar93ListToolsRoute =
     path: '/.mcp/list-tools',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DotwellKnownAcpDotjsonRoute = DotwellKnownAcpDotjsonRouteImport.update({
+  id: '/.well-known/acp.json',
+  path: '/.well-known/acp.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
   DotwellKnownAppleAppSiteAssociationRouteImport.update({
     id: '/.well-known/apple-app-site-association',
@@ -2771,6 +2783,7 @@ export interface FileRoutesByFullPath {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -2814,6 +2827,7 @@ export interface FileRoutesByFullPath {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/acp.json': typeof DotwellKnownAcpDotjsonRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
@@ -3206,6 +3220,7 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -3249,6 +3264,7 @@ export interface FileRoutesByTo {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/acp.json': typeof DotwellKnownAcpDotjsonRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
@@ -3643,6 +3659,7 @@ export interface FileRoutesById {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -3686,6 +3703,7 @@ export interface FileRoutesById {
   '/ucp-skill.txt': typeof UcpSkillDottxtRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/acp.json': typeof DotwellKnownAcpDotjsonRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
@@ -4083,6 +4101,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
     | '/manifest.webmanifest'
@@ -4126,6 +4145,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.well-known/acp.json'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4518,6 +4538,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
     | '/manifest.webmanifest'
@@ -4561,6 +4582,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.well-known/acp.json'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -4954,6 +4976,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
     | '/manifest.webmanifest'
@@ -4997,6 +5020,7 @@ export interface FileRouteTypes {
     | '/ucp-skill.txt'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
+    | '/.well-known/acp.json'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-protected-resource'
@@ -5394,6 +5418,7 @@ export interface RootRouteChildren {
   HostRoute: typeof HostRoute
   LeaderboardsRoute: typeof LeaderboardsRoute
   LibraryRoute: typeof LibraryRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   LoginRoute: typeof LoginRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
@@ -5436,6 +5461,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UcpSkillDottxtRoute: typeof UcpSkillDottxtRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
+  DotwellKnownAcpDotjsonRoute: typeof DotwellKnownAcpDotjsonRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteWithChildren
@@ -5845,6 +5871,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/llms.txt': {
       id: '/llms.txt'
       path: '/llms.txt'
@@ -6151,6 +6184,13 @@ declare module '@tanstack/react-router' {
       path: '/.mcp/list-tools'
       fullPath: '/.mcp/list-tools'
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/acp.json': {
+      id: '/.well-known/acp.json'
+      path: '/.well-known/acp.json'
+      fullPath: '/.well-known/acp.json'
+      preLoaderRoute: typeof DotwellKnownAcpDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/apple-app-site-association': {
@@ -9393,6 +9433,7 @@ const rootRouteChildren: RootRouteChildren = {
   HostRoute: HostRoute,
   LeaderboardsRoute: LeaderboardsRoute,
   LibraryRoute: LibraryRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   LoginRoute: LoginRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
@@ -9435,6 +9476,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UcpSkillDottxtRoute: UcpSkillDottxtRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
+  DotwellKnownAcpDotjsonRoute: DotwellKnownAcpDotjsonRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
@@ -9611,13 +9653,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

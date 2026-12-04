@@ -450,6 +450,17 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   }, actor, !!actor && step === "ship", source);
   const beginCheckoutTracked = useRef(false);
 
+  // R173: Preload Step 2 MYR payment method SVGs on Step 1 mount so Step 2
+  // paints all 6 pills in 0ms with zero blank white box flash.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    for (const brand of ["visa", "mastercard", "fpx", "grabpay", "shopeepay", "touchngo"]) {
+      const img = new window.Image();
+      img.decoding = "sync";
+      img.src = `/payment-methods/${brand}.svg`;
+    }
+  }, []);
+
   const applyRewardMut = useMutation({
     mutationFn: (code: string) => source === "live"
       ? readForCustomer({ actor, revision: actorRevision, current: () => ({...authBoot.getState(), authConfirmed: isCurrent()}), read: (transport) => validateReward({ data: { code }, ...transport }) })

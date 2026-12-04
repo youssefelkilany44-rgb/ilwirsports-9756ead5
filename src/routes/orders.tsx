@@ -521,7 +521,9 @@ function OrdersVirtualList({
                 {/* A bare 8-char id fragment read as debug output. `#A099BD6D`
                     is something a customer can quote down the phone. */}
                 <div className="min-w-0">
-                  <p className="font-mono text-xs tracking-wider text-mist">{orderRef}</p>
+                  <p className="font-mono text-xs tracking-wider text-mist">
+                    <span dir="ltr" className="[unicode-bidi:isolate]">{orderRef}</span>
+                  </p>
                   {o.created_at && (
                     <p className="mt-0.5 text-[11px] text-mist/80">
                       {new Date(o.created_at).toLocaleString(undefined, {

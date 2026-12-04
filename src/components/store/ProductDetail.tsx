@@ -40,6 +40,7 @@ import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DevPdpDebugPanel, useDevNow } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
+import { ProductShareSheet } from "./ProductShareSheet";
 import { resolvePdpPricePresentation } from "@/lib/pdp-price-presentation";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { SupportChat } from "@/components/support/SupportChat";
@@ -1100,6 +1101,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       ? `${product.currency.toUpperCase()} ${(price / 100).toFixed(2)}`
       : t("store.share.pricePending"),
   });
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const manualShareText = `${shareCaption}\n${canonicalUrl}`;
   const handleShare = async () => {
     // Native app shell first: the Capacitor share plugin opens the real
@@ -1128,72 +1130,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       if (shareError instanceof Error && /cancel/i.test(shareError.message ?? "")) return;
       if (shareError instanceof Error && shareError.name === "AbortError") return;
     }
-
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: displayTitle, text: shareCaption, url: canonicalUrl });
-        trackShareEvent("share_clicked", {
-          channel: "product",
-          ok: true,
-          product_id: product.id,
-          slug: product.slug,
-        });
-        return;
-      } catch (shareError) {
-        if (shareError instanceof Error && shareError.name === "AbortError") return;
-      }
-    }
-
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(manualShareText);
-        setShareState("copied");
-        trackShareEvent("share_clicked", {
-          channel: "product",
-          ok: true,
-          product_id: product.id,
-          slug: product.slug,
-        });
-        return;
-      } catch {
-        // Continue to the DOM fallback when permissions-policy blocks clipboard.
-      }
-    }
-
-    try {
-      if (typeof document !== "undefined" && document.body && typeof document.execCommand === "function") {
-        const textarea = document.createElement("textarea");
-        textarea.value = manualShareText;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        const copied = document.execCommand("copy");
-        textarea.remove();
-        if (copied) {
-          setShareState("copied");
-          trackShareEvent("share_clicked", {
-            channel: "product",
-            ok: true,
-            product_id: product.id,
-            slug: product.slug,
-          });
-          return;
-        }
-      }
-    } catch {
-      // Fall through to the selectable manual-copy field.
-    }
-
-    setShareState("manual");
-    trackShareEvent("share_clicked", {
-      channel: "product",
-      ok: false,
-      reason: "manual-copy-needed",
-      product_id: product.id,
-      slug: product.slug,
-    });
+    setShareSheetOpen(true);
   };
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
   const handleConfirmedAdd = () => {
@@ -1540,11 +1477,26 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition-colors duration-150 hover:border-gold/50 hover:text-pearl active:bg-gold/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 motion-reduce:transition-none"
+              data-testid="pdp-share-trigger"
+              aria-label={t("store.share.button")}
+              className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-pearl transition-colors duration-150 hover:border-gold/50 hover:text-gold active:bg-gold/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 motion-reduce:transition-none"
             >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
-              {t("store.share.button")}
+              <Share2 className="h-4 w-4 text-gold" aria-hidden="true" />
+              <span>{t("store.share.button")}</span>
             </button>
+            <ProductShareSheet
+              open={shareSheetOpen}
+              onClose={() => setShareSheetOpen(false)}
+              title={displayTitle}
+              slug={product.slug}
+              priceLabel={
+                priceReady
+                  ? `${product.currency.toUpperCase()} ${(price / 100).toFixed(2)}`
+                  : product.currency.toUpperCase()
+              }
+              imageUrl={product.thumb_url ?? null}
+              isFree={product.billing_model === "free" || price === 0}
+            />
             {shareState === "copied" && (
               <span className="text-xs text-emerald-300" role="status" aria-live="polite">
                 {t("store.share.copied")}

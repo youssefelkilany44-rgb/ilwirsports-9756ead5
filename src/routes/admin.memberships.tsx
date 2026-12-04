@@ -8,10 +8,11 @@
  * - Approve pending DuitNow yearly intents
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   adminListMemberships,
   adminListPendingIntents,
@@ -60,6 +61,7 @@ function AdminMembershipsRoute() {
   const kpi = useQuery({
     queryKey: ["admin-mem-kpi"],
     queryFn: () => kpiFn(),
+    throwOnError: false,
   });
 
   const list = useQuery({
@@ -72,12 +74,37 @@ function AdminMembershipsRoute() {
           q: q || undefined,
         },
       }),
+    throwOnError: false,
   });
 
   const intents = useQuery({
     queryKey: ["admin-mem-intents"],
     queryFn: () => intentsFn(),
+    throwOnError: false,
   });
+
+  // R173: Live Supabase Realtime updates for memberships & billing intents
+  useEffect(() => {
+    const invalidate = () => {
+      void qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+      void qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      void qc.invalidateQueries({ queryKey: ["admin-mem-intents"] });
+    };
+    return createSafeChannel(
+      "admin:memberships",
+      (ch) =>
+        ch
+          .on("postgres_changes", { event: "*", schema: "public", table: "memberships" }, invalidate)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "membership_billing_intents" },
+            invalidate,
+          ),
+      (st) => {
+        if (st === "SUBSCRIBED") invalidate();
+      },
+    );
+  }, [qc]);
 
   const grant = useMutation({
     mutationFn: (vars: TimedGrant) => grantFn({ data: vars }),
@@ -299,7 +326,7 @@ function AdminMembershipsRoute() {
                       const eff = r.effective_status ?? r.status;
                       const cls =
                         eff === "active"
-                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-muted-foreground"
+                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300"
                           : eff === "past_due"
                             ? "rounded-full bg-rose-500/15 px-2 py-0.5 text-xs text-rose-200"
                             : eff === "cancelled"

@@ -44,61 +44,96 @@ export const Route = createFileRoute("/_tabs/store")({
   // Ascend / Relentless XP power-ups. The head must name the real flagship,
   // never the archived placeholder product, so the tab title, SEO and
   // feeds stay truthful after the catalog restoration lands.
-  head: () => ({
-    meta: [
-      { title: "Official Store | ILWIR SPORTS" },
-      {
-        name: "description",
-        content:
-          "Preorder the ILWIR Obsidian Energy flagship — Signal Jersey, Match Kit and Complete Player System — plus Momentum, Ascend and Relentless XP power-ups. Built for players who carry more than a number.",
-      },
-      {
-        name: "keywords",
-        content:
-          "ILWIR Obsidian Energy, Obsidian Energy preorder, football match kit Malaysia, Muslim sportswear, futsal kit, XP boost",
-      },
-      { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Official Store | ILWIR SPORTS" },
-      {
-        property: "og:description",
-        content:
-          "Preorder the ILWIR Obsidian Energy flagship plus digital XP power-ups. Built for players who carry more than a number.",
-      },
-      { property: "og:url", content: "https://ilwirsports.app/store" },
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "ILWIR SPORTS" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Official Store | ILWIR SPORTS" },
-      {
-        name: "twitter:description",
-        content: "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
-      },
-    ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          name: "Official Store",
-          url: "https://ilwirsports.app/store",
-          description: "Preorder the ILWIR Obsidian Energy flagship, plus digital XP power-ups.",
-          inLanguage: "en",
-          isPartOf: {
-            "@type": "WebSite",
-            name: "ILWIR SPORTS",
-            url: "https://ilwirsports.app",
+  head: ({ loaderData }) => {
+    const items = Array.isArray((loaderData as any)?.products)
+      ? ((loaderData as any).products as Array<Record<string, any>>)
+      : Array.isArray(loaderData)
+        ? (loaderData as Array<Record<string, any>>)
+        : [];
+    const itemListElement = items
+      .filter((p) => typeof p?.slug === "string" && p.slug.length > 0)
+      .slice(0, 50)
+      .map((p, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        url: `https://ilwirsports.app/product/${p.slug}`,
+        name: String(p.title ?? p.slug),
+        item: {
+          "@type": "Product",
+          name: String(p.title ?? p.slug),
+          url: `https://ilwirsports.app/product/${p.slug}`,
+          ...(p.thumb_url ? { image: String(p.thumb_url) } : {}),
+          offers: {
+            "@type": "Offer",
+            priceCurrency: String(p.currency ?? "MYR").toUpperCase(),
+            price: ((Number(p.price_cents ?? 0) || 0) / 100).toFixed(2),
+            availability: p.preorder
+              ? "https://schema.org/PreOrder"
+              : "https://schema.org/InStock",
+            ...(p.billing_model === "free" || Number(p.price_cents ?? 0) === 0
+              ? { isAccessibleForFree: true }
+              : {}),
           },
-          mainEntity: {
-            "@type": "ItemList",
-            name: "ILWIR official catalog",
+        },
+      }));
+    return {
+      meta: [
+        { title: "Official Store | ILWIR SPORTS" },
+        {
+          name: "description",
+          content:
+            "Preorder the ILWIR Obsidian Energy flagship — Signal Jersey, Match Kit and Complete Player System — plus Momentum, Ascend and Relentless XP power-ups. Built for players who carry more than a number.",
+        },
+        {
+          name: "keywords",
+          content:
+            "ILWIR Obsidian Energy, Obsidian Energy preorder, football match kit Malaysia, Muslim sportswear, futsal kit, XP boost",
+        },
+        { name: "robots", content: "index,follow" },
+        { property: "og:title", content: "Official Store | ILWIR SPORTS" },
+        {
+          property: "og:description",
+          content:
+            "Preorder the ILWIR Obsidian Energy flagship plus digital XP power-ups. Built for players who carry more than a number.",
+        },
+        { property: "og:url", content: "https://ilwirsports.app/store" },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "ILWIR SPORTS" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Official Store | ILWIR SPORTS" },
+        {
+          name: "twitter:description",
+          content: "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
+        },
+      ],
+      links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: "Official Store",
             url: "https://ilwirsports.app/store",
-          },
-        }),
-      },
-    ],
-  }),
+            description: "Preorder the ILWIR Obsidian Energy flagship, plus digital XP power-ups and free Islamic sports guides.",
+            inLanguage: "en",
+            isPartOf: {
+              "@type": "WebSite",
+              name: "ILWIR SPORTS",
+              url: "https://ilwirsports.app",
+            },
+            mainEntity: {
+              "@type": "ItemList",
+              name: "ILWIR official catalog",
+              url: "https://ilwirsports.app/store",
+              numberOfItems: itemListElement.length,
+              itemListElement,
+            },
+          }),
+        },
+      ],
+    };
+  },
   component: function StoreRoute() {
     const { t } = useI18n();
     const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;

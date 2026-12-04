@@ -910,7 +910,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       versionFunnel[key].preview.payment_success = 0;
       versionFunnel[key].preview.payment_failure = 0;
     }
-    // Guest vs authed split (money-path only, from store_events)
+    // Guest vs authed split (money-path only, from store_events — strictly live-only so preview/sandbox never leak into live mode)
     const gva = {
       guest: { checkout_start: 0, payment_success: 0, payment_failure: 0, revenue_cents: 0 },
       authed: { checkout_start: 0, payment_success: 0, payment_failure: 0, revenue_cents: 0 },
@@ -925,6 +925,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         const row = ensureVF(vid);
         (row[mode] as any)[(ev as any).event] += 1;
       }
+      // R173: Never mix preview/test money events into live Guest vs Signed-in KPIs
+      if (mode !== "live") continue;
       const isGuest = !(ev as any).user_id;
       const bucket = isGuest ? gva.guest : gva.authed;
       const name = (ev as any).event as string;

@@ -3,7 +3,7 @@ import {useQuery} from "@tanstack/react-query";
 import {getFreeClaimSummary} from "@/lib/store/free-claim-report.functions";
 export function FreeClaimSummary(){
  const read=useServerFn(getFreeClaimSummary);
- const q=useQuery({queryKey:["free-claim-summary"],queryFn:()=>read()});
+ const q=useQuery({queryKey:["free-claim-summary"],queryFn:()=>read(),throwOnError:false});
  if(q.isLoading)return <p>Reading committed claim records…</p>;
  if(q.isError||!q.data)return <p role="alert">Claim report unavailable. <button onClick={()=>void q.refetch()}>Retry</button></p>;
  const d=q.data;

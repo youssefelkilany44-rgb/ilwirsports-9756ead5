@@ -42,6 +42,8 @@ export type ProductJsonLdProduct = {
   /** free | one_time */
   billingModel?: string | null;
   externalUrl?: string | null;
+  category?: string | null;
+  gtin?: string | null;
   faq?: ReadonlyArray<ProductJsonLdFaq> | null;
   ratingAverage?: number | null;
   ratingCount?: number;
@@ -59,6 +61,19 @@ export type ProductJsonLdOptions = {
 
 export type ProductJsonLdAvailability = `https://schema.org/${"InStock" | "OutOfStock" | "PreOrder"}`;
 
+export type LdReturnPolicy = {
+  "@type": "MerchantReturnPolicy";
+  applicableCountry: string[];
+  returnPolicyCategory: string;
+  merchantReturnLink: string;
+};
+
+export type LdShippingDetails = {
+  "@type": "OfferShippingDetails";
+  shippingRate: { "@type": "MonetaryAmount"; value: string; currency: string };
+  shippingDestination: { "@type": "DefinedRegion"; addressCountry: string };
+};
+
 export type LdOffer = {
   "@type": "Offer";
   url: string;
@@ -66,6 +81,8 @@ export type LdOffer = {
   price: string;
   availability?: ProductJsonLdAvailability;
   isAccessibleForFree?: true;
+  hasMerchantReturnPolicy?: LdReturnPolicy;
+  shippingDetails?: LdShippingDetails[];
 };
 export type LdAggregateOffer = {
   "@type": "AggregateOffer";
@@ -75,6 +92,8 @@ export type LdAggregateOffer = {
   highPrice: string;
   offerCount: number;
   availability: ProductJsonLdAvailability;
+  hasMerchantReturnPolicy?: LdReturnPolicy;
+  shippingDetails?: LdShippingDetails[];
 };
 export type LdAggregateRating = {
   "@type": "AggregateRating";
@@ -98,6 +117,8 @@ export type LdProduct = {
   description?: string;
   image?: string;
   sku?: string;
+  gtin?: string;
+  category?: string;
   brand: { "@type": "Brand"; name: string };
   offers: LdOffer | LdAggregateOffer;
   aggregateRating?: LdAggregateRating;
@@ -151,12 +172,28 @@ export function buildProductJsonLd(
   const isFree = product.billingModel === "free" || product.priceCents === 0;
   const availability = availabilityFor(product);
 
-  // Offers, per kind:
-  //  - free            → a single Offer at price 0, flagged isAccessibleForFree.
-  //  - external_link   → a single Offer pointing at the partner (off-site
-  //                      checkout). Availability is claimed only from real stock.
-  //  - everything else → an AggregateOffer across the real variant price range.
-  // No branch ever emits shipping details; a digital download therefore has none.
+  const isPhysical = kind === "physical";
+  const returnPolicy: LdReturnPolicy = {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: ["MY", "SG", "BN", "TH", "ID"],
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+    merchantReturnLink: "https://ilwirsports.app/shipping-returns",
+  };
+  const physicalShippingDetails: LdShippingDetails[] | undefined = isPhysical
+    ? [
+        {
+          "@type": "OfferShippingDetails",
+          shippingRate: { "@type": "MonetaryAmount", value: "0.00", currency: "MYR" },
+          shippingDestination: { "@type": "DefinedRegion", addressCountry: "MY" },
+        },
+        {
+          "@type": "OfferShippingDetails",
+          shippingRate: { "@type": "MonetaryAmount", value: "20.00", currency: "MYR" },
+          shippingDestination: { "@type": "DefinedRegion", addressCountry: "SG" },
+        },
+      ]
+    : undefined;
+
   let offers: LdOffer | LdAggregateOffer;
   if (isFree) {
     offers = {
@@ -184,8 +221,23 @@ export function buildProductJsonLd(
       highPrice: centsToPrice(product.maxPriceCents),
       offerCount: product.offerCount,
       availability,
+      hasMerchantReturnPolicy: returnPolicy,
+      ...(physicalShippingDetails ? { shippingDetails: physicalShippingDetails } : {}),
     };
   }
+
+  const validGtin =
+    typeof product.gtin === "string" && /^\d{8,14}$/.test(product.gtin.trim())
+      ? product.gtin.trim()
+      : undefined;
+  const resolvedCategory =
+    typeof product.category === "string" && product.category.trim()
+      ? product.category.trim()
+      : kind === "digital_download"
+        ? "Digital Islamic Guide"
+        : kind === "power_up"
+          ? "Digital Account Boost"
+          : "Sports Apparel";
 
   const productNode: LdProduct = {
     "@type": "Product",
@@ -195,6 +247,8 @@ export function buildProductJsonLd(
     description: product.description ?? undefined,
     image: product.imageUrl ?? undefined,
     sku: product.slug,
+    ...(validGtin ? { gtin: validGtin } : {}),
+    category: resolvedCategory,
     brand: { "@type": "Brand", name: brandName },
     offers,
   };

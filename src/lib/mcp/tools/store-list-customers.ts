@@ -17,6 +17,10 @@ export default defineTool({
     search: z.string().trim().max(100).optional().describe("Filter by display name, username, or city"),
     limit: z.number().int().min(1).max(100).default(25),
     only_with_orders: z.boolean().default(true).describe("When true, returns customers who have placed >= 1 store order"),
+    payment_mode: z
+      .enum(["live", "all", "sandbox"])
+      .default("live")
+      .describe("Filter paid spend totals by payment mode (defaults to live so sandbox tests never inflate LTV)"),
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -24,12 +28,16 @@ export default defineTool({
     if (!guard.ok) return guardStaffError(guard);
 
     const sb = supabaseServiceRole() as any;
-    const { data: orders, error: ordErr } = await sb
+    let ordQuery = sb
       .from("orders")
       .select("user_id, status, total_cents, created_at, payment_mode")
       .not("user_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(1000);
+    if (input.payment_mode !== "all") {
+      ordQuery = ordQuery.eq("payment_mode", input.payment_mode);
+    }
+    const { data: orders, error: ordErr } = await ordQuery;
 
     if (ordErr) {
       return errorResult(`store_list_customers: failed to load orders (${ordErr.message})`, "db_error");

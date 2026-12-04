@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/command";
 import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus, PlugZap } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { useI18n } from "@/lib/i18n";
@@ -861,7 +862,38 @@ function AdminShell() {
 
           <HitpayLiveBanner />
           <main className="min-w-0 flex-1 animate-fade-in overflow-x-hidden">
-            <Outlet />
+            <ReportingErrorBoundary
+              source="admin-outlet"
+              fallback={({ error, reset }) => (
+                <div
+                  role="alert"
+                  data-testid="admin-outlet-error-fallback"
+                  className="mx-auto my-10 max-w-lg rounded-2xl border border-amber-400/35 bg-card p-6 text-foreground shadow-lg"
+                >
+                  <h2 className="font-display text-lg font-bold">This admin panel hit an error</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {error?.message || "An unexpected error occurred while loading this page."}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="min-h-11 rounded-full bg-emerald-500 px-4 text-xs font-semibold text-black hover:bg-emerald-400"
+                    >
+                      Try again
+                    </button>
+                    <Link
+                      to="/admin"
+                      className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs font-semibold text-foreground hover:border-emerald-400/50"
+                    >
+                      Back to Admin Dashboard
+                    </Link>
+                  </div>
+                </div>
+              )}
+            >
+              <Outlet />
+            </ReportingErrorBoundary>
           </main>
         </div>
       </div>

@@ -345,6 +345,7 @@ function OrdersPage() {
           limit: ORDERS_PAGE_SIZE,
         },
       }),
+    throwOnError: false,
   });
 
   const qc = useQueryClient();
