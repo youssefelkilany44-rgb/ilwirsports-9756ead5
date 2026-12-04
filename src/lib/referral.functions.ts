@@ -90,6 +90,27 @@ export const redeemReferral = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as unknown as PendingSchemaClient;
 
+    // Security hardening (R174b): Only genuine new signups (created within 48h)
+    // with zero prior membership/trial history may redeem a referral reward.
+    const { data: refereeProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id, created_at")
+      .eq("id", refereeId)
+      .maybeSingle();
+    const createdAtMs = refereeProfile?.created_at ? Date.parse(refereeProfile.created_at) : NaN;
+    const NEW_ACCOUNT_WINDOW_MS = 48 * 60 * 60 * 1000;
+    if (!Number.isFinite(createdAtMs) || Date.now() - createdAtMs > NEW_ACCOUNT_WINDOW_MS) {
+      return { ok: false as const, reason: "account_too_old" as const };
+    }
+    const { data: priorMembership } = await supabaseAdmin
+      .from("memberships")
+      .select("id")
+      .eq("user_id", refereeId)
+      .limit(1);
+    if (priorMembership && priorMembership.length > 0) {
+      return { ok: false as const, reason: "already_member" as const };
+    }
+
     // Referrer must be a real profile.
     const { data: refProfile } = await supabaseAdmin
       .from("profiles")

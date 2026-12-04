@@ -7,19 +7,35 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const MAX_AUDIO_BYTES = 4_500_000;
+const MAX_AUDIO_BYTES = 1_500_000;
 const ALLOWED_LANGS = new Set(["en", "ms", "ar", "id", "tr", "ur", "fr", "zh"]);
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const MAX_REQUESTS_PER_WINDOW = 12;
+const userTranscribeBuckets = new Map<string, number[]>();
+
+function allowVoiceTranscribe(userId: string, now = Date.now()): boolean {
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (userTranscribeBuckets.get(userId) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+    userTranscribeBuckets.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  userTranscribeBuckets.set(userId, recent);
+  return true;
+}
 
 const transcribeInputSchema = z.object({
-  audioBase64: z.string().min(16).max(6_500_000),
+  audioBase64: z.string().min(16).max(2_200_000),
   mimeType: z.string().trim().max(80).optional().default("audio/webm"),
   language: z.string().trim().max(12).optional(),
 });
 
 export type AskVoiceTranscribeResult =
   | { ok: true; text: string }
-  | { ok: false; reason: "unconfigured" | "too_large" | "empty" | "upstream_error"; text: "" };
+  | { ok: false; reason: "unconfigured" | "too_large" | "empty" | "upstream_error" | "rate_limited"; text: "" };
 
 function extensionForMime(mime: string): string {
   const m = mime.toLowerCase();
@@ -31,8 +47,13 @@ function extensionForMime(mime: string): string {
 }
 
 export const transcribeAskVoiceFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => transcribeInputSchema.parse(raw))
-  .handler(async ({ data }): Promise<AskVoiceTranscribeResult> => {
+  .handler(async ({ data, context }): Promise<AskVoiceTranscribeResult> => {
+    const userId = (context as { userId: string }).userId;
+    if (!allowVoiceTranscribe(userId)) {
+      return { ok: false, reason: "rate_limited", text: "" };
+    }
     const apiKey = process.env.OPENAI_API_KEY?.trim();
     if (!apiKey) {
       return { ok: false, reason: "unconfigured", text: "" };

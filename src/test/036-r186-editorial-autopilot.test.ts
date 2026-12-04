@@ -60,7 +60,7 @@ describe("Spec036 R186 source-grounded editorial generation gates", () => {
     expect(guideWordCount(guide.body_md)).toBeGreaterThan(1800);
     expect(editorialGuideGate(topic, guide)).toEqual([]);
     expect(editorialGuideGate(topic, { ...guide, body_md: "Generic advice, no sources, few sections." }))
-      .toContain("guide_depth_outside_1100_2400");
+      .toContain("guide_depth_outside_1100_3400");
   });
   it("blocks invented outbound links and counterfeit firsthand claims", () => {
     const topic = EDITORIAL_TOPICS[0];

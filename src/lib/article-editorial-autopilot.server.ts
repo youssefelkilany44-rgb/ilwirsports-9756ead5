@@ -54,13 +54,13 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "VERIFIED PUBLIC ILWIR SOURCES (the only platform links you may reference):",
       urls,
       editorialAuthorityPrompt(topic.sport),
-      "Write roughly 1200–1450 original, genuinely useful words, NEVER pad to the target. More words do not make SEO better. Prioritize verified specifics and worked examples; if evidence is insufficient, return an empty body so the quality gate blocks publication.",
+      "Write 2,000–3,000 original, genuinely useful words with substantive depth — NEVER pad or repeat paragraphs. Open with a 40–60 word answer-first summary paragraph that directly answers the reader's core question for AI Overviews and search snippets (GEO/AEO).",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
       "Mark any numerical court layouts as explicitly hypothetical examples in the same paragraph. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
       "For hypothetical game plans, identify exact figures as illustrative examples, not a real match or verified booking.",
-      "Use at least SEVEN distinct, substantive ## sections, a worked illustrative example or decision table, a practical checklist and 4–6 helpful FAQ entries.",
-      "Directly answer the reader's question early. Avoid empty SEO filler, repetitive claims and artificial author experiences.",
+      "Use 8–10 distinct, substantive ## sections, at least ONE Markdown comparison or decision table (| Column | ... |), a worked illustrative example, a practical checklist, and 5–7 helpful FAQ entries.",
+      "Avoid AI-slop filler phrases ('in today's fast-paced world', 'delve into', 'game-changer', 'unlock the power of', 'in conclusion, it is clear'), repetitive claims and artificial author experiences.",
       "Include markdown links with EXACT relative hrefs [Find sessions](/sessions) and [Browse clubs](/clubs).",
       "If a verified sport/city hub is present in the source pack, link it exactly once with a descriptive label.",
       "Other links, if used, must be to the exact verified ILWIR URLs above or an EXACT fresh FIFA/UEFA citation in the separately reviewed registry. Do not invent citations, redirect links, unsupported rule facts or unverified local sport/city pages.",
@@ -83,7 +83,9 @@ export async function runEditorialPublishingTick(
   const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
   if (dailyLimit <= 0) return empty("disabled");
   if (env.ILWIR_AGENT_DRY_RUN === "1") return empty("dry_run");
-  if (!env.LOVABLE_API_KEY) return empty("gateway_missing");
+  const directGeminiKey = env.GEMINI_API_KEY?.trim();
+  const lovableKey = env.LOVABLE_API_KEY?.trim();
+  if (!directGeminiKey && !lovableKey) return empty("gateway_missing");
   // Read all title/slug identities, INCLUDING manual content and drafts.
   // Never adopt, rewrite, change authorship or auto-publish any existing row.
   const { data: existing, error: listError } = await db.from("articles")
@@ -135,12 +137,17 @@ export async function runEditorialPublishingTick(
   };
   try {
     const instructions = editorialPrompt(candidate);
-    const response = await providerFetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const endpoint = directGeminiKey
+      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      : "https://ai.gateway.lovable.dev/v1/chat/completions";
+    const apiKey = directGeminiKey || lovableKey!;
+    const model = directGeminiKey ? "gemini-2.5-flash" : "google/gemini-2.5-flash";
+    const response = await providerFetch(endpoint, {
       method: "POST",
-      headers: { "Authorization": "Bearer " + env.LOVABLE_API_KEY, "Content-Type": "application/json" },
+      headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        max_tokens: 8000,
+        model,
+        max_tokens: 12000,
         temperature: 0.25,
         response_format: { type: "json_object" },
         messages: [
@@ -148,7 +155,7 @@ export async function runEditorialPublishingTick(
           { role: "user", content: instructions.user },
         ],
       }),
-      signal: AbortSignal.timeout(65_000),
+      signal: AbortSignal.timeout(75_000),
     });
     if (!response.ok) {
       result.state = "provider_unavailable";

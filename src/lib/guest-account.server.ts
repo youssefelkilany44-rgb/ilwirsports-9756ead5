@@ -204,12 +204,27 @@ async function findAuthUserIdByEmail(email: string): Promise<string | null> {
   return null;
 }
 
+function sanitizeMagicLinkRedirect(raw: string): string {
+  const origin = appOrigin();
+  try {
+    const parsed = new URL(raw, origin);
+    const allowedOrigin = new URL(origin).origin;
+    if (parsed.origin !== allowedOrigin || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+      return `${allowedOrigin}/orders`;
+    }
+    return parsed.toString();
+  } catch {
+    return `${origin}/orders`;
+  }
+}
+
 async function generateMagicLink(email: string, redirectTo: string): Promise<string | null> {
   try {
+    const safeRedirectTo = sanitizeMagicLinkRedirect(redirectTo);
     const { data, error } = await supabaseAdmin.auth.admin.generateLink({
       type: "magiclink",
       email,
-      options: { redirectTo },
+      options: { redirectTo: safeRedirectTo },
     });
     if (error) throw error;
     return (data.properties?.action_link as string | undefined) ?? null;

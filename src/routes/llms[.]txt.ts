@@ -29,7 +29,11 @@ function oneLine(product: Record<string, unknown>): string {
 function text(body: string, status = 200): Response {
   return new Response(body, {
     status,
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": CACHE_CONTROL },
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": CACHE_CONTROL,
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 }
 

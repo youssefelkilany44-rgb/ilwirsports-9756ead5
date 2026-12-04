@@ -118,6 +118,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             headers: {
               "Content-Type": "text/plain; charset=utf-8",
               "Cache-Control": CACHE_CONTROL,
+              "Access-Control-Allow-Origin": "*",
             },
           });
         } catch {

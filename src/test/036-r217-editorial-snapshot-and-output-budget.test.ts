@@ -73,14 +73,14 @@ describe("Spec036 R217 verifiable information gain and bounded provider output",
     expect(worker).toContain('status: "published"');
     expect(worker).not.toContain('from("articles").upsert(');
   });
-  it("shortens the AI generation demand without raising spend, weakening sources, or bypassing truncated output checks", () => {
-    expect(worker).toContain("Write roughly 1200–1450");
-    expect(worker).toContain("max_tokens: 8000");
-    expect(worker).toContain("AbortSignal.timeout(65_000)");
+  it("enforces 2,000-3,000w GEO/AEO depth without raising spend, weakening sources, or bypassing truncated output checks", () => {
+    expect(worker).toContain("Write 2,000–3,000");
+    expect(worker).toContain("max_tokens: 12000");
+    expect(worker).toContain("AbortSignal.timeout(75_000)");
     expect(worker).toContain("editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT)");
     expect(worker).toContain("if (value === undefined) return 5");
     expect(worker).toContain("parseEditorialGatewayCompletion(payload)");
-    expect(policy).toContain("guide_depth_outside_1100_2400");
+    expect(policy).toContain("guide_depth_outside_1100_3400");
     for (const check of ["too_few_useful_sections","faq_not_useful",
       "unverified_link_in_body","unsupported_precise_factual_claim",
       "no_actionable_original_examples","repeated_paragraph_padding"]) {

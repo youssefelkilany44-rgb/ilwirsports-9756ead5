@@ -121,6 +121,7 @@ export const Route = createFileRoute("/.well-known/acp.json")({
             headers: {
               "Content-Type": "application/json; charset=utf-8",
               "Cache-Control": CACHE_CONTROL,
+              "Access-Control-Allow-Origin": "*",
             },
           });
         } catch {
