@@ -1362,7 +1362,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     ? i18nBenefits
     : factualProductBenefits({ ...product, product_kind: kind, metadata: meta }, t)
   ).map((label) => ({ icon: iconFor(label), label }));
-  const productPillars = authoredProductPillars((product as { pillars?: unknown }).pillars);
+  const productPillars = authoredProductPillars(
+    (locale !== "en" && (product as any)?.metadata?.pillars_i18n?.[locale]) ||
+      (product as { pillars?: unknown }).pillars,
+  );
   const visiblePillars = DEFAULT_PILLARS.filter((p) => !!productPillars[p.key]);
   const journeySteps = purchaseJourney({ ...product, product_kind: kind, billing_model: isFreeLine ? "free" : product.billing_model }, product.requires_package === true);
   // (Legacy `isLimited` removed — the storefront now uses honest, server-
