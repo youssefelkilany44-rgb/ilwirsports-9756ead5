@@ -31,7 +31,20 @@ vi.mock("@/components/store/GuestManualPaymentPanel", () => ({ GuestManualPaymen
 vi.mock("@/components/payments/HitPayEmbed", () => ({ HitPayEmbed: () => null }));
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => <p>Quoted total</p> }));
 vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({
+  useI18n: () => ({
+    t: (key: string) => ({
+      "store.kit.summary.kit": "Your kit",
+      "store.kit.summary.oneSize": "One size",
+      "store.kit.summary.quantity": "Quantity",
+      "store.kit.mode.name_number": "Name + number",
+      "store.kit.cart.namePrefix": "Name",
+      "store.kit.cart.noPrefix": "No.",
+      "store.kit.samePrint": "same print",
+      "store.kit.checkout.configureKit": "Configure kit",
+    } as Record<string, string>)[key] ?? key,
+  }),
+}));
 
 import { Route } from "@/routes/checkout.guest";
 const GuestCheckoutRoute = Route.options.component as React.ComponentType;

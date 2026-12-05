@@ -59,7 +59,7 @@ import { useAddToCartFlow } from "./useAddToCartFlow";
 import { addToCartErrorMessage } from "./shopper-error-message";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 import { ProductPersonalization } from "./ProductPersonalization";
-import { SAME_PRINT_NOTICE } from "./kit-summary";
+import { KIT_INCLUDED_ITEM_KEY } from "./kit-summary";
 import { useDialogA11y } from "@/lib/dialog-a11y";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
@@ -1717,7 +1717,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                             {pkg.title}
                           </span>
                           <span className="mt-1 block text-[11px] leading-relaxed text-mist">
-                            {pkg.included_items.join(" · ")}
+                            {pkg.included_items.map((item) =>
+                              KIT_INCLUDED_ITEM_KEY[item] ? t(KIT_INCLUDED_ITEM_KEY[item]) : item
+                            ).join(" · ")}
                           </span>
                           {/* The card, headline and sticky CTA use the SAME verified
                               server quote. Without it, show only the real catalog
@@ -1915,8 +1917,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               values={inputValues}
               onChange={(values) => setInputDraft({ key: draftKey, values })}
               imageUrl={primaryImageUrl || null}
-              packageLabel={selected?.product_packages?.title ?? "Choose package"}
-              sizeLabel={variantId ? (selected?.size ?? "One size") : "Choose size"}
+              packageLabel={selected?.product_packages?.title ?? t("store.kit.summary.choosePackage")}
+              sizeLabel={variantId ? (selected?.size ?? t("store.kit.summary.oneSize")) : t("store.kit.summary.chooseSize")}
               quantity={qty}
               priceLabel={formatPriceCents(quoted?.merchandise_total_cents ?? 0, product.currency)}
               ready={!!quoted}
@@ -2121,11 +2123,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               </div>
               {kitIncomplete && (
                 <p id="pdp-kit-reason-inline" className="mt-2 text-xs text-amber-200">
-                  Finish your kit details to continue.
+                  {t("store.kit.finishDetails")}
                 </p>
               )}
               {qty > 1 && kitPersonalized && (
-                <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
+                <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{t("store.kit.samePrint")}</p>
               )}
 
               {!isFreeLine && mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
@@ -2833,7 +2835,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         </div>
         {qty > 1 && kitPersonalized && (
           <p role="note" className="mt-1.5 hidden px-1 text-center text-[11px] leading-snug text-amber-200 min-[420px]:block">
-            {SAME_PRINT_NOTICE}
+            {t("store.kit.samePrint")}
           </p>
         )}
         {!isFreeLine && mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (

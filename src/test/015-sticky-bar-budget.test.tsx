@@ -67,7 +67,7 @@ describe("T083 ≤80px compact budget below 420px", () => {
     // stepper labels, same-print note.
     expect(PDP).toContain('t("store.pdp.viewCart")');
     expect(PDP).toContain("addSelected(e.currentTarget, { express: true })");
-    expect(PDP).toContain("SAME_PRINT_NOTICE");
+    expect(PDP).toContain('t("store.kit.samePrint")');
   });
 
   it("the CTA keeps its exact label + price structure and xs full-width line", () => {
