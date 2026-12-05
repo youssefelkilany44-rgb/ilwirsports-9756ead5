@@ -1567,8 +1567,8 @@ function ArenaInner({
                     }}
                     disabled={isResyncing}
                     className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                    aria-label="Resync now"
-                    title="Resync now"
+                    aria-label={tx("sar.resync.now")}
+                    title={tx("sar.resync.now")}
                   >
                     {isResyncing ? (
                       <Loader2
@@ -1578,7 +1578,7 @@ function ArenaInner({
                     ) : (
                       <RefreshCw className="h-3 w-3" aria-hidden />
                     )}
-                    Resync now
+                    {tx("sar.resync.now")}
                   </button>
                 )}
               </>
@@ -1591,7 +1591,7 @@ function ArenaInner({
               background: `linear-gradient(180deg, ${themeTokens.accent}22, rgba(0,0,0,0.6))`,
               color: themeTokens.accentSoft,
             }}
-            aria-label={`Period: game ${state?.game_number ?? 1}`}
+            aria-label={tx("sar.period.game", { n: state?.game_number ?? 1 })}
           >
             <span
               aria-hidden
@@ -1604,28 +1604,28 @@ function ArenaInner({
           <div
             className="hidden sm:flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
             role="group"
-            aria-label="Buzzer audio controls"
+            aria-label={tx("sar.buzzer.controls")}
           >
             <button
               type="button"
               onClick={() => {
                 const next = !soundOn;
                 setSoundOn(next);
-                toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+                toast.success(next ? tx("sar.toast.buzzerUnmuted") : tx("sar.toast.buzzerMuted"));
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   const next = !soundOn;
                   setSoundOn(next);
-                  toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+                  toast.success(next ? tx("sar.toast.buzzerUnmuted") : tx("sar.toast.buzzerMuted"));
                 }
               }}
               className="grid h-11 w-11 place-items-center rounded-full text-white focus-visible:outline-none focus-visible:ring-2"
               style={{ ["--tw-ring-color" as any]: themeTokens.accent }}
-              aria-label={soundOn ? "Mute buzzer on this device" : "Unmute buzzer on this device"}
+              aria-label={soundOn ? tx("sar.buzzer.muteDevice") : tx("sar.buzzer.unmuteDevice")}
               aria-pressed={!soundOn}
-              title={soundOn ? "Mute buzzer" : "Unmute buzzer"}
+              title={soundOn ? tx("sar.buzzer.mute") : tx("sar.buzzer.unmute")}
             >
               {soundOn && volume > 0 ? (
                 <Volume2 className="h-5 w-5" aria-hidden />
@@ -1644,11 +1644,11 @@ function ArenaInner({
                 setVolume(v);
                 if (v > 0 && !soundOn) setSoundOn(true);
               }}
-              aria-label="Buzzer volume"
+              aria-label={tx("sar.buzzer.volume")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round((soundOn ? volume : 0) * 100)}
-              aria-valuetext={`${Math.round((soundOn ? volume : 0) * 100)} percent`}
+              aria-valuetext={tx("sar.percent", { n: Math.round((soundOn ? volume : 0) * 100) })}
               className="h-2 w-24 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             />
           </div>
@@ -1662,23 +1662,23 @@ function ArenaInner({
                 toast.success(
                   next
                     ? announcer.ready
-                      ? "Announcer on — voice enabled"
-                      : "Announcer on — no local voice found, staying quiet"
-                    : "Announcer off",
+                      ? tx("sar.announcer.onVoice")
+                      : tx("sar.announcer.onNoVoice")
+                    : tx("sar.announcer.off"),
                 );
               }}
               className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
               style={{ ["--tw-ring-color" as any]: themeTokens.accent }}
               aria-label={
-                announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"
+                announcerOn ? tx("sar.announcer.turnOff") : tx("sar.announcer.turnOn")
               }
               aria-pressed={announcerOn}
               title={
                 announcerOn
                   ? announcer.ready
-                    ? "Announcer on"
-                    : "Announcer on (no local voice available)"
-                  : "Announcer off"
+                    ? tx("sar.announcer.titleOn")
+                    : tx("sar.announcer.titleOnNoVoice")
+                  : tx("sar.announcer.off")
               }
             >
               {announcerOn ? (
@@ -1696,18 +1696,18 @@ function ArenaInner({
                 borderColor: "#facc1566",
                 background: "linear-gradient(180deg,#3a2e07,#1a1404)",
               }}
-              aria-label="Finalize session now and bank stats to leaderboards"
-              title="Finalize anytime — ends scoring and banks stats"
+              aria-label={tx("sar.finalize.aria")}
+              title={tx("sar.finalize.title")}
             >
-              <Flag aria-hidden className="h-3.5 w-3.5" /> Finalize
+              <Flag aria-hidden className="h-3.5 w-3.5" /> {tx("sar.finalize.label")}
             </button>
           )}
           {canControl && (
             <button
               onClick={() => setQrOpen(true)}
               className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-              aria-label="Show QR code (live mirror or /play)"
-              title="QR code — toggle between live mirror and /play"
+              aria-label={tx("sar.qr.show.aria")}
+              title={tx("sar.qr.show.title")}
             >
               <QrCode className="h-5 w-5" />
             </button>
@@ -1716,8 +1716,8 @@ function ArenaInner({
             <button
               onClick={() => setAuditOpen(true)}
               className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-              aria-label="Show host audit (edits and reopens)"
-              title="Host audit"
+              aria-label={tx("sar.audit.show.aria")}
+              title={tx("sar.audit.title")}
             >
               <ListChecks className="h-5 w-5" />
             </button>
@@ -1729,11 +1729,11 @@ function ArenaInner({
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            aria-label="More arena controls"
+            aria-label={tx("sar.more.aria")}
             aria-haspopup="dialog"
             aria-expanded={mobileMenuOpen}
             aria-controls="arena-mobile-controls"
-            title="More controls"
+            title={tx("sar.more.title")}
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden />
           </button>
@@ -1744,8 +1744,8 @@ function ArenaInner({
               <button
                 type="button"
                 className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="View team sheets"
-                title="Team sheets"
+                aria-label={tx("sar.teamSheets.view.aria")}
+                title={tx("sar.teamSheets.title")}
               >
                 <Users className="h-5 w-5" aria-hidden />
               </button>
@@ -1754,7 +1754,7 @@ function ArenaInner({
           <button
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-            aria-label="Toggle fullscreen"
+            aria-label={tx("sar.fullscreen.toggle")}
           >
             {isFs ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
           </button>
@@ -1762,7 +1762,7 @@ function ArenaInner({
             to="/sessions/$sessionId"
             params={{ sessionId }}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-            aria-label="Exit Arena"
+            aria-label={tx("sar.exit.aria")}
           >
             <X className="h-5 w-5" />
           </Link>
@@ -1777,10 +1777,8 @@ function ArenaInner({
           className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden"
         >
           <DialogHeader>
-            <DialogTitle>Arena controls</DialogTitle>
-            <DialogDescription>
-              Secondary tools — kept out of the way while you score.
-            </DialogDescription>
+            <DialogTitle>{tx("sar.controls.title")}</DialogTitle>
+<DialogDescription>{tx("sar.controls.desc")}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-2 pt-2">
             {(!isOnline ||
@@ -1803,7 +1801,7 @@ function ArenaInner({
                 }}
                 className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-100"
               >
-                <RefreshCw className="h-4 w-4" /> Resync now
+                <RefreshCw className="h-4 w-4" /> {tx("sar.resync.now")}
               </button>
             )}
             <button
@@ -1811,7 +1809,7 @@ function ArenaInner({
               onClick={() => {
                 const next = !soundOn;
                 setSoundOn(next);
-                toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+                toast.success(next ? tx("sar.toast.buzzerUnmuted") : tx("sar.toast.buzzerMuted"));
               }}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               aria-pressed={!soundOn}
@@ -1821,7 +1819,7 @@ function ArenaInner({
               ) : (
                 <VolumeX className="h-4 w-4" />
               )}
-              {soundOn ? "Mute" : "Unmute"}
+              {soundOn ? tx("sar.buzzer.muteShort") : tx("sar.buzzer.unmuteShort")}
             </button>
             {announcer.supported && (
               <button
@@ -1835,7 +1833,7 @@ function ArenaInner({
                 aria-pressed={announcerOn}
               >
                 {announcerOn ? <Megaphone className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                Announcer
+                {tx("sar.announcer.label")}
               </button>
             )}
             {canControl && (
@@ -1847,7 +1845,7 @@ function ArenaInner({
                 }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               >
-                <QrCode className="h-4 w-4" /> QR
+                <QrCode className="h-4 w-4" /> {tx("sar.qr.label")}
               </button>
             )}
             {canControl && (
@@ -1859,7 +1857,7 @@ function ArenaInner({
                 }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               >
-                <ListChecks className="h-4 w-4" /> Audit
+                <ListChecks className="h-4 w-4" /> {tx("sar.audit.label")}
               </button>
             )}
             {canControl && !finalized && (
@@ -1875,12 +1873,12 @@ function ArenaInner({
                   background: "linear-gradient(180deg,#3a2e07,#1a1404)",
                 }}
               >
-                <Flag aria-hidden className="h-3.5 w-3.5" /> Finalize
+                <Flag aria-hidden className="h-3.5 w-3.5" /> {tx("sar.finalize.label")}
               </button>
             )}
             <label className="col-span-2 flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3">
               <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">
-                Volume
+                {tx("sar.volume.label")}
               </span>
               <input
                 type="range"
@@ -1893,7 +1891,7 @@ function ArenaInner({
                   setVolume(v);
                   if (v > 0 && !soundOn) setSoundOn(true);
                 }}
-                aria-label="Buzzer volume"
+                aria-label={tx("sar.buzzer.volume")}
                 className="h-2 flex-1 cursor-pointer accent-white"
               />
             </label>
@@ -1907,10 +1905,10 @@ function ArenaInner({
       <Link
         to="/sessions/$sessionId"
         params={{ sessionId }}
-        aria-label="Back to session"
+        aria-label={tx("sar.back.session")}
         className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+        <ChevronLeft className="h-4 w-4" aria-hidden /> {tx("sar.back.label")}
       </Link>
 
       {/* /play corner mark removed — Arena is a pro tool, not an ad surface. */}
