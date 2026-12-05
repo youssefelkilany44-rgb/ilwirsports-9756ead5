@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
 import {
   ArrowRight,
   LayoutDashboard,
@@ -37,6 +38,7 @@ export function HostQuickActions({
   onOpenManage,
   onOpenHostOperations,
 }: HostQuickActionsProps) {
+  const { t } = useI18n();
   return (
     <section className="mt-6 grid grid-cols-2 gap-3 px-5">
       <button
@@ -49,13 +51,13 @@ export function HostQuickActions({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Manage session
+            {t("sd.hqa.manage.eyebrow")}
           </p>
           <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-            Edit, reschedule, lock or cancel
+            {t("sd.hqa.manage.title")}
           </p>
           <p className="mt-1 text-[11px] text-mist">
-            Squad gets calm, batched updates — no spam.
+            {t("sd.hqa.manage.body")}
           </p>
         </div>
         <ArrowRight className="h-4 w-4 shrink-0 text-emerald-glow" />
@@ -76,13 +78,13 @@ export function HostQuickActions({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-            Host Operations
+            {t("sd.hqa.ops.eyebrow")}
           </p>
           <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-            {hostOpsNavigating ? "Opening host dashboard…" : "Open the live host dashboard"}
+            {hostOpsNavigating ? t("sd.hqa.ops.titleBusy") : t("sd.hqa.ops.title")}
           </p>
           <p className="mt-1 text-[11px] text-mist">
-            Track participants, XP feed, payments & launch live polls.
+            {t("sd.hqa.ops.body")}
           </p>
         </div>
         <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
@@ -100,9 +102,9 @@ export function HostQuickActions({
         <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
           <QrCode className="h-4 w-4" />
         </div>
-        <p className="mt-3 font-display text-sm font-bold text-pearl">Attendance Scanner</p>
+        <p className="mt-3 font-display text-sm font-bold text-pearl">{t("sd.hqa.scan.title")}</p>
         <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-          Scan player QRs
+          {t("sd.hqa.scan.sub")}
         </p>
       </Link>
       {access === "private" && (
@@ -115,10 +117,10 @@ export function HostQuickActions({
             <ShieldQuestion className="h-4 w-4" />
           </div>
           <p className="mt-3 font-display text-sm font-bold text-pearl">
-            Join Requests Console
+            {t("sd.hqa.requests.title")}
           </p>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-            Approve or reject
+            {t("sd.hqa.requests.sub")}
           </p>
         </Link>
       )}
@@ -131,9 +133,9 @@ export function HostQuickActions({
           <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
             <ShieldCheck className="h-4 w-4" />
           </div>
-          <p className="mt-3 font-display text-sm font-bold text-pearl">Payments Console</p>
+          <p className="mt-3 font-display text-sm font-bold text-pearl">{t("sd.hqa.payments.title")}</p>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-            Approve receipts
+            {t("sd.hqa.payments.sub")}
           </p>
         </Link>
       )}

@@ -709,6 +709,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "for equipment and communication basics, or the",
     "hgs.o.l2": "11-a-side host checklist",
     "hgs.o.post": "for organizing a full football session.",
+    "pp.provenance.calculated": "Estimated calculation · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · approximate zone assignment",
   },
   ms: {
     "about.back": "Utama",
@@ -1419,6 +1422,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "untuk asas peralatan dan komunikasi, atau",
     "hgs.o.l2": "senarai semak hos 11 lawan 11",
     "hgs.o.post": "untuk menganjurkan sesi bola sepak penuh.",
+    "pp.provenance.calculated": "Anggaran kiraan · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · penetapan zon anggaran",
   },
   ar: {
     "about.back": "الرئيسية",
@@ -2129,6 +2135,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "لمعرفة أساسيات المعدات والتواصل، أو",
     "hgs.o.l2": "قائمة مراجعة المضيف لمباراة 11 ضد 11",
     "hgs.o.post": "لتنظيم جلسة كرة قدم كاملة.",
+    "pp.provenance.calculated": "حساب تقديري · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · تعيين منطقة تقريبي",
   },
   id: {
     "about.back": "Beranda",
@@ -2839,6 +2848,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "untuk dasar perlengkapan dan komunikasi, atau",
     "hgs.o.l2": "daftar periksa host 11 lawan 11",
     "hgs.o.post": "untuk menyelenggarakan sesi sepak bola penuh.",
+    "pp.provenance.calculated": "Perkiraan perhitungan · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · penetapan zona perkiraan",
   },
   tr: {
     "about.back": "Ana sayfa",
@@ -3549,6 +3561,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "ekipman ve iletişim temelleri için ya da",
     "hgs.o.l2": "11'e 11 ev sahibi kontrol listesi",
     "hgs.o.post": "tam bir futbol oturumu düzenlemek için.",
+    "pp.provenance.calculated": "Tahmini hesaplama · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · yaklaşık bölge ataması",
   },
   ur: {
     "about.back": "ہوم",
@@ -4259,6 +4274,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "سامان اور رابطے کی بنیادی باتوں کے لیے، یا",
     "hgs.o.l2": "11 بمقابلہ 11 میزبان چیک لسٹ",
     "hgs.o.post": "مکمل فٹ بال سیشن کے انعقاد کے لیے۔",
+    "pp.provenance.calculated": "تخمینی حساب · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · تخمینی زون تعین",
   },
   fr: {
     "about.back": "Accueil",
@@ -4969,6 +4987,9 @@ export const staticPagesCopy = {
     "hgs.o.mid": "pour les bases de l'équipement et de la communication, ou le",
     "hgs.o.l2": "liste de contrôle de l'organisateur pour le 11 contre 11",
     "hgs.o.post": "pour organiser une session de football complète.",
+    "pp.provenance.calculated": "Calcul estimé · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · attribution de zone approximative",
   },
   zh: {
     "about.back": "首页",
@@ -5679,5 +5700,8 @@ export const staticPagesCopy = {
     "hgs.o.mid": "了解装备和沟通的基础知识，或查看",
     "hgs.o.l2": "11人制主办方清单",
     "hgs.o.post": "以组织一场完整的足球活动。",
+    "pp.provenance.calculated": "估算计算 · {method}",
+    "pp.provenance.authority": "{label} · {sublabel}",
+    "pp.provenance.authorityZone": "{label} · {sublabel} · 大致区域分配",
   },
 };
