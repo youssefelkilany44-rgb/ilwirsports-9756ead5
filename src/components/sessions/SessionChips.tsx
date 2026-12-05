@@ -81,6 +81,8 @@ type Chip = {
   key: string;
   label?: string;
   labelKey?: string;
+  /** Optional translation key tried before the raw English `label`. */
+  i18nKey?: string;
   group: Group;
   tone: Tone;
   icon?: React.ComponentType<{ className?: string }>;
@@ -339,6 +341,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
       if (raw == null || raw === "" || raw === false) continue;
       const optLabel = (v: string) =>
         g.options?.find((o) => o.v === v)?.l ?? cap(v.replace(/_/g, " "));
+      const optKey = (v: string) => `hk.opt.${optLabel(v).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
       if (g.kind === "toggle" && raw === true) {
         push({
           key: `ss:${g.id}`,
@@ -353,6 +356,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
           push({
             key: `ss:${g.id}:${v}`,
             label: optLabel(v),
+            i18nKey: optKey(v),
             group: "setting",
             tone: "violet",
             icon: Settings2,
@@ -362,6 +366,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
         push({
           key: `ss:${g.id}:${raw}`,
           label: optLabel(raw),
+          i18nKey: optKey(raw),
           group: "setting",
           tone: "violet",
           icon: Settings2,
@@ -464,7 +469,12 @@ function ChipList({
       aria-label={t("sessions.chip.details")}
     >
       {chips.map((c, i) => {
-        const chipLabel = c.labelKey ? t(c.labelKey) : (c.label ?? "");
+        const keyed = c.i18nKey ? t(c.i18nKey) : null;
+        const chipLabel = c.labelKey
+          ? t(c.labelKey)
+          : keyed && keyed !== c.i18nKey && !keyed.startsWith("⟦")
+            ? keyed
+            : (c.label ?? "");
         const Icon = c.icon;
         const Tag: any = animate && !reduce ? motion.span : "span";
         const animProps =
