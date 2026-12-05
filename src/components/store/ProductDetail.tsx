@@ -2503,7 +2503,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {t("store.pdp.builtOnPillars")}
         </h2>
         {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
-        <div className="mt-5 -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
+        <div className="mt-5 -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
           {visiblePillars.map((p) => {
             const description = productPillars[p.key];
             return (
@@ -3158,7 +3158,7 @@ function PdpReviewsSection({
   }
 
   return (
-    <motion.section {...reveal} id="pdp-reviews" data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
+    <motion.section {...reveal} id="pdp-reviews" data-testid="pdp-reviews" className="relative mx-4 mt-10 scroll-mt-24 md:mx-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           {reviewCopy.sectionTitle}

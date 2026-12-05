@@ -12,4 +12,10 @@ describe("PDP mobile edge spacing", () => {
   it("pillar carousel snaps cards to the page margin on both sides", () => {
     expect(src).toMatch(/-mx-4 flex snap-x snap-mandatory scroll-px-4/);
   });
+  it("pillar carousel has no dead strip under the cards (scrollbar hidden, no bottom pad)", () => {
+    expect(src).toMatch(/overflow-x-auto px-4 pb-0 \[scrollbar-width:none\]/);
+  });
+  it("reviews anchor scrolls clear of the sticky bar/header", () => {
+    expect(src).toMatch(/id="pdp-reviews"[^>]*scroll-mt-24/);
+  });
 });
