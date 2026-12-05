@@ -87,6 +87,8 @@ function PackingSlipPage() {
     (orderNotes && orderNotes.length > 0 ? orderNotes[0].body : null);
 
   const isThermal = format === "thermal";
+  // No SKU on any packed line: hide the column rather than print a column of dashes.
+  const showSkuColumn = slip.physical.some((it: any) => Boolean(it.sku || it.variant_sku));
 
   return (
     <div className={`min-h-screen bg-white text-neutral-900 ${isThermal ? "font-mono" : ""}`}>
@@ -148,8 +150,8 @@ function PackingSlipPage() {
           isThermal ? "max-w-[76mm] px-2 py-4 text-xs" : "max-w-[720px] px-8 py-10 text-sm"
         }`}
       >
-        <header className="flex items-start justify-between border-b-2 border-neutral-900 pb-4">
-          <div className="flex items-center gap-2.5">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b-2 border-neutral-900 pb-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <img
               src="/apple-touch-icon.png"
               alt="ILWIR"
@@ -157,7 +159,7 @@ function PackingSlipPage() {
             />
             <div>
               <p
-                className={`font-display font-bold tracking-tight ${isThermal ? "text-base" : "text-xl"}`}
+                className={`whitespace-nowrap font-display font-bold tracking-tight ${isThermal ? "text-base" : "text-xl"}`}
               >
                 ILWIR SPORTS
               </p>
@@ -168,9 +170,9 @@ function PackingSlipPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-right">
+          <div className="ml-auto flex shrink-0 items-center gap-3 text-right">
             <div>
-              <p className={`font-mono font-bold ${isThermal ? "text-sm" : "text-lg"}`}>
+              <p className={`whitespace-nowrap font-mono font-bold ${isThermal ? "text-sm" : "text-lg"}`}>
                 {orderReference(order.id)}
               </p>
               <p className={`text-neutral-500 ${isThermal ? "text-[10px]" : "text-[11px]"}`}>
@@ -237,7 +239,9 @@ function PackingSlipPage() {
           <table className="mt-6 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-900 text-left">
-                <th className="pb-2 text-[10px] font-bold uppercase tracking-[0.2em]">SKU</th>
+                {showSkuColumn && (
+                  <th className="pb-2 text-[10px] font-bold uppercase tracking-[0.2em]">SKU</th>
+                )}
                 <th className="pb-2 text-[10px] font-bold uppercase tracking-[0.2em]">Item</th>
                 <th className="pb-2 text-right text-[10px] font-bold uppercase tracking-[0.2em]">
                   Qty
@@ -247,9 +251,11 @@ function PackingSlipPage() {
             <tbody>
               {slip.physical.map((it: any, i) => (
                 <tr key={it.id ?? i} className="border-b border-neutral-200">
-                  <td className="py-2 font-mono text-[11px] text-neutral-600 align-top pr-2">
-                    {it.sku || it.variant_sku || "—"}
-                  </td>
+                  {showSkuColumn && (
+                    <td className="py-2 font-mono text-[11px] text-neutral-600 align-top pr-2">
+                      {it.sku || it.variant_sku || "—"}
+                    </td>
+                  )}
                   <td className="py-2 align-top">
                     <p className="font-medium">{it.product_title}</p>
                     {it.variant_label && (

@@ -1107,6 +1107,15 @@ function OrdersPage() {
                                     Print: {String((it as any).personalization_text)}
                                   </span>
                                 ) : null}
+                                {((it as any).customer_input_snapshot?.display ?? []).map((part: any) => (
+                                  <span
+                                    key={part.id ?? part.label}
+                                    data-testid="admin-order-list-print-part"
+                                    className="ml-1.5 inline-flex rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
+                                  >
+                                    {part.label}: {String(part.value)}
+                                  </span>
+                                ))}
                               </span>
                               <span className="tabular-nums text-muted-foreground">
                                 {money(it.unit_price_cents * it.quantity, o.currency)}
