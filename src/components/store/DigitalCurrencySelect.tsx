@@ -10,8 +10,11 @@ export interface HitPayCurrencyOption {
 }
 
 /**
- * Complete 135-currency card acceptance list from HitPay Payments Documentation
- * (https://docs.hitpayapp.com/payments/payments).
+ * 134-currency checkout selector (the stale "135" count was corrected 2026-12-05;
+ * this list is identical to HITPAY_CURRENCY_LIST in src/lib/store-currencies.ts).
+ * Only the 28 codes named in HitPay's current docs
+ * (docs.hitpayapp.com/apis/guide/payment-methods-reference) are confirmed; the
+ * remaining 106 are unverified and can be rejected by HitPay at payment start.
  * Malaysian Ringgit (MYR) is pinned first as the default currency.
  */
 export const HITPAY_SUPPORTED_CURRENCIES: readonly HitPayCurrencyOption[] = [

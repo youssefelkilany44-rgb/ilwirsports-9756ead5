@@ -122,6 +122,37 @@ describe("Store payment boundary", () => {
     expect(payload.get("amount")).toBe("212.63"); expect(payload.get("currency")).toBe("MYR");
     expect(fake.fetch).toHaveBeenCalledTimes(1);
   });
+  it("labels the HitPay request with a human-readable purpose (order number + product names)", async () => {
+    const saved = await order(); setOrderRows(saved);
+    fake.rpc.mockResolvedValueOnce({ data: begin(saved, { claimed: true }), error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
+    fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
+    const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
+    expect(payload.get("purpose")).toBe("ILWIR order #ORDER-1, QA item");
+    expect(payload.get("reference_number")).toBe("order-1");
+  });
+  it("falls back to the bare order number in purpose when product names are unavailable", async () => {
+    const saved = await order(); setOrderRows(saved);
+    const baseFrom = fake.from.getMockImplementation()!;
+    fake.from.mockImplementation((table: string) => {
+      const inner = baseFrom(table) as any;
+      if (table !== "products") return inner;
+      // Only the purpose label lookup (select("id, title")) fails; the rail
+      // resolver's own products read keeps working.
+      return { ...inner, select: (cols?: string) => {
+        const q = inner.select();
+        if (cols === "id, title") return { ...q, in: async () => ({ data: null, error: { message: "catalog down" } }) };
+        return q;
+      } };
+    });
+    fake.rpc.mockResolvedValueOnce({ data: begin(saved, { claimed: true }), error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
+    fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
+    const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
+    expect(payload.get("purpose")).toBe("ILWIR order #ORDER-1");
+  });
   it("MONEY-02: the HitPay page expires with the stock reservation (SGT expiry_date)", async () => {
     const saved = { ...await order(), reservation_expires_at: "2099-01-01T10:15:30.900Z" };
     setOrderRows(saved);

@@ -81,6 +81,25 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   if (quote.grand_total_cents > INT4_SAFE_MONEY_MAX_CENTS) {
     throw new Error(`Order total exceeds the single-transaction limit for ${quote.currency}. Please switch to USD or MYR.`);
   }
+  // Human-readable purpose for the HitPay dashboard and merchant notifications
+  // (optional, max 255 chars). reference_number stays the order UUID: webhook
+  // reconciliation looks the order up by it. Product names are best-effort —
+  // a catalog read failure must never block a payment, so fall back to the
+  // order number alone.
+  let purpose = `ILWIR order #${String(order.id).slice(0, 8).toUpperCase()}`;
+  try {
+    const productIds = [...new Set(
+      (quote.lines ?? []).map((line) => line?.product_id).filter((id): id is string => typeof id === "string" && id.length > 0),
+    )].slice(0, 10);
+    if (productIds.length > 0) {
+      const { data: productRows } = await client.from("products").select("id, title").in("id", productIds);
+      const names = (productRows ?? [])
+        .map((row: { title?: unknown }) => String(row?.title ?? "").trim())
+        .filter((title: string) => title.length > 0);
+      if (names.length > 0) purpose += `, ${names.join(", ")}`;
+    }
+  } catch { /* best-effort label only */ }
+  purpose = purpose.slice(0, 255);
   let response: Response;
   try {
     // T190: no `webhook` parameter on the create call. HitPay deprecated it —
@@ -95,6 +114,7 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
         reference_number: order.id, redirect_url: redirectUrl,
         name: order.shipping_name || "ILWIR Order",
         email: email.trim().toLowerCase(), phone: order.shipping_phone || "",
+        purpose,
         expiry_date: hitpayExpiryDate(order.reservation_expires_at),
       }),
     });
