@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * VerificationJourneyStrip — 7-tab pre-verification journey.
@@ -20,47 +21,41 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Step = {
   step: number;
-  eyebrow: string;
-  title: string;
-  cta?: { label: string; to: string };
+  last?: boolean;
+  titleKey: string;
+  cta?: { labelKey: string; to: string };
 };
 
 const STEPS: Record<string, Step> = {
   "/": {
     step: 1,
-    eyebrow: "Step 1 of 7",
-    title: "Welcome to ILWIR — earn your blue tick by checking in to a real session.",
+    titleKey: "vj.s1.title",
   },
   "/sessions": {
     step: 2,
-    eyebrow: "Step 2 of 7",
-    title: "Pick a session near you and tap Join.",
+    titleKey: "vj.s2.title",
   },
   "/chats": {
     step: 3,
-    eyebrow: "Step 3 of 7",
-    title: "Say salaam in the session chat so the host knows you're coming.",
+    titleKey: "vj.s3.title",
   },
   "/clubs": {
     step: 4,
-    eyebrow: "Step 4 of 7",
-    title: "Join a club for steady weekly sessions.",
+    titleKey: "vj.s4.title",
   },
   "/deen": {
     step: 5,
-    eyebrow: "Step 5 of 7",
-    title: "Stay rooted — set prayer times around your sessions.",
+    titleKey: "vj.s5.title",
   },
   "/store": {
     step: 6,
-    eyebrow: "Step 6 of 7",
-    title: "Gear up with what ILWIR players actually use.",
+    titleKey: "vj.s6.title",
   },
   "/profile": {
     step: 7,
-    eyebrow: "Step 7 of 7 · Last step",
-    title: "Scan the QR at your session to unlock your blue tick.",
-    cta: { label: "Find a session", to: "/sessions" },
+    last: true,
+    titleKey: "vj.s7.title",
+    cta: { labelKey: "vj.cta.findSession", to: "/sessions" },
   },
 };
 
@@ -96,6 +91,7 @@ function resolveStep(pathname: string): Step | null {
 
 export function VerificationJourneyStrip() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { t } = useI18n();
   const [verified, setVerified] = useState<boolean | null>(null);
   const [persistedDismiss, setPersistedDismiss] = useState<boolean>(false);
   const [sessionDismiss, setSessionDismiss] = useState(false);
@@ -205,18 +201,18 @@ export function VerificationJourneyStrip() {
       </div>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2]">
-          {step.eyebrow}
+          {t(step.last ? "vj.eyebrowLast" : "vj.eyebrow", { n: step.step })}
           {alreadyVisited && (
             <span className="rounded-full bg-[#1DA1F2]/15 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-[#1DA1F2]">
-              Done ✓
+              {t("vj.done")}
             </span>
           )}
         </p>
-        <p className="mt-0.5 break-words text-[13px] leading-snug text-pearl">{step.title}</p>
+        <p className="mt-0.5 break-words text-[13px] leading-snug text-pearl">{t(step.titleKey)}</p>
       </div>
       {step.cta && (
         <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#1DA1F2] px-3 py-1 text-[12px] font-semibold text-onyx sm:inline-flex">
-          {step.cta.label} <ChevronRight className="h-3.5 w-3.5" />
+          {t(step.cta.labelKey)} <ChevronRight className="h-3.5 w-3.5" />
         </span>
       )}
       <button
@@ -228,15 +224,15 @@ export function VerificationJourneyStrip() {
           e.stopPropagation();
           persistDismiss();
         }}
-        aria-label={confirmKill ? "Tap again to hide forever" : "Dismiss verification journey"}
-        title={confirmKill ? "Tap again to hide forever" : "Dismiss (double-tap to hide forever)"}
+        aria-label={confirmKill ? t("vj.aria.hideForever") : t("vj.aria.dismiss")}
+        title={confirmKill ? t("vj.aria.hideForever") : t("vj.title.dismiss")}
         className={cn(
           "tap-44 grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl sm:self-center",
           confirmKill && "bg-red-500/20 text-red-300",
         )}
       >
         {confirmKill ? (
-          <span className="text-[10px] font-semibold">Hide forever?</span>
+          <span className="text-[10px] font-semibold">{t("vj.hideForever")}</span>
         ) : (
           <X className="h-3.5 w-3.5" />
         )}

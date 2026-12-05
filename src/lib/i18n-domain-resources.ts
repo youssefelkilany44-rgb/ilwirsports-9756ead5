@@ -31,6 +31,7 @@ import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
 import { storePdpJourneyCopy } from "@/lib/i18n/domains/store-pdp-journey";
 import { footerCopy } from "@/lib/i18n/domains/footer";
+import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -71,6 +72,7 @@ const DOMAIN_FILES = [
   storeCopy,
   storePdpJourneyCopy,
   footerCopy,
+  verificationJourneyCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;
