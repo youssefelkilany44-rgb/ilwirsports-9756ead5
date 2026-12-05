@@ -709,6 +709,12 @@ function SessionDetailPageInner() {
       p.user_id === me?.id &&
       (p.status === "joined" || p.status === "attended" || p.status === "waitlist"),
   );
+  // A host-moderated removal leaves a `kicked` participant row. Without this,
+  // myPart is undefined and the player sees a normal Join CTA that the server
+  // then rejects with KICKED — a dead end. Show "Removed by host" instead.
+  const removedByHost =
+    !isHost &&
+    participants.some((p) => p.user_id === me?.id && p.status === "kicked");
 
   // Position pick — optimistic so the squad pill reacts on the tap, rolled back
   // and surfaced if the write fails. A silent failure here would leave the
@@ -1635,6 +1641,7 @@ function SessionDetailPageInner() {
     !!authUser?.id &&
     !isHost &&
     !myPart &&
+    !removedByHost &&
     !isPastSession &&
     !accessLoading &&
     !accessError &&
@@ -2775,6 +2782,7 @@ function SessionDetailPageInner() {
         isPastSession={isPastSession}
         end={end}
         myPart={myPart}
+        removedByHost={removedByHost}
         joinedCount={joinedCount}
         acting={acting}
         accessState={accessState as any}
