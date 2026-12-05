@@ -35,6 +35,7 @@ import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey
 import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
 import { sportsCopy } from "@/lib/i18n/domains/sports";
 import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
+import { receiptCopy } from "@/lib/i18n/domains/receipt";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -79,6 +80,7 @@ const DOMAIN_FILES = [
   sessionsDetailCopy,
   sportsCopy,
   surfacesCopy,
+  receiptCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;
@@ -101,6 +103,7 @@ const en = {
   ...leaguesCopy.en,
   ...marketingCopy.en,
   ...membershipCopy.en,
+  ...membershipPageCopy.en,
   ...paymentsCopy.en,
   ...sessionsLineupCopy.en,
   ...sessionsLineupHostCopy.en,
@@ -113,6 +116,13 @@ const en = {
   ...settingsAndShellCopy.en,
   ...shellCopy.en,
   ...storeCopy.en,
+  ...storePdpJourneyCopy.en,
+  ...footerCopy.en,
+  ...verificationJourneyCopy.en,
+  ...sessionsDetailCopy.en,
+  ...sportsCopy.en,
+  ...surfacesCopy.en,
+  ...receiptCopy.en,
   ...tabsProfileCopy.en,
   ...tabsShellCopy.en,
 } as const;

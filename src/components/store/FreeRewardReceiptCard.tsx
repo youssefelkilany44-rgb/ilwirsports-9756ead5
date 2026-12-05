@@ -12,46 +12,17 @@ import {
   type FreeRewardReceipt,
 } from "@/lib/store/free-reward-receipt";
 import { rewardReceiptForContext } from "@/lib/store/free-reward-receipt-presentation";
+import { useI18n } from "@/lib/i18n";
 
 type Grant = Extract<FreeRewardReceipt, { state: "grant" }>;
-const statusCopy: Record<Grant["status"], { label: string; detail: string; tone: string }> = {
-  available: {
-    label: "Available on your account",
-    detail: "Checkout checks which items qualify and any discount amount.",
-    tone: "text-emerald-300",
-  },
-  reserved: {
-    label: "Reserved for a checkout",
-    detail:
-      "Your first-purchase benefit is currently reserved. Check the related order before starting another checkout.",
-    tone: "text-amber-300",
-  },
-  reservation_review: {
-    label: "Reservation needs review",
-    detail:
-      "An earlier reservation needs to be checked. Contact support if the order status is unclear.",
-    tone: "text-amber-300",
-  },
-  redeemed: {
-    label: "First-purchase benefit used",
-    detail: "Your first-purchase benefit has been used.",
-    tone: "text-mist",
-  },
-  expired: {
-    label: "Expired",
-    detail: "This reward's issued expiry has passed.",
-    tone: "text-mist",
-  },
-  not_first_purchase: {
-    label: "First-purchase requirement not met",
-    detail: "This reward cannot currently be used under the first-purchase requirement.",
-    tone: "text-amber-300",
-  },
-  source_unavailable: {
-    label: "Source claim needs review",
-    detail: "This reward's source claim or issued terms are not currently available for checkout.",
-    tone: "text-amber-300",
-  },
+const statusCopy: Record<Grant["status"], { labelKey: string; detailKey: string; tone: string }> = {
+  available: { labelKey: "rc.reward.available", detailKey: "rc.reward.availableDetail", tone: "text-emerald-300" },
+  reserved: { labelKey: "rc.reward.reserved", detailKey: "rc.reward.reservedDetail", tone: "text-amber-300" },
+  reservation_review: { labelKey: "rc.reward.review", detailKey: "rc.reward.reviewDetail", tone: "text-amber-300" },
+  redeemed: { labelKey: "rc.reward.redeemed", detailKey: "rc.reward.redeemedDetail", tone: "text-mist" },
+  expired: { labelKey: "rc.reward.expired", detailKey: "rc.reward.expiredDetail", tone: "text-mist" },
+  not_first_purchase: { labelKey: "rc.reward.notFirst", detailKey: "rc.reward.notFirstDetail", tone: "text-amber-300" },
+  source_unavailable: { labelKey: "rc.reward.sourceReview", detailKey: "rc.reward.sourceReviewDetail", tone: "text-amber-300" },
 };
 
 const receiptDate = new Intl.DateTimeFormat("en-MY", {
@@ -67,6 +38,7 @@ const formatDate = (timestamp: string) => `${receiptDate.format(new Date(timesta
 
 /** Copy is a convenience only; the account and server quote still authorize savings. */
 function RewardCodeActions({grant,isCurrent}:{grant:Grant;isCurrent:()=>boolean}) {
+  const { t } = useI18n();
   const [feedback,setFeedback]=useState<"idle"|"copied"|"failed">("idle");
   async function copyCode(){
     if(!isCurrent())return;
@@ -79,23 +51,24 @@ function RewardCodeActions({grant,isCurrent}:{grant:Grant;isCurrent:()=>boolean}
     }
   }
   return <div className="mt-4 space-y-3">
-    <p className="text-xl font-bold text-gold">Save {grant.percent}% on your first eligible paid purchase</p>
-    <p className="text-xs leading-relaxed text-mist">One account-bound reward. Only eligible items qualify; final savings and combination rules are checked at checkout.</p>
+    <p className="text-xl font-bold text-gold">{t("rc.code.headline", { percent: grant.percent })}</p>
+    <p className="text-xs leading-relaxed text-mist">{t("rc.code.sub")}</p>
     <div className="rounded-xl border border-gold/35 bg-gold/5 p-3">
-      <p className="text-xs font-semibold text-pearl">Your discount code</p>
+      <p className="text-xs font-semibold text-pearl">{t("rc.code.yourCode")}</p>
       <code className="mt-2 block select-all break-all text-sm text-pearl" data-testid="issued-free-reward-code">{grant.code}</code>
       <button type="button" onClick={()=>void copyCode()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gold/40 px-3 text-sm font-semibold text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-        <Copy className="size-4" aria-hidden="true"/> Copy discount code
+        <Copy className="size-4" aria-hidden="true"/> {t("rc.code.copy")}
       </button>
-      <p role="status" className="mt-1 text-xs text-mist">{feedback==="copied"?"Discount code copied.":feedback==="failed"?"Could not copy automatically. Select the code above to copy it.":""}</p>
+      <p role="status" className="mt-1 text-xs text-mist">{feedback==="copied"?t("rc.code.copied"):feedback==="failed"?t("rc.code.copyFailed"):""}</p>
     </div>
-    <a href="/store" className="flex min-h-11 items-center justify-center rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2">Explore the store</a>
-    <p className="text-xs text-mist">Use your signed-in account at checkout. Your reward can be checked there before you pay.</p>
+    <a href="/store" className="flex min-h-11 items-center justify-center rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2">{t("rc.code.explore")}</a>
+    <p className="text-xs text-mist">{t("rc.code.useNote")}</p>
   </div>;
 }
 
 /** Own-account read only. Do not mount in the guest-token receipt branch. */
 export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOrderId?: string; quiet?: boolean }) {
+  const { t } = useI18n();
   const { user, authConfirmed, actorRevision } = useAuth();
   const authLapsed = useIsAuthLapsed();
   const read = useServerFn(getMyFreeProductRewardReceipt);
@@ -150,14 +123,14 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
   const copy = grant ? statusCopy[grant.status] : null;
   const heading =
     grant?.claim_relation === "source_claim"
-      ? "Reward linked to this claim"
+      ? t("rc.reward.linkedClaim")
       : grant?.claim_relation === "other_claim"
-        ? "Your existing reward"
-        : "Your free-claim reward";
+        ? t("rc.reward.existing")
+        : t("rc.reward.yours");
 
   return (
     <section
-      aria-label="Your free-claim reward receipt"
+      aria-label={t("rc.reward.aria")}
       aria-busy={reading}
       className="rounded-2xl border border-gold/25 bg-card/80 p-4 text-left sm:p-5"
     >
@@ -167,7 +140,7 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">
-            Account reward
+            {t("rc.reward.accountReward")}
           </p>
           <h2 className="mt-1 font-display text-base font-semibold text-pearl">{heading}</h2>
         </div>
@@ -175,50 +148,49 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
 
       {reading && !quiet ? (
         <p role="status" className="mt-4 text-sm text-mist">
-          Checking your reward receipt…
+          {t("rc.reward.checking")}
         </p>
       ) : grant && copy ? (
         <>
           <p className="mt-3 text-sm text-mist">
             {grant.claim_relation === "source_claim"
-              ? "This reward belongs to this free claim."
+              ? t("rc.reward.belongsHere")
               : grant.claim_relation === "other_claim"
-                ? "This reward came from another free claim on your account."
-                : "This is the reward recorded for your account."}
+                ? t("rc.reward.belongsOther")
+                : t("rc.reward.recorded")}
           </p>
           <p role="status" className={`mt-3 text-sm font-semibold ${copy.tone}`}>
-            {copy.label}
+            {t(copy.labelKey)}
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-mist">{copy.detail}</p>
+          <p className="mt-1 text-xs leading-relaxed text-mist">{t(copy.detailKey)}</p>
           <dl className="mt-4 grid gap-3 rounded-xl border border-border bg-background/40 p-3 text-xs sm:grid-cols-2">
             <div>
-              <dt className="text-mist">Issued discount</dt>
+              <dt className="text-mist">{t("rc.reward.issuedDiscount")}</dt>
               <dd className="mt-1 text-base font-semibold text-pearl">{grant.percent}%</dd>
             </div>
             <div>
-              <dt className="text-mist">Currency</dt>
+              <dt className="text-mist">{t("rc.reward.currency")}</dt>
               <dd className="mt-1 font-medium text-pearl">{grant.currency}</dd>
             </div>
             <div>
-              <dt className="text-mist">Issued</dt>
+              <dt className="text-mist">{t("rc.reward.issued")}</dt>
               <dd className="mt-1 text-pearl">
                 <time dateTime={grant.issued_at}>{formatDate(grant.issued_at)}</time>
               </dd>
             </div>
             <div>
-              <dt className="text-mist">Expires</dt>
+              <dt className="text-mist">{t("rc.reward.expires")}</dt>
               <dd className="mt-1 text-pearl">
                 <time dateTime={grant.expires_at}>{formatDate(grant.expires_at)}</time>
               </dd>
             </div>
           </dl>
           <p className="mt-3 text-xs leading-relaxed text-mist">
-            These are the terms recorded when this reward was issued. It belongs to this account;
-            checkout checks item eligibility and any discount amount.
+            {t("rc.reward.terms")}
           </p>
           {grant.status === "available" && !reading ? <RewardCodeActions key={actorKey+":"+actorRevision+":"+grant.grant_id} grant={grant} isCurrent={isCurrentActor}/> : <details className="mt-3 text-xs text-mist">
             <summary className="min-h-11 cursor-pointer py-3 font-medium text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-              Reward reference
+              {t("rc.reward.reference")}
             </summary>
             <code className="block break-all rounded-lg border border-border bg-background/40 p-3 text-pearl">
               {grant.code}
@@ -227,20 +199,20 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
         </>
       ) : receipt.state === "none" ? (
         <p role="status" className="mt-4 text-sm text-mist">
-          No free-claim reward is recorded for your account.
+          {t("rc.reward.none")}
         </p>
       ) : (
         <div className="mt-4" role="status">
-          <p className="text-sm font-medium text-pearl">Reward receipt unavailable</p>
+          <p className="text-sm font-medium text-pearl">{t("rc.reward.unavailable")}</p>
           <p className="mt-1 text-xs text-mist">
-            Your reward details could not be verified. Try reading them again.
+            {t("rc.reward.unverified")}
           </p>
         </div>
       )}
 
       {!quiet && <button
         type="button"
-        aria-label="Refresh reward receipt"
+        aria-label={t("rc.reward.refreshAria")}
         disabled={reading || !request.success}
         onClick={() => {
           if (isCurrentActor()) void query.refetch();
@@ -251,7 +223,7 @@ export function FreeRewardReceiptCard({ claimOrderId, quiet = false }: { claimOr
           className={`size-4 ${reading ? "animate-spin motion-reduce:animate-none" : ""}`}
           aria-hidden="true"
         />
-        {reading ? "Checking receipt…" : "Refresh receipt"}
+        {reading ? t("rc.reward.checkingBtn") : t("rc.reward.refreshBtn")}
       </button>}
     </section>
   );

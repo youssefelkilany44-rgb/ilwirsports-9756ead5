@@ -20,7 +20,7 @@ import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
 import { catalogItemIdFromQuote } from "@/lib/store-catalog-event-id";
 import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
-import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
+import { computeMembershipUpsell, formatPriceCents, memberDiscountPct, TIER_LABEL } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
 import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
@@ -144,6 +144,25 @@ export function paidFulfilmentClause(
 }
 
 /**
+ * Locale-aware twin of paidFulfilmentClause: returns the receipt-domain i18n
+ * key whose English text matches paidFulfilmentClause exactly, so call sites
+ * can render t(key) in any locale without changing English output.
+ */
+export function paidFulfilmentClauseKey(
+  lines: readonly QuoteLineLike[] | null | undefined,
+  downloadsAt: "library" | "receipt",
+): string {
+  if (mayMentionShipping(lines)) return orderHasDownloadLine(lines)
+    ? (downloadsAt === "library" ? "rc.fulfil.parcelLibrary" : "rc.fulfil.parcelReceipt")
+    : "rc.fulfil.parcel";
+  if (orderHasDownloadLine(lines)) {
+    return downloadsAt === "library" ? "rc.fulfil.downloadsLibrary" : "rc.fulfil.downloadsReceipt";
+  }
+  if (orderHasBoostLine(lines)) return "rc.fulfil.boost";
+  return "rc.fulfil.confirmed";
+}
+
+/**
  * Phase E Task 3 — the ONE place both receipt views get their fulfilment lines.
  *
  * The quote is the snapshot the customer was charged against, so its lines win
@@ -179,6 +198,7 @@ const POST_PURCHASE_CANDIDATE_LIMIT = 12;
  * frozen title (order_items carries no product_id).
  */
 function PostPurchaseRail({ enabled, items }: { enabled: boolean; items: PurchaseItem[] | null | undefined }) {
+  const { t } = useI18n();
   const fetchProducts = useServerFn(listProducts);
   const { data } = useQuery({
     queryKey: ["post-purchase-suggestions"],
@@ -192,15 +212,16 @@ function PostPurchaseRail({ enabled, items }: { enabled: boolean; items: Purchas
     variantIds: (items ?? []).map((item) => item.variant_id ?? "").filter(Boolean),
     titles: (items ?? []).map((item) => item.product_title ?? "").filter(Boolean),
   });
-  return <PostPurchaseSuggestionsRail products={picked} heading="Explore more from ILWIR" eyebrow="You may also like" />;
+  return <PostPurchaseSuggestionsRail products={picked} heading={t("rc.exploreMore")} eyebrow={t("rc.youMayLike")} />;
 }
 
 export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] | null | undefined; currency: string }) {
+  const { t } = useI18n();
   if (!items?.length) return null;
-  return <section aria-label="Order items" className="border-y border-border py-3 text-sm">
+  return <section aria-label={t("rc.orderItems")} className="border-y border-border py-3 text-sm">
     {items.map((item, index) => <div key={item.id ?? index} className="flex justify-between gap-4 py-2">
       <div className="min-w-0">
-        <p className="font-semibold text-pearl">{item.product_title ?? "Item"} x {item.quantity ?? 1}</p>
+        <p className="font-semibold text-pearl">{item.product_title ?? t("rc.item")} x {item.quantity ?? 1}</p>
         {item.variant_label && <p className="text-xs text-mist">{item.variant_label}</p>}
         {item.customer_input_snapshot?.display?.map((part) =>
           <p key={part.id} className="break-words text-xs text-gold/90">{part.label}: {part.value}</p>)}
@@ -227,6 +248,7 @@ function DigitalAccessCard({
   email: string | null;
   onOpen: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <section
       data-testid="digital-access-card"
@@ -252,7 +274,7 @@ function DigitalAccessCard({
         >
           <span className="flex items-center gap-2">
             <Download className="size-4" aria-hidden />
-            Open download library
+            {t("rc.openLibrary")}
           </span>
           <ArrowRight className="size-4" aria-hidden />
         </button>
@@ -525,9 +547,9 @@ function SuccessPage() {
     return (
       <ConfirmationShell
         tone="emerald"
-        eyebrow="Your order"
-        title="Sign in to view this order"
-        subtitle={`Reference ${ref}. Open the link in your receipt email, or sign in with the email you used at checkout.`}
+        eyebrow={t("rc.yourOrder")}
+        title={t("rc.signInToView")}
+        subtitle={t("rc.signInToViewSub", { ref })}
       >
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="receipt-needs-sign-in">
           <PremiumButton
@@ -540,10 +562,10 @@ function SuccessPage() {
             }
             className="w-full"
           >
-            Sign in
+            {t("rc.signIn")}
           </PremiumButton>
           <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
-            Continue shopping
+            {t("rc.continueShopping")}
           </PremiumButton>
         </div>
       </ConfirmationShell>
@@ -583,17 +605,17 @@ function SuccessPage() {
   // confirming state until data has arrived.
   const receiptPending = !!order_id && signedInReceipt.data === undefined && !signedInReceipt.isError;
   const successSubtitle = !order_id
-    ? "Order started. If your payment completed, we'll confirm it here shortly."
+    ? t("rc.subtitle.orderStarted")
     : receiptPending
-      ? "Checking your order… Please wait before placing another order."
+      ? t("rc.subtitle.checking")
       : isPaid
       ? // Phase E: a download has nothing "on its way", and neither has a
         // Power-Up. Name the real destination.
-        `${isFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref}. ${isSandboxPayment ? "Sandbox test completed. No real goods, downloads, or account benefits are issued." : paidFulfilmentClause(quoteLines, "library")}`
+        `${isFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref })}. ${isSandboxPayment ? t("rc.sandboxDone") : t(paidFulfilmentClauseKey(quoteLines, "library"))}`
       : isFailed
-        ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
+        ? t("rc.subtitle.failed", { ref })
         : hasPaymentAttempt
-          ? "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history."
+          ? t("rc.subtitle.confirming")
           : t("order.awaitingPayment.body");
   const scene = receiptPending
     ? {
@@ -634,24 +656,24 @@ function SuccessPage() {
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
           {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
           {upsell && (
-            <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
+            <MembershipUpsellCard upsell={upsell} currency={purchaseOrder?.currency ?? "MYR"} onExplore={() => nav({ to: "/membership" })} />
           )}
           <PremiumButton
             variant={orderHasDownload && isPaid ? "ghost" : "gold"}
             onClick={() => nav({ to: "/orders" })}
             className="w-full"
           >
-            View my orders
+            {t("rc.viewMyOrders")}
           </PremiumButton>
           <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
-            Continue shopping
+            {t("rc.continueShopping")}
           </PremiumButton>
           <button
             type="button"
             onClick={() => nav({ to: "/settings/support/contact" })}
             className="mt-1 text-center text-xs text-muted-foreground underline decoration-muted-foreground/40 underline-offset-4 transition hover:text-foreground"
           >
-            Need help with this order? Message support
+            {t("rc.needHelp")}
           </button>
         </div>
       }
@@ -703,6 +725,7 @@ function SuccessPage() {
  * branch); no account needed. Renders nothing for physical-only orders.
  */
 function GuestDownloads({ orderId, token }: { orderId: string; token: string }) {
+  const { t } = useI18n();
   const listFn = useServerFn(listGuestOrderDownloads);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["guest-downloads", orderId, token],
@@ -716,16 +739,16 @@ function GuestDownloads({ orderId, token }: { orderId: string; token: string }) 
     staleTime: 0,
     retry: false,
   });
-  if (isLoading || isFetching) return <p role="status" className="text-xs text-mist">Checking your downloads...</p>;
+  if (isLoading || isFetching) return <p role="status" className="text-xs text-mist">{t("rc.dlChecking")}</p>;
   if (isError || !data || data.status === "unavailable") return (
     <div role="alert" className="rounded-2xl border border-border p-4 text-sm text-pearl">
-      <p>We could not verify your downloads. No allowance has been assumed.</p>
-      <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-2 min-h-11 rounded-xl border border-border px-3">Try again</button>
+      <p>{t("rc.dlUnverified")}</p>
+      <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-2 min-h-11 rounded-xl border border-border px-3">{t("rc.tryAgain")}</button>
     </div>
   );
-  if (data.status === "linked") return <p role="status" className="text-sm text-mist">This order is linked to an account. Sign in to access its downloads in your library.</p>;
-  if (data.status === "expired") return <p role="status" className="text-sm text-mist">This guest download link has expired. Contact support for help.</p>;
-  if (data.status === "empty") return <p role="status" className="text-sm text-mist">No active downloads are listed yet.</p>;
+  if (data.status === "linked") return <p role="status" className="text-sm text-mist">{t("rc.dlLinked")}</p>;
+  if (data.status === "expired") return <p role="status" className="text-sm text-mist">{t("rc.dlExpired")}</p>;
+  if (data.status === "empty") return <p role="status" className="text-sm text-mist">{t("rc.dlEmpty")}</p>;
   const items = data.items;
   return (
     <div
@@ -733,7 +756,7 @@ function GuestDownloads({ orderId, token }: { orderId: string; token: string }) 
       className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4"
     >
       <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-emerald-300">
-        Your downloads
+        {t("rc.yourDownloads")}
       </p>
       <ul className="space-y-2">
         {items.map((it) => (
@@ -816,17 +839,17 @@ function GuestReceiptView({
   const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
   const guestHasDownload = orderHasDownloadLine(guestQuoteLines);
   const linkedDownload = o?.accountLinked === true && guestHasDownload;
-  const guestPaidClause = isSandboxPayment ? "Sandbox test completed. No real goods or downloads are issued." : linkedDownload
-    ? `${guestMayShipTalk ? "Your order is on its way. " : ""}Sign in to access your downloads in your library.`
-    : paidFulfilmentClause(guestQuoteLines, "receipt");
+  const guestPaidClause = isSandboxPayment ? t("rc.sandboxDoneGuest") : linkedDownload
+    ? `${guestMayShipTalk ? t("rc.fulfil.parcel") + " " : ""}${t("rc.linkedDownloads")}`
+    : t(paidFulfilmentClauseKey(guestQuoteLines, "receipt"));
   const guestStatusLine = !o
     ? null
     : isGuestPaid
-      ? `${isGuestFreeOrder ? "No payment required" : "Payment confirmed"} · Reference ${ref_}. ${guestPaidClause}`
+      ? `${isGuestFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref: ref_ })}. ${guestPaidClause}`
       : isGuestFailed
-        ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
+        ? t("rc.subtitle.failed", { ref: ref_ })
         : guestHasAttempt
-          ? "We're confirming your payment — please do not pay twice. Your receipt is recorded and you can follow its progress here."
+          ? t("rc.subtitle.confirmingGuest")
           : t("order.awaitingPayment.body");
   const resend = useServerFn(resendGuestSignInLink);
   const [cooldown, setCooldown] = useState(0);
@@ -857,10 +880,10 @@ function GuestReceiptView({
         o
           ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")}${guestMayShipTalk ? ` · shipping to ${o.shipping_city ?? "you"}` : ""}. ${guestStatusLine} Your secure receipt is below. Use the button below to request a separate sign-in link if you need one.`
           : receiptNotFound
-            ? "This receipt link is invalid or has expired. Open the latest link from your order email, or sign in to see your orders."
+            ? t("rc.guestInvalid")
             : guestOrder.isError
-              ? "We couldn't load this receipt. Retry below, or use the link from your email."
-              : "Loading your receipt…"
+              ? t("rc.guestLoadFail")
+              : t("rc.guestLoading")
       }
       aside={
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
@@ -870,7 +893,7 @@ function GuestReceiptView({
                 ? computeMembershipUpsell(o.total_cents, o.currency ?? "MYR", "free", "pro")
                 : null;
             return guestUpsell ? (
-              <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
+              <MembershipUpsellCard upsell={guestUpsell} currency={o?.currency ?? "MYR"} onExplore={onStore} />
             ) : null;
           })()}
           {guestOrder.isError && !receiptNotFound && (
@@ -883,7 +906,7 @@ function GuestReceiptView({
               }
               className="w-full"
             >
-              Retry loading receipt
+              {t("rc.retryReceipt")}
             </PremiumButton>
           )}
           {!isSandboxPayment && <PremiumButton
@@ -894,13 +917,13 @@ function GuestReceiptView({
           >
             <Mail className="mr-2 inline h-4 w-4" />
             {cooldown > 0
-              ? `Resend sign-in link (${cooldown}s)`
+              ? t("rc.resendIn", { n: cooldown })
               : m.isPending
-                ? "Sending…"
-                : "Resend sign-in magic link"}
+                ? t("rc.sending")
+                : t("rc.resendMagicLink")}
           </PremiumButton>}
           <PremiumButton variant="ghost" onClick={onStore} className="w-full">
-            Continue shopping
+            {t("rc.continueShopping")}
           </PremiumButton>
         </div>
       }
@@ -934,7 +957,7 @@ function GuestReceiptView({
             onClick={() => nav({ to: "/login", search: { redirect: "/library" } })}
             className="w-full"
           >
-            Sign in to access my library
+            {t("rc.librarySignIn")}
           </PremiumButton>
         )}
         {/* R166: Guest receipt return / refund appeal & support card */}
@@ -964,12 +987,13 @@ function GuestReceiptHelpCard({
   guestToken: string;
   status: string;
 }) {
+  const { t } = useI18n();
   const [appealOpen, setAppealOpen] = useState(false);
   const orderRef = orderId.slice(0, 8).toUpperCase();
   const canAppeal = ["paid", "packed", "shipped", "delivered"].includes(status);
   return (
     <div className="rounded-2xl border border-border bg-card p-4 text-left" data-testid="guest-receipt-help-card">
-      <p className="text-xs font-semibold text-foreground">Need help with order #{orderRef}?</p>
+      <p className="text-xs font-semibold text-foreground">{t("rc.helpTitle", { ref: orderRef })}</p>
       <p className="mt-1 text-xs text-muted-foreground">
         {status === "refund_requested"
           ? "Your refund appeal is under review by our store team."
@@ -982,14 +1006,14 @@ function GuestReceiptHelpCard({
             onClick={() => setAppealOpen(true)}
             className="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-xs font-semibold text-foreground hover:border-emerald-400/50"
           >
-            Request return / refund
+            {t("rc.requestReturn")}
           </button>
         )}
         <a
           href={`/settings/support/contact?order=${encodeURIComponent(orderId)}`}
           className="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
         >
-          Contact support
+          {t("rc.contactSupport")}
         </a>
       </div>
       <OrderRefundAppealModal
@@ -1032,11 +1056,19 @@ function BoostActivationNotice({ state, multiplier }: {
 
 function MembershipUpsellCard({
   upsell,
+  currency,
   onExplore,
 }: {
   upsell: NonNullable<ReturnType<typeof computeMembershipUpsell>>;
+  currency: string;
   onExplore: () => void;
 }) {
+  const { t } = useI18n();
+  const upsellPrice = formatPriceCents(upsell.memberPriceCents, currency);
+  const upsellHeadline = t("rc.upsell.headline", { price: upsellPrice });
+  const upsellSubline = upsell.ordersToRepay > 0
+    ? t(upsell.ordersToRepay === 1 ? "rc.upsell.repayOne" : "rc.upsell.repayMany", { count: upsell.ordersToRepay })
+    : t("rc.upsell.unlock", { pct: memberDiscountPct(upsell.tier), tier: TIER_LABEL[upsell.tier] });
   return (
     <div
       data-testid="membership-upsell"
@@ -1045,17 +1077,17 @@ function MembershipUpsellCard({
       <div className="flex items-center gap-2">
         <Crown className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
-          ILWIR Pro Membership
+          {t("rc.proMembership")}
         </p>
       </div>
-      <p className="mt-2 text-sm font-semibold text-pearl">{upsell.headline}</p>
-      <p className="mt-1 text-xs text-mist">{upsell.subline}</p>
+      <p className="mt-2 text-sm font-semibold text-pearl">{upsellHeadline}</p>
+      <p className="mt-1 text-xs text-mist">{upsellSubline}</p>
       <button
         type="button"
         onClick={onExplore}
         className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold/40 bg-gold/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-gold transition hover:bg-gold/25"
       >
-        Unlock Pro
+        {t("rc.unlockPro")}
       </button>
     </div>
   );
