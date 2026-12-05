@@ -48,6 +48,20 @@ export const FREE_CLAIM_GENERIC_ERROR =
  * testable per code; the returned string is always one of the fixed strings
  * above, so no raw database text can ever reach the shopper.
  */
+/** i18n key (store.pdp.freeClaim.err.*) for a claim failure, matched by the same
+ * code contract as freeClaimErrorMessage. Render with t() so every locale gets
+ * native copy; English remains the base string. */
+export function freeClaimErrorKey(raw: unknown): string {
+  const text = String(
+    (raw as { message?: unknown } | null | undefined)?.message ?? raw ?? "",
+  );
+  for (const code of Object.keys(FREE_CLAIM_COPY) as Array<keyof typeof FREE_CLAIM_COPY>) {
+    if (text.includes(code) || text === FREE_CLAIM_COPY[code])
+      return `store.pdp.freeClaim.err.${code}`;
+  }
+  return "store.pdp.freeClaim.err.GENERIC";
+}
+
 export function freeClaimErrorMessage(raw: unknown): string {
   const text = String(
     (raw as { message?: unknown } | null | undefined)?.message ?? raw ?? "",

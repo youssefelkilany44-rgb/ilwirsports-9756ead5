@@ -17,6 +17,7 @@ import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { TIER_LABEL, TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Client-mount gate — the membership state (`useMembership`) resolves only
@@ -51,13 +52,21 @@ function useMembershipEntryState() {
  * tells a user who has cancelled that they are still subscribed. Render the
  * honest end date instead.
  */
-function membershipStatusLabel(status: string | null, periodEnd: string | null): string {
-  if (status !== "cancelled") return "Active";
-  if (!periodEnd) return "Cancelled";
+function membershipStatusLabel(
+  t: (key: string, values?: Record<string, string | number>) => string,
+  status: string | null,
+  periodEnd: string | null,
+): string {
+  if (status !== "cancelled") return t("mem.status.active");
+  if (!periodEnd) return t("mem.status.cancelled");
   const d = new Date(periodEnd);
-  if (Number.isNaN(d.getTime())) return "Cancelled";
+  if (Number.isNaN(d.getTime())) return t("mem.status.cancelled");
   const fmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-  return `Ends ${fmt.format(d)}`;
+  return t("mem.status.ends", { date: fmt.format(d) });
+}
+
+function tierLabel(t: (key: string) => string, tier: string): string {
+  return tier === "free" ? t("membership.tier.Free") : (TIER_LABEL[tier as MembershipTier] ?? tier);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -65,6 +74,7 @@ function membershipStatusLabel(status: string | null, periodEnd: string | null):
 /* -------------------------------------------------------------------------- */
 
 export function MembershipProfileCard() {
+  const { t } = useI18n();
   const { enabled, isMember, tier, status, periodEnd, isResolved } = useMembershipEntryState();
   if (!enabled || !isResolved || !tier) return null;
 
@@ -90,15 +100,15 @@ export function MembershipProfileCard() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-                Membership
+                {t("mem.membership")}
               </p>
               <p className="font-display text-base font-bold text-pearl">
-                {TIER_LABEL[tier]} · {membershipStatusLabel(status, periodEnd)}
+                {tierLabel(t, tier)} · {membershipStatusLabel(t, status, periodEnd)}
               </p>
-              <p className="text-[11px] text-mist">Manage plan & billing</p>
+              <p className="text-[11px] text-mist">{t("mem.managePlanBilling")}</p>
             </div>
             <span className="rounded-full border border-border bg-card/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl">
-              Manage
+              {t("mem.manage")}
               <ChevronRight className="ml-1 inline h-3 w-3" />
             </span>
           </div>
@@ -124,17 +134,17 @@ export function MembershipProfileCard() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              Membership
+              {t("mem.membership")}
             </p>
             <p className="font-display text-base font-bold text-pearl">
-              Go Pro — Level Up Your Game
+              {t("mem.freeTeaserTitle")}
             </p>
             <p className="text-[11px] text-mist">
-              Unlimited hosting · Advanced weather · Members-only missions
+              {t("mem.freeTeaserSub")}
             </p>
           </div>
           <span className="rounded-full bg-gradient-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-            Go Pro
+            {t("gopro.cta")}
           </span>
         </div>
       </Link>
@@ -147,6 +157,7 @@ export function MembershipProfileCard() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipHomeSpotlight() {
+  const { t } = useI18n();
   const { enabled, isMember, isResolved, tier } = useMembershipEntryState();
   if (!enabled || !isResolved || !tier || isMember) return null;
 
@@ -161,17 +172,17 @@ export function MembershipHomeSpotlight() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-            Unlock ILWIR Pro
+            {t("gopro.unlock")}
           </p>
           <p className="font-display text-base font-bold text-pearl line-clamp-1">
-            No Ego · More Game
+            {t("mem.spotlightTitle")}
           </p>
           <p className="text-[11px] text-mist line-clamp-1">
-            Unlimited hosting · Advanced weather · Members-only missions
+            {t("mem.freeTeaserSub")}
           </p>
         </div>
         <span className="rounded-full bg-gradient-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-          Go Pro
+          {t("gopro.cta")}
         </span>
       </div>
     </Link>
@@ -183,6 +194,7 @@ export function MembershipHomeSpotlight() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipHeaderChip({ className }: { className?: string }) {
+  const { t } = useI18n();
   const { enabled, isMember, tier, isResolved } = useMembershipEntryState();
   if (!enabled || !isResolved || !tier) return null;
 
@@ -191,7 +203,7 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
     return (
       <Link
         to="/membership/billing"
-        aria-label={`${TIER_LABEL[tier]} membership — manage`}
+        aria-label={t("mem.headerAria", { tier: tierLabel(t, tier) })}
         className={cn(
           "tap-44 group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
           className,
@@ -204,7 +216,7 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
         >
           <Crown className="h-2.5 w-2.5 text-onyx" />
         </span>
-        {TIER_LABEL[tier]}
+        {tierLabel(t, tier)}
       </Link>
     );
   }
@@ -212,14 +224,14 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
   return (
     <Link
       to="/membership"
-      aria-label="Go Pro — unlock membership"
+      aria-label={t("gopro.aria")}
       className={cn(
         "tap-44 group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
         className,
       )}
     >
       <Crown className="h-3.5 w-3.5" />
-      Go Pro
+      {t("gopro.cta")}
       <DiamondIcon className="h-3 w-3 opacity-90" />
     </Link>
   );
@@ -234,7 +246,7 @@ export function useMembershipSettingsTarget() {
   return {
     enabled: enabled && isResolved,
     to: isMember ? ("/membership/billing" as const) : ("/membership" as const),
-    label: isMember ? "Manage membership" : "Membership",
+    labelKey: (isMember ? "mem.settings.manage" : "mem.membership") as string,
   };
 }
 
@@ -243,10 +255,10 @@ export function useMembershipSettingsTarget() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipInlineBanner({
-  eyebrow = "Go Pro",
-  title = "No Ego · More Game",
-  subtitle = "Unlimited hosting · Advanced weather · Members-only features",
-  cta = "Go Pro",
+  eyebrow,
+  title,
+  subtitle,
+  cta,
   className,
 }: {
   eyebrow?: string;
@@ -255,6 +267,11 @@ export function MembershipInlineBanner({
   cta?: string;
   className?: string;
 }) {
+  const { t } = useI18n();
+  const eyebrowText = eyebrow ?? t("gopro.cta");
+  const titleText = title ?? t("mem.spotlightTitle");
+  const subtitleText = subtitle ?? t("mem.freeTeaserSub");
+  const ctaText = cta ?? t("gopro.cta");
   const mounted = useClientMounted();
   const { enabled, isMember, isResolved, tier } = useMembershipEntryState();
   if (!mounted || !enabled || !isResolved || !tier || isMember) return null;
@@ -275,12 +292,12 @@ export function MembershipInlineBanner({
           <Crown className="h-4 w-4 text-onyx" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">{eyebrow}</p>
-          <p className="truncate font-display text-sm font-bold text-pearl">{title}</p>
-          <p className="truncate text-[11px] text-mist">{subtitle}</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">{eyebrowText}</p>
+          <p className="truncate font-display text-sm font-bold text-pearl">{titleText}</p>
+          <p className="truncate text-[11px] text-mist">{subtitleText}</p>
         </div>
         <span className="shrink-0 rounded-full bg-gradient-gold px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
-          {cta}
+          {ctaText}
         </span>
       </div>
     </Link>

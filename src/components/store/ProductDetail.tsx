@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, purchaseJourney } from "@/lib/store/merchandising-presentation";
+import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, authoredProductBenefits, purchaseJourney } from "@/lib/store/merchandising-presentation";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
@@ -409,7 +409,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 }
 
 function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
@@ -1107,7 +1107,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const appliedBenefit = dominantBenefit(quoted);
   const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
-  const productCopy = parseProductCopy(product.description);
+  const i18nDescription = locale !== "en"
+    ? (product as { metadata?: { description_i18n?: Record<string, unknown> } }).metadata?.description_i18n?.[locale]
+    : null;
+  const productCopy = parseProductCopy(
+    typeof i18nDescription === "string" && i18nDescription.trim() ? i18nDescription : product.description,
+  );
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const primaryImageUrl = images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
@@ -1350,8 +1355,17 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (typeof digitalAsset?.bytes === "number" && digitalAsset.bytes > 0
       ? `${Math.max(1, Math.round(digitalAsset.bytes / 1024))} KB`
       : null);
-  const effectiveBenefits = factualProductBenefits({ ...product, product_kind: kind, metadata: meta }).map((label) => ({ icon: iconFor(label), label }));
-  const productPillars = authoredProductPillars((product as { pillars?: unknown }).pillars);
+  const i18nBenefits = locale !== "en"
+    ? authoredProductBenefits({ benefits: meta.benefits_i18n?.[locale] })
+    : [];
+  const effectiveBenefits = (i18nBenefits.length
+    ? i18nBenefits
+    : factualProductBenefits({ ...product, product_kind: kind, metadata: meta }, t)
+  ).map((label) => ({ icon: iconFor(label), label }));
+  const productPillars = authoredProductPillars(
+    (locale !== "en" && (product as any)?.metadata?.pillars_i18n?.[locale]) ||
+      (product as { pillars?: unknown }).pillars,
+  );
   const visiblePillars = DEFAULT_PILLARS.filter((p) => !!productPillars[p.key]);
   const journeySteps = purchaseJourney({ ...product, product_kind: kind, billing_model: isFreeLine ? "free" : product.billing_model }, product.requires_package === true);
   // (Legacy `isLimited` removed — the storefront now uses honest, server-
@@ -1472,7 +1486,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       }`}
                       title={badgeDebug ? t("store.pdp.badgeRule", { rule: b }) : undefined}
                     >
-                      {badgeLabel(b, (product as any).total_stock)}
+                      {(() => {
+                        const stock = (product as any).total_stock;
+                        if (b === "low_stock" && typeof stock === "number" && stock > 0 && stock < LOW_STOCK_THRESHOLD) {
+                          return t("store.badge.onlyLeft", { count: stock });
+                        }
+                        return t(`store.badge.${b === "best_seller" ? "bestSeller" : b === "low_stock" ? "lowStock" : b}`);
+                      })()}
                     </span>
                   ))}
                   {badgeDebug && (
@@ -2478,11 +2498,19 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         </h2>
         <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
           {(() => {
-            const productFaq = (Array.isArray((product as any)?.faq)
-              ? (product as any).faq
-              : Array.isArray((product as any)?.metadata?.faq)
-                ? (product as any).metadata.faq
-                : []) as Array<{ q: string; a: string }>;
+            const metaFaqI18n = locale !== "en"
+              ? (product as any)?.metadata?.faq_i18n?.[locale]
+              : null;
+            const rawFaq = Array.isArray(metaFaqI18n)
+              ? metaFaqI18n
+              : Array.isArray((product as any)?.faq)
+                ? (product as any).faq
+                : Array.isArray((product as any)?.metadata?.faq)
+                  ? (product as any).metadata.faq
+                  : [];
+            const productFaq = (rawFaq as Array<{ q: unknown; a: unknown }>).filter(
+              (f) => typeof f?.q === "string" && typeof f?.a === "string",
+            ) as Array<{ q: string; a: string }>;
             const faqs =
               productFaq.length > 0
                 ? productFaq
@@ -2548,19 +2576,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         {...reveal}
         className="relative mx-4 mt-10 grid gap-3 md:mx-10 md:grid-cols-3"
       >
-        {journeySteps.map(({ title, description }, index) => {
+        {journeySteps.map(({ id, title, description }, index) => {
+          const stepTitle = t(`store.pdp.journey.${id}.title`);
+          const stepDesc = t(`store.pdp.journey.${id}.desc`);
+          const title2 = stepTitle.includes("store.pdp.journey.") ? title : stepTitle;
+          const desc = stepDesc.includes("store.pdp.journey.") ? description : stepDesc;
           const Icon = [ListChecks, PackageCheck, Shield][index] ?? Check;
           return (
           <div
-            key={title}
+            key={id}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
               <Icon className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-pearl">{title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-pearl/75">{description}</p>
+              <p className="text-sm font-semibold text-pearl">{title2}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-pearl/75">{desc}</p>
             </div>
           </div>
         ); })}
@@ -3000,13 +3032,16 @@ function PdpReviewsSection({
 
   const reviewCopy = useMemo(
     () =>
-      getProductReviewCopy({
-        product_kind: product?.product_kind,
-        delivery_method: product?.delivery_method,
-        category: product?.category,
-        title: product?.title,
-      }),
-    [product?.product_kind, product?.delivery_method, product?.category, product?.title],
+      getProductReviewCopy(
+        {
+          product_kind: product?.product_kind,
+          delivery_method: product?.delivery_method,
+          category: product?.category,
+          title: product?.title,
+        },
+        t,
+      ),
+    [product?.product_kind, product?.delivery_method, product?.category, product?.title, t],
   );
 
   const visibleReviews = useMemo(
@@ -3087,7 +3122,7 @@ function PdpReviewsSection({
               params={{ slug } as any}
               className="font-semibold text-gold hover:underline"
             >
-              All reviews →
+              {t("store.pdp.review.allReviews")}
             </Link>
           )}
         </div>
@@ -3163,22 +3198,22 @@ function PdpReviewsSection({
               </button>
             </div>
             <label className="flex items-center gap-2 text-xs text-mist">
-              <span>Sort</span>
+              <span>{t("store.pdp.review.sort")}</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="h-8 rounded-full border border-border bg-card px-3 text-xs text-pearl focus:border-gold focus:outline-none"
               >
-                <option value="recent">Most recent</option>
-                <option value="highest">Highest rated</option>
-                <option value="lowest">Lowest rated</option>
-                <option value="helpful">Most helpful</option>
+                <option value="recent">{t("store.pdp.review.sort.recent")}</option>
+                <option value="highest">{t("store.pdp.review.sort.highest")}</option>
+                <option value="lowest">{t("store.pdp.review.sort.lowest")}</option>
+                <option value="helpful">{t("store.pdp.review.sort.helpful")}</option>
               </select>
             </label>
           </div>
 
           {filteredReviews.length === 0 ? (
-            <p className="mt-4 text-sm text-mist">No reviews match this filter yet.</p>
+            <p className="mt-4 text-sm text-mist">{t("store.pdp.review.noFilterMatch")}</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {filteredReviews.slice(0, 8).map((r) => {
@@ -3202,7 +3237,7 @@ function PdpReviewsSection({
                         {verified && (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-200 ring-1 ring-emerald-400/30">
                             <BadgeCheck className="h-3 w-3" />
-                            {isFreeClaim ? "Verified free claim" : t("store.pdp.verified")}
+                            {isFreeClaim ? t("store.pdp.review.verifiedFreeClaim") : t("store.pdp.verified")}
                           </span>
                         )}
                       </span>
@@ -3220,7 +3255,7 @@ function PdpReviewsSection({
                       >
                         <img
                           src={r.photo_url}
-                          alt="Customer review photo"
+                          alt={t("store.pdp.review.photoAlt")}
                           loading="lazy"
                           className="max-h-60 w-auto object-cover"
                         />
@@ -3273,7 +3308,7 @@ function PdpReviewsSection({
         >
           <img
             src={lightboxUrl}
-            alt="Customer review photo enlarged"
+            alt={t("store.pdp.review.photoEnlargedAlt")}
             className="max-h-[85dvh] max-w-full rounded-2xl object-contain"
           />
         </div>
@@ -3370,7 +3405,7 @@ function ReviewComposer({
         onClick={() => setOpen(true)}
         className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
       >
-        <Star className="h-4 w-4" /> {reviewCopy.rateCta} · +10 XP
+        <Star className="h-4 w-4" /> {reviewCopy.rateCta} · {t("store.pdp.review.xpShort")}
       </button>
     );
   }

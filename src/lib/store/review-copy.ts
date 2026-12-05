@@ -36,46 +36,59 @@ export function classifyReviewProductKind(
   return "physical";
 }
 
+type TranslateFn = (key: string) => string;
+
+/** Identity translator: English base strings when no i18n context is available (agents, tests). */
+const EN: TranslateFn = (key) => {
+  const dict = REVIEW_COPY_EN[key];
+  return dict ?? key;
+};
+
+const REVIEW_COPY_EN: Record<string, string> = {
+  sectionTitle: "Customer reviews",
+  "digital.rateCta": "Rate this resource",
+  "digital.modalTitle": "How was this digital guide?",
+  "digital.emptyCopy": "No reviews yet — be the first to share how helpful you found it.",
+  "digital.placeholder": "What stood out, and how did you use this guide?",
+  "powerUp.rateCta": "Rate this boost",
+  "powerUp.modalTitle": "How did this boost help your matchday?",
+  "powerUp.emptyCopy": "No reviews yet — share how this boost powered your matchday.",
+  "powerUp.placeholder": "How did the XP boost fit into your sessions?",
+  "kit.rateCta": "Rate this kit",
+  "kit.modalTitle": "How did this kit fit & perform?",
+  "kit.emptyCopy": "No reviews yet — be the first once you've trained in it.",
+  "kit.placeholder": "Fit, fabric feel, breathability on the pitch...",
+  "physical.rateCta": "Rate this item",
+  "physical.modalTitle": "How was your item?",
+  "physical.emptyCopy": "No reviews yet — be the first to share how it holds up.",
+  "physical.placeholder": "Build quality, value, and how you're using it...",
+  xpNote: "Earn +10 XP on your first verified review",
+};
+
+/**
+ * Pass the component's `t` from useI18n so review copy renders in the active
+ * locale. Without one it returns the English base (agent/test callers).
+ */
 export function getProductReviewCopy(
   input: ProductReviewKindInput | null | undefined,
+  t?: TranslateFn,
 ): ProductReviewCopy {
   const bucket = classifyReviewProductKind(input);
-  switch (bucket) {
-    case "digital":
-      return {
-        sectionTitle: "Customer reviews",
-        rateCta: "Rate this resource",
-        modalTitle: "How was this digital guide?",
-        emptyCopy: "No reviews yet — be the first to share how helpful you found it.",
-        placeholder: "What stood out, and how did you use this guide?",
-        xpNote: "Earn +10 XP on your first verified review",
-      };
-    case "power_up":
-      return {
-        sectionTitle: "Customer reviews",
-        rateCta: "Rate this boost",
-        modalTitle: "How did this boost help your matchday?",
-        emptyCopy: "No reviews yet — share how this boost powered your matchday.",
-        placeholder: "How did the XP boost fit into your sessions?",
-        xpNote: "Earn +10 XP on your first verified review",
-      };
-    case "kit":
-      return {
-        sectionTitle: "Customer reviews",
-        rateCta: "Rate this kit",
-        modalTitle: "How did this kit fit & perform?",
-        emptyCopy: "No reviews yet — be the first once you've trained in it.",
-        placeholder: "Fit, fabric feel, breathability on the pitch...",
-        xpNote: "Earn +10 XP on your first verified review",
-      };
-    default:
-      return {
-        sectionTitle: "Customer reviews",
-        rateCta: "Rate this item",
-        modalTitle: "How was your item?",
-        emptyCopy: "No reviews yet — be the first to share how it holds up.",
-        placeholder: "Build quality, value, and how you're using it...",
-        xpNote: "Earn +10 XP on your first verified review",
-      };
-  }
+  const b = bucket === "power_up" ? "powerUp" : bucket;
+  const tr: TranslateFn = (k) => {
+    const key = k === "sectionTitle" || k === "xpNote"
+      ? `store.pdp.review.${k}`
+      : `store.pdp.review.${b}.${k}`;
+    const out = t ? t(key) : EN(k);
+    // Missing key returns the key itself from translate(); fall back to English base.
+    return out.startsWith("store.pdp.review.") ? EN(k) : out;
+  };
+  return {
+    sectionTitle: tr("sectionTitle"),
+    rateCta: tr("rateCta"),
+    modalTitle: tr("modalTitle"),
+    emptyCopy: tr("emptyCopy"),
+    placeholder: tr("placeholder"),
+    xpNote: tr("xpNote"),
+  };
 }

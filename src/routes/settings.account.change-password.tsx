@@ -15,13 +15,14 @@ export const Route = createFileRoute("/settings/account/change-password")({
 });
 
 function strengthScore(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string; tone: string } {
+  // label is a settings-account i18n key suffix; render with t("sa.pw.strength." + label)
   let s = 0;
   if (pw.length >= 8) s++;
   if (pw.length >= 12) s++;
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
   if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
   const score = Math.min(s, 4) as 0 | 1 | 2 | 3 | 4;
-  const labels = ["Too short", "Weak", "Okay", "Strong", "Elite"];
+  const labels = ["0", "1", "2", "3", "4"];
   const tones = [
     "bg-rose-500/40",
     "bg-rose-500/60",
@@ -47,11 +48,11 @@ function ChangePasswordPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (strength.score < 2) {
-      toast.error("Choose a stronger password — at least 8 chars with mixed case.");
+      toast.error(t("sa.pw.tooWeak"));
       return;
     }
     if (!matches) {
-      toast.error("Passwords don't match.");
+      toast.error(t("sa.pw.noMatch"));
       return;
     }
     setBusy(true);
@@ -59,14 +60,14 @@ function ChangePasswordPage() {
     const email = sess?.user.email;
     if (!email) {
       setBusy(false);
-      toast.error("Session expired — please sign in again.");
+      toast.error(t("sa.pw.sessionExpired"));
       return;
     }
     // Re-verify current password
     const reauth = await supabase.auth.signInWithPassword({ email, password: current });
     if (reauth.error) {
       setBusy(false);
-      toast.error("Current password is incorrect.");
+      toast.error(t("sa.pw.currentWrong"));
       return;
     }
     const { error } = await supabase.auth.updateUser({ password: next });
@@ -75,7 +76,7 @@ function ChangePasswordPage() {
       toast.error(error.message);
       return;
     }
-    toast.success("Password updated.");
+    toast.success(t("sa.pw.updated"));
     navigate({ to: "/settings/account" });
   }
 
@@ -93,9 +94,9 @@ function ChangePasswordPage() {
         <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Security
+            {t("sa.pw.securityEyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Change password</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("sa.pw.title")}</h1>
         </div>
       </header>
 
@@ -105,7 +106,7 @@ function ChangePasswordPage() {
           className="space-y-4 rounded-2xl border border-border bg-card/50 p-5 backdrop-blur"
         >
           <Field
-            label="Current password"
+            label={t("sa.pw.current")}
             value={current}
             onChange={setCurrent}
             show={showCurrent}
@@ -114,7 +115,7 @@ function ChangePasswordPage() {
           />
           <div>
             <Field
-              label="New password"
+              label={t("sa.pw.new")}
               value={next}
               onChange={setNext}
               show={showNext}
@@ -133,18 +134,18 @@ function ChangePasswordPage() {
                 ))}
               </div>
               <span className="w-16 text-right text-[10px] uppercase tracking-[0.2em] text-mist">
-                {next ? strength.label : ""}
+                {next ? t(`sa.pw.strength.${strength.label}`) : ""}
               </span>
             </div>
           </div>
           <Field
-            label="Confirm new password"
+            label={t("sa.pw.confirm")}
             value={confirm}
             onChange={setConfirm}
             show={showNext}
             onToggle={() => setShowNext((v) => !v)}
             autoComplete="new-password"
-            error={confirm.length > 0 && !matches ? "Doesn't match" : undefined}
+            error={confirm.length > 0 && !matches ? t("sa.pw.mismatch") : undefined}
           />
           <button
             type="submit"
@@ -156,11 +157,11 @@ function ChangePasswordPage() {
             ) : (
               <ShieldCheck className="h-4 w-4" />
             )}
-            {busy ? "Updating…" : "Update password"}
+            {busy ? t("sa.pw.updating") : t("sa.pw.update")}
           </button>
           <p className="flex items-center gap-2 text-[11px] text-mist">
             <KeyRound className="h-3 w-3" />
-            You'll stay signed in on this device.
+            {t("sa.pw.staySignedIn")}
           </p>
         </form>
       </main>

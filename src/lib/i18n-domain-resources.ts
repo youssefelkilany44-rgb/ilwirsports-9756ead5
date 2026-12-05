@@ -16,6 +16,7 @@ import { leagueTeamCopy } from "@/lib/i18n/domains/league-team";
 import { leaguesCopy } from "@/lib/i18n/domains/leagues";
 import { marketingCopy } from "@/lib/i18n/domains/marketing";
 import { membershipCopy } from "@/lib/i18n/domains/membership";
+import { membershipPageCopy } from "@/lib/i18n/domains/membership-page";
 import { paymentsCopy } from "@/lib/i18n/domains/payments";
 import { sessionsLineupCopy } from "@/lib/i18n/domains/sessions-lineup";
 import { sessionsLineupHostCopy } from "@/lib/i18n/domains/sessions-lineup-host";
@@ -28,6 +29,14 @@ import { sessionsRecapCardCopy } from "@/lib/i18n/domains/sessions-recap-card";
 import { settingsAndShellCopy } from "@/lib/i18n/domains/settings-and-shell";
 import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
+import { storePdpJourneyCopy } from "@/lib/i18n/domains/store-pdp-journey";
+import { footerCopy } from "@/lib/i18n/domains/footer";
+import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey";
+import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
+import { sportsCopy } from "@/lib/i18n/domains/sports";
+import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
+import { receiptCopy } from "@/lib/i18n/domains/receipt";
+import { settingsAccountCopy } from "@/lib/i18n/domains/settings-account";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -53,6 +62,7 @@ const DOMAIN_FILES = [
   leaguesCopy,
   marketingCopy,
   membershipCopy,
+  membershipPageCopy,
   paymentsCopy,
   sessionsLineupCopy,
   sessionsLineupHostCopy,
@@ -65,6 +75,14 @@ const DOMAIN_FILES = [
   settingsAndShellCopy,
   shellCopy,
   storeCopy,
+  storePdpJourneyCopy,
+  footerCopy,
+  verificationJourneyCopy,
+  sessionsDetailCopy,
+  sportsCopy,
+  surfacesCopy,
+  receiptCopy,
+  settingsAccountCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;
@@ -87,6 +105,7 @@ const en = {
   ...leaguesCopy.en,
   ...marketingCopy.en,
   ...membershipCopy.en,
+  ...membershipPageCopy.en,
   ...paymentsCopy.en,
   ...sessionsLineupCopy.en,
   ...sessionsLineupHostCopy.en,
@@ -99,6 +118,14 @@ const en = {
   ...settingsAndShellCopy.en,
   ...shellCopy.en,
   ...storeCopy.en,
+  ...storePdpJourneyCopy.en,
+  ...footerCopy.en,
+  ...verificationJourneyCopy.en,
+  ...sessionsDetailCopy.en,
+  ...sportsCopy.en,
+  ...surfacesCopy.en,
+  ...receiptCopy.en,
+  ...settingsAccountCopy.en,
   ...tabsProfileCopy.en,
   ...tabsShellCopy.en,
 } as const;

@@ -23,6 +23,7 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "ask.pill.startVoiceInput": "开始语音输入",
   "ask.pill.stopListening": "停止收音",
   "ask.pill.thinking": "正在思考…",
+  "ask.pill.topics": "ILWIR 问答主题",
   "ask.voice.choose": "选择语音",
   "ask.voice.couldNotStart": "无法启动语音输入，请在下方输入问题。",
   "ask.voice.done": "完成",

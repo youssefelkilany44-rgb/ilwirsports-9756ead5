@@ -92,7 +92,7 @@ function SettingsPage() {
             to="/settings/sports"
           />
           {membershipEntry.enabled && (
-            <SettingsRow icon={Crown} label={membershipEntry.label} to={membershipEntry.to} />
+            <SettingsRow icon={Crown} label={t(membershipEntry.labelKey)} to={membershipEntry.to} />
           )}
         </SettingsGroup>
 

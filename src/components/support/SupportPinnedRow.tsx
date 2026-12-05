@@ -8,6 +8,7 @@ import { useIsAdmin } from "@/lib/use-is-admin";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { cn } from "@/lib/utils";
 import { supportInboxSummary } from "@/lib/support-inbox-summary";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Global Support pinned rows for the Chats tab.
@@ -16,6 +17,7 @@ import { supportInboxSummary } from "@/lib/support-inbox-summary";
  *   customer Contact Support page from Help when shopping personally.
  */
 export function SupportPinnedRows() {
+  const { t } = useI18n();
   const uid = useUserId();
   const isAdmin = useIsAdmin();
   const [unread, setUnread] = useState(0);
@@ -115,14 +117,14 @@ export function SupportPinnedRows() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h3 className="truncate text-[15px] font-semibold text-pearl">ILWIR Support</h3>
+            <h3 className="truncate text-[15px] font-semibold text-pearl">{t("support.title")}</h3>
             <VerifiedTick variant="gold" size="sm" />
             <span className="rounded-full bg-[#EFB23E]/15 px-2 py-0.5 text-[10px] font-semibold text-[#EFB23E]">
-              Official
+              {t("support.official")}
             </span>
           </div>
           <p className="mt-0.5 truncate text-[13px] text-mist">
-            We're here to help — usually reply within a few hours
+            {t("support.tagline")}
           </p>
         </div>
         {unreadOwner === uid && unread > 0 && (
@@ -143,9 +145,9 @@ export function SupportPinnedRows() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h3 className="truncate text-[15px] font-semibold text-pearl">Support inbox</h3>
+              <h3 className="truncate text-[15px] font-semibold text-pearl">{t("support.inbox")}</h3>
               <span className="rounded-full bg-emerald-glow/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-glow">
-                Admin
+                {t("support.admin")}
               </span>
             </div>
             <p

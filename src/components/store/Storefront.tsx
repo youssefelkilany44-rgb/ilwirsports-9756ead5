@@ -31,7 +31,7 @@ import {
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
-import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, LOW_STOCK_THRESHOLD, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
 import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
 import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
@@ -1125,10 +1125,11 @@ export function StorefrontProductCard({
   // `product_kind` to the two legacy kinds, so the widened catalogue value is
   // read off the row directly. Never a badge and never a price.
   const cardKind = (p as { product_kind?: string | null }).product_kind ?? null;
-  const kindLabel = kindDisplayLabel(cardKind);
+  const kindKey = cardKind === "digital_download" ? "store.pdp.kind.digitalDownload" : cardKind === "external_link" ? "store.pdp.kind.externalLink" : cardKind === "power_up" ? "store.pdp.kind.powerUp" : cardKind === "physical" ? "store.pdp.kind.physical" : null;
+  const kindLabel = kindKey ? t(kindKey) : kindDisplayLabel(cardKind);
   const nonParcelDirect = cardKind === "digital_download" || cardKind === "external_link";
   const needsProductPage = nonParcelDirect || p.customer_input_schema != null;
-  const cardActionLabel = cardKind === "external_link" ? "View offer" : cardKind === "digital_download" ? (p.billing_model === "free" && p.price_cents === 0 ? "Get it free" : "View details") : p.customer_input_schema != null ? "Customize" : "Add to bag";
+  const cardActionLabel = cardKind === "external_link" ? t("store.card.viewOffer") : cardKind === "digital_download" ? (p.billing_model === "free" && p.price_cents === 0 ? t("store.card.getItFree") : t("store.card.viewDetails")) : p.customer_input_schema != null ? t("store.card.customize") : t("store.card.addToBag");
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1222,7 +1223,9 @@ export function StorefrontProductCard({
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
           >
-            {badgeLabel(primary, p.total_stock)}
+            {primary === "low_stock" && typeof p.total_stock === "number" && p.total_stock > 0 && p.total_stock < LOW_STOCK_THRESHOLD
+              ? t("store.badge.onlyLeft", { count: p.total_stock })
+              : t(`store.badge.${primary === "best_seller" ? "bestSeller" : primary === "low_stock" ? "lowStock" : primary}`)}
           </span>
         )}
         {debug && (

@@ -3,11 +3,12 @@
  *
  * Spec 028 T068 (FR-028-043):
  * "X of Y checked in · Kickoff in Z mins" (live counts/time),
- * progress ring, [Launch Arena] + [Scan Player QR].
+ * progress ring, [{t("sd.kickoff.launchArena")}] + [{t("sd.kickoff.scanQr")}].
  */
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { QrCode, Zap, Clock } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export type QuickKickoffCardProps = {
   sessionId: string;
@@ -24,6 +25,7 @@ export function QuickKickoffCard({
   startAt,
   status,
 }: QuickKickoffCardProps) {
+  const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
 
   // Re-tick every minute for fresh kickoff countdown
@@ -68,14 +70,14 @@ export function QuickKickoffCard({
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-emerald-glow animate-pulse motion-reduce:animate-none" />
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-              Quick Kickoff
+              {t("sd.kickoff.title")}
             </p>
           </div>
           <h3 className="mt-1 font-display text-base font-bold text-pearl">
             {checkedIn} of {total} checked in · {kickoffLabel}
           </h3>
           <p className="mt-0.5 text-xs text-mist">
-            Scan arriving players or launch the timer for match start.
+            {t("sd.kickoff.subtitle")}
           </p>
         </div>
 
@@ -110,7 +112,7 @@ export function QuickKickoffCard({
         </div>
       </div>
 
-      {/* Action buttons: [Launch Arena] [Scan Player QR] */}
+      {/* Action buttons: [{t("sd.kickoff.launchArena")}] [{t("sd.kickoff.scanQr")}] */}
       <div className="mt-4 flex flex-wrap gap-2.5">
         <Link
           to="/sessions/$sessionId/arena"
@@ -118,7 +120,7 @@ export function QuickKickoffCard({
           className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-onyx shadow-emerald-soft transition hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
         >
           <Zap className="h-4 w-4 fill-onyx" />
-          Launch Arena
+          {t("sd.kickoff.launchArena")}
         </Link>
         <Link
           to="/sessions/$sessionId/scan"
@@ -126,7 +128,7 @@ export function QuickKickoffCard({
           className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl border border-emerald-glow/40 bg-white/[0.04] px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-pearl transition hover:bg-white/[0.08] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <QrCode className="h-4 w-4 text-emerald-glow" />
-          Scan Player QR
+          {t("sd.kickoff.scanQr")}
         </Link>
       </div>
     </div>

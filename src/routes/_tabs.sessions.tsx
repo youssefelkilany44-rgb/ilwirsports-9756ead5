@@ -79,6 +79,7 @@ import { navLog } from "@/lib/nav-log";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { useI18n } from "@/lib/i18n";
+import { sportDisplayName } from "@/lib/i18n/domains/sports";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 installManageSessionHydrationProbe("route:_tabs.sessions");
@@ -944,7 +945,7 @@ function SessionsPage() {
                   key={s.id}
                   active={sportId === s.id}
                   onClick={() => setSportId(s.id)}
-                  label={s.name}
+                  label={sportDisplayName(t, s.name)}
                 />
               ))}
             </div>
@@ -1005,10 +1006,10 @@ function SessionsPage() {
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-mist" data-testid="sessions-discovery-origin">
           <p className="min-w-0 leading-relaxed">
             {origin.source === "gps"
-              ? `Near your device · ${origin.label}`
+              ? t("sessions.origin.gps", { label: origin.label })
               : origin.source === "region"
-                ? `Around ${origin.label} · selected region, not GPS`
-                : "Location unavailable · browsing every area"}
+                ? t("sessions.origin.region", { label: origin.label })
+                : t("sessions.origin.none")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {origin.source !== "gps" && (
@@ -1017,7 +1018,7 @@ function SessionsPage() {
                 className="min-h-10 rounded-full border border-emerald-core/40 px-3 font-semibold text-emerald-glow"
                 onClick={() => { setDiscoveryMode("device"); geo.request(); }}
               >
-                Use my GPS
+                {t("sessions.useGps")}
               </button>
             )}
             <button
@@ -1074,7 +1075,7 @@ function SessionsPage() {
         >
           {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyUnavailable && (
             <div role="alert" className="mx-5 my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
-              Session history is temporarily unavailable. Your current and hosted games are still visible.
+              {t("sessions.historyUnavailable")}
               <button type="button" className="ms-2 min-h-11 font-semibold underline" onClick={() => void refetchGrouped()}>{t("sessions.retryHistory")}</button>
             </div>
           )}
@@ -1349,10 +1350,10 @@ function SessionRow({
         <a
           href={`/sessions/new?reuse=${encodeURIComponent(s.id)}`}
           data-testid="reuse-hosted-session"
-          aria-label={`Use ${s.title || "this session"} again as a new session`}
+          aria-label={t("sessions.useAgainAria", { title: s.title || t("sd.session") })}
           className="relative z-10 mt-2 ml-auto inline-flex min-h-11 items-center rounded-full border border-emerald-core/60 bg-onyx/95 px-4 text-xs font-bold text-emerald-glow shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-glow"
         >
-          Use again
+          {t("sessions.useAgain")}
         </a>
       )}
       {isPast && (

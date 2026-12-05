@@ -901,12 +901,12 @@ function PremiumSessionCardImpl({
           />
           {cardFeeMode === "checking" && (
             <p data-testid="split-halves-fee-checking" aria-live="polite" className="mt-1 text-[10px] text-mist">
-              Checking session package prices…
+              {t("sessions.card.pkgChecking")}
             </p>
           )}
           {cardFeeMode === "unavailable" && (
             <p data-testid="split-halves-fee-unavailable" role="status" className="mt-1 text-[10px] text-amber-300">
-              Package prices are unavailable. Open the session to confirm the fee.
+              {t("sessions.card.pkgUnavailable")}
             </p>
           )}
         </div>
@@ -914,10 +914,10 @@ function PremiumSessionCardImpl({
         {cardFeeMode === "split" && splitCardPrices && splitCardPrices.length > 0 && (
           <div
             data-split-halves-card-prices
-            aria-label="Pay as You Play packages"
+            aria-label={t("sessions.card.pkgAria")}
             className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl border border-gold/25 bg-gold/[0.055] px-2.5 py-1.5 text-[10px] text-pearl"
           >
-            <span className="text-[9px] font-black uppercase tracking-[0.13em] text-gold">Pay as you play</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.13em] text-gold">{t("sessions.card.pkgLabel")}</span>
             {splitCardPrices.map((tier) => (
               <span key={tier.halves} className="rounded-full border border-gold/20 bg-black/20 px-1.5 py-0.5 font-semibold tabular-nums text-gold/95">
                 {tier.label} RM{(tier.cents / 100).toFixed(2)}
@@ -948,7 +948,7 @@ function PremiumSessionCardImpl({
               <span className="inline-flex items-center gap-1.5 text-mist">
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
                 <span className="inline-block h-3 w-10 animate-pulse rounded bg-muted" />
-                <span className="text-mist">/ {hasCapacity ? total : "—"} joined</span>
+                <span className="text-mist">{t("sessions.card.joined", { total: hasCapacity ? total : "—" })}</span>
               </span>
             ) : liveCount === null ? (
               <span

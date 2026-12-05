@@ -54,144 +54,144 @@ export const Route = createFileRoute("/membership/overview")({
   component: OverviewPage,
 });
 
-type Guidance = { label: string; how: string; to?: string };
+type Guidance = { labelKey: string; howKey: string; to?: string };
 
 const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "host.unlimited": {
-    label: "Unlimited hosting",
-    how: "Create as many sessions as you want — no cap.",
+    labelKey: "membership.perk.hostUnlimited",
+    howKey: "membership.ov.hostUnlimited.how",
     to: "/sessions",
   },
   "host.featured": {
-    label: "Featured sessions",
-    how: "Your sessions show the Featured badge automatically.",
+    labelKey: "membership.perk.hostFeatured",
+    howKey: "membership.ov.hostFeatured.how",
     to: "/sessions",
   },
   "host.spotlight7d": {
-    label: "7-day spotlight",
-    how: "Each new session you publish gets a 7-day boost on Discover.",
+    labelKey: "membership.perk.hostSpotlight7d",
+    howKey: "membership.ov.hostSpotlight7d.how",
     to: "/sessions/new",
   },
   "host.proTools": {
-    label: "Pro host tools",
-    how: "Roster, attendance, and templates — built in to Host.",
+    labelKey: "membership.perk.hostProTools",
+    howKey: "membership.ov.hostProTools.how",
     to: "/sessions",
   },
   "host.topOfSessions": {
-    label: "Top of Sessions",
-    how: "Your sessions ride the top of the list.",
+    labelKey: "membership.perk.hostTopSessions",
+    howKey: "membership.ov.hostTopSessions.how",
   },
   "host.topOfHome": {
-    label: "Top of Home",
-    how: "Your sessions sit on top of Home — first thing players see.",
+    labelKey: "membership.perk.hostTopHome",
+    howKey: "membership.ov.hostTopHome.how",
   },
   "history.full": {
-    label: "Full history",
-    how: "Keep every session, forever — no 30-day cutoff.",
+    labelKey: "membership.perk.historyFull",
+    howKey: "membership.ov.historyFull.how",
     to: "/profile",
   },
   "weather.advanced": {
-    label: "Advanced weather & ETA",
-    how: "Smarter forecast + travel time on every match.",
+    labelKey: "membership.perk.weatherAdvanced",
+    howKey: "membership.ov.weatherAdvanced.how",
     to: "/sessions",
   },
   "missions.membersOnly": {
-    label: "Members-only missions",
-    how: "Extra missions that only members can complete.",
+    labelKey: "membership.perk.missionsMembersOnly",
+    howKey: "membership.ov.missionsMembersOnly.how",
     to: "/profile",
   },
   "streak.freezes2": {
-    label: "Streak freezes ×2",
-    how: "Miss a day, keep your streak — twice per cycle.",
+    labelKey: "membership.perk.streakFreezes2",
+    howKey: "membership.ov.streakFreezes2.how",
     to: "/profile",
   },
   "voices.all": {
-    label: "All coach voices",
-    how: "Pick any voice for session cues and reminders.",
+    labelKey: "membership.perk.voicesAll",
+    howKey: "membership.ov.voicesAll.how",
     to: "/settings",
   },
   "store.earlyAccess48h": {
-    label: "Drops 48h early",
-    how: "Shop the next drop two days before everyone.",
+    labelKey: "membership.perk.storeEarly48",
+    howKey: "membership.ov.storeEarly48.how",
     to: "/store",
   },
   "store.earlyAccess72h": {
-    label: "Drops 72h early",
-    how: "First in line — three full days early.",
+    labelKey: "membership.perk.storeEarly72",
+    howKey: "membership.ov.storeEarly72.how",
     to: "/store",
   },
   "store.discount5": {
-    label: "5% off the Locker",
-    how: "Auto-applied at checkout — no codes.",
+    labelKey: "membership.perk.storeDiscount5",
+    howKey: "membership.ov.storeDiscount5.how",
     to: "/store",
   },
   "store.discount10": {
-    label: "10% off the Locker",
-    how: "Auto-applied at checkout — no codes.",
+    labelKey: "membership.perk.storeDiscount10",
+    howKey: "membership.ov.storeDiscount10.how",
     to: "/store",
   },
   "store.freeShipping": {
-    label: "Free shipping",
-    how: "Shipping's on us, every order.",
+    labelKey: "membership.perk.storeFreeShipping",
+    howKey: "membership.ov.storeFreeShipping.how",
     to: "/store",
   },
   "badge.gold": {
-    label: "Gold Player Card",
-    how: "Gold finish on your card across the app.",
+    labelKey: "membership.perk.badgeGold",
+    howKey: "membership.ov.badgeGold.how",
     to: "/profile",
   },
   "badge.eliteRing": {
-    label: "Elite ring",
-    how: "Animated ring around your name — Elite only.",
+    labelKey: "membership.perk.badgeEliteRing",
+    howKey: "membership.ov.badgeEliteRing.how",
     to: "/profile",
   },
   "ai.advancedInsights": {
-    label: "Advanced AI insights",
-    how: "Deeper post-session analysis on your game.",
+    labelKey: "membership.perk.aiAdvanced",
+    howKey: "membership.ov.aiAdvanced.how",
   },
   "clubs.three": {
-    label: "Run up to 3 communities",
-    how: "Lead three groups instead of one.",
+    labelKey: "membership.perk.clubsThree",
+    howKey: "membership.ov.clubsThree.how",
     to: "/clubs",
   },
   "clubs.unlimited": {
-    label: "Unlimited communities",
-    how: "Run as many groups as you want.",
+    labelKey: "membership.perk.clubsUnlimited",
+    howKey: "membership.ov.clubsUnlimited.how",
     to: "/clubs",
   },
   "clubs.featured": {
-    label: "Featured communities",
-    how: "Your communities surface higher in Discover.",
+    labelKey: "membership.perk.clubsFeatured",
+    howKey: "membership.ov.clubsFeatured.how",
   },
-  "fees.discount10": { label: "10% off platform fees", how: "Auto-applied on host payouts." },
-  "fees.discount25": { label: "25% off platform fees", how: "Top-tier rate, auto-applied." },
+  "fees.discount10": { labelKey: "membership.perk.feesDiscount10", howKey: "membership.ov.feesDiscount10.how", },
+  "fees.discount25": { labelKey: "membership.perk.feesDiscount25", howKey: "membership.ov.feesDiscount25.how", },
   "fees.prioritySlot": {
-    label: "Priority match slot",
-    how: "Reserved capacity when sessions fill fast.",
+    labelKey: "membership.perk.feesPrioritySlot",
+    howKey: "membership.ov.feesPrioritySlot.how",
   },
   "support.priority": {
-    label: "Priority support",
-    how: "Your tickets jump the queue.",
+    labelKey: "membership.perk.supportPriority",
+    howKey: "membership.ov.supportPriority.how",
     to: "/settings/support/contact",
   },
   "themes.custom": {
-    label: "Custom themes",
-    how: "Personalize your card and profile look.",
+    labelKey: "membership.perk.themesCustom",
+    howKey: "membership.ov.themesCustom.how",
     to: "/settings",
   },
   "boost.24hMonthly": {
-    label: "Free 24h XP Boost",
-    how: "Earn double XP for 24 hours — one free boost every month.",
+    labelKey: "membership.perk.boost24h",
+    howKey: "membership.ov.boost24h.how",
     to: "/profile",
   },
   "boost.7dMonthly": {
-    label: "Free 7-day XP Boost",
-    how: "Earn double XP for a full week — one free boost every month.",
+    labelKey: "membership.perk.boost7d",
+    howKey: "membership.ov.boost7d.how",
     to: "/profile",
   },
   vip: {
-    label: "Concierge VIP support",
-    how: "Direct line for anything you need.",
+    labelKey: "membership.perk.vip",
+    howKey: "membership.ov.vip.how",
     to: "/settings/support/contact",
   },
 };
@@ -233,13 +233,13 @@ function OverviewPage() {
   if (t === "free") {
     return (
       <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
-        <h1 className="font-display text-2xl font-black text-pearl">No active membership</h1>
-        <p className="mt-2 text-sm text-mist">Pick a plan to unlock your overview.</p>
+        <h1 className="font-display text-2xl font-black text-pearl">{translate("membership.ov.noActive")}</h1>
+        <p className="mt-2 text-sm text-mist">{translate("membership.ov.pickPlan")}</p>
         <Link
           to="/membership"
           className="mt-6 rounded-full border border-gold/50 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-gold"
         >
-          See plans
+          {translate("membership.ov.seePlans")}
         </Link>
       </main>
     );
@@ -363,8 +363,8 @@ function OverviewPage() {
                         <PerkIcon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-display text-[14px] font-bold text-foreground">{g.label}</p>
-                        <p className="text-[12px] text-muted-foreground">{g.how}</p>
+                        <p className="font-display text-[14px] font-bold text-foreground">{translate(g.labelKey)}</p>
+                        <p className="text-[12px] text-muted-foreground">{translate(g.howKey)}</p>
                       </div>
                       <PerkAvailability perk={g.key} to={g.to as string | undefined} />
                     </div>

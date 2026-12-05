@@ -104,7 +104,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
       <BackButton fallbackTo={lapsed ? "/profile" : "/orders"} />
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-gold/90">
-          ILWIR digital collection
+          {t("rc.lib.tagline")}
         </p>
         <h1 className="font-display text-lg font-bold text-pearl">{t("library.title")}</h1>
       </div>
@@ -144,7 +144,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
       <main className="px-4 py-6 sm:px-6">
         <section
           className="mb-5 rounded-2xl border border-border bg-card/70 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
-          aria-label="Digital library overview"
+          aria-label={t("rc.lib.overviewAria")}
         >
           <div className="flex items-start gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
@@ -153,7 +153,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
             <div>
               <p className="font-display text-xl font-semibold text-pearl">Your digital locker</p>
               <p className="mt-1 text-sm text-mist">
-                Your purchased and claimed digital products, ready whenever you need them.
+                {t("rc.lib.subtitle")}
               </p>
             </div>
           </div>
@@ -186,7 +186,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
           >
             <p className="text-sm font-semibold text-pearl">{t("library.failed")}</p>
             <p className="mt-2 text-xs text-mist">
-              We could not load your digital products. Your access has not changed.
+              {t("rc.lib.loadFail")}
             </p>
             <button
               type="button"
@@ -207,7 +207,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
               {t("library.empty")}
             </p>
             <p className="mt-2 text-sm text-mist">
-              Purchased and claimed digital files appear here once access is granted.
+              {t("rc.lib.empty")}
             </p>
             <Link
               to="/store"
@@ -220,7 +220,7 @@ function LibraryActorPage({actor,revision,authPending,authLapsed}:{actor:string|
           <ul
             className="grid gap-4 sm:grid-cols-2"
             data-testid="library-list"
-            aria-label="Owned digital products"
+            aria-label={t("rc.lib.ownedAria")}
           >
             {items.map((it) => {
               const title = it.product?.title?.trim() || "Digital product";

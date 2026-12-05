@@ -36,6 +36,7 @@ export const askCopy = {
     "ask.voice.unavailable": "Voice input isn't available right now. Type your question below or try again.",
     "ask.voice.recordingFallback": "Listening — tap the mic again when finished.",
     "ask.voice.transcribing": "Transcribing your voice…",
+    "ask.pill.topics": "Ask ILWIR topics",
   },
   ms: {
     "ask.pill.greeting": "As-Salāmu 'Alaykum — pilih topik atau tanya apa sahaja.",
@@ -63,6 +64,7 @@ export const askCopy = {
     "ask.voice.unavailable": "Input suara tidak tersedia sekarang. Taip soalan anda di bawah atau cuba lagi.",
     "ask.voice.recordingFallback": "Sedang mendengar — ketuk mikrofon sekali lagi apabila selesai.",
     "ask.voice.transcribing": "Menukar suara anda kepada teks…",
+    "ask.pill.topics": "Topik Tanya ILWIR",
   },
   ar: {
     "ask.pill.greeting": "السلام عليكم — اختر موضوعًا أو اسأل أي شيء.",
@@ -90,6 +92,7 @@ export const askCopy = {
     "ask.voice.unavailable": "الإدخال الصوتي غير متاح حالياً. اكتب سؤالك أدناه أو حاول مرة أخرى.",
     "ask.voice.recordingFallback": "جارٍ الاستماع — اضغط على الميكروفون مجدداً عند الانتهاء.",
     "ask.voice.transcribing": "جارٍ تحويل صوتك إلى نص…",
+    "ask.pill.topics": "مواضيع اسأل ILWIR",
   },
   id: {
     "ask.pill.greeting": "As-Salāmu 'Alaykum — pilih topik atau tanya apa saja.",
@@ -117,6 +120,7 @@ export const askCopy = {
     "ask.voice.unavailable": "Input suara sedang tidak tersedia. Ketik pertanyaan Anda di bawah atau coba lagi.",
     "ask.voice.recordingFallback": "Mendengarkan — ketuk mikrofon lagi setelah selesai.",
     "ask.voice.transcribing": "Mentranskripsikan suara Anda…",
+    "ask.pill.topics": "Topik Tanya ILWIR",
   },
   tr: {
     "ask.pill.greeting": "Selamün aleyküm — bir konu seç ya da her şeyi sor.",
@@ -144,6 +148,7 @@ export const askCopy = {
     "ask.voice.unavailable": "Sesli giriş şu anda kullanılamıyor. Sorunuzu aşağıya yazın veya tekrar deneyin.",
     "ask.voice.recordingFallback": "Dinleniyor — bitirdiğinizde mikrofona tekrar dokunun.",
     "ask.voice.transcribing": "Sesiniz yazıya dökülüyor…",
+    "ask.pill.topics": "ILWIR'a Sor konuları",
   },
   ur: {
     "ask.pill.greeting": "السلام علیکم — کوئی موضوع چنیں یا کچھ بھی پوچھیں۔",
@@ -171,6 +176,7 @@ export const askCopy = {
     "ask.voice.unavailable": "صوتی ان پٹ فی الحال دستیاب نہیں۔ اپنا سوال نیچے ٹائپ کریں یا دوبارہ کوشش کریں۔",
     "ask.voice.recordingFallback": "سن رہا ہے — مکمل ہونے پر مائیکروفون دوبارہ دبائیں۔",
     "ask.voice.transcribing": "آپ کی آواز کو متن میں تبدیل کیا جا رہا ہے…",
+    "ask.pill.topics": "ILWIR سے پوچھیں موضوعات",
   },
   fr: {
     "ask.pill.greeting": "As-Salāmu 'Alaykum — choisis un thème ou pose ta question.",
@@ -198,5 +204,6 @@ export const askCopy = {
     "ask.voice.unavailable": "La saisie vocale est indisponible pour le moment. Tapez votre question ou réessayez.",
     "ask.voice.recordingFallback": "Écoute en cours — touchez à nouveau le micro une fois terminé.",
     "ask.voice.transcribing": "Transcription de votre voix…",
+    "ask.pill.topics": "Sujets Demander à ILWIR",
   },
 } as const;

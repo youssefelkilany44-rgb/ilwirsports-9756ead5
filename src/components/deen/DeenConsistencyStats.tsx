@@ -4,6 +4,7 @@ import { CalendarDays, Flame } from "lucide-react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { hapticSelection } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export interface ConsistencyDayRow {
   date: string;
@@ -17,12 +18,12 @@ interface DeenConsistencyStatsProps {
   monthly?: ConsistencyDayRow[];
 }
 
-function formatShortDate(iso: string): string {
+function formatShortDate(iso: string, localeTag: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   const d = new Date(`${iso}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString(localeTag, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /**
@@ -32,6 +33,7 @@ function formatShortDate(iso: string): string {
  * frames logged activity as a religious-merit score.
  */
 export function DeenConsistencyStats({ streak, weekly, monthly }: DeenConsistencyStatsProps) {
+  const { t, locale } = useI18n();
   const [range, setRange] = useState<"weekly" | "monthly">("weekly");
   const { reduced } = useMotionPreference();
 
@@ -42,7 +44,7 @@ export function DeenConsistencyStats({ streak, weekly, monthly }: DeenConsistenc
       return {
         ...r,
         saved,
-        label: formatShortDate(r.date),
+        label: formatShortDate(r.date, locale),
         displayCount: saved ? r.count : 0,
       };
     });
@@ -63,10 +65,10 @@ export function DeenConsistencyStats({ streak, weekly, monthly }: DeenConsistenc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold tracking-wider text-emerald-ink uppercase">
-            Private Log Overview
+            {t("deen.privateLog")}
           </p>
           <h2 id="deen-consistency-heading" className="font-display text-lg font-bold text-pearl">
-            Consistency Stats
+            {t("deen.consistencyStats")}
           </h2>
           <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-mist">
             <CalendarDays className="h-3.5 w-3.5" aria-hidden />
@@ -82,7 +84,7 @@ export function DeenConsistencyStats({ streak, weekly, monthly }: DeenConsistenc
 
           <div
             role="tablist"
-            aria-label="Consistency range"
+            aria-label={t("deen.consistencyRange")}
             className="inline-flex rounded-xl border border-border bg-obsidian/70 p-1"
           >
             <button

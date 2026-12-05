@@ -52,7 +52,7 @@ import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { I18nDirEffect, LocaleStoreProvider } from "@/lib/i18n";
+import { I18nDirEffect, LocaleStoreProvider, useI18n } from "@/lib/i18n";
 import { resolveRequestLocale } from "@/lib/locale-resolution";
 import { getRootDocumentAttributesFromCookieHeader } from "@/lib/root-document-attrs";
 import { createIsomorphicFn } from "@tanstack/react-start";
@@ -1136,16 +1136,17 @@ function RootComponent() {
  * detector). Static markup only — no motion, no client-only data.
  */
 function CommerceSupportFooter({ hasBottomNav }: { hasBottomNav: boolean }) {
+  const { t } = useI18n();
   const links = [
-    { label: "Contact", href: "/contact" },
-    { label: "Privacy", href: "/privacy" },
-    { label: "Terms", href: "/terms" },
-    { label: "Cookies", href: "/cookies" },
-    { label: "Advertising choices", href: "/cookies#advertising-choices" },
-    { label: "FAQ", href: "/faq" },
+    { label: t("footer.contact"), href: "/contact" },
+    { label: t("footer.privacy"), href: "/privacy" },
+    { label: t("footer.terms"), href: "/terms" },
+    { label: t("footer.cookies"), href: "/cookies" },
+    { label: t("footer.advertisingChoices"), href: "/cookies#advertising-choices" },
+    { label: t("footer.faq"), href: "/faq" },
   ];
   return (
-    <footer aria-label="Store help and policies" className={"mx-auto max-w-2xl px-5 pt-3 text-mist " + (hasBottomNav ? "pb-24" : "pb-[calc(2rem+var(--pdp-buy-bar-height,0px))]")}>
+    <footer aria-label={t("footer.ariaHelpPolicies")} className={"mx-auto max-w-2xl px-5 pt-3 text-mist " + (hasBottomNav ? "pb-24" : "pb-[calc(2rem+var(--pdp-buy-bar-height,0px))]")}>
       <ul className="flex flex-wrap items-center justify-center gap-x-4 text-xs">
         {links.map(link => <li key={link.href}><a href={link.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-gold">{link.label}</a></li>)}
       </ul>
@@ -1154,36 +1155,37 @@ function CommerceSupportFooter({ hasBottomNav }: { hasBottomNav: boolean }) {
 }
 
 function SiteFooterLinks({ hasBottomNav }: { hasBottomNav: boolean }) {
+  const { t } = useI18n();
   const hubs = [
-    { label: "Discover sessions", href: "/discover" },
-    { label: "All clubs", href: "/clubs" },
-    { label: "All tournaments", href: "/tournaments" },
-    { label: "Sports guides", href: "/blog" },
-    { label: "Ask ILWIR setup", href: "/connect" },
-    { label: "About ILWIR SPORTS", href: "/about" },
-    { label: "Contact", href: "/contact" },
-    { label: "Privacy", href: "/privacy" },
-    { label: "Terms", href: "/terms" },
-    { label: "Cookies", href: "/cookies" },
-    { label: "Advertising choices", href: "/cookies#advertising-choices" },
-    { label: "Disclaimer", href: "/disclaimer" },
-    { label: "Editorial policy", href: "/editorial-policy" },
-    { label: "FAQ", href: "/faq" },
+    { label: t("footer.discoverSessions"), href: "/discover" },
+    { label: t("footer.allClubs"), href: "/clubs" },
+    { label: t("footer.allTournaments"), href: "/tournaments" },
+    { label: t("footer.sportsGuides"), href: "/blog" },
+    { label: t("footer.askSetup"), href: "/connect" },
+    { label: t("footer.about"), href: "/about" },
+    { label: t("footer.contact"), href: "/contact" },
+    { label: t("footer.privacy"), href: "/privacy" },
+    { label: t("footer.terms"), href: "/terms" },
+    { label: t("footer.cookies"), href: "/cookies" },
+    { label: t("footer.advertisingChoices"), href: "/cookies#advertising-choices" },
+    { label: t("footer.disclaimer"), href: "/disclaimer" },
+    { label: t("footer.editorialPolicy"), href: "/editorial-policy" },
+    { label: t("footer.faq"), href: "/faq" },
 
-    { label: "Sports in Malaysia", href: "/sports-malaysia" },
-    { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },
-    { label: "Badminton in Petaling Jaya", href: "/badminton-petaling-jaya" },
-    { label: "Padel in Subang", href: "/padel-subang" },
-    { label: "Pickleball in Malaysia", href: "/pickleball-malaysia" },
-    { label: "Padel in Malaysia", href: "/padel-malaysia" },
+    { label: t("footer.sportsMalaysia"), href: "/sports-malaysia" },
+    { label: t("footer.futsalKL"), href: "/futsal-kuala-lumpur" },
+    { label: t("footer.badmintonPJ"), href: "/badminton-petaling-jaya" },
+    { label: t("footer.padelSubang"), href: "/padel-subang" },
+    { label: t("footer.pickleballMY"), href: "/pickleball-malaysia" },
+    { label: t("footer.padelMY"), href: "/padel-malaysia" },
   ];
   return (
     <footer
-      aria-label="Explore the network"
+      aria-label={t("footer.exploreNetwork")}
       className={`mx-auto mt-6 max-w-5xl px-4 pt-5 text-pearl ${hasBottomNav ? "pb-24" : "pb-8"}`}
     >
       <h2 className="text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
-        Explore the network
+        {t("footer.exploreNetwork")}
       </h2>
       {/*
         `gap-3` (12px) is not cosmetic: each pill is 32px tall and `tap-44`

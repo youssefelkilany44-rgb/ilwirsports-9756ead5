@@ -61,7 +61,7 @@ function SessionsPage() {
       toast.error(error.message);
       return;
     }
-    toast.success("Signed out everywhere.");
+    toast.success(t("sa.sess.signedOut"));
     navigate({ to: "/login" });
   }
 
@@ -81,9 +81,9 @@ function SessionsPage() {
         <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Security
+            {t("sa.pw.securityEyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Login sessions</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("sa.sess.title")}</h1>
         </div>
       </header>
 
@@ -96,12 +96,12 @@ function SessionsPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300">
-                  This device
+                  {t("sa.sess.thisDevice")}
                 </p>
                 <p className="truncate font-display text-base text-pearl">{info.device}</p>
                 <p className="truncate text-[12px] text-mist">{info.email}</p>
                 {info.signedInAt && (
-                  <p className="mt-1 text-[11px] text-mist">Signed in {info.signedInAt}</p>
+                  <p className="mt-1 text-[11px] text-mist">{t("sa.sess.signedIn", { date: info.signedInAt })}</p>
                 )}
               </div>
             </div>
@@ -112,11 +112,9 @@ function SessionsPage() {
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="font-display text-sm text-pearl">Other devices</p>
+              <p className="font-display text-sm text-pearl">{t("sa.sess.otherDevices")}</p>
               <p className="mt-1 text-[12px] text-mist">
-                For your safety, ILWIR doesn't list other active sessions in the browser. If you
-                lost a device or suspect access, sign out everywhere — you'll be the only one signed
-                in afterward.
+                {t("sa.sess.safetyNote")}
               </p>
             </div>
           </div>
@@ -127,7 +125,7 @@ function SessionsPage() {
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/5 px-6 py-3 text-sm font-bold uppercase tracking-[0.2em] text-rose-300 transition active:scale-[0.98] disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-            {busy ? "Signing out…" : "Sign out everywhere"}
+            {busy ? t("sa.sess.signingOut") : t("sa.sess.signOutEverywhere")}
           </button>
         </div>
       </main>

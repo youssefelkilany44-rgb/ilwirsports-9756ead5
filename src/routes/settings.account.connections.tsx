@@ -83,7 +83,7 @@ function ConnectionsPage() {
       const res = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings/account/connections")}`,
       });
-      if ((res as any).error) toast.error("Couldn't connect Google.");
+      if ((res as any).error) toast.error(t("sa.conn.googleError"));
     } finally {
       setBusy(null);
     }
@@ -91,10 +91,10 @@ function ConnectionsPage() {
 
   async function unlink(identity: Identity) {
     if (!identities || identities.length <= 1) {
-      toast.error("Add a password or another sign-in method before unlinking your last one.");
+      toast.error(t("sa.conn.lastMethodError"));
       return;
     }
-    if (!confirm(`Unlink ${identity.provider}? You'll lose this sign-in method.`)) return;
+    if (!confirm(t("sa.conn.confirmUnlink", { provider: identity.provider }))) return;
     setBusy(identity.id);
     const { error } = await supabase.auth.unlinkIdentity(identity as any);
     setBusy(null);
@@ -102,7 +102,7 @@ function ConnectionsPage() {
       toast.error(error.message);
       return;
     }
-    toast.success(`Unlinked ${identity.provider}.`);
+    toast.success(t("sa.conn.unlinked", { provider: identity.provider }));
     refresh();
   }
 
@@ -122,9 +122,9 @@ function ConnectionsPage() {
         <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Sign-in methods
+            {t("sa.conn.signInMethods")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Connected accounts</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("sa.conn.title")}</h1>
         </div>
       </header>
 
@@ -147,18 +147,17 @@ function ConnectionsPage() {
               }}
             />
             <ProviderRow
-              name="Email & password"
+              name={t("sa.conn.emailPassword")}
               connected={!!has("email")}
               busy={false}
-              onConnect={() => toast("Already enabled — sign in with email & password.")}
+              onConnect={() => toast(t("sa.conn.emailAlready"))}
               onDisconnect={() => {
                 const id = identities.find((i) => i.provider === "email");
                 if (id) unlink(id);
               }}
             />
             <p className="px-2 pt-2 text-[11px] text-mist">
-              You always need at least one way to sign in. Add another before unlinking your last
-              method.
+              {t("sa.conn.keepOne")}
             </p>
             {/* AI assistants are deliberately a separate section: unlinking a
                 sign-in provider is not the same act as disconnecting Claude or
@@ -172,6 +171,7 @@ function ConnectionsPage() {
 }
 
 function AssistantSection() {
+  const { t } = useI18n();
   // 026 T046: the key carries the actor. Without it a second account in the
   // same tab is served the first account's connection badge until the
   // refetch lands — the content was always server-scoped, the badge was not.
@@ -196,19 +196,19 @@ function AssistantSection() {
   return (
     <section className="mt-8">
       <h2 className="px-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-        AI assistants
+        {t("sa.assistants.title")}
       </h2>
       <div className="mt-2 rounded-2xl border border-border bg-card/60 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-pearl">ChatGPT &amp; Claude</p>
-            <p className="mt-0.5 text-xs text-mist">{d.label}</p>
-            {d.detail ? <p className="mt-0.5 text-xs text-mist/80">{d.detail}</p> : null}
+            <p className="mt-0.5 text-xs text-mist">{t(d.label, d.values)}</p>
+            {d.detail ? <p className="mt-0.5 text-xs text-mist/80">{t(d.detail, d.values)}</p> : null}
           </div>
           <span
             className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${badgeClass}`}
           >
-            {d.badge}
+            {d.badge === "…" ? d.badge : t(d.badge)}
           </span>
         </div>
         {d.tone === "expired" ? <AssistantReconnectSteps /> : null}
@@ -217,10 +217,10 @@ function AssistantSection() {
           className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2.5 text-xs font-semibold text-emerald-100"
         >
           {d.tone === "connected"
-            ? "Manage assistant setup"
+            ? t("sa.assistants.manage")
             : d.tone === "expired"
-              ? "Open the reconnect guide"
-              : "Set up an assistant"}
+              ? t("sa.assistants.reconnectGuide")
+              : t("sa.assistants.setup")}
         </Link>
       </div>
       <McpConnectorGuide />
@@ -229,44 +229,45 @@ function AssistantSection() {
 }
 
 function McpConnectorGuide() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="ilwir-mcp-guide-title" className="mt-4 rounded-2xl border border-emerald-300/15 bg-card/40 p-4 sm:p-5">
       <div className="max-w-2xl">
         <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-emerald-200/75">
-          ILWIR connector
+          {t("sa.mcp.connector")}
         </p>
         <h3 id="ilwir-mcp-guide-title" className="mt-1 font-display text-lg font-bold text-pearl">
-          ILWIR MCP guide
+          {t("sa.mcp.title")}
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-mist">
-          MCP lets ChatGPT or Claude use ILWIR tools as your signed-in ILWIR account. The server checks
-          your access on every call; your assistant cannot grant itself extra permissions. The available
-          tool list can vary by connector version and account role.
+          {t("sa.mcp.intro")}
         </p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {MCP_GUIDE_GROUPS.map((group) => {
           const { role, tools, prompt } = group;
-          const note = "note" in group ? group.note : null;
+          const roleKey = role.toLowerCase();
+          const roleLabel = t(`sa.mcp.role.${roleKey}`);
+          const note = "note" in group ? t(`sa.mcp.note.${roleKey}`) : null;
           return (
             <article key={role} aria-labelledby={`mcp-guide-${role.toLowerCase()}-title`} className="min-w-0 rounded-xl border border-border/80 bg-background/40 p-4">
               <h4 id={`mcp-guide-${role.toLowerCase()}-title`} className="font-semibold text-pearl">
-                {role}
+                {roleLabel}
               </h4>
               <ul className="mt-2 space-y-2 text-xs leading-relaxed text-mist">
-                {tools.map(([name, description]) => (
+                {tools.map(([name]) => (
                   <li key={name}>
                     <code className="break-all text-emerald-100">{name}</code>
-                    <span className="block">{description}</span>
+                    <span className="block">{t(`sa.mcp.tool.${name}`)}</span>
                   </li>
                 ))}
               </ul>
               {note ? <p className="mt-3 text-xs leading-relaxed text-mist">{note}</p> : null}
               <p className="mt-3 rounded-lg border border-white/5 bg-white/[0.03] p-3 text-xs leading-relaxed text-pearl/90">
                 <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-mist">
-                  Example prompt for {role}
+                  {t("sa.mcp.exampleFor", { role: roleLabel })}
                 </span>
-                “{prompt}”
+                “{t(`sa.mcp.prompt.${roleKey}`)}”
               </p>
             </article>
           );
@@ -291,6 +292,7 @@ function ProviderRow({
   onConnect: () => void;
   onDisconnect: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/50 px-5 py-4">
       <div className="flex min-w-0 items-center gap-3">
@@ -303,7 +305,7 @@ function ProviderRow({
             }`}
           >
             {connected ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-            {connected ? "Connected" : "Not connected"}
+            {connected ? t("sa.conn.connected") : t("sa.conn.notConnected")}
           </p>
           {helper && <p className="mt-1 text-[11px] leading-snug text-mist">{helper}</p>}
         </div>
@@ -315,7 +317,7 @@ function ProviderRow({
           disabled={busy}
           className="rounded-full border border-rose-500/30 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-rose-300 active:scale-[0.97] disabled:opacity-50"
         >
-          Unlink
+          {t("sa.conn.unlink")}
         </button>
       ) : (
         <button
@@ -324,7 +326,7 @@ function ProviderRow({
           disabled={busy}
           className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-emerald-100 active:scale-[0.97] disabled:opacity-50"
         >
-          {busy ? "…" : "Connect"}
+          {busy ? "…" : t("sa.conn.connect")}
         </button>
       )}
     </div>
