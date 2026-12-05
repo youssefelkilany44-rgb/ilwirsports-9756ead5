@@ -3,7 +3,7 @@ import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard"
 import { confirmedFreeClaimOrderId } from "@/lib/store/free-reward-receipt-presentation";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
-import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight } from "lucide-react";
+import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight, Star } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -694,6 +694,7 @@ function SuccessPage() {
           />
         )}
         {isFreeOrder && !isSandboxPayment && <ShareClaimCard productTitle={purchaseOrder?.order_items?.[0]?.product_title} />}
+        {isFreeOrder && !isSandboxPayment && authConfirmed && user?.id && order_id && <FreeOrderReviewCard orderId={order_id} />}
         {confirmedFreeOrderId && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+confirmedFreeOrderId} claimOrderId={confirmedFreeOrderId} quiet/>}
         {!isSandboxPayment && orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
@@ -966,6 +967,7 @@ function GuestReceiptView({
             orderId={orderId}
             guestToken={token}
             status={guestStatus}
+            isFree={isGuestFreeOrder}
           />
         )}
         {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
@@ -978,26 +980,55 @@ function GuestReceiptView({
   );
 }
 
+/**
+ * Review ask on a free-order receipt. Reuses the existing verified-buyer review
+ * flow on /orders (settled free claims are allowed to review), so no new backend.
+ */
+function FreeOrderReviewCard({ orderId }: { orderId: string }) {
+  const { t } = useI18n();
+  return (
+    <section
+      data-testid="free-order-review-card"
+      className="rounded-2xl border border-border bg-card p-4 text-left"
+    >
+      <h2 className="text-base font-bold text-pearl">{t("rc.reviewAsk.title")}</h2>
+      <p className="mt-0.5 text-xs text-mist">{t("rc.reviewAsk.body")}</p>
+      <a
+        href={`/orders?order=${encodeURIComponent(orderId)}`}
+        className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-4 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/25"
+      >
+        <Star className="size-4" aria-hidden />
+        {t("rc.reviewAsk.cta")}
+      </a>
+    </section>
+  );
+}
+
 function GuestReceiptHelpCard({
   orderId,
   guestToken,
   status,
+  isFree = false,
 }: {
   orderId: string;
   guestToken: string;
   status: string;
+  isFree?: boolean;
 }) {
   const { t } = useI18n();
   const [appealOpen, setAppealOpen] = useState(false);
   const orderRef = orderId.slice(0, 8).toUpperCase();
-  const canAppeal = ["paid", "packed", "shipped", "delivered"].includes(status);
+  // A free order has nothing to refund, so the return / refund appeal is never offered.
+  const canAppeal = !isFree && ["paid", "packed", "shipped", "delivered"].includes(status);
   return (
     <div className="rounded-2xl border border-border bg-card p-4 text-left" data-testid="guest-receipt-help-card">
       <p className="text-xs font-semibold text-foreground">{t("rc.helpTitle", { ref: orderRef })}</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {status === "refund_requested"
-          ? "Your refund appeal is under review by our store team."
-          : "Submit a return or refund appeal directly from this receipt, or contact support."}
+        {isFree
+          ? t("rc.helpFreeBody")
+          : status === "refund_requested"
+            ? "Your refund appeal is under review by our store team."
+            : "Submit a return or refund appeal directly from this receipt, or contact support."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {canAppeal && (
