@@ -367,6 +367,14 @@ export async function storeRefundOrder(
     });
   }
   if (!pay) return fail("no_captured_payment", "This order has no captured payment to refund.");
+  {
+    // Dashboard-only: HitPay refunds are never issued from here (no preview, no token).
+    const refundMod = await import("@/lib/refund/dashboard-only");
+    const manualRail = ["duitnow", "manual", "manual_duitnow"].includes(String(pay.provider ?? "").toLowerCase());
+    if (!manualRail && !refundMod.hitpayApiRefundsEnabled()) {
+      return fail("dashboard_only", refundMod.REFUND_DASHBOARD_ONLY_MESSAGE);
+    }
+  }
   // 022 T016 / FR-012 — the pre-check is ADVISORY. assert_refund_allowed locks the order row only inside its own
   // call, so on its own it cannot stop two concurrent refunds that both read "0 refunded so far". The AUTHORITY is
   // the guard_refund_claim trigger on the refund_requests claim that executeRefundOrder writes: it locks the order,

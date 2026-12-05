@@ -17,6 +17,7 @@ import {
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { captureVerifiedHitPayInstrument } from "@/lib/store/payment-instrument.server";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
+import { resolveHitpayReference } from "@/lib/hitpay-reference";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
 import {
   paidTransitionStatusPredicate,
@@ -188,6 +189,25 @@ async function acknowledgeReconciliation(
   try {
     await logEvent(row, true);
     await release();
+    if (/^refund_(reconciliation_required|reference_missing|binding_mismatch)/.test(row.error ?? "")) {
+      // A parked refund snapshot means money may have moved at HitPay without the
+      // ledger knowing. Alert the admins (best-effort, deduped per order + reason).
+      try {
+        const { notifyAdmins } = await import("@/lib/notify-admins.server");
+        const reason = String(row.error).split(":")[0];
+        await notifyAdmins({
+          title: "Refund needs reconciliation",
+          body: `A HitPay refund event was parked (${reason}). Check the order against the HitPay dashboard and record it with "Mark as refunded" if it was refunded.`,
+          url: row.order_id ? `/admin/orders/${row.order_id}` : "/admin/payments",
+          dedupeKey: `admin_refund_parked:${row.order_id ?? "none"}:${reason}`,
+          event: "admin_refund_request",
+          source: "hitpay-webhook.refund_parked",
+          alsoEmail: true,
+        });
+      } catch {
+        /* alert is best-effort; the webhook_events row is the durable record */
+      }
+    }
     return new Response(message, { status: 200 });
   } catch {
     await release();
@@ -599,7 +619,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
         }
         const signatureVerified = valid || validHeader;
-        const orderId = payload.reference_number || payload.reference || null;
+        const orderId = resolveHitpayReference(payload);
         // Official HitPay headers (docs.hitpayapp.com + hit-pay/agent-skills):
         // Hitpay-Event-Object (charge, payment_request, …) + Hitpay-Event-Type
         // (created, updated). Body `status` stays the decision authority; the

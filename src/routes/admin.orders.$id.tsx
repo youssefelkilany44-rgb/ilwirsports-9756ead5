@@ -25,6 +25,7 @@ import {
   resendOrderReceiptAdmin,
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
+import { recordDashboardRefund } from "@/lib/refund/dashboard-refund";
 import { presentAdminRefund } from "@/lib/refund/admin-refund-presentation";
 import { OrderEmailComposerModal } from "@/components/admin/OrderEmailComposerModal";
 import { trackRefund } from "@/lib/commerce-events";
@@ -280,6 +281,23 @@ function OrderDetailPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not retry email delivery"),
   });
 
+  const recordRefundFn = useServerFn(recordDashboardRefund);
+  const recordRefundMut = useMutation({
+    mutationFn: (v: { orderId: string; providerRef: string; amountCents?: number; note?: string }) =>
+      recordRefundFn({ data: v }),
+    onSuccess: (res: any, v) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", v.orderId] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success(
+        res?.alreadyApplied
+          ? "This refund reference was already recorded"
+          : res?.fullyRefunded
+            ? "Recorded. Order marked refunded"
+            : "Partial refund recorded",
+      );
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not record the refund"),
+  });
   const refundFn = useServerFn(refundOrder);
   // The idempotency key MUST be stable for the same order. An attempt counter
   // minted a fresh key on every click, so a double-click sent a SECOND real
@@ -846,9 +864,11 @@ function OrderDetailPage() {
                 cancelMutation.mutate({ ...(payload as any), restock: restockOnReverse });
               else if (action === "refund")
                 refundMut.mutate({ ...(payload as any), restock: restockOnReverse });
+              else if (action === "record_refund") recordRefundMut.mutate(payload as any);
             }}
-            pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
+            pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending || recordRefundMut.isPending}
             canRefund={canRefund}
+            paymentProvider={payments?.find((p: any) => p.status === "succeeded" || p.status === "refunded")?.provider ?? payments?.[0]?.provider ?? null}
           />
           </>
           )}
