@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { isBundledStoreLadderImage } from "@/lib/store-media-ladder";
+import { isSupabaseStorageUrl, transformSupabaseImage } from "@/lib/img";
 
 export interface GalleryMedia {
   url: string;
@@ -97,6 +98,20 @@ function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): str
   // full-size AVIF), so AVIF tops out at 960w.
   if (fmt === "webp") parts.push(`${url!.replace(/\.png(\?|#|$)/i, ".webp$1")} 1254w`);
   return parts.join(", ");
+}
+
+/**
+ * Supabase-hosted product art (e.g. a 1600x2000 promo webp, ~500KB) has no
+ * pre-built ladder. Serve resized renditions through the storage render
+ * endpoint so a 375px phone downloads ~750px, not the full original. The
+ * plain `src` stays as the fallback. Width only: the aspect ratio is kept.
+ */
+const SUPABASE_RENDER_WIDTHS = [480, 750, 1080] as const;
+export function supabaseHeroSrcSet(url: string | null | undefined): string | null {
+  if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
+  return SUPABASE_RENDER_WIDTHS.map(
+    (w) => `${transformSupabaseImage(url, { width: w, quality: 75 })} ${w}w`,
+  ).join(", ");
 }
 
 /** Honest `sizes`: the hero is full-bleed on mobile, half-width from md up. */
@@ -485,7 +500,9 @@ export function ProductGallery({
                       )}
                       <img
                         src={m.url}
-                        alt={i === index ? m.alt : ""}
+                        srcSet={supabaseHeroSrcSet(m.url) ?? undefined}
+                        sizes={supabaseHeroSrcSet(m.url) ? GALLERY_SIZES : undefined}
+                        alt={m.alt}
                         loading={heroEager && i === 0 ? "eager" : "lazy"}
                         fetchPriority={heroEager && i === 0 ? "high" : "auto"}
                         decoding="async"

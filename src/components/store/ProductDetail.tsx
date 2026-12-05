@@ -60,6 +60,7 @@ import { addToCartErrorMessage } from "./shopper-error-message";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 import { ProductPersonalization } from "./ProductPersonalization";
 import { SAME_PRINT_NOTICE } from "./kit-summary";
+import { useDialogA11y } from "@/lib/dialog-a11y";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { productSelectionAttention } from "@/lib/store-pdp-selection";
@@ -93,6 +94,7 @@ function FreeClaimField({
   onChange,
   type = "text",
   autoComplete,
+  autoFocusField = false,
 }: {
   id: string;
   label: string;
@@ -100,6 +102,7 @@ function FreeClaimField({
   onChange: (value: string) => void;
   type?: string;
   autoComplete?: string;
+  autoFocusField?: boolean;
 }) {
   return (
     <label
@@ -110,6 +113,7 @@ function FreeClaimField({
       <input
         id={id}
         data-testid={id}
+        data-autofocus={autoFocusField ? "" : undefined}
         type={type}
         autoComplete={autoComplete}
         value={value}
@@ -600,6 +604,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // free PHYSICAL line, which still needs an address) collects its details
   // here; the claim itself never touches the cart or HitPay.
   const [freeClaimOpen, setFreeClaimOpen] = useState(false);
+  // WCAG 2.4.3 / ARIA modal dialog: focus moves in on open, Tab is trapped,
+  // Escape closes, focus returns to the "Get it free" trigger.
+  const freeClaimDialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(freeClaimOpen, freeClaimDialogRef, () => setFreeClaimOpen(false));
   const [freeClaimEmail, setFreeClaimEmail] = useState("");
   const [freeClaimError, setFreeClaimError] = useState<string | null>(null);
   const [freeClaimShipping, setFreeClaimShipping] = useState({
@@ -2143,6 +2151,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       {freeClaimOpen && isFreeLine && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          ref={freeClaimDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={t("store.pdp.getItFree")}
@@ -2177,6 +2187,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   onChange={setFreeClaimEmail}
                   type="email"
                   autoComplete="email"
+                  autoFocusField
                 />
               </div>
             )}
@@ -2189,6 +2200,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   value={freeClaimShipping.name}
                   onChange={(value) => setFreeClaimShipping((s) => ({ ...s, name: value }))}
                   autoComplete="name"
+                  autoFocusField={!!user}
                 />
                 <FreeClaimField
                   id="free-claim-phone"
