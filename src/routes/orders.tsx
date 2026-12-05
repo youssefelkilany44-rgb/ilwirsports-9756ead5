@@ -153,7 +153,7 @@ function OrdersPage() {
           {authLapsed ? (
             <AuthLapseEmpty />
           ) : (
-            <AuthLapseEmpty description="Sign in to see your orders, receipts and downloads." />
+            <AuthLapseEmpty description={t("orders.signInPrompt")} />
           )}
         </div>
       </div>
@@ -188,7 +188,7 @@ function OrdersPage() {
         <div role="alert" data-testid="orders-failed" className="mx-auto max-w-md p-8 text-center">
           <p className="font-display text-base font-bold text-pearl">{t("orders.loadFailed")}</p>
           <p className="mt-2 text-xs text-mist">
-            We couldn't load your order history. Please check your connection and try again.
+            {t("orders.loadFailedBody")}
           </p>
           <button
             type="button"
@@ -235,13 +235,13 @@ function OrdersPage() {
       <div className="p-5">
         {orders.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-5 text-center">
-            <p className="text-sm text-mist">You don't have any orders yet.</p>
+            <p className="text-sm text-mist">{t("orders.empty")}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Link to="/store" className="inline-flex min-h-11 items-center rounded-lg border border-gold/40 px-4 text-sm text-pearl">
-                Explore the store
+                {t("orders.exploreStore")}
               </Link>
               <Link to="/library" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-pearl">
-                My digital library
+                {t("orders.myLibrary")}
               </Link>
             </div>
           </div>
@@ -262,12 +262,12 @@ function OrdersPage() {
               </div>
             )}
             <section
-              aria-label="Order history filters"
+              aria-label={t("orders.filtersAria")}
               className="mb-4 space-y-2.5 rounded-2xl border border-border bg-card/80 p-3 backdrop-blur-xl"
             >
               <div
                 role="tablist"
-                aria-label="Filter orders by status"
+                aria-label={t("orders.filterByStatus")}
                 data-testid="orders-filter-pills"
                 className="flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
@@ -308,7 +308,7 @@ function OrdersPage() {
                 })}
               </div>
               <p role="status" className="px-1 text-[11px] text-mist">
-                {visibleOrders.length} of {orders.length} orders
+                {t("orders.showing", { shown: visibleOrders.length, total: orders.length })}
               </p>
             </section>
             {visibleOrders.length ? <OrdersVirtualList
@@ -320,7 +320,7 @@ function OrdersPage() {
               deepLinkRating={parseReviewRating(search.rating)}
             /> : (
               <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-mist">
-                No orders in this status. Choose another view to see your history.
+                {t("orders.noneInStatus")}
               </p>
             )}
             {/* T023 — digital purchases live in the library, not in an order row. */}
@@ -403,7 +403,7 @@ function OrdersVirtualList({
   deepLinkReviewId?: string | null;
   deepLinkRating?: number | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useWindowVirtualizer({
     count: orders.length,
@@ -424,7 +424,7 @@ function OrdersVirtualList({
       className="relative mt-5"
       style={{ height: totalSize }}
       data-orders-virtual-list
-      aria-label={`${orders.length} orders`}
+      aria-label={t("orders.listAria", { count: orders.length })}
     >
       {items.map((vi) => {
         const o = orders[vi.index];
@@ -536,7 +536,7 @@ function OrdersVirtualList({
                   </p>
                   {o.created_at && (
                     <p className="mt-0.5 text-[11px] text-mist/80">
-                      {new Date(o.created_at).toLocaleString(undefined, {
+                      {new Date(o.created_at).toLocaleString(locale, {
                         month: "short",
                         day: "numeric",
                         hour: "numeric",
@@ -583,7 +583,7 @@ function OrdersVirtualList({
                     to="/store"
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/45 bg-gold/10 px-4 text-xs font-semibold text-gold transition hover:bg-gold/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                   >
-                    Order expired — shop again
+                    {t("orders.expiredShopAgain")}
                   </Link>
                 </div>
               )}
@@ -615,7 +615,7 @@ function OrdersVirtualList({
                         href={trackHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Track shipment for order ${orderRef}`}
+                        aria-label={t("orders.trackAria", { ref: orderRef })}
                         className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                       >
                         Track
@@ -661,7 +661,7 @@ function OrdersVirtualList({
                   {(o.member_shipping_discount_cents ?? 0) > 0 && (o.shipping_cents ?? 0) === 0 ? (
                     <div className="flex justify-between text-gold">
                       <span>{t("cart.shipping")}</span>
-                      <span>Free (Elite perk)</span>
+                      <span>{t("orders.freeEliteShipping")}</span>
                     </div>
                   ) : (o.shipping_cents ?? 0) > 0 ? (
                     <div className="flex justify-between text-mist">
