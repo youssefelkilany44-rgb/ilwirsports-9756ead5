@@ -706,28 +706,15 @@ export const placeAdminTestCall = createServerFn({ method: "POST" })
     const config = await loadAiCallConfig();
     const voice = data.voice || config.voice;
 
-    // Per-admin cost cap: 5 test calls / rolling 24h.
-    const sinceIso = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-    const { count: recent } = await supabaseAdmin
-      .from("admin_test_calls")
-      .select("id", { count: "exact", head: true })
-      .eq("admin_id", context.userId)
-      .gte("created_at", sinceIso);
-    if ((recent ?? 0) >= 5) {
-      throw new Error("Test-call cap reached (5 / 24h). Wait before another test.");
-    }
-
-    const { data: ins, error: insErr } = await supabaseAdmin
-      .from("admin_test_calls")
-      .insert({
-        admin_id: context.userId,
-        phone: normalized.e164,
-        voice,
-        status: "calling",
-      })
-      .select("id")
-      .single();
-    if (insErr || !ins) throw new Error(insErr?.message ?? "Couldn't record test call.");
+    // Per-admin cost cap: 5 test calls / rolling 24h. Reserved atomically in the
+    // database so parallel requests cannot all pass a count check.
+    const { data: reservedId, error: insErr } = await (supabaseAdmin as any).rpc(
+      "reserve_admin_test_call",
+      { _admin_id: context.userId, _phone: normalized.e164, _voice: voice, _max: 5 },
+    );
+    if (insErr) throw new Error(insErr.message ?? "Couldn't record test call.");
+    if (!reservedId) throw new Error("Test-call cap reached (5 / 24h). Wait before another test.");
+    const ins = { id: reservedId as string };
     const testId = (ins as any).id as string;
 
     const origin = process.env.SITE_URL ?? "https://ilwirsports.app";
