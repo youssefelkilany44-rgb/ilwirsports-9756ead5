@@ -13,6 +13,7 @@ import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import type { StorefrontMode, StorefrontSource } from "./types";
 import { addToCartErrorMessage } from "./shopper-error-message";
+import { useI18n } from "@/lib/i18n";
 
 export { addToCartErrorMessage };
 
@@ -121,6 +122,7 @@ function animateFlyToCart(from: DOMRect, imageUrl: string) {
 }
 
 export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCartFlowInput) {
+  const { t } = useI18n();
   const addPreview = useServerFn(addPreviewCartItem);
   const addLive = useServerFn(addToCart);
   const pendingRef = useRef(false);
@@ -271,7 +273,7 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
     if (pendingRef.current) return null;
     pendingRef.current = true;
     try {
-      const { claimFreeProduct, freeClaimErrorMessage, FREE_CLAIM_GENERIC_ERROR } =
+      const { claimFreeProduct, freeClaimErrorKey, FREE_CLAIM_GENERIC_ERROR } =
         await import("@/lib/store/free-claim.functions");
       const idempotencyKey =
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -290,8 +292,9 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         });
         const orderId = (res as { order_id?: string } | null)?.order_id;
         if (!orderId) {
-          toast.error(FREE_CLAIM_GENERIC_ERROR);
-          return { status: "failed", message: FREE_CLAIM_GENERIC_ERROR };
+          const message = t("store.pdp.freeClaim.err.GENERIC");
+          toast.error(message);
+          return { status: "failed", message };
         }
         // Phase C (C5): a guest claim opens the signed guest receipt, which is
         // where a signed-out shopper finds the download for a free PDF.
@@ -304,13 +307,13 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         } as never);
         return { status: "claimed", orderId };
       } catch (error) {
-        const message = freeClaimErrorMessage(error);
+        const message = t(freeClaimErrorKey(error));
         toast.error(message);
         return { status: "failed", message };
       }
     } catch {
       // The rail module itself failed to load — still never touch the cart.
-      const message = "We couldn't complete your free claim. Please try again.";
+      const message = t("store.pdp.freeClaim.err.GENERIC");
       toast.error(message);
       return { status: "failed", message };
     } finally {

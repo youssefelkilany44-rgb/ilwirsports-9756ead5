@@ -36,6 +36,7 @@ import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
 import { sportsCopy } from "@/lib/i18n/domains/sports";
 import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
 import { receiptCopy } from "@/lib/i18n/domains/receipt";
+import { settingsAccountCopy } from "@/lib/i18n/domains/settings-account";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -81,6 +82,7 @@ const DOMAIN_FILES = [
   sportsCopy,
   surfacesCopy,
   receiptCopy,
+  settingsAccountCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;
@@ -123,6 +125,7 @@ const en = {
   ...sportsCopy.en,
   ...surfacesCopy.en,
   ...receiptCopy.en,
+  ...settingsAccountCopy.en,
   ...tabsProfileCopy.en,
   ...tabsShellCopy.en,
 } as const;

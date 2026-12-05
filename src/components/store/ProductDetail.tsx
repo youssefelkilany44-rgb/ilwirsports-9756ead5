@@ -3405,7 +3405,7 @@ function ReviewComposer({
         onClick={() => setOpen(true)}
         className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
       >
-        <Star className="h-4 w-4" /> {reviewCopy.rateCta} · +10 XP
+        <Star className="h-4 w-4" /> {reviewCopy.rateCta} · {t("store.pdp.review.xpShort")}
       </button>
     );
   }
