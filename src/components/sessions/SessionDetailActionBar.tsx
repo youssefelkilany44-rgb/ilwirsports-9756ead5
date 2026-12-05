@@ -202,25 +202,13 @@ export function SessionDetailActionBar({
                     {t("sdab.checkingNote")}
                   </span>
                 </>
-              ) : blocked ? (
+              ) : blocked || needsApproval ? (
                 <>
-                  <PremiumButton
-                    variant="ghost"
-                    size="md"
-                    disabled
-                    className="w-full uppercase tracking-[0.22em]"
-                  >
-                    {t("sdab.inviteRequired")}
-                  </PremiumButton>
-                  <a
-                    href={`mailto:?subject=${encodeURIComponent("Request to join: " + s.title)}&body=${encodeURIComponent("Hi, could I get an invite to your session?")}`}
-                    className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-glow underline-offset-2 hover:underline"
-                  >
-                    {t("sdab.requestFromHost")}
-                  </a>
-                </>
-              ) : needsApproval ? (
-                <>
+                  {blocked && (
+                    <span className="text-center text-[11px] text-mist">
+                      {t("sdab.inviteRequired")}
+                    </span>
+                  )}
                   <AccessTimeline
                     status={(myReqStatus ?? "none") as any}
                     className="mb-1 self-center"
@@ -267,9 +255,11 @@ export function SessionDetailActionBar({
                       >
                         {myReqStatus === "cancelled" ? t("sdab.requestAgain") : t("sdab.requestAccess")}
                       </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
-                        {t("sdab.privateNote")}
-                      </span>
+                      {!blocked && (
+                        <span className="text-center text-[11px] text-mist">
+                          {t("sdab.privateNote")}
+                        </span>
+                      )}
                     </>
                   )}
                 </>
