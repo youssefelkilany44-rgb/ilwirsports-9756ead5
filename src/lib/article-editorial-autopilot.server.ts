@@ -13,6 +13,9 @@ import { claimDailyArticleSlot, malaysiaDate } from "@/lib/article-agent-budget.
 import { buildArticleAgentSystemPrompt } from "@/lib/article-agent-system-prompt";
 import { buildReadinessReport } from "@/lib/admin-articles.functions";
 import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilot-gsc.server";
+import {
+  autocompleteTopicsEnabled, loadAutocompleteMemoryRows, pickAutocompleteEditorialTopic,
+} from "@/lib/article-editorial-autocomplete-policy";
 import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { parseEditorialGatewayCompletion, editorialGatewayFailureDiagnostics } from "@/lib/article-editorial-gateway-response";
 import { editorialProviderShouldPause } from "@/lib/article-editorial-provider-backoff";
@@ -98,7 +101,12 @@ export async function runEditorialPublishingTick(
   // it never passes raw searches to the model or invents location pages.
   const candidate = (searchSignals?.state === "available"
     ? pickGscEditorialTopic(searchSignals.keywords, inventory) : null)
-    ?? pickEditorialTopic(inventory);
+    ?? pickEditorialTopic(inventory)
+    // Third source, DEFAULT OFF: observed autocomplete demand through fixed facet
+    // templates. With the flag unset this does no database read.
+    ?? (autocompleteTopicsEnabled(env)
+      ? pickAutocompleteEditorialTopic(inventory, await loadAutocompleteMemoryRows(db as never))
+      : null);
   if (!candidate) return empty("no_new_topic");
 
   // R217: cite a genuine, timestamped public sessions inventory rather than

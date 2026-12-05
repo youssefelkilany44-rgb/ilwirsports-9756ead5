@@ -1,0 +1,138 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  SEED_MATRIX, planHarvest, parseHarvestMarkets, DEFAULT_HARVEST_MARKETS, seedsPerRun,
+} from "@/lib/article-keyword-seeds";
+import { screenSuggestions, parseSuggestions, suggestUrl, harvestPlan } from "@/lib/article-keyword-harvest";
+import {
+  pickAutocompleteEditorialTopic, autocompleteTopicsEnabled,
+} from "@/lib/article-editorial-autocomplete-policy";
+import { EDITORIAL_TOPICS } from "@/lib/article-editorial-autopilot-policy";
+
+const row = (query: string, key = "ac:0123456789abcdef01") => ({
+  topic_key: key, keywords: [query], last_action: "autocomplete_observed", checked_at: new Date().toISOString(),
+});
+
+describe("keyword screening", () => {
+  it("drops PII, URLs, prices and venue intent, keeps educational sport queries", () => {
+    const kept = screenSuggestions([
+      "futsal rotation guide",
+      "futsal contact me@example.com",
+      "futsal https://x.example",
+      "futsal call 0123456789",
+      "futsal court price",
+      "badminton near me",
+      "best padel venue kl",
+      "weather today",
+      "ab",
+    ]);
+    expect(kept).toEqual(["futsal rotation guide"]);
+  });
+  it("dedupes case and spacing", () => {
+    expect(screenSuggestions(["Futsal  Rotation Guide", "futsal rotation guide"])).toHaveLength(1);
+  });
+  it("parses the tuple payload and rejects junk", () => {
+    expect(parseSuggestions(["q", ["a", 3, "b"]])).toEqual(["a", "b"]);
+    expect(parseSuggestions({})).toEqual([]);
+  });
+  it("encodes market and seed in the URL", () => {
+    const u = suggestUrl("futsal kl & co", { gl: "my", hl: "ms" });
+    expect(u).toContain("gl=my");
+    expect(u).toContain("hl=ms");
+    expect(u).toContain("q=futsal%20kl%20%26%20co");
+  });
+});
+
+describe("seed rotation", () => {
+  it("covers the matrix across 3 days with no repeats inside the window", () => {
+    const seen = new Set<string>();
+    for (let d = 100; d < 103; d++) planHarvest(d, 40).forEach((p) => seen.add(p.seed));
+    expect(seen.size).toBe(120);
+    expect(SEED_MATRIX.length).toBeGreaterThanOrEqual(120);
+  });
+  it("splits a run across all default markets", () => {
+    const markets = new Set(planHarvest(7, 40).map((p) => p.market.gl + p.market.hl));
+    expect(markets.size).toBe(DEFAULT_HARVEST_MARKETS.length);
+  });
+  it("env overrides parse safely", () => {
+    expect(parseHarvestMarkets(undefined)).toBe(DEFAULT_HARVEST_MARKETS);
+    expect(parseHarvestMarkets("not json")).toBe(DEFAULT_HARVEST_MARKETS);
+    expect(parseHarvestMarkets('[{"gl":"my","hl":"en"}]')).toEqual([{ gl: "my", hl: "en" }]);
+    expect(seedsPerRun("500")).toBe(120);
+    expect(seedsPerRun("x")).toBe(40);
+  });
+  it("fails closed per seed and tags the market", async () => {
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ["q", ["futsal rotation guide"]] })
+      .mockRejectedValueOnce(new Error("net"));
+    const out = await harvestPlan(
+      [{ seed: "a", market: { gl: "sg", hl: "en" } }, { seed: "b", market: { gl: "my", hl: "en" } }],
+      fetchFn as never, async () => undefined,
+    );
+    expect(out.failedSeeds).toBe(1);
+    expect(out.signals).toHaveLength(1);
+    expect(out.signals[0]).toMatchObject({ source: "google_autocomplete", impressions: 0, market: { gl: "sg" } });
+  });
+});
+
+describe("autocomplete topic policy", () => {
+  it("returns null on empty memory", () => {
+    expect(pickAutocompleteEditorialTopic([], [])).toBeNull();
+  });
+  it("builds a safe candidate: hashed slug, fixed title, source-pack links only", () => {
+    const t = pickAutocompleteEditorialTopic([], [row("futsal rotation tips for new players")])!;
+    expect(t).not.toBeNull();
+    expect(t.slug).toMatch(/^futsal-ac-rotation-[a-z0-9]+$/);
+    expect(t.slug.length).toBeLessThanOrEqual(64);
+    expect(t.title).toBe("Futsal: Fair Player Rotation and Rest for Community Players");
+    expect(t.sourceTrigger).toBe("google_autocomplete");
+    expect(t.searchImpressions).toBe(0);
+    expect(JSON.stringify(t)).not.toMatch(/new players/);
+    const pack = EDITORIAL_TOPICS.find((x) => x.sport === "futsal")!;
+    expect(t.links).toEqual([...pack.links]);
+  });
+  it("slug is unique against inventory and overlapping titles are skipped", () => {
+    const first = pickAutocompleteEditorialTopic([], [row("futsal rotation tips")])!;
+    expect(pickAutocompleteEditorialTopic([{ slug: first.slug, title: "x" }], [row("futsal rotation tips")])).toBeNull();
+    expect(pickAutocompleteEditorialTopic([{ slug: "other", title: first.title }], [row("futsal rotation tips")])).toBeNull();
+  });
+  it("skips unsafe, forbidden and wrong-action rows", () => {
+    expect(pickAutocompleteEditorialTopic([], [row("futsal rotation price")])).toBeNull();
+    expect(pickAutocompleteEditorialTopic([], [{ ...row("futsal rotation tips"), last_action: "other" }])).toBeNull();
+  });
+  it("flag is off unless exactly 1", () => {
+    expect(autocompleteTopicsEnabled({})).toBe(false);
+    expect(autocompleteTopicsEnabled({ ILWIR_AUTOCOMPLETE_TOPICS_ENABLED: "true" })).toBe(false);
+    expect(autocompleteTopicsEnabled({ ILWIR_AUTOCOMPLETE_TOPICS_ENABLED: "1" })).toBe(true);
+  });
+});
+
+describe("tick wiring", () => {
+  async function run(flag: string | undefined) {
+    const { runEditorialPublishingTick } = await import("@/lib/article-editorial-autopilot.server");
+    const tables: string[] = [];
+    const inventory = EDITORIAL_TOPICS.map((t) => ({ slug: t.slug, title: t.title }));
+    const chain = (table: string) => {
+      const q: any = {
+        select: () => q, order: () => q, limit: () => q, eq: () => q, gte: () => q,
+        then: (res: any) => res({ data: table === "articles" ? inventory : [], error: null }),
+      };
+      return q;
+    };
+    const db = { from: (t: string) => { tables.push(t); return chain(t); } };
+    const out = await runEditorialPublishingTick(db as never, {
+      ILWIR_AGENT_EDITORIAL_DAILY_LIMIT: "5", LOVABLE_API_KEY: "k",
+      ...(flag ? { ILWIR_AUTOCOMPLETE_TOPICS_ENABLED: flag } : {}),
+    }, vi.fn() as never);
+    return { out, tables };
+  }
+  it("flag off: no article_agent_memory read", async () => {
+    const { out, tables } = await run(undefined);
+    expect(out.state).toBe("no_new_topic");
+    expect(tables).not.toContain("article_agent_memory");
+  });
+  it("flag on: reads memory, still null when empty", async () => {
+    const { out, tables } = await run("1");
+    expect(out.state).toBe("no_new_topic");
+    expect(tables).toContain("article_agent_memory");
+  });
+});
