@@ -3525,6 +3525,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
   }) => void;
   onReopen?: (restoreScores: boolean) => void;
 }) {
+  const { t: tx } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -3542,7 +3543,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
       className="absolute inset-0 z-40 grid place-items-center bg-black/70 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`Game ${game.game_number} details`}
+      aria-label={tx("sar.gd.aria", { n: game.game_number })}
       onClick={onClose}
     >
       <div
@@ -3552,24 +3553,29 @@ const GameDetailSheet = memo(function GameDetailSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
-          Game record
+          {tx("sar.gd.record")}
         </p>
         <h3 className="mt-1 font-display text-2xl font-bold text-white">
-          Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score}{" "}
-          {game.right_label ?? "B"}
+          {tx("sar.gd.title", {
+            n: game.game_number,
+            a: game.left_label ?? "A",
+            l: game.left_score,
+            r: game.right_score,
+            b: game.right_label ?? "B",
+          })}
         </h3>
-        {game.mvp_name && <p className="mt-2 text-sm text-yellow-300">★ MVP — {game.mvp_name}</p>}
+        {game.mvp_name && <p className="mt-2 text-sm text-yellow-300">{tx("sar.gd.mvp", { name: game.mvp_name })}</p>}
         <div className="mt-4 space-y-1.5 text-sm text-white/85">
           {game.goals.length === 0 ? (
-            <p className="text-white/50">No individual goals recorded.</p>
+            <p className="text-white/50">{tx("sar.gd.noGoals")}</p>
           ) : (
             game.goals.map((g, i) => (
               <p key={i}>
                 <span className="inline-block w-12 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
                   {g.side.toUpperCase()}
                 </span>
-                ⚽ {g.scorer_name ?? "Anonymous"}{" "}
-                {g.assist_name && <span className="text-white/60">(assist: {g.assist_name})</span>}
+                ⚽ {g.scorer_name ?? tx("sar.gd.anon")}{" "}
+                {g.assist_name && <span className="text-white/60">{tx("sar.gd.assist", { name: g.assist_name })}</span>}
               </p>
             ))
           )}
@@ -3578,10 +3584,10 @@ const GameDetailSheet = memo(function GameDetailSheet({
         {canHost && !finalized && editing && (
           <div className="mt-5 rounded-2xl border border-white/15 bg-black/40 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">
-              Edit final score
+              {tx("sar.gd.editHead")}
             </p>
             <p className="mt-1 text-[11px] text-white/50">
-              Changes this recorded game. Your squad sees the update live.
+              {tx("sar.gd.editHint")}
             </p>
             <div className="mt-3 flex items-center justify-center gap-3 text-white">
               <label className="flex items-center gap-2 text-sm">
@@ -3592,7 +3598,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
                   value={left}
                   onChange={(e) => setLeft(Math.max(0, Number(e.target.value) || 0))}
                   className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums"
-                  aria-label="Left score"
+                  aria-label={tx("sar.gd.leftAria")}
                 />
               </label>
               <span className="text-white/40">–</span>
@@ -3603,7 +3609,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
                   value={right}
                   onChange={(e) => setRight(Math.max(0, Number(e.target.value) || 0))}
                   className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums"
-                  aria-label="Right score"
+                  aria-label={tx("sar.gd.rightAria")}
                 />
                 <span className="w-16 text-left text-white/70">{game.right_label ?? "B"}</span>
               </label>
@@ -3613,7 +3619,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
                 onClick={() => setEditing(false)}
                 className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white"
               >
-                Cancel
+                {tx("sar.gd.cancel")}
               </button>
               <button
                 onClick={() => {
@@ -3625,7 +3631,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
                 className="min-h-[40px] rounded-full px-4 text-xs font-bold text-black"
                 style={{ background: accent }}
               >
-                Save edits
+                {tx("sar.gd.save")}
               </button>
             </div>
           </div>
@@ -3634,31 +3640,30 @@ const GameDetailSheet = memo(function GameDetailSheet({
         {canHost && !finalized && confirmReopen && (
           <div className="mt-5 rounded-2xl border border-rose-400/40 bg-rose-950/30 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">
-              <AlertTriangle aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />Reopen Game {game.game_number}
+              <AlertTriangle aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />{tx("sar.gd.reopenHead", { n: game.game_number })}
             </p>
             <p className="mt-1 text-[12px] text-white/80">
-              Reopening Game {game.game_number} makes it the live game again. The current recorded
-              scores will be removed and replayed.
+              {tx("sar.gd.reopenBody", { n: game.game_number })}
             </p>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button
                 onClick={() => setConfirmReopen(false)}
                 className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white"
               >
-                Cancel
+                {tx("sar.gd.cancel")}
               </button>
               <button
                 onClick={() => onReopen?.(true)}
                 className="min-h-[40px] rounded-full border border-white/25 px-4 text-xs font-bold text-white"
               >
-                Reopen — keep current score
+                {tx("sar.gd.keep")}
               </button>
               <button
                 onClick={() => onReopen?.(false)}
                 className="min-h-[40px] rounded-full px-4 text-xs font-bold text-black"
                 style={{ background: "#fb7185" }}
               >
-                Reopen — reset score
+                {tx("sar.gd.reset")}
               </button>
             </div>
           </div>
@@ -3670,22 +3675,22 @@ const GameDetailSheet = memo(function GameDetailSheet({
               <button
                 onClick={() => setEditing(true)}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-xs font-bold uppercase tracking-[0.18em] text-white"
-                title="Adjust this game's recorded score"
+                title={tx("sar.gd.editTip")}
               >
-                <Pencil aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />Edit game
+                <Pencil aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />{tx("sar.gd.edit")}
               </button>
               <button
                 onClick={() => setConfirmReopen(true)}
                 className="min-h-[44px] rounded-full border border-rose-400/40 px-4 text-xs font-bold uppercase tracking-[0.18em] text-rose-200"
-                title="Set this game back as the live game to replay it"
+                title={tx("sar.gd.redoTip")}
               >
-                ↻ Redo game
+                {tx("sar.gd.redo")}
               </button>
             </>
           )}
           {canHost && finalized && (
             <span className="self-center text-[11px] text-white/50">
-              Finalized — edit/redo not allowed.
+              {tx("sar.gd.final")}
             </span>
           )}
           <button
@@ -3693,7 +3698,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
             className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
             style={{ background: accent }}
           >
-            Close
+            {tx("sar.gd.close")}
           </button>
         </div>
       </div>
