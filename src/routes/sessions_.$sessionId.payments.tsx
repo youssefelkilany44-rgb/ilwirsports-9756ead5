@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, X, ImageIcon, Loader2, MessageCircle, Send, Trash2, Upload, MapPin, ChevronDown, ShieldAlert, ScrollText, RefreshCcw, ZoomIn, ZoomOut, Ban, UserX, QrCode, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -101,6 +102,7 @@ function PaymentsConsole() {
   const revokeQr = useServerFn(revokeParticipantQr);
   const confirmVenue = useServerFn(confirmVenuePayment);
   const qc = useQueryClient();
+  const { t } = useI18n();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState<any | null>(null);
   // Per-user moderation/venue/QR action in flight (keyed by user_id+kind).
@@ -118,15 +120,15 @@ function PaymentsConsole() {
     try {
       const result: any = await analyze({ data: { payment_id: id } });
       if (result?.receipt_ocr_status === "failed") {
-        toast.error("Re-analysis failed", {
+        toast.error(t("sd.pay.toast.reanalysisFailed"), {
           description: result?.receipt_ocr_error ?? undefined,
         });
       } else {
-        toast.success("Receipt re-analyzed");
+        toast.success(t("sd.pay.toast.reanalyzed"));
       }
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Re-analysis failed", { description: e?.message });
+      toast.error(t("sd.pay.toast.reanalysisFailed"), { description: e?.message });
     } finally {
       setAnalyzing(null);
     }
@@ -139,11 +141,11 @@ function PaymentsConsole() {
     );
     try {
       await markReviewed({ data: { payment_id: id } });
-      toast.success("Marked as reviewed");
+      toast.success(t("sd.pay.toast.markedReviewed"));
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error("Could not mark reviewed", { description: e?.message });
+      toast.error(t("sd.pay.toast.markReviewedFailed"), { description: e?.message });
     }
   }
 
@@ -174,24 +176,24 @@ function PaymentsConsole() {
       await moderate({ data: { session_id: sessionId, user_id, action, reason: fullReason } });
       const label =
         action === "block"
-          ? "Blocked from session"
+          ? t("sd.pay.mod.blocked")
           : action === "remove"
-            ? "Access removed"
-            : "Access restored";
+            ? t("sd.pay.mod.accessRemoved")
+            : t("sd.pay.mod.accessRestored");
       toast.success(label, {
         description:
           action === "reinstate"
-            ? "Participant can now access chat and QR again."
-            : "QR invalidated, chat access revoked, participant notified.",
+            ? t("sd.pay.mod.restoredBody")
+            : t("sd.pay.mod.revokedBody"),
       });
       qc.invalidateQueries({ queryKey });
       qc.invalidateQueries({ queryKey: auditQueryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error("Moderation failed", {
-        description: e?.message ?? "The server rejected the action.",
+      toast.error(t("sd.pay.toast.moderationFailed"), {
+        description: e?.message ?? t("sd.pay.toast.serverRejected"),
         action: {
-          label: "Retry",
+          label: t("sd.pay.retry"),
           onClick: () => moderateUser(user_id, action, reason, notes),
         },
       });
@@ -210,9 +212,9 @@ function PaymentsConsole() {
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not revoke QR", {
-        description: e?.message ?? "The server rejected the action.",
-        action: { label: "Retry", onClick: () => revokeQrFor(user_id) },
+      toast.error(t("sd.pay.toast.revokeQrFailed"), {
+        description: e?.message ?? t("sd.pay.toast.serverRejected"),
+        action: { label: t("sd.pay.retry"), onClick: () => revokeQrFor(user_id) },
       });
     } finally {
       setPendingAction((k) => (k === key ? null : k));
@@ -224,14 +226,14 @@ function PaymentsConsole() {
     setPendingAction(key);
     try {
       await confirmVenue({ data: { session_id: sessionId, user_id } });
-      toast.success("Venue payment confirmed", {
-        description: "QR Attendance Pass unlocked for this participant.",
+      toast.success(t("sd.pay.toast.venueConfirmed"), {
+        description: t("sd.pay.toast.qrUnlocked"),
       });
       qc.invalidateQueries({ queryKey });
     } catch (e: any) {
-      toast.error("Could not confirm payment", {
-        description: e?.message ?? "The server rejected the action.",
-        action: { label: "Retry", onClick: () => confirmVenueFor(user_id) },
+      toast.error(t("sd.pay.toast.confirmFailed"), {
+        description: e?.message ?? t("sd.pay.toast.serverRejected"),
+        action: { label: t("sd.pay.retry"), onClick: () => confirmVenueFor(user_id) },
       });
     } finally {
       setPendingAction((k) => (k === key ? null : k));
@@ -270,11 +272,11 @@ function PaymentsConsole() {
   // knows the list didn't silently come up empty.
   useEffect(() => {
     if (!paymentsError) return;
-    const msg = (paymentsError as any)?.message ?? "Couldn't load payments.";
-    toast.error("Couldn't load payments", {
+    const msg = (paymentsError as any)?.message ?? t("sd.pay.err.loadPaymentsFallback");
+    toast.error(t("sd.pay.err.loadPayments"), {
       description: msg.length > 140 ? msg.slice(0, 137) + "…" : msg,
       action: {
-        label: "Retry",
+        label: t("sd.pay.retry"),
         onClick: () => qc.invalidateQueries({ queryKey }),
       },
     });
@@ -311,10 +313,10 @@ function PaymentsConsole() {
 
   useEffect(() => {
     if (!participantsError) return;
-    toast.error("Couldn't load participants", {
-      description: (participantsError as any)?.message ?? "Try again in a moment.",
+    toast.error(t("sd.pay.err.loadParticipants"), {
+      description: (participantsError as any)?.message ?? t("sd.pay.err.tryAgain"),
       action: {
-        label: "Retry",
+        label: t("sd.pay.retry"),
         onClick: () => qc.invalidateQueries({ queryKey: joinedParticipantsQueryKey }),
       },
     });
@@ -335,10 +337,10 @@ function PaymentsConsole() {
 
   useEffect(() => {
     if (!auditError) return;
-    toast.error("Couldn't load audit log", {
-      description: (auditError as any)?.message ?? "Try again in a moment.",
+    toast.error(t("sd.pay.err.loadAudit"), {
+      description: (auditError as any)?.message ?? t("sd.pay.err.tryAgain"),
       action: {
-        label: "Retry",
+        label: t("sd.pay.retry"),
         onClick: () => qc.invalidateQueries({ queryKey: auditQueryKey }),
       },
     });
@@ -494,22 +496,22 @@ function PaymentsConsole() {
       await decide({ data: { payment_id: id, decision, reason } });
       const msg =
         decision === "approved"
-          ? "Payment approved · Participant notified"
+          ? t("sd.pay.toast.approved")
           : decision === "rejected"
-            ? "Receipt rejected · Participant notified"
-            : "Re-upload requested · Participant notified";
+            ? t("sd.pay.toast.rejected")
+            : t("sd.pay.toast.reuploadRequested");
       if (decision === "approved") toast.success(msg);
       else toast(msg, { description: reason });
       qc.invalidateQueries({ queryKey });
       qc.invalidateQueries({ queryKey: auditQueryKey });
     } catch (e: any) {
       qc.setQueryData(queryKey, prev);
-      toast.error("Action failed", { description: e?.message });
+      toast.error(t("sd.pay.toast.actionFailed"), { description: e?.message });
     }
   }
 
   async function seedSample() {
-    if (!window.confirm("Create a TEST payment row in this live session? No money moves, but hosts will see this sample record until it is cleared.")) return;
+    if (!window.confirm(t("sd.pay.demo.confirmCreate"))) return;
     setSeeding(true);
     try {
       await sample({
@@ -530,7 +532,7 @@ function PaymentsConsole() {
   }
 
   async function clearAllDemo() {
-    if (!window.confirm("Remove DEMO payment rows for this session? Genuine player payments will remain unchanged.")) return;
+    if (!window.confirm(t("sd.pay.demo.confirmRemove"))) return;
     setClearing(true);
     try {
       const res = await clearDemo({ data: { session_id: sessionId } });
@@ -552,10 +554,10 @@ function PaymentsConsole() {
           <BackButton fallbackTo={`/sessions/${sessionId}`} />
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-              Payments console
+              {t("sd.pay.eyebrow")}
             </p>
             <h1 className="truncate font-display text-base font-bold text-pearl">
-              {sessionMeta?.title ?? "Approve receipts"}
+              {sessionMeta?.title ?? t("sd.pay.demo.approveCta")}
             </h1>
           </div>
           <button
@@ -567,14 +569,14 @@ function PaymentsConsole() {
           </button>
           <button
             type="button"
-            title="Demo tools create and remove clearly labeled sample payment rows for testing, not real transactions."
-            aria-label="Demo payments — sample records for testing only"
+            title={t("sd.pay.demo.explainer")}
+            aria-label={t("sd.pay.demo.heading")}
             aria-expanded={demoOpen}
             onClick={() => setDemoOpen((v) => !v)}
             className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold"
           >
             <DiamondIcon className="h-3 w-3" />
-            Demo
+            {t("sd.pay.demo.button")}
             <ChevronDown
               className={`h-3 w-3 transition-transform ${demoOpen ? "rotate-180" : ""}`}
             />
@@ -584,18 +586,18 @@ function PaymentsConsole() {
         <div className="sticky top-[57px] z-10 flex gap-1.5 overflow-x-auto border-b border-border/40 bg-background/70 px-5 py-3 backdrop-blur-xl">
           {(
             [
-              ["all", "All", counts.all, "mist"],
-              ["pending", "Pending", counts.pending, "gold"],
-              ["needs_review", "Needs review", counts.needs_review, "destructive"],
-              ["low_confidence", "Low confidence", counts.low_confidence, "gold"],
-              ["missing_fields", "Missing fields", counts.missing_fields, "gold"],
-              ["suspicious_qr", "Suspicious QR", counts.suspicious_qr, "destructive"],
-              ["approved", "Approved", counts.approved, "emerald"],
-              ["rejected", "Rejected", counts.rejected, "destructive"],
-              ["blocked", "Blocked", counts.blocked, "destructive"],
-              ["venue", "Pay at venue", counts.venue, "gold"],
-              ["uploads", "Receipts", counts.uploads, "emerald"],
-              ["suspicious", "Suspicious", counts.suspicious, "destructive"],
+              ["all", t("sd.pay.filter.all"), counts.all, "mist"],
+              ["pending", t("sd.pay.filter.pending"), counts.pending, "gold"],
+              ["needs_review", t("sd.pay.chip.needsReview"), counts.needs_review, "destructive"],
+              ["low_confidence", t("sd.pay.chip.lowConfidence"), counts.low_confidence, "gold"],
+              ["missing_fields", t("sd.pay.chip.missingFields"), counts.missing_fields, "gold"],
+              ["suspicious_qr", t("sd.pay.chip.suspiciousQr"), counts.suspicious_qr, "destructive"],
+              ["approved", t("sd.pay.filter.approved"), counts.approved, "emerald"],
+              ["rejected", t("sd.pay.filter.rejected"), counts.rejected, "destructive"],
+              ["blocked", t("sd.pay.filter.blocked"), counts.blocked, "destructive"],
+              ["venue", t("sd.pay.method.payAtVenue"), counts.venue, "gold"],
+              ["uploads", t("sd.pay.filter.receipts"), counts.uploads, "emerald"],
+              ["suspicious", t("sd.pay.filter.suspicious"), counts.suspicious, "destructive"],
             ] as const
           ).map(([key, label, count, tone]) => {
             const active = filter === key;
@@ -653,7 +655,7 @@ function PaymentsConsole() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
                   Demo payment
                 </p>
-                <p className="text-xs leading-relaxed text-pearl/80">For host testing only. Creates labeled sample records inside this session; it does not verify or collect real money. Avoid creating samples while players are paying. Clearing Demo will not remove genuine player payments.</p>
+                <p className="text-xs leading-relaxed text-pearl/80">{t("sd.pay.demo.footnote")}</p>
                 <div className="flex gap-2">
                   {(["venue", "upload"] as const).map((m) => (
                     <button
@@ -670,14 +672,14 @@ function PaymentsConsole() {
                       ) : (
                         <Upload className="h-3.5 w-3.5" />
                       )}
-                      {m === "venue" ? "Pay at venue" : "Receipt"}
+                      {m === "venue" ? t("sd.pay.method.payAtVenue") : t("sd.pay.table.receipt")}
                     </button>
                   ))}
                 </div>
                 {participantsLoading ? (
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[11px] text-mist">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Loading participants…
+                    {t("sd.pay.loadingParticipants")}
                   </div>
                 ) : (
                   <select
@@ -719,7 +721,7 @@ function PaymentsConsole() {
 
         <div className="space-y-3 px-5 pt-5">
           {isLoading && (
-            <div className="space-y-3" aria-label="Loading payments">
+            <div className="space-y-3" aria-label={t("sd.pay.table.loading")}>
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
@@ -741,7 +743,7 @@ function PaymentsConsole() {
                 Couldn't load payments
               </p>
               <p className="mt-1 text-[12px] text-mist">
-                {(paymentsError as any)?.message ?? "Try again in a moment."}
+                {(paymentsError as any)?.message ?? t("sd.pay.err.tryAgain")}
               </p>
               <button
                 onClick={() => qc.invalidateQueries({ queryKey })}
@@ -761,7 +763,7 @@ function PaymentsConsole() {
           )}
           {!paymentsError && filter === "all" && joinedWithoutPayment.length > 0 && (
             <section
-              aria-label="Joined players without payment submission"
+              aria-label={t("sd.pay.table.noSubmission")}
               data-testid="joined-awaiting-payment"
               className="rounded-2xl border border-gold/35 bg-card/70 p-4"
             >
@@ -782,7 +784,7 @@ function PaymentsConsole() {
                 {joinedWithoutPayment.map((player) => {
                   const playerName = player.profiles?.display_name?.trim()
                     || player.profiles?.username?.trim()
-                    || "Joined player";
+                    || t("sd.pay.role.joinedPlayer");
                   return (
                     <li key={player.user_id} className="flex min-h-14 items-center gap-3 py-2">
                       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 font-semibold text-emerald-glow">
@@ -885,7 +887,7 @@ function PaymentsConsole() {
               {departedPaymentRows.map((payment) => (
                 <li key={payment.id} className="flex items-center gap-2 py-3 text-xs">
                   <span className="min-w-0 flex-1 truncate text-pearl">
-                    {payment.profiles?.display_name?.trim() || payment.profiles?.username?.trim() || "Former player"}
+                    {payment.profiles?.display_name?.trim() || payment.profiles?.username?.trim() || t("sd.pay.role.formerPlayer")}
                   </span>
                   <span className="shrink-0 capitalize text-mist">
                     {payment.participant_status === "left" ? "Left" : "Not active"} · {String(payment.status).replaceAll("_", " ")}
@@ -979,10 +981,11 @@ function PaymentsConsole() {
 }
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="rounded-3xl border border-border bg-gradient-onyx p-6">
-      <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">No payments yet</p>
-      <h2 className="mt-1 font-display text-lg font-bold text-pearl">Waiting on your players</h2>
+      <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">{t("sd.pay.table.noPayments")}</p>
+      <h2 className="mt-1 font-display text-lg font-bold text-pearl">{t("sd.pay.table.waiting")}</h2>
       <p className="mt-2 text-[13px] leading-relaxed text-mist">
         Receipts and pay-at-venue claims appear here the moment a participant submits them.
       </p>
@@ -997,19 +1000,20 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const { t } = useI18n();
   const map: Record<string, { label: string; cls: string }> = {
-    pending: { label: "Pending review", cls: "border-gold/50 bg-gold/10 text-gold" },
+    pending: { label: t("sd.pay.status.pendingReview"), cls: "border-gold/50 bg-gold/10 text-gold" },
     approved: {
-      label: "Approved",
+      label: t("sd.pay.status.approved"),
       cls: "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow",
     },
     rejected: {
-      label: "Rejected",
+      label: t("sd.pay.status.rejected"),
       cls: "border-destructive/50 bg-destructive/10 text-destructive",
     },
-    reupload_requested: { label: "Re-upload", cls: "border-gold/50 bg-gold/10 text-gold" },
-    refund_requested: { label: "Refund req.", cls: "border-border bg-card text-mist" },
-    refunded: { label: "Refunded", cls: "border-border bg-card text-mist" },
+    reupload_requested: { label: t("sd.pay.status.reupload"), cls: "border-gold/50 bg-gold/10 text-gold" },
+    refund_requested: { label: t("sd.pay.status.refundReq"), cls: "border-border bg-card text-mist" },
+    refunded: { label: t("sd.pay.status.refunded"), cls: "border-border bg-card text-mist" },
   };
   const m = map[status] ?? { label: status, cls: "border-border bg-card text-mist" };
   return (
@@ -1068,9 +1072,10 @@ function PaymentRow({
   onQuickReupload: (reason: string) => void;
   pendingAction: string | null;
 }) {
+  const { t } = useI18n();
   const profile = row.profiles ?? null;
   const displayName = profile?.display_name?.trim() || profile?.username?.trim() || "";
-  const name = displayName || `Player ${String(row.user_id ?? "").slice(0, 6) || "?"}`;
+  const name = displayName || t("sd.pay.playerFallback", { id: String(row.user_id ?? "").slice(0, 6) || "?" });
   const avatarUrl = profile?.avatar_url || null;
   const initial = (displayName || "?")[0]?.toUpperCase() || "?";
   const profileMissing = !profile;
@@ -1116,7 +1121,7 @@ function PaymentRow({
               }}
             />
           ) : (
-            <span role={profileMissing ? "img" : undefined} aria-label={profileMissing ? "Profile missing" : undefined}>{initial}</span>
+            <span role={profileMissing ? "img" : undefined} aria-label={profileMissing ? t("sd.pay.profile.missing") : undefined}>{initial}</span>
           )}
         </button>
         <div className="min-w-0 flex-1">
@@ -1147,27 +1152,27 @@ function PaymentRow({
                 ) : (
                   <UserX className="h-2.5 w-2.5" />
                 )}
-                {moderation === "blocked" ? "Blocked" : "Removed"}
+                {moderation === "blocked" ? t("sd.pay.filter.blocked") : t("sd.pay.status.removed")}
               </span>
             )}
             {suspicious && (
               <span className="flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive">
-                <ShieldAlert className="h-2.5 w-2.5" /> Sus
+                <ShieldAlert className="h-2.5 w-2.5" /> {t("sd.pay.chip.sus")}
               </span>
             )}
             {profileMissing && (
               <span
-                title="No profile data for this user"
+                title={t("sd.pay.profile.noData")}
                 className="rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist"
               >
-                No profile
+                {t("sd.pay.profile.noProfileChip")}
               </span>
             )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
             <span className="flex items-center gap-1">
               {isUpload ? <Upload className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
-              {isUpload ? "Receipt" : "Pay at venue"}
+              {isUpload ? t("sd.pay.table.receipt") : t("sd.pay.method.payAtVenue")}
             </span>
             {amount && (
               <span className="text-emerald-glow">
@@ -1187,7 +1192,7 @@ function PaymentRow({
             type="button"
             onClick={onPreview}
             className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card text-emerald-glow transition hover:border-emerald-core/60 hover:shadow-emerald-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95"
-            aria-label="View payment receipt full screen"
+            aria-label={t("sd.pay.aria.viewReceipt")}
           >
             <PrivateReceiptImage
               src={row.receipt_url}
@@ -1276,10 +1281,10 @@ function PaymentRow({
             </div>
           ) : ocrStatus === "failed" ? (
             <p className="text-[11px] text-destructive">
-              {ocrError ?? "AI scan failed. Try again."}
+              {ocrError ?? t("sd.pay.ai.scanFailed")}
             </p>
           ) : (
-            <p className="text-[11px] text-mist">Not yet analyzed.</p>
+            <p className="text-[11px] text-mist">{t("sd.pay.table.notAnalyzed")}</p>
           )}
           {flags?.notes && <p className="mt-1.5 text-[10px] italic text-mist/80">{flags.notes}</p>}
         </div>
@@ -1430,7 +1435,7 @@ function PaymentRow({
             <ScrollText className="h-2.5 w-2.5" /> Moderation activity
           </p>
           <p className="mt-1 text-[11px] text-pearl">
-            <span className="font-semibold">Host</span>
+            <span className="font-semibold">{t("sd.pay.table.host")}</span>
             {moderation === "blocked"
               ? " blocked access"
               : moderation === "removed"
