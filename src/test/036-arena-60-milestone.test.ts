@@ -73,10 +73,10 @@ describe("Spec036 A60 — one-minute and 30-second Arena announcer cues", () => 
     );
     expect(code).toContain("deliveredMilestonesRef.current.add(milestone)");
     expect(code).toContain("deliveredMilestonesRef.current.clear()");
-    expect(code).toContain("arenaMilestoneLine(milestone, s.game)");
+    expect(code).toContain("arenaMilestoneKey(milestone, s.game)");
     expect(code).toContain("dedupeKey: `milestone-${s.game}-${milestone}`");
     expect(code).toContain('aria-live="polite"');
     expect(code).toContain("s.duration >= 180 && left > 60");
-    expect(code).toContain('announcer.speak("Halfway. Workrate and respect."');
+    expect(code).toContain('announcer.speak(t("asa.speak.halfway")');
   });
 });

@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n";
+import { arenaStandaloneCopy } from "@/lib/i18n/domains/arena-standalone";
 import { askCopy } from "@/lib/i18n/domains/ask";
 import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
@@ -49,6 +50,7 @@ import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 // blocks; each non-English dictionary is `{ ...en, ...overrides }`, so English is the base and translations
 // override it. i18n-domain-files-structure.test.ts fails if one locale defines a key in two domain files.
 const DOMAIN_FILES = [
+  arenaStandaloneCopy,
   askCopy,
   checkoutCopy,
   checkoutErrorsCopy,
@@ -96,6 +98,7 @@ const DOMAIN_FILES = [
 ] as const;
 
 const en = {
+  ...arenaStandaloneCopy.en,
   ...askCopy.en,
   ...checkoutCopy.en,
   ...checkoutErrorsCopy.en,

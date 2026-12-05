@@ -57,14 +57,14 @@ describe("Spec036 A54–A57 — local audio, optional announcer and explicit pre
   it("announces at start/midpoint and counts 10→1 before sound at zero", () => {
     const code = source();
     expect(code).toContain("if (!hasStarted) {");
-    expect(code).toContain("ILWIR SPORTS. Iman, leadership, workrate, ikhlas, respect.");
+    expect(code).toContain('t("asa.speak.start")');
     expect(code).toContain("midpointGameRef.current !== s.game");
-    expect(code).toContain('announcer.speak("Halfway. Workrate and respect."');
+    expect(code).toContain('announcer.speak(t("asa.speak.halfway")');
     expect(code).toContain("left > 0 && left <= 10");
     expect(code).toContain("lastCountdownRef.current.second !== left");
     expect(code).toContain("fireCountdownBeep(left, s.soundOn");
     expect(code).toContain("fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0)");
-    expect(code).toContain("Full time ·");
+    expect(code).toContain('t("asa.result.fulltimeDraw",');
   });
   it("offers an audible user-initiated local test for the selected buzzer and volume", () => {
     const code = source();
@@ -114,10 +114,10 @@ describe("Spec036 A58–A59 — reversible local UI and explicit game deletion",
   it("requires confirmation and excludes finalized/live-clock game deletion", () => {
     const code = source();
     expect(code).toContain("if (running || s.seriesFinalized) return;");
-    expect(code).toContain("window.confirm(`Delete Game");
+    expect(code).toContain('window.confirm(t("asa.confirm.deleteGame"');
     expect(code).toContain("removeArenaGame(s.gameRecords, gameNumber)");
     expect(code).toContain("disabled={running || s.seriesFinalized}");
-    expect(code).toContain("Standings updated.");
+    expect(code).toContain('t("asa.notice.gameRemoved",');
     expect(code).toContain("setHistoryOpen(true)");
     expect(code).toContain("Tap to expand");
     expect(code).toContain("Tap to collapse");
