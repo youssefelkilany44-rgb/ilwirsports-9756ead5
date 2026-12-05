@@ -38,13 +38,18 @@ export const Route = createFileRoute("/api/public/og/badge/$code")({
               .eq("code", code)
               .maybeSingle();
 
-            const title = data?.title ?? "Achievement";
-            const desc = data?.description ?? "";
-            const tier = (data?.tier as string) ?? "bronze";
+            // Hidden achievements are a secret until unlocked (the table's own
+            // RLS reads are authenticated-only). This public, unauthenticated
+            // endpoint must not reveal their title, tier or rarity: render a
+            // hidden code exactly like an unknown one.
+            const visible = data && !data.is_hidden ? data : null;
+
+            const title = visible?.title ?? "Achievement";
+            const desc = visible?.description ?? "";
+            const tier = (visible?.tier as string) ?? "bronze";
             const tierColor = TIER_COLOR[tier] ?? "#d4a24c";
-            const rarityTier = (data?.rarity_tier as string) ?? "common";
-            const rarityPct = data?.rarity_pct ?? null;
-            const hidden = !!data?.is_hidden;
+            const rarityTier = (visible?.rarity_tier as string) ?? "common";
+            const rarityPct = visible?.rarity_pct ?? null;
 
             return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
@@ -65,7 +70,7 @@ export const Route = createFileRoute("/api/public/og/badge/$code")({
     <circle cx="600" cy="250" r="90" fill="none" stroke="${tierColor}" stroke-width="4" stroke-opacity="0.6"/>
     <text x="600" y="278" font-size="76" fill="${tierColor}">🏅</text>
     <text x="600" y="395" font-size="58" font-weight="800" fill="#f5f1e8">${esc(title)}</text>
-    <text x="600" y="438" font-size="22" fill="#cbd5d1">${esc(hidden ? "Hidden badge revealed" : desc).slice(0, 80)}</text>
+    <text x="600" y="438" font-size="22" fill="#cbd5d1">${esc(desc).slice(0, 80)}</text>
     <text x="600" y="500" font-size="20" letter-spacing="4" fill="${tierColor}" font-weight="700">
       ${esc(tier.toUpperCase())}${rarityPct !== null ? ` · ${esc(rarityTier.toUpperCase())} · ${rarityPct}% OF PLAYERS` : ""}
     </text>

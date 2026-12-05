@@ -444,17 +444,19 @@ export const saveGuestWishlist = createServerFn({ method: "POST" })
     // Upsert by (lower(guest_email), product_id) via manual check (partial index prevents dup)
     const { data: existing } = await supabaseAdmin
       .from("wishlists")
-      .select("id, unsubscribe_token")
+      .select("id")
       .is("user_id", null)
       .eq("product_id", data.product_id)
       .ilike("guest_email", email)
       .maybeSingle();
     if (existing) {
-      await supabaseAdmin
-        .from("wishlists")
-        .update({ alert_prefs: prefs, guest_email: email })
-        .eq("id", (existing as any).id);
-      return { saved: true, token: (existing as any).unsubscribe_token as string };
+      // Idempotent re-save only. An unauthenticated caller who knows an
+      // email + product pair must NOT receive the row's unsubscribe_token
+      // (it is the bearer credential for /wishlist/manage) and must NOT be
+      // able to rewrite the owner's alert_prefs. Proof of ownership is the
+      // token itself, delivered only inside alert emails; the signed-in
+      // member path (toggleWishlist) never touches guest rows.
+      return { saved: true as const };
     }
     const { data: row, error } = await supabaseAdmin
       .from("wishlists")

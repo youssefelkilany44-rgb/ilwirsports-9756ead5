@@ -9,6 +9,7 @@
  * RPC so grouped totals AND a per-occurrence forensic row are written.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 // Small in-memory dedupe/rate limit — safe on stateless workers because it's
@@ -65,7 +66,15 @@ export const Route = createFileRoute("/api/public/log-error")({
 
         const d = parsed.data;
         const source = d.source ?? (d.phase === "runtime" ? "guest-runtime" : "module-init");
-        const dedupeKey = d.dedupeKey ?? `${source}:${d.message.slice(0, 120)}`;
+        // Never persist a caller-controlled dedupe key verbatim: this endpoint
+        // is anonymous, and a chosen key would let anyone aim at (and group
+        // with) another client's error group. Scope every public key into the
+        // `pub:` namespace, build it from server-trusted fields, and fold a
+        // caller-supplied key in only as a salted hash suffix.
+        const callerKeyHash = d.dedupeKey
+          ? `:${createHash("sha256").update(d.dedupeKey).digest("hex").slice(0, 12)}`
+          : "";
+        const dedupeKey = `pub:${source}:${d.message.slice(0, 120)}${callerKeyHash}`;
 
         // Normalize route to pathname only (drop query/hash — may hold PII/tokens).
         let routePath: string | null = null;
