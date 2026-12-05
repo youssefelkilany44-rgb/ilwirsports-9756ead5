@@ -1,5 +1,5 @@
 /**
- * RsvpCard — Smart Attendance one-tap RSVP card for joined participants.
+ * RsvpCard — {t("sd.rsvpCard.smartTitle")} one-tap RSVP card for joined participants.
  *
  * Confirmed players (in / running-late) within ~75 min of kickoff see a
  * second action: "I'm on my way" → setEnRoute. This is the H2.5 flake-killer
@@ -32,6 +32,7 @@ import {
   type RsvpSummary,
   type VenuePrayerContext,
 } from "@/lib/rsvp.functions";
+import { useI18n } from "@/lib/i18n";
 
 type Status = "in" | "late" | "out";
 
@@ -55,6 +56,7 @@ export function RsvpCard({
   myEtaMin: number | null;
   myReconfirmedAt?: string | null;
 }) {
+  const { t } = useI18n();
   const fetchSummary = useServerFn(getSessionRsvpSummary);
   const submitRsvp = useServerFn(setRsvp);
   const submitEnRoute = useServerFn(setEnRoute);
@@ -285,14 +287,14 @@ export function RsvpCard({
 
   return (
     <section
-      aria-label="Attendance confirmation"
+      aria-label={t("sd.rsvpCard.aria")}
       className="rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/8 via-background to-gold/5 p-4 shadow-emerald-soft"
     >
       {/* Prayer banner — calm, deen-aware */}
       {prayer?.before_kickoff && prayer.label && prayer.time && (
         <div
           role="note"
-          aria-label="Prayer time before kickoff"
+          aria-label={t("sd.rsvpCard.prayerAria")}
           className="mb-3 flex items-start gap-2.5 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2.5 text-xs text-indigo-100"
         >
           <Moon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-200" aria-hidden />
@@ -309,14 +311,14 @@ export function RsvpCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Smart Attendance
+            {t("sd.rsvpCard.smartTitle")}
           </p>
           <h3 className="mt-1 font-display text-base font-bold text-pearl">
             {collapsed ? statusLabel : askLine}
           </h3>
           {!collapsed && (
             <p className="mt-1 text-xs text-mist">
-              One tap. Confirmed players stop getting reminders.
+              {t("sd.rsvpCard.smartSub")}
             </p>
           )}
         </div>
@@ -325,7 +327,7 @@ export function RsvpCard({
             type="button"
             onClick={() => setCollapsed(false)}
             className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-emerald-glow hover:text-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
-            aria-label="Change my RSVP"
+            aria-label={t("sd.rsvpCard.changeAria")}
           >
             Change
           </button>
@@ -350,7 +352,7 @@ export function RsvpCard({
           type="button"
           onClick={commitEnRoute}
           disabled={enRouteBusy}
-          aria-label="Tap when you're on your way"
+          aria-label={t("sd.rsvpCard.onWayAria")}
           className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-core bg-emerald-core/20 text-sm font-bold text-emerald-100 transition hover:bg-emerald-core/30 active:scale-[0.99] disabled:opacity-60 motion-reduce:active:scale-100"
         >
           {enRouteBusy ? (
@@ -358,7 +360,7 @@ export function RsvpCard({
           ) : (
             <Navigation className="h-5 w-5" aria-hidden />
           )}
-          Tap when you're on your way
+          {t("sd.rsvpCard.onWay")}
         </button>
       )}
       {collapsed && isEnRoute && (
@@ -371,7 +373,7 @@ export function RsvpCard({
       {!collapsed && !showEta && (
         <div className="mt-4 grid grid-cols-3 gap-2">
           <RsvpButton
-            label="I'm In"
+            label={t("sd.rsvpCard.imIn")}
             tone="emerald"
             icon={<Check className="h-5 w-5" aria-hidden />}
             busy={busy === "in"}
@@ -379,7 +381,7 @@ export function RsvpCard({
             onClick={() => commit("in")}
           />
           <RsvpButton
-            label="Running late"
+            label={t("sd.rsvpCard.late")}
             tone="amber"
             icon={<Clock className="h-5 w-5" aria-hidden />}
             busy={busy === "late"}
@@ -387,7 +389,7 @@ export function RsvpCard({
             onClick={() => setShowEta(true)}
           />
           <RsvpButton
-            label="Can't make it"
+            label={t("sd.rsvpCard.cant")}
             tone="rose"
             icon={<XIcon className="h-5 w-5" aria-hidden />}
             busy={busy === "out"}

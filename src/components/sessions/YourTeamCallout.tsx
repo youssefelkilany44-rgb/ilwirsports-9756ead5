@@ -2,7 +2,7 @@
  * YourTeamCallout — player-facing surface on sessions.$sessionId.
  *
  * Renders when fixtures are published for the session. Shows the player's
- * team color, captain, teammates row, and a "Switch team" sheet. Also acts
+ * team color, captain, teammates row, and a "{t("sd.team.switch")}" sheet. Also acts
  * as the captain inbox: any team the user captains surfaces pending switch
  * requests with Approve / Reject controls.
  *
@@ -23,6 +23,7 @@ import {
   decideTeamSwitch,
   withdrawTeamSwitchRequest,
 } from "@/lib/session-fixtures.functions";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
   sessionId: string;
@@ -30,6 +31,7 @@ type Props = {
 };
 
 export default function YourTeamCallout({ sessionId, meId }: Props) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const snapshotFn = useServerFn(getSessionFixturesSnapshot);
   const requestFn = useServerFn(requestTeamSwitch);
@@ -114,7 +116,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
       return (
         <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/5 px-4 py-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Your team
+            {t("sd.team.title")}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span
@@ -128,7 +130,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
             </span>
           </div>
           <p className="mt-1 text-xs text-mist">
-            From the team sheet. Captain and fixtures appear when your host publishes them.
+            {t("sd.team.subtitle")}
           </p>
         </div>
       );
@@ -291,7 +293,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
                 onClick={() => setSheetOpen(true)}
                 className="rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-glow/60 hover:text-pearl focus-visible:ring-2 focus-visible:ring-emerald-glow"
               >
-                Switch team
+                {t("sd.team.switch")}
               </button>
             )}
           </div>
@@ -319,7 +321,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
               id="captain-inbox-heading"
               className="text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
             >
-              Captain inbox
+              {t("sd.team.captainInbox")}
             </h3>
           </div>
           {captainPending.map((r: any) => (
@@ -361,7 +363,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Request team switch"
+          aria-label={t("sd.team.switchAria")}
           className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-4 motion-safe:animate-in motion-safe:fade-in"
           onClick={() => setSheetOpen(false)}
         >
@@ -370,7 +372,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h4 className="font-display text-lg text-pearl">Switch team</h4>
+              <h4 className="font-display text-lg text-pearl">{t("sd.team.switch")}</h4>
               <button
                 type="button"
                 aria-label="Close"

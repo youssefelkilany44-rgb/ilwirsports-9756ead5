@@ -27,6 +27,7 @@ import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 type SessionLite = {
   id: string;
@@ -59,27 +60,27 @@ type Props = {
 
 const MOOD_META: Record<
   PlayerShareMood,
-  { label: string; icon: typeof Flame; tone: string; subline: string }
+  { labelKey: string; icon: typeof Flame; toneKey: string; sublineKey: string }
 > = {
-  joined: { label: "I JOINED", icon: Heart, tone: "Identity · Squad", subline: "Pulled up." },
+  joined: { labelKey: "sd.mood.joined.label", icon: Heart, toneKey: "sd.mood.joined.tone", sublineKey: "sd.mood.joined.subline" },
   squad_needed: {
-    label: "SQUAD NEEDED",
+    labelKey: "sd.mood.squad.label",
     icon: Users,
-    tone: "Recruitment Energy",
-    subline: "Roll deep.",
+    toneKey: "sd.mood.squad.tone",
+    sublineKey: "sd.mood.squad.subline",
   },
   last_spots: {
-    label: "LAST SPOTS",
+    labelKey: "sd.mood.last.label",
     icon: Zap,
-    tone: "Urgency · Final Call",
-    subline: "Lock in.",
+    toneKey: "sd.mood.last.tone",
+    sublineKey: "sd.mood.last.subline",
   },
-  live: { label: "LIVE NOW", icon: Flame, tone: "Action Energy", subline: "Phones down." },
+  live: { labelKey: "sd.mood.live.label", icon: Flame, toneKey: "sd.mood.live.tone", sublineKey: "sd.mood.live.subline" },
   mvp_completed: {
-    label: "MVP · COMPLETED",
+    labelKey: "sd.mood.mvp.label",
     icon: Trophy,
-    tone: "Quiet Prestige",
-    subline: "Alhamdulillah.",
+    toneKey: "sd.mood.mvp.tone",
+    sublineKey: "sd.mood.mvp.subline",
   },
 };
 
@@ -134,6 +135,7 @@ function sportEmoji(sport: string | null | undefined) {
 }
 
 export function PlayerShareSheet({ open, onClose, session, joinedCount, player, isMvp }: Props) {
+  const { t } = useI18n();
   const autoMood = useMemo(
     () => deriveMood(session, joinedCount, isMvp),
     [session, joinedCount, isMvp],
@@ -226,7 +228,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
     const link = tokenRef.current
       ? buildDeepLink(sessionWithInvite, tokenRef.current)
       : fallbackLink;
-    return `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${link}`;
+    return `${captionQ.data?.line ?? t(MOOD_META[mood].sublineKey)}\n${link}`;
   }, [captionQ.data?.line, fallbackLink, mood, sessionWithInvite]);
 
   // Builder stats
@@ -272,7 +274,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
       const blob = await renderPoster({
         session,
         mood,
-        caption: captionQ.data?.line ?? MOOD_META[mood].subline,
+        caption: captionQ.data?.line ?? t(MOOD_META[mood].sublineKey),
         playerName: player.displayName ?? "Brother",
         avatarUrl: player.avatarUrl ?? null,
         joinedCount,
@@ -321,28 +323,28 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 4000);
-    toast.success("Poster saved");
+    toast.success(t("sd.share.posterSaved"));
   }
 
   async function handleCopy() {
     const res = await shareMut.mutateAsync("copy");
     const link = buildDeepLink(sessionWithInvite, res.token);
     const body = [
-      `${MOOD_META[mood].label} · ${session.title}`,
-      captionQ.data?.line ?? MOOD_META[mood].subline,
+      `${t(MOOD_META[mood].labelKey)} · ${session.title}`,
+      captionQ.data?.line ?? t(MOOD_META[mood].sublineKey),
       "",
       `Iman · Leadership · Workrate · Ikhlas · Respect`,
       "",
-      `Pull up: ${link}`,
-      "ILWIR — No ego. Just ILWIR.",
+      `${t("sd.share.pullUp")}: ${link}`,
+      `ILWIR — ${t("sd.share.tagline")}`,
     ].join("\n");
     try {
       await navigator.clipboard.writeText(body);
       setCopied(true);
-      toast.success("Caption copied");
+      toast.success(t("sd.share.copied"));
       setTimeout(() => setCopied(false), 1400);
     } catch {
-      toast.error("Couldn't copy");
+      toast.error(t("sd.share.copyFailed"));
     }
   }
 
@@ -350,13 +352,13 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
     try {
       const res = await shareMut.mutateAsync("whatsapp");
       const trackedLink = buildDeepLink(sessionWithInvite, res.token);
-      const caption = `${captionQ.data?.line ?? MOOD_META[mood].subline}\n${trackedLink}`;
+      const caption = `${captionQ.data?.line ?? t(MOOD_META[mood].sublineKey)}\n${trackedLink}`;
       const blob =
         posterBlob ??
         (await renderPoster({
           session,
           mood,
-          caption: captionQ.data?.line ?? MOOD_META[mood].subline,
+          caption: captionQ.data?.line ?? t(MOOD_META[mood].sublineKey),
           playerName: player.displayName ?? "Player",
           avatarUrl: player.avatarUrl ?? null,
           joinedCount,
@@ -415,7 +417,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
   async function handleNative() {
     const res = await shareMut.mutateAsync("native");
     const link = buildDeepLink(sessionWithInvite, res.token);
-    const text = captionQ.data?.line ?? MOOD_META[mood].subline;
+    const text = captionQ.data?.line ?? t(MOOD_META[mood].sublineKey);
     if (navigator.share && posterBlob) {
       try {
         const file = new File([posterBlob], `ilwir-${mood}.png`, { type: "image/png" });
@@ -442,7 +444,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
           <DiamondIcon className="h-3 w-3" /> Player Share
         </>
       }
-      title="Your squad. Your invitation."
+      title={t("sd.share.title")}
       className="max-w-md"
     >
       {/* Builder level chip */}
@@ -574,11 +576,11 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
         <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
           <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.6 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.18-3.47-8.42ZM12.07 21.8h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7.01c0 5.46-4.45 9.87-9.91 9.87Zm5.44-7.43c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
         </svg>
-        Share to WhatsApp
+        {t("sd.share.whatsapp")}
       </motion.button>
 
       <p className="mt-2 text-center text-[10px] uppercase tracking-[0.22em] text-mist">
-        No ego. Just ILWIR.
+        {t("sd.share.tagline")}
       </p>
     </PremiumSheet>
   );

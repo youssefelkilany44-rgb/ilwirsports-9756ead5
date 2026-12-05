@@ -6,6 +6,7 @@ import { getVenuePrayerContext } from "@/lib/rsvp.functions";
 import { isValidCoord } from "@/lib/qibla";
 import { to12h } from "@/lib/prayer-next";
 import { isValidIanaTimezone } from "@/lib/timezone";
+import { useI18n } from "@/lib/i18n";
 
 type PrayerPill = { key: string; label: string; time: string; at: number };
 type WindowState = {
@@ -156,6 +157,7 @@ export function SessionPrayerWindowPills({
   /** 030 T020: inside VenuePrayerSurface the parent owns the single Retry. */
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const fetchContext = useServerFn(getVenuePrayerContext);
   const [refresh, setRefresh] = useState(0);
   const [state, setState] = useState<WindowState | null>(null);
@@ -274,7 +276,7 @@ export function SessionPrayerWindowPills({
   if (visible.error) {
     return (
       <span role="alert" className="inline-flex flex-wrap items-center gap-2 text-[10px] text-mist">
-        Prayer times unavailable.
+        {t("sd.prayer.unavailable")}
         {!embedded && (
           <button type="button" onClick={() => setRefresh((value) => value + 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry

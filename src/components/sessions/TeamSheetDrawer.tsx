@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import type { ServerTeamSheetPlayer, ServerTeamSheetTeam } from "@/lib/lineup/lineup-types";
+import { useI18n } from "@/lib/i18n";
 
 export type TeamSheetPlayer = ServerTeamSheetPlayer;
 export type TeamSheetTeam = ServerTeamSheetTeam;
@@ -39,6 +40,7 @@ export function TeamSheetDrawer({
   trigger,
   isSpectator = true,
 }: TeamSheetDrawerProps) {
+  const { t } = useI18n();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
@@ -141,7 +143,7 @@ export function TeamSheetDrawer({
               role="alert"
               className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-sm text-mist"
             >
-              <p>We could not load team sheets. Please try again.</p>
+              <p>{t("sd.teamSheet.loadError")}</p>
               <button
                 type="button"
                 onClick={() => void refetch()}
@@ -153,7 +155,7 @@ export function TeamSheetDrawer({
           ) : !teamsData || teamsData.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-xs text-mist">
               <Shield className="mx-auto mb-2 h-6 w-6 text-mist opacity-40" />
-              <p>No team sheets are available for this session.</p>
+              <p>{t("sd.teamSheet.empty")}</p>
             </div>
           ) : (
             <div className="max-h-[50vh] space-y-6 overflow-y-auto pr-1">
@@ -185,7 +187,7 @@ export function TeamSheetDrawer({
                           {p.isCaptain && (
                             <span
                               className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-gold"
-                              title="Team Captain"
+                              title={t("sd.teamSheet.captainTitle")}
                             >
                               <Crown className="h-2.5 w-2.5" />
                               Capt

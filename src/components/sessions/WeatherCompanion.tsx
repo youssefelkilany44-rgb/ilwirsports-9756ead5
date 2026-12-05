@@ -152,6 +152,7 @@ function IndoorWeather({
   startAt: string | null | undefined;
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const { data: air, isLoading, isFetching, refetch } = useVenueAirQuality(lat, lng, startAt);
   const { data: arrivalWeather } = useQuery({
     queryKey: ["venue-weather", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
@@ -171,10 +172,10 @@ function IndoorWeather({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
-            Indoor venue
+            {t("sd.weather.indoor")}
           </p>
           <p className="mt-0.5 text-sm leading-snug text-pearl">
-            Play is under cover, but rain and poor visibility can still affect your journey.
+            {t("sd.weather.indoorNote")}
           </p>
           <div className="mt-3 rounded-xl border border-sky-300/25 bg-[#10252b] p-3" data-testid="indoor-travel-forecast">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200">
@@ -201,7 +202,7 @@ function IndoorWeather({
           <div className="flex items-center gap-2.5 min-w-0">
             <Leaf className="h-3.5 w-3.5 text-mist shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-              Outdoor air on journey
+              {t("sd.weather.outdoorJourney")}
             </span>
             <AirReadout air={air ?? null} isLoading={isLoading} compact />
           </div>
@@ -334,7 +335,7 @@ function OutdoorWeather({
         <div className="flex items-center gap-2">
           <span className={cn("h-1.5 w-1.5 rounded-full", accent.dot)} />
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-            Kickoff forecast
+            {t("sd.weather.kickoffForecast")}
           </p>
         </div>
         <span
@@ -406,7 +407,7 @@ function OutdoorWeather({
         <PerkGate perk="weather.advanced">
           <div className="border-t border-white/5 px-4 py-3" data-testid="weather-hourly-forecast">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-              Hourly weather forecast
+              {t("sd.weather.hourly")}
             </p>
             <p className="mt-1 text-[10px] text-mist">Following hours from the kickoff forecast · Open-Meteo</p>
             <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
@@ -422,7 +423,7 @@ function OutdoorWeather({
         </PerkGate>
       ) : (
         <p role="status" className="border-t border-white/5 px-4 py-3 text-[11px] text-mist" data-testid="weather-hourly-unavailable">
-          Hourly forecast is unavailable for the hours after this kickoff time.
+          {t("sd.weather.hourlyUnavailable")}
         </p>
       )}
     </div>
@@ -444,6 +445,7 @@ function AirQualityPanel({
   onRetry: () => void;
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const value = air?.usAqi ?? null;
   const band = air?.usBand ?? null;
   const hasValue = value != null;
@@ -460,7 +462,7 @@ function AirQualityPanel({
 
   return (
     <section
-      aria-label="Outdoor air-quality forecast near venue"
+      aria-label={t("sd.weather.aqiAria")}
       className="rounded-2xl border border-border bg-card/25 px-3.5 py-3"
       data-testid="aqi-forecast-panel"
     >
@@ -657,10 +659,11 @@ function UnitToggle({
   unit: UnitSystem;
   onChange: (u: UnitSystem) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="tablist"
-      aria-label="Temperature unit"
+      aria-label={t("sd.weather.tempUnitAria")}
       className="inline-flex shrink-0 rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
     >
       {(["metric", "imperial"] as const).map((u) => {

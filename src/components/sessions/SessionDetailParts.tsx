@@ -27,6 +27,7 @@ import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
 import { formatCountdown } from "@/lib/countdown";
 import { formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
+import { useI18n } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ *
  * T083 — session recovery experience
@@ -207,6 +208,7 @@ export function SessionDetailRecovery({
   /** Deep link (including any ?invite=) to resume after sign-in. */
   signInRedirect?: string;
 }) {
+  const { t } = useI18n();
   const copy = sessionRecoveryCopy(kind);
   const tone = TONE_STYLES[copy.tone];
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -239,7 +241,7 @@ export function SessionDetailRecovery({
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+6rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo="/sessions" />
-        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">Session</h1>
+        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">{t("sd.session")}</h1>
       </header>
 
       <main className="px-5 pt-10">
@@ -310,7 +312,7 @@ export function SessionDetailRecovery({
                 to="/sessions"
                 className={`${CONTROL_BASE} border border-border text-pearl hover:border-emerald-glow/60`}
               >
-                Back to sessions
+                {t("sd.backToSessions")}
               </Link>
             )}
           </div>
@@ -485,6 +487,7 @@ export function ParticipantsSection({
   isHost: boolean;
   sessionId: string;
 }) {
+  const { t } = useI18n();
   const openPlayer = useOpenPlayer();
   const otherIds = participants
     .map((p) => p.user_id)
@@ -527,21 +530,21 @@ export function ParticipantsSection({
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        Participants ({participants.length})
+        {t("sd.participants", { n: participants.length })}
       </h3>
       {isHost && (
         <div
           className="mb-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider"
-          aria-label="RSVP buckets"
+          aria-label={t("sd.rsvpBuckets.aria")}
         >
           <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1 text-emerald-300">
-            In · {buckets.in}
+            {t("sd.rsvp.in", { n: buckets.in })}
           </span>
           <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-300">
-            Late · {buckets.late}
+            {t("sd.rsvp.late", { n: buckets.late })}
           </span>
           <span className="rounded-full border border-border bg-card px-2.5 py-1 text-mist">
-            Pending · {buckets.pending}
+            {t("sd.rsvp.pending", { n: buckets.pending })}
           </span>
           <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-rose-300">
             Out · {buckets.out}
@@ -633,6 +636,7 @@ export function ParticipantsSection({
 }
 
 export function ReliabilityLegend() {
+  const { t } = useI18n();
   // Accessible popover: Radix handles Esc to close, focus-return to the
   // trigger, focus-trap inside the panel, and aria-expanded/aria-controls
   // wiring. Trigger has an explicit aria-label for screen readers; the
@@ -642,11 +646,11 @@ export function ReliabilityLegend() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Explain the reliability badges"
+          aria-label={t("sd.badges.triggerAria")}
           className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:border-emerald-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
         >
           <HelpCircle className="h-3 w-3" aria-hidden />
-          <span>Badges</span>
+          <span>{t("sd.badges.trigger")}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -656,36 +660,35 @@ export function ReliabilityLegend() {
         className="w-72 text-left text-[11px] normal-case tracking-normal text-mist"
       >
         <p id="reliability-legend-title" className="mb-2 font-bold text-pearl">
-          Reliability badges
+          {t("sd.badges.title")}
         </p>
         <p className="mb-2">
-          Computed from each player's joined-vs-attended rate over the last 60 days (the same DIS
-          signal the reputation engine uses).
+          {t("sd.badges.explainer")}
         </p>
-        <ul className="space-y-1.5" aria-label="Badge meanings">
+        <ul className="space-y-1.5" aria-label={t("sd.badges.meaningsAria")}>
           <li>
             <span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
-              Always on time
+              {t("sd.badges.onTime")}
             </span>
-            <span className="sr-only">: </span>≥ 90% attended, 0 no-shows
+            <span className="sr-only">: </span>{t("sd.badges.onTimeDef")}
           </li>
           <li>
             <span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">
-              Reliable
+              {t("sd.badges.reliable")}
             </span>
-            <span className="sr-only">: </span>70–89% attended
+            <span className="sr-only">: </span>{t("sd.badges.reliableDef")}
           </li>
           <li>
             <span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">
               N no-shows
             </span>
-            <span className="sr-only">: </span>below 70% attended
+            <span className="sr-only">: </span>{t("sd.badges.noShowsDef")}
           </li>
           <li>
             <span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">
-              New
+              {t("sd.badges.new")}
             </span>
-            <span className="sr-only">: </span>fewer than 3 sessions in window
+            <span className="sr-only">: </span>{t("sd.badges.newDef")}
           </li>
         </ul>
       </PopoverContent>
