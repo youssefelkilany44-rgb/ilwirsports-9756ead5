@@ -1,6 +1,6 @@
 /**
  * R173 — Dynamic /.well-known/acp.json (Agentic Commerce Protocol feed).
- * Authoritatively denominated in MYR (Malaysia), reflects live hitpay_settings.mode,
+ * Authoritatively denominated in MYR (Malaysia), gates enable_checkout on hitpay_settings.mode,
  * includes free digital products cleanly, omits bogus slug GTINs, and never caches stale edits.
  */
 import { createFileRoute } from "@tanstack/react-router";
@@ -99,7 +99,11 @@ export const Route = createFileRoute("/.well-known/acp.json")({
               country: "MY",
               currency: "MYR",
               supported_digital_currencies: 135,
-              checkout_mode: hitpayMode,
+              // R176: no checkout_mode/environment field here. The ACP discovery RFC
+              // (rfc.discovery.md) defines no such field, and item-level
+              // enable_checkout already carries the only contractual signal agents
+              // use. Publishing the PSP's sandbox/live state would leak internal
+              // payment-stack posture to an unauthenticated, CORS-open document.
               ucp_manifest: "https://ilwirsports.app/.well-known/ucp",
               ucp_mcp_endpoint: "https://ilwirsports.app/api/ucp/mcp",
               shipping_returns_url: "https://ilwirsports.app/shipping-returns",
