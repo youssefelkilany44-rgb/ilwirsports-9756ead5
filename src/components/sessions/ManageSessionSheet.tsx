@@ -1571,34 +1571,34 @@ function NoteView({
 // Plain-language labels for every change-log field the server writes.
 // Never surface the raw column name to the founder — fall back to
 // "Update" / "Note" instead of dumping identifiers.
-const HISTORY_FIELD_LABEL: Record<string, string> = {
-  title: "Renamed",
-  description: "Description",
-  start_at: "Rescheduled",
-  end_at: "End time",
-  venue_name: "Venue",
-  venue: "Venue",
-  venue_city: "Venue city",
-  venue_address: "Venue address",
-  map_pin: "Map pin",
-  joins_locked: "Squad lock",
-  sport_settings: "Format",
-  play_format: "Format",
-  game_template: "Game template",
-  min_skill: "Skill level",
-  min_games_per_team: "Min games / team",
-  include_host: "Host counts in squad",
-  gender: "Gender rule",
-  photographer: "Photographer",
-  recurrence_rule: "Recurrence",
-  cancelled: "Cancelled",
-  player_note: "Player update",
-  payment_qr: "Payment QR",
-  fee_cents: "Fee",
-  currency: "Currency",
-  club_id: "Club link",
-  access: "Access",
-  visibility: "Visibility",
+const HISTORY_FIELD_LABEL: Record<string, string> /* i18n keys */ = {
+  title: "manage.history.field.title",
+  description: "manage.history.field.description",
+  start_at: "manage.history.field.start_at",
+  end_at: "manage.history.field.end_at",
+  venue_name: "manage.history.field.venue",
+  venue: "manage.history.field.venue",
+  venue_city: "manage.history.field.venue_city",
+  venue_address: "manage.history.field.venue_address",
+  map_pin: "manage.history.field.map_pin",
+  joins_locked: "manage.history.field.joins_locked",
+  sport_settings: "manage.history.field.format",
+  play_format: "manage.history.field.format",
+  game_template: "manage.history.field.game_template",
+  min_skill: "manage.history.field.min_skill",
+  min_games_per_team: "manage.history.field.min_games_per_team",
+  include_host: "manage.history.field.include_host",
+  gender: "manage.history.field.gender",
+  photographer: "manage.history.field.photographer",
+  recurrence_rule: "manage.history.field.recurrence_rule",
+  cancelled: "manage.history.field.cancelled",
+  player_note: "manage.history.field.player_note",
+  payment_qr: "manage.history.field.payment_qr",
+  fee_cents: "manage.history.field.fee",
+  currency: "manage.history.field.currency",
+  club_id: "manage.history.field.club_id",
+  access: "manage.history.field.access",
+  visibility: "manage.history.field.visibility",
 };
 
 // Category → matching change-log fields. Used by the filter chips and by
@@ -1607,11 +1607,11 @@ const HISTORY_CATEGORIES: Record<
   "all" | "lock" | "reschedule" | "venue" | "access" | "cancel",
   { label: string; fields: string[] }
 > = {
-  all: { label: "All", fields: [] },
-  lock: { label: "Lock", fields: ["joins_locked"] },
-  reschedule: { label: "Reschedule", fields: ["start_at", "end_at"] },
+  all: { label: "manage.history.filter.all", fields: [] },
+  lock: { label: "manage.history.filter.lock", fields: ["joins_locked"] },
+  reschedule: { label: "manage.history.filter.reschedule", fields: ["start_at", "end_at"] },
   venue: {
-    label: "Venue",
+    label: "manage.history.filter.venue",
     fields: [
       "venue",
       "venue_name",
@@ -1624,10 +1624,10 @@ const HISTORY_CATEGORIES: Record<
     ],
   },
   access: {
-    label: "Access",
+    label: "manage.history.filter.access",
     fields: ["access", "visibility", "gender", "club_id"],
   },
-  cancel: { label: "Cancel", fields: ["cancelled", "status"] },
+  cancel: { label: "manage.history.filter.cancel", fields: ["cancelled", "status"] },
 };
 
 type HistoryFilter = keyof typeof HISTORY_CATEGORIES;
@@ -1642,6 +1642,7 @@ function categorizeHistoryEntry(field: string | null | undefined): HistoryFilter
 }
 
 function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => void }) {
+  const { t } = useI18n();
   const fn = useServerFn(getSessionChangeHistory);
   const query = useQuery({
     queryKey: ["session-change-history", session.id],
@@ -1671,7 +1672,7 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
                   : "border-border bg-card/60 text-mist hover:text-pearl"
               }`}
             >
-              {HISTORY_CATEGORIES[key].label}
+              {t(HISTORY_CATEGORIES[key].label)}
             </button>
           );
         })}
@@ -1683,20 +1684,20 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
         </div>
       ) : isError ? (
         <div className="rounded-xl border border-border bg-card/50 p-4 text-center">
-          <p className="text-[13px] text-pearl">We couldn't load updates right now.</p>
-          <p className="mt-1 text-[11px] text-mist">Check your connection and try again.</p>
+          <p className="text-[13px] text-pearl">{t("manage.history.loadFailed")}</p>
+          <p className="mt-1 text-[11px] text-mist">{t("manage.history.checkConnection")}</p>
           <button
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
             className="mt-3 rounded-full border border-emerald-glow bg-emerald-core/20 px-4 py-1.5 text-[12px] font-semibold text-pearl disabled:opacity-60"
           >
-            {isFetching ? "Retrying…" : "Retry"}
+            {isFetching ? t("manage.history.retrying") : t("manage.history.retry")}
           </button>
         </div>
       ) : !filtered.length ? (
         <p className="rounded-xl border border-border bg-card/50 p-4 text-center text-[12px] text-mist">
-          {entries.length === 0 ? "No session updates yet." : "No updates in this filter yet."}
+          {entries.length === 0 ? t("manage.history.emptyAll") : t("manage.history.emptyFilter")}
         </p>
       ) : (
         <ol className="space-y-2">
@@ -1713,12 +1714,11 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
                   }`}
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                  {HISTORY_FIELD_LABEL[e.field as string] ??
-                    (e.priority === "high"
-                      ? "Update"
-                      : e.priority === "medium"
-                        ? "Update"
-                        : "Note")}
+                  {HISTORY_FIELD_LABEL[e.field as string]
+                    ? t(HISTORY_FIELD_LABEL[e.field as string])
+                    : e.priority === "high" || e.priority === "medium"
+                      ? t("manage.history.update")
+                      : t("manage.history.note")}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
@@ -1732,7 +1732,7 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
               </div>
               <p className="mt-1 text-[13px] text-pearl">{e.summary}</p>
               {e.actor_name ? (
-                <p className="mt-1 text-[11px] text-mist">by {e.actor_name}</p>
+                <p className="mt-1 text-[11px] text-mist">{t("manage.history.by", { name: e.actor_name })}</p>
               ) : null}
             </li>
           ))}
@@ -1743,7 +1743,7 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
         onClick={onBack}
         className="w-full rounded-xl border border-border bg-card py-2 text-sm font-semibold text-mist hover:text-pearl"
       >
-        Back
+        {t("manage.common.back")}
       </button>
     </div>
   );
@@ -1755,6 +1755,7 @@ function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => 
  * on loading/error so the menu never shows raw failures.
  */
 function LatestUpdateSummary({ session }: { session: SessionLite }) {
+  const { t } = useI18n();
   const fn = useServerFn(getSessionChangeHistory);
   const { data } = useQuery({
     queryKey: ["session-change-history", session.id],
@@ -1763,7 +1764,7 @@ function LatestUpdateSummary({ session }: { session: SessionLite }) {
   });
   const latest = (data?.entries ?? [])[0] as any | undefined;
   if (!latest) return null;
-  const label = HISTORY_FIELD_LABEL[latest.field as string] ?? "Update";
+  const label = t(HISTORY_FIELD_LABEL[latest.field as string] ?? "manage.history.update");
   const when = new Date(latest.created_at).toLocaleString(undefined, {
     day: "numeric",
     month: "short",
@@ -1774,7 +1775,7 @@ function LatestUpdateSummary({ session }: { session: SessionLite }) {
   return (
     <div className="mb-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2">
       <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-        Latest update · {label}
+        {t("manage.sheet.latest", { label })}
       </p>
       <p className="mt-0.5 truncate text-[12px] text-pearl">{latest.summary}</p>
       <p className="text-[10px] text-mist">
@@ -1798,6 +1799,7 @@ function CancelView({
   onBack: () => void;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const fn = useServerFn(cancelSessionWithBroadcast);
   const [reason, setReason] = useState<"host" | "weather" | "venue" | "other">("host");
@@ -1814,25 +1816,25 @@ function CancelView({
         },
       }),
     onSuccess: () => {
-      toast.success("Session cancelled — squad notified");
+      toast.success(t("manage.cancel.toastOk"));
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
     onError: (e: any) => {
       console.error("[manage-session] cancel error", e);
-      toast.error("Couldn't cancel the session", { description: "Please try again." });
+      toast.error(t("manage.cancel.toastFail"), { description: t("manage.cancel.toastFailDesc") });
     },
   });
 
   const reasons = useMemo(
     () => [
-      { v: "host", l: "Host decision" },
-      { v: "weather", l: "Weather" },
-      { v: "venue", l: "Venue unavailable" },
-      { v: "other", l: "Other" },
+      { v: "host", l: t("manage.cancel.reason.host") },
+      { v: "weather", l: t("manage.cancel.reason.weather") },
+      { v: "venue", l: t("manage.cancel.reason.venue") },
+      { v: "other", l: t("manage.cancel.reason.other") },
     ],
-    [],
+    [t],
   );
 
   return (
@@ -1840,11 +1842,10 @@ function CancelView({
       <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-[12px] text-destructive">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
-          Players will be notified immediately. The session chat will be archived and joins frozen.
-          This cannot be undone.
+          {t("manage.cancel.warning")}
         </p>
       </div>
-      <Field label="Reason">
+      <Field label={t("manage.cancel.reason")}>
         <div className="grid grid-cols-2 gap-2">
           {reasons.map((r) => (
             <button
@@ -1862,12 +1863,12 @@ function CancelView({
           ))}
         </div>
       </Field>
-      <Field label="Message to squad (optional)">
+      <Field label={t("manage.cancel.noteLabel")}>
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={3}
-          placeholder="Thank you brothers — we reschedule next week, in shaa Allah."
+          placeholder={t("manage.cancel.notePlaceholder")}
         />
       </Field>
       <label className="flex items-start gap-2 rounded-xl border border-border bg-card/60 p-3 text-[12px] text-mist">
@@ -1877,7 +1878,7 @@ function CancelView({
           onChange={(e) => setConfirm(e.target.checked)}
           className="mt-0.5"
         />
-        <span>I understand this will cancel the session for everyone.</span>
+        <span>{t("manage.cancel.confirm")}</span>
       </label>
       <div className="flex gap-2 pt-1">
         <button
@@ -1885,7 +1886,7 @@ function CancelView({
           onClick={onBack}
           className="flex-1 rounded-xl border border-border bg-card py-2.5 text-sm font-semibold text-mist hover:text-pearl"
         >
-          Back
+          {t("manage.common.back")}
         </button>
         <PremiumButton
           variant="gold"
@@ -1896,7 +1897,7 @@ function CancelView({
           className="flex-1"
         >
           <Trash2 className="h-4 w-4" />
-          Cancel session
+          {t("manage.sheet.menu.cancel")}
         </PremiumButton>
       </div>
     </div>
@@ -1940,7 +1941,7 @@ function Actions({
   onBack,
   onSave,
   saving,
-  saveLabel = "Save changes",
+  saveLabel,
   saveDisabled = false,
 }: {
   onBack: () => void;
@@ -1949,6 +1950,7 @@ function Actions({
   saveLabel?: string;
   saveDisabled?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex gap-2 pt-1">
       <button
@@ -1956,7 +1958,7 @@ function Actions({
         onClick={onBack}
         className="flex-1 rounded-xl border border-border bg-card py-2.5 text-sm font-semibold text-mist hover:text-pearl"
       >
-        Back
+        {t("manage.common.back")}
       </button>
       <PremiumButton
         variant="primary"
@@ -1967,7 +1969,7 @@ function Actions({
         className="flex-1"
       >
         <Save className="h-4 w-4" />
-        {saveLabel}
+        {saveLabel ?? t("manage.common.saveChanges")}
       </PremiumButton>
     </div>
   );
