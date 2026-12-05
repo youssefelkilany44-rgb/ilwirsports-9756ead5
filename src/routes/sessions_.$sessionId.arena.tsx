@@ -2612,7 +2612,7 @@ function ArenaInner({
           className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="QR code"
+          aria-label={tx("sar.qr.dialogAria")}
           onClick={() => setQrOpen(false)}
         >
           <div
@@ -2620,14 +2620,14 @@ function ArenaInner({
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">
-              {qrMode === "play" ? "Marketing" : "Live mirror"}
+              {qrMode === "play" ? tx("sar.qr.eyebrowMarketing") : tx("sar.qr.eyebrowMirror")}
             </p>
             <h3 className="mt-1 font-display text-xl font-bold text-white">
-              {qrMode === "play" ? "Scan to discover ILWIR" : "Scan to open on phone"}
+              {qrMode === "play" ? tx("sar.qr.headMarketing") : tx("sar.qr.headMirror")}
             </h3>
             <div
               role="tablist"
-              aria-label="QR target"
+              aria-label={tx("sar.qr.targetAria")}
               className="mx-auto mt-3 inline-flex rounded-full border border-white/15 bg-white/5 p-1"
             >
               <button
@@ -2636,7 +2636,7 @@ function ArenaInner({
                 onClick={() => setQrMode("mirror")}
                 className={`min-h-[36px] rounded-full px-3 text-[11px] font-bold uppercase tracking-[0.2em] ${qrMode === "mirror" ? "bg-white text-black" : "text-white/70"}`}
               >
-                Live mirror
+                {tx("sar.qr.eyebrowMirror")}
               </button>
               <button
                 role="tab"
@@ -2651,7 +2651,7 @@ function ArenaInner({
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt={`QR code for ${qrMode === "play" ? "/play marketing page" : "live mirror"}`}
+                  alt={qrMode === "play" ? tx("sar.qr.altMarketing") : tx("sar.qr.altMirror")}
                   className="h-64 w-64"
                 />
               ) : (
@@ -2668,33 +2668,33 @@ function ArenaInner({
                     if (navigator.clipboard?.writeText) {
                       await navigator.clipboard.writeText(qrTargetUrl);
                       toast.success(
-                        qrMode === "play" ? "/play link copied" : "Mirror link copied to clipboard",
+                        qrMode === "play" ? tx("sar.qr.toastPlayCopied") : tx("sar.qr.toastMirrorCopied"),
                       );
                     } else {
                       throw new Error("Clipboard unavailable");
                     }
                   } catch {
-                    toast.error("Couldn't copy link — long-press the URL to copy manually");
+                    toast.error(tx("sar.qr.toastCopyFail"));
                   }
                 }}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="Copy link to clipboard"
+                aria-label={tx("sar.qr.copyAria")}
               >
-                Copy link
+                {tx("sar.qr.copyLabel")}
               </button>
               <button
                 onClick={() => setPreviewLinkOpen(true)}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="Preview and validate share link"
+                aria-label={tx("sar.qr.previewAria")}
               >
-                Preview link
+                {tx("sar.qr.previewLabel")}
               </button>
               <button
                 onClick={() => setQrOpen(false)}
                 className="min-h-[44px] rounded-full px-4 text-sm font-bold text-black"
                 style={{ background: themeTokens.accent }}
               >
-                Close
+                {tx("sar.close")}
               </button>
             </div>
           </div>
@@ -2702,8 +2702,8 @@ function ArenaInner({
             open={previewLinkOpen}
             onClose={() => setPreviewLinkOpen(false)}
             url={qrTargetUrl}
-            title={qrMode === "play" ? "/play marketing link" : "Live mirror link"}
-            description="Confirm the exact ilwirsports.app URL encoded in the QR before presenting it to players."
+            title={qrMode === "play" ? tx("sar.qr.previewTitlePlay") : tx("sar.qr.previewTitleMirror")}
+            description={tx("sar.qr.previewDesc")}
           />
         </div>
       )}
@@ -2714,7 +2714,7 @@ function ArenaInner({
           className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Host audit — edits and reopens"
+          aria-label={tx("sar.audit.dialogAria")}
           onClick={() => setAuditOpen(false)}
         >
           <div
@@ -2722,13 +2722,13 @@ function ArenaInner({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-white">Host audit</h3>
+              <h3 className="font-display text-lg font-bold text-white">{tx("sar.audit.title")}</h3>
               <button
                 onClick={() => setAuditOpen(false)}
                 className="min-h-[36px] rounded-full border border-white/20 px-3 text-xs font-bold text-white"
-                aria-label="Close audit"
+                aria-label={tx("sar.audit.closeAria")}
               >
-                Close
+                {tx("sar.close")}
               </button>
             </div>
             <ArenaAuditList sessionId={sessionId} />
@@ -2739,11 +2739,11 @@ function ArenaInner({
       {/* ───── Goal attribution sheet (Pro) ───── */}
       {goalSheet && (
         <PlayerPickerSheet
-          title="Who scored?"
+          title={tx("sar.goal.title")}
           subtitle={
             goalSheet.scorer
-              ? "Optional: who assisted?"
-              : "Tap a name — or Skip for an anonymous goal"
+              ? tx("sar.goal.subAssist")
+              : tx("sar.goal.subPick")
           }
           roster={(goalSheet.side === "left" ? records?.leftRoster : records?.rightRoster) ?? []}
           accent={themeTokens.accent}
@@ -2777,16 +2777,16 @@ function ArenaInner({
       {/* ───── MVP picker sheet ───── */}
       {mvpSheetGame !== null && (
         <PlayerPickerSheet
-          title={`Pick MVP — Game ${mvpSheetGame}`}
-          subtitle="Both teams · choose the standout"
+          title={tx("sar.mvp.sheetTitle", { n: mvpSheetGame })}
+          subtitle={tx("sar.mvp.sheetSubtitle")}
           roster={[...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])]}
           accent="#facc15"
           mvpHalo
           onPick={(uid) => {
             const all = [...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])];
-            const name = all.find((p) => p.user_id === uid)?.display_name ?? "Player";
+            const name = all.find((p) => p.user_id === uid)?.display_name ?? tx("sar.player.fallback");
             mvpM.mutate({ game_number: mvpSheetGame, mvp_user_id: uid });
-            announcer.speak(`Player of the match: ${name}. Respect.`, {
+            announcer.speak(tx("sar.speech.playerOfMatch", { name }), {
               priority: "high",
               dedupeKey: `mvp:${mvpSheetGame}:${uid}`,
             });
