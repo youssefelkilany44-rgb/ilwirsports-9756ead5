@@ -749,6 +749,18 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     status: "wired",
   },
   {
+    event: "admin_refund_request",
+    label: "Refund requested",
+    category: "general",
+    source: "src/lib/refund-request-notify.server.ts",
+    recipient: "Admins",
+    push: true,
+    emailTemplate: FALLBACK,
+    dedupePrefix: "admin_refund_request",
+    urlPattern: "/admin/orders/:orderId",
+    status: "wired",
+  },
+  {
     event: "membership_active",
     label: "Membership activated",
     category: "general",

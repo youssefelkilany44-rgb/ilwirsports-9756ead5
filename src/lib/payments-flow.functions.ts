@@ -1246,6 +1246,8 @@ export const requestRefund = createServerFn({ method: "POST" })
       kind: "system",
       body: `Refund requested: ${data.reason}`,
     });
+    const { notifyAdminsOfRefundRequest } = await import("@/lib/refund-request-notify.server");
+    await notifyAdminsOfRefundRequest("session_payment", data.payment_id, data.reason);
     return { ok: true };
   });
 

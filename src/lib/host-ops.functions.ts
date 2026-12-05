@@ -787,6 +787,11 @@ export const issueManualRefund = createServerFn({ method: "POST" })
       .eq("id", pay.id);
     if (upErr) throw new Error(upErr.message);
 
+    {
+      const { notifyAdminsOfRefundRequest } = await import("@/lib/refund-request-notify.server");
+      await notifyAdminsOfRefundRequest("host_request", pay.id, data.reason);
+    }
+
     // Free-seat promotion attempt: atomic + capacity-guarded inside the RPC.
     let promotedUserId: string | null = null;
     try {
