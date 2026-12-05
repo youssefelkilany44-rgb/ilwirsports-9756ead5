@@ -20,6 +20,12 @@ const InputSchema = z.object({
   userId: z.string().uuid().optional(),
   /** Filter to one event name, e.g. "player_card_share". */
   name: z.string().min(1).max(80).optional(),
+  /**
+   * Admin-console traffic (every /admin/* page view writes location.resolved
+   * and auth.gate.result) is the operator's own telemetry, not user activity.
+   * Hidden by default so the Mission Control feed shows real players.
+   */
+  includeAdminTraffic: z.boolean().default(false),
 });
 
 export type UserActivityRow = {
@@ -89,6 +95,10 @@ export const listRecentUserActivity = createServerFn({ method: "POST" })
       .limit(data.limit);
     if (data.userId) q = q.eq("user_id", data.userId);
     if (data.name) q = q.eq("name", data.name);
+    if (!data.includeAdminTraffic) {
+      // keep rows with no path (path is nullable) and rows outside /admin
+      q = q.or("path.is.null,path.not.like./admin*");
+    }
 
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
