@@ -17,6 +17,16 @@ describe("Spec 036 shared editorial brain", () => {
     },
   );
 
+  it.each(["hub", "product", "session", "review"] as ArticleAgentKind[])(
+    "opens with a 40-60 word direct answer for %s",
+    (kind) => {
+      const prompt = buildArticleAgentSystemPrompt(kind);
+      expect(prompt).toContain(
+        "Open every article with a 2-3 sentence (40-60 word) direct answer to the article's core question, written as plain text before the first heading, with no hedging and no marketing language. Name the sport, the city or area, and the specific answer.",
+      );
+    },
+  );
+
   it("uses owner-approved product localization without invented manufacture or sizes", () => {
     const prompt = buildArticleAgentSystemPrompt("product");
     expect(prompt).toMatch(/country Malaysia and city Kuala Lumpur/);
