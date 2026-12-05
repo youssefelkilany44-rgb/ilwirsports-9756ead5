@@ -229,6 +229,10 @@ export async function resolveDiscountCode(
 > {
   const code = rawCode.trim().toUpperCase();
   if (code.startsWith("IFR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
+  // XP-level reward codes are account-bound (resolveRewardCode). A published
+  // discount_codes row with the same name must never make them redeemable by guests.
+  if (REWARDS_CATALOG.some((r) => r.code.toUpperCase() === code))
+    return { ok: false, reason: "locked", message: "This code is only available to signed-in members." };
   const { data: dc, error: discountReadError } = await supabaseAdmin
     .from("discount_codes")
     .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status, notes")

@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { buildReminderMessage, reminderCampaignId } from "@/lib/store/free-reward-14d-email.server";
+
+describe("free reward 14d email loop", () => {
+  it("campaign id is a stable uuid per grant+cycle", () => {
+    const a = reminderCampaignId("11111111-1111-1111-1111-111111111111", 1);
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(a).toBe(reminderCampaignId("11111111-1111-1111-1111-111111111111", 1));
+    expect(a).not.toBe(reminderCampaignId("11111111-1111-1111-1111-111111111111", 2));
+  });
+  it("email carries the code, percent, expiry and picks", () => {
+    const m = buildReminderMessage(
+      { percent: 10, code: "IFR-ABC", expires_at: "2027-01-10T00:00:00Z" },
+      [{ name: "Obsidian <Kit>", slug: "ilwir-obsidian-energy" }],
+      { html: "<i>f</i>", text: "f" },
+    );
+    expect(m.html).toContain("IFR-ABC");
+    expect(m.text).toContain("IFR-ABC");
+    expect(m.html).toContain("Obsidian &lt;Kit&gt;");
+    expect(m.text).toContain("/product/ilwir-obsidian-energy");
+  });
+  it("guest path rejects XP-level codes and placeholder no longer leaks one", () => {
+    const f = readFileSync("src/lib/orders.functions.ts", "utf8");
+    expect(f).toMatch(/REWARDS_CATALOG\.some\(\(r\) => r\.code\.toUpperCase\(\) === code\)/);
+    expect(readFileSync("src/routes/checkout.guest.tsx", "utf8")).not.toContain('placeholder="ILWIR10"');
+  });
+});
