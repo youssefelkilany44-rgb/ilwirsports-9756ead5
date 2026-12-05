@@ -84,11 +84,11 @@ describe("per-card error boundary", () => {
       "utf8",
     );
     // One boundary per card, each with a distinct label.
-    expect(source).toContain('label="Weather"');
-    expect(source).toContain('label="Prayer times"');
-    expect(source).toContain('label="Prayer reminder"');
-    expect(source).toContain('label="Prayer windows"');
-    expect(source).toContain('label="Venue map"');
+    expect(source).toContain('sd.vps.fail.weather');
+    expect(source).toContain('sd.vps.fail.prayerTimes');
+    expect(source).toContain('sd.vps.fail.prayerReminder');
+    expect(source).toContain('sd.vps.fail.prayerWindows');
+    expect(source).toContain('sd.vps.fail.venueMap');
     expect(source.match(/<QueryErrorBoundary/g)?.length).toBe(5);
   });
 });

@@ -70,7 +70,7 @@ describe("033 Phase B — map readability and attribution", () => {
     expect(surface).toContain('qc.invalidateQueries({ queryKey: ["venue-weather"] })');
     expect(surface).toContain('qc.invalidateQueries({ queryKey: ["venue-aqi"] })');
     expect(surface).toContain('qc.invalidateQueries({ queryKey: ["venue-nearest-mosque"] })');
-    expect(surface).toContain("Refreshing session conditions");
-    expect(surface).toContain("Provider data may still be unavailable");
+    expect(surface).toContain("sd.vps.refreshing");
+    expect(surface).toContain("sd.vps.refreshRequested");
   });
 });

@@ -1829,15 +1829,13 @@ function SessionDetailPageInner() {
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
             {isPastSession ? (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Awaiting player validation.</span> One
-                joined non-host player can confirm the session by submitting a review, even without
-                QR check-in. Eligible reviews grant +40 attendance XP and appear on the attendance leaderboard.
+                <span className="font-semibold text-pearl">{t("sd.validated.awaitingTitle")}</span>{" "}
+                {t("sd.validated.awaitingBody")}
               </p>
             ) : (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Not validated yet.</span> One joined
-                non-host player can scan their QR at the match or submit a review after it ends
-                to validate this session and earn +40 attendance XP.
+                <span className="font-semibold text-pearl">{t("sd.validated.pendingTitle")}</span>{" "}
+                {t("sd.validated.pendingBody")}
               </p>
             )}
           </div>
@@ -1934,7 +1932,7 @@ function SessionDetailPageInner() {
             <SplitHalvesPriceChips config={splitConfig} compact />
             {s.status === "cancelled" && (
               <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
-                Cancelled
+                {t("sd.cancelled")}
               </span>
             )}
 
@@ -1945,12 +1943,12 @@ function SessionDetailPageInner() {
               const v = (s.visibility ?? "public") as string;
               const label =
                 v === "club"
-                  ? "Club only · Visible to members"
+                  ? t("sd.vis.club")
                   : v === "private"
-                    ? "Private link · Hidden from feed"
+                    ? t("sd.vis.private")
                     : v === "unlisted"
-                      ? "Unlisted · Hidden from feed"
-                      : "Public · Anyone can discover";
+                      ? t("sd.vis.unlisted")
+                      : t("sd.vis.public");
               return (
                 <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist">
                   {label}
@@ -1999,12 +1997,12 @@ function SessionDetailPageInner() {
 
             <div className="mt-5 space-y-2 text-sm text-pearl">
               <Row icon={<Calendar className="h-4 w-4 text-emerald-core" aria-hidden />}>
-                <span className="sr-only">Session time: </span>
+                <span className="sr-only">{t("sd.sr.sessionTime")}</span>
                 {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
               </Row>
               <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
+                  <span>{s.venue_name ?? s.venue_address ?? t("sd.venueTbd")}</span>
                   <VenueMeta
                     venue_badge={(s as any).venue_badge}
                     venue_social={undefined}
@@ -2031,7 +2029,7 @@ function SessionDetailPageInner() {
                   const count = Number((s as any).venue_social?.session_count ?? 0);
                   const venueSlug = (s as any).venue_slug as string | undefined;
                   if (count <= 0) return null;
-                  const txt = `${count} session${count === 1 ? "" : "s"} hosted here`;
+                  const txt = t("sd.trust.hostedHere", { count });
                   return (
                     <p
                       className="mt-1 text-[11px] text-mist"
@@ -2065,8 +2063,7 @@ function SessionDetailPageInner() {
                     className="mt-1 text-[11px] text-amber-200/80"
                     data-testid="session-detail-radius-notice"
                   >
-                    Showing this venue from a wider search radius — nothing closer matched your
-                    sport yet.
+                    {t("sd.trust.radiusNotice")}
                   </p>
                 ) : null}
               </div>
@@ -2125,7 +2122,7 @@ function SessionDetailPageInner() {
                     role="status"
                     className={`mt-4 rounded-2xl border px-4 py-2.5 text-center text-[12px] font-semibold ${toneClass}`}
                   >
-                    {copy.title}
+                    {t(copy.title)}
                   </p>
                 );
               })()}
