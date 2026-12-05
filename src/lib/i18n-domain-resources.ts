@@ -35,6 +35,7 @@ import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey
 import { sessionCreateWizardCopy } from "@/lib/i18n/domains/session-create-wizard";
 import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
 import { sportsCopy } from "@/lib/i18n/domains/sports";
+import { staticPagesCopy } from "@/lib/i18n/domains/static-pages";
 import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
 import { receiptCopy } from "@/lib/i18n/domains/receipt";
 import { settingsAccountCopy } from "@/lib/i18n/domains/settings-account";
@@ -83,6 +84,7 @@ const DOMAIN_FILES = [
   sessionCreateWizardCopy,
   sessionsDetailCopy,
   sportsCopy,
+  staticPagesCopy,
   surfacesCopy,
   receiptCopy,
   settingsAccountCopy,
@@ -128,6 +130,7 @@ const en = {
   ...sessionCreateWizardCopy.en,
   ...sessionsDetailCopy.en,
   ...sportsCopy.en,
+  ...staticPagesCopy.en,
   ...surfacesCopy.en,
   ...receiptCopy.en,
   ...settingsAccountCopy.en,

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mail, ShieldCheck } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const SUPPORT_EMAIL = "support@ilwirsports.app";
 
@@ -22,16 +23,15 @@ export const Route = createFileRoute("/contact")({
 });
 
 function ContactPage() {
+  const { t } = useI18n();
   return (
     <main className="min-h-dvh bg-background text-pearl">
       <section className="mx-auto max-w-3xl px-5 pb-16 pt-16 sm:px-8">
-        <p className="text-xs font-bold uppercase tracking-[0.28em] text-emerald-glow">Support</p>
-        <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">Talk to ILWIR SPORTS.</h1>
-        <p className="mt-5 max-w-2xl text-base leading-7 text-mist">
-          Use the channel below for account access, store orders, session safety, partnerships or a
-          problem that needs a human review. Include the relevant session or order ID, but never
-          send a password, OTP or full payment-card details.
+        <p className="text-xs font-bold uppercase tracking-[0.28em] text-emerald-glow">
+          {t("contact.eyebrow")}
         </p>
+        <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">{t("contact.h1")}</h1>
+        <p className="mt-5 max-w-2xl text-base leading-7 text-mist">{t("contact.intro")}</p>
 
         {/* OWNER REVIEW: no reply-time promise is published. Add the typical reply time here only once the owner confirms it, and confirm the support mailbox is monitored. */}
         <div className="mt-10 border-y border-border/60 py-8">
@@ -40,16 +40,14 @@ function ContactPage() {
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 className="font-display text-xl font-bold">Email support</h2>
+              <h2 className="font-display text-xl font-bold">{t("contact.email.h")}</h2>
               <a
                 className="mt-2 block break-all text-sm font-semibold text-emerald-glow underline"
                 href={`mailto:${SUPPORT_EMAIL}`}
               >
                 {SUPPORT_EMAIL}
               </a>
-              <p className="mt-2 text-sm leading-6 text-mist">
-                Replies are handled by the ILWIR SPORTS team.
-              </p>
+              <p className="mt-2 text-sm leading-6 text-mist">{t("contact.email.note")}</p>
             </div>
           </div>
         </div>
@@ -57,10 +55,9 @@ function ContactPage() {
         <div className="mt-8 flex items-start gap-3 text-sm leading-6 text-mist">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
           <p>
-            For immediate danger, contact local emergency services first. For community conduct,
-            read the{" "}
+            {t("contact.emergency.pre")}{" "}
             <Link to="/guidelines" className="text-gold underline">
-              ILWIR SPORTS guidelines
+              {t("contact.emergency.link")}
             </Link>
             .
           </p>
