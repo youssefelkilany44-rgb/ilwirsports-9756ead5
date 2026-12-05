@@ -578,6 +578,7 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "sessions.lineup.spot.sessionFull": "此场次已满。您无需选择阵容位置即可加入候补。",
   "sessions.lineup.spot.filledWhileChoosing": "您选择时场次已满，位置未被保留。您现在可以加入候补。",
   "sessions.lineup.spot.waitlistUnconfirmed": "无法确认您是否已加入候补。请在重试前查看场次状态。",
+  "sessions.lineup.spot.slotUnknown": "该位置不在这个场地上。",
   "sessions.lineup.spot.joining": "加入中…",
   "sessions.lineup.spot.joinWaitlist": "加入候补",
   "orders.signInPrompt": "登录以查看您的订单、收据和下载内容。",
