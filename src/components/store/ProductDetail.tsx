@@ -578,7 +578,15 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   useEffect(() => {
     const root = pdpRootRef.current;
     if (!root || !stickyBarNode) return;
-    const measure = () => publishPdpBuyBarHeight(stickyBarNode, root.style);
+    // Publish on <html>, not the PDP root: the storefront footer
+    // (CommerceSupportFooter in __root.tsx) renders OUTSIDE the PDP root but
+    // pads itself with var(--pdp-buy-bar-height,0px), so a root-scoped
+    // variable never reached it and the sticky buy bar covered the last row
+    // of footer links at max scroll. The PDP root's own
+    // pb-[calc(...var(--pdp-buy-bar-height,9rem)...)] inherits from <html>
+    // just the same.
+    const target = document.documentElement.style;
+    const measure = () => publishPdpBuyBarHeight(stickyBarNode, target);
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(stickyBarNode);
@@ -586,7 +594,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
-      releasePdpBuyBarHeight(root.style);
+      releasePdpBuyBarHeight(target);
     };
   }, [stickyBarNode, kitEditing, inlineCtaOut]);
   useEffect(() => {
