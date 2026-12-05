@@ -479,26 +479,30 @@ function OrdersVirtualList({
         const discountRows: Array<{ label: string; cents: number }> = [];
         if ((o.signup_discount_cents ?? 0) > 0) {
           discountRows.push({
-            label: o.signup_discount_pct ? `Welcome discount (${o.signup_discount_pct}%)` : "Welcome discount",
+            label: o.signup_discount_pct
+              ? t("orders.discount.welcomePct", { pct: o.signup_discount_pct })
+              : t("orders.discount.welcome"),
             cents: o.signup_discount_cents,
           });
         }
         if ((o.member_discount_cents ?? 0) > 0) {
           const tierName = o.member_tier_snapshot === "elite" ? "Elite" : o.member_tier_snapshot === "pro" ? "Pro" : "Member";
           discountRows.push({
-            label: o.member_discount_pct ? `${tierName} discount (${o.member_discount_pct}%)` : `${tierName} discount`,
+            label: o.member_discount_pct
+              ? t("orders.discount.tierPct", { tier: tierName, pct: o.member_discount_pct })
+              : t("orders.discount.tier", { tier: tierName }),
             cents: o.member_discount_cents,
           });
         }
         if ((o.bundle_discount_cents ?? 0) > 0) {
-          discountRows.push({ label: "Bundle discount", cents: o.bundle_discount_cents });
+          discountRows.push({ label: t("orders.discount.bundle"), cents: o.bundle_discount_cents });
         }
         if ((o.volume_discount_cents ?? 0) > 0) {
-          discountRows.push({ label: "Volume discount", cents: o.volume_discount_cents });
+          discountRows.push({ label: t("orders.discount.volume"), cents: o.volume_discount_cents });
         }
         if ((o.reward_amount_cents ?? 0) > 0) {
           discountRows.push({
-            label: o.reward_code ? `Promo (${o.reward_code})` : "Promo discount",
+            label: o.reward_code ? t("orders.discount.promoCode", { code: o.reward_code }) : t("orders.discount.promo"),
             cents: o.reward_amount_cents,
           });
         }
