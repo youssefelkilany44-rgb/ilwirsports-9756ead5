@@ -6,6 +6,7 @@
  * the broader internal-link graph (city ↔ club ↔ tournament ↔ profile
  * ↔ blog).
  */
+import { isServedSportCitySlug } from "@/lib/served-sport-city";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { APP_BRAND } from "@/lib/routes";
@@ -270,7 +271,7 @@ export function PublicCityPage(props: Props) {
         {trendingSports.length > 0 && (
           <Section title={`Also trending in ${city}`}>
             <ul className="flex flex-wrap gap-2">
-              {trendingSports.map((t) => (
+              {trendingSports.filter((t) => isServedSportCitySlug(`${t.slug}-${citySlug}`)).map((t) => (
                 <li key={t.slug}>
                   <a
                     href={`/${t.slug}-${citySlug}`}
@@ -318,7 +319,9 @@ export function PublicCityPage(props: Props) {
             }),
           )}
           hubs={buildGraphHubs([
-            { label: `${sport} Malaysia`, href: `/${sportSlug}-malaysia` },
+            ...(isServedSportCitySlug(`${sportSlug}-malaysia`)
+              ? [{ label: `${sport} Malaysia`, href: `/${sportSlug}-malaysia` }]
+              : []),
             { label: "All sports in Malaysia", href: "/sports-malaysia" },
           ])}
         />

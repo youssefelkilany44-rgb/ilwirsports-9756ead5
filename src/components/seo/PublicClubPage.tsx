@@ -5,6 +5,7 @@
  * description, public roster count, public events). Never exposes
  * emails, phone, private member lists.
  */
+import { isServedSportCitySlug } from "@/lib/served-sport-city";
 import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite, PublicTournamentLite } from "@/lib/seo-public.functions";
@@ -326,10 +327,10 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
             meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
           }))}
           hubs={buildGraphHubs([
-            ...(sportSlug && citySlug
+            ...(sportSlug && citySlug && isServedSportCitySlug(`${sportSlug}-${citySlug}`)
               ? [{ label: `${club.sport} in ${cityLabel}`, href: `/${sportSlug}-${citySlug}` }]
               : []),
-            ...(sportSlug
+            ...(sportSlug && isServedSportCitySlug(`${sportSlug}-malaysia`)
               ? [{ label: `${club.sport} Malaysia`, href: `/${sportSlug}-malaysia` }]
               : []),
             { label: "All sports in Malaysia", href: "/sports-malaysia" },
