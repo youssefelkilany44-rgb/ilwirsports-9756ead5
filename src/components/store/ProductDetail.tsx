@@ -1525,7 +1525,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                         if (b === "low_stock" && typeof stock === "number" && stock > 0 && stock < LOW_STOCK_THRESHOLD) {
                           return t("store.badge.onlyLeft", { count: stock });
                         }
-                        return t(`store.badge.${b === "best_seller" ? "bestSeller" : b === "low_stock" ? "lowStock" : b}`);
+                        return t(`store.badge.${b === "best_seller" ? ((product as any).price_cents === 0 ? "mostClaimed" : "bestSeller") : b === "low_stock" ? "lowStock" : b}`);
                       })()}
                     </span>
                   ))}

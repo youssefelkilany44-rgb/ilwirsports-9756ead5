@@ -1221,11 +1221,12 @@ export function StorefrontProductCard({
         {media.hover && !videoCover && <img src={media.hover} alt="" aria-hidden="true" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-0 group-hover:opacity-100 transition-opacity motion-reduce:transition-none" />}
         {primary && (
           <span
-            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
+            data-testid="store-card-badge"
+            className={`absolute left-2 top-2 max-w-[calc(100%-3.75rem)] truncate whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase leading-4 tracking-[0.08em] ${BADGE_CLASS[primary]}`}
           >
             {primary === "low_stock" && typeof p.total_stock === "number" && p.total_stock > 0 && p.total_stock < LOW_STOCK_THRESHOLD
               ? t("store.badge.onlyLeft", { count: p.total_stock })
-              : t(`store.badge.${primary === "best_seller" ? "bestSeller" : primary === "low_stock" ? "lowStock" : primary}`)}
+              : t(`store.badge.${primary === "best_seller" ? (p.price_cents === 0 ? "mostClaimed" : "popularShort") : primary === "low_stock" ? "lowStock" : primary}`)}
           </span>
         )}
         {debug && (

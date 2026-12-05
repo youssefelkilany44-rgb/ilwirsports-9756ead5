@@ -76,12 +76,14 @@ describe("T081 best-seller floor — helper, server, cron SQL", () => {
     expect(meetsBestSellerThreshold(5, 5)).toBe(true);
   });
 
-  it("the live computation reads the setting and filters before the cutoff", () => {
-    expect(BADGES_SERVER).toContain("min_badge_paid_units");
-    expect(BADGES_SERVER).toContain("meetsBestSellerThreshold");
-    const idx = BADGES_SERVER.indexOf("meetsBestSellerThreshold(units, minUnits)");
-    expect(idx).toBeGreaterThan(-1);
-    expect(BADGES_SERVER.indexOf("const cutoff")).toBeGreaterThan(idx);
+  it("popularity truth lives in the cron function; the server shows no badge when the cache is stale", () => {
+    expect(BADGES_SERVER).toContain("showing no popularity badge");
+    const v2 = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261205190000_badge_popularity_v2_distinct_buyers.sql"),
+      "utf8",
+    );
+    expect(v2).toContain("min_badge_paid_units");
+    expect(v2).toContain("_buyers >= _min_paid".replace("_buyers", "a.buyers"));
   });
 
   it("the cron refresh gates on the same setting with a safe default", () => {
