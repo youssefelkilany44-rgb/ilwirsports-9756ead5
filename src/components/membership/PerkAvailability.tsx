@@ -8,19 +8,22 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { isPerkUnbuilt, type PerkKey } from "@/lib/membership-perks";
+import { useI18n } from "@/lib/i18n";
 
 const BADGE_CLASS =
   "rounded-full border border-mist/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist";
 
 export function PerkComingSoonBadge({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <span data-testid="perk-coming-soon" className={className ?? BADGE_CLASS}>
-      Coming soon
+      {t("membership.perk.comingSoon")}
     </span>
   );
 }
 
 export function PerkAvailability({ perk, to }: { perk: PerkKey; to?: string | null }) {
+  const { t } = useI18n();
   if (isPerkUnbuilt(perk)) return <PerkComingSoonBadge />;
   if (!to) return null;
   return (
@@ -28,7 +31,7 @@ export function PerkAvailability({ perk, to }: { perk: PerkKey; to?: string | nu
       to={to as never}
       className="flex items-center gap-1 rounded-full border border-gold/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10"
     >
-      Open <ArrowRight className="h-3 w-3" />
+      {t("membership.perk.open")} <ArrowRight className="h-3 w-3" />
     </Link>
   );
 }

@@ -849,7 +849,7 @@ function MembershipLanding() {
                             <span>
                               {t(p.labelKey)}
                               {isPerkUnbuilt(p.key) && (
-                                <PerkComingSoonBadge className="ml-2 inline-flex whitespace-nowrap rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
+                                <PerkComingSoonBadge className="ml-3 inline-flex whitespace-nowrap rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                               )}
                             </span>
                           </li>
@@ -928,7 +928,7 @@ function MembershipLanding() {
                         <td className="py-2 px-2">
                           {t(row.labelKey)}
                           {isPerkUnbuilt(row.key) && (
-                            <PerkComingSoonBadge className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
+                            <PerkComingSoonBadge className="ml-3 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                           )}
                         </td>
                         {(["free", "plus", "pro", "elite"] as MembershipTier[]).map((t) => (
