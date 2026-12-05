@@ -621,6 +621,22 @@ export async function hostEditSession(
   const { error: upErr } = await sb.from("sessions").update(dbPatch).eq("id", input.session_id);
   if (upErr) return fail("update_failed", "Could not save the session changes.");
 
+  if (p.capacity !== undefined && p.capacity > current.capacity) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { promoteWaitlistAfterCapacityIncrease } = await import(
+        "@/lib/session-waitlist-promote.server"
+      );
+      await promoteWaitlistAfterCapacityIncrease(
+        supabaseAdmin as any,
+        input.session_id,
+        (current as { title?: string | null }).title ?? null,
+      );
+    } catch (e) {
+      console.warn("[host-edit] waitlist promotion failed", (e as Error).message);
+    }
+  }
+
   const heading =
     maxPriority === "high"
       ? "SESSION UPDATED"
