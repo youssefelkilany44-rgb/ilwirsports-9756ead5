@@ -2,8 +2,18 @@
  * Unified 134-currency registry for ILWIR Store & HitPay settlement.
  *
  * Keeps admin catalog pricing (`ALLOWED_CATALOG_CURRENCIES = ["MYR", "SGD", "USD"]`)
- * distinct from HitPay multi-currency checkout (`HITPAY_CHECKOUT_CURRENCIES`, 134 ISO
- * codes verified against https://docs.hitpayapp.com/payments/payments).
+ * distinct from HitPay multi-currency checkout (`HITPAY_CHECKOUT_CURRENCIES`).
+ *
+ * Currency support honesty (checked 2026-12-05): HitPay's current docs
+ * (docs.hitpayapp.com/apis/guide/payment-methods-reference) say the card method
+ * supports "30+ currencies" and name only 28 — SGD MYR USD AUD NZD PHP HKD THB EUR
+ * CAD GBP IDR AED KRW CNY INR JPY CHF BND SAR SEK DKK NOK PLN QAR TWD ZAR VND —
+ * adding that "the exact list of currencies depends on your account configuration".
+ * The 106 codes beyond those 28 in HITPAY_CURRENCY_LIST are UNVERIFIED: a payment
+ * request in one of them can be rejected with a 4xx at payment start (the buyer is
+ * told to retry or switch method; no money moves). The full list is kept for buyer
+ * choice per the owner's spec (digital checkout = all currencies); trimming the
+ * selector is a product decision.
  */
 import type { ShippingRegion } from "@/lib/store-shipping";
 
@@ -61,7 +71,8 @@ export interface HitPayCurrencyMeta {
 }
 
 /**
- * Complete 134-currency HitPay card acceptance list.
+ * 134-currency checkout list. Only the 28 codes named in HitPay's current docs
+ * (see the header comment) are confirmed; the rest are unverified (2026-12-05).
  * Malaysian Ringgit (MYR) is pinned first as the default currency.
  */
 export const HITPAY_CURRENCY_LIST: readonly HitPayCurrencyMeta[] = [
