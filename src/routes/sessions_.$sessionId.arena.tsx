@@ -2876,6 +2876,7 @@ function NextUpPanel({
   rotation: string;
   remaining: number;
 }) {
+  const { t: tx } = useI18n();
   const sorted = [...teams].sort((a, b) => (a.team_index ?? 0) - (b.team_index ?? 0));
   const queue = sorted.filter(
     (t) => (t.team_name ?? "") !== leftLabel && (t.team_name ?? "") !== rightLabel,
@@ -2899,15 +2900,15 @@ function NextUpPanel({
   return (
     <section
       className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4"
-      aria-label={`Next up — Game ${gameNumber + 1}`}
+      aria-label={tx("sar.nextup.aria", { n: gameNumber + 1 })}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
-          Next Up · Game {gameNumber + 1}
+          {tx("sar.nextup.header", { n: gameNumber + 1 })}
         </span>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
-            {usesWinnerStays ? "Winner stays on" : "Team rotation"}
+            {usesWinnerStays ? tx("sar.nextup.winnerStays") : tx("sar.nextup.rotation")}
           </span>
           {restartNow ? (
             <span
@@ -2915,7 +2916,7 @@ function NextUpPanel({
               role="status"
               aria-live="polite"
             >
-              Restart now
+              {tx("sar.nextup.restartNow")}
             </span>
           ) : restartImminent ? (
             <span
@@ -2923,7 +2924,7 @@ function NextUpPanel({
               role="status"
               aria-live="polite"
             >
-              Restart in {remaining}s
+              {tx("sar.nextup.restartIn", { s: remaining })}
             </span>
           ) : null}
         </div>
@@ -2931,7 +2932,7 @@ function NextUpPanel({
 
       {usesWinnerStays && (
         <p className="mt-2 text-[11px] text-white/50">
-          The winning team keeps the court; the next team in the queue challenges them.
+          {tx("sar.nextup.explain")}
         </p>
       )}
 
@@ -2945,11 +2946,11 @@ function NextUpPanel({
               color: stayColor,
             }}
           >
-            <Trophy aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />{stayLabel} stays
+            <Trophy aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />{tx("sar.nextup.stays", { team: stayLabel })}
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70">
-            Awaiting result
+            {tx("sar.nextup.awaiting")}
           </span>
         )}
         <span className="text-white/40" aria-hidden>
@@ -2964,11 +2965,11 @@ function NextUpPanel({
               color: nextChallenger.team_color ?? "#ffffff",
             }}
           >
-            Challenger · {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
+            {tx("sar.nextup.challenger", { team: nextChallenger.team_name ?? tx("sar.nextup.teamFallback", { n: nextChallenger.team_index + 1 }) })}
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/50">
-            No challenger queued
+            {tx("sar.nextup.noChallenger")}
           </span>
         )}
       </div>
@@ -2976,16 +2977,16 @@ function NextUpPanel({
       {queue.length > 1 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
           <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">
-            In queue
+            {tx("sar.nextup.inQueue")}
           </span>
           {queue.slice(1).map((t, i) => (
             <span
               key={t.id}
               className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/80"
               style={{ color: t.team_color }}
-              aria-label={`Position ${i + 2}: ${t.team_name ?? `Team ${t.team_index + 1}`}`}
+              aria-label={tx("sar.nextup.positionAria", { n: i + 2, team: t.team_name ?? tx("sar.nextup.teamFallback", { n: t.team_index + 1 }) })}
             >
-              #{i + 2} · {t.team_name ?? `Team ${t.team_index + 1}`}
+              #{i + 2} · {t.team_name ?? tx("sar.nextup.teamFallback", { n: t.team_index + 1 })}
             </span>
           ))}
         </div>
@@ -3015,6 +3016,7 @@ function ControlBar({
   onUndoGoal?: () => void;
   accent: string;
 }) {
+  const { t: tx } = useI18n();
   const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -3047,9 +3049,9 @@ function ControlBar({
       <button
         onClick={() => setHidden(false)}
         className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Show arena controls"
+        aria-label={tx("sar.cb.showAria")}
       >
-        Show controls
+        {tx("sar.cb.show")}
       </button>
     );
   }
@@ -3062,7 +3064,7 @@ function ControlBar({
         paddingRight: "max(env(safe-area-inset-right, 0px), 12px)",
       }}
       role="toolbar"
-      aria-label="Arena clock and score controls"
+      aria-label={tx("sar.cb.toolbarAria")}
     >
       {/* 56px quick control buttons [+1 Goal] [Pause] [-1] (T067) */}
       {onAddGoal && (
@@ -3070,9 +3072,9 @@ function ControlBar({
           type="button"
           onClick={onAddGoal}
           className="min-h-[56px] min-w-[56px] rounded-full border border-emerald-core/40 bg-emerald-core/20 px-4 font-display text-sm font-bold uppercase tracking-[0.16em] text-emerald-glow transition hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-emerald-glow"
-          aria-label="+1 Goal"
+          aria-label={tx("sar.cb.addGoal")}
         >
-          +1 Goal
+          {tx("sar.cb.addGoal")}
         </button>
       )}
 
@@ -3081,26 +3083,26 @@ function ControlBar({
           onClick={onStart}
           className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
-          aria-label="Start clock"
+          aria-label={tx("sar.cb.startAria")}
         >
-          Start
+          {tx("sar.cb.start")}
         </button>
       ) : status === "running" ? (
         <button
           onClick={onPause}
           className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
-          aria-label="Pause clock"
+          aria-label={tx("sar.cb.pauseAria")}
         >
-          Pause
+          {tx("sar.cb.pause")}
         </button>
       ) : (
         <button
           onClick={onResume}
           className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
-          aria-label="Resume clock"
+          aria-label={tx("sar.cb.resumeAria")}
         >
-          Resume
+          {tx("sar.cb.resume")}
         </button>
       )}
 
@@ -3109,7 +3111,7 @@ function ControlBar({
           type="button"
           onClick={onUndoGoal}
           className="min-h-[56px] min-w-[56px] rounded-full border border-white/20 bg-white/[0.04] px-4 font-display text-sm font-bold uppercase tracking-[0.16em] text-white/80 transition hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-white"
-          aria-label="-1 Goal"
+          aria-label={tx("sar.cb.undoGoalAria")}
         >
           -1
         </button>
@@ -3119,25 +3121,25 @@ function ControlBar({
         className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
         aria-haspopup="dialog"
         aria-expanded={resetConfirmOpen}
-        aria-label="Reset current game"
+        aria-label={tx("sar.cb.resetAria")}
       >
-        <RotateCcw className="h-4 w-4" aria-hidden /> Reset game
+        <RotateCcw className="h-4 w-4" aria-hidden /> {tx("sar.cb.reset")}
       </button>
       <button
         onClick={() => setWinnerPickerOpen(true)}
         className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-300"
         aria-haspopup="dialog"
         aria-expanded={winnerPickerOpen}
-        aria-label="End current game and pick winner"
+        aria-label={tx("sar.cb.endAria")}
       >
-        End game
+        {tx("sar.cb.end")}
       </button>
       <button
         onClick={() => setHidden(true)}
         className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70 focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Hide arena controls"
+        aria-label={tx("sar.cb.hideAria")}
       >
-        Hide controls
+        {tx("sar.cb.hide")}
       </button>
 
       {winnerPickerOpen && (
@@ -3145,7 +3147,7 @@ function ControlBar({
           className="absolute inset-x-0 bottom-full mb-2 flex flex-wrap justify-center gap-2 px-3"
           role="dialog"
           aria-modal="false"
-          aria-label="Pick the winning side"
+          aria-label={tx("sar.cb.pickWinnerAria")}
         >
           {(["left", "right", "draw"] as const).map((w) => (
             <button
@@ -3155,18 +3157,18 @@ function ControlBar({
                 setWinnerPickerOpen(false);
               }}
               className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
-              aria-label={w === "draw" ? "Record a draw" : `${w} side wins`}
+              aria-label={w === "draw" ? tx("sar.cb.drawAria") : tx("sar.cb.sideWinsAria", { side: tx(`sar.cb.side.${w}`) })}
             >
-              {w === "draw" ? "Draw" : `${w} wins`}
+              {w === "draw" ? tx("sar.cb.draw") : tx("sar.cb.sideWins", { side: tx(`sar.cb.side.${w}`) })}
             </button>
           ))}
           <button
             ref={winnerCancelRef}
             onClick={() => setWinnerPickerOpen(false)}
             className="min-h-[56px] rounded-full border border-white/20 px-4 text-white focus-visible:ring-2 focus-visible:ring-white"
-            aria-label="Cancel end game"
+            aria-label={tx("sar.cb.cancelEndAria")}
           >
-            Cancel
+            {tx("sar.cb.cancel")}
           </button>
         </div>
       )}
@@ -3180,20 +3182,19 @@ function ControlBar({
         >
           <div className="max-w-md rounded-2xl border border-white/15 bg-black/85 p-4 text-center">
             <p id="reset-game-title" className="font-display text-sm font-bold text-white">
-              Reset current game?
+              {tx("sar.cb.resetTitle")}
             </p>
             <p id="reset-game-desc" className="mt-1 text-xs text-white/60">
-              Scores return to 0–0 and the countdown restarts. The session keeps running and prior
-              games stay logged.
+              {tx("sar.cb.resetDesc")}
             </p>
             <div className="mt-3 flex justify-center gap-2">
               <button
                 ref={resetCancelRef}
                 onClick={() => setResetConfirmOpen(false)}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white"
-                aria-label="Cancel reset"
+                aria-label={tx("sar.cb.cancelResetAria")}
               >
-                Cancel
+                {tx("sar.cb.cancel")}
               </button>
               <button
                 onClick={() => {
@@ -3201,9 +3202,9 @@ function ControlBar({
                   setResetConfirmOpen(false);
                 }}
                 className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-rose-200"
-                aria-label="Confirm reset current game"
+                aria-label={tx("sar.cb.confirmResetAria")}
               >
-                Reset game
+                {tx("sar.cb.reset")}
               </button>
             </div>
           </div>
@@ -3229,6 +3230,7 @@ function ArenaLiveAnnouncer({
   remaining: number;
   status: string;
 }) {
+  const { t: tx } = useI18n();
   const [scoreMsg, setScoreMsg] = useState("");
   const [buzzerMsg, setBuzzerMsg] = useState("");
   const [timerMsg, setTimerMsg] = useState("");
@@ -3245,13 +3247,13 @@ function ArenaLiveAnnouncer({
     if (status === "running" && remaining !== p.remaining) {
       if (remaining > 0 && remaining % 60 === 0) {
         const m = Math.floor(remaining / 60);
-        setTimerMsg(`${m} minute${m === 1 ? "" : "s"} remaining`);
+        setTimerMsg(m === 1 ? tx("sar.ann.min.one") : tx("sar.ann.min.other", { m }));
       } else if (remaining === 30 || remaining === 10) {
-        setTimerMsg(`${remaining} seconds remaining`);
+        setTimerMsg(tx("sar.ann.sec", { s: remaining }));
       }
     }
     if (remaining === 0 && p.remaining !== 0 && status !== "idle") {
-      setBuzzerMsg("Full time. Buzzer.");
+      setBuzzerMsg(tx("sar.ann.fullTime"));
     }
     prev.current = { leftScore, rightScore, remaining, status };
   }, [leftLabel, rightLabel, leftScore, rightScore, remaining, status]);
@@ -3289,12 +3291,13 @@ const RecapStrip = memo(function RecapStrip({
   }>;
   onOpen: (n: number) => void;
 }) {
+  const { t: tx } = useI18n();
   if (!games || games.length === 0) return null;
   return (
     <div
       className="col-span-full -mt-1 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="list"
-      aria-label="Completed games"
+      aria-label={tx("sar.recap.completedAria")}
     >
       {games.map((g) => {
         const winLeft = g.winner_side === "left";
@@ -3305,7 +3308,7 @@ const RecapStrip = memo(function RecapStrip({
             type="button"
             onClick={() => onOpen(g.game_number)}
             className="shrink-0 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            aria-label={`Game ${g.game_number} details — ${g.left_label ?? "A"} ${g.left_score}, ${g.right_label ?? "B"} ${g.right_score}`}
+            aria-label={tx("sar.recap.gameAria", { n: g.game_number, left: g.left_label ?? "A", ls: g.left_score, right: g.right_label ?? "B", rs: g.right_score })}
             role="listitem"
           >
             G{g.game_number} ·{" "}
