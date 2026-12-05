@@ -59,7 +59,7 @@ import { createFreeClaimScopedFetch } from "@/lib/store/free-claim-scoped-fetch"
 import { createOrResumeGuestOrder, createOrResumeGuestPayment, GuestOrderCreationUncertain, type GuestOrderAttempt, type GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
 export { assertGuestPaymentResponse, createOrResumeGuestPayment } from "@/lib/store/guest-checkout-attempt";
 export type { GuestOrderInput, GuestOrderResult, GuestOrderAttempt, GuestPaymentResult } from "@/lib/store/guest-checkout-attempt";
-import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
+import { isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
 import { AsyncButton } from "@/components/ui/async-button";
 
 export const Route = createFileRoute("/checkout/guest")({
@@ -502,20 +502,20 @@ function GuestCheckoutPage() {
 
       {missingKit && (
         <div role="alert" className="mt-5 border-l-2 border-amber-300 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
-          Your kit details are no longer available in this tab. Reconfigure before paying.
+          {t("store.kit.checkout.lostDetails")}
           {slug && <button type="button" className="ml-2 min-h-11 font-semibold underline"
-            onClick={() => nav({ to: "/product/$slug", params: { slug } })}>Configure kit</button>}
+            onClick={() => nav({ to: "/product/$slug", params: { slug } })}>{t("store.kit.checkout.configureKit")}</button>}
         </div>
       )}
 
       {guestKit && (
-        <section aria-label="Your kit" className="mt-5 border-y border-amber-400/20 py-4 text-sm">
-          <h2 className="text-xs font-semibold uppercase text-amber-300">Your kit</h2>
-          <p className="mt-2 text-pearl">{guestVariant?.product_packages?.title ?? productTitle} · {guestVariant?.size ?? "One size"}</p>
-          <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values)}</p>
-          <p className="mt-1 text-pearl/75">Quantity {cart[0].quantity}</p>
+        <section aria-label={t("store.kit.summary.kit")} className="mt-5 border-y border-amber-400/20 py-4 text-sm">
+          <h2 className="text-xs font-semibold uppercase text-amber-300">{t("store.kit.summary.kit")}</h2>
+          <p className="mt-2 text-pearl">{guestVariant?.product_packages?.title ?? productTitle} · {guestVariant?.size ?? t("store.kit.summary.oneSize")}</p>
+          <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values, t)}</p>
+          <p className="mt-1 text-pearl/75">{t("store.kit.summary.quantity")} {cart[0].quantity}</p>
           {cart[0].quantity > 1 && isPersonalizedKit(guestKit.values) && (
-            <p role="note" className="mt-1 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
+            <p role="note" className="mt-1 text-xs leading-snug text-amber-200">{t("store.kit.samePrint")}</p>
           )}
           {activeQuote ? (
             <p className="mt-2 font-semibold text-pearl">
@@ -557,13 +557,13 @@ function GuestCheckoutPage() {
               className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90"
             >
               <div className="min-w-0 flex-1 truncate">
-                {l.title ?? "Item"}
+                {l.title ?? t("store.kit.checkout.itemFallback")}
                 {l.variant_label ? ` · ${l.variant_label}` : ""}
                 <span className="ml-2 text-[11px] text-pearl">{l.variant_id.slice(0, 8)}</span>
                 {l.customization && (
                   <span className="block text-[11px] text-amber-200">
-                    {kitSummary(l.customization.values)}
-                    {l.quantity > 1 && isPersonalizedKit(l.customization.values) ? " · same print on each" : ""}
+                    {kitSummary(l.customization.values, t)}
+                    {l.quantity > 1 && isPersonalizedKit(l.customization.values) ? ` · ${t("store.kit.checkout.samePrintEach")}` : ""}
                   </span>
                 )}
               </div>
