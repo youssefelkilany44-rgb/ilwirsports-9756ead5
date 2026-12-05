@@ -65,7 +65,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { warmPublicArenaOffline } from "@/lib/arena-offline";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { arenaDeadline, arenaSecondsRemaining, boundedArenaDuration, adjustLocalPenalty, undoLastArenaEvent, type ArenaLocalEvent } from "@/lib/arena-local-events";
-import { crossedArenaMilestone, arenaMilestoneLine, type ArenaMilestone } from "@/lib/arena-milestone";
+import { crossedArenaMilestone, arenaMilestoneKey, type ArenaMilestone } from "@/lib/arena-milestone";
 import {
   addArenaPlayer, renameArenaPlayer, removeArenaPlayer, recordArenaGoal,
   correctArenaScore, removeArenaGoal, assignArenaGoal, arenaTopScorers,
@@ -74,6 +74,7 @@ import {
 } from "@/lib/arena-player-goals";
 import { ArenaPlayerGoalsPanel } from "@/components/arena/ArenaPlayerGoalsPanel";
 import QRCode from "qrcode";
+import { useI18n } from "@/lib/i18n";
 import { captureArenaGame, upsertArenaGame, removeArenaGame, visibleArenaGames, restoreArenaGame, arenaStandings, isArenaGameRecord, type ArenaGameRecord } from "@/lib/arena-series";
 
 /* ─────────────────────────────── storage ─────────────────────────────── */
@@ -221,6 +222,7 @@ export function StandaloneArenaPage() {
     return () => { cancelled = true; };
   }, []);
   const { reduced: reducedMotion } = useMotionPreference();
+  const { t } = useI18n();
   const [offlineStatus, setOfflineStatus] = useState<"ready" | "unsupported" | "failed" | "warming">("warming");
   useEffect(() => {
     void warmPublicArenaOffline().then(setOfflineStatus);
@@ -291,7 +293,7 @@ export function StandaloneArenaPage() {
         announcer.speak(String(left), { priority: "high", dedupeKey: `count-${s.game}-${left}` });
       } else if (milestone !== null && !deliveredMilestonesRef.current.has(milestone)) {
         deliveredMilestonesRef.current.add(milestone);
-        const line = arenaMilestoneLine(milestone, s.game);
+        const line = t(arenaMilestoneKey(milestone, s.game));
         setMilestoneCaption(line);
         if (milestoneCaptionTimeoutRef.current !== null) window.clearTimeout(milestoneCaptionTimeoutRef.current);
         milestoneCaptionTimeoutRef.current = window.setTimeout(() => {
@@ -302,7 +304,7 @@ export function StandaloneArenaPage() {
         announcer.speak(line, { priority: "high", dedupeKey: `milestone-${s.game}-${milestone}` });
       } else if (s.duration >= 180 && left > 60 && left <= Math.floor(s.duration / 2) && midpointGameRef.current !== s.game) {
         midpointGameRef.current = s.game;
-        announcer.speak("Halfway. Workrate and respect.", { priority: "low", dedupeKey: `half-${s.game}` });
+        announcer.speak(t("asa.speak.halfway"), { priority: "low", dedupeKey: `half-${s.game}` });
       }
       if (left <= 0) {
         setRunning(false);
@@ -313,17 +315,18 @@ export function StandaloneArenaPage() {
         } catch {
           /* noop */
         }
+        const winnerName = s.leftScore > s.rightScore ? s.leftName : s.rightName;
         const winner =
           s.leftScore === s.rightScore
-            ? "It's a draw"
-            : `${s.leftScore > s.rightScore ? s.leftName : s.rightName} wins`;
+            ? t("asa.result.draw")
+            : t("asa.result.wins", { name: winnerName });
         setFinalResult(s.leftScore === s.rightScore
-          ? `Full time · Draw ${s.leftScore}–${s.rightScore}`
-          : `Full time · ${s.leftScore > s.rightScore ? s.leftName : s.rightName} wins ${s.leftScore}–${s.rightScore}`);
+          ? t("asa.result.fulltimeDraw", { left: s.leftScore, right: s.rightScore })
+          : t("asa.result.fulltimeWin", { name: winnerName, left: s.leftScore, right: s.rightScore }));
         // Let the selected final whistle/buzzer finish before announcing the real score.
         const delay = s.soundOn ? FULL_TIME_BUZZER_DURATION_MS : 0;
         finalVoiceTimeoutRef.current = window.setTimeout(() => {
-          announcer.speak(`Full time. ${winner}. ${s.leftScore} to ${s.rightScore}.`,
+          announcer.speak(t("asa.speak.fulltime", { winner, left: s.leftScore, right: s.rightScore }),
             { priority: "high", dedupeKey: `ft-${s.game}` });
           finalVoiceTimeoutRef.current = null;
         }, delay);
@@ -348,6 +351,7 @@ export function StandaloneArenaPage() {
     s.rightName,
     s.game,
     announcer,
+    t,
   ]);
 
   const start = useCallback(() => {
@@ -364,14 +368,14 @@ export function StandaloneArenaPage() {
       midpointGameRef.current = null;
       deliveredMilestonesRef.current.clear();
       setMilestoneCaption(null);
-      announcer.speak("ILWIR SPORTS. Iman, leadership, workrate, ikhlas, respect.",
+      announcer.speak(t("asa.speak.start"),
         { priority: "low", dedupeKey: `start-${s.game}` });
     }
     if (remaining <= 0) setRemaining(s.duration);
     endAtRef.current = arenaDeadline(Date.now(), remaining, s.duration);
     setHasStarted(true);
     setRunning(true);
-  }, [remaining, s.duration, s.seriesFinalized, s.game, s.hideEmptyCurrentRecord, hasStarted, announcer, patch]);
+  }, [remaining, s.duration, s.seriesFinalized, s.game, s.hideEmptyCurrentRecord, hasStarted, announcer, patch, t]);
   const pause = useCallback(() => {
     if (!endAtRef.current) return;
     setRemaining(arenaSecondsRemaining(endAtRef.current, Date.now()));
@@ -404,7 +408,7 @@ export function StandaloneArenaPage() {
       const next = correctArenaScore(cur, side, delta > 0 ? 1 : -1, goalId);
       if (next === cur) return cur;
       if (delta > 0) {
-        announcer.speak(`${side === "left" ? cur.leftName : cur.rightName} scores!`, {
+        announcer.speak(t("asa.speak.score", { name: side === "left" ? cur.leftName : cur.rightName }), {
           priority: "high",
           dedupeKey: `score-${side}-${next[side === "left" ? "leftScore" : "rightScore"]}`,
         });
@@ -445,7 +449,7 @@ export function StandaloneArenaPage() {
       const next = recordArenaGoal(cur, side, goalId, playerId);
       return next === cur ? cur : { ...next, hideEmptyCurrentRecord: false };
     });
-    announcer.speak(`Goal! ${player.name}`, { priority: "high", dedupeKey: `player-goal-${goalId}` });
+    announcer.speak(t("asa.speak.playerGoal", { name: player.name }), { priority: "high", dedupeKey: `player-goal-${goalId}` });
   };
   const reassignGoal = (goalId: string, playerId: string | null) => {
     setS(cur => cur.seriesFinalized ? cur : assignArenaGoal(cur, goalId, playerId));
@@ -491,7 +495,7 @@ export function StandaloneArenaPage() {
   const nextGame = () => {
     if (running || s.seriesFinalized) return;
     goToGame(s.game + 1, true);
-    announcer.speak(`Game ${s.game + 1}. Let's play.`, {
+    announcer.speak(t("asa.speak.gameStart", { game: s.game + 1 }), {
       priority: "high",
       dedupeKey: `g-${s.game + 1}`,
     });
@@ -500,7 +504,7 @@ export function StandaloneArenaPage() {
   const deleteRecordedGame = (gameNumber: number) => {
     if (running || s.seriesFinalized) return;
     const game = savedGames.find((record) => record.game === gameNumber);
-    if (!game || !window.confirm(`Delete Game ${gameNumber} (${game.leftName} ${game.leftScore}–${game.rightScore} ${game.rightName}) from this device? Standings will recalculate. This cannot be undone.`)) return;
+    if (!game || !window.confirm(t("asa.confirm.deleteGame", { game: gameNumber, leftName: game.leftName, leftScore: game.leftScore, rightScore: game.rightScore, rightName: game.rightName }))) return;
     const records = removeArenaGame(s.gameRecords, gameNumber);
     if (gameNumber === s.game) {
       const alternate = records.filter((record) => record.game < gameNumber).at(-1)
@@ -515,12 +519,12 @@ export function StandaloneArenaPage() {
     } else {
       setS((cur) => ({ ...cur, gameRecords: records }));
     }
-    setLastDeletionNotice(`Game ${gameNumber} removed locally. Standings updated.`);
+    setLastDeletionNotice(t("asa.notice.gameRemoved", { game: gameNumber }));
   };
 
   const finalizeSeries = () => {
     if (running || s.seriesFinalized) return;
-    if (!window.confirm("Finalize this local game series and save its results in this browser?")) return;
+    if (!window.confirm(t("asa.confirm.finalize"))) return;
     const completed = s.hideEmptyCurrentRecord
       ? [...s.gameRecords]
       : upsertArenaGame(s.gameRecords, captureArenaGame(s, true));
@@ -533,7 +537,7 @@ export function StandaloneArenaPage() {
     setHistoryOpen(true);
   };
   const startNewSeries = () => {
-    if (!window.confirm("Start a new scoreboard? Finalized results remain in this browser's history.")) return;
+    if (!window.confirm(t("asa.confirm.newSeries"))) return;
     reset();
     setS(DEFAULT_STATE);
     setRemaining(DEFAULT_STATE.duration);
@@ -720,15 +724,15 @@ export function StandaloneArenaPage() {
           to="/"
           onClick={() => { if (s.seriesFinalized) window.localStorage.removeItem(LS_KEY); }}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-          aria-label="Close arena"
+          aria-label={t("asa.closeAria")}
         >
-          <X className="h-4 w-4" aria-hidden /> Close
+          <X className="h-4 w-4" aria-hidden /> {t("asa.close")}
         </Link>
-        <div className="flex min-w-0 items-center gap-2" aria-label={`ILWIR Arena, game ${s.game}`}>
+        <div className="flex min-w-0 items-center gap-2" aria-label={t("asa.headerAria", { game: s.game })}>
           <img src={ilwirLogo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
           <div className="min-w-0 leading-tight">
             <div className="truncate text-[11px] font-black uppercase tracking-[0.1em] text-white">ILWIR Arena</div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">Game {s.game}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">{t("asa.gameLabel", { game: s.game })}</div>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -736,9 +740,9 @@ export function StandaloneArenaPage() {
             role="status"
             aria-live="polite"
             className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-200 ring-1 ring-emerald-400/40"
-            title="Standalone — runs 100% locally, no network required"
+            title={t("asa.offline.title")}
           >
-            {offlineStatus === "ready" ? "Offline shell prepared" : offlineStatus === "warming" ? "Preparing offline" : "Local timer · cache unavailable"}
+            {offlineStatus === "ready" ? t("asa.offline.ready") : offlineStatus === "warming" ? t("asa.offline.warming") : t("asa.offline.unavailable")}
           </span>
           {/* Secondary controls — collapse behind ⋯ on portrait mobile to
               match /sessions/$id/arena. Fullscreen stays visible. */}
@@ -747,9 +751,9 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={toggleAnnouncer}
               aria-pressed={announcerOn}
-              aria-label={announcerOn ? "Turn announcer off" : "Turn announcer on"}
+              aria-label={announcerOn ? t("asa.announcer.offAria") : t("asa.announcer.onAria")}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              title={announcerOn ? "Announcer on" : "Announcer off"}
+              title={announcerOn ? t("asa.announcer.onTitle") : t("asa.announcer.offTitle")}
             >
               {announcerOn ? (
                 <Megaphone className="h-4 w-4" aria-hidden />
@@ -761,7 +765,7 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={() => patch({ soundOn: !s.soundOn })}
               aria-pressed={s.soundOn}
-              aria-label={s.soundOn ? "Mute sound" : "Unmute sound"}
+              aria-label={s.soundOn ? t("asa.sound.mute") : t("asa.sound.unmute")}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               {s.soundOn ? (
@@ -774,8 +778,8 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={previewSelectedBuzzer}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              aria-label="Test buzzer"
-              title="Test buzzer"
+              aria-label={t("asa.buzzer.test")}
+              title={t("asa.buzzer.test")}
             >
               <Bell className="h-4 w-4" aria-hidden />
             </button>
@@ -791,7 +795,7 @@ export function StandaloneArenaPage() {
             }}
           >
             <summary
-              aria-label="More controls"
+              aria-label={t("asa.more.aria")}
               aria-haspopup="menu"
               aria-controls="staff-arena-overflow-menu"
               className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
@@ -801,7 +805,7 @@ export function StandaloneArenaPage() {
             <div
               id="staff-arena-overflow-menu"
               role="menu"
-              aria-label="More arena controls"
+              aria-label={t("asa.more.menuAria")}
               className="absolute right-0 z-50 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-black/85 p-2 shadow-2xl backdrop-blur-md"
             >
               <button
@@ -816,7 +820,7 @@ export function StandaloneArenaPage() {
                 ) : (
                   <MicOff className="h-4 w-4" aria-hidden />
                 )}
-                {announcerOn ? "Announcer on" : "Announcer off"}
+                {announcerOn ? t("asa.announcer.onTitle") : t("asa.announcer.offTitle")}
               </button>
               <button
                 type="button"
@@ -830,7 +834,7 @@ export function StandaloneArenaPage() {
                 ) : (
                   <VolumeX className="h-4 w-4" aria-hidden />
                 )}
-                {s.soundOn ? "Mute sound" : "Unmute sound"}
+                {s.soundOn ? t("asa.sound.mute") : t("asa.sound.unmute")}
               </button>
               <button
                 type="button"
@@ -838,7 +842,7 @@ export function StandaloneArenaPage() {
                 role="menuitem"
                 className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                <Bell className="h-4 w-4" aria-hidden /> Test buzzer
+                <Bell className="h-4 w-4" aria-hidden /> {t("asa.buzzer.test")}
               </button>
             </div>
           </details>
@@ -846,7 +850,7 @@ export function StandaloneArenaPage() {
             type="button"
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            aria-label={fs ? "Exit fullscreen" : "Enter fullscreen"}
+            aria-label={fs ? t("asa.fs.exit") : t("asa.fs.enter")}
           >
             {fs ? (
               <Minimize2 className="h-4 w-4" aria-hidden />
@@ -858,8 +862,8 @@ export function StandaloneArenaPage() {
       </header>
 
       {/* Game switcher persists local results before changing games. */}
-      <nav aria-label="Arena games" className="relative z-20 flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#071119] px-3 py-2 sm:px-6">
-        <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">Games</span>
+      <nav aria-label={t("asa.games.aria")} className="relative z-20 flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#071119] px-3 py-2 sm:px-6">
+        <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">{t("asa.games.label")}</span>
         {savedGames.map((record) => (
           <button key={record.game} type="button" onClick={() => goToGame(record.game)}
             disabled={running || s.seriesFinalized}
@@ -867,27 +871,27 @@ export function StandaloneArenaPage() {
             className={record.game === s.game
               ? "min-h-11 shrink-0 rounded-xl border border-emerald-400/70 bg-emerald-400 px-3 text-xs font-black text-black"
               : "min-h-11 shrink-0 rounded-xl border border-white/25 bg-[#182a35] px-3 text-xs font-bold text-white disabled:opacity-55"}>
-            Game {record.game}{record.completed ? " ✓" : ""}
+            {t("asa.gameLabel", { game: record.game })}{record.completed ? " ✓" : ""}
           </button>
         ))}
         <button type="button" onClick={() => setShareOpen((v) => !v)} aria-expanded={shareOpen}
           className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-bold text-white">
-          <Share2 className="h-4 w-4" aria-hidden /> Share QR
+          <Share2 className="h-4 w-4" aria-hidden /> {t("asa.shareQr")}
         </button>
         <button type="button" onClick={finalizeSeries} disabled={running || s.seriesFinalized}
-          title={running ? "Pause the clock before finalizing" : "Finish this local game series"}
+          title={running ? t("asa.finalize.titleRunning") : t("asa.finalize.titleIdle")}
           className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-300/10 px-3 text-xs font-black text-amber-100 disabled:opacity-40">
-          <CheckCircle2 className="h-4 w-4" aria-hidden /> Finalize
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> {t("asa.finalize")}
         </button>
       </nav>
       {shareOpen && (
-        <section aria-label="Share ILWIR Sports play" className="relative z-20 mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-3 border-b border-emerald-400/20 bg-[#0b1722] px-4 py-4">
-          {qrData ? <img alt="QR code to open ilwirsports.app/play" src={qrData} width={128} height={128} className="h-32 w-32 rounded-xl border-4 border-white bg-white p-1" /> : <span className="text-sm text-white/80">QR unavailable — use the link below.</span>}
+        <section aria-label={t("asa.share.aria")} className="relative z-20 mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-3 border-b border-emerald-400/20 bg-[#0b1722] px-4 py-4">
+          {qrData ? <img alt={t("asa.share.qrAlt")} src={qrData} width={128} height={128} className="h-32 w-32 rounded-xl border-4 border-white bg-white p-1" /> : <span className="text-sm text-white/80">{t("asa.share.qrUnavailable")}</span>}
           <div className="max-w-[210px] space-y-2">
-            <p className="text-sm font-black text-white">Scan to play on ILWIR SPORTS</p>
+            <p className="text-sm font-black text-white">{t("asa.share.scan")}</p>
             <a href={ARENA_PLAY_URL} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-emerald-200 underline">{ARENA_PLAY_URL}</a>
             <button type="button" onClick={() => { void navigator.clipboard?.writeText(ARENA_PLAY_URL); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 px-3 text-xs font-bold text-white">
-              <ClipboardCopy className="h-4 w-4" aria-hidden /> Copy link
+              <ClipboardCopy className="h-4 w-4" aria-hidden /> {t("asa.share.copy")}
             </button>
           </div>
         </section>

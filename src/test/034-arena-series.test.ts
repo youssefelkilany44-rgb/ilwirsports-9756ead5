@@ -57,7 +57,7 @@ describe("034 offline Arena game ledger", () => {
     expect(src).not.toMatch(/supabase|createServerFn|session_id|fetch\(/);
     const arena=readFileSync("src/components/arena/StandaloneArenaPage.tsx","utf8");
     expect(arena).toContain('const LS_ARCHIVE_KEY = "ilwir.arena.finished-series.v1";');
-    expect(arena).toContain('aria-label="Arena games"');
+    expect(arena).toContain('aria-label={t("asa.games.aria")}');
     expect(arena).toContain('aria-label="Arena final standings"');
     expect(arena).toContain('const nextGame = () => {');
     expect(arena).toContain('goToGame(s.game + 1, true)');
@@ -65,6 +65,6 @@ describe("034 offline Arena game ledger", () => {
     expect(arena).toContain('ARENA_PLAY_URL = "https://ilwirsports.app/play"');
     expect(arena).not.toContain('<option value="siren">');
     expect(arena).toContain('aria-label="Buzzer sound"');
-    expect(arena).toContain('aria-label="Share ILWIR Sports play"');
+    expect(arena).toContain('aria-label={t("asa.share.aria")}');
   });
 });
