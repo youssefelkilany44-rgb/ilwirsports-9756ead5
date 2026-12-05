@@ -255,7 +255,7 @@ function IndoorWeather({
             </p>
             {arrivalWeather?.forecastFor && (
               <p className="mt-1 text-[10px] text-sky-100/80">
-                Forecast for {formatSourceTime(arrivalWeather.forecastFor, arrivalWeather.timezone, t)} · model estimate
+                {t("hk.wxForecastFor", { time: formatSourceTime(arrivalWeather.forecastFor, arrivalWeather.timezone, t) })}
               </p>
             )}
           </div>

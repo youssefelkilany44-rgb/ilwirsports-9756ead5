@@ -25,10 +25,12 @@ import {
   getDeviceToken,
 } from "@/lib/fcm";
 import { usePushState } from "@/hooks/use-push-state";
+import { useI18n } from "@/lib/i18n";
 
 const RETRY_MAX = 3;
 
 export function PushSubscribeCard() {
+  const { t } = useI18n();
   const snapshot = usePushState();
   const [busy, setBusy] = useState(false);
 
@@ -158,12 +160,10 @@ export function PushSubscribeCard() {
       <div className="rounded-2xl border border-rose-400/30 bg-rose-400/5 p-4">
         <p className="flex items-center gap-2 text-sm font-semibold text-pearl">
           <BellOff className="h-4 w-4 text-rose-300" />
-          Blocked in browser
+          {t("hk.pushBlockedTitle")}
         </p>
         <p className="mt-1 text-[11px] text-mist">
-          Push notifications are blocked for this site. To enable them, open your browser's site
-          settings (tap the lock icon in the address bar) and allow Notifications, then reload this
-          page.
+          {t("hk.pushBlockedBody")}
         </p>
       </div>
     );

@@ -144,6 +144,7 @@ function deriveState(session: SessionLite): SessionState {
  * public → /join/<slug>, otherwise → /invite/<CODE>. Never uses
  * window.location.origin or raw UUIDs when a slug / code is available. */
 import { buildSessionShareUrl } from "@/lib/routes";
+import { useI18n } from "@/lib/i18n";
 function buildSessionUrl(session: SessionLite): string {
   const id = (session.id ?? "").trim();
   if (!id) throw new Error("Missing session id");
@@ -319,6 +320,7 @@ export function ShareSheet({
   isHost?: boolean;
   joinedCount?: number | null;
 }) {
+  const { t } = useI18n();
   // For non-PUBLIC sessions the canonical share URL is `/invite/<TOKEN>`.
   // When the host opens the sheet we ensure a primary, non-revoked link
   // invite exists and feed its token into `buildSessionUrl` so we never
@@ -515,7 +517,7 @@ export function ShareSheet({
         onClick={() => setPreviewOpen(true)}
         className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full border border-[var(--hairline-soft)] bg-card/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)]"
       >
-        <Eye className="h-3 w-3" /> Preview share
+        <Eye className="h-3 w-3" /> {t("hk.previewShare")}
         <span className="ml-1 rounded-full border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[9px] tracking-wider text-emerald">
           {state.toUpperCase()}
         </span>
