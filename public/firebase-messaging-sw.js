@@ -321,7 +321,15 @@ self.addEventListener("notificationclick", (event) => {
     (event.action === "release" && d.releaseUrl) ||
     d.url ||
     "/";
-  const url = targetUrl;
+  // Only ever open a page on this site. A push payload that names another
+  // origin (a bad campaign URL) falls back to the home page.
+  let url = "/";
+  try {
+    const resolved = new URL(String(targetUrl), self.location.origin);
+    if (resolved.origin === self.location.origin) {
+      url = resolved.pathname + resolved.search + resolved.hash;
+    }
+  } catch {}
   const campaignId = d.campaignId;
   const notificationId = d.notificationId;
   const trackToken = d.trackToken;

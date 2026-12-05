@@ -1,4 +1,5 @@
 import { signPushTrackToken } from "./push-track-token.server";
+import { sanitizePushUrl } from "./safe-push-url";
 /**
  * Firebase Admin helpers (server only).
  * Mints an OAuth2 access token from the service-account JSON via a signed
@@ -224,7 +225,10 @@ export type FcmSendResult = {
 
 export function buildFcmPayload(input: FcmSendInput): { message: Record<string, unknown> } {
   const data: Record<string, string> = {};
-  if (input.url) data.url = input.url;
+  // Old campaign rows may predate the write-time check: never ship a URL that
+  // points off ilwirsports.app. The service worker then falls back to "/".
+  const safePushUrl = sanitizePushUrl(input.url);
+  if (safePushUrl) data.url = safePushUrl;
   if (input.campaignId) data.campaignId = input.campaignId;
   if (input.notificationId) {
     data.notificationId = input.notificationId;
