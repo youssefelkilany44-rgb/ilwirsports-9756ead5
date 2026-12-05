@@ -66,14 +66,14 @@ type FilterTab =
   | "venue"
   | "uploads";
 
-const REJECT_REASONS = [
-  "Amount mismatch",
-  "Screenshot unclear",
-  "Receiver mismatch",
-  "Suspicious transaction",
-  "Invalid payment proof",
-  "Cropped screenshot",
-];
+const REJECT_REASON_KEYS = [
+  "sd.pay.flag.amountMismatch",
+  "sd.pay.flag.screenshotUnclear",
+  "sd.pay.flag.receiverMismatch",
+  "sd.pay.flag.suspiciousTransaction",
+  "sd.pay.flag.invalidProof",
+  "sd.pay.flag.croppedScreenshot",
+] as const;
 
 import { isSuspicious, buildHashCounts } from "@/lib/payment-suspicious";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -1468,6 +1468,7 @@ function QuickReuploadActions({
   flags: any;
   onRequest: (reason: string) => void;
 }) {
+  const { t } = useI18n();
   const missing: string[] = Array.isArray(flags?.missing_fields) ? flags.missing_fields : [];
   const lowConfidence = flags?.low_confidence === true;
   const suspiciousQr = flags?.looks_ai_generated === true || flags?.tamper_suspected === true;
@@ -1477,41 +1478,36 @@ function QuickReuploadActions({
   if (missing.includes("amount") || amountMismatch) {
     actions.push({
       key: "amount",
-      label: "Request clearer amount",
-      reason:
-        "Please re-upload the receipt with the RM amount fully visible — the value couldn't be read from the previous screenshot.",
+      label: t("sd.pay.reupload.amountLabel"),
+      reason: t("sd.pay.reupload.amountReason"),
     });
   }
   if (missing.includes("receiver")) {
     actions.push({
       key: "receiver",
-      label: "Request receiver name",
-      reason:
-        "Please re-upload showing the recipient's name clearly — last screenshot didn't show who was paid.",
+      label: t("sd.pay.reupload.receiverLabel"),
+      reason: t("sd.pay.reupload.receiverReason"),
     });
   }
   if (missing.includes("txn_id")) {
     actions.push({
       key: "txn_id",
-      label: "Request transaction ID",
-      reason:
-        "Please re-upload showing the transaction/reference ID — we couldn't find it on the previous screenshot.",
+      label: t("sd.pay.reupload.txnLabel"),
+      reason: t("sd.pay.reupload.txnReason"),
     });
   }
   if (suspiciousQr) {
     actions.push({
       key: "qr",
-      label: "Re-upload original screenshot",
-      reason:
-        "The receipt looked edited or re-photographed. Please share the original screenshot straight from your banking app — no crops or edits.",
+      label: t("sd.pay.reupload.originalLabel"),
+      reason: t("sd.pay.reupload.originalReason"),
     });
   }
   if (lowConfidence && actions.length === 0) {
     actions.push({
       key: "clearer",
-      label: "Request sharper screenshot",
-      reason:
-        "Screenshot wasn't sharp enough to read with confidence. Please upload the original, full-screen capture from your banking app.",
+      label: t("sd.pay.reupload.sharperLabel"),
+      reason: t("sd.pay.reupload.sharperReason"),
     });
   }
 
@@ -1520,7 +1516,7 @@ function QuickReuploadActions({
   return (
     <div className="mt-3 rounded-xl border border-gold/30 bg-gold/5 p-2.5">
       <p className="mb-1.5 flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
-        <RefreshCcw className="h-2.5 w-2.5" /> Quick re-upload request
+        <RefreshCcw className="h-2.5 w-2.5" /> {t("sd.pay.reupload.quickTitle")}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {actions.map((a) => (
@@ -1546,13 +1542,14 @@ function RejectReasonSheet({
   onCancel: () => void;
   onSubmit: (reason: string) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [picked, setPicked] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const reason = (picked ?? custom).trim();
   const valid = reason.length >= 3;
-  const title = mode === "reject" ? "Reject receipt" : "Request re-upload";
-  const cta = mode === "reject" ? "Confirm rejection" : "Send re-upload request";
+  const title = mode === "reject" ? t("sd.pay.reject.titleReject") : t("sd.pay.reject.titleReupload");
+  const cta = mode === "reject" ? t("sd.pay.reject.ctaReject") : t("sd.pay.reject.ctaReupload");
 
   async function go() {
     if (!valid) return;
@@ -1580,31 +1577,30 @@ function RejectReasonSheet({
           </div>
           <button
             onClick={onCancel}
-            aria-label="Close reject reason dialog"
+            aria-label={t("sd.pay.aria.closeRejectDialog")}
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
         <p className="mb-3 text-[12px] leading-relaxed text-mist">
-          The participant will receive a notification with this reason and a polished message in
-          their chat thread.
+          {t("sd.pay.reject.notice")}
         </p>
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {REJECT_REASONS.map((r) => (
+          {REJECT_REASON_KEYS.map((rk) => (
             <button
-              key={r}
+              key={rk}
               onClick={() => {
-                setPicked(r);
+                setPicked(t(rk));
                 setCustom("");
               }}
               className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
-                picked === r
+                picked === t(rk)
                   ? "border-destructive bg-destructive/15 text-destructive"
                   : "border-border bg-background text-mist hover:text-pearl"
               }`}
             >
-              {r}
+              {t(rk)}
             </button>
           ))}
         </div>
@@ -1614,7 +1610,7 @@ function RejectReasonSheet({
             setCustom(e.target.value);
             setPicked(null);
           }}
-          placeholder="Or write a custom reason…"
+          placeholder={t("sd.pay.reject.customPlaceholder")}
           maxLength={300}
           rows={3}
           className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-destructive focus:outline-none"
@@ -1659,6 +1655,7 @@ function ReceiptPreviewModal({
   onApprove: () => Promise<void> | void;
   onReject: () => void;
 }) {
+  const { t } = useI18n();
   const [zoom, setZoom] = useState(1);
   const name = row.profiles?.display_name ?? "Player";
   const suspicious = isSuspicious(row, fee);
@@ -1669,14 +1666,14 @@ function ReceiptPreviewModal({
     <div className="fixed inset-0 z-[120] flex flex-col bg-black/90 backdrop-blur-md">
       <header className="flex items-center justify-between border-b border-white/10 px-5 py-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Receipt</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">{t("sd.pay.table.receipt")}</p>
           <h3 className="font-display text-base font-bold text-pearl">{name}</h3>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-            aria-label="Zoom out"
+            aria-label={t("sd.pay.aria.zoomOut")}
             className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
             <ZoomOut className="h-4 w-4" aria-hidden />
@@ -1684,7 +1681,7 @@ function ReceiptPreviewModal({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
-            aria-label="Zoom in"
+            aria-label={t("sd.pay.aria.zoomIn")}
             className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
             <ZoomIn className="h-4 w-4" aria-hidden />
@@ -1692,7 +1689,7 @@ function ReceiptPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close payment thread"
+            aria-label={t("sd.pay.aria.closeThread")}
             className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -1705,7 +1702,7 @@ function ReceiptPreviewModal({
           <div className="grid min-h-full place-items-center">
             <PrivateReceiptImage
               src={row.receipt_url}
-              alt="Receipt"
+              alt={t("sd.pay.table.receipt")}
               className="max-h-[70vh] origin-center rounded-2xl shadow-2xl"
               imgClassName="max-h-[70vh] rounded-2xl"
             />
@@ -1714,7 +1711,7 @@ function ReceiptPreviewModal({
           <div className="grid h-full place-items-center text-mist">
             <div className="text-center">
               <MapPin className="mx-auto h-8 w-8 text-gold" />
-              <p className="mt-3 text-[13px]">Pay-at-venue claim · no receipt to preview</p>
+              <p className="mt-3 text-[13px]">{t("sd.pay.table.payAtVenueClaim")}</p>
             </div>
           </div>
         )}
@@ -1723,17 +1720,17 @@ function ReceiptPreviewModal({
       <div className="border-t border-white/10 bg-black/60 p-4">
         <div className="mb-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
           <div>
-            <p className="text-mist">Amount</p>
+            <p className="text-mist">{t("sd.pay.table.amount")}</p>
             <p className="mt-0.5 font-display text-sm text-pearl">
               {amount ? `${currency} ${amount}` : "—"}
             </p>
           </div>
           <div>
-            <p className="text-mist">Submitted</p>
+            <p className="text-mist">{t("sd.pay.table.submitted")}</p>
             <p className="mt-0.5 text-[11px] text-pearl">{formatTime(row.created_at)}</p>
           </div>
           <div>
-            <p className="text-mist">Status</p>
+            <p className="text-mist">{t("sd.pay.table.status")}</p>
             <div className="mt-0.5">
               <StatusBadge status={row.status} />
             </div>
@@ -1778,6 +1775,7 @@ function AuditLogDrawer({
   loading?: boolean;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-[115] flex justify-end bg-black/70 backdrop-blur-sm">
       <motion.div
@@ -1787,12 +1785,12 @@ function AuditLogDrawer({
       >
         <header className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Audit log</p>
-            <h3 className="font-display text-base font-bold text-pearl">Moderation history</h3>
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">{t("sd.pay.table.auditLog")}</p>
+            <h3 className="font-display text-base font-bold text-pearl">{t("sd.pay.table.moderationHistory")}</h3>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t("sd.pay.aria.closeDialog")}
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -1800,14 +1798,14 @@ function AuditLogDrawer({
         </header>
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
           {loading && rows.length === 0 && (
-            <div className="space-y-2" aria-label="Loading audit log">
+            <div className="space-y-2" aria-label={t("sd.pay.audit.loading")}>
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="h-16 w-full animate-pulse rounded-xl bg-graphite/70" />
               ))}
             </div>
           )}
           {!loading && rows.length === 0 && (
-            <p className="py-8 text-center text-[12px] text-mist">No actions yet.</p>
+            <p className="py-8 text-center text-[12px] text-mist">{t("sd.pay.table.noActions")}</p>
           )}
           {rows.map((r) => {
             const tone =
@@ -1818,7 +1816,7 @@ function AuditLogDrawer({
                   : "border-gold/40 bg-gold/10 text-gold";
             const target =
               r.payment?.profiles?.display_name ?? r.payment?.profiles?.username ?? "Participant";
-            const actor = r.actor?.display_name ?? r.actor?.username ?? "Host";
+            const actor = r.actor?.display_name ?? r.actor?.username ?? t("sd.pay.table.host");
             return (
               <div key={r.id} className="rounded-xl border border-border bg-background p-3">
                 <div className="flex items-center justify-between">
@@ -1855,6 +1853,7 @@ function PaymentThreadSheet({
   name: string;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const list = useServerFn(listPaymentMessages);
   const send = useServerFn(sendPaymentMessage);
   const [body, setBody] = useState("");
@@ -1864,10 +1863,10 @@ function PaymentThreadSheet({
   const qc = useQueryClient();
 
   const QUICK = [
-    "Receipt approved ✅",
-    "Please resend a clearer photo",
-    "Amount mismatch — please check",
-    "See you at the venue",
+    t("sd.pay.quick.presetApproved"),
+    t("sd.pay.quick.presetClearer"),
+    t("sd.pay.quick.presetAmountMismatch"),
+    t("sd.pay.quick.presetSeeYou"),
   ];
 
   const { data: msgs } = useQuery({
@@ -1917,7 +1916,7 @@ function PaymentThreadSheet({
       const { data: signed } = await supabase.storage
         .from("chat-media")
         .createSignedUrl(path, 60 * 60);
-      if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      if (!signed?.signedUrl) throw new Error(t("sd.pay.toast.signUploadFailed"));
       await send({
         data: {
           session_id: sessionId,
@@ -1956,7 +1955,7 @@ function PaymentThreadSheet({
           </div>
           <button
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t("sd.pay.aria.closeDialog")}
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -2025,12 +2024,12 @@ function PaymentThreadSheet({
           {replyTo && (
             <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-emerald-core bg-background px-3 py-1.5">
               <p className="flex-1 truncate text-[11px] italic text-mist">
-                Replying: {replyTo.body}
+                {t("sd.pay.thread.replying", { body: replyTo.body })}
               </p>
               <button
                 onClick={() => setReplyTo(null)}
                 className="text-mist"
-                aria-label="Cancel reply"
+                aria-label={t("sd.pay.aria.cancelReply")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -2053,7 +2052,7 @@ function PaymentThreadSheet({
               onClick={() => fileRef.current?.click()}
               disabled={busy}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-background text-mist disabled:opacity-50"
-              aria-label="Attach image"
+              aria-label={t("sd.pay.aria.attachImage")}
             >
               <ImageIcon className="h-4 w-4" />
             </button>
@@ -2066,7 +2065,7 @@ function PaymentThreadSheet({
                   submit();
                 }
               }}
-              placeholder="Message…"
+              placeholder={t("sd.pay.thread.messagePlaceholder")}
               className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
             />
             <button
@@ -2083,20 +2082,10 @@ function PaymentThreadSheet({
   );
 }
 
-const MOD_REASONS: Record<"block" | "remove" | "reinstate", string[]> = {
-  block: [
-    "Repeated payment fraud",
-    "Disruptive behaviour",
-    "Banned for safety",
-    "Violated session rules",
-  ],
-  remove: [
-    "No-show",
-    "Spot needed for waitlist",
-    "Player requested withdrawal",
-    "Duplicate sign-up",
-  ],
-  reinstate: ["Issue resolved", "Mistaken action", "Payment now confirmed", "Player apologised"],
+const MOD_REASON_KEYS: Record<"block" | "remove" | "reinstate", string[]> = {
+  block: ["sd.pay.reason.fraud", "sd.pay.reason.disruptive", "sd.pay.reason.banned", "sd.pay.reason.rules"],
+  remove: ["sd.pay.reason.noShow", "sd.pay.reason.waitlist", "sd.pay.reason.withdrawal", "sd.pay.reason.duplicate"],
+  reinstate: ["sd.pay.reason.issueResolved", "sd.pay.reason.mistaken", "sd.pay.reason.paymentConfirmed", "sd.pay.reason.apology"],
 };
 
 function ModerationConfirmDialog({
@@ -2112,6 +2101,7 @@ function ModerationConfirmDialog({
   onCancel: () => void;
   onConfirm: (reason?: string, notes?: string) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const requiresReason = kind === "block" || kind === "remove" || kind === "reinstate";
   const [picked, setPicked] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
@@ -2131,38 +2121,38 @@ function ModerationConfirmDialog({
     }
   > = {
     block: {
-      eyebrow: "Block participant",
-      title: `Block ${name}?`,
-      body: "Their QR pass is invalidated, chat access is revoked, and the latest payment is rejected. They will be notified.",
-      cta: "Confirm block",
+      eyebrow: t("sd.pay.mod.blockEyebrow"),
+      title: t("sd.pay.mod.blockTitle", { name }),
+      body: t("sd.pay.mod.blockBody"),
+      cta: t("sd.pay.mod.confirmBlock"),
       tone: "destructive",
     },
     remove: {
-      eyebrow: "Remove access",
-      title: `Remove ${name}?`,
-      body: "Their access is revoked but they can re-request to join later. They will be notified.",
-      cta: "Confirm remove",
+      eyebrow: t("sd.pay.mod.removeEyebrow"),
+      title: t("sd.pay.mod.removeTitle", { name }),
+      body: t("sd.pay.mod.removeBody"),
+      cta: t("sd.pay.mod.confirmRemove"),
       tone: "destructive",
     },
     reinstate: {
-      eyebrow: "Reinstate access",
-      title: `Reinstate ${name}?`,
-      body: "Their QR pass and chat access are restored immediately. They will be notified.",
-      cta: "Confirm reinstate",
+      eyebrow: t("sd.pay.mod.reinstateEyebrow"),
+      title: t("sd.pay.mod.reinstateTitle", { name }),
+      body: t("sd.pay.mod.reinstateBody"),
+      cta: t("sd.pay.mod.confirmReinstate"),
       tone: "emerald",
     },
     revokeQr: {
-      eyebrow: "Revoke QR",
-      title: `Revoke QR for ${name}?`,
-      body: "Active QR codes for this participant are invalidated immediately. They can refresh to issue a new one if still active.",
-      cta: "Revoke QR",
+      eyebrow: t("sd.pay.mod.revokeQrEyebrow"),
+      title: t("sd.pay.mod.revokeQrTitle", { name }),
+      body: t("sd.pay.mod.revokeQrBody"),
+      cta: t("sd.pay.mod.revokeQrCta"),
       tone: "gold",
     },
     confirmVenue: {
-      eyebrow: "Confirm venue payment",
-      title: `Confirm payment from ${name}?`,
-      body: "Their pay-at-venue claim is approved and the QR Attendance Pass unlocks. They will be notified.",
-      cta: "Confirm payment",
+      eyebrow: t("sd.pay.venue.eyebrow"),
+      title: t("sd.pay.venue.title", { name }),
+      body: t("sd.pay.venue.body"),
+      cta: t("sd.pay.venue.cta"),
       tone: "emerald",
     },
   };
@@ -2210,7 +2200,7 @@ function ModerationConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist disabled:opacity-50"
-            aria-label="Cancel"
+            aria-label={t("sd.pay.aria.cancel")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -2220,19 +2210,19 @@ function ModerationConfirmDialog({
         {requiresReason && (
           <>
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
-              Moderation reason <span className="text-destructive">*</span>
+              {t("sd.pay.mod.reasonLabel")} <span className="text-destructive">*</span>
             </p>
             <div className="mb-2 flex flex-wrap gap-1.5">
-              {MOD_REASONS[kind as "block" | "remove" | "reinstate"].map((r) => (
+              {MOD_REASON_KEYS[kind as "block" | "remove" | "reinstate"].map((rk) => (
                 <button
-                  key={r}
+                  key={rk}
                   onClick={() => {
-                    setPicked(r);
+                    setPicked(t(rk));
                     setCustom("");
                   }}
                   disabled={busy}
                   className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
-                    picked === r
+                    picked === t(rk)
                       ? m.tone === "destructive"
                         ? "border-destructive bg-destructive/15 text-destructive"
                         : m.tone === "gold"
@@ -2241,7 +2231,7 @@ function ModerationConfirmDialog({
                       : "border-border bg-background text-mist hover:text-pearl"
                   }`}
                 >
-                  {r}
+                  {t(rk)}
                 </button>
               ))}
             </div>
@@ -2251,22 +2241,22 @@ function ModerationConfirmDialog({
                 setCustom(e.target.value);
                 setPicked(null);
               }}
-              placeholder="Or write a custom reason…"
+              placeholder={t("sd.pay.reject.customPlaceholder")}
               maxLength={200}
               rows={2}
               disabled={busy}
               className="w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-pearl/40 focus:outline-none"
             />
             <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
-              Notes{" "}
+              {t("sd.pay.mod.notesLabel")}{" "}
               <span className="text-mist normal-case tracking-normal font-normal">
-                (optional)
+                {t("sd.pay.mod.optional")}
               </span>
             </p>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Internal context — shared with the participant in the notification."
+              placeholder={t("sd.pay.mod.internalNote")}
               maxLength={400}
               rows={2}
               disabled={busy}
