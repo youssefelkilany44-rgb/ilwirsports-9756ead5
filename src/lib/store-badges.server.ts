@@ -133,90 +133,13 @@ export async function computeBestSellerIds(
     console.warn("[store-badges] cache table read failed:", (e as Error).message);
   }
 
-  try {
-    const since = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString();
-    // Real paid orders in window.
-    const {
-      data: orders,
-      count: orderCount,
-      error: ordersError,
-    } = await supabaseAdmin
-      .from("orders")
-      .select("id, status, created_at", { count: "exact" })
-      .gte("created_at", since)
-      .in("status", ["paid", "shipped", "delivered", "packed"]);
-    if (ordersError) throw ordersError;
-    if (!completeQueryRows(orders ?? [], orderCount)) {
-      throw new Error("Paid-order query was truncated; refusing a partial popularity claim");
-    }
-    const orderIds = ((orders ?? []) as PaidOrderRow[])
-      .map((order) => order.id)
-      .filter((id): id is string => Boolean(id));
-    if (orderIds.length === 0) {
-      const empty = new Set<string>();
-      cache = { key: cacheKey, expiresAt: Date.now() + TTL_MS, ids: empty };
-      return empty;
-    }
-
-    const {
-      data: items,
-      count: itemCount,
-      error: itemsError,
-    } = await supabaseAdmin
-      .from("order_items")
-      .select("order_id, quantity, variant_id, product_variants:variant_id(product_id)", {
-        count: "exact",
-      })
-      .in("order_id", orderIds);
-    if (itemsError) throw itemsError;
-    if (!completeQueryRows(items ?? [], itemCount)) {
-      throw new Error("Order-item query was truncated; refusing a partial popularity claim");
-    }
-
-    const paidOrderIds = new Set<string>(orderIds);
-    const itemsByProduct = new Map<string, BestSellerOrderItem[]>();
-    for (const it of (items ?? []) as BestSellerOrderItem[]) {
-      const pid = it.product_variants?.product_id;
-      if (!pid) continue;
-      const productItems = itemsByProduct.get(pid) ?? [];
-      productItems.push(it);
-      itemsByProduct.set(pid, productItems);
-    }
-    const totals = new Map(
-      [...itemsByProduct.entries()].map(([pid, productItems]) => [
-        pid,
-        sumPaidProductUnits(productItems, paidOrderIds),
-      ]),
-    );
-
-    // Spec 015 T081 — popularity needs a sales floor. Products below
-    // store_settings.min_badge_paid_units never earn the badge, however
-    // they rank. Default 10; a read failure keeps the default (fail-open
-    // to the documented floor, never to zero).
-    let minUnits = DEFAULT_MIN_BADGE_PAID_UNITS;
-    try {
-      const { data: settings } = await supabaseAdmin
-        .from("store_settings")
-        .select("min_badge_paid_units")
-        .limit(1)
-        .maybeSingle();
-      const configured = Number((settings as any)?.min_badge_paid_units);
-      if (Number.isFinite(configured) && configured > 0) minUnits = Math.floor(configured);
-    } catch {
-      /* default stands */
-    }
-    const ranked = [...totals.entries()]
-      .filter(([, units]) => meetsBestSellerThreshold(units, minUnits))
-      .sort((a, b) => b[1] - a[1]);
-    const cutoff = Math.max(minProducts, Math.ceil(ranked.length * (topPercent / 100)));
-    const ids = new Set(ranked.slice(0, cutoff).map(([id]) => id));
-
-    cache = { key: cacheKey, expiresAt: Date.now() + TTL_MS, ids };
-    return ids;
-  } catch (e) {
-    console.warn("[store-badges] computeBestSellerIds failed:", (e as Error).message);
-    return new Set<string>();
-  }
+  // Popularity truth lives in refresh_store_best_sellers (distinct buyers, free
+  // claims separate, test accounts excluded). When that cache is missing or
+  // stale there is nothing honest to show, so show no badge rather than
+  // recompute with older, looser rules.
+  console.warn("[store-badges] best-seller cache unavailable or stale; showing no popularity badge");
+  cache = { key: cacheKey, expiresAt: Date.now() + TTL_MS, ids: new Set<string>() };
+  return cache.ids;
 }
 
 /**

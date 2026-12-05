@@ -135,11 +135,9 @@ export const BADGE_LABEL: Record<ProductBadge, string> = {
  * Reduced-motion safe: no animation classes here.
  */
 export const BADGE_CLASS: Record<ProductBadge, string> = {
-  best_seller:
-    "bg-gradient-to-r from-amber-400 to-amber-300 text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]",
+  best_seller: "bg-amber-400 text-onyx",
   sale: "bg-emerald-500/90 text-onyx",
   new: "bg-pearl/95 text-onyx",
   low_stock: "bg-red-500/85 text-white",
-  limited:
-    "bg-gradient-to-r from-amber-400 to-amber-300 text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]",
+  limited: "bg-amber-400 text-onyx",
 };
