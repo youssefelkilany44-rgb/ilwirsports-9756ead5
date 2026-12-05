@@ -9,7 +9,7 @@ import {
 import { SPORT_META, getSportMeta, sportDisplayName } from "@/lib/allowed-sports";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1313,7 +1313,7 @@ function NewSessionEditor() {
           <button
             type="button"
             onClick={discardDraft}
-            className="rounded-full border border-border bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+            className="min-h-6 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
           >
             Discard
           </button>
@@ -2637,15 +2637,27 @@ function Field({
   asGroup?: boolean;
 }) {
   const Wrapper: "div" | "label" = asGroup ? "div" : "label";
+  const errorId = useId();
+  // Wire the error to the control: aria-invalid marks it, aria-describedby
+  // makes screen readers announce the message with the field (WCAG 3.3.1 /
+  // 4.1.3). Only a single element child can take the props; composite
+  // children keep the role="alert" announcement below.
+  const wiredChildren =
+    error && isValidElement(children)
+      ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+          "aria-invalid": true,
+          "aria-describedby": errorId,
+        })
+      : children;
   return (
     <Wrapper className="block" role={asGroup ? "group" : undefined} aria-label={asGroup ? label : undefined}>
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
         {hint && !error && <span className="text-[10px] text-mist">{hint}</span>}
       </div>
-      {children}
+      {wiredChildren}
       {error && (
-        <p className="mt-1.5 text-[11px] font-medium text-destructive" role="alert">
+        <p id={errorId} className="mt-1.5 text-[11px] font-medium text-destructive" role="alert">
           {error}
         </p>
       )}
