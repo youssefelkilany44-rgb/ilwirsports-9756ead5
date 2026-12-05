@@ -11,6 +11,7 @@ import {
 } from "@/lib/og-cards";
 import { getSportHub } from "@/lib/sports-hub.functions";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { getRecentPublishedArticles } from "@/lib/recent-articles.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/lib/seo-jsonld";
 import { buildSportHubContent, ensureHubQuality } from "@/lib/sport-hub-content";
 import { SportHubBody } from "@/components/seo/SportHubBody";
+import { LatestGuidesRail } from "@/components/seo/LatestGuidesRail";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/sports/$sport")({
@@ -42,7 +44,15 @@ export const Route = createFileRoute("/sports/$sport")({
       "sports.$sport rails",
     );
     const content = ensureHubQuality(buildSportHubContent(data));
-    return { ...data, rails, content };
+    // Cross-sport rail: the hub's own articles are linked above; surface the
+    // latest guides from everywhere else so every guide has hub incoming links.
+    const moreArticles = await withDeadline(
+      getRecentPublishedArticles({ data: { excludeSport: params.sport, limit: 6 } }),
+      SSR_LOADER_DEADLINE_MS,
+      [],
+      "sports.$sport latest-guides",
+    );
+    return { ...data, rails, content, moreArticles };
   },
   head: ({ loaderData, params }) => {
     // The root head owns the sport-only canonical conditional on the active
@@ -200,6 +210,12 @@ function SportHubPage() {
           </ul>
         </section>
       )}
+
+      <LatestGuidesRail
+        items={d.moreArticles ?? []}
+        eyebrow="Latest guides"
+        title="Fresh reads from other sports"
+      />
 
       {d.content && <SportHubBody content={d.content} />}
 

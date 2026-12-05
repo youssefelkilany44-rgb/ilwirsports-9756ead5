@@ -36,6 +36,9 @@ import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsP
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 import { HomeIntro } from "@/components/home/HomeIntro";
 import { HomeGettingStarted } from "@/components/home/HomeGettingStarted";
+import { LatestGuidesRail } from "@/components/seo/LatestGuidesRail";
+import { getRecentPublishedArticles } from "@/lib/recent-articles.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { useI18n } from "@/lib/i18n";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 
@@ -75,6 +78,18 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 
 export const Route = createFileRoute("/_tabs/")({
+  loader: async () => {
+    // SSR-latest guides for the signed-out rail; a slow DB must never hang the
+    // homepage, so a timeout degrades to an empty rail (the rest of the page
+    // renders unchanged).
+    const latestGuides = await withDeadline(
+      getRecentPublishedArticles({ data: { limit: 6 } }),
+      SSR_LOADER_DEADLINE_MS,
+      [],
+      "home latest-guides",
+    );
+    return { latestGuides };
+  },
   head: () => ({
     meta: [
       { title: "ILWIR Sports — Malaysia's Muslim Sports Community App" },
@@ -479,6 +494,7 @@ function HomeSkeleton() {
   // concerned: 397 characters of tab bar and footer, measured 2026-09-07. It is
   // also what a person on a slow connection reads while they wait.
   const { t } = useI18n();
+  const { latestGuides } = Route.useLoaderData();
   return (
     <div
       data-testid="home-skeleton"
@@ -489,6 +505,11 @@ function HomeSkeleton() {
     >
       <HomeIntro />
       <HomeGettingStarted />
+      <LatestGuidesRail
+        items={latestGuides}
+        eyebrow={t("clubs.tab.explore")}
+        title={t("footer.sportsGuides")}
+      />
       <div className="animate-pulse">
 
       {/* GlobalProofTiles — 3-col grid */}
@@ -521,6 +542,7 @@ function HomeSkeleton() {
 
 function HomePage() {
   const { t, locale } = useI18n();
+  const { latestGuides } = Route.useLoaderData();
   const fetchFeed = useServerFn(getHomeFeed);
   const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -1097,6 +1119,15 @@ function HomePage() {
       </div>
       {/* Make verified public guidance available after hydration as well as SSR. */}
       {!isAuthenticated && <HomeGettingStarted />}
+      {!isAuthenticated && (
+        <div className="mx-5">
+          <LatestGuidesRail
+            items={latestGuides}
+            eyebrow={t("clubs.tab.explore")}
+            title={t("footer.sportsGuides")}
+          />
+        </div>
+      )}
     </div>
   );
 }

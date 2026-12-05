@@ -10,6 +10,7 @@ import {
 } from "@/lib/og-cards";
 import { getSportCityHub } from "@/lib/sports-hub.functions";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { getRecentPublishedArticles } from "@/lib/recent-articles.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@/lib/seo-jsonld";
 import { buildSportCityHubContent, ensureHubQuality } from "@/lib/sport-hub-content";
 import { SportHubBody } from "@/components/seo/SportHubBody";
+import { LatestGuidesRail } from "@/components/seo/LatestGuidesRail";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/sports/$sport/$city")({
@@ -41,7 +43,14 @@ export const Route = createFileRoute("/sports/$sport/$city")({
       "sports.$sport.$city rails",
     );
     const content = ensureHubQuality(buildSportCityHubContent(data));
-    return { ...data, rails, content };
+    // Cross-sport rail: latest guides from other sports, same as the sport hub.
+    const moreArticles = await withDeadline(
+      getRecentPublishedArticles({ data: { excludeSport: params.sport, limit: 6 } }),
+      SSR_LOADER_DEADLINE_MS,
+      [],
+      "sports.$sport.$city latest-guides",
+    );
+    return { ...data, rails, content, moreArticles };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -207,6 +216,12 @@ function SportCityHub() {
           </ul>
         </section>
       )}
+
+      <LatestGuidesRail
+        items={(d as any).moreArticles ?? []}
+        eyebrow="Latest guides"
+        title="Fresh reads from other sports"
+      />
 
       {(d as any).content && <SportHubBody content={(d as any).content} showIntro={false} />}
 
