@@ -1259,6 +1259,7 @@ function VenueView({
   onBack: () => void;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
   const [venue, setVenue] = useState<SessionVenueValue>({
@@ -1326,7 +1327,7 @@ function VenueView({
     },
     onSuccess: () => {
       setSaveError(null);
-      toast.success("Venue updated — squad notified");
+      toast.success(t("manage.venue.toastOk"));
 
       // Reset canonical baseline from the current committed venue values.
       // Server truth is authoritative — cache patch below matches it and
@@ -1381,8 +1382,7 @@ function VenueView({
       style={{ maxHeight: "calc(100dvh - 8rem)", overflowY: "auto" }}
     >
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        Search an address, pick a nearby venue, or drop a pin on the map. Players see the new venue
-        + map instantly — no refresh needed.
+        {t("manage.venue.intro")}
       </p>
       {/* Inline error banner — server or client-side failure detail. Cleared
           automatically when the user edits a venue field or a save succeeds. */}
@@ -1395,7 +1395,7 @@ function VenueView({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">
-                {saveError ?? "Fix the highlighted fields before saving"}
+                {saveError ?? t("manage.venue.fixFields")}
               </p>
               {(validity.issues?.length ?? 0) > 0 && (
                 <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] opacity-90">
@@ -1426,26 +1426,26 @@ function VenueView({
         persistedBaseline={persistedBaseline}
       />
       {!validity.ready && (
-        <p className="text-[11px] text-mist">Map initialising — hang tight…</p>
+        <p className="text-[11px] text-mist">{t("manage.venue.mapInit")}</p>
       )}
-      {dirty && <p className="text-[11px] text-gold">Unsaved changes</p>}
+      {dirty && <p className="text-[11px] text-gold">{t("manage.common.unsaved")}</p>}
       <div className="sticky bottom-0 -mx-1 border-t border-border bg-background/95 px-1 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
         <Actions
           onBack={() => guard(onBack)}
           onSave={() => {
             setAttemptedSave(true);
             if (!validity.valid) {
-              toast.error(validity.error ?? "Venue is incomplete");
+              toast.error(validity.error ?? t("manage.venue.incomplete"));
               return;
             }
             if (!validity.ready) {
-              toast.message("Map still loading — try again in a sec");
+              toast.message(t("manage.venue.mapLoading"));
               return;
             }
             mut.mutate();
           }}
           saving={mut.isPending}
-          saveLabel="Save changes"
+          saveLabel={t("manage.common.saveChanges")}
           saveDisabled={saveDisabled}
         />
       </div>
@@ -1468,6 +1468,7 @@ function NoteView({
   onDone: () => void;
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const send = useServerFn(sendSessionPlayerUpdate);
   const [note, setNote] = useState("");
@@ -1498,7 +1499,7 @@ function NoteView({
     },
 
     onSuccess: (res: any) => {
-      toast.success(res?.idempotent ? "Update already sent" : "Update sent to squad");
+      toast.success(res?.idempotent ? t("manage.note.toastAlready") : t("manage.note.toastSent"));
       setNote("");
       // Rotate key so the next intended send is its own request.
       requestIdRef.current =
@@ -1510,7 +1511,7 @@ function NoteView({
     },
     onError: (e: any) => {
       console.error("[manage-session] send note error", e);
-      toast.error("Couldn't send the note", { description: "Please try again." });
+      toast.error(t("manage.note.toastFail"), { description: t("manage.cancel.toastFailDesc") });
     },
   });
 
@@ -1519,19 +1520,16 @@ function NoteView({
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        <span className="block font-semibold text-pearl">Player update — one-time broadcast</span>
-        Posts a system card in session chat, records a Change History entry, and enqueues an in-app
-        notification for joined, attended, and waitlisted players (host excluded). Push/email
-        delivery depends on each player's notification preferences and is not guaranteed. This does
-        not modify title, time, venue, capacity, fee, or join lock.
+        <span className="block font-semibold text-pearl">{t("manage.note.intro.title")}</span>
+        {t("manage.note.intro.body")}
       </p>
-      <Field label="Message">
+      <Field label={t("manage.note.messageLabel")}>
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={4}
           maxLength={MAX + 50}
-          placeholder="Bring black jerseys — we go full pace tonight."
+          placeholder={t("manage.note.placeholder")}
         />
         <p className={`mt-1 text-[10px] ${tooLong ? "text-destructive" : "text-mist"}`}>
           {trimmed.length}/{MAX}
@@ -1548,7 +1546,7 @@ function NoteView({
             className="min-h-[44px] w-full sm:w-auto"
           >
             <Save className="h-4 w-4" />
-            Send update
+            {t("manage.note.send")}
           </PremiumButton>
         </div>
       ) : (
@@ -1556,7 +1554,7 @@ function NoteView({
           onBack={onBack}
           onSave={() => mut.mutate()}
           saving={mut.isPending}
-          saveLabel="Send update"
+          saveLabel={t("manage.note.send")}
           saveDisabled={disabled}
         />
       )}
