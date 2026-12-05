@@ -790,7 +790,10 @@ export const issueManualRefund = createServerFn({ method: "POST" })
     // Free-seat promotion attempt: atomic + capacity-guarded inside the RPC.
     let promotedUserId: string | null = null;
     try {
-      const { data: promotedId, error: promoErr } = await supabase.rpc(
+      // service_role only: authenticated EXECUTE was revoked (any signed-in user
+      // could trigger promotions). The host was authorised above.
+      const { supabaseAdmin: promoAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: promotedId, error: promoErr } = await (promoAdmin as any).rpc(
         "promote_next_waitlist_player" as never,
         { p_session_id: data.sessionId } as never,
       );
