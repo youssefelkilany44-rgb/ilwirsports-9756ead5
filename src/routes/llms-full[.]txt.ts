@@ -25,7 +25,10 @@ export const Route = createFileRoute("/llms-full.txt")({
 
         try {
           const client = getPublicStoreClient();
-          const [{ data: products, error: pErr }, { data: rates }, fx, { data: hp }] =
+          // NOTE: never expose the payment-provider mode (or any provider
+          // config) in this public feed — it reveals whether checkout runs
+          // in sandbox vs live, which is internal operational state.
+          const [{ data: products, error: pErr }, { data: rates }, fx] =
             await Promise.all([
               client
                 .from("store_public_products")
@@ -40,16 +43,10 @@ export const Route = createFileRoute("/llms-full.txt")({
                 .select("region, flat_rate_cents, free_over_cents")
                 .order("flat_rate_cents", { ascending: true }),
               getServerFxSnapshot().catch(() => null),
-              supabaseAdmin
-                .from("hitpay_settings")
-                .select("mode")
-                .eq("id", 1)
-                .maybeSingle(),
             ]);
 
           if (pErr) throw pErr;
           const eligible = (products ?? []).filter(isPublicCatalogueEligible);
-          const hitpayMode = hp?.mode === "live" ? "live" : "sandbox";
 
           const lines: string[] = [
             "# ILWIR SPORTS — Complete Store & AI Commerce Reference (/llms-full.txt)",
@@ -60,7 +57,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "> ACP Feed: https://ilwirsports.app/.well-known/acp.json",
             "> UCP MCP Endpoint: https://ilwirsports.app/api/ucp/mcp",
             "> Shipping & Returns Policy: https://ilwirsports.app/shipping-returns",
-            `> Authoritative Base Currency: MYR (Malaysian Ringgit) · Checkout Mode: ${hitpayMode}`,
+            `> Authoritative Base Currency: MYR (Malaysian Ringgit)`,
             "> Supported Checkout Currencies: MYR default + all 135 HitPay currencies for digital/international buyers (server FX converted from MYR).",
             "",
             "## AI Agent Checkout & Currency Guidance",

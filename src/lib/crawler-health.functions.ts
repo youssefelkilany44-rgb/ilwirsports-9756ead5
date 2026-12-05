@@ -159,7 +159,15 @@ export async function computeCrawlerHealthStatus(): Promise<CrawlerHealthReport>
     try {
       const [{ count: clubCount }, { count: sessionCount }, { count: cityArticles }] =
         await Promise.all([
-          supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }),
+          // Public endpoint: count only publicly visible clubs. An unfiltered
+          // service-role count leaks the existence of private/suspended clubs
+          // (and would skew the thin-hub indexability signal with content
+          // crawlers can never see).
+          supabaseAdmin
+            .from("clubs")
+            .select("id", { count: "exact", head: true })
+            .eq("is_public", true)
+            .eq("suspended", false),
           supabaseAdmin
             .from("sessions")
             .select("id", { count: "exact", head: true })
