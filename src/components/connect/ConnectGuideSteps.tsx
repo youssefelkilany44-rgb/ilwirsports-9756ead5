@@ -12,9 +12,11 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Info } from "lucide-react";
 import {
   PLAN_DISCLAIMER,
+  FALLBACK_COPY,
   type ConnectGuide,
   type ConnectPlatform,
 } from "@/lib/ask-ilwir/connect-guide";
+import { useI18n } from "@/lib/i18n";
 
 export function ConnectGuideSteps({
   guide,
@@ -26,6 +28,13 @@ export function ConnectGuideSteps({
   /** Optional per-step control (the in-app surface logs a "mark done"). */
   onStepAction?: (platform: ConnectPlatform, stepId: string) => void;
 }) {
+  const { t } = useI18n();
+  const stepLabel = (stepId: string) =>
+    t(
+      stepId === "open_connector" || stepId === "add_connector" || stepId === "run_test"
+        ? `sa.guide.step.${stepId}.${guide.platform}`
+        : `sa.guide.step.${stepId}`,
+    );
   return (
     <div className={className}>
       {guide.fallback ? (
@@ -34,7 +43,7 @@ export function ConnectGuideSteps({
           className="mb-3 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] px-3 py-2 text-[11px] text-amber-100"
         >
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          <span>{guide.fallback}</span>
+          <span>{guide.fallback === FALLBACK_COPY ? t("sa.guide.fallback") : guide.fallback}</span>
         </p>
       ) : null}
 
@@ -45,10 +54,10 @@ export function ConnectGuideSteps({
               {i + 1}
             </span>
             <span className="min-w-0 flex-1">
-              {step.label}
+              {stepLabel(step.id)}
               {step.planDependent ? (
                 <span className="ml-1.5 rounded-full border border-amber-400/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
-                  plan dependent
+                  {t("sa.guide.planDependentBadge")}
                 </span>
               ) : null}
             </span>
@@ -58,7 +67,7 @@ export function ConnectGuideSteps({
                 onClick={() => onStepAction(guide.platform, step.id)}
                 className="shrink-0 text-[10px] uppercase tracking-wide text-emerald-300/70 hover:text-amber-300"
               >
-                Mark done
+                {t("sa.guide.markDone")}
               </button>
             ) : null}
           </li>
@@ -68,14 +77,14 @@ export function ConnectGuideSteps({
       {guide.planDependent ? (
         <p className="mt-3 flex items-start gap-2 text-[11px] text-mist/80">
           <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          <span>{PLAN_DISCLAIMER}</span>
+          <span>{t("sa.guide.planDisclaimer")}</span>
         </p>
       ) : null}
 
       <p className="mt-3 text-[11px] text-mist/80">
-        You can revoke access at any time from{" "}
+        {t("sa.guide.revokePre")}{" "}
         <Link to={guide.revokePath} className="text-emerald-300 underline">
-          Settings → Connections
+          {t("sa.guide.revokeLink")}
         </Link>
         .
       </p>

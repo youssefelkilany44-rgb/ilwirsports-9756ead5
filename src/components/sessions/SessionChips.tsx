@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { getSportSchema } from "@/lib/sport-settings";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 
 // ---------------------------------------------------------------------------
 // Types

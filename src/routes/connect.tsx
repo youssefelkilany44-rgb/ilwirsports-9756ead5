@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Check, ExternalLink, Bot, PlugZap, Unplug, HelpCircle } from "lucide-react";
@@ -57,6 +58,7 @@ const TONE_ICON: Record<AssistantTone, typeof PlugZap> = {
 };
 
 function ConnectionStatus({ status, loading }: { status?: AssistantStatus; loading: boolean }) {
+  const { t } = useI18n();
   const d = describeAssistantStatus(status, loading);
   if (d.tone === "loading") {
     return (
@@ -69,8 +71,8 @@ function ConnectionStatus({ status, loading }: { status?: AssistantStatus; loadi
     <div className={`mb-6 flex items-start gap-3 rounded-2xl border p-4 ${tone.box}`}>
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone.title}`} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className={`text-sm font-semibold ${tone.title}`}>{d.label}</p>
-        {d.detail ? <p className={`mt-0.5 text-xs ${tone.body}`}>{d.detail}</p> : null}
+        <p className={`text-sm font-semibold ${tone.title}`}>{t(d.label, d.values)}</p>
+        {d.detail ? <p className={`mt-0.5 text-xs ${tone.body}`}>{t(d.detail, d.values)}</p> : null}
         {d.tone === "expired" ? <AssistantReconnectSteps /> : null}
       </div>
     </div>
@@ -78,6 +80,7 @@ function ConnectionStatus({ status, loading }: { status?: AssistantStatus; loadi
 }
 
 function ConnectPage() {
+  const { t } = useI18n();
   const mcpUrl = MCP_SERVER_URL;
   const [copied, setCopied] = useState(false);
   // /connect is public — it is linked from the site footer. Only ask for
@@ -123,30 +126,29 @@ function ConnectPage() {
           way back out of it. */}
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/settings/account/connections" />
-        <h1 className="truncate font-display text-sm font-bold text-pearl">Connect an assistant</h1>
+        <h1 className="truncate font-display text-sm font-bold text-pearl">{t("sa.connect.title")}</h1>
       </div>
       <div className="mx-auto max-w-2xl px-5 pt-8 pb-24">
         {userId ? <ConnectionStatus status={status} loading={statusLoading} /> : null}
         <div className="mb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-300">
-            <Bot className="h-3 w-3" /> Agent integrations
+            <Bot className="h-3 w-3" /> {t("sa.connect.pill")}
           </div>
           <h1 className="mt-4 font-display text-3xl font-bold text-pearl">
-            Connect an AI assistant to ILWIR
+            {t("sa.connect.heading")}
           </h1>
           <p className="mt-2 text-sm text-mist">
-            Add ILWIR as a custom connector in ChatGPT or Claude. Your assistant will sign in as you
-            and can help you find sessions, host, and more.
+            {t("sa.connect.sub")}
           </p>
         </div>
 
         <section className="rounded-2xl border border-border bg-card/60 p-5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-            ILWIR server URL
+            {t("sa.connect.serverUrl")}
           </p>
           <div className="mt-2 flex items-center gap-2">
             <code className="flex-1 truncate rounded-lg bg-background/70 px-3 py-2 font-mono text-sm text-pearl">
-              {mcpUrl || "Loading…"}
+              {mcpUrl || t("sa.connect.loading")}
             </code>
             <button
               type="button"
@@ -155,11 +157,11 @@ function ConnectPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-100 disabled:opacity-50"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copied" : "Copy"}
+              {copied ? t("sa.connect.copied") : t("sa.connect.copy")}
             </button>
           </div>
           <p className="mt-2 text-[11px] text-mist">
-            You'll paste this URL into ChatGPT or Claude's connector setup.
+            {t("sa.connect.pasteNote")}
           </p>
         </section>
 

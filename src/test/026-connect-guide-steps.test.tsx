@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+import { LocaleStoreProvider } from "@/lib/i18n";
 import {
   PLAN_DISCLAIMER,
   buildConnectGuide,
@@ -38,10 +39,10 @@ describe("026 T039 — the shared renderer", () => {
   }
 
   it("renders the same ids, in the same order, for both platforms", () => {
-    render(<ConnectGuideSteps guide={buildConnectGuide("chatgpt", OK_NOT_CONNECTED)} />);
+    render(<LocaleStoreProvider initial="en"><ConnectGuideSteps guide={buildConnectGuide("chatgpt", OK_NOT_CONNECTED)} /></LocaleStoreProvider>);
     const chatgpt = idsInOrder();
     cleanup();
-    render(<ConnectGuideSteps guide={buildConnectGuide("claude", OK_NOT_CONNECTED)} />);
+    render(<LocaleStoreProvider initial="en"><ConnectGuideSteps guide={buildConnectGuide("claude", OK_NOT_CONNECTED)} /></LocaleStoreProvider>);
     const claude = idsInOrder();
 
     expect(chatgpt).toEqual(claude);
@@ -49,19 +50,19 @@ describe("026 T039 — the shared renderer", () => {
   });
 
   it("shows the manual fallback when the read failed", () => {
-    render(<ConnectGuideSteps guide={buildConnectGuide("claude", FAILED)} />);
+    render(<LocaleStoreProvider initial="en"><ConnectGuideSteps guide={buildConnectGuide("claude", FAILED)} /></LocaleStoreProvider>);
     expect(screen.getByTestId("connect-manual-fallback")).toHaveTextContent(
       /couldn't read your connection status/i,
     );
   });
 
   it("NEGATIVE CONTROL: no fallback when the read succeeded", () => {
-    render(<ConnectGuideSteps guide={buildConnectGuide("claude", OK_CONNECTED)} />);
+    render(<LocaleStoreProvider initial="en"><ConnectGuideSteps guide={buildConnectGuide("claude", OK_CONNECTED)} /></LocaleStoreProvider>);
     expect(screen.queryByTestId("connect-manual-fallback")).toBeNull();
   });
 
   it("admits plan dependence instead of promising the menu", () => {
-    render(<ConnectGuideSteps guide={buildConnectGuide("chatgpt", OK_NOT_CONNECTED)} />);
+    render(<LocaleStoreProvider initial="en"><ConnectGuideSteps guide={buildConnectGuide("chatgpt", OK_NOT_CONNECTED)} /></LocaleStoreProvider>);
     expect(screen.getByText(PLAN_DISCLAIMER)).toBeInTheDocument();
     expect(screen.getByText(/plan dependent/i)).toBeInTheDocument();
   });

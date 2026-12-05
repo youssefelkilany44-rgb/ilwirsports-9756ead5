@@ -212,11 +212,11 @@ function EditProfilePage() {
     e.target.value = "";
     if (!f) return;
     if (!f.type.startsWith("image/")) {
-      toast.error("Please choose an image file");
+      toast.error(t("sa.edit.chooseImage"));
       return;
     }
     if (f.size > MAX_AVATAR_BYTES) {
-      toast.error("Image too large", { description: "Maximum 5 MB." });
+      toast.error(t("sa.edit.imageTooLarge"), { description: t("sa.edit.max5mb") });
       return;
     }
     setPendingFile(f);
@@ -268,12 +268,12 @@ function EditProfilePage() {
 
       setAvatarUrl(newUrl);
       await invalidateEverywhere();
-      toast.success("Avatar updated");
+      toast.success(t("sa.edit.avatarUpdated"));
     } catch (err: any) {
       setAvatarUrl(previous);
       const { logAvatarError } = await import("@/lib/avatar-errors");
       logAvatarError("upload", err, { size: blob.size, mime: blob.type });
-      toast.error("Avatar upload failed", {
+      toast.error(t("sa.edit.avatarFailed"), {
         description: err?.message ?? "Try again in a moment.",
       });
     } finally {
@@ -287,7 +287,7 @@ function EditProfilePage() {
     try {
       const __uid = getClientUserId();
       if (!__uid) {
-        toast.error("Session expired");
+        toast.error(t("sa.edit.sessionExpired"));
         // An expired session mid-edit is an interruption, not a sign-out.
         // Come back to the form they were filling in.
         navigate({
@@ -309,7 +309,7 @@ function EditProfilePage() {
         )
         .eq("id", uid);
       if (error) {
-        toast.error("Couldn't save changes", { description: error.message });
+        toast.error(t("sa.edit.saveFailed"), { description: error.message });
         return;
       }
 
@@ -318,9 +318,9 @@ function EditProfilePage() {
         .catch(() => null);
 
       await invalidateEverywhere();
-      toast.success("Profile updated");
+      toast.success(t("sa.edit.profileUpdated"));
     } catch (err: any) {
-      toast.error("Couldn't save changes", {
+      toast.error(t("sa.edit.saveFailed"), {
         description: err?.message ?? "Try again.",
       });
     } finally {
@@ -343,22 +343,22 @@ function EditProfilePage() {
         <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Account
+            {t("sa.edit.accountEyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Edit profile</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("sa.edit.title")}</h1>
         </div>
       </header>
 
       <SafeScrollPadding role="main" withActionBar className="relative z-10 px-5">
         {isError && !profile ? (
           <div role="alert" data-testid="edit-profile-failed" className="mt-8 text-center">
-            <p className="text-sm text-pearl">We couldn&apos;t load your profile, so editing is paused to protect your details.</p>
+            <p className="text-sm text-pearl">{t("sa.edit.loadError")}</p>
             <button
               type="button"
               onClick={() => void refetch()}
               className="mt-4 rounded-full border border-border/60 px-4 py-2 text-xs font-semibold text-pearl"
             >
-              Try again
+              {t("sa.edit.tryAgain")}
             </button>
           </div>
         ) : isLoading || !profile ? (
@@ -414,7 +414,7 @@ function EditProfilePage() {
                     disabled={uploadingAvatar}
                     className="flex flex-1 items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40 hover:text-pearl disabled:opacity-60"
                   >
-                    <Camera className="h-4 w-4" /> Camera
+                    <Camera className="h-4 w-4" /> {t("sa.edit.camera")}
                   </button>
                   <button
                     type="button"
@@ -422,7 +422,7 @@ function EditProfilePage() {
                     disabled={uploadingAvatar}
                     className="flex flex-1 items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:border-emerald-core/40 hover:text-pearl disabled:opacity-60"
                   >
-                    <ImageIcon className="h-4 w-4" /> Gallery
+                    <ImageIcon className="h-4 w-4" /> {t("sa.edit.gallery")}
                   </button>
                 </div>
                 <input
@@ -457,28 +457,28 @@ function EditProfilePage() {
               <header className="mb-4 flex items-center gap-2">
                 <User className="h-3.5 w-3.5 text-gold" />
                 <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                  Personal info
+                  {t("sa.edit.personalInfo")}
                 </h2>
               </header>
 
               <Field
-                label="Display name"
+                label={t("sa.edit.displayName")}
                 hint={`${displayName.trim().length}/60`}
-                error={!displayValid ? "Required (1–60 chars)" : null}
+                error={!displayValid ? t("sa.edit.displayNameError") : null}
               >
                 <input
                   type="text"
                   value={displayName}
                   maxLength={60}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your full name"
+                  placeholder={t("sa.edit.fullNamePlaceholder")}
                   className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/50 focus:outline-none"
                 />
               </Field>
 
               <Field
-                label="Player ID (permanent)"
-                hint="Automatically assigned · cannot be edited"
+                label={t("sa.edit.playerId")}
+                hint={t("sa.edit.playerIdHint")}
                 error={null}
               >
                 <div className="relative">
@@ -491,29 +491,29 @@ function EditProfilePage() {
                     maxLength={20}
                     readOnly
                     aria-readonly="true"
-                    title="Player ID is automatically assigned and permanent"
-                    placeholder="automatic handle"
+                    title={t("sa.edit.playerIdTitle")}
+                    placeholder={t("sa.edit.playerIdPlaceholder")}
                     className="w-full rounded-xl border border-border bg-background/60 pl-8 pr-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/50 focus:outline-none"
                   />
                 </div>
               </Field>
 
               <Field
-                label="Bio"
+                label={t("sa.edit.bio")}
                 hint={`${bio.length}/160`}
-                error={!bioValid ? "Max 160 chars" : null}
+                error={!bioValid ? t("sa.edit.bioError") : null}
               >
                 <Textarea
                   value={bio}
                   maxLength={160}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Tell others a bit about you (optional)"
+                  placeholder={t("sa.edit.bioPlaceholder")}
                   rows={3}
                   className="resize-none rounded-xl border-border bg-background/60 text-pearl placeholder:text-mist focus-visible:ring-emerald-glow/40"
                 />
               </Field>
 
-              <Field label="Category" hint="For men's / women's sessions">
+              <Field label={t("sa.edit.category")} hint={t("sa.edit.categoryHint")}>
                 <div className="grid grid-cols-2 gap-2">
                   {(["male", "female"] as const).map((g) => (
                     <button
@@ -528,12 +528,12 @@ function EditProfilePage() {
                           : "border-border bg-background/60 text-mist hover:text-pearl",
                       )}
                     >
-                      {g === "male" ? "Male" : "Female"}
+                      {g === "male" ? t("sa.edit.male") : t("sa.edit.female")}
                     </button>
                   ))}
                 </div>
                 <p className="mt-1.5 text-[11px] text-mist">
-                  We use this to match you to men's and women's sessions. Editable anytime.
+                  {t("sa.edit.categoryNote")}
                 </p>
               </Field>
             </motion.section>
@@ -542,23 +542,23 @@ function EditProfilePage() {
             <section className="mt-5 grid gap-3 sm:grid-cols-2">
               <ContactStatusCard
                 icon={<Mail className="h-4 w-4" />}
-                label="Email"
-                value={contact.email ?? "Not set"}
+                label={t("sa.edit.email")}
+                value={contact.email ?? t("sa.edit.notSet")}
                 verified={contact.emailConfirmed}
               />
               <div className="rounded-2xl border border-white/10 bg-card/40 p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-mist">
                     <Phone className="h-4 w-4" />
-                    <span>Phone</span>
+                    <span>{t("sa.edit.phone")}</span>
                   </div>
                   {phone !== "" &&
                     (phoneValid ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
-                        <Check className="h-3.5 w-3.5" /> Valid format
+                        <Check className="h-3.5 w-3.5" /> {t("sa.edit.validFormat")}
                       </span>
                     ) : (
-                      <span className="text-[11px] font-medium text-amber-400">Check format</span>
+                      <span className="text-[11px] font-medium text-amber-400">{t("sa.edit.checkFormat")}</span>
                     ))}
                 </div>
                 <input
@@ -578,8 +578,7 @@ function EditProfilePage() {
                   aria-invalid={phone !== "" && !phoneValid}
                 />
                 <p className="mt-1.5 text-[11px] text-mist">
-                  Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to
-                  remove.
+                  {t("sa.edit.phoneHint")}
                 </p>
               </div>
             </section>
@@ -598,12 +597,12 @@ function EditProfilePage() {
             aria-live="polite"
           >
             {saving
-              ? "Saving your profile…"
+              ? t("sa.edit.saving")
               : canSave
-                ? "Tap save to publish your changes"
+                ? t("sa.edit.tapToSave")
                 : dirty
-                  ? "Fix highlighted fields to enable save"
-                  : "Edit any field above to enable save"}
+                  ? t("sa.edit.fixFields")
+                  : t("sa.edit.editToSave")}
           </p>
           <motion.button
             type="button"
@@ -616,7 +615,7 @@ function EditProfilePage() {
             )}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {saving ? "Saving" : "Save changes"}
+            {saving ? t("sa.edit.savingBtn") : t("sa.edit.save")}
           </motion.button>
         </StickyActionBar>
       )}
@@ -668,6 +667,7 @@ function ContactStatusCard({
   value: string;
   verified: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/50 px-4 py-3">
       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-background/60 text-mist">
@@ -686,7 +686,7 @@ function ContactStatusCard({
         )}
       >
         {verified ? <ShieldCheck className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
-        {verified ? "Verified" : "Unverified"}
+        {verified ? t("sa.edit.verified") : t("sa.edit.unverified")}
       </span>
     </div>
   );

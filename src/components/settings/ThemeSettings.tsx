@@ -108,13 +108,13 @@ export function ThemeSettings() {
           />
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-pearl">
-              High Clarity{" "}
+              {t("sa.theme.highClarity")}{" "}
               <span className="ml-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gold">
-                {highClarity ? "On" : "Standard"}
+                {highClarity ? t("sa.theme.on") : t("sa.theme.standard")}
               </span>
             </p>
             <p className="text-[10px] text-mist">
-              Adapts to Night, Day &amp; Barakah — sharper borders and deeper contrast outdoors &amp; on dimmed OLED
+              {t("sa.theme.desc")}
             </p>
           </div>
         </div>
@@ -122,7 +122,7 @@ export function ThemeSettings() {
           type="button"
           role="switch"
           aria-checked={highClarity}
-          aria-label="Toggle High Clarity mode"
+          aria-label={t("sa.theme.aria")}
           onClick={() => {
             hapticSelection();
             const next = highClarity ? "standard" : "high";

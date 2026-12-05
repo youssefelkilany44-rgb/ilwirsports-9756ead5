@@ -21,12 +21,14 @@ export type AssistantTone = "loading" | "unknown" | "connected" | "expired" | "n
 
 export type AssistantDescription = {
   tone: AssistantTone;
-  /** Short state word for a badge. */
+  /** i18n key for the short state badge ("" = render as-is). */
   badge: string;
-  /** Headline sentence. */
+  /** i18n key for the headline sentence. */
   label: string;
-  /** Supporting sentence; empty when there is nothing honest to add. */
+  /** i18n key for the supporting sentence; empty when there is nothing honest to add. */
   detail: string;
+  /** Interpolation values for label/detail keys. */
+  values?: Record<string, string | number>;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,30 +46,30 @@ export function describeAssistantStatus(
   loading: boolean,
 ): AssistantDescription {
   if (loading) {
-    return { tone: "loading", badge: "…", label: "Checking…", detail: "" };
+    return { tone: "loading", badge: "…", label: "sa.assistant.checking", detail: "" };
   }
   if (!status || status.unknown) {
     return {
       tone: "unknown",
-      badge: "Unknown",
-      label: "Connection status unavailable",
-      detail: "We couldn't check right now. The setup steps still work.",
+      badge: "sa.assistant.unknownBadge",
+      label: "sa.assistant.unknownLabel",
+      detail: "sa.assistant.unknownDetail",
     };
   }
   if (!status.connected) {
     return {
       tone: "never",
-      badge: "Not connected",
-      label: "No assistant connected yet",
-      detail: "This turns green once your assistant does something on your behalf.",
+      badge: "sa.assistant.neverBadge",
+      label: "sa.assistant.neverLabel",
+      detail: "sa.assistant.neverDetail",
     };
   }
   if (status.lastErrorCode === "unauthenticated") {
     return {
       tone: "expired",
-      badge: "Reconnect",
-      label: "Your assistant's sign-in has expired",
-      detail: "Its last request was refused. Reconnect to keep using ILWIR tools.",
+      badge: "sa.assistant.expiredBadge",
+      label: "sa.assistant.expiredLabel",
+      detail: "sa.assistant.expiredDetail",
     };
   }
 
@@ -75,20 +77,22 @@ export function describeAssistantStatus(
   if (lastOk && Date.now() - lastOk.getTime() > ASSISTANT_STALE_MS) {
     return {
       tone: "expired",
-      badge: "Reconnect",
-      label: "Your assistant may need reconnecting",
-      detail: `No assistant activity since ${lastOk.toLocaleDateString()}. If it has stopped responding, reconnect.`,
+      badge: "sa.assistant.expiredBadge",
+      label: "sa.assistant.staleLabel",
+      detail: "sa.assistant.staleDetail",
+      values: { date: lastOk.toLocaleDateString() },
     };
   }
 
-  const plural = status.calls30d === 1 ? "" : "s";
   const last = parseDate(status.lastUsedAt);
   return {
     tone: "connected",
-    badge: "Connected",
-    label: "Assistant connected",
-    detail:
-      `${status.calls30d} action${plural} in the last 30 days` +
-      (last ? ` · last used ${last.toLocaleDateString()}` : ""),
+    badge: "sa.assistant.connectedBadge",
+    label: "sa.assistant.connectedLabel",
+    detail: last ? "sa.assistant.connectedDetailWithLast" : "sa.assistant.connectedDetail",
+    values: {
+      count: status.calls30d,
+      ...(last ? { date: last.toLocaleDateString() } : {}),
+    },
   };
 }

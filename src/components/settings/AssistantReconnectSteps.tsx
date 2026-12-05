@@ -6,19 +6,22 @@
  * couple of minutes — is the step people lose time on. No deep links into
  * another product's settings modal; those routes are not stable.
  */
+import { useI18n } from "@/lib/i18n";
+
 export function AssistantReconnectSteps() {
+  const { t } = useI18n();
   return (
     <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-200/80">
-        Reconnect
+        {t("sa.reconnect.title")}
       </p>
       <ol
-        aria-label="Reconnect steps"
+        aria-label={t("sa.reconnect.aria")}
         className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-amber-100/90"
       >
-        <li>Open ChatGPT or Claude → Connectors → ILWIR.</li>
-        <li>Choose Reconnect and sign in to ILWIR again.</li>
-        <li>Finish within 2 minutes so the app's callback is still listening.</li>
+        <li>{t("sa.reconnect.step1")}</li>
+        <li>{t("sa.reconnect.step2")}</li>
+        <li>{t("sa.reconnect.step3")}</li>
       </ol>
     </div>
   );
