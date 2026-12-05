@@ -111,7 +111,16 @@ function SeoDispatchPage() {
         method: "GET",
         credentials: "same-origin",
       });
-      const j = (await r.json()) as Diag;
+      const raw = (await r.json().catch(() => null)) as Partial<Diag> | null;
+      // The endpoint can answer with an error body that has no `env` (401,
+      // 403, 5xx). Normalise so the page renders an error state instead of
+      // throwing on a missing env object (live crash, 2026-12-06).
+      const j: Diag = {
+        ok: false,
+        ...(raw ?? {}),
+        env: (raw?.env ?? {}) as Diag["env"],
+        error: raw?.error ?? (r.ok ? undefined : `HTTP ${r.status}`),
+      };
       setDiag(j);
       // Seed values with declared defaults so users only edit what matters.
       const seed: Record<string, string> = {};
@@ -208,11 +217,11 @@ function SeoDispatchPage() {
               ok={!!diag.env?.repoCurrent}
               label="Current source repository"
               hint={diag.env?.repoSource
-                ? `Configured ${diag.env.repoSource}: ${diag.repo}; expected ${diag.env.expectedRepo}`
+                ? `Configured ${diag.env?.repoSource}: ${diag.repo}; expected ${diag.env?.expectedRepo}`
                 : `Set GITHUB_REPO to ${diag.env?.expectedRepo ?? "the current ILWIR repository"}`}
             />
             <Row
-              ok={diag.env?.seoDispatchKey}
+              ok={!!diag.env?.seoDispatchKey}
               label="SEO_DISPATCH_KEY"
               hint={diag.env?.seoDispatchKeyReason ?? "Custom shared secret (≥16 chars)"}
             />
@@ -242,10 +251,15 @@ function SeoDispatchPage() {
           GitHub Actions also has a daily scheduled SEO-test run. These checks do not publish,
           edit articles, or guarantee Google indexing.
         </p>
-        {diag && !diag.env.repoCurrent && (
+        {diag && diag.env?.expectedRepo && !diag.env?.repoCurrent && (
           <p role="alert" className="mt-2">
             Repository mismatch: update the deployed GITHUB_REPO or GITHUB_REPOSITORY
-            setting to {diag.env.expectedRepo}. The older repository must not receive new dispatches.
+            setting to {diag.env?.expectedRepo}. The older repository must not receive new dispatches.
+          </p>
+        )}
+        {diag?.error && (
+          <p role="alert" data-testid="diag-error" className="mt-2">
+            Could not read dispatch diagnostics: {diag.error}. Use Refresh to retry.
           </p>
         )}
         {diag?.githubAccessStatus === 401 && (
@@ -254,7 +268,7 @@ function SeoDispatchPage() {
             is not proof that it works; verify/rotate the server credential with Actions permissions.
           </p>
         )}
-        {diag && !diag.env.seoDispatchKey && (
+        {diag && !diag.error && !diag.env?.seoDispatchKey && (
           <p role="alert" className="mt-2">
             SEO_DISPATCH_KEY is absent or invalid. The manual dispatch remains disabled
             until a server-side shared secret is configured. Never paste it into public chat.
