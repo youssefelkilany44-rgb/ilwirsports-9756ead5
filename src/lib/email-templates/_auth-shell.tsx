@@ -11,10 +11,10 @@ import {
   Hr,
   Html,
   Link,
-  Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { Preview } from "./_preheader";
 import { BRAND, authStyles as s } from "./_auth-styles";
 
 export function AuthEmailShell({

@@ -74,7 +74,7 @@ describe("order-receipt — a guest free claim makes no account promise", () => 
   });
 });
 
-describe("order-receipt — the PAID guest email is byte-identical to before (regression)", () => {
+describe("order-receipt — the PAID guest email matches the committed snapshot (redesign 2026-12-05)", () => {
   it("paid guest, digital", async () => {
     await expect(html(PAID_GUEST_DIGITAL)).toMatchFileSnapshot(
       "./__snapshots__/order-receipt-paid-guest-digital.html",

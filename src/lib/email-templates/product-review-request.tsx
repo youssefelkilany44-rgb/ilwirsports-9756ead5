@@ -11,10 +11,10 @@ import {
   Heading,
   Html,
   Link,
-  Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { Preview } from "./_preheader";
 import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 

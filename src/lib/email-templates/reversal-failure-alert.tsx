@@ -14,10 +14,10 @@ import {
   Heading,
   Html,
   Link,
-  Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { Preview } from "./_preheader";
 import type { TemplateEntry } from "./registry";
 
 export interface ReversalFailureAlertProps {
