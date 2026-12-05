@@ -1,3 +1,4 @@
+import { ShareClaimCard } from "@/components/store/ShareClaimCard";
 import { FreeRewardReceiptCard } from "@/components/store/FreeRewardReceiptCard";
 import { confirmedFreeClaimOrderId } from "@/lib/store/free-reward-receipt-presentation";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -670,6 +671,7 @@ function SuccessPage() {
             onOpen={() => nav({ to: "/library" })}
           />
         )}
+        {isFreeOrder && !isSandboxPayment && <ShareClaimCard productTitle={purchaseOrder?.order_items?.[0]?.product_title} />}
         {confirmedFreeOrderId && authConfirmed && user?.id && <FreeRewardReceiptCard key={user.id+":"+confirmedFreeOrderId} claimOrderId={confirmedFreeOrderId} quiet/>}
         {!isSandboxPayment && orderHasDownload && order_id && (
           // License metadata comes from the authorized receipt RPC; order item
@@ -922,6 +924,7 @@ function GuestReceiptView({
             whatsappNumber={o?.whatsapp_number ?? null}
           />
         )}
+        {isGuestFreeOrder && !isSandboxPayment && <ShareClaimCard productTitle={o?.order_items?.[0]?.product_title} />}
         {!isSandboxPayment && isGuestPaid && guestHasDownload && !o?.accountLinked && (
           <GuestDownloads orderId={orderId} token={token} />
         )}

@@ -1145,7 +1145,7 @@ function CommerceSupportFooter({ hasBottomNav }: { hasBottomNav: boolean }) {
     { label: "FAQ", href: "/faq" },
   ];
   return (
-    <footer aria-label="Store help and policies" className={"mx-auto max-w-2xl px-5 pt-3 text-mist " + (hasBottomNav ? "pb-24" : "pb-8")}>
+    <footer aria-label="Store help and policies" className={"mx-auto max-w-2xl px-5 pt-3 text-mist " + (hasBottomNav ? "pb-24" : "pb-[calc(2rem+var(--pdp-buy-bar-height,0px))]")}>
       <ul className="flex flex-wrap items-center justify-center gap-x-4 text-xs">
         {links.map(link => <li key={link.href}><a href={link.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-gold">{link.label}</a></li>)}
       </ul>

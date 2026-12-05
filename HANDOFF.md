@@ -1,3 +1,8 @@
+## 2026-12-05 MYT - Duas page a11y, hero perf, post-claim share
+
+- Branch fix/duas-page-a11y-perf-share. Claim dialog: focus-in, Tab trap, Escape, focus return (src/lib/dialog-a11y.ts, claim dialog only). Hero: Supabase render srcset + head preload. Gallery slides carry alt. Footer reserves the sticky buy bar height so policy links are not covered. New ShareClaimCard (WhatsApp) on the free receipt, member and guest. Focused tests: src/test/duas-page-a11y-share.test.tsx. No migrations, no production mutations from code. Merge and publish remain separate gates.
+
+
 ## 2026-11-29 MYT - R136 membership environment fence
 
 - R135 production runtime verified: 31b88fc927eea6249397019789fa452e19a91efcc0663bbdfd7f0c91cb1f34ac / 2650 files. R136 starts from bf55e68084de925da6a8e6a0d3c04c534e85bfcc.
