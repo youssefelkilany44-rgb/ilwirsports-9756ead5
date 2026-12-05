@@ -64,7 +64,10 @@ describe("FR-016-30/31 hub heads", () => {
     const clubs = read("src/routes/_tabs.clubs.tsx");
     expect(sessions).toContain("faq: SESSIONS_FAQ");
     expect(clubs).toContain("faq: CLUBS_FAQ");
-    expect(sessions).toContain("<HubFaq items={SESSIONS_FAQ} />");
+    // The visible FAQ is localized through SessionsHubFaq; the head keeps
+    // the English SESSIONS_FAQ for the JSON-LD.
+    expect(sessions).toContain("<SessionsHubFaq />");
+    expect(sessions).toContain('t("sessions.faq.q1")');
     expect(clubs).toContain("<HubFaq items={CLUBS_FAQ} />");
     expect(clubs).not.toMatch(/Join private ILWIR club/);
   });

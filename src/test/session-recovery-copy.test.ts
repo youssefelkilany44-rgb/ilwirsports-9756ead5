@@ -3,6 +3,7 @@ import {
   sessionRecoveryCopy,
   type SessionRecoveryKind,
 } from "@/components/sessions/SessionDetailParts";
+import { translate } from "@/lib/i18n";
 
 const ALL_KINDS: SessionRecoveryKind[] = [
   "NOT_FOUND",
@@ -41,6 +42,10 @@ const FORBIDDEN_VOCABULARY = [
   "config_missing",
   "uuid",
 ];
+
+
+/** Copy fields are i18n keys since the AR polish pass; resolve against English. */
+const en = (key: string) => (key ? translate("en", key) : key);
 
 describe("sessionRecoveryCopy", () => {
   it("returns complete copy for every classifier kind", () => {
@@ -83,10 +88,10 @@ describe("sessionRecoveryCopy", () => {
   it("never blames the player for a backend failure", () => {
     for (const kind of ["RETRYABLE_ERROR", "TERMINAL_ERROR", "OFFLINE"] as const) {
       const copy = sessionRecoveryCopy(kind);
-      expect(`${copy.title} ${copy.body}`.toLowerCase()).not.toContain("your fault");
+      expect(`${en(copy.title)} ${en(copy.body)}`.toLowerCase()).not.toContain("your fault");
     }
     // The retryable state states ownership explicitly.
-    expect(sessionRecoveryCopy("RETRYABLE_ERROR").body.toLowerCase()).toContain("our side");
+    expect(en(sessionRecoveryCopy("RETRYABLE_ERROR").body).toLowerCase()).toContain("our side");
   });
 
   it("never presents an unknown or failed state as a denial", () => {
@@ -95,11 +100,11 @@ describe("sessionRecoveryCopy", () => {
     for (const kind of ALL_KINDS) {
       if (kind === "PRIVATE_OR_INVITE_REQUIRED") continue;
       const copy = sessionRecoveryCopy(kind);
-      const haystack = `${copy.eyebrow} ${copy.title} ${copy.body}`.toLowerCase();
+      const haystack = `${en(copy.eyebrow)} ${en(copy.title)} ${en(copy.body)}`.toLowerCase();
       expect(haystack.includes("invite"), `${kind} must not claim invite-gating`).toBe(false);
       expect(haystack.includes("private"), `${kind} must not claim privacy denial`).toBe(false);
     }
-    expect(sessionRecoveryCopy("PRIVATE_OR_INVITE_REQUIRED").body.toLowerCase()).toContain(
+    expect(en(sessionRecoveryCopy("PRIVATE_OR_INVITE_REQUIRED").body).toLowerCase()).toContain(
       "invite",
     );
   });

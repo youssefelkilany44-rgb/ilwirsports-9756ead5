@@ -134,53 +134,40 @@ export type JoinStateInput = {
 };
 
 export function getJoinStateCopy(input: JoinStateInput): {
+  /** i18n key resolved with t() at render. */
   title: string;
   tone: JoinStateTone;
 } {
   if (input.isHost) {
-    return { title: "You're the host. Squad chat unlocked.", tone: "emerald" };
+    return { title: "sd.join.host", tone: "emerald" };
   }
   if (input.isMember) {
     if (input.paid && !input.paymentVerified) {
-      return {
-        title: "Upload your payment receipt to continue.",
-        tone: "gold",
-      };
+      return { title: "sd.join.memberPaid", tone: "gold" };
     }
-    return { title: "You're in. Squad chat unlocked.", tone: "emerald" };
+    return { title: "sd.join.member", tone: "emerald" };
   }
   if (input.access === "private") {
     if (input.requestStatus === "pending") {
-      return {
-        title: "Request sent. Waiting for host approval.",
-        tone: "gold",
-      };
+      return { title: "sd.join.reqPending", tone: "gold" };
     }
     if (input.requestStatus === "rejected") {
-      return { title: "Your request wasn't approved.", tone: "rose" };
+      return { title: "sd.join.reqRejected", tone: "rose" };
     }
     if (input.requestStatus === "approved") {
       if (input.paid && !input.paymentVerified) {
-        return {
-          title: "Approved — upload your payment receipt to unlock chat.",
-          tone: "gold",
-        };
+        return { title: "sd.join.approvedPaid", tone: "gold" };
       }
-      return { title: "You're approved. Squad chat unlocked.", tone: "emerald" };
+      return { title: "sd.join.approved", tone: "emerald" };
     }
     return {
-      title: input.paid
-        ? "Host approval required. Upload receipt after your request."
-        : "Host approval required before access unlocks.",
+      title: input.paid ? "sd.join.privatePaid" : "sd.join.privateFree",
       tone: "muted",
     };
   }
   // Open access
   if (input.paid) {
-    return {
-      title: "Upload your payment receipt to join automatically.",
-      tone: "gold",
-    };
+    return { title: "sd.join.openPaid", tone: "gold" };
   }
-  return { title: "You'll join instantly.", tone: "emerald" };
+  return { title: "sd.join.openFree", tone: "emerald" };
 }

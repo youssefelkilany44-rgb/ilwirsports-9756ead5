@@ -36,11 +36,11 @@ describe("030 T020 — one venue and prayer surface", () => {
   it("offers one retry control for the whole surface", () => {
     const src = readFileSync(SURFACE, "utf8");
     expect(src).toContain("data-venue-prayer-surface");
-    expect(src.match(/aria-label="Retry venue and prayer data"/g) ?? []).toHaveLength(1);
+    expect(src.match(/aria-label=\{t\("sd\.vps\.retryAria"\)\}/g) ?? []).toHaveLength(1);
     expect(src).toContain("setRetryKey((n) => n + 1)");
     expect(src).toContain('qc.invalidateQueries({ queryKey: ["venue-weather"] })');
     expect(src).toContain('qc.invalidateQueries({ queryKey: ["venue-aqi"] })');
-    expect(src).toContain('Refreshing session conditions');
+    expect(src).toContain('t("sd.vps.refreshing")');
   });
 
   it("preserves the role gates: host callout XOR player card, host/joined prayer windows", () => {

@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/lib/i18n";
 import { useServerFn } from "@tanstack/react-start";
 import { CloudSun, Clock, Leaf, MapPin, MoonStar, Navigation } from "lucide-react";
 import { getVenuePrayerContext } from "@/lib/rsvp.functions";
@@ -59,6 +60,7 @@ export function SessionQuickStrip({
   variant = "panel",
   showLine = true,
 }: SessionQuickStripProps) {
+  const { t } = useI18n();
   const fetchContext = useServerFn(getVenuePrayerContext);
   const fetchMosque = useServerFn(getNearestMosque);
   const [mounted, setMounted] = useState(false);
@@ -112,14 +114,14 @@ export function SessionQuickStrip({
   const relation = displayPrayer?.relation ?? (legacyName ? "before" : null);
   const prayerHeading =
     relation === "during"
-      ? "Prayer during session"
+      ? t("sd.strip.prayerDuring")
       : relation === "after"
-        ? "Prayer after session"
-        : "Prayer before kickoff";
+        ? t("sd.strip.prayerAfter")
+        : t("sd.strip.prayerBefore");
   const minutesGap = displayPrayer?.minutes_gap ?? context?.minutes_before_kickoff;
   const prayerGap =
     prayerName && typeof minutesGap === "number" && Number.isFinite(minutesGap) && minutesGap >= 0
-      ? `${formatMinutesGap(minutesGap)} ${relation === "during" ? "after kickoff" : relation === "after" ? "after session ends" : "before kickoff"}`
+      ? `${formatMinutesGap(minutesGap)} ${relation === "during" ? t("sd.strip.gap.afterKickoff") : relation === "after" ? t("sd.strip.gap.afterSession") : t("sd.strip.gap.beforeKickoff")}`
       : null;
 
   const canFetchForecast = hasCoords && !!startAt && !isPastSession;
@@ -196,7 +198,7 @@ export function SessionQuickStrip({
   // unknown during SSR, so the first paint must not depend on it).
   const showVenueTimeNote =
     mounted && !!venueTz && Intl.DateTimeFormat().resolvedOptions().timeZone !== venueTz;
-  const navLabel = venueName ? `Get directions to ${venueName}` : "Get directions to the venue";
+  const navLabel = venueName ? t("sd.strip.directionsTo", { venue: venueName }) : t("sd.strip.directions");
 
   if (variant === "hero") {
     if (!showPrayer && !showDirections) return null;

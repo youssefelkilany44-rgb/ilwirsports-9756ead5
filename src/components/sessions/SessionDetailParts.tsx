@@ -25,8 +25,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
-import { formatCountdown } from "@/lib/countdown";
-import { formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
+import { formatTimeZone, formatDateLocalized, formatTimeLocalized } from "@/lib/format-datetime";
 import { useI18n } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ *
@@ -72,59 +71,59 @@ export function sessionRecoveryCopy(kind: SessionRecoveryKind): SessionRecoveryC
   switch (kind) {
     case "NOT_FOUND":
       return {
-        eyebrow: "Session",
-        title: "This session isn't here",
-        body: "It may have been cancelled, or the link may be out of date. Nothing is wrong with your account.",
+        eyebrow: "sd.rec.notFound.eyebrow",
+        title: "sd.rec.notFound.title",
+        body: "sd.rec.notFound.body",
         primary: "discover",
-        primaryLabel: "Find a session",
+        primaryLabel: "sd.rec.notFound.primary",
         live: "polite",
         tone: "neutral",
       };
     case "OFFLINE":
       return {
-        eyebrow: "No connection",
-        title: "You're offline",
-        body: "We couldn't reach ILWIR. Your place in any session you've already joined is safe \u2014 reconnect and we'll pick this up.",
+        eyebrow: "sd.rec.offline.eyebrow",
+        title: "sd.rec.offline.title",
+        body: "sd.rec.offline.body",
         primary: "retry",
-        primaryLabel: "Try again",
+        primaryLabel: "sd.rec.offline.primary",
         live: "polite",
         tone: "amber",
       };
     case "RETRYABLE_ERROR":
       return {
-        eyebrow: "Temporary problem",
-        title: "We couldn't load this session",
-        body: "This is on our side, not yours, and it usually clears immediately.",
+        eyebrow: "sd.rec.retry.eyebrow",
+        title: "sd.rec.retry.title",
+        body: "sd.rec.retry.body",
         primary: "retry",
-        primaryLabel: "Try again",
+        primaryLabel: "sd.rec.retry.primary",
         live: "assertive",
         tone: "amber",
       };
     case "TERMINAL_ERROR":
       return {
-        eyebrow: "Something's broken",
-        title: "We can't open this session right now",
-        body: "Retrying won't help \u2014 our team can see this. Try another session in the meantime.",
+        eyebrow: "sd.rec.terminal.eyebrow",
+        title: "sd.rec.terminal.title",
+        body: "sd.rec.terminal.body",
         primary: "discover",
-        primaryLabel: "Find a session",
+        primaryLabel: "sd.rec.terminal.primary",
         live: "assertive",
         tone: "rose",
       };
     case "AUTH_REQUIRED":
       return {
-        eyebrow: "Sign in",
-        title: "Sign in to open this session",
-        body: "You'll come straight back here \u2014 right where you left off.",
+        eyebrow: "sd.rec.auth.eyebrow",
+        title: "sd.rec.auth.title",
+        body: "sd.rec.auth.body",
         primary: "signIn",
-        primaryLabel: "Sign in to continue",
+        primaryLabel: "sd.rec.auth.primary",
         live: "polite",
         tone: "emerald",
       };
     case "PRIVATE_OR_INVITE_REQUIRED":
       return {
-        eyebrow: "Private session",
-        title: "This session is invite-only",
-        body: "Ask the host to send you an invite link, then open it again from here.",
+        eyebrow: "sd.rec.private.eyebrow",
+        title: "sd.rec.private.title",
+        body: "sd.rec.private.body",
         primary: "none",
         primaryLabel: "",
         live: "polite",
@@ -255,20 +254,20 @@ export function SessionDetailRecovery({
           </div>
 
           <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-            {copy.eyebrow}
+            {t(copy.eyebrow)}
           </p>
           <h2
             ref={headingRef}
             tabIndex={-1}
             className="mt-1.5 font-display text-xl font-bold leading-tight text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
-            {copy.title}
+            {t(copy.title)}
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-mist">{message ?? copy.body}</p>
+          <p className="mt-2 text-sm leading-relaxed text-mist">{message ?? t(copy.body)}</p>
 
           {retryBlocked ? (
             <p className="mt-4 text-xs font-semibold text-amber-200/90">
-              Waiting for your connection to come back\u2026
+              {t("sd.rec.waitingForConnection")}
             </p>
           ) : null}
 
@@ -282,7 +281,7 @@ export function SessionDetailRecovery({
                 className={`${CONTROL_BASE} bg-primary text-primary-foreground hover:bg-primary/90`}
               >
                 <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden />
-                {retrying ? "Retrying" : copy.primaryLabel}
+                {retrying ? t("sd.rec.retrying") : copy.primaryLabel ? t(copy.primaryLabel) : ""}
               </button>
             ) : null}
 
@@ -293,7 +292,7 @@ export function SessionDetailRecovery({
                 className={`${CONTROL_BASE} bg-gradient-to-r from-emerald-core to-emerald-glow text-background`}
               >
                 <LogIn className="h-4 w-4" aria-hidden />
-                {copy.primaryLabel}
+                {copy.primaryLabel ? t(copy.primaryLabel) : ""}
               </Link>
             ) : null}
 
@@ -303,7 +302,7 @@ export function SessionDetailRecovery({
                 className={`${CONTROL_BASE} bg-primary text-primary-foreground hover:bg-primary/90`}
               >
                 <Compass className="h-4 w-4" aria-hidden />
-                {copy.primaryLabel}
+                {copy.primaryLabel ? t(copy.primaryLabel) : ""}
               </Link>
             ) : null}
 
@@ -378,6 +377,7 @@ export function KickoffHero({
   startIso: string | null | undefined;
   endIso: string | null | undefined;
 }) {
+  const { t, locale } = useI18n();
   const startMs = startIso ? new Date(startIso).getTime() : NaN;
   const endMs = endIso ? new Date(endIso).getTime() : NaN;
   const [now, setNow] = useState<number>(() => Date.now());
@@ -407,29 +407,40 @@ export function KickoffHero({
   let countdownLabel: string;
   let countdownTone: string;
   if (isEnded) {
-    countdownLabel = "Ended";
+    countdownLabel = t("sd.kickoff.ended");
     countdownTone = "border-white/10 bg-white/5 text-mist";
   } else if (isLive) {
-    countdownLabel = "Live now";
+    countdownLabel = t("sd.kickoff.live");
     countdownTone = "border-emerald-400/40 bg-emerald-500/15 text-emerald-200";
   } else {
-    countdownLabel = `Starts in ${formatCountdown(msToStart)}`;
+    {
+    const left = Math.max(0, msToStart);
+    const days = Math.floor(left / 86400_000);
+    const hours = Math.floor((left % 86400_000) / 3600_000);
+    const mins = Math.floor((left % 3600_000) / 60_000);
+    const parts: string[] = [];
+    if (days > 0) parts.push(t("sd.cd.d", { n: days }));
+    if (days > 0 || hours > 0) parts.push(t("sd.cd.h", { n: hours }));
+    parts.push(t("sd.cd.m", { n: mins }));
+    countdownLabel = t("sd.kickoff.startsIn", { time: parts.join(" ") });
+  }
     countdownTone = "border-emerald-400/30 bg-emerald-500/10 text-emerald-100";
   }
 
-  const dateLabel = formatDate(startIso ?? null);
-  const timeLabel = formatTime(startIso ?? null);
-  const timeEndLabel = endIso ? formatTime(endIso) : null;
+  const dateLabel = formatDateLocalized(startIso ?? null, locale);
+  const timeLabel = formatTimeLocalized(startIso ?? null, locale);
+  const timeEndLabel = endIso ? formatTimeLocalized(endIso, locale) : null;
   const tz = formatTimeZone(startIso ?? null);
 
-  const rangeLabel = timeEndLabel
-    ? `${dateLabel} from ${timeLabel} to ${timeEndLabel}${tz ? ` ${tz}` : ""}`
-    : `${dateLabel} at ${timeLabel}${tz ? ` ${tz}` : ""}`;
+  const rangeLabel = (timeEndLabel
+    ? t("sd.kickoff.rangeSpan", { date: dateLabel, from: timeLabel, to: timeEndLabel, tz })
+    : t("sd.kickoff.rangeAt", { date: dateLabel, time: timeLabel, tz })
+  ).trim();
 
   return (
     <section
       role="group"
-      aria-label={`Session kickoff — ${rangeLabel}. ${countdownLabel}.`}
+      aria-label={t("sd.kickoff.aria", { range: rangeLabel, countdown: countdownLabel })}
       className="mt-5 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-4"
     >
       <div className="flex items-start gap-3">
@@ -438,7 +449,7 @@ export function KickoffHero({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-200/70">
-            Kickoff
+            {t("sd.kickoff.label")}
           </p>
           <p className="mt-0.5 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
             <time dateTime={startIso ?? undefined}>{timeLabel}</time>
@@ -461,7 +472,7 @@ export function KickoffHero({
           <p
             role="status"
             aria-live="polite"
-            aria-label={`Time until kickoff: ${countdownLabel}`}
+            aria-label={t("sd.kickoff.untilAria", { countdown: countdownLabel })}
             className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${countdownTone}`}
           >
             <span
@@ -547,7 +558,7 @@ export function ParticipantsSection({
             {t("sd.rsvp.pending", { n: buckets.pending })}
           </span>
           <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-rose-300">
-            Out · {buckets.out}
+            {t("sd.rsvp.out", { n: buckets.out })}
           </span>
           <ReliabilityLegend />
         </div>
@@ -576,12 +587,12 @@ export function ParticipantsSection({
                 noOpen
               />
               <span className="inline-flex items-center gap-0.5 text-[11px] text-pearl">
-                {p.profiles?.display_name ?? "Player"}
+                {p.profiles?.display_name ?? t("sd.lineup.playerFallback")}
                 {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}
               </span>
               {p.status === "waitlist" && (
                 <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
-                  WAIT
+                  {t("sd.rsvp.waitChip")}
                 </span>
               )}
               {p.status === "attended" && (

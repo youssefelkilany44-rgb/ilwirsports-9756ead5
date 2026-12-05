@@ -224,8 +224,8 @@ const SPORT_MOTION: Record<string, Variants> = {
 };
 
 import {
-  formatDate as fmtDate,
-  formatTime as fmtTime,
+  formatDateLocalized as fmtDateL,
+  formatTimeLocalized as fmtTimeL,
   formatTimeZone,
   formatRelativeStart as relativeStart,
 } from "@/lib/format-datetime";
@@ -261,7 +261,7 @@ function PremiumSessionCardImpl({
   /** Past or cancelled session — joining/waitlist actions are disabled. */
   isPast?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const router = useRouter();
 
@@ -753,12 +753,12 @@ function PremiumSessionCardImpl({
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-mist">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
-                {fmtDate(s.start_at)}
+                {fmtDateL(s.start_at, locale)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" style={{ color: "var(--card-glow-ink, var(--card-glow))" }} />
-                {fmtTime(s.start_at)}
-                {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
+                {fmtTimeL(s.start_at, locale)}
+                {s.end_at ? ` – ${fmtTimeL(s.end_at, locale)}` : ""}
                 <span className="ml-1 text-[10px] text-mist">{formatTimeZone(s.start_at)}</span>
               </span>
               <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
@@ -1113,7 +1113,7 @@ function PremiumSessionCardImpl({
               const cancelled = s.status === "cancelled";
               const endIso = s.end_at ?? s.start_at;
               const endLabel =
-                `${fmtDate(endIso)} · ${fmtTime(endIso)} ${formatTimeZone(endIso)}`.trim();
+                `${fmtDateL(endIso, locale)} · ${fmtTimeL(endIso, locale)} ${formatTimeZone(endIso)}`.trim();
               return (
                 <div
                   role="status"

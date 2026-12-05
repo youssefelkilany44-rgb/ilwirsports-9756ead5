@@ -161,11 +161,21 @@ export const Route = createFileRoute("/_tabs/sessions")({
         fallback={({ error, reset }) => <SessionsErrorFallback error={error} reset={reset} />}
       >
         <SessionsPage />
-        <HubFaq items={SESSIONS_FAQ} />
+        <SessionsHubFaq />
       </ReportingErrorBoundary>
     </FeatureGate>
   ),
 });
+
+function SessionsHubFaq() {
+  const { t } = useI18n();
+  const items = [
+    { question: t("sessions.faq.q1"), answer: t("sessions.faq.a1") },
+    { question: t("sessions.faq.q2"), answer: t("sessions.faq.a2") },
+    { question: t("sessions.faq.q3"), answer: t("sessions.faq.a3") },
+  ];
+  return <HubFaq items={items} heading={t("sessions.faq.heading")} />;
+}
 
 function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
   const { t } = useI18n();

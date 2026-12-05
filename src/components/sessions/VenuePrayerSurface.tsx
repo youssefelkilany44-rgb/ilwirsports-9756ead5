@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useI18n } from "@/lib/i18n";
 import { RotateCw } from "lucide-react";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
@@ -29,19 +30,19 @@ import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
  * Per-card failure surface. A render-time throw inside one card must not take
  * the venue, prayer and map cards down with it.
  */
-function CardFailure({ label, reset }: { label: string; reset: () => void }) {
+function CardFailure({ message, tryAgainLabel, reset }: { message: string; tryAgainLabel: string; reset: () => void }) {
   return (
     <div
       role="alert"
       className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] px-3.5 py-3"
     >
-      <p className="text-[11px] leading-relaxed text-mist">{label} could not be displayed.</p>
+      <p className="text-[11px] leading-relaxed text-mist">{message}</p>
       <button
         type="button"
         onClick={reset}
         className="mt-1 min-h-11 text-[11px] font-semibold text-pearl underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
       >
-        Try again
+        {tryAgainLabel}
       </button>
     </div>
   );
@@ -105,6 +106,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
   // from one place instead of three separate buttons. `embedded` tells every
   // child to keep its honest message but drop its own Retry; the keyed wrapper
   // below remounts all children on the single Retry.
+  const { t } = useI18n();
   const [retryKey, setRetryKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFeedback, setRefreshFeedback] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
   async function refreshConditions() {
     if (refreshing) return;
     setRefreshing(true);
-    setRefreshFeedback("Refreshing session conditions…");
+    setRefreshFeedback(t("sd.vps.refreshing"));
     try {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["venue-weather"] }),
@@ -120,9 +122,9 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
         qc.invalidateQueries({ queryKey: ["venue-nearest-mosque"] }),
       ]);
       setRetryKey((n) => n + 1);
-      setRefreshFeedback("Refresh requested. Provider data may still be unavailable.");
+      setRefreshFeedback(t("sd.vps.refreshRequested"));
     } catch {
-      setRefreshFeedback("Could not refresh just now. Try again when connected.");
+      setRefreshFeedback(t("sd.vps.refreshFailed"));
     } finally {
       setRefreshing(false);
     }
@@ -138,17 +140,17 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
       <div className="rounded-3xl border border-border bg-card/70 p-4 shadow-elegant sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Venue &amp; prayer
+            {t("sd.vps.eyebrow")}
           </p>
           <button
             type="button"
             onClick={() => void refreshConditions()}
             disabled={refreshing}
             className="min-h-11 rounded-full border border-border px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
-            aria-label="Retry venue and prayer data"
+            aria-label={t("sd.vps.retryAria")}
           >
             <RotateCw className={`mr-1 inline h-3 w-3 ${refreshing ? "motion-safe:animate-spin" : ""}`} aria-hidden />
-            {refreshing ? "Refreshing…" : "Refresh"}
+            {refreshing ? t("sd.vps.refreshingShort") : t("sd.vps.refresh")}
           </button>
         </div>
 
@@ -157,8 +159,8 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
         <div key={retryKey} className="space-y-5">
           {!isPastSession && (
             <div role="group" aria-labelledby="vps-conditions">
-            <GroupHeading id="vps-conditions">Conditions</GroupHeading>
-            <QueryErrorBoundary fallback={(reset) => <CardFailure label="Weather" reset={reset} />}>
+            <GroupHeading id="vps-conditions">{t("sd.vps.conditions")}</GroupHeading>
+            <QueryErrorBoundary fallback={(reset) => <CardFailure tryAgainLabel={t("sd.vps.tryAgain")} message={t("sd.vps.fail.weather")} reset={reset} />}>
               <WeatherCompanion
                 venueType={(venueType as "indoor" | "outdoor" | null) ?? "outdoor"}
                 lat={lat ?? null}
@@ -172,16 +174,16 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
 
           {showPrayer && (
             <div role="group" aria-labelledby="vps-prayer" className="space-y-3">
-            <GroupHeading id="vps-prayer">Prayer</GroupHeading>
+            <GroupHeading id="vps-prayer">{t("sd.vps.prayer")}</GroupHeading>
             {isHost ? (
               <QueryErrorBoundary
-                fallback={(reset) => <CardFailure label="Prayer reminder" reset={reset} />}
+                fallback={(reset) => <CardFailure tryAgainLabel={t("sd.vps.tryAgain")} message={t("sd.vps.fail.prayerReminder")} reset={reset} />}
               >
                 <PrayerAwareCallout sessionId={sessionId} isHost />
               </QueryErrorBoundary>
             ) : (
               <QueryErrorBoundary
-                fallback={(reset) => <CardFailure label="Prayer times" reset={reset} />}
+                fallback={(reset) => <CardFailure tryAgainLabel={t("sd.vps.tryAgain")} message={t("sd.vps.fail.prayerTimes")} reset={reset} />}
               >
                 <PlayerPrayerCard
                   sessionId={sessionId}
@@ -196,7 +198,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
 
           {showPrayer && (isHost || isJoinedPlayer) && (
             <QueryErrorBoundary
-              fallback={(reset) => <CardFailure label="Prayer windows" reset={reset} />}
+              fallback={(reset) => <CardFailure tryAgainLabel={t("sd.vps.tryAgain")} message={t("sd.vps.fail.prayerWindows")} reset={reset} />}
             >
               <SessionPrayerWindowPills
                 sessionId={sessionId}
@@ -214,7 +216,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
 
           {hasCoords && (
             <div id="session-map" className="scroll-mt-24" role="group" aria-labelledby="vps-venue">
-              <GroupHeading id="vps-venue">Venue, mosques &amp; Qibla</GroupHeading>
+              <GroupHeading id="vps-venue">{t("sd.vps.venueGroup")}</GroupHeading>
               <DeferredMapMount
                 placeholder={
                   <div
@@ -224,7 +226,7 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
                 }
               >
                 <QueryErrorBoundary
-                  fallback={(reset) => <CardFailure label="Venue map" reset={reset} />}
+                  fallback={(reset) => <CardFailure tryAgainLabel={t("sd.vps.tryAgain")} message={t("sd.vps.fail.venueMap")} reset={reset} />}
                 >
                   <PremiumSessionMap
                     sessionId={sessionId}

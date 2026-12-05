@@ -117,28 +117,28 @@ describe("VER sessions — discovery and join-state copy", () => {
 
   it("a host sees the host copy and an open free session says it joins instantly", () => {
     expect(getJoinStateCopy({ access: "open", isHost: true, isMember: false, paid: false })).toEqual({
-      title: "You're the host. Squad chat unlocked.",
+      title: "sd.join.host",
       tone: "emerald",
     });
     expect(getJoinStateCopy({ access: "open", isHost: false, isMember: false, paid: false })).toEqual({
-      title: "You'll join instantly.",
+      title: "sd.join.openFree",
       tone: "emerald",
     });
   });
 
   it("a paid member without a verified receipt is asked for one, not shown as in", () => {
     expect(getJoinStateCopy({ access: "open", isHost: false, isMember: true, paid: true, paymentVerified: false })).toEqual({
-      title: "Upload your payment receipt to continue.",
+      title: "sd.join.memberPaid",
       tone: "gold",
     });
   });
 
   it("a private request reads its own state, and an approved paid request still needs a receipt", () => {
     expect(getJoinStateCopy({ access: "private", isHost: false, isMember: false, paid: false, requestStatus: "pending" }).title)
-      .toBe("Request sent. Waiting for host approval.");
+      .toBe("sd.join.reqPending");
     expect(getJoinStateCopy({ access: "private", isHost: false, isMember: false, paid: false, requestStatus: "rejected" }).tone)
       .toBe("rose");
     expect(getJoinStateCopy({ access: "private", isHost: false, isMember: false, paid: true, requestStatus: "approved", paymentVerified: false }).title)
-      .toBe("Approved — upload your payment receipt to unlock chat.");
+      .toBe("sd.join.approvedPaid");
   });
 });
