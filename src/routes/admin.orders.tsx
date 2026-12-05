@@ -439,7 +439,11 @@ function OrdersPage() {
       toast.success("Order status updated");
     },
     onError: (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Could not update order status"),
+      toast.error(
+        e instanceof Error && e.message.includes("PAID_ORDER_REQUIRES_REFUND_FLOW")
+          ? "A paid order can't be cancelled here. Open the order and use Refund. For a free claim, use Revoke under Digital downloads."
+          : e instanceof Error ? e.message : "Could not update order status",
+      ),
   });
 
   // Advance one step. Ship transitions open the tracking modal first; the server
@@ -471,7 +475,7 @@ function OrdersPage() {
   function cancelOrder(o: AdminOrderRow) {
     if (
       typeof window !== "undefined" &&
-      !window.confirm(`Cancel order #${o.id.slice(0, 8).toUpperCase()}? The customer is notified.`)
+      !window.confirm(`Cancel order #${o.id.slice(0, 8).toUpperCase()}? ${o.user_id ? "The customer is notified." : "This is a guest order, so no notice is sent. Email them yourself."}`)
     ) {
       return;
     }
@@ -1073,7 +1077,7 @@ function OrdersPage() {
                             {o.shipping_name || o.customer_name || "Customer"}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
-                            {[o.shipping_phone, o.guest_email].filter(Boolean).join(" · ") || "No contact info"}
+                            {[o.shipping_phone, o.guest_email ?? (o as any).customer_email].filter(Boolean).join(" · ") || "No contact info"}
                           </p>
                         </div>
                       </div>
@@ -1153,9 +1157,9 @@ function OrdersPage() {
                           Message customer
                         </Link>
                       )}
-                      {mailtoLink(o.guest_email, o.id) && (
+                      {mailtoLink(o.guest_email ?? (o as any).customer_email, o.id) && (
                         <a
-                          href={mailtoLink(o.guest_email, o.id) as string}
+                          href={mailtoLink(o.guest_email ?? (o as any).customer_email, o.id) as string}
                           aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
                           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium text-foreground hover:border-emerald-400/40"
                         >
@@ -1163,16 +1167,40 @@ function OrdersPage() {
                         </a>
                       )}
                     </div>
-                    {canCancelOrder(o.status) && (
-                      <button
-                        type="button"
-                        onClick={() => cancelOrder(o)}
-                        disabled={mutation.isPending}
-                        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-red-500/30 px-3 text-xs font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-50"
-                      >
-                        <X className="h-3.5 w-3.5" /> {isSandbox ? "Cancel Test Order" : "Cancel"}
-                      </button>
-                    )}
+                    {canCancelOrder(o.status) &&
+                      (orderIsFree(o) ? (
+                        // A free claim has nothing to cancel: no payment was taken.
+                        // The real action is revoking the digital entitlement on the detail page.
+                        <Link
+                          to="/admin/orders/$id"
+                          params={{ id: o.id }}
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-500/30 px-3 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 hover:text-amber-200"
+                        >
+                          <X className="h-3.5 w-3.5" /> Revoke access
+                        </Link>
+                      ) : String(o.payment_mode ?? "").toLowerCase() === "live" &&
+                        (o.status === "paid" || o.status === "packed") ? (
+                        // The server refuses to cancel an order that moved real money
+                        // (PAID_ORDER_REQUIRES_REFUND_FLOW); point at the working path instead.
+                        // Only KNOWN live orders swap: sandbox keeps Cancel Test Order, and
+                        // pre-column unknown-mode orders keep Cancel with the explanatory toast.
+                        <Link
+                          to="/admin/orders/$id"
+                          params={{ id: o.id }}
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-orange-500/30 px-3 text-xs font-semibold text-orange-300 hover:bg-orange-500/10 hover:text-orange-200"
+                        >
+                          <X className="h-3.5 w-3.5" /> Refund
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => cancelOrder(o)}
+                          disabled={mutation.isPending}
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-red-500/30 px-3 text-xs font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-50"
+                        >
+                          <X className="h-3.5 w-3.5" /> {isSandbox ? "Cancel Test Order" : "Cancel"}
+                        </button>
+                      ))}
                   </div>
                 </div>
               );

@@ -60,7 +60,7 @@ export function orderWaitingReason(status: string | null | undefined): string | 
     case "delivered":
       return "Complete. Nothing further to do.";
     case "cancelled":
-      return "Cancelled. Stock was returned to inventory.";
+      return "Cancelled. Stock is returned only if the merchant chose Restock when cancelling.";
     case "refunded":
       return "Refunded. The payment was returned to the customer.";
     case "refund_requested":

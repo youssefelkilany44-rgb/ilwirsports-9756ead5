@@ -2750,9 +2750,22 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     await attachVerifiedOrderItemKinds([order as any],supabaseAdmin as unknown as VariantClient);
     const itemsWithKind = (order as any).order_items ?? [];
 
+    let customerEmail: string | null = null;
+    let customerName: string | null = null;
+    if ((order as any).user_id) {
+      try {
+        const { data: u } = await supabaseAdmin.auth.admin.getUserById((order as any).user_id);
+        customerEmail = u?.user?.email ?? null;
+        const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", (order as any).user_id).maybeSingle();
+        customerName = (prof as any)?.display_name ?? null;
+      } catch { /* best effort */ }
+    }
+
     return {
       order: {
         ...(order as any),
+        customer_email: customerEmail,
+        customer_name: customerName,
         order_items: itemsWithKind,
         operational_shipping: operationalShipping,
         recovery_availability: recoveryAvailability,
