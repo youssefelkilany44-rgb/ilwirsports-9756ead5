@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ShieldCheck, Save, Loader2 } from "lucide-react";
 import { updateSessionAttendanceSettings } from "@/lib/session-attendance.functions";
+import { useI18n } from "@/lib/i18n";
 
 export function HostAttendanceSettings({
   sessionId,
@@ -21,6 +22,7 @@ export function HostAttendanceSettings({
   initialMinConfirmed: number | null;
   initialAutoRelease: boolean;
 }) {
+  const { t } = useI18n();
   const submit = useServerFn(updateSessionAttendanceSettings);
   const [minStr, setMinStr] = useState<string>(
     initialMinConfirmed != null ? String(initialMinConfirmed) : "",
@@ -38,17 +40,9 @@ export function HostAttendanceSettings({
 
   function impactText(parsed: number | null, release: boolean): string {
     const lines: string[] = [];
-    if (parsed == null)
-      lines.push("• No playable minimum set — we won't send a low-roster heads-up.");
-    else
-      lines.push(
-        `• You'll get one calm heads-up about 3 hours before kickoff if fewer than ${parsed} players have confirmed.`,
-      );
-    lines.push(
-      release
-        ? "• At kickoff, seats from players who never replied free up so your waitlist can step in."
-        : "• At kickoff, unreplied seats stay reserved (no auto-release).",
-    );
+    if (parsed == null) lines.push(t("sd.has.impact.noMin"));
+    else lines.push(t("sd.has.impact.min", { n: parsed }));
+    lines.push(release ? t("sd.has.impact.releaseOn") : t("sd.has.impact.releaseOff"));
     return lines.join("\n");
   }
 
@@ -56,17 +50,17 @@ export function HostAttendanceSettings({
     if (busy) return;
     const parsed = minStr.trim() === "" ? null : Number(minStr);
     if (parsed != null && (!Number.isFinite(parsed) || parsed < 0)) {
-      toast.error("Playable minimum must be 0 or higher.");
+      toast.error(t("sd.has.err.minNeg"));
       return;
     }
     if (parsed != null && capacity != null && parsed > capacity) {
-      toast.error(`Playable minimum can't exceed capacity (${capacity}).`);
+      toast.error(t("sd.has.err.overCap", { n: capacity }));
       return;
     }
     const ok =
       typeof window === "undefined"
         ? true
-        : window.confirm(`Save attendance settings?\n\n${impactText(parsed, autoRelease)}`);
+        : window.confirm(`${t("sd.has.confirm")}\n\n${impactText(parsed, autoRelease)}`);
     if (!ok) return;
     setBusy(true);
     try {
@@ -81,24 +75,26 @@ export function HostAttendanceSettings({
         const code = res?.error ?? "UNKNOWN";
         const msg =
           code === "OVER_CAPACITY"
-            ? `Playable minimum can't exceed capacity${capacity != null ? ` (${capacity})` : ""}.`
+            ? capacity != null
+              ? t("sd.has.err.overCap", { n: capacity })
+              : t("sd.has.err.overCapNoN")
             : code === "FORBIDDEN"
-              ? "Only the session host can change these settings."
+              ? t("sd.has.err.forbidden")
               : code === "NOT_FOUND"
-                ? "Session no longer exists."
-                : `Save failed (${code}).`;
-        toast.error("Couldn't save attendance settings", { description: msg });
+                ? t("sd.has.err.notFound")
+                : t("sd.has.err.saveCode", { code });
+        toast.error(t("sd.has.err.save"), { description: msg });
         return;
       }
-      toast.success("Attendance settings saved — reminders will use these.");
+      toast.success(t("sd.has.saved"));
       setDirty(false);
     } catch (err: any) {
       // Surface the exact server/Zod/Postgres message immediately.
       const detail =
         err?.message ||
         err?.cause?.message ||
-        (typeof err === "string" ? err : "Unknown server error");
-      toast.error("Save failed", { description: detail });
+        (typeof err === "string" ? err : t("sd.has.err.unknown"));
+      toast.error(t("sd.has.err.saveFail"), { description: detail });
     } finally {
       setBusy(false);
     }
@@ -106,22 +102,21 @@ export function HostAttendanceSettings({
 
   return (
     <section
-      aria-label="Attendance settings"
+      aria-label={t("sd.has.title")}
       className="rounded-3xl border border-border bg-card p-4"
     >
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-emerald-glow" aria-hidden />
-        <h3 className="font-display text-sm font-bold text-pearl">Attendance settings</h3>
+        <h3 className="font-display text-sm font-bold text-pearl">{t("sd.has.title")}</h3>
       </div>
       <p className="mt-1 text-[11px] leading-relaxed text-mist">
-        Two calm knobs — everything else runs itself. You'll only hear from us if the roster really
-        needs your attention.
+        {t("sd.has.intro")}
       </p>
 
       <div className="mt-4 space-y-4">
         <label className="block">
           <span className="text-[10px] font-bold uppercase tracking-wider text-mist">
-            Playable minimum {defaultMin != null && `(default ${defaultMin})`}
+            {t("sd.has.minLabel")} {defaultMin != null && t("sd.has.minDefault", { n: defaultMin })}
           </span>
           <input
             type="number"
@@ -130,7 +125,7 @@ export function HostAttendanceSettings({
             max={capacity ?? undefined}
             value={minStr}
             onChange={(e) => setMinStr(e.target.value)}
-            placeholder={defaultMin != null ? `e.g. ${defaultMin}` : "Any"}
+            placeholder={defaultMin != null ? t("sd.has.minEg", { n: defaultMin }) : t("sd.has.minPlaceholderAny")}
             className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
             aria-describedby="min-confirmed-help"
           />
@@ -138,17 +133,15 @@ export function HostAttendanceSettings({
             id="min-confirmed-help"
             className="mt-1 block text-[10px] leading-relaxed text-mist"
           >
-            We only ping you if confirmed players drop below this — one calm summary about 3 hours
-            before kickoff, never spam.
+            {t("sd.has.minHelp")}
           </span>
         </label>
 
         <div className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-background/40 p-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-pearl">Auto-release unconfirmed seats</p>
+            <p className="text-[11px] font-bold text-pearl">{t("sd.has.releaseTitle")}</p>
             <p className="mt-0.5 text-[10px] leading-relaxed text-mist">
-              At kickoff we quietly free seats from players who never replied, so your waitlist can
-              step in. Only runs when there is a waitlist — otherwise seats stay put.
+              {t("sd.has.releaseBody")}
             </p>
           </div>
           <button
@@ -184,7 +177,7 @@ export function HostAttendanceSettings({
           ) : (
             <Save className="h-4 w-4" aria-hidden />
           )}
-          Save settings
+          {t("sd.has.save")}
         </button>
       </div>
     </section>
