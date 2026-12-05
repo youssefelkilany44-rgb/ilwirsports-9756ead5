@@ -135,6 +135,15 @@ async function attachStaffDetail(rows: MerchantHydratedRow[]) {
       };
     }
   }
+  // Member emails live in auth, not profiles. Without this the list shows "No contact info" for member orders.
+  const emails: Record<string, string> = {};
+  await Promise.all(ids.slice(0, 100).map(async (uid) => {
+    try {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+      if (u?.user?.email) emails[uid] = u.user.email;
+    } catch { /* contact lookup is best effort */ }
+  }));
+  for (const o of rows as any[]) if (o.user_id && emails[o.user_id]) o.customer_email = emails[o.user_id];
   const orderIds = rows.map((o) => o.id);
   if (orderIds.length) {
     try {

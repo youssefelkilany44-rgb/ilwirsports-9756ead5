@@ -437,7 +437,7 @@ function OrderDetailPage() {
             <ul className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
               {o.order_entitlements.map((entry: any) => (
                 <li key={entry.id} className="rounded-lg border border-border px-2 py-1">
-                  {String(entry.kind ?? "Entitlement")} · {String(entry.state ?? "unverified")}
+                  {String(entry.kind ?? "Entitlement")} · {String(entry.state ?? "state not recorded")}
                 </li>
               ))}
             </ul>
@@ -858,9 +858,14 @@ function OrderDetailPage() {
         <Section icon={<User className="h-4 w-4" />} title="Customer">
           <div className="space-y-1 text-sm text-foreground/80">
             <p>{o.shipping_name}</p>
-            <p className="text-muted-foreground">{o.shipping_phone}</p>
-            {o.guest_email && (
+            {o.customer_name && !o.shipping_name && <p>{o.customer_name}</p>}
+            {o.shipping_phone && <p className="text-muted-foreground">{o.shipping_phone}</p>}
+            {o.guest_email ? (
               <p className="text-muted-foreground">{o.guest_email} (guest)</p>
+            ) : o.customer_email ? (
+              <p className="text-muted-foreground">{o.customer_email} (member)</p>
+            ) : (
+              <p className="text-amber-200">No email on file</p>
             )}
             <p className="text-xs text-muted-foreground">
               {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
@@ -887,7 +892,7 @@ function OrderDetailPage() {
                   Message customer
                 </Link>
               )}
-              {mailtoLink(o.guest_email, o.id) && (
+              {mailtoLink(o.guest_email ?? o.customer_email, o.id) && (
                 <button
                   type="button"
                   data-testid="admin-order-email-composer-btn"
@@ -902,7 +907,7 @@ function OrderDetailPage() {
                 open={emailComposerOpen}
                 onClose={() => setEmailComposerOpen(false)}
                 orderId={o.id}
-                customerEmail={String(o.guest_email ?? "")}
+                customerEmail={String(o.guest_email ?? o.customer_email ?? "")}
                 customerName={o.shipping_address?.full_name ?? o.shipping_address?.name ?? null}
                 orderStatus={o.status}
                 totalDisplay={

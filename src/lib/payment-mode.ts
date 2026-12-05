@@ -20,13 +20,15 @@ import { resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
  * recorded environment, and quietly labelling it a test is the one mistake
  * that costs a customer their order.
  */
-export type OrderPaymentMode = HitpayMode | "unknown";
+export type OrderPaymentMode = HitpayMode | "free" | "unknown";
 
 /** Read the recorded mode off an order row, tolerating rows that predate the column. */
 export function orderPaymentMode(order: { payment_mode?: string | null } | null | undefined): OrderPaymentMode {
   const raw = (order?.payment_mode ?? "").trim().toLowerCase();
   if (raw === "live") return "live";
   if (raw === "sandbox") return "sandbox";
+  // Free claims are stamped "free" and never touch HitPay. They are a known state, not an unrecorded one.
+  if (raw === "free") return "free";
   return "unknown";
 }
 
@@ -72,6 +74,13 @@ export function paymentModeBadge(mode: OrderPaymentMode): PaymentModeBadge {
       return {
         label: "LIVE",
         detail: "Real payment through HitPay live. Fulfil and refund as normal.",
+        tone: "live",
+        prominent: false,
+      };
+    case "free":
+      return {
+        label: "FREE CLAIM",
+        detail: "Free claim. No payment was taken, so there is nothing to verify with HitPay.",
         tone: "live",
         prominent: false,
       };
