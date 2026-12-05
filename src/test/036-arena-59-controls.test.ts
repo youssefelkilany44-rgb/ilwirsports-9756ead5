@@ -63,7 +63,9 @@ describe("Spec036 A54–A57 — local audio, optional announcer and explicit pre
     expect(code).toContain("left > 0 && left <= 10");
     expect(code).toContain("lastCountdownRef.current.second !== left");
     expect(code).toContain("fireCountdownBeep(left, s.soundOn");
-    expect(code).toContain("fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0)");
+    // The end-of-game sound moved to a dedicated full-time whistle; the mute
+    // gating it pins (soundOn ? volume : 0) is unchanged.
+    expect(code).toContain("fireFullTimeBuzzer(s.buzzer, s.soundOn ? s.volume : 0)");
     expect(code).toContain('t("asa.result.fulltimeDraw",');
   });
   it("offers an audible user-initiated local test for the selected buzzer and volume", () => {
