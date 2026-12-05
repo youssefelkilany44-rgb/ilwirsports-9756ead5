@@ -86,6 +86,19 @@ function PrivacyPage() {
       ),
     },
     {
+      id: "pdpa",
+      title: t("lg.pv.pdpa"),
+      body: (
+        <p>
+          For users in Malaysia, personal data you submit through our forms (account, profile,
+          session joins, store orders, refund and support requests) and the usage analytics we
+          collect are processed in line with the Personal Data Protection Act 2010 (PDPA). You may
+          request access to or correction of your personal data, or withdraw consent for optional
+          processing, by contacting us.
+        </p>
+      ),
+    },
+    {
       id: "ai",
       title: t("lg.pv.ai"),
       body: (
