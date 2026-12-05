@@ -1358,8 +1358,8 @@ function ArenaInner({
       />
       {/* Live announcer — score, buzzer, and minute-level timer changes. */}
       <ArenaLiveAnnouncer
-        leftLabel={state?.left_label ?? "Team A"}
-        rightLabel={state?.right_label ?? "Team B"}
+        leftLabel={state?.left_label ?? tx("sar.team.a")}
+        rightLabel={state?.right_label ?? tx("sar.team.b")}
         leftScore={optimisticScore?.left ?? Number(state?.left_score ?? 0)}
         rightScore={optimisticScore?.right ?? Number(state?.right_score ?? 0)}
         remaining={remaining}
@@ -2301,7 +2301,7 @@ function ArenaInner({
                     {canControl && (
                       <div
                         role="group"
-                        aria-label={`Score controls for ${label ?? side}`}
+                        aria-label={tx("sar.score.controlsAria", { team: label ?? side })}
                         className="mt-auto flex flex-wrap gap-2"
                       >
                         {arenaCfg.incrementOptions.map((inc) => (
@@ -2311,7 +2311,7 @@ function ArenaInner({
                             onClick={handleControl(() => bumpScore(side, inc))}
                             className="flex min-h-[64px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
                             style={{ color: "#000", minWidth: 72 }}
-                            aria-label={`Add ${inc} ${arenaCfg.scoreUnitLabel.toLowerCase()}${inc > 1 ? "s" : ""} for ${label ?? side}`}
+                            aria-label={tx("sar.score.addAria", { inc, unit: arenaCfg.scoreUnitLabel.toLowerCase() + (inc > 1 ? "s" : ""), team: label ?? side })}
                           >
                             <Plus className="h-5 w-5" aria-hidden />
                             <span className="text-[11px] uppercase tracking-[0.18em]">
@@ -2325,8 +2325,8 @@ function ArenaInner({
                           type="button"
                           onClick={handleControl(() => bumpScore(side, -1))}
                           className="grid min-h-[64px] min-w-[64px] place-items-center rounded-2xl border border-white/15 text-white/80 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                          aria-label={`Undo last ${arenaCfg.scoreUnitLabel.toLowerCase()} for ${label ?? side}`}
-                          title="Undo"
+                          aria-label={tx("sar.score.undoAria", { unit: arenaCfg.scoreUnitLabel.toLowerCase(), team: label ?? side })}
+                          title={tx("sar.undo.title")}
                         >
                           <Minus className="h-6 w-6" aria-hidden />
                         </button>
@@ -2357,7 +2357,7 @@ function ArenaInner({
                 return (
                   <section
                     role="group"
-                    aria-label="Game length controls"
+                    aria-label={tx("sar.length.controlsAria")}
                     className="col-span-full mx-auto w-full max-w-3xl xl:max-w-5xl [@media(min-aspect-ratio:5/4)]:col-span-3"
                   >
                     <div
@@ -2366,7 +2366,7 @@ function ArenaInner({
                     >
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
-                          Game length
+                          {tx("sar.length.header")}
                         </span>
                         <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
                           30s – 60:00
@@ -2376,7 +2376,7 @@ function ArenaInner({
                       {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
                       <div
                         role="toolbar"
-                        aria-label="Adjust game length"
+                        aria-label={tx("sar.length.adjustAria")}
                         className="flex flex-wrap items-center justify-center gap-1.5 overflow-x-auto sm:flex-nowrap sm:gap-3 xl:gap-4"
                       >
                         <div className="flex gap-2">
@@ -2384,7 +2384,7 @@ function ArenaInner({
                             type="button"
                             onClick={() => bumpDuration(-60)}
                             className={stepBtn}
-                            aria-label="Decrease game length by one minute"
+                            aria-label={tx("sar.length.decMin")}
                             title="−1:00"
                           >
                             <span className="flex flex-col items-center leading-none">
@@ -2398,7 +2398,7 @@ function ArenaInner({
                             type="button"
                             onClick={() => bumpDuration(-10)}
                             className={stepBtn}
-                            aria-label="Decrease game length by ten seconds"
+                            aria-label={tx("sar.length.decTen")}
                             title="−0:10"
                           >
                             <span className="flex flex-col items-center leading-none">
@@ -2432,7 +2432,7 @@ function ArenaInner({
                             type="button"
                             onClick={() => bumpDuration(+10)}
                             className={stepBtn}
-                            aria-label="Increase game length by ten seconds"
+                            aria-label={tx("sar.length.incTen")}
                             title="+0:10"
                           >
                             <span className="flex flex-col items-center leading-none">
@@ -2446,7 +2446,7 @@ function ArenaInner({
                             type="button"
                             onClick={() => bumpDuration(+60)}
                             className={stepBtn}
-                            aria-label="Increase game length by one minute"
+                            aria-label={tx("sar.length.incMin")}
                             title="+1:00"
                           >
                             <span className="flex flex-col items-center leading-none">
@@ -2462,7 +2462,7 @@ function ArenaInner({
                       {/* Quick presets — 5 → 60 min. */}
                       <div
                         role="group"
-                        aria-label="Quick game length presets"
+                        aria-label={tx("sar.length.presetsAria")}
                         className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2"
                       >
                         {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
@@ -2486,7 +2486,7 @@ function ArenaInner({
                                     }
                                   : undefined
                               }
-                              aria-label={`Set game length to ${min} minutes`}
+                              aria-label={tx("sar.length.setAria", { min })}
                               aria-pressed={active}
                             >
                               {min}m
@@ -2504,8 +2504,8 @@ function ArenaInner({
               <div className="col-span-full [@media(min-aspect-ratio:5/4)]:col-span-3">
                 <NextUpPanel
                   teams={data.teams as any[]}
-                  leftLabel={state?.left_label ?? "Team A"}
-                  rightLabel={state?.right_label ?? "Team B"}
+                  leftLabel={state?.left_label ?? tx("sar.team.a")}
+                  rightLabel={state?.right_label ?? tx("sar.team.b")}
                   leftColor={state?.left_color ?? "#10b981"}
                   rightColor={state?.right_color ?? "#f43f5e"}
                   leftScore={Number(state?.left_score ?? 0)}
@@ -2531,7 +2531,7 @@ function ArenaInner({
           {canControl && (
             <>
               <p className="pointer-events-none px-4 pb-1 text-center text-[10px] uppercase tracking-[0.24em] text-white/40">
-                Arena is your live timer &amp; scoreboard · opens 30 min before kickoff
+                {tx("sar.controlbar.hint")}
               </p>
               <ControlBar
                 status={state?.status ?? "idle"}
