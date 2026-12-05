@@ -349,7 +349,7 @@ function MenuView({
         key: ["session", session.id],
         joins_locked: targetLocked,
       });
-      toast.loading(action === "lock" ? "Locking joins…" : "Reopening joins…", {
+      toast.loading(action === "lock" ? t("manage.sheet.menu.locking") : t("manage.sheet.menu.reopening"), {
         id: `lock-${session.id}`,
       });
       return { previous };
@@ -368,9 +368,9 @@ function MenuView({
       });
       toast.dismiss(`lock-${session.id}`);
       if (noop) {
-        toast.message(serverLocked ? "Joins are already locked" : "Joins are already open");
+        toast.message(serverLocked ? t("manage.lock.alreadyLocked") : t("manage.lock.alreadyOpen"));
       } else {
-        toast.success(serverLocked ? "Squad locked" : "Joins unlocked");
+        toast.success(serverLocked ? t("manage.lock.locked") : t("manage.lock.unlocked"));
       }
       const keys = [
         ["host-dashboard", session.id],
@@ -450,8 +450,8 @@ function MenuView({
         })();
         return;
       }
-      toast.error("Couldn't update the session", {
-        description: "Please try again.",
+      toast.error(t("manage.editor.toastFail"), {
+        description: t("manage.cancel.toastFailDesc"),
       });
     },
     onSettled: () => {
@@ -594,11 +594,11 @@ function MenuView({
               className="rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
               title={
                 venueCity.source === "address"
-                  ? "City inferred from address — link a venue to set the exact city."
-                  : "City unavailable — showing venue name."
+                  ? t("manage.venue.cityInferred")
+                  : t("manage.venue.cityUnavailable")
               }
             >
-              {venueCity.source === "address" ? "From address" : "No city"}
+              {venueCity.source === "address" ? t("manage.venue.fromAddress") : t("manage.venue.noCity")}
             </span>
           ) : null}
         </div>
