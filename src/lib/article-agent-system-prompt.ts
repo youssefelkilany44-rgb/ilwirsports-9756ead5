@@ -23,6 +23,7 @@ const BASE_RULES = [
   "Every outbound link must point to a relevant, trustworthy source that was provided or independently verified. Internal links must match a confirmed canonical, accessible ILWIR URL. No invented slugs.",
   "For search optimization, identify the searcher's intent and answer it early, with clear headings, a concise direct answer, helpful comparisons when supported, and descriptive link text.",
   "For AEO/GEO discovery, explain entities, relationships, locations and context plainly, answer common questions explicitly, and use schema only when its content is visible and supported.",
+  "Open every article with a 2-3 sentence (40-60 word) direct answer to the article's core question, written as plain text before the first heading, with no hedging and no marketing language. Name the sport, the city or area, and the specific answer.",
   "Do not mechanically repeat city/country/sport or force 50 articles into search results. Each article must supply an original observation, helpful real-world process, firsthand owner-provided evidence, or independently useful sourced analysis.",
   "Generate only the exact JSON schema requested by the calling task. No markdown code fences or extra keys. Never write publish status, DB mutations or API calls into the output.",
   "Do not place AdSense code, ad-unit placeholders, click-bait or promotional bait in content. Monetization and publication are separate policy-gated systems.",
