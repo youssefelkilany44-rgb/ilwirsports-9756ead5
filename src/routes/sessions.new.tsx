@@ -275,6 +275,7 @@ const wizardSlotsCountRequests = new Map<string, Promise<{ count: number }>>();
  */
 function NewSessionPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [authorized, setAuthorized] = useState(false);
   useEffect(() => {
     let active = true;
@@ -309,7 +310,7 @@ function NewSessionPage() {
         <p>{t("sessions.create.auth.checking")}</p>
         <Link to="/login" search={{ redirect: "/sessions/new" } as never}
           className="rounded-full border border-emerald-500/40 px-5 py-3 text-xs font-semibold text-foreground">
-          Sign in instead
+          {t("sessions.create.auth.signInInstead")}
         </Link>
       </div>
     );
