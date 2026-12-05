@@ -18,7 +18,6 @@ import {
   getSport,
   getCountry,
   citySlug,
-  sportHubPath,
   sportCityPath,
 } from "@/lib/seo-taxonomy";
 
@@ -82,6 +81,43 @@ const RAILS_DB_TIMEOUT_MS = 2_500;
 const railsCache = new Map<string, { at: number; payload: DiscoveryRailsPayload }>();
 
 /**
+ * One live sport-city hub per country, newest article first. /sports/{sport}/{city} only
+ * answers 200 when that sport has content in that city (getSportCityHub: sessions, clubs or
+ * articles), so every link is backed by a published article carrying that sport + city.
+ * Pure and exported so the content-availability contract is testable without the DB.
+ */
+export function aroundTheWorldFromArticles(
+  articles: ReadonlyArray<{
+    sport_slug: string | null;
+    country_code: string | null;
+    city: string | null;
+    published_at: string | null;
+  }>,
+  currentCountryCode: string | null | undefined,
+): RailLink[] {
+  const byCountry = new Map<string, RailLink & { at: string }>();
+  for (const a of articles) {
+    if (!a.sport_slug || !a.city || !a.country_code) continue;
+    if (a.country_code === currentCountryCode) continue;
+    const sport = getSport(a.sport_slug);
+    const slug = citySlug(a.city);
+    if (!sport || !slug) continue;
+    const at = a.published_at ?? "";
+    const prev = byCountry.get(a.country_code);
+    if (prev && prev.at >= at) continue;
+    byCountry.set(a.country_code, {
+      href: `/sports/${sport.slug}/${slug}`,
+      label: `${sport.name} in ${a.city}`,
+      at,
+    });
+  }
+  return [...byCountry.values()]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 8)
+    .map(({ at: _at, ...link }) => link);
+}
+
+/**
  * Minimal taxonomy-only payload. Served instantly when the DB is slow or
  * unreachable so /discover and hub pages never hang on a cold loader.
  * Exported so the resilience contract can be tested without a Start runtime.
@@ -92,9 +128,9 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
   const trendingSports: RailLink[] = SPORTS.filter((s) => s.slug !== currentSport?.slug)
     .slice(0, 8)
     .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }));
-  const popularCountries: RailLink[] = COUNTRIES.filter((c) => c.code !== currentCountry?.code)
-    .slice(0, 8)
-    .map((c) => ({ href: `/country/${c.code}`, label: c.name }));
+  // /country/{code} only answers 200 when the country has real content (getCountryHub).
+  // A static fallback cannot prove that, so it links no country rather than a dead one.
+  const popularCountries: RailLink[] = [];
   const sportSlug = currentSport?.slug ?? "football";
   const popularCities: RailLink[] = COUNTRIES.flatMap((c) =>
     c.primaryCities.slice(0, 2).map((city) => {
@@ -109,13 +145,9 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
         .slice(0, 6)
         .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
     : [];
-  const aroundTheWorld: RailLink[] = COUNTRIES.filter((c) => c.code !== currentCountry?.code)
-    .slice(0, 8)
-    .map((c) => {
-      const href = sportHubPath(sportSlug, c.code);
-      return href ? { href, label: `${getSport(sportSlug)?.name} in ${c.name}` } : null;
-    })
-    .filter((x): x is RailLink => x !== null);
+  // /sports/{sport}/{country-code} is not a route at all (only /sports/{sport}/{city}
+  // exists), and the served city hubs are content-gated. No blind links from the fallback.
+  const aroundTheWorld: RailLink[] = [];
   return {
     trendingSports,
     popularCountries,
@@ -247,8 +279,12 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       }
     }
     const maxCountry = Math.max(1, ...countryCounts.values());
+    // /country/{code} answers 404 until the country has real content (getCountryHub).
+    // An article carrying the country code is exactly that content, so only countries
+    // with at least one counted article are linked.
     const popularCountries: RailLink[] = COUNTRIES.slice()
       .filter((c) => c.code !== currentCountry?.code)
+      .filter((c) => (countryCounts.get(c.code) ?? 0) > 0)
       .map((c) => ({
         c,
         score: scoreWeighted(
@@ -362,18 +398,10 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
           : undefined,
       }));
 
-    // Around the world — sport × country hubs across continents.
-    const aroundTheWorld: RailLink[] = (() => {
-      const sportSlug = currentSport?.slug ?? "football";
-      const picks = COUNTRIES.filter((c) => c.code !== currentCountry?.code).slice(0, 8);
-      return picks
-        .map((c) => {
-          const href = sportHubPath(sportSlug, c.code);
-          if (!href) return null;
-          return { href, label: `${getSport(sportSlug)?.name} in ${c.name}` };
-        })
-        .filter((x): x is RailLink => x !== null);
-    })();
+    // Around the world — one live sport-city hub per country. /sports/{sport}/{country-code}
+    // is not a route (it always 404'd); the served shape is /sports/{sport}/{city}, gated on
+    // that sport having content in that city, so each link is backed by a real article.
+    const aroundTheWorld: RailLink[] = aroundTheWorldFromArticles(articles, currentCountry?.code);
 
     const payload: DiscoveryRailsPayload = {
       trendingSports,
