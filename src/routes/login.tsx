@@ -783,7 +783,7 @@ function LoginPage() {
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </>
             ) : (
-              <>Already have an account? Sign in</>
+              <>{t("lgn.have")}</>
             )}
           </button>
         </div>
@@ -867,7 +867,7 @@ function LoginPage() {
                   to="/forgot-password"
                   className="inline-flex min-h-[44px] items-center rounded-md px-2 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
-                  Forgot password?
+                  {t("lgn.forgot")}
                 </Link>
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
@@ -886,11 +886,10 @@ function LoginPage() {
                 error={fieldErrors.displayName}
               />
               <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/5 px-4 py-3 text-xs">
-                <span className="font-bold text-pearl">Your player ID is assigned automatically</span>
+                <span className="font-bold text-pearl">{t("lgn.pidTitle")}</span>
                 <span className="mt-1 block font-mono text-emerald-glow">@{username}</span>
                 <span className="mt-1 block text-mist">
-                  Based on your full name; the final unique ID may receive a short number if someone already has it.
-                  Your internal account UUID is separate and never changes.
+                  {t("lgn.pidBody")}
                 </span>
               </div>
               <AuthField
@@ -1005,7 +1004,7 @@ function LoginPage() {
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <div className="flex-1">
-            <p className="font-medium capitalize">{oauthError.provider} sign-in didn't complete</p>
+            <p className="font-medium capitalize">{t("lgn.oauthFail", { provider: oauthError.provider })}</p>
             <p className="mt-0.5 text-xs text-amber-100/80">{oauthError.message}</p>
             <div className="mt-2 flex gap-2">
               <button
@@ -1061,14 +1060,14 @@ function LoginPage() {
             d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z"
           />
         </svg>
-        Continue with Google
+        {t("lgn.google")}
       </button>
 
       <button disabled={busy} onClick={signInApple} className={`${AUTH_TOKENS.ghostBtn} mt-2`}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden fill="currentColor">
           <path d="M16.365 1.43c0 1.14-.46 2.23-1.21 3.02-.81.85-2.13 1.51-3.21 1.42-.13-1.11.42-2.27 1.16-3.02.83-.85 2.24-1.49 3.26-1.42zM20.5 17.36c-.55 1.27-.82 1.84-1.53 2.96-.99 1.57-2.39 3.53-4.12 3.55-1.54.02-1.93-1-4.02-.99-2.09.01-2.52 1.01-4.06.99-1.73-.02-3.06-1.79-4.05-3.36C.04 16.99-.27 11.84 1.96 9.1c1.58-1.94 4.07-3.08 6.42-3.08 2.39 0 3.89 1.31 5.86 1.31 1.91 0 3.07-1.31 5.83-1.31 2.09 0 4.31 1.14 5.89 3.11-5.17 2.83-4.33 10.2-5.46 8.23z" />
         </svg>
-        Continue with Apple
+        {t("lgn.apple")}
       </button>
 
       <CompletionScene
@@ -1136,6 +1135,7 @@ function ConsentRow({
   href: string;
   version: string;
 }) {
+  const { t } = useI18n();
   return (
     <label
       className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 text-[11px] leading-relaxed transition-all ${
@@ -1169,7 +1169,7 @@ function ConsentRow({
         </AnimatePresence>
       </button>
       <span className="flex-1 pt-0.5">
-        I agree to the{" "}
+        {t("lgn.agree")}{" "}
         <a
           href={href}
           target="_blank"
@@ -1204,6 +1204,7 @@ function CheckIcon(props: any) {
 }
 
 function ConsentBlock({ value, onChange }: { value: Consents; onChange: (v: Consents) => void }) {
+  const { t } = useI18n();
   const all = allAgreed(value);
   const toggleAll = () =>
     onChange(all ? EMPTY_CONSENTS : { terms: true, privacy: true, guidelines: true });
@@ -1211,34 +1212,34 @@ function ConsentBlock({ value, onChange }: { value: Consents; onChange: (v: Cons
     <div className="space-y-2 rounded-3xl border border-emerald-core/20 bg-background/30 p-3 backdrop-blur">
       <div className="flex items-center justify-between px-1 pb-1">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          <ShieldCheck className="h-3 w-3" /> Premium consent
+          <ShieldCheck className="h-3 w-3" /> {t("lgn.consent")}
         </p>
         <button
           type="button"
           onClick={toggleAll}
           className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold hover:underline"
         >
-          {all ? "Clear" : "Accept all"}
+          {all ? t("lgn.clear") : t("lgn.acceptAll")}
         </button>
       </div>
       <ConsentRow
         checked={value.terms}
         onToggle={() => onChange({ ...value, terms: !value.terms })}
-        label="Terms of Service"
+        label={t("lg.termsTitle")}
         href="/terms"
         version={CURRENT_TERMS_VERSION}
       />
       <ConsentRow
         checked={value.privacy}
         onToggle={() => onChange({ ...value, privacy: !value.privacy })}
-        label="Privacy Policy"
+        label={t("lg.privacyTitle")}
         href="/privacy"
         version={CURRENT_PRIVACY_VERSION}
       />
       <ConsentRow
         checked={value.guidelines}
         onToggle={() => onChange({ ...value, guidelines: !value.guidelines })}
-        label="Community Guidelines"
+        label={t("lgn.guidelines")}
         href="/guidelines"
         version={CURRENT_GUIDELINES_VERSION}
       />
@@ -1255,44 +1256,30 @@ const BANNER_STYLES: Record<
     wrap: string;
     icon: React.ReactNode;
     accent: string;
-    title: string;
-    body: (e: string) => React.ReactNode;
+    titleKey: string;
+    bodyKey: string;
   }
 > = {
   unverified: {
     wrap: "border-amber-500/30 bg-amber-500/5",
     icon: <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />,
     accent: "text-amber-200",
-    title: "Email not verified",
-    body: (e) => (
-      <>
-        Verify <span className="font-semibold text-amber-200">{e}</span> to sign in.
-      </>
-    ),
+    titleKey: "lgn.b.unverified",
+    bodyKey: "lgn.b.unverifiedBody",
   },
   pending: {
     wrap: "border-emerald-500/30 bg-emerald-500/5",
     icon: <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
     accent: "text-emerald-glow",
-    title: "Verification email sent",
-    body: (e) => (
-      <>
-        We sent a link to <span className="font-semibold text-emerald-glow">{e}</span>. Open it to
-        activate your account.
-      </>
-    ),
+    titleKey: "lgn.b.pending",
+    bodyKey: "lgn.b.pendingBody",
   },
   verified: {
     wrap: "border-emerald-500/40 bg-emerald-500/10",
     icon: <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
     accent: "text-emerald-glow",
-    title: "Email verified",
-    body: (e) => (
-      <>
-        You're verified as <span className="font-semibold text-emerald-glow">{e}</span>.
-        Redirecting…
-      </>
-    ),
+    titleKey: "lgn.b.verified",
+    bodyKey: "lgn.b.verifiedBody",
   },
 };
 
@@ -1307,6 +1294,18 @@ function VerificationBanner({
   cooldown: number;
   onResend: () => void;
 }) {
+  const { t } = useI18n();
+  const bannerBody = (state: VerificationState, email: string) => {
+    const marker = "\u0000";
+    const [pre, post = ""] = t(BANNER_STYLES[state].bodyKey, { e: marker }).split(marker);
+    return (
+      <>
+        {pre}
+        <span className={`font-semibold ${state === "unverified" ? "text-amber-200" : "text-emerald-glow"}`}>{email}</span>
+        {post}
+      </>
+    );
+  };
   return (
     <AnimatePresence>
       {verification && (
@@ -1326,17 +1325,17 @@ function VerificationBanner({
               <div
                 className={`text-[10px] font-bold uppercase tracking-[0.25em] ${BANNER_STYLES[verification.state].accent}`}
               >
-                {BANNER_STYLES[verification.state].title}
+                {t(BANNER_STYLES[verification.state].titleKey)}
               </div>
               <div className="mt-1">
-                {BANNER_STYLES[verification.state].body(verification.email)}
+                {bannerBody(verification.state, verification.email)}
               </div>
               {verification.state !== "verified" && (
                 <button
                   type="button"
                   onClick={onResend}
                   disabled={resending || cooldown > 0}
-                  aria-label="Resend verification email"
+                  aria-label={t("lgn.resendAria")}
                   className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100 transition-colors hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {resending ? (
@@ -1346,7 +1345,7 @@ function VerificationBanner({
                   ) : (
                     <RefreshCw className="h-3 w-3" />
                   )}
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend verification"}
+                  {cooldown > 0 ? t("lgn.resendIn", { n: cooldown }) : t("lgn.resend")}
                 </button>
               )}
             </div>
