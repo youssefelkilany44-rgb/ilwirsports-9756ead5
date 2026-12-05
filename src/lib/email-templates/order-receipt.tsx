@@ -10,10 +10,10 @@ import {
   Heading,
   Html,
   Link,
-  Preview,
   Section,
   Text,
 } from "@react-email/components";
+import { Preview } from "./_preheader";
 import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 import type { FreeClaimRewardEmail } from "@/lib/store/free-reward-receipt-presentation";
@@ -96,8 +96,10 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
       </Preview>
       <Body style={s.body}>
         <Container style={s.container}>
+          <Text style={{ ...s.brandRow, textAlign: "center", fontSize: 13, letterSpacing: "0.42em", margin: "0 0 6px" }}>ILWIR</Text>
+          <Text style={{ ...s.motto, margin: "0 0 26px" }}>Sports</Text>
           <Text style={s.eyebrow}>{freeClaim?"Free claim confirmed":"Order confirmed"}</Text>
-          <Heading as="h1" style={{ color: "#f7d774", margin: "6px 0 14px", fontSize: 22 }}>
+          <Heading as="h1" style={s.h1}>
             Alhamdulillah, {shippingName}.
           </Heading>
           {/*
@@ -106,7 +108,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             PDF, which is simply untrue.
           */}
           <Text style={s.text}>
-            Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in.{" "}
+            Your ILWIR order <b style={{ color: "#d4af37" }}>#{shortRef}</b> is in.{" "}
             {needsShipping
               ? "We'll ship it soon and email you tracking as soon as it moves."
               : hasDigitalItems && guestWithoutAccount
@@ -200,8 +202,8 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
 
           {reward && <Section style={{...s.card,marginTop:24}}>
             <Text style={s.eyebrow}>Your account reward</Text>
-            <Text style={s.emphasis}>Save {reward.percent}% on your first eligible paid purchase</Text>
-            <Text style={{...s.text,wordBreak:"break-all"}}>Discount code: <b>{reward.code}</b></Text>
+            <Text style={{ ...s.h1, fontSize: 24, margin: "0 0 14px" }}>{reward.percent}% off your first eligible paid purchase</Text>
+            <Text style={{ margin: "0 0 14px", padding: "14px 16px", border: "1px dashed rgba(212,175,55,0.6)", color: "#f0d78c", fontFamily: "Menlo, Consolas, monospace", fontSize: 15, letterSpacing: "0.06em", textAlign: "center", wordBreak: "break-all" }}>{reward.code}</Text>
             <Text style={s.text}>Expires {rewardExpiry}. One account-bound redemption; eligible items, combination rules and final savings are checked at checkout.</Text>
             <Link href={deepLink("/library")} style={s.buttonPrimary}>View my reward</Link>
           </Section>}

@@ -1,6 +1,16 @@
 /** Private weekly editorial operations summary for verified ILWIR admins. */
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Html,
+  Link,
+  Section,
+  Text,
+} from "@react-email/components";
+import { Preview } from "./_preheader";
 import type { TemplateEntry } from "./registry";
 import { BRAND, styles as s } from "./_styles";
 

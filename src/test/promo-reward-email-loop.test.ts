@@ -26,3 +26,13 @@ describe("free reward 14d email loop", () => {
     expect(readFileSync("src/routes/checkout.guest.tsx", "utf8")).not.toContain('placeholder="ILWIR10"');
   });
 });
+
+describe("email preheader", () => {
+  it("templates no longer use the padded react-email Preview", async () => {
+    const { readdirSync, readFileSync: rf } = await import("node:fs");
+    for (const f of readdirSync("src/lib/email-templates").filter((x) => x.endsWith(".tsx"))) {
+      const src = rf(`src/lib/email-templates/${f}`, "utf8");
+      if (src.includes("<Preview")) expect(src, f).not.toMatch(/Preview[^}]*\}\s*from "@react-email\/components"/s);
+    }
+  });
+});
