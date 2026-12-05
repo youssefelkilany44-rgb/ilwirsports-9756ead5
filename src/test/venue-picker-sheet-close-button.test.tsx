@@ -23,10 +23,14 @@ describe("S-X06: VenuePickerSheet single accessible close button", () => {
   });
 
   it("VenuePickerSheet defines exactly one accessible header close button", () => {
-    // Header close button has aria-label="Close" and onOpenChange(false)
-    const matches = venuePickerSrc.match(/aria-label="Close"/g) ?? [];
+    // Header close button is labelled via the i18n key (en value "Close") and calls onOpenChange(false)
+    const matches = venuePickerSrc.match(/aria-label=\{tx\("sessions\.venuePicker\.close"\)\}/g) ?? [];
     expect(matches.length).toBe(1);
-    expect(venuePickerSrc).toContain('aria-label="Close"');
+    const lineupDomain = readFileSync(
+      resolve(process.cwd(), "src/lib/i18n/domains/sessions-lineup.ts"),
+      "utf8",
+    );
+    expect(lineupDomain).toContain('"sessions.venuePicker.close": "Close"');
   });
 
   describe("NEGATIVE CONTROL", () => {

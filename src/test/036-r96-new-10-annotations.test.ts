@@ -31,8 +31,12 @@ describe("Spec036 R96 A147–A156: new owner 10 annotated journeys", () => {
     expect(route).toContain("allowPendingRechoice");
     expect(stage).toContain("shouldOfferPaymentChoices(status, allowPendingRechoice || rechooseOpen)");
     expect(stage).toContain('data-testid="previous-payment-rechoice"');
-    expect(stage).toContain("If you already transferred money, do not pay again");
-    expect(stage).toContain("Change payment method");
+    // Copy now lives in the i18n domain (en block) and is wired via keys.
+    const lineupDomain = src("src/lib/i18n/domains/sessions-lineup.ts");
+    expect(stage).toContain('tx("sessions.pay.earlierRecorded")');
+    expect(stage).toContain('tx("sessions.pay.changeMethod")');
+    expect(lineupDomain).toContain('"sessions.pay.earlierRecorded": "Your earlier request is still recorded. If you already transferred money, do not pay again');
+    expect(lineupDomain).toContain('"sessions.pay.changeMethod": "Change payment method"');
   });
 
   it("preserves backend settlement authority and adds rechoice audit metadata", () => {
