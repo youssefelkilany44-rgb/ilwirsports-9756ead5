@@ -98,7 +98,7 @@ import {
 import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSeatPicker";
 import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { capacityForLineup } from "@/lib/lineup/capacity";
-import { translate, useI18n, useLocaleStore } from "@/lib/i18n";
+import { getInitialLocale, translate, useI18n } from "@/lib/i18n";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
@@ -113,7 +113,7 @@ import {
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => requireAuthClient(),
-  head: () => ({ meta: [{ title: translate(useLocaleStore.getState().locale, "sessions.create.pageTitle") }] }),
+  head: () => ({ meta: [{ title: translate(getInitialLocale(), "sessions.create.pageTitle") }] }),
   component: NewSessionPage,
 });
 
