@@ -2029,6 +2029,7 @@ function Pill({
 }
 
 function FormatView({ session, onBack }: { session: SessionLite; onBack: () => void }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
   const sportFn = useServerFn(updateSessionSportSettings);
@@ -2110,7 +2111,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   const hostSeatSlots = hostSeatSlotOptions(hostFormation);
   const hostSeatMut = useMutation({
     mutationFn: async () => {
-      if (!includeHost || !lineup?.enabled || !hostSlotKey) throw new Error("Include yourself and choose a lineup position first.");
+      if (!includeHost || !lineup?.enabled || !hostSlotKey) throw new Error(t("manage.format.seatNeedLineup"));
       if (extras?.include_host !== true) {
         await editFn({ data: { session_id: session.id, patch: { include_host: true } } });
       }
@@ -2119,14 +2120,14 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
       return result;
     },
     onSuccess: async () => {
-      toast.success("Your team and position are saved.");
+      toast.success(t("manage.format.toastSeatSaved"));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session-lineup", session.id] }),
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
       ]);
     },
-    onError: (error: Error) => toast.error("Couldn't claim that position", { description: error.message || "That position may have just been taken." }),
+    onError: (error: Error) => toast.error(t("manage.format.toastSeatFail"), { description: error.message || t("manage.format.seatTaken") }),
   });
 
   const invalidateAll = async () => {
@@ -2165,15 +2166,15 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
     },
     onSuccess: async (r) => {
       if (!r.fieldChanges && !r.sportChanged) {
-        toast.message("Nothing to save");
+        toast.message(t("manage.format.nothingToSave"));
       } else {
-        toast.success("Format updated");
+        toast.success(t("manage.format.toastUpdated"));
       }
       await invalidateAll();
     },
     onError: (e: any) => {
       console.error("[manage-session] format save error", e);
-      toast.error("Couldn't save the format", { description: "Please try again." });
+      toast.error(t("manage.format.toastFail"), { description: t("manage.cancel.toastFailDesc") });
     },
   });
 
@@ -2187,7 +2188,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   if (extrasQ.error) {
     return (
       <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-        Couldn't load format settings.
+        {t("manage.format.loadFailed")}
       </div>
     );
   }
@@ -2195,7 +2196,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   return (
     <div className="space-y-4">
       {isFootballish && (
-        <Field label="Play format" hint="On-pitch format for this sport">
+        <Field label={t("manage.format.playFormat")} hint={t("manage.format.playFormatHint")}>
           <div className="grid grid-cols-4 gap-1.5">
             {formatOpts.map((f) => (
               <Pill key={f} active={playFormat === f} onClick={() => setPlayFormat(f)}>
@@ -2209,7 +2210,7 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
       {isFootballish &&
         (lineupBroken ? (
           <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            <p>Couldn&apos;t load the lineup settings.</p>
+            <p>{t("manage.format.lineupFailed")}</p>
             <button
               type="button"
               onClick={() => {
@@ -2218,13 +2219,13 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
               }}
               className="min-h-11 rounded-xl border border-destructive/40 px-3 text-sm font-semibold text-destructive"
             >
-              Try again
+              {t("manage.format.tryAgain")}
             </button>
           </div>
         ) : !lineupLoaded ? (
           <div role="status" className="grid place-items-center py-6 text-mist">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            <span className="sr-only">Loading the lineup</span>
+            <span className="sr-only">{t("manage.format.lineupLoading")}</span>
           </div>
         ) : (
           <TeamsLineupStep
@@ -2236,22 +2237,22 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
           />
         ))}
 
-      <Field label="Game template" hint="Match format style — tap again to clear">
+      <Field label={t("manage.format.gameTemplate")} hint={t("manage.format.gameTemplateHint")}>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {GAME_TEMPLATES.map((t) => (
+          {GAME_TEMPLATES.map((g) => (
             <Pill
-              key={t.v}
-              active={gameTemplate === t.v}
-              onClick={() => setGameTemplate(gameTemplate === t.v ? null : t.v)}
+              key={g.v}
+              active={gameTemplate === g.v}
+              onClick={() => setGameTemplate(gameTemplate === g.v ? null : g.v)}
             >
-              {t.l}
+              {t(`manage.format.template.${g.v}`)}
             </Pill>
           ))}
         </div>
       </Field>
 
       {gameTemplate && (
-        <Field label="Min games per team" hint="1–50 games target per team">
+        <Field label={t("manage.format.minGames")} hint={t("manage.format.minGamesHint")}>
           <input
             type="number"
             min={1}
@@ -2273,27 +2274,27 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
       )}
 
       <Field
-        label="Player setup"
+        label={t("manage.format.playerSetup")}
         hint={
           includeHost
-            ? `Host counts as 1 of ${session.capacity}`
-            : `Host excluded (${session.capacity + 1} with host)`
+            ? t("manage.format.hostCounts", { n: session.capacity })
+            : t("manage.format.hostExcluded", { n: session.capacity + 1 })
         }
       >
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={includeHost} onClick={() => setIncludeHost(true)}>
-            Include host
+            {t("manage.format.includeHost")}
           </Pill>
           <Pill active={!includeHost} onClick={() => setIncludeHost(false)}>
-            Exclude host
+            {t("manage.format.excludeHost")}
           </Pill>
         </div>
       </Field>
 
       {isFootballish && includeHost && lineup?.enabled && (
         <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/[0.05] p-3" data-testid="host-position-editor">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-glow">Your team &amp; position</p>
-          <p className="mt-1 text-xs leading-relaxed text-mist">Being included in the 28-player squad is not the same as being on the pitch. Choose your own team and position, then save it.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-glow">{t("manage.format.seatTitle")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-mist">{t("manage.format.seatBody", { n: session.capacity })}</p>
           <HostSeatPicker
             teamCount={lineup.teamCount}
             teamNames={lineup.teams.map((team) => team.name)}
@@ -2303,9 +2304,9 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
             onChange={(next) => { setHostTeamIndex(next.teamIndex); setHostSlotKey(next.slotKey); }}
           />
           <button type="button" disabled={!hostSlotKey || hostSeatMut.isPending} onClick={() => hostSeatMut.mutate()} className="mt-3 min-h-11 w-full rounded-xl bg-emerald-core px-4 py-2 text-sm font-bold text-black disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-glow">
-            {hostSeatMut.isPending ? "Saving your place…" : "Save my team & position"}
+            {hostSeatMut.isPending ? t("manage.format.seatSaving") : t("manage.format.seatSave")}
           </button>
-          {lineup.mySpot && <p className="mt-2 text-xs text-emerald-glow" role="status">Currently seated: {lineup.teams.find((team) => team.index === lineup.mySpot?.teamIndex)?.name ?? "Team"} · {lineup.mySpot.slot}</p>}
+          {lineup.mySpot && <p className="mt-2 text-xs text-emerald-glow" role="status">{t("manage.format.seated", { team: lineup.teams.find((team) => team.index === lineup.mySpot?.teamIndex)?.name ?? t("manage.format.teamFallback"), slot: lineup.mySpot.slot })}</p>}
         </div>
       )}
 
