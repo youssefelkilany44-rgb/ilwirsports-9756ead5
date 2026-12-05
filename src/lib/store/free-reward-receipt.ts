@@ -44,7 +44,7 @@ const grant = z
     issued_at: timestamp,
     expires_at: timestamp,
     percent: z.union([z.literal(5), z.literal(10)]),
-    code: z.string().regex(/^IFR-[A-F0-9]{32}$/),
+    code: z.string().regex(/^ILWIR-[2-9A-HJ-KM-NP-Z]{6}$/),
     currency: z.string().regex(/^[A-Z]{3}$/),
     policy_revision: uuid,
     claim_order_id: uuid.nullable(),
@@ -60,7 +60,8 @@ export const freeRewardReceiptSchema = z
     if (value.state !== "grant") return;
     const issue = () =>
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid reward receipt binding" });
-    if (value.code !== `IFR-${value.grant_id.replace(/-/g, "").toUpperCase()}`) issue();
+    // The account-scoped RPC is authoritative: any stored code matching the
+    // brand format binds to its grant. (Codes are server-drawn, not derived.)
     if (Date.parse(value.expires_at) <= Date.parse(value.issued_at)) issue();
     if (value.claim_relation === "not_requested" && value.claim_order_id !== null) issue();
     if (value.claim_relation === "source_claim" && value.claim_order_id !== value.source_order_id)

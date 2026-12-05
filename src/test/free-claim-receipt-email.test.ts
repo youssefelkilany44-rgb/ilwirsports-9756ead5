@@ -211,7 +211,7 @@ describe("Phase E Task 3 — the free claim emails the claimer", () => {
 
   it("sends only the original committed account reward with a verified free claim",async()=>{
     const grantId="55555555-5555-4555-8555-555555555555";
-    const code="IFR-"+grantId.replace(/-/g,"").toUpperCase();
+    const code="ILWIR-7KM3QX";
     mocks.authHeader="Bearer jwt-token";ORDER_OWNER.user_id=USER_ID;ORDER_OWNER.guest_email=null;
     mocks.readReward.mockResolvedValue({
       state:"grant",status:"available",grant_id:grantId,source_claim_id:VARIANT_ID,source_order_id:ORDER_ID,source_product_id:PRODUCT_ID,

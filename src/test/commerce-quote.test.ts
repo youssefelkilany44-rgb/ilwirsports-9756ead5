@@ -171,7 +171,7 @@ describe("authoritative commerce quote", () => {
 });
 
 describe("free product account reward selection",()=>{
- const binding={grant_id:"00000000-0000-4000-8000-000000000001",policy_revision:"00000000-0000-4000-8000-000000000002",effective_policy_revision:"00000000-0000-4000-8000-000000000003",code:"IFR-00000000000040008000000000000001",percent:5 as const,amount_cents:1185};
+ const binding={grant_id:"00000000-0000-4000-8000-000000000001",policy_revision:"00000000-0000-4000-8000-000000000002",effective_policy_revision:"00000000-0000-4000-8000-000000000003",code:"ILWIR-7KM3QX",percent:5 as const,amount_cents:1185};
  it("retains the issued 5% and only binds the reward when it wins",()=>{
   const input=basket();input.product_rules=[];input.free_reward=binding;input.membership={tier:"free",welcome_eligible:true};
   const free=calculateCommerceQuote(input);

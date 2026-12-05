@@ -19,7 +19,7 @@ const grantSchema = z
     source_product_id: z.string().uuid(),
     source_claim_id: z.string().uuid(),
     percent: z.union([z.literal(5), z.literal(10)]),
-    code: z.string().regex(/^IFR-[A-F0-9]{32}$/),
+    code: z.string().regex(/^ILWIR-[2-9A-HJ-KM-NP-Z]{6}$/),
     expires_at: z.string().datetime({ offset: true }),
     policy_revision: z.string().uuid(),
     effective_policy_revision: z.string().uuid().nullable(),

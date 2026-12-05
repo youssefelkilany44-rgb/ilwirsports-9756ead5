@@ -341,7 +341,7 @@ export async function resolveCommerceQuote(
   // The account-scoped RPC is authoritative for eligibility, revision and cents.
   const grant = userId ? await readFreeRewardQuote(client,userId,lines) : null;
   if (grant && grant.status !== "none") welcomeEligible = false;
-  const accountCode = request.reward_code?.trim().toUpperCase().startsWith("IFR-") ?? false;
+  const accountCode = request.reward_code?.trim().toUpperCase().startsWith("ILWIR-") ?? false;
   if (accountCode && (!grant || grant.status !== "available" || grant.amount_cents === 0 ||
       grant.code !== request.reward_code?.trim().toUpperCase())) {
     throw new Error("QUOTE_FREE_REWARD_INELIGIBLE");

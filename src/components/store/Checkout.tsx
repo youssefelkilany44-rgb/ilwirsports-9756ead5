@@ -476,7 +476,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
           freeShipping: res.freeShipping ?? false,
         });
         setRewardError(null);
-        if (typeof res.code === "string" && res.code.startsWith("IFR-")) {
+        if (typeof res.code === "string" && res.code.startsWith("ILWIR-")) {
           // The server quote, not the preliminary reward check, determines monetary eligibility.
           toast.info("Code verified. Checkout will confirm eligibility and the exact saving.");
           return;
@@ -969,7 +969,7 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
               </div>
               {appliedReward && (
                 <p className="mt-2 text-[11px] text-emerald-400">
-                  {appliedReward.code.startsWith("IFR-")
+                  {appliedReward.code.startsWith("ILWIR-")
                     ? "Code verified. The checkout quote confirms the exact saving."
                     : t("checkout.rewardActive", { code: appliedReward.code, percent: appliedReward.percent })}
                   {mode === "sandbox" && ` · ${t("checkout.simulatedNotConsumed")}`}

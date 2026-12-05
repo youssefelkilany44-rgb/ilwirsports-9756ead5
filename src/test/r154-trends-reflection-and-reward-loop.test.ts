@@ -73,7 +73,7 @@ describe("R154 — Article Brain Google Trends + GSC/GA4 Reflection & 14-Day Sam
     const baseGrant = {
       grantId: "g-1",
       userId: "u-1",
-      code: "IFR-KL10-ALPHA",
+      code: "ILWIR-KM3QXA",
       discountPercent: 10,
       status: "available" as const,
       issuedAt: "2026-11-01T00:00:00.000Z",
@@ -89,7 +89,7 @@ describe("R154 — Article Brain Google Trends + GSC/GA4 Reflection & 14-Day Sam
     const day15 = evaluateFreeReward14dLoop(baseGrant, new Date("2026-11-16T00:00:00.000Z"));
     expect(day15.shouldSend).toBe(true);
     expect(day15.sameCodePreserved).toBe(true);
-    expect(day15.code).toBe("IFR-KL10-ALPHA");
+    expect(day15.code).toBe("ILWIR-KM3QXA");
     expect(day15.nextCycleNumber).toBe(1);
     expect(day15.subject).toContain("You still have a chance");
 
@@ -99,7 +99,7 @@ describe("R154 — Article Brain Google Trends + GSC/GA4 Reflection & 14-Day Sam
       new Date("2026-11-30T01:00:00.000Z"),
     );
     expect(day30.shouldSend).toBe(true);
-    expect(day30.code).toBe("IFR-KL10-ALPHA");
+    expect(day30.code).toBe("ILWIR-KM3QXA");
     expect(day30.nextCycleNumber).toBe(2);
 
     // Redeemed: stops immediately
