@@ -79,9 +79,13 @@ export function getProductReviewCopy(
     const key = k === "sectionTitle" || k === "xpNote"
       ? `store.pdp.review.${k}`
       : `store.pdp.review.${b}.${k}`;
-    const out = t ? t(key) : EN(k);
+    const out = t ? t(key) : key;
     // Missing key returns the key itself from translate(); fall back to English base.
-    return out.startsWith("store.pdp.review.") ? EN(k) : out;
+    if (!out.startsWith("store.pdp.review.")) return out;
+    // The English dictionary is keyed by bucket ("kit.modalTitle"); looking up the
+    // bare "modalTitle" returned the raw key and rendered it on screen.
+    const base = k === "sectionTitle" || k === "xpNote" ? k : `${b}.${k}`;
+    return EN(base);
   };
   return {
     sectionTitle: tr("sectionTitle"),
