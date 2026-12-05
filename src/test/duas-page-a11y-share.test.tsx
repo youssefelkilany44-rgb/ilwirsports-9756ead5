@@ -80,7 +80,7 @@ describe("hero srcset for Supabase-hosted art", () => {
     const u = "https://x.supabase.co/storage/v1/object/public/store-assets/products/a.webp";
     const set = supabaseHeroSrcSet(u)!;
     expect(set).toContain(
-      "/storage/v1/render/image/public/store-assets/products/a.webp?width=750&quality=75 750w",
+      "/storage/v1/render/image/public/store-assets/products/a.webp?width=750&quality=75&resize=contain 750w",
     );
     expect(supabaseHeroSrcSet("https://cdn.example.com/a.webp")).toBeNull();
   });
