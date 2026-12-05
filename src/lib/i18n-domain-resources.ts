@@ -28,6 +28,8 @@ import { sessionsRecapCardCopy } from "@/lib/i18n/domains/sessions-recap-card";
 import { settingsAndShellCopy } from "@/lib/i18n/domains/settings-and-shell";
 import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
+import { storePdpJourneyCopy } from "@/lib/i18n/domains/store-pdp-journey";
+import { footerCopy } from "@/lib/i18n/domains/footer";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -65,6 +67,8 @@ const DOMAIN_FILES = [
   settingsAndShellCopy,
   shellCopy,
   storeCopy,
+  storePdpJourneyCopy,
+  footerCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;

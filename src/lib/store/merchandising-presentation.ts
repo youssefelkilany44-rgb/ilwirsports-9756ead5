@@ -55,44 +55,46 @@ export function authoredProductPillars(value: unknown): Partial<Record<typeof PI
   const record = value as Record<string, unknown>;
   return Object.fromEntries(PILLAR_KEYS.flatMap(key => typeof record[key] === "string" && record[key].trim() ? [[key, record[key].trim()]] : []));
 }
-export function purchaseJourney(product: MerchandisingProduct, requiresPackage = false): { title: string; description: string }[] {
+export type JourneyStep = { id: string; title: string; description: string };
+/** Step ids are stable i18n keys (store.pdp.journey.<id>.title/.desc); title/description stay the English base for agents and fallback. */
+export function purchaseJourney(product: MerchandisingProduct, requiresPackage = false): JourneyStep[] {
   const caps = resolveCapabilities(product.product_kind ?? null, product);
   const free = caps.billingModel === "free" || product.billing_model === "free";
-  const unknown = [{ title: "Review the item", description: "Check the published terms and available fulfillment before continuing." }];
+  const unknown = [{ id: "reviewItem", title: "Review the item", description: "Check the published terms and available fulfillment before continuing." }];
   if (caps.refused || (!caps.supported && product.product_kind != null)) return unknown;
   if (caps.billingModel === "subscription") return [
-    { title: "Review your plan", description: "Check the billing period, recurring price and cancellation terms before confirming." },
-    { title: "Manage access", description: "Review your active subscription and renewal status in your account." },
+    { id: "reviewPlan", title: "Review your plan", description: "Check the billing period, recurring price and cancellation terms before confirming." },
+    { id: "manageAccess", title: "Manage access", description: "Review your active subscription and renewal status in your account." },
   ];
   if (caps.deliveryMethod === "event_access") return [
-    { title: "Review event access", description: "Check dates, eligibility and the access terms." },
-    { title: "Confirm your reservation", description: "Follow the published confirmation and access instructions." },
+    { id: "reviewEventAccess", title: "Review event access", description: "Check dates, eligibility and the access terms." },
+    { id: "confirmReservation", title: "Confirm your reservation", description: "Follow the published confirmation and access instructions." },
   ];
   switch (product.product_kind) {
     case "digital_download":
       return [
-        { title: free ? "Claim your free access" : "Choose your digital item", description: free ? "Confirm your claim. No payment is required." : "Review the file or access details before checkout." },
-        { title: "Access confirmation", description: free ? "Keep your confirmation email or order record." : "Access is issued after payment is confirmed." },
-        { title: "Open your downloads", description: "Use your library or secure guest receipt. Download limits may apply." },
+        { id: free ? "claimFree" : "chooseDigital", title: free ? "Claim your free access" : "Choose your digital item", description: free ? "Confirm your claim. No payment is required." : "Review the file or access details before checkout." },
+        { id: free ? "accessConfirmFree" : "accessConfirmPaid", title: "Access confirmation", description: free ? "Keep your confirmation email or order record." : "Access is issued after payment is confirmed." },
+        { id: "openDownloads", title: "Open your downloads", description: "Use your library or secure guest receipt. Download limits may apply." },
       ];
     case "external_link":
-      return [{ title: "Visit the provider", description: "Review the external destination, its price and its terms before continuing." }];
+      return [{ id: "visitProvider", title: "Visit the provider", description: "Review the external destination, its price and its terms before continuing." }];
     case "power_up":
       return [
-        { title: "Review the benefit", description: "Check the multiplier and duration shown for this item." },
-        { title: free ? "Confirm free access" : "Confirm your purchase", description: free ? "No payment is required." : "Review your total and complete checkout." },
-        { title: "Check your account", description: "See the activation status in your account after confirmation." },
+        { id: "reviewBenefit", title: "Review the benefit", description: "Check the multiplier and duration shown for this item." },
+        { id: free ? "confirmFreeAccess" : "confirmPurchase", title: free ? "Confirm free access" : "Confirm your purchase", description: free ? "No payment is required." : "Review your total and complete checkout." },
+        { id: "checkAccount", title: "Check your account", description: "See the activation status in your account after confirmation." },
       ];
     case "physical":
     case null:
     case undefined:
       return [
-        { title: requiresPackage ? "Choose your package" : "Choose your item", description: "Review the available options and any required personalization." },
-        { title: free ? "Confirm free item" : "Review your order", description: "Check your delivery details and final total before confirming." },
-        { title: "Follow your order", description: "Use your account or secure guest receipt for fulfillment updates." },
+        { id: requiresPackage ? "choosePackage" : "chooseItem", title: requiresPackage ? "Choose your package" : "Choose your item", description: "Review the available options and any required personalization." },
+        { id: free ? "confirmFreeItem" : "reviewOrder", title: free ? "Confirm free item" : "Review your order", description: "Check your delivery details and final total before confirming." },
+        { id: "followOrder", title: "Follow your order", description: "Use your account or secure guest receipt for fulfillment updates." },
       ];
     default:
-      return [{ title: "Review the item", description: "Check the published terms and available fulfillment before continuing." }];
+      return [{ id: "reviewItem", title: "Review the item", description: "Check the published terms and available fulfillment before continuing." }];
   }
 }
 export function kindDisplayLabel(kind: string | null | undefined): string | null {

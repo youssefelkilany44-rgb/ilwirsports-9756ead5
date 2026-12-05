@@ -1472,7 +1472,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       }`}
                       title={badgeDebug ? t("store.pdp.badgeRule", { rule: b }) : undefined}
                     >
-                      {badgeLabel(b, (product as any).total_stock)}
+                      {(() => {
+                        const stock = (product as any).total_stock;
+                        if (b === "low_stock" && typeof stock === "number" && stock > 0 && stock < LOW_STOCK_THRESHOLD) {
+                          return t("store.badge.onlyLeft", { count: stock });
+                        }
+                        return t(`store.badge.${b === "best_seller" ? "bestSeller" : b === "low_stock" ? "lowStock" : b}`);
+                      })()}
                     </span>
                   ))}
                   {badgeDebug && (
@@ -2548,19 +2554,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         {...reveal}
         className="relative mx-4 mt-10 grid gap-3 md:mx-10 md:grid-cols-3"
       >
-        {journeySteps.map(({ title, description }, index) => {
+        {journeySteps.map(({ id, title, description }, index) => {
+          const stepTitle = t(`store.pdp.journey.${id}.title`);
+          const stepDesc = t(`store.pdp.journey.${id}.desc`);
+          const title2 = stepTitle.includes("store.pdp.journey.") ? title : stepTitle;
+          const desc = stepDesc.includes("store.pdp.journey.") ? description : stepDesc;
           const Icon = [ListChecks, PackageCheck, Shield][index] ?? Check;
           return (
           <div
-            key={title}
+            key={id}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
               <Icon className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-pearl">{title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-pearl/75">{description}</p>
+              <p className="text-sm font-semibold text-pearl">{title2}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-pearl/75">{desc}</p>
             </div>
           </div>
         ); })}
@@ -3000,13 +3010,16 @@ function PdpReviewsSection({
 
   const reviewCopy = useMemo(
     () =>
-      getProductReviewCopy({
-        product_kind: product?.product_kind,
-        delivery_method: product?.delivery_method,
-        category: product?.category,
-        title: product?.title,
-      }),
-    [product?.product_kind, product?.delivery_method, product?.category, product?.title],
+      getProductReviewCopy(
+        {
+          product_kind: product?.product_kind,
+          delivery_method: product?.delivery_method,
+          category: product?.category,
+          title: product?.title,
+        },
+        t,
+      ),
+    [product?.product_kind, product?.delivery_method, product?.category, product?.title, t],
   );
 
   const visibleReviews = useMemo(
@@ -3087,7 +3100,7 @@ function PdpReviewsSection({
               params={{ slug } as any}
               className="font-semibold text-gold hover:underline"
             >
-              All reviews →
+              {t("store.pdp.review.allReviews")}
             </Link>
           )}
         </div>
@@ -3163,22 +3176,22 @@ function PdpReviewsSection({
               </button>
             </div>
             <label className="flex items-center gap-2 text-xs text-mist">
-              <span>Sort</span>
+              <span>{t("store.pdp.review.sort")}</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="h-8 rounded-full border border-border bg-card px-3 text-xs text-pearl focus:border-gold focus:outline-none"
               >
-                <option value="recent">Most recent</option>
-                <option value="highest">Highest rated</option>
-                <option value="lowest">Lowest rated</option>
-                <option value="helpful">Most helpful</option>
+                <option value="recent">{t("store.pdp.review.sort.recent")}</option>
+                <option value="highest">{t("store.pdp.review.sort.highest")}</option>
+                <option value="lowest">{t("store.pdp.review.sort.lowest")}</option>
+                <option value="helpful">{t("store.pdp.review.sort.helpful")}</option>
               </select>
             </label>
           </div>
 
           {filteredReviews.length === 0 ? (
-            <p className="mt-4 text-sm text-mist">No reviews match this filter yet.</p>
+            <p className="mt-4 text-sm text-mist">{t("store.pdp.review.noFilterMatch")}</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {filteredReviews.slice(0, 8).map((r) => {
@@ -3202,7 +3215,7 @@ function PdpReviewsSection({
                         {verified && (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-200 ring-1 ring-emerald-400/30">
                             <BadgeCheck className="h-3 w-3" />
-                            {isFreeClaim ? "Verified free claim" : t("store.pdp.verified")}
+                            {isFreeClaim ? t("store.pdp.review.verifiedFreeClaim") : t("store.pdp.verified")}
                           </span>
                         )}
                       </span>
@@ -3220,7 +3233,7 @@ function PdpReviewsSection({
                       >
                         <img
                           src={r.photo_url}
-                          alt="Customer review photo"
+                          alt={t("store.pdp.review.photoAlt")}
                           loading="lazy"
                           className="max-h-60 w-auto object-cover"
                         />
@@ -3273,7 +3286,7 @@ function PdpReviewsSection({
         >
           <img
             src={lightboxUrl}
-            alt="Customer review photo enlarged"
+            alt={t("store.pdp.review.photoEnlargedAlt")}
             className="max-h-[85dvh] max-w-full rounded-2xl object-contain"
           />
         </div>
