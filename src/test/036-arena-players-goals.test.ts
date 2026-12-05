@@ -110,10 +110,10 @@ describe("Spec036 A69 — standalone Arena optional player names", () => {
     const file = readFileSync("src/components/arena/ArenaPlayerGoalsPanel.tsx", "utf8");
     const model = readFileSync("src/lib/arena-player-goals.ts", "utf8");
     const page = readFileSync("src/components/arena/StandaloneArenaPage.tsx", "utf8");
-    expect(file).toContain("Players & goals");
-    expect(file).toContain("Goal log");
-    expect(file).toContain("Cancel rename");
-    expect(file).toContain("Remove goal");
+    expect(file).toContain('t("asa.players.title")');
+    expect(file).toContain('t("asa.players.goalLog")');
+    expect(file).toContain('t("asa.players.cancelRenameAria")');
+    expect(file).toContain('t("asa.players.removeGoalAria"');
     expect(page).toContain("ArenaPlayerGoalsPanel");
     expect(page).toContain('t("asa.scorers.title")');
     expect(page).toContain('const LS_KEY = "ilwir.staff-arena.v1"');
