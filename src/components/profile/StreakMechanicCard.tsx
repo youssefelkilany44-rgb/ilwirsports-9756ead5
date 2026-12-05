@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import type { UserStreak } from "@/lib/user-streaks.functions";
 import { cn } from "@/lib/utils";
+import { streakSentence } from "@/lib/streak-mechanic";
 import { useI18n } from "@/lib/i18n";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
@@ -276,8 +277,9 @@ export function StreakMechanicCard({
                       ? t("hk.sm.protected")
                       : isUnstarted
                         ? t("hk.sm.ignite", { h: hoursRemaining, m: minutesRemaining })
-                        : streak?.what_breaks_it ??
-                          t("hk.sm.defaultBreak")}
+                        : streak?.what_breaks_it
+                          ? streakSentence(streak.what_breaks_msg, streak.what_breaks_it, t)
+                          : t("hk.sm.defaultBreak")}
                   </p>
                 </div>
 
@@ -351,8 +353,9 @@ export function StreakMechanicCard({
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed text-pearl/90">
-                      {streak?.what_protects_it ??
-                        t("hk.sm.defaultProtect")}
+                      {streak?.what_protects_it
+                        ? streakSentence(streak.what_protects_msg, streak.what_protects_it, t)
+                        : t("hk.sm.defaultProtect")}
                     </p>
 
                     <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-background/60 p-2.5 text-[11px]">
