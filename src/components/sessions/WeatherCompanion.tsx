@@ -60,10 +60,75 @@ function readUnitPref(locale: string): UnitSystem {
   return defaultUnitForLocale(locale);
 }
 
-function formatSourceTime(value: string | number | undefined, timezone?: string | null): string {
-  if (value == null) return "time unavailable";
+type TFn = (key: string, vars?: Record<string, string | number>) => string;
+
+const COND_KEYS: Record<string, string> = {
+  Clear: "wx.cd.clear",
+  "Partly cloudy": "wx.cd.partly",
+  Overcast: "wx.cd.overcast",
+  Fog: "wx.cd.fog",
+  Drizzle: "wx.cd.drizzle",
+  Rain: "wx.cd.rain",
+  Snow: "wx.cd.snow",
+  Showers: "wx.cd.showers",
+  "Snow showers": "wx.cd.snowShowers",
+  Thunderstorm: "wx.cd.thunder",
+  Mixed: "wx.cd.mixed",
+};
+const WORD_KEYS: Record<string, string> = {
+  Unlikely: "wx.rw.unlikely",
+  Slight: "wx.rw.slight",
+  Likely: "wx.rw.likely",
+  "Very likely": "wx.rw.veryLikely",
+  Low: "wx.uv.low",
+  Moderate: "wx.uv.moderate",
+  High: "wx.uv.high",
+  "Very high": "wx.uv.veryHigh",
+  Extreme: "wx.uv.extreme",
+};
+const AQI_KEYS: Record<string, string> = {
+  Good: "wx.aq.good",
+  Moderate: "wx.aq.moderate",
+  "Unhealthy for sensitive groups": "wx.aq.usg",
+  Unhealthy: "wx.aq.unhealthy",
+  "Very unhealthy": "wx.aq.veryUnhealthy",
+  Hazardous: "wx.aq.hazardous",
+  Unavailable: "wx.unavailable",
+};
+function tMap(map: Record<string, string>, en: string, t: TFn): string {
+  const key = map[en];
+  return key ? t(key) : en;
+}
+function rainWordT(prob: number | null, t: TFn): string {
+  return tMap(WORD_KEYS, rainWord(prob), t);
+}
+function uvWordT(uv: number | null, t: TFn): string {
+  return tMap(WORD_KEYS, uvWord(uv), t);
+}
+function aqiLabelT(v: number | null, t: TFn): string {
+  return tMap(AQI_KEYS, aqiLabel(v), t);
+}
+function airCopyT(band: Parameters<typeof getAirQualityCopy>[0], t: TFn): string | null {
+  if (band == null) return null;
+  const en = getAirQualityCopy(band);
+  if (en == null) return null;
+  if (band === "extremely_poor" || band === "very_poor") return t("wx.aqc.veryPoor");
+  if (band === "poor") return t("wx.aqc.poor");
+  if (band === "moderate") return t("wx.aqc.moderate");
+  return en;
+}
+function weatherCopyT(tone: Parameters<typeof getWeatherCopy>[0]["tone"], isRamadan: boolean, t: TFn): string {
+  return t(`wx.${isRamadan && tone !== "storm" ? "wr" : "wc"}.${tone}`);
+}
+
+function formatSourceTime(
+  value: string | number | undefined,
+  timezone: string | null | undefined,
+  t: TFn,
+): string {
+  if (value == null) return t("wx.timeNA");
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "time unavailable";
+  if (!Number.isFinite(date.getTime())) return t("wx.timeNA");
   // A provider-supplied zone we cannot format is untrustworthy. Printing the
   // exact instant is truthful; re-using the invalid zone in the fallback (as
   // this used to) threw a second RangeError and blanked the whole card.
@@ -179,18 +244,18 @@ function IndoorWeather({
           </p>
           <div className="mt-3 rounded-xl border border-sky-300/25 bg-[#10252b] p-3" data-testid="indoor-travel-forecast">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200">
-              Travel weather · near kickoff
+              {t("wx.travelTitle")}
             </p>
             <p className="mt-1 text-xs font-medium leading-relaxed text-pearl" data-testid="indoor-arrival-weather">
               {arrivalWeather?.precipitationProb == null
                 ? outsideForecastHorizon(startAt, VENUE_WEATHER_HORIZON_DAYS)
-                  ? "Travel weather will appear closer to kickoff. Indoor air is not measured here."
-                  : "Arrival rain forecast unavailable. Check local travel conditions before leaving. Indoor air is not measured here."
-                : `Forecast rain chance at arrival: ${Math.round(arrivalWeather.precipitationProb)}%. ${rainWord(arrivalWeather.precipitationProb)} rain during the journey; allow extra travel time if needed. Indoor air is not measured here.`}
+                  ? `${t("wx.travelLater")}${t("wx.indoorNote")}`
+                  : `${t("wx.arrivalNA")}${t("wx.indoorNote")}`
+                : `${t("wx.arrivalRain", { pct: Math.round(arrivalWeather.precipitationProb), word: rainWordT(arrivalWeather.precipitationProb, t) })}${t("wx.indoorNote")}`}
             </p>
             {arrivalWeather?.forecastFor && (
               <p className="mt-1 text-[10px] text-sky-100/80">
-                Forecast for {formatSourceTime(arrivalWeather.forecastFor, arrivalWeather.timezone)} · model estimate
+                Forecast for {formatSourceTime(arrivalWeather.forecastFor, arrivalWeather.timezone, t)} · model estimate
               </p>
             )}
           </div>
@@ -212,10 +277,10 @@ function IndoorWeather({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/20 px-3.5 py-2.5">
           <p className="min-w-0 text-[10px] leading-relaxed text-mist">
             {air
-              ? `Open-Meteo CAMS forecast for ${formatSourceTime(air.forecastFor, air.timezone)} · retrieved ${formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.`
+              ? t("wx.src.air", { for: formatSourceTime(air.forecastFor, air.timezone, t), got: formatSourceTime(air.fetchedAt, air.timezone, t) })
               : isLoading
-                ? "Loading outdoor air-quality forecast…"
-                : "Outdoor air-quality forecast unavailable for this venue or time."}
+                ? t("wx.airLoading")
+                : t("wx.airNA")}
           </p>
           {!embedded && !isLoading && !air && (
             <button
@@ -226,7 +291,7 @@ function IndoorWeather({
               data-testid="aqi-retry"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
-              {isFetching ? "Retrying…" : "Retry AQI"}
+              {isFetching ? t("wx.retrying") : t("wx.retryAqi")}
             </button>
           )}
         </div>
@@ -298,9 +363,9 @@ function OutdoorWeather({
       <div className="mt-4 space-y-2">
         <div role={ahead ? "status" : "alert"} className="flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-pearl">{ahead ? "Kickoff forecast is on its way" : "Weather forecast unavailable"}</p>
+            <p className="text-sm font-semibold text-pearl">{ahead ? t("wx.pendingTitle") : t("wx.unavailTitle")}</p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
-              {ahead ? forecastPendingCopy("weather") : "We could not load weather for this venue and kickoff time."}
+              {ahead ? t("wx.pendingWeather") : t("wx.loadFail")}
             </p>
           </div>
           {!ahead && !embedded && <button
@@ -310,7 +375,7 @@ function OutdoorWeather({
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/30 px-4 text-sm font-semibold text-pearl hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60"
           >
             <RefreshCw className={cn("h-4 w-4", weatherFetching && "animate-spin")} aria-hidden="true" />
-            {weatherFetching ? "Retrying…" : "Retry weather"}
+            {weatherFetching ? t("wx.retrying") : t("wx.retryWeather")}
           </button>}
         </div>
         <AirQualityPanel
@@ -326,7 +391,7 @@ function OutdoorWeather({
   }
 
   const accent = toneAccent(data.tone);
-  const copy = getWeatherCopy({ tone: data.tone, isRamadan });
+  const copy = weatherCopyT(data.tone, isRamadan, t);
   const airAcc = air ? aqiAccent(air.usBand) : null;
 
   return (
@@ -347,29 +412,29 @@ function OutdoorWeather({
           )}
         >
           <WeatherGlyph code={data.weatherCode} className="h-3.5 w-3.5" />
-          {data.condition}
+          {tMap(COND_KEYS, data.condition, t)}
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5 px-3 py-3" data-testid="weather-facts">
         <Cell
           icon={<Thermometer className="h-3.5 w-3.5" />}
-          label="Temp"
+          label={t("wx.cellTemp")}
           value={formatTemp(data.tempC, unit)}
         />
         <Cell
           icon={<CloudRain className="h-3.5 w-3.5" />}
-          label="Rain"
-          value={data.precipitationProb == null ? "—" : `${Math.round(data.precipitationProb)}% · ${rainWord(data.precipitationProb)}`}
+          label={t("wx.cellRain")}
+          value={data.precipitationProb == null ? "—" : `${Math.round(data.precipitationProb)}% · ${rainWordT(data.precipitationProb, t)}`}
         />
         <Cell
           icon={<Wind className="h-3.5 w-3.5" />}
-          label="Wind"
+          label={t("wx.cellWind")}
           value={formatWind(data.windKph, unit)}
         />
         <Cell
           icon={<Sun className="h-3.5 w-3.5" />}
-          label="UV"
-          value={uvWord(data.uvIndex)}
+          label={t("wx.cellUv")}
+          value={uvWordT(data.uvIndex, t)}
         />
         <AirCell air={air ?? null} isLoading={airLoading} accentText={airAcc?.text} />
       </div>
@@ -378,21 +443,19 @@ function OutdoorWeather({
       <div className="flex flex-col gap-2 border-t border-white/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] leading-relaxed text-mist">
-            Weather forecast for {formatSourceTime(data.forecastFor, data.timezone)} · Open-Meteo ·
-            {" "}retrieved {formatSourceTime(data.fetchedAt, data.timezone)}.
+            {t("wx.src.weather", { for: formatSourceTime(data.forecastFor, data.timezone, t), got: formatSourceTime(data.fetchedAt, data.timezone, t) })}
           </p>
           {air ? (
             <p className="mt-1 text-[10px] leading-relaxed text-mist" data-testid="aqi-source-freshness">
-              US AQI {air.usAqi == null ? "unavailable" : Math.round(air.usAqi)}
-              {air.usAqi != null ? ` · ${aqiLabel(air.usAqi)}` : ""} · Open-Meteo CAMS air-quality forecast for {formatSourceTime(air.forecastFor, air.timezone)}; retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+              {t("wx.src.aqi", { v: air.usAqi == null ? t("wx.unavailable").toLowerCase() : `${Math.round(air.usAqi)} · ${aqiLabelT(air.usAqi, t)}`, for: formatSourceTime(air.forecastFor, air.timezone, t), got: formatSourceTime(air.fetchedAt, air.timezone, t) })}
             </p>
           ) : (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-mist" role={airLoading ? "status" : "alert"}>
-              <span>{airLoading ? "Loading air-quality forecast…" : "Air-quality forecast unavailable for this time."}</span>
+              <span>{airLoading ? t("wx.airLoadingShort") : t("wx.airNA")}</span>
               {!embedded && !airLoading && (
                 <button type="button" onClick={() => void refetchAir()} disabled={airFetching} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow disabled:opacity-60" data-testid="aqi-retry">
                   <RefreshCw className={cn("h-3.5 w-3.5", airFetching && "animate-spin")} aria-hidden="true" />
-                  {airFetching ? "Retrying…" : "Retry AQI"}
+                  {airFetching ? t("wx.retrying") : t("wx.retryAqi")}
                 </button>
               )}
             </div>
@@ -409,13 +472,13 @@ function OutdoorWeather({
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
               {t("sd.weather.hourly")}
             </p>
-            <p className="mt-1 text-[10px] text-mist">Following hours from the kickoff forecast · Open-Meteo</p>
+            <p className="mt-1 text-[10px] text-mist">{t("wx.afterHours")}</p>
             <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
               {data.hourlyForecast!.map((hour) => (
                 <div key={hour.at} className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center">
                   <div className="text-[9px] text-mist">{formatHour(hour.at, data.timezone)}</div>
                   <div className="font-display text-sm font-bold text-pearl">{formatTemp(hour.tempC, unit)}</div>
-                  <div className="text-[9px] text-mist">Rain {hour.precipitationProb == null ? "—" : `${Math.round(hour.precipitationProb)}%`}</div>
+                  <div className="text-[9px] text-mist">{t("wx.hourRain", { v: hour.precipitationProb == null ? "—" : `${Math.round(hour.precipitationProb)}%` })}</div>
                 </div>
               ))}
             </div>
@@ -453,12 +516,12 @@ function AirQualityPanel({
   // One sentence: the advisory when the air warrants one, otherwise a plain
   // statement that no advisory applies. Never a number-and-jargon wall.
   const sentence = hasValue
-    ? getAirQualityCopy(band) ?? "No air-quality advisory for this time."
+    ? airCopyT(band, t) ?? t("wx.noAdvisory")
     : isLoading
-      ? "Loading the air-quality forecast…"
+      ? t("wx.airLoadingShort")
       : outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS)
-        ? forecastPendingCopy("air")
-        : "We could not load air quality for this venue and time.";
+        ? t("wx.pendingAir")
+        : t("wx.airLoadFail");
 
   return (
     <section
@@ -471,11 +534,11 @@ function AirQualityPanel({
           <AqiRing value={value} band={band} size={48} />
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-              <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> Outdoor air near venue
+              <Leaf className="h-3.5 w-3.5" aria-hidden="true" /> {t("wx.airNear")}
             </p>
             <p className={cn("mt-1 text-sm font-semibold", acc.text)} aria-live="polite">
-              {hasValue ? aqiLabel(value) : isLoading ? "Checking air quality…" :
-                outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS) ? "Air outlook coming soon" : "Air quality unavailable"}
+              {hasValue ? aqiLabelT(value, t) : isLoading ? t("wx.airChecking") :
+                outsideForecastHorizon(startAt, VENUE_AIR_HORIZON_DAYS) ? t("wx.airSoon") : t("wx.airUnavail")}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-mist">{sentence}</p>
           </div>
@@ -490,14 +553,13 @@ function AirQualityPanel({
             data-testid="aqi-retry"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
-            {isFetching ? "Retrying…" : "Retry AQI"}
+            {isFetching ? t("wx.retrying") : t("wx.retryAqi")}
           </button>
         )}
       </div>
       {air ? (
         <p className="mt-2 text-[10px] leading-relaxed text-mist">
-          US AQI · Open-Meteo CAMS forecast for {formatSourceTime(air.forecastFor, air.timezone)} ·
-          retrieved {formatSourceTime(air.fetchedAt, air.timezone)}. Model forecast, not a local monitor.
+          {t("wx.src.aqiShort", { for: formatSourceTime(air.forecastFor, air.timezone, t), got: formatSourceTime(air.fetchedAt, air.timezone, t) })}
         </p>
       ) : null}
     </section>
@@ -519,6 +581,7 @@ function AqiRing({
   size: number;
   valueClass?: string;
 }) {
+  const { t } = useI18n();
   const fraction = aqiRingFraction(value);
   const acc = aqiAccent(band);
   const stroke = size >= 44 ? 3 : 2.5;
@@ -533,8 +596,8 @@ function AqiRing({
       role="img"
       aria-label={
         hasValue
-          ? `US AQI ${Math.round(value!)}: ${aqiLabel(value)}`
-          : "US AQI unavailable"
+          ? t("wx.aqiAria", { v: Math.round(value!), label: aqiLabelT(value, t) })
+          : t("wx.aqiUnavail")
       }
     >
       {hasValue ? (
@@ -621,6 +684,7 @@ function AirReadout({
   isLoading: boolean;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const value = air?.usAqi ?? null;
   const acc = aqiAccent(air?.usBand ?? null);
 
@@ -634,18 +698,18 @@ function AirReadout({
   }
 
   if (!air) {
-    return <span className="text-[12px] text-mist">Unavailable</span>;
+    return <span className="text-[12px] text-mist">{t("wx.unavailable")}</span>;
   }
 
   if (value == null) {
-    return <span className="text-[12px] text-mist">US AQI unavailable</span>;
+    return <span className="text-[12px] text-mist">{t("wx.aqiUnavail")}</span>;
   }
 
   return (
     <span className={cn("inline-flex items-center gap-1.5", acc.text)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", acc.dot)} />
       <span className={cn("font-semibold", compact ? "text-[12px]" : "text-sm")}>
-        {aqiLabel(value)}
+        {aqiLabelT(value, t)}
       </span>
       <span className="text-[11px] text-mist">{Math.round(value)}</span>
     </span>

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
 import { shareUrl } from "@/lib/routes";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -20,10 +21,11 @@ export const Route = createFileRoute("/terms")({
 });
 
 function TermsPage() {
+  const { t } = useI18n();
   const sections: LegalSection[] = [
     {
       id: "acceptance",
-      title: "Acceptance of Terms",
+      title: t("lg.tm.acceptance"),
       body: (
         <p>
           By creating an account or using ILWIR SPORTS ("the Service"), you agree to these Terms of
@@ -34,7 +36,7 @@ function TermsPage() {
     },
     {
       id: "eligibility",
-      title: "Eligibility",
+      title: t("lg.tm.eligibility"),
       body: (
         <p>
           You must be at least 13 years old. By using the Service, you represent that you meet this
@@ -44,7 +46,7 @@ function TermsPage() {
     },
     {
       id: "account",
-      title: "Account Responsibilities",
+      title: t("lg.tm.account"),
       body: (
         <p>
           You are responsible for safeguarding your account credentials and for all activity under
@@ -54,7 +56,7 @@ function TermsPage() {
     },
     {
       id: "conduct",
-      title: "Conduct",
+      title: t("lg.tm.conduct"),
       body: (
         <p>
           You agree to act with respect, integrity, and brotherhood — the values at the heart of
@@ -65,7 +67,7 @@ function TermsPage() {
     },
     {
       id: "payments",
-      title: "Sessions, Payments & Refunds",
+      title: t("lg.tm.payments"),
       body: (
         <p>
           Hosts set their own session fees. ILWIR facilitates payment processing. Refunds are
@@ -76,7 +78,7 @@ function TermsPage() {
     },
     {
       id: "content",
-      title: "Content",
+      title: t("lg.tm.content"),
       body: (
         <p>
           You retain ownership of content you post but grant {COMPANY.legalName} a worldwide,
@@ -87,7 +89,7 @@ function TermsPage() {
     },
     {
       id: "premium",
-      title: "Premium Membership & Subscriptions",
+      title: t("lg.tm.premium"),
       body: (
         <p>
           Premium memberships renew automatically until cancelled. You may cancel at any time from
@@ -98,7 +100,7 @@ function TermsPage() {
     },
     {
       id: "termination",
-      title: "Termination",
+      title: t("lg.tm.termination"),
       body: (
         <p>
           We may suspend or terminate accounts that violate these Terms. You may delete your account
@@ -108,7 +110,7 @@ function TermsPage() {
     },
     {
       id: "liability",
-      title: "Disclaimers & Liability",
+      title: t("lg.tm.liability"),
       body: (
         <p>
           The Service is provided "as is". To the fullest extent permitted by law,{" "}
@@ -119,7 +121,7 @@ function TermsPage() {
     },
     {
       id: "law",
-      title: "Governing Law",
+      title: t("lg.tm.law"),
       body: (
         <p>
           These Terms are governed by the laws of Malaysia, without regard to conflict-of-law
@@ -130,7 +132,7 @@ function TermsPage() {
     },
     {
       id: "changes",
-      title: "Changes",
+      title: t("lg.tm.changes"),
       body: (
         <p>
           We may update these Terms. Material changes will be communicated in-app or by email, and
@@ -140,7 +142,7 @@ function TermsPage() {
     },
     {
       id: "contact",
-      title: "Contact",
+      title: t("lg.tm.contact"),
       body: (
         <p>
           Questions? Reach us at{" "}
@@ -158,10 +160,10 @@ function TermsPage() {
 
   return (
     <LegalReader
-      eyebrow="Legal · Terms"
-      title="Terms of Service"
+      eyebrow={t("lg.eyebrowTerms")}
+      title={t("lg.termsTitle")}
       version={CURRENT_TERMS_VERSION}
-      updated="May 2026"
+      updated={t("lg.updatedMay")}
       docKey="terms"
       intro={
         <p>

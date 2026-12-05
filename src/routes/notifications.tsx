@@ -28,6 +28,7 @@ import { NotificationListSkeleton } from "@/components/notifications/Notificatio
 import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
 import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -70,20 +71,21 @@ function iconFor(row: Row) {
   return null;
 }
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, t: (k: string, v?: Record<string, string | number>) => string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const s = Math.floor(diff / 1000);
-  if (s < 60) return "just now";
+  if (s < 60) return t("nt.now");
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t("nt.m", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t("nt.h", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
+  if (d < 7) return t("nt.d", { n: d });
   return new Date(iso).toLocaleDateString();
 }
 
 function NotificationsPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const meId = useUserId();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -169,7 +171,7 @@ function NotificationsPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.hash !== "#requests") return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const el = document.getElementById("requests");
       if (!el) return;
       el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -178,7 +180,7 @@ function NotificationsPage() {
       card?.focus({ preventScroll: true });
       track("requests_deeplink_open", { source: "notification" });
     }, 120);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [rows]);
 
   async function openRow(row: Row) {
@@ -241,9 +243,9 @@ function NotificationsPage() {
         <BackButton fallbackTo="/" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Inbox
+            {t("nt.inbox")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Notifications</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("nt.title")}</h1>
         </div>
       </header>
 
@@ -255,27 +257,27 @@ function NotificationsPage() {
           <div className="-mx-1 flex gap-1.5 overflow-x-auto pb-1">
             {(
               [
-                { id: "all", label: "All" },
-                { id: "clubs", label: "Clubs" },
-                { id: "sessions", label: "Sessions" },
-                { id: "other", label: "Other" },
+                { id: "all", label: t("nt.f.all") },
+                { id: "clubs", label: t("nt.f.clubs") },
+                { id: "sessions", label: t("nt.f.sessions") },
+                { id: "other", label: t("nt.f.other") },
               ] as { id: FilterTab; label: string }[]
-            ).map((t) => (
+            ).map((tab) => (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
                 onClick={() => {
-                  setFilter(t.id);
-                  track("notifications_filter_change", { filter: t.id });
+                  setFilter(tab.id);
+                  track("notifications_filter_change", { filter: tab.id });
                 }}
-                data-testid={`notif-filter-${t.id}`}
+                data-testid={`notif-filter-${tab.id}`}
                 className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] transition ${
-                  filter === t.id
+                  filter === tab.id
                     ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"
                     : "border-border bg-card/40 text-mist hover:text-pearl"
                 }`}
               >
-                {t.label}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -285,13 +287,13 @@ function NotificationsPage() {
         ) : rows.length === 0 ? (
           <div className="mt-12 flex flex-col items-center text-center">
             <Inbox className="h-10 w-10 text-mist mb-3" />
-            <p className="text-pearl font-semibold">No notifications yet</p>
+            <p className="text-pearl font-semibold">{t("nt.empty")}</p>
             <p className="text-[12px] text-mist mt-1 max-w-xs">
-              Enable push in{" "}
+              {t("nt.emptyPre")}{" "}
               <Link to="/settings/notifications" className="text-emerald-glow underline">
-                settings
+                {t("nt.emptyLink")}
               </Link>{" "}
-              to start receiving session updates, mentions, and club activity.
+              {t("nt.emptyPost")}
             </p>
           </div>
         ) : (
@@ -331,7 +333,7 @@ function NotificationsPage() {
                           </div>
                           <p className="text-[12px] text-mist mt-0.5 line-clamp-2">{row.body}</p>
                           <div className="mt-1.5 flex items-center gap-2 text-[10px] text-mist uppercase tracking-[0.18em]">
-                            <span>{timeAgo(row.delivered_at)}</span>
+                            <span>{timeAgo(row.delivered_at, t)}</span>
                             {row.category && (
                               <>
                                 <span>·</span>

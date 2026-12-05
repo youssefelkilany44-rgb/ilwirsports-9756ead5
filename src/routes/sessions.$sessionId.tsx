@@ -359,7 +359,7 @@ function SessionDetailPageInner() {
   // be told truthfully by the auth layer itself.
   const { user: authUser, authConfirmed } = useAuth();
   // Spec 015 T062 — localised copy for the join_session refusal codes.
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
   // Spec 017 FR-017-60: PHONE_REQUIRED opens an inline add-number sheet.
@@ -1998,7 +1998,7 @@ function SessionDetailPageInner() {
             <div className="mt-5 space-y-2 text-sm text-pearl">
               <Row icon={<Calendar className="h-4 w-4 text-emerald-core" aria-hidden />}>
                 <span className="sr-only">{t("sd.sr.sessionTime")}</span>
-                {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
+                {formatSessionRangeLong(s.start_at, s.end_at ?? null, { locale })}
               </Row>
               <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -2136,7 +2136,7 @@ function SessionDetailPageInner() {
           <RsvpCard
             sessionId={sessionId}
             sessionTitle={s.title ?? "this session"}
-            whenLabel={s.start_at ? formatSessionRangeLong(s.start_at, s.end_at ?? null) : null}
+            whenLabel={s.start_at ? formatSessionRangeLong(s.start_at, s.end_at ?? null, { locale }) : null}
             startAt={s.start_at ?? null}
             myStatus={(myPart?.rsvp_status as "pending" | "in" | "late" | "out") ?? "pending"}
             myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}

@@ -12,8 +12,10 @@ import { Crown, Repeat } from "lucide-react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { getHostLimitStatus } from "@/lib/membership-gates.functions";
 import { useFeatureFlag } from "@/lib/feature-flags";
+import { useI18n } from "@/lib/i18n";
 
 export function HostLimitNudge({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
   const { user, isReady } = useAuthReady();
   const fetchFn = useServerFn(getHostLimitStatus);
   const memFlag = useFeatureFlag("memberships");
@@ -54,8 +56,8 @@ export function HostLimitNudge({ compact = false }: { compact?: boolean }) {
             <Crown className="h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden />
             <span>
               {overQuota
-                ? `${active} scheduled (${max} free active slots)`
-                : `${active} of ${max} free active hosting slots used`}
+                ? t("hln.overQuota", { active, max })
+                : t("hln.slotsUsed", { active, max })}
             </span>
           </p>
           {!compact && (
@@ -63,8 +65,8 @@ export function HostLimitNudge({ compact = false }: { compact?: boolean }) {
               <Repeat className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
               <span>
                 {overQuota
-                  ? "Existing series occurrences stay active; new recurring auto-scheduling pauses until under 2 slots, or upgrade to ILWIR+ for unlimited hosting."
-                  : "Free recurring series auto-schedule 1 game at a time after each game ends. ILWIR+ unlocks unlimited active sessions & full series scheduling."}
+                  ? t("hln.overBody")
+                  : t("hln.freeBody")}
               </span>
             </p>
           )}
@@ -74,11 +76,11 @@ export function HostLimitNudge({ compact = false }: { compact?: boolean }) {
             to={"/membership" as never}
             className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-black transition hover:bg-gold/90"
           >
-            Unlock Unlimited
+            {t("hln.unlock")}
           </Link>
         ) : (
           <span className="text-[10px] font-semibold uppercase tracking-wide opacity-70">
-            ILWIR+ Coming soon
+            {t("hln.soon")}
           </span>
         )}
       </div>

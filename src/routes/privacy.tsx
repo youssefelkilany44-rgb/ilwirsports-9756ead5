@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_PRIVACY_VERSION } from "@/lib/legal-versions";
 import { shareUrl } from "@/lib/routes";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -20,10 +21,11 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function PrivacyPage() {
+  const { t } = useI18n();
   const sections: LegalSection[] = [
     {
       id: "collect",
-      title: "Information We Collect",
+      title: t("lg.pv.collect"),
       body: (
         <p>
           Account info (name, email), profile details you choose to share, sessions and clubs you
@@ -34,7 +36,7 @@ function PrivacyPage() {
     },
     {
       id: "use",
-      title: "How We Use Information",
+      title: t("lg.pv.use"),
       body: (
         <p>
           To operate the Service, match you with relevant sessions and clubs, process payments,
@@ -45,7 +47,7 @@ function PrivacyPage() {
     },
     {
       id: "sharing",
-      title: "Sharing",
+      title: t("lg.pv.sharing"),
       body: (
         <p>
           With other users (only what you make visible on your profile), with payment processors,
@@ -55,7 +57,7 @@ function PrivacyPage() {
     },
     {
       id: "retention",
-      title: "Data Retention",
+      title: t("lg.pv.retention"),
       body: (
         <p>
           We keep account data while your account is active. You can request deletion at any time
@@ -65,7 +67,7 @@ function PrivacyPage() {
     },
     {
       id: "security",
-      title: "Security",
+      title: t("lg.pv.security"),
       body: (
         <p>
           We use industry-standard encryption in transit and at rest. No system is 100% secure —
@@ -75,7 +77,7 @@ function PrivacyPage() {
     },
     {
       id: "rights",
-      title: "Your Rights",
+      title: t("lg.pv.rights"),
       body: (
         <p>
           Depending on your jurisdiction (including Malaysia PDPA and EU/UK GDPR), you may have
@@ -85,7 +87,7 @@ function PrivacyPage() {
     },
     {
       id: "ai",
-      title: "AI Personalization & Moderation",
+      title: t("lg.pv.ai"),
       body: (
         <p>
           We use AI to surface relevant sessions, generate recommendations, and assist with content
@@ -96,7 +98,7 @@ function PrivacyPage() {
     },
     {
       id: "cookies",
-      title: "Cookies & Tracking",
+      title: t("lg.pv.cookies"),
       body: (
         <>
           <p>
@@ -150,7 +152,7 @@ function PrivacyPage() {
     },
     {
       id: "children",
-      title: "Children",
+      title: t("lg.pv.children"),
       body: (
         <p>
           The Service is not directed to children under 13. We do not knowingly collect their data.
@@ -159,7 +161,7 @@ function PrivacyPage() {
     },
     {
       id: "intl",
-      title: "International Data Transfers",
+      title: t("lg.pv.intl"),
       body: (
         <p>
           Data may be processed outside your country, including in Malaysia where{" "}
@@ -169,12 +171,12 @@ function PrivacyPage() {
     },
     {
       id: "changes",
-      title: "Changes",
+      title: t("lg.pv.changes"),
       body: <p>We will notify you of material changes via the app or email.</p>,
     },
     {
       id: "contact",
-      title: "Contact",
+      title: t("lg.pv.contact"),
       body: (
         <p>
           Privacy questions? Email{" "}
@@ -189,10 +191,10 @@ function PrivacyPage() {
 
   return (
     <LegalReader
-      eyebrow="Legal · Privacy"
-      title="Privacy Policy"
+      eyebrow={t("lg.eyebrowPrivacy")}
+      title={t("lg.privacyTitle")}
       version={CURRENT_PRIVACY_VERSION}
-      updated="May 2026"
+      updated={t("lg.updatedMay")}
       docKey="privacy"
       intro={
         <p>

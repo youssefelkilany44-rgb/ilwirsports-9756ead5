@@ -237,7 +237,7 @@ export function SessionQuickStrip({
             data-testid="hero-navigate"
           >
             <Navigation className="h-4 w-4" aria-hidden />
-            Get directions
+            {t("sk.dir")}
           </a>
         )}
       </div>
@@ -361,7 +361,7 @@ export function SessionQuickStrip({
             data-testid="quick-strip-navigate"
           >
             <Navigation className="h-4 w-4" aria-hidden />
-            Get directions
+            {t("sk.dir")}
           </a>
         )}
 

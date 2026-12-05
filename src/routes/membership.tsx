@@ -493,8 +493,8 @@ function MembershipLanding() {
       )}
       {recoveryUnavailable && (
         <section role="alert" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
-          Checkout recovery is unavailable. Do not start another payment. Check recovery or contact support.
-          <button type="button" className="ml-2 min-h-11 underline" onClick={restoreCheckoutRecovery}>Check checkout recovery</button>
+          {t("mm.recovery")}
+          <button type="button" className="ml-2 min-h-11 underline" onClick={restoreCheckoutRecovery}>{t("mm.recoveryBtn")}</button>
         </section>
       )}
       {/* D-157: friendly, provider-agnostic failure copy with explicit retry & dismiss. */}
@@ -543,7 +543,7 @@ function MembershipLanding() {
                 disabled={!!busy}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--banner-danger-border)] px-4 py-2 text-xs font-semibold text-[var(--banner-danger-fg)] transition hover:bg-rose-500/15 disabled:opacity-60"
               >
-                Choose another plan
+                {t("mm.anotherPlan")}
               </button>
             </div>
           </div>
@@ -600,7 +600,7 @@ function MembershipLanding() {
               Your ILWIR {ended.tier.toUpperCase()} has ended — your data's safe.
             </p>
             <p className="mt-1 text-amber-100/80">
-              Reactivate anytime to bring back your features.
+              {t("mm.reactivate")}
             </p>
             <button
               type="button"
@@ -656,7 +656,7 @@ function MembershipLanding() {
           className="ambient-hero-emerald pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-lg blur-2xl"
         />
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1]">
-          CHOOSE YOUR LEVEL.
+          {t("mm.hero")}
         </h1>
         <p className="mt-3 text-lg md:text-xl text-muted-foreground italic">No Ego. Just ILWIR.</p>
 
@@ -829,14 +829,14 @@ function MembershipLanding() {
                         <div className="flex items-center gap-2">
                           <Crown className="h-4 w-4 text-amber-200" />
                           <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-200">
-                            The Locker, unlocked
+                            {t("mm.lockerTitle")}
                           </span>
                         </div>
                         <p className="mt-1 text-[13px] font-semibold text-foreground leading-snug">
-                          Free shipping on every order, 10% off, and every drop 72 hours early.
+                          {t("mm.lockerBody")}
                         </p>
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          Applied automatically at checkout.
+                          {t("mm.lockerNote")}
                         </p>
                       </div>
                     )}
@@ -884,7 +884,7 @@ function MembershipLanding() {
         {/* Risk reversal */}
         <div className="mx-auto mt-6 max-w-6xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Cancel anytime · no lock-in. Your history, sessions and clubs stay yours.</span>
+          <span>{t("mm.cancelLong")}</span>
         </div>
       </section>
 
@@ -892,15 +892,13 @@ function MembershipLanding() {
       <section className="px-6 py-12 bg-black border-y border-amber-400/30">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-amber-300/90 tracking-[0.32em] text-[11px] font-bold uppercase">
-            Built on Iman · Driven by Purpose
+            {t("mm.imanEyebrow")}
           </p>
           <h3 className="mt-3 font-display text-2xl md:text-3xl font-bold text-amber-100">
-            Deen is free. Forever.
+            {t("mm.deenTitle")}
           </h3>
           <p className="mt-3 text-sm md:text-base leading-relaxed text-amber-100/70">
-            Every Deen feature — prayer times, Qibla, mosques, morning &amp; evening azkar, duas,
-            premium dua audio, prayer-streak insights, prayer-aware scheduling — is free for every
-            tier, on every plan, always. Membership unlocks sport features. Worship is never gated.
+            {t("mm.deenBody")}
           </p>
         </div>
       </section>
@@ -955,16 +953,14 @@ function MembershipLanding() {
             <AccordionTrigger className="text-base">FAQ</AccordionTrigger>
             <AccordionContent className="space-y-3 text-sm text-muted-foreground">
               <div>
-                <strong className="text-foreground">Cancel anytime?</strong> Yes — no lock-in.
-                Features remain until the end of your current period.
+                <strong className="text-foreground">{t("mm.faqCancelQ")}</strong> {t("mm.faqCancelA")}
               </div>
               <div>
-                <strong className="text-foreground">How do I pay?</strong> New paid memberships use recurring card payments through HitPay. Existing manual receipts remain subject to review.
+                <strong className="text-foreground">{t("mm.faqPayQ")}</strong> {t("mm.faqPayA")}
               </div>
               <div>
-                <strong className="text-foreground">What happens when I move down a tier?</strong>{" "}
-                Higher-tier features hide. Your history, sessions, clubs and achievements are always
-                kept.
+                <strong className="text-foreground">{t("mm.faqDownQ")}</strong>{" "}
+                {t("mm.faqDownA")}
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -973,7 +969,7 @@ function MembershipLanding() {
         {/* Footer risk reversal */}
         <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Cancel anytime · no lock-in.</span>
+          <span>{t("mm.cancelShort")}</span>
         </div>
       </section>
     </div>

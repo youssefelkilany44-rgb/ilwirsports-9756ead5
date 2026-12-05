@@ -139,9 +139,9 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
     if (lineup?.enabled) {
       return (
         <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
-          <p className="font-display text-base font-semibold">Your team</p>
+          <p className="font-display text-base font-semibold">{t("yt.title")}</p>
           <p className="mt-1 text-xs text-mist">
-            You haven't picked a spot yet — tap an empty place on the team sheet to claim it.
+            {t("yt.noSpot")}
           </p>
         </div>
       );
@@ -149,10 +149,9 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
 
     return (
       <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
-        <p className="font-display text-base font-semibold">Your team</p>
+        <p className="font-display text-base font-semibold">{t("yt.title")}</p>
         <p className="mt-1 text-xs text-mist">
-          Teams not set yet — your host will assign them. You'll see your team color and captain
-          here the moment they publish.
+          {t("yt.notSet")}
         </p>
       </div>
     );

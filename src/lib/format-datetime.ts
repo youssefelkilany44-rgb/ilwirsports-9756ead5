@@ -191,13 +191,25 @@ export function formatSessionRange(
 export function formatSessionRangeLong(
   startIso: string | Date | null | undefined,
   endIso?: string | Date | null,
-  opts: { timeZone?: string } = {},
+  opts: { timeZone?: string; locale?: string | null } = {},
 ): string {
   const start = toDate(startIso);
   if (!start) return "";
   const end = toDate(endIso);
   const tzStr = opts.timeZone ?? DEFAULT_APP_TIMEZONE;
   const tz = ` ${formatTimeZone(start, tzStr)}`;
+  if (opts.locale && opts.locale !== "en") {
+    const tag = intlLocaleFor(opts.locale);
+    const dayFmt = new Intl.DateTimeFormat(tag, { weekday: "long", month: "short", day: "numeric", timeZone: tzStr });
+    const clockFmt = new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: tzStr });
+    if (end && sameLocalDay(start, end, tzStr)) {
+      return `${dayFmt.format(start)} · ${clockFmt.format(start)} – ${clockFmt.format(end)}${tz}`;
+    }
+    if (end) {
+      return `${dayFmt.format(start)} ${clockFmt.format(start)} → ${dayFmt.format(end)} ${clockFmt.format(end)}${tz}`;
+    }
+    return `${dayFmt.format(start)} · ${clockFmt.format(start)}${tz}`;
+  }
   const dateFmtLong =
     tzStr === DEFAULT_APP_TIMEZONE
       ? dateLongFmt
@@ -218,14 +230,21 @@ export function formatSessionRangeLong(
 }
 
 /** Relative countdown, used for live/upcoming pills. */
-export function formatRelativeStart(iso: string | Date | null | undefined): string {
+export function formatRelativeStart(
+  iso: string | Date | null | undefined,
+  t?: (key: string, vars?: Record<string, string | number>) => string,
+): string {
   const d = toDate(iso);
   if (!d) return "";
   const diffMin = Math.round((d.getTime() - Date.now()) / 60000);
-  if (diffMin <= 0) return "Live";
-  if (diffMin < 60) return `in ${diffMin}m`;
-  if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)}h`;
-  return `in ${Math.round(diffMin / (24 * 60))}d`;
+  if (diffMin <= 0) return t ? t("sessions.card.live") : "Live";
+  if (diffMin < 60) return t ? t("sessions.card.inMin", { n: diffMin }) : `in ${diffMin}m`;
+  if (diffMin < 24 * 60) {
+    const h = Math.round(diffMin / 60);
+    return t ? t("sessions.card.inHour", { n: h }) : `in ${h}h`;
+  }
+  const days = Math.round(diffMin / (24 * 60));
+  return t ? t("sessions.card.inDay", { n: days }) : `in ${days}d`;
 }
 
 /** True when the string carries an explicit UTC designator or numeric offset. */

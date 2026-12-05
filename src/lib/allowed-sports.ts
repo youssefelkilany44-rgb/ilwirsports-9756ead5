@@ -210,3 +210,19 @@ export function getSportMeta(name?: string | null): SportMeta | null {
   if (!name) return null;
   return SPORT_META[name] ?? null;
 }
+
+/**
+ * Localised display name for a catalog sport. Catalog data stays English in the
+ * database; only the label shown to the user is translated. Unknown sports fall
+ * back to the raw name. Pass the `t` from `useI18n()`.
+ */
+export function sportDisplayName(
+  t: (key: string) => string,
+  name?: string | null,
+): string {
+  if (!name) return "";
+  if (!(ALLOWED_SPORTS as readonly string[]).includes(name)) return name;
+  const key = `sport.${name}`;
+  const out = t(key);
+  return out && out !== key ? out : name;
+}

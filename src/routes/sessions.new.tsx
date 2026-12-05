@@ -6,7 +6,7 @@ import {
   Link,
   Outlet,
 } from "@tanstack/react-router";
-import { SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { SPORT_META, getSportMeta, sportDisplayName } from "@/lib/allowed-sports";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1603,7 +1603,7 @@ function BasicsStep({
                     active ? "text-pearl" : "text-mist",
                   )}
                 >
-                  {s.name}
+                  {sportDisplayName(t, s.name)}
                 </span>
                 {active && (
                   <motion.span
@@ -1748,22 +1748,22 @@ function BasicsStep({
       {form.start_at && form.end_at &&
         new Date(form.end_at).getTime() <= new Date(form.start_at).getTime() && (
           <p role="alert" className="text-xs font-medium text-amber-200">
-            End time must be later than the start.
+            {t("wiz.endBeforeStart")}
           </p>
         )}
       <p className="text-[11px] text-mist">
-        Times use your device’s local time zone. Check both before publishing.
+        {t("wiz.timezoneNote")}
       </p>
       {sportMeta && (
         <p className="flex items-center gap-1.5 text-[11px] text-mist">
           <DiamondIcon className="h-3 w-3" still />
-          Auto-set to {sportMeta.defaultDurationMin} min based on {sportMeta.name}.
+          {t("wiz.autoDuration", { min: sportMeta.defaultDurationMin, sport: sportDisplayName(t, sportMeta.name) })}
         </p>
       )}
 
       {/* Venue picker lives inside Basics so a session is anchored to a place from step 1 */}
       <div className="pt-1">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Venue</p>
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{t("wiz.venue")}</p>
         <VenueStep form={form} update={update} sports={sports} />
       </div>
     </div>

@@ -68,7 +68,9 @@ export function formatDistance(
   } = {},
 ): string | null {
   if (km == null || !Number.isFinite(km)) return null;
-  const locale = opts.locale ?? detectLocale();
+  const baseLocale = opts.locale ?? detectLocale();
+  // The app shows Latin digits in Arabic and Urdu (dates do too), so keep distances consistent.
+  const locale = /^(ar|ur)(-|$)/i.test(baseLocale) && !baseLocale.includes("-u-") ? `${baseLocale}-u-nu-latn` : baseLocale;
   const unit = resolveUnit(opts.unit ?? "auto", locale);
   const precision = opts.precision ?? 0.1;
 

@@ -59,7 +59,18 @@ vi.mock("@/lib/error-reporter", () => ({ reportClientError: vi.fn() }));
 vi.mock("@/components/ui/loading", () => ({ FullPageLoader: () => null }));
 vi.mock("@/lib/native-bridge", () => ({ safeIsCapacitor: () => false }));
 vi.mock("@/lib/external-open", () => ({ detectInAppWebView: () => null, openExternal: vi.fn() }));
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({
+  useI18n: () => ({
+    t: (key: string, vars?: Record<string, string | number>) =>
+      key === "lgn.google"
+        ? "Continue with Google"
+        : key === "lgn.apple"
+          ? "Continue with Apple"
+          : key === "lgn.oauthFail"
+            ? `${vars?.provider} sign-in didn't complete`
+            : key,
+  }),
+}));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/components/auth/turnstile-widget", () => ({ TurnstileWidget: () => null }));
 vi.mock("@/components/auth/PasswordStrength", () => ({
