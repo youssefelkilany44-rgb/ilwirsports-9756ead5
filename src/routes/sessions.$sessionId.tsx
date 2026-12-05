@@ -412,14 +412,14 @@ function SessionDetailPageInner() {
       try {
         await redeem({ data: { token: invite } });
         if (!cancel) {
-          toast.success("Invite accepted");
+          toast.success(t("sd.toast.inviteAccepted"));
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }
       } catch (e: any) {
         console.error("[session-detail] redeem invite failed", e);
         if (!cancel) {
-          const f = friendlyError(e, "accept this invite");
-          toast.error(f.title, { description: f.description });
+          const kind = friendlyError(e).kind;
+          toast.error(t(`sd.err.${kind}.title`), { description: t(`sd.err.${kind}.desc`) });
         }
       }
     })();
@@ -740,7 +740,7 @@ function SessionDetailPageInner() {
       await setPosition({ data: { sessionId, position: pos } });
     } catch (e: any) {
       qc.setQueryData(key, prev);
-      toast.error("Couldn't save your position", { description: e?.message });
+      toast.error(t("sd.toast.positionSaveFailed"), { description: e?.message });
     } finally {
       setPositionBusy(false);
     }
@@ -1009,11 +1009,11 @@ function SessionDetailPageInner() {
     setRetrying(true);
     void refetch()
       .then((r) => {
-        if ((r.data as any)?.session) toast.success("Session loaded");
+        if ((r.data as any)?.session) toast.success(t("sd.toast.sessionLoaded"));
         else
-          toast.error("We couldn't load this session", {
-            description: "Please try again.",
-            action: { label: "Retry", onClick: handleRetry },
+          toast.error(t("sd.toast.sessionLoadFailed"), {
+            description: t("sd.toast.tryAgain"),
+            action: { label: t("common.retry"), onClick: handleRetry },
           });
       })
       .finally(() => setRetrying(false));
@@ -1116,8 +1116,8 @@ function SessionDetailPageInner() {
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
           lastJoinOutcomeRef.current = "refused";
-          toast.error("Sign in required", {
-            description: "Please sign in again before joining this session.",
+          toast.error(t("sd.toast.signInRequired"), {
+            description: t("sd.toast.signInRequiredDesc"),
           });
           // Carry the session AND the invite back. Without this an invited
           // player who tapped Join signed in and returned to a session they
@@ -1162,8 +1162,8 @@ function SessionDetailPageInner() {
         lastJoinStatusRef.current = null;
         if (!options.suppressUnknownToast) {
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          toast.error("Could not confirm whether you joined", {
-            description: "Check the session status before retrying.",
+          toast.error(t("sd.toast.joinUnconfirmed"), {
+            description: t("sd.toast.checkStatusRetry"),
           });
         }
         return;
@@ -1214,21 +1214,21 @@ function SessionDetailPageInner() {
         // latest state so the UI flips to Request access without a refresh.
         qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
         qc.invalidateQueries({ queryKey: ["session", sessionId] });
-        toast.message("Approval required", {
-          description: "This is a private session. Tap “Request access” to ask the host.",
+        toast.message(t("sd.toast.approvalRequired"), {
+          description: t("sd.toast.approvalRequiredDesc"),
         });
       } else if (isPrivateAccessError(e?.message)) {
         lastJoinOutcomeRef.current = "refused";
-        toast.error("Invite required", {
-          description: "This is a private session. Ask the host for an invite link to join.",
+        toast.error(t("sd.toast.inviteRequired"), {
+          description: t("sd.toast.inviteRequiredDesc"),
         });
       } else {
         lastJoinOutcomeRef.current = "unknown";
         console.error("[session-detail] join failed", e);
         if (!options.suppressUnknownToast) {
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          toast.error("Could not confirm whether you joined", {
-            description: "Check the session status before retrying.",
+          toast.error(t("sd.toast.joinUnconfirmed"), {
+            description: t("sd.toast.checkStatusRetry"),
           });
         }
       }
@@ -1315,8 +1315,8 @@ function SessionDetailPageInner() {
           // Booking may already exist. Never retry joining merely to grab a
           // seat; allow only a claim-mode pick and show the real failure.
           openPicker("claim", claimed.code === "SLOT_TAKEN" ? null : selected);
-          toast.message("You've joined, but this position wasn't held", {
-            description: "Choose an available position. Your payment is still due.",
+          toast.message(t("sd.toast.positionNotHeld"), {
+            description: t("sd.toast.positionNotHeldDesc"),
           });
         }
         return;
@@ -1340,8 +1340,8 @@ function SessionDetailPageInner() {
         pendingProfileJoinPickRef.current = null;
         if (claimed.code === "SLOT_TAKEN" || claimed.code === "NO_FREE_SPOT") {
           openPicker("join");
-          toast.message("That position is no longer available", {
-            description: "Pick another open spot, or join the waitlist if full.",
+          toast.message(t("sd.toast.positionUnavailable"), {
+            description: t("sd.toast.positionUnavailableDesc"),
           });
         } else {
           toast.error(claimed.message ?? "Could not confirm whether you joined");
@@ -1357,8 +1357,8 @@ function SessionDetailPageInner() {
       }
       if (claimed.status !== "joined" && claimed.status !== "attended") {
         pendingProfileJoinPickRef.current = null;
-        toast.error("Could not confirm whether you joined", {
-          description: "Check your session status before retrying.",
+        toast.error(t("sd.toast.joinUnconfirmed"), {
+          description: t("sd.toast.checkStatusRetry"),
         });
         void qc.invalidateQueries({ queryKey: ["session", sessionId] });
         return;
@@ -1368,8 +1368,8 @@ function SessionDetailPageInner() {
     } catch (error) {
       pendingProfileJoinPickRef.current = null;
       console.error("[session-detail] profile join resume failed", error);
-      toast.error("Could not confirm whether you joined", {
-        description: "Check the session status before retrying.",
+      toast.error(t("sd.toast.joinUnconfirmed"), {
+        description: t("sd.toast.checkStatusRetry"),
       });
       void qc.invalidateQueries({ queryKey: ["session", sessionId] });
     } finally {
@@ -1450,14 +1450,14 @@ function SessionDetailPageInner() {
     setActing(true);
     try {
       await requestAccessFn({ data: { session_id: sessionId } });
-      toast.success("Request sent", {
-        description: "The host will review your request shortly.",
+      toast.success(t("sd.toast.requestSent"), {
+        description: t("sd.toast.requestSentDesc"),
       });
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
     } catch (e: any) {
       console.error("[session-detail] request access failed", e);
-      const f = friendlyError(e, "send this request");
-      toast.error(f.title, { description: f.description });
+      const kind = friendlyError(e).kind;
+      toast.error(t(`sd.err.${kind}.title`), { description: t(`sd.err.${kind}.desc`) });
     } finally {
       setActing(false);
     }
@@ -1473,7 +1473,7 @@ function SessionDetailPageInner() {
     );
     try {
       await cancelAccessFn({ data: { session_id: sessionId } });
-      toast.success("Request withdrawn");
+      toast.success(t("sd.toast.requestWithdrawn"));
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
       qc.invalidateQueries({ queryKey: ["my-access-requests"] });
     } catch (e: any) {
@@ -1482,8 +1482,8 @@ function SessionDetailPageInner() {
       if (prev !== undefined) {
         qc.setQueryData(["my-access-request", sessionId, me?.id], prev);
       }
-      const f = friendlyError(e, "withdraw this request");
-      toast.error(f.title, { description: f.description });
+      const kind = friendlyError(e).kind;
+      toast.error(t(`sd.err.${kind}.title`), { description: t(`sd.err.${kind}.desc`) });
     } finally {
       setActing(false);
     }
@@ -1510,8 +1510,8 @@ function SessionDetailPageInner() {
         if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
         void qc.invalidateQueries({ queryKey: ["session", sessionId] });
         void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-        toast.error("You were removed from this session", {
-          description: "Your moderation status is unchanged.",
+        toast.error(t("sd.toast.removed"), {
+          description: t("sd.toast.removedDesc"),
         });
         return;
       }
@@ -1519,8 +1519,8 @@ function SessionDetailPageInner() {
         if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
         void qc.invalidateQueries({ queryKey: ["session", sessionId] });
         void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-        toast.error("Attendance is already recorded", {
-          description: "Your seat and attendance remain. Use RSVP out if you only need to update your RSVP status.",
+        toast.error(t("sd.toast.attendanceRecorded"), {
+          description: t("sd.toast.attendanceRecordedDesc"),
         });
         return;
       }
@@ -1528,12 +1528,12 @@ function SessionDetailPageInner() {
         if (prev !== undefined) qc.setQueryData(sessionQueryKey, prev);
         void qc.invalidateQueries({ queryKey: ["session", sessionId] });
         void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
-        toast.error("Could not confirm whether you left", {
-          description: "Check the session status before retrying.",
+        toast.error(t("sd.toast.leaveUnconfirmed"), {
+          description: t("sd.toast.checkStatusRetry"),
         });
         return;
       }
-      toast.success("Left the session");
+      toast.success(t("sd.toast.left"));
       setPaymentChoiceOpen(false);
       setPaymentHighlight(false);
       setShowApprovalCelebration(false);
@@ -1553,16 +1553,16 @@ function SessionDetailPageInner() {
       void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
       const errorMessage = String(e?.message ?? e);
       if (errorMessage.includes("[attendance_preserved]")) {
-        toast.error("Attendance is already recorded", {
-          description: "Your seat and attendance remain. Use RSVP out if you only need to update your RSVP status.",
+        toast.error(t("sd.toast.attendanceRecorded"), {
+          description: t("sd.toast.attendanceRecordedDesc"),
         });
       } else if (errorMessage.includes("KICKED")) {
-        toast.error("You were removed from this session", {
-          description: "Your moderation status is unchanged.",
+        toast.error(t("sd.toast.removed"), {
+          description: t("sd.toast.removedDesc"),
         });
       } else {
-        toast.error("Could not confirm whether you left", {
-          description: "Your session status could not be verified. Check it before retrying.",
+        toast.error(t("sd.toast.leaveUnconfirmed"), {
+          description: t("sd.toast.checkStatusRetry"),
         });
       }
     } finally {
@@ -1571,16 +1571,16 @@ function SessionDetailPageInner() {
   }
 
   async function doCancel() {
-    if (!confirm("Cancel this session?")) return;
+    if (!confirm(t("sd.toast.cancelConfirm"))) return;
     setActing(true);
     try {
       await cancelFn({ data: { id: sessionId } });
-      toast.success("Session cancelled");
+      toast.success(t("sd.toast.cancelled"));
       navigate({ to: "/sessions" });
     } catch (e: any) {
       console.error("[session-detail] cancel session failed", e);
-      const f = friendlyError(e, "cancel this session");
-      toast.error(f.title, { description: f.description });
+      const kind = friendlyError(e).kind;
+      toast.error(t(`sd.err.${kind}.title`), { description: t(`sd.err.${kind}.desc`) });
     } finally {
       setActing(false);
     }
@@ -1594,7 +1594,7 @@ function SessionDetailPageInner() {
 
     if (!sessionId || !UUID_RE.test(sessionId)) {
       event.preventDefault();
-      const message = "Host dashboard is unavailable for this session.";
+      const message = t("sd.toast.hostOpsUnavailable");
       setHostOpsError(message);
       toast.error(message);
       return;
@@ -1602,7 +1602,7 @@ function SessionDetailPageInner() {
 
     if (!isHost) {
       event.preventDefault();
-      const message = "Only the session host can open Host Operations.";
+      const message = t("sd.toast.hostOpsOnlyHost");
       setHostOpsError(message);
       toast.error(message);
       return;
