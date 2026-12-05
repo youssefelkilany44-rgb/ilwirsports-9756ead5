@@ -113,7 +113,19 @@ function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): str
  * clamped the gallery container to a tall 0.8 box). contain + width keeps
  * the source aspect ratio.
  */
-const SUPABASE_RENDER_WIDTHS = [480, 750, 1080] as const;
+// Top rung 1440: DPR-3 phones (390-430 CSS px) need up to ~1290-1500w for a
+// crisp hero; 1080 visibly softened on flagship displays.
+const SUPABASE_RENDER_WIDTHS = [480, 750, 1080, 1440] as const;
+
+/**
+ * 64px thumbnail rail rung for Supabase-hosted media. Without this the rail
+ * shipped the FULL original (a 509KB webp + three ~115KB JPEGs on the duas
+ * PDP) for 64px thumbs. 256w covers 64px at up to DPR-4.
+ */
+export function supabaseThumbSrc(url: string | null | undefined): string | null {
+  if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
+  return transformSupabaseImage(url, { width: 256, quality: 70, resize: "contain" });
+}
 export function supabaseHeroSrcSet(url: string | null | undefined): string | null {
   if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
   return SUPABASE_RENDER_WIDTHS.map(
@@ -662,7 +674,7 @@ export function ProductGallery({
                     <source srcSet={ladderSiblingOf(m.url, 320, "webp")!} type="image/webp" />
                   )}
                   <img
-                    src={m.url}
+                    src={supabaseThumbSrc(m.url) ?? m.url}
                     alt=""
                     loading="lazy"
                     decoding="async"
