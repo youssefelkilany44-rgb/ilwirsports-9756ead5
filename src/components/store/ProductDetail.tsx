@@ -1451,8 +1451,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       </div>
 
       {/* === Hero: viewer + gallery + buy box === */}
-      <section className="relative grid gap-10 px-4 pb-12 pt-8 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:pt-12">
-        <div>
+      <section className="relative grid grid-cols-1 gap-10 px-4 pb-12 pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:px-10 lg:pt-12">
+        <div className="min-w-0">
           {/* Gallery shell stays mounted across media selection: choosing the
               video swaps the ACTIVE hero frame only (heroOverride) and must
               never unmount the still collection — otherwise the shopper loses
@@ -1499,7 +1499,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           )}
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
               {t("store.pdp.edition")}
@@ -2503,7 +2503,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {t("store.pdp.builtOnPillars")}
         </h2>
         {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
-        <div className="mt-5 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
+        <div className="mt-5 -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
           {visiblePillars.map((p) => {
             const description = productPillars[p.key];
             return (
