@@ -119,8 +119,8 @@ describe("Spec036 A58–A59 — reversible local UI and explicit game deletion",
     expect(code).toContain("disabled={running || s.seriesFinalized}");
     expect(code).toContain('t("asa.notice.gameRemoved",');
     expect(code).toContain("setHistoryOpen(true)");
-    expect(code).toContain("Tap to expand");
-    expect(code).toContain("Tap to collapse");
+    expect(code).toContain('t("asa.history.expand")');
+    expect(code).toContain('t("asa.history.collapse")');
   });
   it("writes only local state and never touches official session or payment records", () => {
     const code = source();
