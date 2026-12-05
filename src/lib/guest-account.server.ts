@@ -18,6 +18,10 @@ import { sendTransactionalEmailServer, type SendResult } from "@/lib/email/send.
 import { formatPriceCents } from "@/lib/store-pricing";
 import { orderNeedsShipping } from "@/lib/store/order-fulfilment";
 import { rewardDetailsForClaimEmail } from "@/lib/store/free-reward-receipt-presentation";
+import {
+  fetchRewardShowcase,
+  rewardShowcaseIsEmpty,
+} from "@/lib/store/reward-showcase.server";
 
 export function isTotalProven(totalCents: unknown): totalCents is number {
   return (
@@ -555,6 +559,12 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
   const totalCents = typeof row?.total_cents === "number" ? row.total_cents : 0;
   const freeClaim = row.total_cents === 0 && row.payment_mode === "free" && ["paid","packed","shipped","delivered"].includes(row.status ?? "");
   const freeClaimReward = freeClaim && !isGuest ? rewardDetailsForClaimEmail(args.rewardReceipt,args.orderId) : undefined;
+  // Owner decision 2026-12-05: the code is presented WITH the paid catalog —
+  // recently updated paid products with photos, power-ups as text only.
+  // Strictly decorative; a catalog outage must never block the receipt.
+  const rewardShowcase = freeClaimReward ? await fetchRewardShowcase(3) : undefined;
+  const freeClaimRewardShowcase =
+    rewardShowcase && !rewardShowcaseIsEmpty(rewardShowcase) ? rewardShowcase : undefined;
 
   // Same credential rule as the paid guest receipt: only a live token earns a
   // direct receipt link. Expired or absent → the template falls back to its
@@ -585,6 +595,7 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
       ...(isGuest ? { accountCreated: false } : {}),
       ...(freeClaim ? { freeClaim: true } : {}),
       ...(freeClaimReward ? { freeClaimReward } : {}),
+      ...(freeClaimRewardShowcase ? { freeClaimRewardShowcase } : {}),
       hasDigitalItems: await orderHasDigitalItems(args.orderId),
       needsShipping: await orderNeedsShippingById(args.orderId),
       ...(await fetchOrderBreakdown(args.orderId, currency)),

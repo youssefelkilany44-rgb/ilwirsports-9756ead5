@@ -22,4 +22,19 @@ describe("R125 free claim receipt copy",()=>{
       expect(html).not.toContain("View my reward");
     }
   });
+  it("shows the code WITH paid-product photos and a text-only power-up mention",()=>{
+    const showcase={featured:[{name:"ILWIR Obsidian Energy",slug:"ilwir-obsidian-energy",imageUrl:"https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png",alt:"Signal Jersey"}],powerUpNames:["Momentum — 2× XP · 24 Hours"]};
+    const html=renderToStaticMarkup(<OrderReceipt orderId={orderId} totalFormatted="RM0.00" freeClaim freeClaimReward={reward} freeClaimRewardShowcase={showcase} hasDigitalItems needsShipping={false}/>);
+    expect(html).toContain(reward.code);
+    expect(html).toContain("https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png");
+    expect(html).toContain("ILWIR Obsidian Energy");
+    expect(html).toContain("/product/ilwir-obsidian-energy");
+    expect(html).toContain("XP power-ups: Momentum");
+  });
+  it("renders no showcase block when the showcase is empty",()=>{
+    const html=renderToStaticMarkup(<OrderReceipt orderId={orderId} totalFormatted="RM0.00" freeClaim freeClaimReward={reward} freeClaimRewardShowcase={{featured:[],powerUpNames:[]}} hasDigitalItems needsShipping={false}/>);
+    expect(html).toContain(reward.code);
+    expect(html).not.toContain("Use it on the latest drop");
+    expect(html).not.toContain("XP power-ups");
+  });
 });
