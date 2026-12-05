@@ -9,6 +9,7 @@ export function OrderActions({
   onAction,
   pending,
   canRefund,
+  paymentProvider,
 }: {
   status: string;
   order: any;
@@ -16,7 +17,14 @@ export function OrderActions({
   onAction: (action: string, payload: any) => void;
   pending: boolean;
   canRefund: boolean;
+  /** Provider of the order's captured payment. HitPay refunds are dashboard-only. */
+  paymentProvider?: string | null;
 }) {
+  const manualRefundRail = ["duitnow", "manual"].includes(String(paymentProvider ?? "").toLowerCase());
+  const [showMark, setShowMark] = useState(false);
+  const [markRef, setMarkRef] = useState("");
+  const [markAmount, setMarkAmount] = useState("");
+  const [markNote, setMarkNote] = useState("");
   const [trackingNumber, setTrackingNumber] = useState(order.tracking_number ?? "");
   const [carrier, setCarrier] = useState(order.carrier ?? "");
   const [trackingUrl, setTrackingUrl] = useState(order.tracking_url ?? "");
@@ -185,6 +193,109 @@ export function OrderActions({
           )}
 
           {canRefund &&
+            !manualRefundRail &&
+            (status === "paid" || status === "packed" || status === "shipped" || status === "delivered" || status === "refund_requested") && (
+            <div className="w-full space-y-2 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3">
+              <p className="text-xs text-orange-200">
+                Refunds are issued in the HitPay dashboard, not here. Issue the refund there, then record it below.
+              </p>
+              {!showMark ? (
+                <div className="flex flex-wrap gap-2">
+                  <ActionBtn color="orange" onClick={() => setShowMark(true)} pending={pending}>
+                    Mark as refunded
+                  </ActionBtn>
+                  {status === "refund_requested" && (
+                    <ActionBtn
+                      color="emerald"
+                      onClick={() => {
+                        const restoredStatus = order.delivered_at
+                          ? "delivered"
+                          : order.shipped_at || order.tracking_number
+                            ? "shipped"
+                            : order.packed_at
+                              ? "packed"
+                              : "paid";
+                        onAction("status", { id: order.id, status: restoredStatus, from_status: "refund_requested" });
+                      }}
+                      pending={pending}
+                    >
+                      Decline Refund Request
+                    </ActionBtn>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    value={markRef}
+                    onChange={(e) => setMarkRef(e.target.value)}
+                    placeholder="HitPay refund reference (required)"
+                    aria-label="HitPay refund reference"
+                    className="w-full rounded-lg border border-orange-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
+                  />
+                  <input
+                    value={markAmount}
+                    onChange={(e) => setMarkAmount(e.target.value)}
+                    placeholder="Amount refunded (leave blank for the full remaining amount)"
+                    aria-label="Amount refunded"
+                    inputMode="decimal"
+                    className="w-full rounded-lg border border-orange-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
+                  />
+                  <input
+                    value={markNote}
+                    onChange={(e) => setMarkNote(e.target.value)}
+                    placeholder="Note (optional)"
+                    className="w-full rounded-lg border border-orange-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Records: &quot;refund issued in HitPay dashboard&quot;. This does not move money.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        const ref = markRef.trim();
+                        if (ref.length < 3) {
+                          toast.error("Enter the HitPay refund reference from the dashboard.");
+                          return;
+                        }
+                        let amountCents: number | undefined;
+                        if (markAmount.trim()) {
+                          const n = Number(markAmount.replace(/,/g, ""));
+                          if (!Number.isFinite(n) || n <= 0) {
+                            toast.error("Enter the refunded amount as a positive number, or leave it blank.");
+                            return;
+                          }
+                          amountCents = Math.round(n * 100);
+                        }
+                        onAction("record_refund", {
+                          orderId: order.id,
+                          providerRef: ref,
+                          amountCents,
+                          note: markNote.trim() || undefined,
+                        });
+                        setShowMark(false);
+                        setMarkRef("");
+                        setMarkAmount("");
+                        setMarkNote("");
+                      }}
+                      disabled={pending}
+                      className="rounded-lg bg-orange-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-orange-200 ring-1 ring-orange-400/30 disabled:opacity-40"
+                    >
+                      Confirm: refunded in HitPay
+                    </button>
+                    <button
+                      onClick={() => setShowMark(false)}
+                      className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {canRefund &&
+            manualRefundRail &&
             order.payment_mode !== "sandbox" &&
             (status === "paid" || status === "packed" || status === "shipped" || status === "delivered" || status === "refund_requested") && (
             !showRefund ? (

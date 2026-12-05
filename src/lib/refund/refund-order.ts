@@ -7,6 +7,7 @@ import { getRefundAdapter } from "./adapters";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import type { HitpayMode } from "@/lib/hitpay-mode";
 import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
+import { hitpayApiRefundsEnabled, REFUND_DASHBOARD_ONLY_MESSAGE } from "./dashboard-only";
 
 /** Labels of the live `payment_status` enum that mean "money was captured". */
 export const CAPTURED_PAYMENT_STATUSES = ["succeeded", "refunded"] as const;
@@ -37,6 +38,8 @@ export async function resolveOrderRefundMode(
   }
   return mode;
 }
+
+export { hitpayApiRefundsEnabled, REFUND_DASHBOARD_ONLY_MESSAGE };
 
 export interface RefundOrderInput {
   orderId: string;
@@ -250,6 +253,12 @@ export async function executeRefundOrder(
     railId = "hitpay-online";
   } else {
     railId = "hitpay-online";
+  }
+
+  // Dashboard-only: refuse the HitPay API rail BEFORE claiming the ledger key
+  // or contacting the provider.
+  if (railId === "hitpay-online" && !hitpayApiRefundsEnabled()) {
+    throw new Error(REFUND_DASHBOARD_ONLY_MESSAGE);
   }
 
   // A submitted DuitNow receipt proves the purchase, not that a bank refund

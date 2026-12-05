@@ -6,7 +6,7 @@ export default defineTool({
   name: "store_refund_order",
   title: "Store: refund an order",
   description:
-    "Admin or store manager only. Refunds an order (full, or a partial amount in cents) through the store's refund engine: idempotent (retrying the same order+amount never refunds twice), capped at the captured amount, and sent to the payment environment the order was paid in. The result status is reported exactly — 'UNVERIFIED' or 'processing' means NOT confirmed. Call once without confirm to read back the amount and receive a refund_token; only call again with confirm=true and that exact refund_token after the owner clearly agrees to the amount. A different amount or order is refused as stale_preview before any provider call.",
+    "Admin or store manager only. HitPay refunds are NOT issued from here: refunds are issued in the HitPay dashboard, so for a HitPay-paid order this tool refuses with dashboard_only and moves no money. After the refund is issued in the dashboard, the admin records it with 'Mark as refunded' on the order page. Orders paid by manual DuitNow keep the preview/confirm flow: call once without confirm to read back the amount and receive a refund_token, then confirm with that exact token after the owner agrees. Status is reported exactly; 'UNVERIFIED' or 'processing' means NOT confirmed.",
   inputSchema: {
     order_id: z.string().uuid(),
     amount: z.number().int().positive().optional().describe("Cents. Omit for a full refund."),

@@ -208,6 +208,16 @@ describe("signed HitPay charge.updated refund snapshots", () => {
     expect(state.restocks).toBe(0);
   });
 
+  it("dashboard-initiated full refund (no prior refund_requests row): one insert, order flips once", async () => {
+    expect(state.ledger).toEqual([]);
+    expect((await send("refunded", "100.00")).status).toBe(200);
+    expect(state.ledger.map((r) => r.amount_cents)).toEqual([10000]);
+    expect(state.ledger[0].idempotency_key).toBe(`hitpay:snapshot:${REF}:10000`);
+    expect(state.orderUpdates).toEqual(["refunded"]);
+    expect(state.paymentUpdates).toEqual(["refunded"]);
+    expect(state.reversals).toBe(1);
+  });
+
   it("parks missing/wrong evidence before any money mutation", async () => {
     for (const [amount, overrides] of [
       [undefined, {}],
