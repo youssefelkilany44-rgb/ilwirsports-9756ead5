@@ -169,3 +169,20 @@ export async function stampOrderPaymentMode(
     return { stamped: false, reason: e?.message ?? "threw" };
   }
 }
+
+/**
+ * Admin-facing status label. A RM 0 free claim is stored as status "paid"
+ * (that is what grants the entitlement), but "PAID" on a free order reads as
+ * revenue. Display only: the stored status and every status-driven rule stay
+ * unchanged.
+ */
+export function orderStatusLabel(order: {
+  status: string;
+  total_cents?: number | null;
+  payment_mode?: string | null;
+}): string {
+  if (order.status === "paid" && order.payment_mode === "free" && Number(order.total_cents ?? 0) === 0) {
+    return "free claim";
+  }
+  return order.status;
+}

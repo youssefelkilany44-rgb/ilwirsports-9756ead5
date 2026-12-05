@@ -31,7 +31,7 @@ import { OrderEmailComposerModal } from "@/components/admin/OrderEmailComposerMo
 import { trackRefund } from "@/lib/commerce-events";
 import { downloadManufacturingWorkbook, manufacturingExportRows } from "@/lib/packing-slip";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
-import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
+import { orderPaymentMode, orderStatusLabel, paymentModeBadge } from "@/lib/payment-mode";
 import { merchantOrderPresentationKind, MERCHANT_ORDER_KIND_COPY } from "@/lib/store/merchant-order-presentation";
 import {
   ArrowLeft,
@@ -420,7 +420,7 @@ function OrderDetailPage() {
           <span
             className={`rounded-full px-3 py-1 text-[11px] uppercase tracking-wider ring-1 ${STATUS_COLORS[status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
           >
-            {status}
+            {orderStatusLabel(o)}
           </span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">

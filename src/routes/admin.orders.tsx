@@ -44,6 +44,7 @@ import {
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { orderStatusLabel } from "@/lib/payment-mode";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersRoute });
 
@@ -935,7 +936,7 @@ function OrdersPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
                       >
-                        {o.status}
+                        {orderStatusLabel(o)}
                       </span>
                       <span className="rounded-full border border-border bg-background/70 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         {MERCHANT_ORDER_KIND_COPY[kind]?.title ?? kind}
