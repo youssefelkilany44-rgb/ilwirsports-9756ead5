@@ -120,7 +120,7 @@ export function PickSpotSheet({
   async function confirm() {
     if (!pick || busy) return;
     if (mode === "join" && splitHalvesConfig && halvesChoice == null) {
-      setError("Choose how many halves you will play before confirming your spot.");
+      setError(t("sessions.lineup.spot.halvesBeforeConfirm"));
       return;
     }
     setBusy(true);
@@ -136,7 +136,7 @@ export function PickSpotSheet({
         await import("@/lib/lineup/lineup.functions");
       if (mode === "join" && !joinedPaid && isSessionFull) {
         setPick(null);
-        setWaitlistRecovery("This session is full. You can join the waitlist without choosing a lineup spot.");
+        setWaitlistRecovery(t("sessions.lineup.spot.sessionFull"));
         onRefresh();
         return;
       }
@@ -186,7 +186,7 @@ export function PickSpotSheet({
       if (mode === "join" && outcome.status === "waitlist") {
         setPick(null);
         setWaitlistRecovery(
-          "The session filled while you were choosing. Your spot was not held. You can join the waitlist now.",
+          t("sessions.lineup.spot.filledWhileChoosing"),
         );
         onRefresh();
         return;
@@ -199,7 +199,7 @@ export function PickSpotSheet({
       setError(null);
       setPick(null);
       setWaitlistRecovery(
-        "The session filled while you were choosing. Your spot was not held. You can join the waitlist now.",
+        t("sessions.lineup.spot.filledWhileChoosing"),
       );
       onRefresh();
       return;
@@ -231,7 +231,7 @@ export function PickSpotSheet({
   async function continueToJoin() {
     if (busy) return;
     if (splitHalvesConfig && halvesChoice == null) {
-      setError("Choose your playing halves before joining the waitlist.");
+      setError(t("sessions.lineup.spot.halvesBeforeWaitlist"));
       return;
     }
     setBusy(true);
@@ -241,7 +241,7 @@ export function PickSpotSheet({
       onOpenChange(false);
     } catch {
       setWaitlistRecovery(
-        "Could not confirm whether you joined the waitlist. Check the session status before retrying.",
+        t("sessions.lineup.spot.waitlistUnconfirmed"),
       );
       onRefresh();
     } finally {
@@ -264,8 +264,7 @@ export function PickSpotSheet({
               <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
             )}
             <p role="alert" className="text-sm leading-relaxed text-gold">
-              {waitlistRecovery ??
-                "This session is full. You can join the waitlist without choosing a lineup spot."}
+              {waitlistRecovery ?? t("sessions.lineup.spot.sessionFull")}
             </p>
             <div className="grid gap-2">
               <PremiumButton
@@ -276,7 +275,7 @@ export function PickSpotSheet({
                 onClick={() => void continueToJoin()}
                 className="w-full uppercase tracking-[0.22em]"
               >
-                {busy ? "Joining…" : "Join waitlist"}
+                {busy ? t("sessions.lineup.spot.joining") : t("sessions.lineup.spot.joinWaitlist")}
               </PremiumButton>
               <button
                 type="button"

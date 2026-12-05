@@ -573,4 +573,11 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "orders.track.confirmed": "已确认",
   "orders.track.checkLibrary": "查看资源库",
   "orders.track.checkBenefits": "查看权益",
+  "sessions.lineup.spot.halvesBeforeConfirm": "确认位置前，请选择您要参加的半场数。",
+  "sessions.lineup.spot.halvesBeforeWaitlist": "加入候补前，请选择您要参加的半场。",
+  "sessions.lineup.spot.sessionFull": "此场次已满。您无需选择阵容位置即可加入候补。",
+  "sessions.lineup.spot.filledWhileChoosing": "您选择时场次已满，位置未被保留。您现在可以加入候补。",
+  "sessions.lineup.spot.waitlistUnconfirmed": "无法确认您是否已加入候补。请在重试前查看场次状态。",
+  "sessions.lineup.spot.joining": "加入中…",
+  "sessions.lineup.spot.joinWaitlist": "加入候补",
 };
