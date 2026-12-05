@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { STATIC_GUIDES, relatedStaticGuides, staticGuidesForSport } from "@/lib/static-guides";
 
@@ -36,7 +36,7 @@ describe("static blog routes opt in to related guides", () => {
       (f) => /^blog\.[a-z0-9-]+\.tsx$/.test(f) && f !== "blog.index.tsx",
     );
     for (const f of files) {
-      const src = require("node:fs").readFileSync(join(dir, f), "utf8");
+      const src = readFileSync(join(dir, f), "utf8");
       expect(src, f).toContain('slug={PATH.replace("/blog/", "")}');
     }
   });
