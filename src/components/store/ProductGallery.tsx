@@ -104,13 +104,20 @@ function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): str
  * Supabase-hosted product art (e.g. a 1600x2000 promo webp, ~500KB) has no
  * pre-built ladder. Serve resized renditions through the storage render
  * endpoint so a 375px phone downloads ~750px, not the full original. The
- * plain `src` stays as the fallback. Width only: the aspect ratio is kept.
+ * plain `src` stays as the fallback.
+ *
+ * resize=contain is load-bearing: with ONLY a width param the render
+ * endpoint crops to width x ORIGINAL height (verified live: a 1200x1500
+ * hero came back 480x1500 - a narrow center strip - which object-contain
+ * then letterboxed into dark side bands, and the ratio-measuring onLoad
+ * clamped the gallery container to a tall 0.8 box). contain + width keeps
+ * the source aspect ratio.
  */
 const SUPABASE_RENDER_WIDTHS = [480, 750, 1080] as const;
 export function supabaseHeroSrcSet(url: string | null | undefined): string | null {
   if (!url || isBundledStoreLadderImage(url) || !isSupabaseStorageUrl(url)) return null;
   return SUPABASE_RENDER_WIDTHS.map(
-    (w) => `${transformSupabaseImage(url, { width: w, quality: 75 })} ${w}w`,
+    (w) => `${transformSupabaseImage(url, { width: w, quality: 75, resize: "contain" })} ${w}w`,
   ).join(", ");
 }
 
