@@ -2890,7 +2890,7 @@ function PaymentQrUploader({
       if (up.error) throw up.error;
       const { data: signed } = await supabase.storage
         .from("manual-payments")
-        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+        .createSignedUrl(path, 60 * 60 * 24 * 90);
       if (!signed?.signedUrl) throw new Error(t("sessions.create.qr.err.signUpload"));
       // The screenshot may decode in a browser but not on the server. Verify
       // the *stored bytes* before presenting a green "Verified" badge. Submit
