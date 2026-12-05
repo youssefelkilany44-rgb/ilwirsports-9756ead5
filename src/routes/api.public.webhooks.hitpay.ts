@@ -17,6 +17,7 @@ import {
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { captureVerifiedHitPayInstrument } from "@/lib/store/payment-instrument.server";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
+import { resolveHitpayReference } from "@/lib/hitpay-reference";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
 import {
   paidTransitionStatusPredicate,
@@ -618,7 +619,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
         }
         const signatureVerified = valid || validHeader;
-        const orderId = payload.reference_number || payload.reference || null;
+        const orderId = resolveHitpayReference(payload);
         // Official HitPay headers (docs.hitpayapp.com + hit-pay/agent-skills):
         // Hitpay-Event-Object (charge, payment_request, …) + Hitpay-Event-Type
         // (created, updated). Body `status` stays the decision authority; the
