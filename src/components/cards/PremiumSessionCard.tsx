@@ -312,6 +312,7 @@ function PremiumSessionCardImpl({
       unit: distUnit,
       precision: distPrecision,
       away: true,
+      locale,
     }) ??
     area ??
     t("sessions.card.nearby");
@@ -762,7 +763,7 @@ function PremiumSessionCardImpl({
                 <span className="ml-1 text-[10px] text-mist">{formatTimeZone(s.start_at)}</span>
               </span>
               <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                {relativeStart(s.start_at)}
+                {relativeStart(s.start_at, t)}
               </span>
             </p>
           </div>
