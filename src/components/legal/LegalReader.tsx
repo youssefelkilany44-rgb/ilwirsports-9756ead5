@@ -17,6 +17,7 @@ import { Download, Clock } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { COMPANY } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type LegalSection = {
@@ -59,6 +60,7 @@ export function LegalReader({
   sections,
   docKey,
 }: LegalReaderProps) {
+  const { t, locale } = useI18n();
   const [progress, setProgress] = useState(0);
   const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? "");
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -135,7 +137,7 @@ export function LegalReader({
           {/* Was a hardcoded link to /settings/support, which threw guests who
               landed here from search or the footer into an authed settings
               screen. BackButton honours the real referrer and falls back Home. */}
-          <BackButton fallbackTo="/" label="Home" className="-ml-1" />
+          <BackButton fallbackTo="/" label={t("lg.home")} className="-ml-1" />
 
           <div className="mt-5 flex items-center gap-2 text-emerald-glow">
             <DiamondIcon className="h-3.5 w-3.5" />
@@ -147,12 +149,12 @@ export function LegalReader({
           </h1>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] uppercase tracking-[0.25em] text-mist">
-            <span>Version {version}</span>
+            <span>{t("lg.version", { v: version })}</span>
             <span aria-hidden>·</span>
-            <span>Updated {updated}</span>
+            <span>{t("lg.updated", { d: updated })}</span>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1.5" suppressHydrationWarning>
-              <Clock className="h-3 w-3" />~{minutes} min read
+              <Clock className="h-3 w-3" />{t("lg.read", { n: minutes })}
             </span>
           </div>
 
@@ -165,8 +167,18 @@ export function LegalReader({
             className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-core/30 bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-pearl backdrop-blur transition hover:border-emerald-glow/60 hover:bg-card"
           >
             <Download className="h-3.5 w-3.5" />
-            Download PDF
+            {t("lg.pdf")}
           </button>
+
+          {locale !== "en" && (
+            <p
+              role="note"
+              data-testid="legal-translation-pending"
+              className="mt-6 rounded-xl border border-gold/30 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-pearl"
+            >
+              {t("lg.pending")}
+            </p>
+          )}
 
           {intro && (
             <div className="mt-8 rounded-2xl border border-emerald-core/20 bg-card/40 p-5 text-sm leading-relaxed text-mist backdrop-blur">
@@ -197,12 +209,12 @@ export function LegalReader({
           {/* Company attribution band */}
           <div className="mt-16 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-br from-card/80 to-background p-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-gold">
-              Operated by
+              {t("lg.operated")}
             </p>
             <p className="mt-2 font-display text-lg font-bold text-pearl">{COMPANY.legalName}</p>
             <p className="mt-1 text-xs text-mist">{COMPANY.ownership}</p>
             <p className="mt-4 text-[10px] uppercase tracking-[0.3em] text-mist">
-              Official Sponsors · {COMPANY.sponsors.join(" · ")}
+              {t("lg.sponsors")} · {COMPANY.sponsors.join(" · ")}
             </p>
             <p className="mt-3 text-[10px] uppercase tracking-[0.3em] text-mist">
               {COMPANY.copyright}
@@ -213,11 +225,11 @@ export function LegalReader({
         {/* Floating anchors (desktop) */}
         <aside className="hidden lg:block">
           <nav
-            aria-label="Document sections"
+            aria-label={t("lg.docSections")}
             className="sticky top-24 rounded-2xl border border-border bg-card/40 p-4 backdrop-blur"
           >
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-              On this page
+              {t("lg.onPage")}
             </p>
             <ol className="mt-3 space-y-1">
               {sections.map((s, i) => {
