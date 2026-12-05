@@ -139,5 +139,8 @@ export const submitStoreRefundAppeal = createServerFn({ method: "POST" })
       // non-fatal
     }
 
+    const { notifyAdminsOfRefundRequest } = await import("@/lib/refund-request-notify.server");
+    await notifyAdminsOfRefundRequest("order_appeal", order.id, `${data.reason_category}: ${data.details}`);
+
     return { ok: true as const, alreadyRequested: false, status: "refund_requested" as const };
   });

@@ -1109,6 +1109,10 @@ async function recordRefundOwed(
       source: "host_action",
     });
   }
+  {
+    const { notifyAdminsOfRefundRequest } = await import("@/lib/refund-request-notify.server");
+    await notifyAdminsOfRefundRequest("host_request", pay.id, args.reason);
+  }
   return { ok: true, already_recorded: false, payment_id: pay.id, amount_cents: pay.amount_cents ?? null };
 }
 
