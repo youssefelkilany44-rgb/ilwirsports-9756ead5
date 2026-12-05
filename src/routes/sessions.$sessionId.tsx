@@ -211,6 +211,7 @@ function SessionSectionBoundary({
   label: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <ReportingErrorBoundary
       source={`session-detail:${section}`}
@@ -220,19 +221,48 @@ function SessionSectionBoundary({
           data-session-section-error={section}
           className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3 text-xs text-mist"
         >
-          <span>{label} couldn&apos;t load right now.</span>
+          <span>{t("sd.section.error", { label })}</span>
           <button
             type="button"
             onClick={reset}
             className="min-h-[44px] shrink-0 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            Retry
+            {t("sd.retry")}
           </button>
         </div>
       )}
     >
       {children}
     </ReportingErrorBoundary>
+  );
+}
+
+function SessionDetailRouteError({ error, reset }: { error: unknown; reset: () => void }) {
+  const { t } = useI18n();
+  return (
+    <RouteErrorFallback
+      source="route:sessions.$sessionId"
+      error={error as Error}
+      reset={reset}
+      title={t("sd.err.loadTitle")}
+      description={t("sd.err.loadBody")}
+      primary={{ kind: "retry", label: t("sd.retry") }}
+      secondary={{ kind: "link", to: "/sessions", label: t("sd.backToSessions") }}
+    />
+  );
+}
+
+function SessionDetailNotFound() {
+  const { t } = useI18n();
+  return (
+    <RouteErrorFallback
+      source="route:sessions.$sessionId:notfound"
+      error={new Error("session not found")}
+      reset={() => {}}
+      title={t("sd.err.notFoundTitle")}
+      description={t("sd.err.notFoundBody")}
+      primary={{ kind: "link", to: "/sessions", label: t("sd.section.browse") }}
+    />
   );
 }
 
@@ -294,27 +324,8 @@ export const Route = createFileRoute("/sessions/$sessionId")({
     };
   },
   component: SessionDetailPage,
-  errorComponent: ({ error, reset }) => (
-    <RouteErrorFallback
-      source="route:sessions.$sessionId"
-      error={error}
-      reset={reset}
-      title="Couldn't load this session"
-      description="Something went wrong loading this session. Please try again."
-      primary={{ kind: "retry", label: "Retry" }}
-      secondary={{ kind: "link", to: "/sessions", label: "Go back" }}
-    />
-  ),
-  notFoundComponent: () => (
-    <RouteErrorFallback
-      source="route:sessions.$sessionId:notfound"
-      error={new Error("session not found")}
-      reset={() => {}}
-      title="Session not found"
-      description="This session may have been removed or is no longer available."
-      primary={{ kind: "link", to: "/sessions", label: "Browse sessions" }}
-    />
-  ),
+  errorComponent: SessionDetailRouteError,
+  notFoundComponent: SessionDetailNotFound,
 });
 
 export function SessionDetailPage() {
@@ -1707,9 +1718,9 @@ function SessionDetailPageInner() {
       <CompletionScene
         open={joinedScene === "waitlist"}
         tone="gold"
-        eyebrow="Waitlist secured"
-        title="You're next in line."
-        subtitle="We'll ping you the moment a spot opens. Stay warm."
+        eyebrow={t("sd.waitlist.eyebrow")}
+        title={t("sd.waitlist.title")}
+        subtitle={t("sd.waitlist.subtitle")}
         icon={Clock}
         autoCloseMs={2000}
         onDone={() => {
@@ -1727,14 +1738,13 @@ function SessionDetailPageInner() {
           className="max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto p-4"
         >
           <DialogHeader>
-            <DialogTitle>Choose how to pay</DialogTitle>
+            <DialogTitle>{t("sd.pay.chooseTitle")}</DialogTitle>
             <DialogDescription>
-              Your session booking is recorded. Payment still needs host confirmation.
-              Pay now with the host's QR and a receipt, or choose Pay at Venue.
+              {t("sd.pay.bookedNote")} {t("sd.pay.howNote")}
             </DialogDescription>
           </DialogHeader>
           {s.fee_cents > 0 && !splitPaymentReady && (
-            <p role="alert" className="rounded-xl border border-gold/40 p-3 text-xs text-gold">Checking your selected package amount. Do not pay until it is verified.</p>
+            <p role="alert" className="rounded-xl border border-gold/40 p-3 text-xs text-gold">{t("sd.pay.verifyNotice")}</p>
           )}
           {s.fee_cents > 0 && splitPaymentReady && (
             <CinematicPaymentStage
@@ -1756,8 +1766,8 @@ function SessionDetailPageInner() {
           {(s as any).is_validated_session && (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
-              title="At least one non-host player scanned in"
-              aria-label="Validated session"
+              title={t("sd.validated.requirement")}
+              aria-label={t("sd.validated.aria")}
             >
               <BadgeCheck className="h-3 w-3" />
               Validated
@@ -1774,7 +1784,7 @@ function SessionDetailPageInner() {
           <button
             onClick={() => setShowPrivacy(true)}
             className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-pearl"
-            aria-label="Manage privacy"
+            aria-label={t("sd.privacy.aria")}
           >
             <ShieldCheck className="h-4 w-4" />
           </button>
@@ -1793,8 +1803,8 @@ function SessionDetailPageInner() {
           isHost && !!(s as any).is_validated_session && !(s as any).validation_celebration_seen
         }
         storageKey={`session-validated:${sessionId}`}
-        title="Session validated ✓"
-        subtitle="A real player scanned in. Nice hosting."
+        title={t("sd.validated.title")}
+        subtitle={t("sd.validated.subtitle")}
         onShown={() => {
           void markCelebrationSeen({ data: { session_id: sessionId } })
             .then((res: any) => {
@@ -1834,7 +1844,7 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      <SessionSectionBoundary section="arena-strip" label="Live arena scoreboard">
+      <SessionSectionBoundary section="arena-strip" label={t("sd.section.arena")}>
         <ArenaLiveStrip sessionId={sessionId} />
       </SessionSectionBoundary>
 
@@ -1965,11 +1975,11 @@ function SessionDetailPageInner() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                    Hosted by
+                    {t("sd.hostedBy")}
                   </p>
                   <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
                     <span className="truncate">
-                      {hostProfile.display_name ?? hostProfile.username ?? "Host"}
+                      {hostProfile.display_name ?? hostProfile.username ?? t("sd.hostFallback")}
                     </span>
                     {(hostProfile as any).is_verified && (
                       <VerifiedTick
@@ -2123,7 +2133,7 @@ function SessionDetailPageInner() {
         </div>
       </section>
 
-      <SessionSectionBoundary section="rsvp-pass" label="Attendance & payment pass">
+      <SessionSectionBoundary section="rsvp-pass" label={t("sd.section.rsvpPass")}>
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
           <RsvpCard
@@ -2188,7 +2198,7 @@ function SessionDetailPageInner() {
 
       {!isPastSession && <HowThisSessionWorks viewerId={me?.id ?? null} />}
 
-      <SessionSectionBoundary section="lineup-participants" label="Squad & lineup">
+      <SessionSectionBoundary section="lineup-participants" label={t("sd.section.lineup")}>
       <section className="mt-6 px-5" data-session-section="participants">
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
@@ -2236,7 +2246,7 @@ function SessionDetailPageInner() {
             params={{ sessionId, participantUserId: me.id }}
             className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
           >
-            Message host privately
+            {t("sd.messageHost")}
           </Link>
         )}
         <div className="mt-3">
@@ -2248,7 +2258,7 @@ function SessionDetailPageInner() {
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
               >
                 <Users className="h-3.5 w-3.5 text-emerald-glow" />
-                View team sheets
+                {t("sd.viewTeamSheets")}
               </button>
             }
           />
@@ -2297,7 +2307,7 @@ function SessionDetailPageInner() {
         showLine={false}
       />
 
-      <SessionSectionBoundary section="matchday-info" label="Matchday details">
+      <SessionSectionBoundary section="matchday-info" label={t("sd.section.matchday")}>
       <MatchdayInfo>
       {/* 030 T020 — one venue/prayer/Qibla surface with ONE retry. Role gates
           (host callout vs player card, host/joined prayer windows) live inside
@@ -2326,7 +2336,7 @@ function SessionDetailPageInner() {
       <section className="mt-4 px-5">
         <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
           <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Session details
+            {t("sd.details")}
           </p>
           <SessionChipsGrouped
             session={s}
@@ -2342,7 +2352,7 @@ function SessionDetailPageInner() {
       </MatchdayInfo>
       </SessionSectionBoundary>
 
-      <SessionSectionBoundary section="reviews" label="Session reviews">
+      <SessionSectionBoundary section="reviews" label={t("sd.section.reviews")}>
       <section className="mt-6 px-5" data-session-section="reviews">
         <div className="mb-4 space-y-3" data-review-nudge-stack>
           {reviewCardKinds.includes("heads-up-host") && (
@@ -2406,7 +2416,7 @@ function SessionDetailPageInner() {
       </section>
       </SessionSectionBoundary>
 
-      <SessionSectionBoundary section="host-tools" label="Host controls">
+      <SessionSectionBoundary section="host-tools" label={t("sd.section.hostControls")}>
       <HostToolsSection isHost={isHost} recapSessionId={sessionId}
         recapEligible={s.visibility === "public" && s.status !== "cancelled"
           && Boolean(s.end_at && Number.isFinite(Date.parse(s.end_at)) && Date.parse(s.end_at) <= Date.now())}>
@@ -2436,14 +2446,14 @@ function SessionDetailPageInner() {
                 }}
                 className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
               >
-                Add payment QR
+                {t("sd.addPaymentQr")}
               </button>
             </div>
           </section>
         )}
 
       {isHost && (
-        <SessionSectionBoundary section="host-session-moment" label="Session capacity">
+        <SessionSectionBoundary section="host-session-moment" label={t("sd.section.capacity")}>
         <section className="mt-6 px-5">
           <SessionFullMoment
             sessionId={sessionId}
@@ -2456,7 +2466,7 @@ function SessionDetailPageInner() {
 
       {/* Host-only Smart Attendance controls + audit trail */}
       {isHost && s && (
-        <SessionSectionBoundary section="host-attendance" label="Host attendance">
+        <SessionSectionBoundary section="host-attendance" label={t("sd.section.hostAttendance")}>
         <section className="mt-6 space-y-3 px-5">
           <HostAttendanceOverview sessionId={sessionId} startAt={s.start_at ?? null} />
           <HostAttendanceSettings
@@ -2479,7 +2489,7 @@ function SessionDetailPageInner() {
 
       {/* Host quick-actions: manage, host ops, scanner, requests, payments */}
       {isHost && (
-        <SessionSectionBoundary section="host-quick-actions" label="Host quick actions">
+        <SessionSectionBoundary section="host-quick-actions" label={t("sd.section.hostQuick")}>
         <HostQuickActions
           sessionId={sessionId}
           access={(s as any).access ?? null}
@@ -2493,7 +2503,7 @@ function SessionDetailPageInner() {
       )}
 
       {isHost && s && (
-        <SessionSectionBoundary section="host-session-manage" label="Manage session">
+        <SessionSectionBoundary section="host-session-manage" label={t("sd.section.manage")}>
         <div data-session-admin-ui data-session-id={sessionId}>
           <ManageSessionSheet
             open={manageOpen}
@@ -2532,7 +2542,7 @@ function SessionDetailPageInner() {
       )}
 
       {isHost && (
-        <SessionSectionBoundary section="host-invites" label="Session invitations">
+        <SessionSectionBoundary section="host-invites" label={t("sd.section.invites")}>
         <SessionInvitesSection
           sessionId={sessionId}
           session={{
@@ -2554,7 +2564,7 @@ function SessionDetailPageInner() {
       </HostToolsSection>
       </SessionSectionBoundary>
 
-      <SessionSectionBoundary section="share" label="Share controls">
+      <SessionSectionBoundary section="share" label={t("sd.section.share")}>
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
           {isHost ? "Host tools" : isJoinedPlayer ? "Share your vibe" : "Share"}
@@ -2621,7 +2631,7 @@ function SessionDetailPageInner() {
                     tzid: (s as any).timezone ?? "Asia/Kuala_Lumpur",
                   });
                   downloadIcs(`ilwir-${s.id.slice(0, 8)}`, ics);
-                  toast.success("Calendar file (.ics) downloaded");
+                  toast.success(t("sd.cal.downloaded"));
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-border bg-card px-3 text-xs font-semibold text-pearl transition hover:border-gold/50"
               >
