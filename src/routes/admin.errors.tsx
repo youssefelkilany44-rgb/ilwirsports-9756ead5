@@ -200,6 +200,27 @@ function ClientErrorsPage() {
     <div className="space-y-4 p-4 md:p-6">
       <AdminSurfaceGuide routePattern="/admin/errors" />
       {error && <AdminAccessDeniedNotice surface="Client errors read" error={error} />}
+      {error && !isAdminDenied(error) && (
+        <div
+          role="alert"
+          data-testid="client-errors-read-failed"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/[0.06] p-4 text-sm text-rose-100"
+        >
+          <div>
+            <p className="font-semibold">Could not load client errors</p>
+            <p className="mt-1 text-[12px] text-rose-100/80">
+              The read failed, so the counts below are unknown, not zero.{" "}
+              <span className="font-mono">{error instanceof Error ? error.message : String(error)}</span>
+            </p>
+          </div>
+          <button
+            onClick={() => refetch()}
+            className="rounded-md border border-rose-300/40 px-3 py-1.5 text-[12px] font-medium hover:bg-rose-300/10"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Client errors</h1>
@@ -270,9 +291,9 @@ function ClientErrorsPage() {
 
       {/* Totals */}
       <section className="grid grid-cols-3 gap-2">
-        <Stat label="Error groups" value={totals.groups} />
-        <Stat label="Total occurrences" value={totals.occurrences} />
-        <Stat label="Affected users" value={totals.affectedUsers} />
+        <Stat label="Error groups" value={error ? "—" : totals.groups} />
+        <Stat label="Total occurrences" value={error ? "—" : totals.occurrences} />
+        <Stat label="Affected users" value={error ? "—" : totals.affectedUsers} />
       </section>
 
       <PipelineHealthPanel />
@@ -291,10 +312,8 @@ function ClientErrorsPage() {
           <div className="grid place-items-center py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
-        ) : (data ?? []).length === 0 ? (
-          <p className="py-16 text-center text-[12px] text-muted-foreground">
-            No errors match those filters.
-          </p>
+        ) : error || (data ?? []).length === 0 ? (
+          <EmptyOrFailed failed={!!error} from={from} to={to} />
         ) : (
           <table className="min-w-max text-left text-[12px]">
             <thead className="bg-background text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -560,7 +579,19 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function EmptyOrFailed({ failed, from, to }: { failed: boolean; from: string; to: string }) {
+  return failed ? (
+    <p className="py-16 text-center text-[12px] text-rose-200">
+      The error list could not be read. Use Retry above.
+    </p>
+  ) : (
+    <p className="py-16 text-center text-[12px] text-muted-foreground">
+      No errors between {from} and {to} match those filters. Widen the date range to look further back.
+    </p>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-lg border border-emerald-300/10 bg-background p-3">
       <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
