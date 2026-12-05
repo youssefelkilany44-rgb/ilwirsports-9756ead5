@@ -2022,7 +2022,7 @@ function ArenaInner({
                   style={{ background: state?.left_color ?? themeTokens.accent }}
                 />
                 <span className="truncate font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
-                  {state?.left_label ?? "Team A"}
+                  {state?.left_label ?? tx("sar.team.a")}
                 </span>
               </div>
               <div className="flex shrink-0 flex-col items-center">
@@ -2038,7 +2038,7 @@ function ArenaInner({
               </div>
               <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
                 <span className="truncate text-right font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
-                  {state?.right_label ?? "Team B"}
+                  {state?.right_label ?? tx("sar.team.b")}
                 </span>
                 <span
                   className="h-6 w-1 rounded-full sm:h-7"
@@ -2054,13 +2054,13 @@ function ArenaInner({
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-3xl border border-emerald-400/30 bg-black/40 p-8 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.3em] text-emerald-300">
-              Pro feature
+              {tx("sar.proGate.eyebrow")}
             </p>
             <h2 className="mt-2 font-display text-2xl font-bold text-white">
-              Live mirror is a Pro feature
+              {tx("sar.proGate.title")}
             </h2>
             <p className="mt-3 text-sm text-white/70">
-              Ask the host to upgrade to Pro to mirror the live timer and scoreboard to every phone.
+              {tx("sar.proGate.body")}
             </p>
           </div>
         </div>
@@ -2073,7 +2073,7 @@ function ArenaInner({
               Portrait phone → stacked. Landscape/tablet/TV → wider timer +
               side-by-side scores via fluid clamp() — never clips. */}
           <main
-            aria-label="Live arena — timer, scores and controls"
+            aria-label={tx("sar.main.aria")}
             className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center [@media(min-aspect-ratio:5/4)]:[column-gap:clamp(16px,3vw,64px)] [@media(orientation:landscape)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(orientation:landscape)]:grid-rows-[1fr_auto] [@media(orientation:landscape)]:grid-flow-col [@media(orientation:landscape)]:items-center [@media(orientation:landscape)]:[column-gap:clamp(16px,3vw,64px)]"
             style={{
               paddingLeft: "max(env(safe-area-inset-left), 0px)",
@@ -2096,7 +2096,7 @@ function ArenaInner({
               tabIndex={0}
               aria-atomic="true"
               aria-live="off"
-              aria-label={`Game clock ${Math.floor(Math.max(0, remaining) / 60)} minutes ${Math.max(0, remaining) % 60} seconds remaining`}
+              aria-label={tx("sar.clock.aria", { m: Math.floor(Math.max(0, remaining) / 60), s: Math.max(0, remaining) % 60 })}
               className="relative flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(orientation:landscape)]:col-start-2 [@media(orientation:landscape)]:row-span-2"
               style={{
                 color: timerColor,
@@ -2136,8 +2136,8 @@ function ArenaInner({
                   )}
                   {/* Trophy-plate final engraving — static bevel card. */}
                   <ArenaFinalEngraving
-                    leftLabel={state?.left_label ?? "Team A"}
-                    rightLabel={state?.right_label ?? "Team B"}
+                    leftLabel={state?.left_label ?? tx("sar.team.a")}
+                    rightLabel={state?.right_label ?? tx("sar.team.b")}
                     leftScore={Number(state?.left_score ?? 0)}
                     rightScore={Number(state?.right_score ?? 0)}
                     prestige={prestigeLine ?? null}
@@ -2156,10 +2156,10 @@ function ArenaInner({
                         })}
                         className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
                         style={{ background: themeTokens.accent }}
-                        aria-label="Start next game (rotates teams per fixtures)"
-                        title="Next Game — winner stays; next challenger comes on"
+                        aria-label={tx("sar.nextGame.aria")}
+                        title={tx("sar.nextGame.title")}
                       >
-                        Next Game →
+                        {tx("sar.nextGame.label")}
                       </button>
                       {records?.leftRoster?.length || records?.rightRoster?.length ? (
                         <button
@@ -2169,23 +2169,23 @@ function ArenaInner({
                             setMvpSheetGame(Number(state?.game_number ?? 1));
                           }}
                           className="min-h-[52px] rounded-full border border-yellow-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-yellow-300"
-                          aria-label="Pick this game's MVP"
+                          aria-label={tx("sar.mvp.pickAria")}
                         >
-                          <Trophy className="mr-1 inline h-4 w-4" aria-hidden /> Pick MVP
+                          <Trophy className="mr-1 inline h-4 w-4" aria-hidden /> {tx("sar.mvp.label")}
                         </button>
                       ) : null}
                       <button
                         type="button"
                         onClick={() => {
-                          if (window.confirm("Finalize session and bank to leaderboards?"))
+                          if (window.confirm(tx("sar.ftFinalize.confirm")))
                             finalizeM.mutate();
                         }}
                         disabled={finalizeM.isPending}
                         className="min-h-[52px] rounded-full border border-emerald-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-emerald-200 disabled:opacity-60"
-                        aria-label="Finalize this session and post to leaderboards"
-                        title="Banks goals/assists/MVPs onto the Top Scorers, Top Assists, and MVP leaderboards"
+                        aria-label={tx("sar.ftFinalize.aria")}
+                        title={tx("sar.ftFinalize.title")}
                       >
-                        <DiamondIcon className="mr-1 inline h-4 w-4" aria-hidden /> Finalize session
+                        <DiamondIcon className="mr-1 inline h-4 w-4" aria-hidden /> {tx("sar.ftFinalize.label")}
                       </button>
                     </div>
                   )}
@@ -2197,7 +2197,7 @@ function ArenaInner({
                       aria-hidden so screen readers aren't spammed once per
                       second. Buzzer at 0 is the audible punctuation. */}
                   <span className="sr-only" aria-live="polite" aria-atomic="true">
-                    {remaining === 10 ? "10 seconds remaining" : ""}
+                    {remaining === 10 ? tx("sar.countdown.ten") : ""}
                   </span>
                 </>
               ) : (
@@ -2238,7 +2238,7 @@ function ArenaInner({
                   <div
                     key={side}
                     role="group"
-                    aria-label={`${label ?? (side === "left" ? "Team A" : "Team B")} scoreboard and controls`}
+                    aria-label={tx("sar.scoreboard.aria", { team: label ?? (side === "left" ? tx("sar.team.a") : tx("sar.team.b")) })}
                     className={`relative overflow-hidden rounded-3xl border p-2.5 sm:p-5 xl:p-7 flex flex-col transition-shadow duration-500 [@media(max-width:360px)]:p-2 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center [@media(orientation:landscape)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(orientation:landscape)]:row-start-1 [@media(orientation:landscape)]:row-span-2 [@media(orientation:landscape)]:justify-center`}
                     style={{
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
@@ -2258,7 +2258,7 @@ function ArenaInner({
                     <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
                     <div className="flex min-w-0 items-center justify-center gap-2">
                       <ArenaTeamName
-                        name={label ?? (side === "left" ? "Team A" : "Team B")}
+                        name={label ?? (side === "left" ? tx("sar.team.a") : tx("sar.team.b"))}
                         short={
                           (state as any)?.[side === "left" ? "left_short" : "right_short"] ?? null
                         }
