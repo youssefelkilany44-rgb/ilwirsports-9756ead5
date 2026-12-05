@@ -247,6 +247,7 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
         .select("id,user_id")
         .in("id", orderIds)
         .in("status", ["paid", "shipped", "delivered"])
+        .eq("payment_mode", "live")
         .gte("created_at", FOUNDING_STARTS_AT);
       if (orderError) return fallback;
 
