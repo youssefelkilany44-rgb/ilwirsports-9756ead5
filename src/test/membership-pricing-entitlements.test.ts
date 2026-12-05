@@ -105,7 +105,7 @@ describe("membership pricing — ILWIR public contract", () => {
 
   it("keeps Free at one community club while public hubs remain ungated", () => {
     expect(FREE_LIMITS.clubsMax).toBe(1);
-    expect(membershipPage).toContain("Free · I'm here");
+    expect(membershipPage).toContain('t("hk.freeHere")');
   });
 });
 

@@ -337,7 +337,7 @@ function NotificationsPage() {
                             {row.category && (
                               <>
                                 <span>·</span>
-                                <span>{row.category}</span>
+                                <span>{row.category === "plan_reminder" || row.category === "prayer_companion" ? t(`hk.cat.${row.category}`) : row.category}</span>
                               </>
                             )}
                           </div>

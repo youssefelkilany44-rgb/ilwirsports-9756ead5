@@ -23,7 +23,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
 import { startMembershipCheckout } from "@/lib/membership-billing.functions";
-import { membershipPaymentPresentation,membershipPaymentLabel,membershipPlanButtonLabel,membershipPreviewLabel } from "@/lib/membership-checkout-presentation";
+import { membershipPaymentPresentation,membershipPaymentLabel,membershipPlanButtonLabel } from "@/lib/membership-checkout-presentation";
 import {
   MEMBERSHIP_PRICING,
   TIER_LABEL,
@@ -621,10 +621,10 @@ function MembershipLanding() {
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-[var(--banner-emerald-border)] bg-[var(--banner-emerald-bg)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="flex items-center gap-2 text-sm font-semibold text-[var(--banner-emerald-fg)]">
-                <DiamondIcon className="h-4 w-4" /> Try ILWIR+ free for 7 days
+                <DiamondIcon className="h-4 w-4" /> {t("hk.trialTitle")}
               </p>
               <p className="mt-1 text-[13px] text-[var(--banner-emerald-fg)]/80">
-                Unlock every ILWIR+ perk instantly — no card, no commitment.
+                {t("hk.trialBody")}
               </p>
             </div>
             <button
@@ -678,7 +678,7 @@ function MembershipLanding() {
               {c === "monthly" ? t("membership.cycle.monthly") : t("membership.cycle.yearly")}
               {c === "yearly" && (
                 <span className="inline-flex items-center rounded-full border border-[var(--badge-emerald-border)] bg-[var(--badge-emerald-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--badge-emerald-fg)] uppercase whitespace-nowrap">
-                  2 MONTHS FREE
+                  {t("hk.monthsFree")}
                 </span>
               )}
             </button>
@@ -688,7 +688,7 @@ function MembershipLanding() {
         {/* Free anchor */}
         <div className="mt-6 mx-auto max-w-md flex items-center justify-between rounded-lg border border-border/60 bg-card/60 px-4 py-2 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
-            <Award className="h-4 w-4" /> Free · I'm here
+            <Award className="h-4 w-4" /> {t("hk.freeHere")}
           </span>
           <span>
             {membershipKnown && currentTier === "free" ? t("membership.tier.yourCurrentPlan") : t("membership.tier.alwaysAvailable")}
@@ -730,7 +730,7 @@ function MembershipLanding() {
                     {d.popular && (
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-3 py-1 text-[10px] font-bold tracking-widest text-black shadow-lg">
                         {/* T081: editorial recommendation, not a popularity claim. */}
-                        Recommended
+                        {t("hk.recommended")}
                       </div>
                     )}
 
@@ -777,7 +777,7 @@ function MembershipLanding() {
                           {previewName}
                         </span>
                         <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
-                          {membershipPreviewLabel(isCurrent,d.label)}{" "}
+                          {(isCurrent ? t("hk.yourPlan") : t("hk.preview")) + " · " + d.label}{" "}
                           <d.Icon aria-hidden className="inline h-2.5 w-2.5 align-[-1px]" />
                         </span>
                       </div>
@@ -950,7 +950,7 @@ function MembershipLanding() {
           </AccordionItem>
 
           <AccordionItem value="faq" className="border-border">
-            <AccordionTrigger className="text-base">FAQ</AccordionTrigger>
+            <AccordionTrigger className="text-base">{t("hk.faq")}</AccordionTrigger>
             <AccordionContent className="space-y-3 text-sm text-muted-foreground">
               <div>
                 <strong className="text-foreground">{t("mm.faqCancelQ")}</strong> {t("mm.faqCancelA")}

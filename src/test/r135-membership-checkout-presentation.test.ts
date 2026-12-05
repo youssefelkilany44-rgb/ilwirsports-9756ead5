@@ -33,7 +33,7 @@ describe("membership payment and plan presentation",()=>{
  it("uses these helpers on the real membership route while retaining checkout and recovery guards",()=>{
   const s=readFileSync("src/routes/membership.tsx","utf8");
   expect(s).toContain("membershipPlanButtonLabel({isCurrent,payment:paymentPresentation");
-  expect(s).toContain("membershipPreviewLabel(isCurrent,d.label)");
+  expect(s).toContain('t("hk.yourPlan") : t("hk.preview")');
   expect(s).toContain('paymentPresentation!=="ready"');
   expect(s).toContain("void paymentMethods.refetch()");
   expect(s).toContain('railAllowed(paymentMethods, "memberships", "hitpay")');

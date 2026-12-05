@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useI18n } from "@/lib/i18n";
 import { ReviewStaffChip } from "./ReviewStaffChip";
 import { listPublicSessionReviews } from "@/lib/session-reviews.functions";
 
@@ -20,6 +21,7 @@ export type PublicSessionReviewRow = {
  * Staff Lens on. Loading, error (with retry) and empty states are explicit.
  */
 export function SessionReviewList({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const listFn = useServerFn(listPublicSessionReviews);
   const reviewsQ = useQuery({
     queryKey: ["session-public-reviews", sessionId],
@@ -60,7 +62,7 @@ export function SessionReviewList({ sessionId }: { sessionId: string }) {
   if (reviews.length === 0) {
     return (
       <section className="mt-6 px-5" aria-label="Session reviews">
-        <p className="text-sm text-mist">No public reviews yet.</p>
+        <p className="text-sm text-mist">{t("hk.noReviews")}</p>
       </section>
     );
   }

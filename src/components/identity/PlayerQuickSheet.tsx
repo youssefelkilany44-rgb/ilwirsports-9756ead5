@@ -35,6 +35,7 @@ import { IdentityStatsStrip } from "@/components/identity/IdentityStatsStrip";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { useMembership } from "@/hooks/use-membership";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
   userId: string | null;
@@ -50,6 +51,7 @@ const SKILL_TONE: Record<string, string> = {
 };
 
 export function PlayerQuickSheet({ userId, open, onOpenChange }: Props) {
+  const { t } = useI18n();
   const fetchProfile = useServerFn(getPlayerQuickProfile);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["player-quick", userId],
@@ -69,8 +71,8 @@ export function PlayerQuickSheet({ userId, open, onOpenChange }: Props) {
         )}
       >
         <VisuallyHidden.Root>
-          <SheetTitle>{data?.display_name ?? "Player profile"}</SheetTitle>
-          <SheetDescription>Quick profile preview</SheetDescription>
+          <SheetTitle>{data?.display_name ?? t("hk.pq.title")}</SheetTitle>
+          <SheetDescription>{t("hk.pq.desc")}</SheetDescription>
         </VisuallyHidden.Root>
         {/* grab handle */}
         <div className="mx-auto mb-2 mt-1 h-1.5 w-12 rounded-full bg-white/15" aria-hidden />
@@ -104,6 +106,7 @@ function SheetSkeleton() {
 }
 
 function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose: () => void }) {
+  const { t } = useI18n();
   // identity card composes its own header
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
@@ -218,9 +221,9 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
 
       {/* Stat strip */}
       <div className="mt-4 grid grid-cols-3 gap-2">
-        <StatTile label="Joined" value={profile.stats.sessions_joined} />
-        <StatTile label="Hosted" value={profile.stats.sessions_hosted} />
-        <StatTile label="Clubs" value={profile.clubs.length} />
+        <StatTile label={t("hk.pq.joined")} value={profile.stats.sessions_joined} />
+        <StatTile label={t("hk.pq.hosted")} value={profile.stats.sessions_hosted} />
+        <StatTile label={t("hk.pq.clubs")} value={profile.clubs.length} />
       </div>
 
       {/* Radar moved above — kept here intentionally blank to avoid a duplicate render. */}
@@ -237,28 +240,27 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
           profile.mutual.mutual_friends > 0) && (
           <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
             <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-              Shared ground
+              {t("hk.pq.shared")}
             </p>
             <div className="mt-1.5 space-y-1 text-[12px] text-pearl/90">
               {profile.mutual.mutual_friends > 0 && (
                 <p className="flex items-center gap-1.5">
                   <UserCheck className="h-3 w-3 text-gold" />
-                  {profile.mutual.mutual_friends} mutual{" "}
-                  {profile.mutual.mutual_friends === 1 ? "friend" : "friends"}
+                  {t(profile.mutual.mutual_friends === 1 ? "hk.pq.mutual1" : "hk.pq.mutualN", { n: profile.mutual.mutual_friends })}
                 </p>
               )}
               {profile.mutual.sessions_together > 0 && (
                 <p className="flex items-center gap-1.5">
                   <Users className="h-3 w-3 text-emerald-glow" />
-                  Played together {profile.mutual.sessions_together}×
+                  {t("hk.pq.together", { n: profile.mutual.sessions_together })}
                 </p>
               )}
               {profile.mutual.shared_clubs.length > 0 && (
                 <p className="flex items-center gap-1.5">
                   <Shield className="h-3 w-3 text-gold" />
                   {profile.mutual.shared_clubs.length === 1
-                    ? `Both in ${profile.mutual.shared_clubs[0].name}`
-                    : `${profile.mutual.shared_clubs.length} shared clubs`}
+                    ? t("hk.pq.bothIn", { club: profile.mutual.shared_clubs[0].name })
+                    : t("hk.pq.sharedClubs", { n: profile.mutual.shared_clubs.length })}
                 </p>
               )}
             </div>
@@ -269,7 +271,7 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
       {profile.clubs.length > 0 && (
         <div className="mt-4">
           <p className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
-            Clubs
+            {t("hk.pq.clubs")}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {profile.clubs.slice(0, 5).map((c) => (
@@ -308,7 +310,7 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
             className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx transition active:scale-[0.98]"
           >
             <MessageCircle className="h-4 w-4" />
-            Message
+            {t("hk.pq.message")}
           </Link>
         )}
         <Link
@@ -342,6 +344,7 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
 }
 
 function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const reqFn = useServerFn(requestFriend);
   const respFn = useServerFn(respondFriend);
@@ -362,36 +365,36 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
         friend_status: res.status,
         friend_direction: res.status === "pending" ? "out" : "out",
       });
-      toast.success(res.status === "accepted" ? "You're now connected" : "Request sent");
+      toast.success(res.status === "accepted" ? t("hk.pq.tConnected") : t("hk.pq.tSent"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't send request"),
+    onError: (e: any) => toast.error(e?.message ?? t("hk.pq.eSend")),
   });
 
   const acceptM = useMutation({
     mutationFn: () => respFn({ data: { userId: profile.id, accept: true } }),
     onSuccess: () => {
       patch({ friend_status: "accepted", friend_direction: "in" });
-      toast.success("Friend request accepted");
+      toast.success(t("hk.pq.tAccepted"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't accept"),
+    onError: (e: any) => toast.error(e?.message ?? t("hk.pq.eAccept")),
   });
 
   const declineM = useMutation({
     mutationFn: () => respFn({ data: { userId: profile.id, accept: false } }),
     onSuccess: () => {
       patch({ friend_status: null, friend_direction: null });
-      toast.message("Request dismissed");
+      toast.message(t("hk.pq.tDismissed"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't decline"),
+    onError: (e: any) => toast.error(e?.message ?? t("hk.pq.eDecline")),
   });
 
   const unfriendM = useMutation({
     mutationFn: () => unfriendFn({ data: { userId: profile.id } }),
     onSuccess: () => {
       patch({ friend_status: null, friend_direction: null });
-      toast.message("Connection removed");
+      toast.message(t("hk.pq.tRemoved"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't remove"),
+    onError: (e: any) => toast.error(e?.message ?? t("hk.pq.eRemove")),
   });
 
   const followM = useMutation({
@@ -403,7 +406,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
     },
     onError: (e: any, _v, ctx) => {
       if (ctx) patch({ is_following: ctx.prev });
-      toast.error(e?.message ?? "Couldn't update follow");
+      toast.error(e?.message ?? t("hk.pq.eFollow"));
     },
   });
 
@@ -426,7 +429,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
             ) : (
               <Check className="h-3.5 w-3.5" />
             )}
-            Accept
+            {t("hk.pq.accept")}
           </button>
           <button
             type="button"
@@ -435,7 +438,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
             className="flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-card/40 px-4 py-2.5 text-[11px] font-semibold text-mist transition active:scale-[0.98] disabled:opacity-60"
           >
             <X className="h-3.5 w-3.5" />
-            Decline
+            {t("hk.pq.decline")}
           </button>
         </div>
       ) : (
@@ -459,7 +462,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
             )}
           >
             {is_following ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-            {is_following ? "Following" : "Follow"}
+            {is_following ? t("hk.pq.following") : t("hk.pq.follow")}
           </button>
         </div>
       )}
@@ -480,6 +483,7 @@ function FriendButton({
   onRequest: () => void;
   onUnfriend: () => void;
 }) {
+  const { t } = useI18n();
   if (status === "accepted") {
     return (
       <button
@@ -490,8 +494,8 @@ function FriendButton({
       >
         <UserCheck className="h-3.5 w-3.5 group-hover:hidden" />
         <UserMinus className="hidden h-3.5 w-3.5 group-hover:inline" />
-        <span className="group-hover:hidden">Friends</span>
-        <span className="hidden group-hover:inline">Unfriend</span>
+        <span className="group-hover:hidden">{t("hk.pq.friends")}</span>
+        <span className="hidden group-hover:inline">{t("hk.pq.unfriend")}</span>
       </button>
     );
   }
@@ -504,7 +508,7 @@ function FriendButton({
         className="flex items-center justify-center gap-1.5 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-2.5 text-[11px] font-semibold text-gold transition active:scale-[0.98] disabled:opacity-60"
       >
         <Loader2 className="h-3.5 w-3.5" />
-        Requested
+        {t("hk.pq.requested")}
       </button>
     );
   }
@@ -520,7 +524,7 @@ function FriendButton({
       ) : (
         <UserPlus className="h-3.5 w-3.5" />
       )}
-      Add friend
+      {t("hk.pq.addFriend")}
     </button>
   );
 }

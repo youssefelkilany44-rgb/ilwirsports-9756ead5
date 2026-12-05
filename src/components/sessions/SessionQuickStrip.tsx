@@ -257,7 +257,7 @@ export function SessionQuickStrip({
         data-quick-strip-panel
       >
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-          Prayer &amp; arrival
+          {t("hk.prayerArrival")}
         </p>
 
         {(showPrayer || showCountdown || hasConditions) && (
@@ -286,7 +286,7 @@ export function SessionQuickStrip({
 
             {showCountdown && (
               <div className={ITEM}>
-                <dt className={LABEL}>Kickoff</dt>
+                <dt className={LABEL}>{t("hk.kickoff")}</dt>
                 <dd
                   className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-pearl"
                   data-testid="quick-strip-countdown"
