@@ -75,7 +75,7 @@ describe("Spec 036 A102 — football/futsal host creation controls (release gate
     const wizard = readFileSync("src/routes/sessions.new.tsx", "utf8");
     const backend = readFileSync("src/lib/sessions.functions.ts", "utf8");
     const editor = readFileSync("src/lib/sessions/split-halves-edit.server.ts", "utf8");
-    expect(wizard).toContain('Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}');
+    expect(wizard).toContain('t("sessions.create.slots.payg")} · ${splitHalvesPriceSummary(form.split_halves)}');
     expect(wizard).toContain('const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0');
     expect(wizard).toContain("splitHalvesHasMixedPaymentClasses(createForm.split_halves)");
     expect(backend).toContain("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED");

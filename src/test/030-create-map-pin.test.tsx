@@ -19,9 +19,9 @@ describe("030 T040 — creation venue map", () => {
   it("offers a 44px Use my location control with honest denial states", () => {
     const src = readFileSync(FIELD, "utf8");
     expect(src).toContain("navigator.geolocation.getCurrentPosition");
-    expect(src).toContain("Use my location");
-    expect(src).toContain("Location permission was denied");
-    expect(src).toContain("cannot share a location");
+    expect(src).toContain("sessions.create.venue.useMyLocation");
+    expect(src).toContain("sessions.create.venue.geoDenied");
+    expect(src).toContain("sessions.create.venue.unsupported");
     expect(src).toContain("min-h-11");
     // Coordinates flow through the existing controlled onChange, never a
     // second source of truth.
@@ -59,7 +59,7 @@ describe("030 T040 — creation venue map", () => {
 
   it("keeps the Basics step gated on real coordinates", () => {
     const src = readFileSync(WIZARD, "utf8");
-    expect(src).toContain("Title, sport, start time and venue are required");
+    expect(src).toContain("sessions.create.err.requiredFields");
     expect(src).toContain("!!form.lat && !!form.lng");
   });
 
@@ -75,7 +75,7 @@ describe("030 T040 — creation venue map", () => {
     });
     expect(blocked.valid).toBe(false);
     expect(blocked.issues).toContain("coords");
-    expect(blocked.message).toBe("Drop a pin or pick a nearby venue so we can show the map.");
+    expect(blocked.message).toBe("venue.hint.coords");
 
     const ready = validateSessionVenueDetailed({
       venue_id: null,

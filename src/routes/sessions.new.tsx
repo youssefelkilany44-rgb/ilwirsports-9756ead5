@@ -98,7 +98,7 @@ import {
 import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSeatPicker";
 import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { capacityForLineup } from "@/lib/lineup/capacity";
-import { useI18n } from "@/lib/i18n";
+import { translate, useI18n, useLocaleStore } from "@/lib/i18n";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SplitHalvesHostSetup } from "@/components/sessions/SplitHalvesHostSetup";
@@ -113,23 +113,23 @@ import {
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => requireAuthClient(),
-  head: () => ({ meta: [{ title: "Host a session — ILWIR" }] }),
+  head: () => ({ meta: [{ title: translate(useLocaleStore.getState().locale, "sessions.create.pageTitle") }] }),
   component: NewSessionPage,
 });
 
-const STEPS = ["Basics", "Format", "Sport", "Community", "Review"] as const;
+const STEPS = ["basics", "format", "sport", "community", "review"] as const;
 const STEP_ICONS = [Type, LayoutGrid, Sliders, UsersRound, CheckCircle2] as const;
 const SKILL = ["any", "beginner", "intermediate", "advanced", "pro"] as const;
 const VIS = [
-  { v: "public", l: "Public", icon: Globe2, hint: "Anyone can find" },
-  { v: "club", l: "Club only", icon: Shield, hint: "Members only" },
-  { v: "private", l: "Private invite", icon: Lock, hint: "Hidden, invite only" },
-  { v: "unlisted", l: "Unlisted", icon: Eye, hint: "Hidden, share via link" },
+  { v: "public", l: "vis.public", icon: Globe2, hint: "vis.publicHint" },
+  { v: "club", l: "vis.club", icon: Shield, hint: "vis.clubHint" },
+  { v: "private", l: "vis.private", icon: Lock, hint: "vis.privateHint" },
+  { v: "unlisted", l: "vis.unlisted", icon: Eye, hint: "vis.unlistedHint" },
 ] as const;
 const GENDER = [
-  { v: "mixed", l: "Mixed" },
-  { v: "men", l: "Men only" },
-  { v: "women", l: "Women only" },
+  { v: "mixed", l: "gender.mixed" },
+  { v: "men", l: "gender.men" },
+  { v: "women", l: "gender.women" },
 ] as const;
 const ACCESS = [
   { v: "open", l: "Open", hint: "All skills welcome" },
@@ -138,16 +138,16 @@ const ACCESS = [
 ] as const;
 const CURRENCIES = ["MYR", "SGD", "USD", "GBP", "AUD"] as const;
 const FEE_MODES = [
-  { v: "free", l: "Free" },
-  { v: "split", l: "Split equally" },
-  { v: "fixed", l: "Fixed price" },
+  { v: "free", l: "fee.free" },
+  { v: "split", l: "split.equal" },
+  { v: "fixed", l: "split.fixed" },
 ] as const;
 const RECURRENCE = [
-  { v: null as string | null, l: "One-off" },
-  { v: "FREQ=DAILY", l: "Daily" },
-  { v: "FREQ=WEEKLY", l: "Weekly" },
-  { v: "FREQ=WEEKLY;INTERVAL=2", l: "Biweekly" },
-  { v: "FREQ=MONTHLY", l: "Monthly" },
+  { v: null as string | null, l: "recurrence.oneoff" },
+  { v: "FREQ=DAILY", l: "recurrence.daily" },
+  { v: "FREQ=WEEKLY", l: "recurrence.weekly" },
+  { v: "FREQ=WEEKLY;INTERVAL=2", l: "recurrence.biweekly" },
+  { v: "FREQ=MONTHLY", l: "recurrence.monthly" },
 ] as const;
 
 const TONE_RING: Record<string, string> = {
@@ -306,7 +306,7 @@ function NewSessionPage() {
   if (!authorized) {
     return (
       <div role="status" className="min-h-[70vh] flex flex-col items-center justify-center gap-4 bg-background px-6 text-center text-sm text-muted-foreground">
-        <p>Checking your account before opening the host wizard…</p>
+        <p>{t("sessions.create.auth.checking")}</p>
         <Link to="/login" search={{ redirect: "/sessions/new" } as never}
           className="rounded-full border border-emerald-500/40 px-5 py-3 text-xs font-semibold text-foreground">
           Sign in instead
@@ -322,6 +322,8 @@ function NewSessionEditor() {
   const router = useRouter();
   const qc = useQueryClient();
   const { t } = useI18n();
+  const stepLabel = (s: string) =>
+    t(s === "sport" ? "sessions.create.sport.label" : `sessions.create.steps.${s}`);
   const splitHalvesHostingAllowed = useFeatureFlag("split_halves_hosting")?.enabled === true;
   // A staff availability switch should update an open host wizard without
   // a manual refresh. Poll only while this editor is mounted, not site-wide.
@@ -520,7 +522,7 @@ function NewSessionEditor() {
     clearDraft();
     setForm(DEFAULT_FORM);
     setStep(0);
-    toast.success("Draft cleared");
+    toast.success(t("sessions.create.draft.cleared"));
   };
 
   const { data: sports } = useSportsCatalog({ allowedOnly: true });
@@ -588,11 +590,11 @@ function NewSessionEditor() {
 
   const tagline = useMemo(() => {
     if (!sportMeta) return "";
-    const venue = form.venue_name?.split(",")[0] || "your spot";
+    const venue = form.venue_name?.split(",")[0] || t("sessions.create.seat.yourSpot");
     const seeds = [
-      `${form.title || sportMeta.titleSeeds[0]} at ${venue}`,
-      `Brotherhood ${sportMeta.name} under the lights`,
-      `Squad up for ${sportMeta.name} — only ${form.capacity} spots`,
+      t("sessions.create.tagline.at", { title: form.title || sportMeta.titleSeeds[0], venue }),
+      t("sessions.create.tagline.brotherhood", { sport: sportMeta.name }),
+      t("sessions.create.tagline.squadUp", { sport: sportMeta.name, count: form.capacity }),
     ];
     return seeds[Math.min(2, Math.max(0, form.title.length % 3))];
   }, [sportMeta, form.title, form.venue_name, form.capacity]);
@@ -667,22 +669,22 @@ function NewSessionEditor() {
         createForm.lineup.benchPerTeam,
       )
     ) {
-      return toast.error("This lineup exceeds the 200-player limit. Reduce the bench size first.");
+      return toast.error(t("sessions.create.err.lineupTooBig"));
     }
-    if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
+    if (!canAdvance(0)) return toast.error(t("sessions.create.err.requiredFields"));
     if (createForm.split_halves && !splitHalvesHostingAllowed) {
-      return toast.error("Split-Halves hosting is currently hidden by staff. Keep your draft and try after staff enable it.");
+      return toast.error(t("sessions.create.err.splitHidden"));
     }
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
       splitHalvesHasMixedPaymentClasses(createForm.split_halves)) {
-      return toast.error("Choose all paid or all free Split-Halves packages before publishing.");
+      return toast.error(t("sessions.create.err.splitMixedPricing"));
     }
-    if (!canAdvance(1)) return toast.error("Set capacity and play format");
+    if (!canAdvance(1)) return toast.error(t("sessions.create.err.setCapacityFormat"));
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && !createForm.lineup?.enabled) {
-      return toast.error("Split-Halves mode requires an enabled team lineup.");
+      return toast.error(t("sessions.create.err.splitNeedsLineup"));
     }
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && createForm.recurrence_rule) {
-      return toast.error("Recurring Split-Halves sessions are not available until the series booking rules are verified.");
+      return toast.error(t("sessions.create.err.splitRecurring"));
     }
     const payCheck = checkSessionPayment({
       fee_cents: wizardFeeCents(form, Number(createForm.capacity) || 1),
@@ -702,14 +704,14 @@ function NewSessionEditor() {
           return toast.error(failure.message);
         }
       } catch {
-        return toast.error("Payment QR verification is unavailable. No session was created; keep your draft and try again.");
+        return toast.error(t("sessions.create.err.qrUnavailable"));
       }
     }
-    if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
+    if (!minGamesValid()) return toast.error(t("sessions.create.err.minGamesRange"));
     const linkProblem = whatsappLinkProblem(form.lineup?.whatsappUrl);
     if (linkProblem) return toast.error(t("sessions.lineup.setup.linkInvalid"));
     if (!playFormatValid())
-      return toast.error(`Pick a play format for your ${form.sport_name} session`);
+      return toast.error(t("sessions.create.format.forSport", { sport: form.sport_name }));
     const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
     if (Object.keys(settingsErrors).length) {
       return toast.error(Object.values(settingsErrors)[0]!);
@@ -928,10 +930,10 @@ function NewSessionEditor() {
                   },
                 });
                 if (!claimed?.ok) {
-                  toast.message("Your seat was taken — pick another spot on the session page.");
+                  toast.message(t("sessions.create.seat.taken"));
                 }
               } catch {
-                toast.message("Your seat was taken — pick another spot on the session page.");
+                toast.message(t("sessions.create.seat.taken"));
               }
             }
           }
@@ -957,7 +959,7 @@ function NewSessionEditor() {
       clearRecoveryTimer();
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
-      const msg = String(e?.message ?? "Failed to create");
+      const msg = String(e?.message ?? t("sessions.create.err.createFailed"));
       if (!isDefiniteCreateRefusal(msg)) {
         // Read-only reconciliation may find an already-committed session after
         // a response was lost. Never re-run create; never trust title alone.
@@ -980,7 +982,7 @@ function NewSessionEditor() {
             clearDraft();
             void qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
             void qc.invalidateQueries({ queryKey: ["nearby-sessions"] });
-            toast.message("Your session was found and confirmed. Review its lineup before sharing.");
+            toast.message(t("sessions.create.outcome.foundConfirmed"));
             return;
           }
         } catch {
@@ -990,7 +992,7 @@ function NewSessionEditor() {
         // Report a privacy-safe diagnostic; no title, venue, payment or QR.
         void reportClientError({
           source: "sessions.create.unconfirmed",
-          message: "Session creation response could not be confirmed",
+          message: "Session creation response could not be confirmed", // privacy-safe diagnostic code, not UI copy
           route: "/sessions/new",
           context: {
             error_name: typeof e?.name === "string" ? e.name.slice(0, 40) : "unknown",
@@ -1004,14 +1006,14 @@ function NewSessionEditor() {
       setCreateOutcome("idle");
       setCompletion(null);
       if (msg.startsWith("MEMBERSHIP_REQUIRED:")) {
-        const human = msg.split(":").slice(2).join(":") || "Upgrade required to host more.";
+        const human = msg.split(":").slice(2).join(":") || t("sessions.create.upgrade.required");
         toast.error(human, {
-          action: { label: "Upgrade", onClick: () => navigate({ to: "/membership" as never }) },
+          action: { label: t("sessions.create.upgrade.cta"), onClick: () => navigate({ to: "/membership" as never }) },
         });
       } else if (msg.startsWith("SPLIT_HALVES_QR_")) {
         toast.error(splitQrPreflightFeedback(msg.split(":")[0]).message);
       } else if (msg.startsWith("SPLIT_HALVES_ATTESTATION_")) {
-        toast.error("Payment verification could not finish. No session was created; your draft is saved.");
+        toast.error(t("sessions.create.err.paymentVerify"));
       } else {
         toast.error(msg);
       }
@@ -1025,15 +1027,15 @@ function NewSessionEditor() {
       const reason =
         step === 0
           ? !form.sport_id
-            ? "Pick a sport first."
+            ? t("sessions.create.step.err.sport")
             : !form.start_at || !form.end_at || new Date(form.end_at).getTime() <= new Date(form.start_at).getTime()
-              ? "Choose a valid start and end time."
-              : "Pick a venue pin on the map to continue."
+              ? t("sessions.create.step.err.time")
+              : t("sessions.create.step.err.venue")
           : step === 1
-            ? "Select your play format and capacity to continue."
+            ? t("sessions.create.step.err.format")
             : step === 2
-              ? "Add a verified DuitNow QR for paid sessions, or set fee to Free."
-              : "Finish the required fields in this step first.";
+              ? t("sessions.create.step.err.qr")
+              : t("sessions.create.step.err.required");
       toast.error(reason);
       return;
     }
@@ -1111,36 +1113,36 @@ function NewSessionEditor() {
         tone="emerald"
         eyebrow={
           createOutcome === "succeeded"
-            ? "Session live"
+            ? t("sessions.create.outcome.live")
             : createOutcome === "unknown"
-              ? "Not confirmed"
-              : "Creating session"
+              ? t("sessions.create.outcome.notConfirmed")
+              : t("sessions.create.outcome.creating")
         }
         title={
           completion
             ? createOutcome === "succeeded"
-              ? `${completion.title} is on.`
+              ? t("sessions.create.completion.titleOn", { title: completion.title })
               : createOutcome === "unknown"
-                ? `Checking whether ${completion.title} was saved`
-                : `Locking in ${completion.title}`
+                ? t("sessions.create.completion.titleChecking", { title: completion.title })
+                : t("sessions.create.completion.titleLocking", { title: completion.title })
             : ""
         }
         subtitle={
           createOutcome === "unknown"
-            ? "The server response could not be verified. No second session will be created automatically."
+            ? t("sessions.create.outcome.unverifiedNoRetry")
             : createOutcome !== "succeeded"
-              ? "Holding your spot until the server confirms."
+              ? t("sessions.create.outcome.holdingSpot")
               : completion?.seriesStatus === "deferred"
-                ? "Your match is ready. Your Free-plan repeat is queued to create ONE next session after this one ends, subject to your two-upcoming-session limit."
+                ? t("sessions.create.outcome.freeRepeatQueued")
                 : completion?.seriesStatus === "failed"
-                ? "Your first session is ready, but the remaining sessions couldn't be scheduled. Keep this session; don't create it again."
+                ? t("sessions.create.outcome.seriesPartial")
                 : completion?.seriesStatus === "unknown"
-                  ? "Your first session is ready, but we couldn't confirm whether the remaining sessions were scheduled. Check the series before retrying; don't create this session again."
+                  ? t("sessions.create.outcome.seriesUnknown")
                 : completion?.seriesStatus === "no_additional_occurrences"
-                  ? "Your first session is ready. This recurrence has no additional dates, so only this session was created."
+                  ? t("sessions.create.outcome.noRecurrence")
                   : completion?.seriesCreated
-                    ? `${completion.seriesCreated + 1} sessions created in this series.`
-                    : tagline || "Your matchday is locked in. Rally your squad and step on."
+                    ? t("sessions.create.completion.seriesCount", { count: completion.seriesCreated + 1 })
+                    : tagline || t("sessions.create.outcome.lockedIn")
         }
         icon={createOutcome === "unknown" ? AlertTriangle : Flame}
         calm={createOutcome === "unknown"}
@@ -1151,9 +1153,9 @@ function NewSessionEditor() {
         pending={createOutcome !== "succeeded" && createOutcome !== "idle"}
         pendingLabel={
           createOutcome === "delayed"
-            ? "Still creating your session…"
+            ? t("sessions.create.outcome.stillCreating")
             : createOutcome === "submitting"
-              ? "Securing your pitch…"
+              ? t("sessions.create.outcome.securingPitch")
               : undefined
         }
         onDone={viewCreatedSession}
@@ -1165,18 +1167,18 @@ function NewSessionEditor() {
           >
             <p className="text-sm font-semibold text-pearl">
               {createOutcome === "delayed"
-                ? "Still creating your session…"
-                : "We couldn't confirm your session"}
+                ? t("sessions.create.outcome.stillCreating")
+                : t("sessions.create.outcome.couldNotConfirm")}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-mist">
               {createOutcome === "delayed"
-                ? "This is taking longer than usual. Your session may already be created — don't submit it again. Your draft is saved."
-                : "We couldn't verify the server result. Your session may already exist, so we won't create it again automatically. Your draft is saved."}
+                ? t("sessions.create.outcome.takingLong")
+                : t("sessions.create.outcome.unverifiedKeep")}
             </p>
             <div className="mt-4 flex flex-col gap-2">
               {createOutcome === "delayed" && (
                 <PremiumButton variant="primary" size="lg" onClick={keepWaiting}>
-                  Keep waiting
+                  {t("sessions.create.completion.keepWaiting")}
                 </PremiumButton>
               )}
               <PremiumButton variant="ghost" size="lg" onClick={checkMySessions}>
@@ -1196,7 +1198,7 @@ function NewSessionEditor() {
         <BackButton fallbackTo="/sessions" />
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Step {step + 1} of {STEPS.length}
+            {t("sessions.create.steps.counter", { n: step + 1, total: STEPS.length })}
           </p>
           <h1
             ref={stepHeadingRef}
@@ -1204,7 +1206,7 @@ function NewSessionEditor() {
             aria-live="polite"
             className="font-display text-lg font-bold text-pearl outline-none"
           >
-            {STEPS[step]}
+            {stepLabel(STEPS[step])}
           </h1>
         </div>
         {sportMeta && (
@@ -1220,9 +1222,9 @@ function NewSessionEditor() {
         )}
       </header>
 
-      <nav aria-label="Session creation progress" className="mx-5 mt-4">
+      <nav aria-label={t("sessions.create.progress.aria")} className="mx-5 mt-4">
         <ol className="relative flex items-start justify-between gap-1">
-          {STEPS.map((label, i) => {
+          {STEPS.map((stepId, i) => {
             const Icon = STEP_ICONS[i];
             const isCurrent = i === step;
             const isComplete = i < step && canAdvance(i);
@@ -1261,15 +1263,16 @@ function NewSessionEditor() {
                       "border-emerald-glow bg-background text-emerald-glow shadow-[0_0_0_3px_rgba(16,185,129,0.18),0_0_18px_-4px_rgba(16,185,129,0.65)] scale-110",
                     isUpcoming && "border-border/70 bg-card/60 text-mist",
                   )}
-                  aria-label={`${label} — ${
-                    isComplete
-                      ? "completed"
+                  aria-label={t("sessions.create.stepAria.template", {
+                    step: stepLabel(stepId),
+                    state: isComplete
+                      ? t("sessions.create.stepAria.completed")
                       : isInvalidPast
-                        ? "needs attention"
+                        ? t("sessions.create.progress.needsAttention")
                         : isCurrent
-                          ? "current step"
-                          : "upcoming"
-                  }`}
+                          ? t("sessions.create.progress.currentStep")
+                          : t("sessions.create.stepAria.upcoming"),
+                  })}
                 >
                   {isComplete ? (
                     <Check className="h-4 w-4" strokeWidth={3} />
@@ -1288,7 +1291,7 @@ function NewSessionEditor() {
                     isUpcoming && "text-mist",
                   )}
                 >
-                  {label}
+                  {stepLabel(stepId)}
                 </p>
               </li>
             );
@@ -1322,39 +1325,39 @@ function NewSessionEditor() {
           role={reuseStatus === "error" ? "alert" : "status"}
           className="relative z-10 mx-5 mt-3 rounded-xl border border-emerald-core/30 bg-card p-3 text-xs text-pearl"
         >
-          {reuseStatus === "loading" && "Loading your previous session settings…"}
+          {reuseStatus === "loading" && t("sessions.create.rehost.loading")}
           {reuseStatus === "error" && (
             <>
-              <span>The previous session could not be loaded. No new session was created.</span>
+              <span>{t("sessions.create.rehost.loadFailed")}</span>
               <button type="button" className="ml-3 min-h-11 font-semibold text-emerald-glow underline" onClick={() => setReuseRetry((n) => n + 1)}>
-                Retry
+                {t("sessions.create.rehost.retry")}
               </button>
             </>
           )}
           {reuseStatus === "ready" && (
             <div className="space-y-3">
-              <p className="font-bold text-emerald-glow">Ready to host this game again</p>
-              <p>Venue, sport, format, capacity, price and saved team labels are prefilled. Pick a NEW date and time. Your lineup has empty player spots; previous bookings and payment records are never carried over.</p>
+              <p className="font-bold text-emerald-glow">{t("sessions.create.rehost.title")}</p>
+              <p>{t("sessions.create.rehost.body")}</p>
               {form.fee_mode !== "free" && (
                 <>
-                  <p className="font-semibold">Payment QR</p>
+                  <p className="font-semibold">{t("sessions.create.rehost.qrLabel")}</p>
                   {reuseOriginalQr ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Payment QR choice">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t("sessions.create.rehost.qrAria")}>
                       <button type="button" aria-pressed={form.payment_qr_url === reuseOriginalQr}
                         className={cn("min-h-11 rounded-xl border px-3 text-left font-semibold", form.payment_qr_url === reuseOriginalQr ? "border-emerald-glow text-emerald-glow" : "border-border text-mist")}
                         onClick={() => update({ payment_qr_url: reuseOriginalQr, payment_qr_verified: true })}
                       >
-                        Keep same QR (recommended)
+                        {t("sessions.create.rehost.keepQr")}
                       </button>
                       <button type="button" aria-pressed={!form.payment_qr_url}
                         className={cn("min-h-11 rounded-xl border px-3 text-left font-semibold", !form.payment_qr_url ? "border-emerald-glow text-emerald-glow" : "border-border text-mist")}
                         onClick={() => { update({ payment_qr_url: null, payment_qr_verified: false }); setStep(3); }}
                       >
-                        Upload a different QR
+                        {t("sessions.create.rehost.uploadNewQr")}
                       </button>
                     </div>
                   ) : (
-                    <p role="status" className="text-amber-200">The previous QR is missing or no longer available. Upload a verified QR before creating this paid session.</p>
+                    <p role="status" className="text-amber-200">{t("sessions.create.rehost.qrMissing")}</p>
                   )}
                 </>
               )}
@@ -1364,9 +1367,9 @@ function NewSessionEditor() {
                 className="min-h-11 w-full rounded-xl border border-emerald-core/50 bg-emerald-core/20 px-3 font-bold text-emerald-glow disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => setStep(STEPS.length - 1)}
               >
-                Review reused setup
+                {t("sessions.create.rehost.reviewCta")}
               </button>
-              <p className="text-mist">Review unlocks after the new date, time and required fields are valid. You will confirm before anything goes live.</p>
+              <p className="text-mist">{t("sessions.create.rehost.reviewNote")}</p>
             </div>
           )}
         </div>
@@ -1433,7 +1436,7 @@ function NewSessionEditor() {
       <StickyActionBar data-create-session-next-bar>
         {step > 0 && (
           <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> {t("sessions.create.nav.back")}
           </PremiumButton>
         )}
         {step < STEPS.length - 1 ? (
@@ -1443,7 +1446,7 @@ function NewSessionEditor() {
             onClick={onNext}
             className="flex-[2]"
           >
-            Next <ArrowRight className="h-4 w-4" />
+            {t("sessions.create.nav.next")} <ArrowRight className="h-4 w-4" />
           </PremiumButton>
         ) : (
           <PremiumButton
@@ -1453,7 +1456,7 @@ function NewSessionEditor() {
             onClick={onSubmit}
             className="flex-[2]"
           >
-            <DiamondIcon className="h-4 w-4" still /> Create session
+            <DiamondIcon className="h-4 w-4" still /> {t("sessions.create.nav.create")}
           </PremiumButton>
         )}
       </StickyActionBar>
@@ -1473,6 +1476,7 @@ function BasicsStep({
   sports: { id: string; name: string; slug?: string | null }[];
   sportMeta: ReturnType<typeof getSportMeta>;
 }) {
+  const { t } = useI18n();
   const titleSuggestions = sportMeta?.titleSeeds ?? [];
   // Cloudflare SSR runs in UTC, but datetime-local uses the visitor's wall
   // clock. An SSR-calculated min was 8 hours behind in Malaysia. Keep SSR and
@@ -1484,15 +1488,15 @@ function BasicsStep({
   const refreshLocalMin = () => setClientLocalMin(toLocalInput(new Date()));
   return (
     <div className="space-y-5">
-      <Field label="Session title" hint="AI suggests names from your sport & venue">
+      <Field label={t("sessions.create.title.label")} hint={t("sessions.create.title.helper")}>
         <input
           value={form.title}
           onChange={(e) => update({ title: e.target.value })}
           placeholder={
-            sportMeta ? `e.g. ${sportMeta.titleSeeds[0]}` : "Sunday Futsal — Brotherhood"
+            sportMeta ? t("sessions.create.title.eg", { seed: sportMeta.titleSeeds[0] }) : t("sessions.create.title.placeholder")
           }
           className="premium-input"
-          aria-label="Session title"
+          aria-label={t("sessions.create.title.label")}
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">
@@ -1501,9 +1505,9 @@ function BasicsStep({
               checked={!!form.title_locked}
               onChange={(e) => update({ title_locked: e.target.checked })}
               className="h-3 w-3 accent-emerald-400"
-              aria-label="Lock title to prevent auto-overwrite when sport changes"
+              aria-label={t("sessions.create.title.lockAria")}
             />
-            Lock title
+            {t("sessions.create.title.lock")}
           </label>
           {form.title_locked ? (
             <span
@@ -1512,7 +1516,7 @@ function BasicsStep({
               className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200"
             >
               <Lock aria-hidden className="h-3 w-3" />
-              Manual edits locked
+              {t("sessions.create.title.lockedNote")}
             </span>
           ) : form.title_prev != null && form.title_prev !== form.title ? (
             <span
@@ -1521,7 +1525,7 @@ function BasicsStep({
               className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold text-sky-200"
             >
               <Sparkles aria-hidden className="h-3 w-3" />
-              Auto-filled from sport
+              {t("sessions.create.title.autoNote")}
             </span>
           ) : null}
           {form.title_prev != null && form.title_prev !== form.title && (
@@ -1529,10 +1533,10 @@ function BasicsStep({
               type="button"
               onClick={() => update({ title: form.title_prev, title_prev: null })}
               className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200 transition hover:bg-amber-400/20"
-              aria-label="Undo title change"
+              aria-label={t("sessions.create.title.undoAria")}
             >
               <RefreshCw aria-hidden className="h-3 w-3" />
-              Undo title
+              {t("sessions.create.title.undo")}
             </button>
           )}
         </div>
@@ -1553,7 +1557,7 @@ function BasicsStep({
         )}
       </Field>
 
-      <Field label="Sport" hint="Pick the vibe — settings auto-tune">
+      <Field label={t("sessions.create.sport.label")} hint={t("sessions.create.sport.helper")}>
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {sports.map((s) => {
             const meta = SPORT_META[s.name];
@@ -1615,12 +1619,12 @@ function BasicsStep({
         </div>
       </Field>
 
-      <Field label="Description" hint="Optional — set the energy">
+      <Field label={t("sessions.create.desc.label")} hint={t("sessions.create.desc.helper")}>
         <textarea
           rows={3}
           value={form.description}
           onChange={(e) => update({ description: e.target.value })}
-          placeholder="What's the vibe? Casual? Competitive? Bring refreshments 🥤"
+          placeholder={t("sessions.create.desc.placeholder")}
           className="premium-input resize-none"
         />
       </Field>
@@ -1628,15 +1632,15 @@ function BasicsStep({
       {/* R163: Fast 1-click PC & mobile date/time/duration preset chips */}
       <div className="space-y-2 rounded-2xl border border-border bg-card/60 p-3" data-testid="wizard-quick-datetime">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-          Quick schedule (1-click)
+          {t("sessions.create.quickSchedule.label")}
         </p>
         <div className="flex flex-wrap gap-1.5">
           {[
-            { label: "Today", days: 0 },
-            { label: "Tomorrow", days: 1 },
-            { label: "+2 days", days: 2 },
-            { label: "This Sat", days: (6 - new Date().getDay() + 7) % 7 || 7 },
-            { label: "This Sun", days: (7 - new Date().getDay()) % 7 || 7 },
+            { label: t("sessions.create.date.today"), days: 0 },
+            { label: t("sessions.create.date.tomorrow"), days: 1 },
+            { label: t("sessions.create.quickSchedule.plus2"), days: 2 },
+            { label: t("sessions.create.date.thisSat"), days: (6 - new Date().getDay() + 7) % 7 || 7 },
+            { label: t("sessions.create.date.thisSun"), days: (7 - new Date().getDay()) % 7 || 7 },
           ].map((preset) => (
             <button
               key={preset.label}
@@ -1715,9 +1719,9 @@ function BasicsStep({
       {/* Keep native calendar/time pickers full-width on phones. Two cramped
           datetime-local fields side by side clipped the date at 493px. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="wizard-date-fields">
-        <Field label="Starts" hint="Date and local time">
+        <Field label={t("sessions.create.start.label")} hint={t("sessions.create.start.helper")}>
           <input
-            aria-label="Session start date and time"
+            aria-label={t("sessions.create.start.aria")}
             type="datetime-local"
             required
             value={form.start_at}
@@ -1727,9 +1731,9 @@ function BasicsStep({
             className="premium-input block min-h-12 w-full min-w-0 text-base"
           />
         </Field>
-        <Field label="Ends" hint="Must be after the start">
+        <Field label={t("sessions.create.end.label")} hint={t("sessions.create.end.helper")}>
           <input
-            aria-label="Session end date and time"
+            aria-label={t("sessions.create.end.aria")}
             type="datetime-local"
             required
             value={form.end_at}
@@ -1775,6 +1779,7 @@ function VenueStep({
   update: (p: any) => void;
   sports: { id: string; name: string; slug?: string | null }[];
 }) {
+  const { t } = useI18n();
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
   const sportSlug =
     sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ?? null;
@@ -1807,7 +1812,7 @@ function VenueStep({
         lat: null,
         lng: null,
       });
-      toast.message(`Venue cleared — pick a ${sportLabel ?? "compatible"} venue`);
+      toast.message(t("sessions.create.venue.cleared", { sport: sportLabel ?? t("sessions.create.venue.generic") }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sportSlug]);
@@ -1815,7 +1820,7 @@ function VenueStep({
   if (!form.sport_id) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card/40 p-4 text-center text-[11px] text-mist">
-        Pick a sport above to surface compatible venues.
+        {t("sessions.create.venue.sportFirst")}
       </div>
     );
   }
@@ -1863,6 +1868,7 @@ function FormatStep({
   sportMeta: ReturnType<typeof getSportMeta>;
   splitHalvesHostingAllowed?: boolean;
 }) {
+  const { t } = useI18n();
   const [min, max] = sportMeta?.capacityRange ?? [2, 200];
   const tooFew = sportMeta && form.capacity < min;
   const tooMany = sportMeta && form.capacity > max;
@@ -1875,19 +1881,19 @@ function FormatStep({
   return (
     <div className="space-y-5">
       <Field
-        label="Capacity"
+        label={t("sessions.create.capacity.label")}
         hint={
           lineupManagesCapacity
-            ? "Capacity follows the selected formation, team count and bench size. Adjust the bench below."
+            ? t("sessions.create.capacity.autoNote")
             : sportMeta
-              ? `Recommended: ${sportMeta.recommendedCapacity}`
+              ? t("sessions.create.capacity.recommended", { capacity: sportMeta.recommendedCapacity })
               : undefined
         }
       >
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
           <button
             type="button"
-            aria-label="Decrease session capacity"
+            aria-label={t("sessions.create.capacity.decreaseAria")}
             disabled={lineupManagesCapacity}
             onClick={() => update({ capacity: Math.max(2, Number(form.capacity) - 1) })}
             className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1904,12 +1910,12 @@ function FormatStep({
               {form.capacity}
             </motion.span>
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-              <Users className="mr-1 inline h-3 w-3" /> players
+              <Users className="mr-1 inline h-3 w-3" /> {t("sessions.create.capacity.players")}
             </span>
           </div>
           <button
             type="button"
-            aria-label="Increase session capacity"
+            aria-label={t("sessions.create.capacity.increaseAria")}
             disabled={lineupManagesCapacity}
             onClick={() => update({ capacity: Math.min(200, Number(form.capacity) + 1) })}
             className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1922,8 +1928,8 @@ function FormatStep({
             <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
             <span>
               {tooFew
-                ? `Most ${sportMeta!.name} sessions need ${min}+ players.`
-                : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
+                ? t("sessions.create.capacity.mostNeed", { sport: sportMeta!.name, min })
+                : t("sessions.create.capacity.capped", { sport: sportMeta!.name, max })}
             </span>
           </p>
         )}
@@ -1931,11 +1937,11 @@ function FormatStep({
 
       {isFootballish && (
         <Field
-          label="Play format *"
+          label={t("sessions.create.format.label")}
           hint={
             form.sport_name === "Football"
-              ? "Required — pick the on-pitch format (e.g. 5-a-side or full 11s)."
-              : "Required — pick the futsal format (most courts run 5v5)."
+              ? t("sessions.create.format.helperField")
+              : t("sessions.create.format.helperFutsal")
           }
         >
           <div className="grid grid-cols-4 gap-1.5">
@@ -1989,7 +1995,7 @@ function FormatStep({
         onChange={(lineup) => update({ lineup })}
       />
 
-      <Field label="Game template" hint="Match format style">
+      <Field label={t("sessions.create.template.label")} hint={t("sessions.create.template.helper")}>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {[
             { v: "casual", l: "Casual" },
@@ -2015,9 +2021,9 @@ function FormatStep({
             form.min_games_per_team == null || !Number.isInteger(n) || n < 1 || n > 50;
           return (
             <Field
-              label="Min games per team"
-              hint="Each team is scheduled toward this minimum game target. Allowed: 1–50."
-              error={invalid ? "Min games per team must be a whole number between 1 and 50." : null}
+              label={t("sessions.create.minGames.label")}
+              hint={t("sessions.create.minGames.helper")}
+              error={invalid ? t("sessions.create.minGames.err") : null}
             >
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
                 <button
@@ -2065,7 +2071,7 @@ function FormatStep({
         })()}
 
       <Field
-        label="Player setup"
+        label={t("sessions.create.players.label")}
         hint={
           form.include_host
             ? `Host counts as 1. Total spots: ${form.capacity}`
@@ -2115,10 +2121,11 @@ function FormatStep({
 
 /* ───────────────────────── Step 3 — Sport-specific settings ─────────── */
 function SportStep({ form, update }: { form: any; update: (p: any) => void }) {
+  const { t } = useI18n();
   if (!form.sport_name) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-[12px] text-mist">
-        Pick a sport in step 1 to unlock its tailored settings.
+        {t("sessions.create.sport.emptyPrompt")}
       </div>
     );
   }
@@ -2147,17 +2154,18 @@ function SportStep({ form, update }: { form: any; update: (p: any) => void }) {
  * should read that here rather than discover it on the night.
  */
 function SplitPreview({ form }: { form: any }) {
+  const { t } = useI18n();
   const b = splitBreakdown(Number(form.fee_cents) || 0, Number(form.capacity) || 1);
   if (b.totalCents <= 0) return null;
   const money = (c: number) => `${form.currency} ${(c / 100).toFixed(2)}`;
   return (
     <p className="mt-2 rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-core">
-      {money(b.totalCents)} split {b.heads} ways ={" "}
-      <strong className="font-bold">{money(b.perHeadCents)} per player</strong>.
+      {t("sessions.create.split.previewLine", { total: money(b.totalCents), heads: b.heads })}{" "}
+      <strong className="font-bold">{t("sessions.create.split.perPlayer", { amount: money(b.perHeadCents) })}</strong>.
       {b.roundingCents > 0 && (
         <span className="text-muted-foreground">
           {" "}
-          Rounded up, so you collect {money(b.collectedCents)} and are never left short.
+          {t("sessions.create.split.roundingNote", { amount: money(b.collectedCents) })}
         </span>
       )}
     </p>
@@ -2165,15 +2173,16 @@ function SplitPreview({ form }: { form: any }) {
 }
 
 function CommunityStep({ form, update }: { form: any; update: (p: any) => void }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-5">
       <Field
-        label="Photographer"
+        label={t("sessions.create.photographer.label")}
         asGroup
         hint={
           form.photographer
-            ? "A photographer will capture moments at this session."
-            : "No photographer for this session."
+            ? t("sessions.create.photographer.yes")
+            : t("sessions.create.photographer.no")
         }
       >
         <div className="grid grid-cols-2 gap-1.5">
@@ -2190,16 +2199,16 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         </div>
       </Field>
 
-      <Field label={SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Split-Halves package payment" : "Fee"} asGroup>
+      <Field label={SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? t("sessions.create.pricing.splitPackage") : t("sessions.create.pricing.feeLabel")} asGroup>
         {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? (
           <div className="space-y-3 rounded-xl border border-emerald-core/35 bg-emerald-core/5 p-3">
             <p className="text-xs font-bold text-pearl">Pay as you play</p>
             <p className="text-xs text-mist">{splitHalvesPriceSummary(form.split_halves)}</p>
-            <div data-testid="split-halves-fee-tier-review" role="list" aria-label="Player package prices" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div data-testid="split-halves-fee-tier-review" role="list" aria-label={t("sessions.create.pricing.packagePrices")} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {form.split_halves.tiers.map((tier: SplitHalvesConfig["tiers"][number]) => (
                 <div key={tier.halves} role="listitem" className="cursor-default rounded-xl border border-emerald-core/25 bg-background/60 px-3 py-2">
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-mist">
-                    {tier.halves === form.split_halves.halves_count ? "Full match" : `${tier.halves} ${tier.halves === 1 ? "half" : "halves"}`}
+                    {tier.halves === form.split_halves.halves_count ? t("sessions.create.pricing.fullMatch") : t(tier.halves === 1 ? "sessions.create.split.halvesCount.one" : "sessions.create.split.halvesCount.other", { count: tier.halves })}
                   </span>
                   <strong className="mt-1 block text-sm tabular-nums text-emerald-glow">
                     MYR {(tier.price_cents / 100).toFixed(2)}
@@ -2207,7 +2216,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-mist">Edit these package amounts in Step 2 · Format. No separate fixed-price total is applied.</p>
+            <p className="text-[11px] text-mist">{t("sessions.create.pricing.editNote")}</p>
             <p className="text-[11px] leading-relaxed text-mist">
               Upload one reusable static DuitNow QR, with no fixed amount embedded.
               Every player sees the SAME QR, with their own selected package amount above it.
@@ -2222,7 +2231,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 }
               />
             ) : (
-              <p className="text-xs text-mist">All offered packages are free. No payment QR is needed.</p>
+              <p className="text-xs text-mist">{t("sessions.create.pricing.allFree")}</p>
             )}
           </div>
         ) : (
@@ -2240,7 +2249,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 })
               }
             >
-              {m.l}
+              {t(`sessions.create.${m.l}`)}
             </Pill>
           ))}
         </div>
@@ -2262,7 +2271,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 className="premium-input"
                 placeholder="0.00"
                 aria-label={
-                  form.fee_mode === "split" ? "Total bill to split" : "Price per player"
+                  form.fee_mode === "split" ? t("sessions.create.pricing.totalBill") : t("sessions.create.pricing.perPlayer")
                 }
               />
               <select
@@ -2289,8 +2298,8 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
               <p className="mt-2 flex items-start gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] leading-relaxed text-gold">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  <strong className="font-bold">Required.</strong> Players see this QR the moment
-                  they join. Without it they are asked for money with nothing to pay to.
+                  <strong className="font-bold">{t("sessions.create.qr.required.strong")}</strong>{" "}
+                  {t("sessions.create.qr.required.body")}
                 </span>
               </p>
             )}
@@ -2300,7 +2309,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         )}
       </Field>
 
-      <Field label="Visibility" asGroup>
+      <Field label={t("sessions.create.section.visibility")} asGroup>
         <div className="grid grid-cols-2 gap-1.5">
           {VIS.map((opt) => {
             const Icon = opt.icon;
@@ -2311,29 +2320,29 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 onClick={() => update({ visibility: opt.v })}
                 icon={<Icon className="h-3.5 w-3.5" />}
               >
-                {opt.l}
+                {t(`sessions.create.${opt.l}`)}
               </Pill>
             );
           })}
         </div>
-        <p className="mt-1.5 text-[11px] text-mist">Controls who can discover this session.</p>
+        <p className="mt-1.5 text-[11px] text-mist">{t("sessions.create.visibility.helper")}</p>
       </Field>
 
-      <Field label="Access" asGroup>
+      <Field label={t("sessions.create.section.access")} asGroup>
         <div className="grid grid-cols-2 gap-1.5">
           <Pill
             active={form.access === "open"}
             onClick={() => update({ access: "open" })}
             icon={<Unlock className="h-3.5 w-3.5" />}
           >
-            Open
+            {t("sessions.create.access.open")}
           </Pill>
           <Pill
             active={form.access === "private"}
             onClick={() => update({ access: "private" })}
             icon={<Lock className="h-3.5 w-3.5" />}
           >
-            Private
+            {t("sessions.create.access.pillPrivate")}
           </Pill>
         </div>
         <p className="mt-1.5 text-[11px] text-mist">
@@ -2343,26 +2352,26 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
             const paid = wizardFeeCents(form, Number(form.capacity) || 1) > 0;
             const baseDiscover =
               v === "public"
-                ? "Anyone can discover this session."
+                ? t("sessions.create.visibility.desc.anyone")
                 : v === "club"
-                  ? "Only club members can discover this session."
+                  ? t("sessions.create.visibility.desc.club")
                   : v === "private"
-                    ? "Only invited players can find this session."
-                    : "Hidden from discovery — accessible by link.";
+                    ? t("sessions.create.visibility.desc.invite")
+                    : t("sessions.create.visibility.desc.hidden");
             const baseJoin =
               a === "open"
                 ? paid
-                  ? "Players pay, upload their receipt, and join automatically once verified."
-                  : "Players join instantly — squad chat unlocks immediately."
+                  ? t("sessions.create.join.autoPaid")
+                  : t("sessions.create.join.instantFree")
                 : paid
-                  ? "Players request to join and upload a receipt. You approve each one before access unlocks."
-                  : "Players request to join. You approve each one before access unlocks.";
+                  ? t("sessions.create.join.approvalPaid")
+                  : t("sessions.create.join.approvalFree");
             return `${baseDiscover} ${baseJoin}`;
           })()}
         </p>
       </Field>
 
-      <Field label="Skill level" asGroup>
+      <Field label={t("sessions.create.skill.label")} asGroup>
         <div className="flex flex-wrap gap-1.5">
           {SKILL.map((s) => (
             <Pill
@@ -2370,13 +2379,13 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
               active={(form.min_skill ?? "any") === s}
               onClick={() => update({ min_skill: s === "any" ? null : s })}
             >
-              {s}
+              {t(`sessions.create.skillPill.${s}`)}
             </Pill>
           ))}
         </div>
       </Field>
 
-      <Field label="Gender" asGroup>
+      <Field label={t("sessions.create.section.gender")} asGroup>
         <div className="grid grid-cols-3 gap-1.5">
           {GENDER.map((g) => (
             <Pill
@@ -2385,13 +2394,13 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
               onClick={() => update({ gender: g.v })}
               icon={<UsersRound className="h-3.5 w-3.5" />}
             >
-              {g.l}
+              {t(`sessions.create.${g.l}`)}
             </Pill>
           ))}
         </div>
       </Field>
 
-      <Field label="Recurrence" asGroup>
+      <Field label={t("sessions.create.section.recurrence")} asGroup>
         <div className="flex flex-wrap gap-1.5">
           {RECURRENCE.map((r) => (
             <Pill
@@ -2400,7 +2409,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
               onClick={() => update({ recurrence_rule: r.v })}
               icon={<Repeat className="h-3.5 w-3.5" />}
             >
-              {r.l}
+              {t(`sessions.create.${r.l}`)}
             </Pill>
           ))}
         </div>
@@ -2421,18 +2430,19 @@ function ReviewStep({
   tagline: string;
   liveSessionId: string | null;
 }) {
+  const { t, locale } = useI18n();
   // Show what a PLAYER pays, which is the number that actually gets stored.
   // The old label read "MYR 120.00 · split" for a bill the host wanted divided
   // twelve ways — and then charged all twelve of them 120.
   const perHead = perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1);
   const feeLabel =
     SPLIT_HALVES_RELEASE_ENABLED && form.split_halves
-      ? `Pay as You Play · ${splitHalvesPriceSummary(form.split_halves)}`
+      ? `${t("sessions.create.slots.payg")} · ${splitHalvesPriceSummary(form.split_halves)}`
       : form.fee_mode === "free"
-      ? "Free"
-      : `${form.currency} ${(perHead / 100).toFixed(2)} per player${
+      ? t("sessions.create.fee.free")
+      : `${t("sessions.create.review.feePerPlayer", { currency: form.currency, amount: (perHead / 100).toFixed(2) })}${
           form.fee_mode === "split"
-            ? ` · ${form.currency} ${((Number(form.fee_cents) || 0) / 100).toFixed(2)} split ${Math.max(1, Number(form.capacity) || 1)} ways`
+            ? ` · ${t("sessions.create.split.preview", { currency: form.currency, amount: ((Number(form.fee_cents) || 0) / 100).toFixed(2), count: Math.max(1, Number(form.capacity) || 1) })}`
             : ""
         }`;
   const start = form.start_at ? new Date(form.start_at) : null;
@@ -2511,10 +2521,10 @@ function ReviewStep({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
-              {sportMeta?.name ?? "Session"}
+              {sportMeta?.name ?? t("sessions.create.review.sessionFallback")}
             </p>
             <h2 className="mt-1 break-words font-display text-[21px] font-semibold leading-tight tracking-tight text-pearl">
-              {form.title || "Untitled session"}
+              {form.title || t("sessions.create.untitled")}
             </h2>
             {tagline && (
               <p className="mt-1.5 flex items-start gap-1 text-[12px] italic text-mist">
@@ -2525,13 +2535,13 @@ function ReviewStep({
           </div>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-2.5 text-[12px]">
-          <Stat k="When" v={start ? start.toLocaleString("en-MY", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—"} />
-          <Stat k="Venue" v={form.venue_name || form.venue_address || "—"} />
-          <Stat k="Capacity" v={`${form.capacity} players`} />
-          <Stat k="Visibility" v={form.visibility} />
+          <Stat k={t("sessions.create.review.when")} v={start ? start.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—"} />
+          <Stat k={t("sessions.create.venue.label")} v={form.venue_name || form.venue_address || "—"} />
+          <Stat k={t("sessions.create.capacity.label")} v={t("sessions.create.review.capacityPlayers", { count: form.capacity })} />
+          <Stat k={t("sessions.create.section.visibility")} v={t(`sessions.create.vis.${form.visibility}`)} />
           <div className="col-span-2 rounded-xl border border-emerald-core/25 bg-emerald-core/5 px-3 py-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-emerald-glow">
-              {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? "Pay as you play · package prices" : "Player fee"}
+              {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? t("sessions.create.slots.payg") : t("sessions.create.slots.playerFee")}
             </p>
             {SPLIT_HALVES_RELEASE_ENABLED && form.split_halves ? (
               <div className="mt-2 flex flex-wrap gap-2">
@@ -2546,10 +2556,10 @@ function ReviewStep({
               <p className="mt-1.5 break-words text-sm font-semibold text-pearl">{feeLabel}</p>
             )}
           </div>
-          <Stat k="Gender" v={form.gender} />
-          <Stat k="Skill" v={form.min_skill ?? "Any"} />
+          <Stat k={t("sessions.create.section.gender")} v={t(`sessions.create.gender.${form.gender}`)} />
+          <Stat k={t("sessions.create.review.skill")} v={form.min_skill ? t(`sessions.create.skillPill.${form.min_skill}`) : t("sessions.create.review.skillAny")} />
           <div className="col-span-2">
-            <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
+            <Stat k={t("sessions.create.section.recurrence")} v={(() => { const r = RECURRENCE.find((x) => x.v === form.recurrence_rule); return r ? t(`sessions.create.${r.l}`) : t("sessions.create.recurrence.oneoff"); })()} />
           </div>
         </div>
       </PremiumCard>
@@ -2563,7 +2573,7 @@ function ReviewStep({
               <span className="relative h-2 w-2 rounded-full bg-emerald-glow" />
             </span>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              {liveSessionId ? "Confirmed · available spots" : "Available spots after publishing"}
+              {liveSessionId ? t("sessions.create.slots.confirmed") : t("sessions.create.slots.afterPublish")}
             </p>
           </div>
           <motion.span
@@ -2587,22 +2597,22 @@ function ReviewStep({
         </div>
         <p className="mt-2 text-[11px] text-mist">
           {countUnavailable
-            ? "Live slots temporarily unavailable. Your session is still published."
+            ? t("sessions.create.slots.unavailable")
             : liveSessionId
-              ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
+              ? t(joinedCount === 1 ? "sessions.create.review.playersIn.one" : "sessions.create.review.playersIn.other", { count: joinedCount })
               : form.include_host
-                ? `Host seat included · ${remaining} other spots available once confirmed.`
-                : `${remaining} spots available once creation is confirmed.`}
+                ? t("sessions.create.review.hostSeat", { remaining })
+                : t("sessions.create.review.spotsAvailable", { remaining })}
         </p>
       </PremiumCard>
 
       <PremiumCard tone="gold" pad="md" className="flex items-center gap-3">
         <Eye className="h-4 w-4 text-gold" />
         <p className="text-[12px] text-mist">
-          <span className="font-semibold text-pearl">{form.capacity} total spots.</span>{" "}
+          <span className="font-semibold text-pearl">{t("sessions.create.review.totalSpots", { count: form.capacity })}</span>{" "}
           {form.visibility === "public"
-            ? "After confirmation, eligible players can discover and join this session."
-            : "Share the confirmed session link with invited players."}
+            ? t("sessions.create.next.discover")
+            : t("sessions.create.next.share")}
         </p>
       </PremiumCard>
     </div>
@@ -2780,6 +2790,7 @@ function PaymentQrUploader({
   onChange: (url: string | null, verified: boolean) => void;
   requireReusableStatic?: boolean;
 }) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const checkUploadedQr = useServerFn(preflightSplitCreateQr);
   const [busy, setBusy] = useState(false);
@@ -2821,7 +2832,7 @@ function PaymentQrUploader({
         if (cancelled) return;
         setServerValidatedUrl(null);
         setScanError({
-          message: "QR verification is temporarily unavailable. Keep this saved image and tap Retry check.",
+          message: t("sessions.create.qr.err.verifyDown"),
           code: "server_unavailable",
         });
         if (verified) onChange(value, false);
@@ -2836,11 +2847,11 @@ function PaymentQrUploader({
     if (!f) return;
     setScanError(null);
     if (!isAllowedImage(f) || /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name)) {
-      toast.error("QR screenshots must be PNG or JPG (HEIC is not supported)");
+      toast.error(t("sessions.create.qr.err.format"));
       return;
     }
     if (f.size > 5 * 1024 * 1024) {
-      toast.error("QR image must be under 5 MB");
+      toast.error(t("sessions.create.qr.err.under5mb"));
       return;
     }
     setBusy(true);
@@ -2848,7 +2859,7 @@ function PaymentQrUploader({
       const result = await validatePaymentQr(f);
       if (!result.ok) {
         setScanError({ message: result.reason, code: result.code });
-        toast.error("QR rejected", { description: result.reason });
+        toast.error(t("sessions.create.qr.err.rejected"), { description: result.reason });
         void reportScanAnalytics({
           scan_kind: "host_qr",
           outcome: "rejected",
@@ -2861,7 +2872,7 @@ function PaymentQrUploader({
         const reusable = verifyReusableSplitHalvesQr(result.payload);
         if (!reusable.ok) {
           setScanError({ message: reusable.reason, code: "non_payment_payload" });
-          toast.error("Use a static DuitNow QR", { description: reusable.reason });
+          toast.error(t("sessions.create.qr.err.staticOnly"), { description: reusable.reason });
           return;
         }
       }
@@ -2870,7 +2881,7 @@ function PaymentQrUploader({
       // server attestation requires ownership of this exact private key.
       const { data: authData, error: authError } = await supabase.auth.getUser();
       const uid = authData.user?.id;
-      if (authError || !uid) throw new Error("Your session expired. Sign in again before uploading your payment QR.");
+      if (authError || !uid) throw new Error(t("sessions.create.qr.err.sessionExpired"));
       const path = `${uid}/qr-${Date.now()}.png`;
       const up = await supabase.storage
         .from("manual-payments")
@@ -2879,7 +2890,7 @@ function PaymentQrUploader({
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-      if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      if (!signed?.signedUrl) throw new Error(t("sessions.create.qr.err.signUpload"));
       // The screenshot may decode in a browser but not on the server. Verify
       // the *stored bytes* before presenting a green "Verified" badge. Submit
       // still repeats attestation immediately before the canonical create.
@@ -2906,16 +2917,16 @@ function PaymentQrUploader({
                 code: failure.category === "service" ? "server_unavailable" : failure.category === "image" ? "decode_failed" : "non_payment_payload",
               });
             }
-            toast.error("QR verification incomplete", {
-              description: preserveApproved ? "Your previously verified QR is unchanged. The attempted replacement was not applied." : failure.message,
+            toast.error(t("sessions.create.qr.err.incompleteTitle"), {
+              description: preserveApproved ? t("sessions.create.qr.err.replaceNotApplied") : failure.message,
             });
             return;
           }
         } catch {
           const preserveApproved = !!value && verified && serverValidatedUrl === value;
           const message = preserveApproved
-            ? "The replacement check is unavailable. Your previously verified QR is unchanged."
-            : "The QR verification service could not respond. Your uploaded image is saved; tap Retry check.";
+            ? t("sessions.create.qr.err.replaceDown")
+            : t("sessions.create.qr.err.serviceDown");
           if (preserveApproved) {
             void supabase.storage.from("manual-payments").remove([path]).catch(() => {});
           } else {
@@ -2923,7 +2934,7 @@ function PaymentQrUploader({
             lastCheckedUrlRef.current = signed.signedUrl;
             onChange(signed.signedUrl, false);
           }
-          toast.error("QR verification unavailable", { description: message });
+          toast.error(t("sessions.create.qr.err.unavailableTitle"), { description: message });
           return;
         }
       }
@@ -2932,14 +2943,14 @@ function PaymentQrUploader({
         setServerValidatedUrl(signed.signedUrl);
       }
       onChange(signed.signedUrl, true);
-      toast.success("Verified Payment QR", { description: requireReusableStatic ? "Client and server verified this one reusable QR." : result.previewLabel });
+      toast.success(t("sessions.create.qr.verifiedTitle"), { description: requireReusableStatic ? t("sessions.create.qr.verifiedBody") : result.previewLabel });
       void reportScanAnalytics({
         scan_kind: "host_qr",
         outcome: "success",
         image_source: inferImageSource({ file: f }),
       });
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      toast.error(e.message ?? t("sessions.create.qr.err.uploadFailed"));
       void reportScanAnalytics({
         scan_kind: "host_qr",
         outcome: "failed",
@@ -2954,7 +2965,7 @@ function PaymentQrUploader({
   return (
     <div className="mt-3">
       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
-        DuitNow QR (shown to players)
+        {t("sessions.create.qr.sectionLabel")}
       </p>
       {!value && <UploadGuidanceCard variant="qr" />}
       <input
@@ -2970,16 +2981,16 @@ function PaymentQrUploader({
       />
       {value ? (
         <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
-          <img src={value} alt="DuitNow QR" className="h-24 w-24 rounded-xl object-cover" />
+          <img src={value} alt={t("sessions.create.qr.duitnow")} className="h-24 w-24 rounded-xl object-cover" />
           <div className="flex flex-1 flex-col justify-between py-1">
             {verified && (!requireReusableStatic || serverValidatedUrl === value) ? (
               <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {requireReusableStatic ? "Server-verified reusable QR" : "Verified Payment QR"}
+                {requireReusableStatic ? t("sessions.create.qr.serverVerified") : t("sessions.create.qr.verifiedTitle")}
               </p>
             ) : (
               <p className="text-[11px] text-mist" role="status">
-                {checkingStored ? "Checking saved QR with the server…" : "QR needs server verification before publishing."}
+                {checkingStored ? t("sessions.create.qr.checkingSaved") : t("sessions.create.qr.needsServer")}
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -2992,7 +3003,7 @@ function PaymentQrUploader({
                   }}
                   className="rounded-full border border-emerald-core/40 px-3 py-1.5 text-[10px] font-bold text-emerald-glow"
                 >
-                  Retry check
+                  {t("sessions.create.qr.retryCheck")}
                 </button>
               )}
               <button
@@ -3001,14 +3012,14 @@ function PaymentQrUploader({
                 disabled={busy}
                 className="flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-50"
               >
-                {busy ? "Verifying…" : "Replace"}
+                {busy ? t("sessions.create.qr.verifyingShort") : t("sessions.create.qr.replace")}
               </button>
               <button
                 type="button"
                 onClick={() => onChange(null, false)}
                 className="rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist"
               >
-                Remove
+                {t("sessions.create.qr.remove")}
               </button>
             </div>
           </div>
@@ -3021,7 +3032,7 @@ function PaymentQrUploader({
           className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-black/20 px-4 py-5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist transition hover:border-gold/50 hover:text-gold disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-          {busy ? "Verifying QR…" : "Upload DuitNow QR"}
+          {busy ? t("sessions.create.qr.verifying") : t("sessions.create.qr.upload")}
         </button>
       )}
       {scanError && <QrRejectionCard error={scanError} onRetry={() => inputRef.current?.click()} />}
@@ -3034,81 +3045,81 @@ const ERROR_META: Record<QrErrorCode, { icon: React.ElementType; title: string; 
   {
     image_too_small: {
       icon: ImageOff,
-      title: "Image too small",
+      title: "qr.tooSmall.title",
       tips: [
-        "Upload the original screenshot straight from your banking app.",
-        "Don't crop or compress the image before uploading.",
+        "qr.tooSmall.1",
+        "qr.tooSmall.2",
       ],
     },
     image_flat: {
       icon: ImageOff,
-      title: "Image looks blank",
+      title: "qr.blank.title",
       tips: [
-        "Make sure you're uploading the actual QR screenshot, not a blank or solid-color image.",
-        "Check that the QR is fully visible with sharp black-and-white contrast.",
+        "qr.blank.1",
+        "qr.blank.2",
       ],
     },
     no_qr_detected: {
       icon: ScanLine,
-      title: "No QR detected",
+      title: "qr.none.title",
       tips: [
-        "Ensure the QR fills most of the frame — don't crop out the corner squares.",
-        "Take the photo in good light with no glare or blur.",
-        "Use the original screenshot from your banking app's receive screen.",
+        "qr.none.1",
+        "qr.none.2",
+        "qr.none.3",
       ],
     },
     unstable_decode: {
       icon: AlertTriangle,
-      title: "Unstable QR decode",
+      title: "qr.unstable.title",
       tips: [
-        "The QR didn't read consistently — the image may be edited or composited.",
-        "Upload the original unedited screenshot from your banking app.",
-        "Avoid photos of screens; use a direct screenshot instead.",
+        "qr.unstable.1",
+        "qr.unstable.2",
+        "qr.unstable.3",
       ],
     },
     payload_too_short: {
       icon: Type,
-      title: "QR data too short",
+      title: "qr.short.title",
       tips: [
-        "The QR decoded but contained too little data to be a real payment QR.",
-        "Make sure the entire QR is visible — partial crops won't work.",
-        "Use the full-size QR from your banking app's receive-money screen.",
+        "qr.short.1",
+        "qr.short.2",
+        "qr.short.3",
       ],
     },
     payload_suspicious: {
       icon: AlertTriangle,
-      title: "Suspicious QR content",
+      title: "qr.suspicious.title",
       tips: [
-        "This QR looks like a test, fake, or non-payment QR.",
-        "Only upload the real payment QR from your banking app or e-wallet.",
-        "Don't use QR generators or screenshots from the web.",
+        "qr.suspicious.1",
+        "qr.suspicious.2",
+        "qr.suspicious.3",
       ],
     },
     non_payment_payload: {
       icon: AlertTriangle,
-      title: "Not a payment QR",
+      title: "qr.notPayment.title",
       tips: [
-        "This QR doesn't point to a recognised payment destination.",
-        "Use the QR from your banking app's 'Receive' or 'DuitNow' screen.",
-        "Maybank, CIMB, TnG, Boost, and other Malaysian apps are all accepted.",
+        "qr.notPayment.1",
+        "qr.notPayment.2",
+        "qr.notPayment.3",
       ],
     },
     decode_failed: {
       icon: ImageOff,
-      title: "Could not read image",
+      title: "qr.unreadable.title",
       tips: [
-        "HEIC files aren't supported — re-save the QR as PNG or JPG.",
-        "Try uploading the original screenshot again.",
-        "If it keeps failing, take a fresh screenshot from your banking app.",
+        "qr.unreadable.1",
+        "qr.unreadable.2",
+        "qr.unreadable.3",
       ],
     },
     server_unavailable: {
       icon: AlertTriangle,
-      title: "Server verification unavailable",
+      title: "qr.serverDown.title",
       tips: [
-        "Your QR is not necessarily damaged.",
-        "The saved QR has been kept. Tap Retry check above.",
-        "No session will be published without server verification.",
+        "qr.serverDown.1",
+        "qr.serverDown.2",
+        "qr.serverDown.3",
       ],
     },
   };
@@ -3120,9 +3131,10 @@ function QrRejectionCard({
   error: { message: string; code: QrErrorCode };
   onRetry: () => void;
 }) {
+  const { t } = useI18n();
   const meta = ERROR_META[error.code] ?? {
     icon: AlertTriangle,
-    title: "QR upload failed",
+    title: "qr.uploadFailedTitle",
     tips: [error.message],
   };
   const Icon = meta.icon;
@@ -3137,7 +3149,7 @@ function QrRejectionCard({
           <Icon className="h-3.5 w-3.5 text-red-400" />
         </div>
         <div className="flex-1">
-          <p className="text-[12px] font-semibold text-red-300">{meta.title}</p>
+          <p className="text-[12px] font-semibold text-red-300">{meta.title.startsWith("qr.") ? t(`sessions.create.${meta.title}`) : meta.title}</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-red-200/80">{error.message}</p>
         </div>
       </div>
@@ -3145,7 +3157,7 @@ function QrRejectionCard({
         {meta.tips.map((tip, i) => (
           <li key={i} className="flex items-start gap-2 text-[11px] text-mist">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-400/60" />
-            {tip}
+            {tip.startsWith("qr.") ? t(`sessions.create.${tip}`) : tip}
           </li>
         ))}
       </ul>
@@ -3156,7 +3168,7 @@ function QrRejectionCard({
           className="ml-10 mt-1 inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-red-300 transition hover:bg-red-500/15"
         >
           <RefreshCw className="h-3 w-3" />
-          Try another image
+          {t("sessions.create.qr.tryAnother")}
         </button>
       )}
     </motion.div>

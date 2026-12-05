@@ -16,6 +16,7 @@ import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
 import { DeferredMapMount } from "@/components/sessions/DeferredMapMount";
 import { VenueConfirmationCard } from "@/components/sessions/VenueConfirmationCard";
+import { useI18n } from "@/lib/i18n";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { venueDraftFromSessionValue, type VenueDraftSnapshot } from "@/lib/venue-model";
@@ -41,11 +42,11 @@ export function validateSessionVenueDetailed(v: SessionVenueValue): VenueValidat
 
   let message: string | null = null;
   if (issues.includes("address") && issues.includes("coords")) {
-    message = "Pick a venue, search an address, or drop a pin so players can find it.";
+    message = "venue.hint.both";
   } else if (issues.includes("coords")) {
-    message = "Drop a pin or pick a nearby venue so we can show the map.";
+    message = "venue.hint.coords";
   } else if (issues.includes("address")) {
-    message = "Add a short address so players know where to go.";
+    message = "venue.hint.address";
   }
   return { valid: issues.length === 0, issues, message };
 }
@@ -93,6 +94,7 @@ export function SessionVenueField({
    *  Session leaves this null. */
   persistedBaseline?: VenueDraftSnapshot | null;
 }) {
+  const { t } = useI18n();
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? (undefined as any))?.emoji ?? null;
 
@@ -216,7 +218,7 @@ export function SessionVenueField({
                     ...value,
                     lat: la,
                     lng: ln,
-                    venue_name: value.venue_name || "Current location",
+                    venue_name: value.venue_name || t("sessions.create.venue.currentLocation"),
                     venue_address:
                       value.venue_address ||
                       `${la.toFixed(5)}, ${ln.toFixed(5)}`,
@@ -230,22 +232,22 @@ export function SessionVenueField({
             aria-busy={geoStatus === "loading"}
             className="min-h-11 rounded-full border border-border px-4 text-[11px] font-bold uppercase tracking-[0.18em] text-mist disabled:opacity-50"
           >
-            {geoStatus === "loading" ? "Locating…" : "Use my location"}
+            {geoStatus === "loading" ? t("sessions.create.venue.locating") : t("sessions.create.venue.useMyLocation")}
           </button>
           {geoStatus === "denied" && (
             <span role="status" className="text-[11px] text-mist">
-              Location permission was denied. Drop a pin or pick a venue instead.
+              {t("sessions.create.venue.geoDenied")}
             </span>
           )}
           {geoStatus === "unsupported" && (
             <span role="status" className="text-[11px] text-mist">
-              This device cannot share a location. Drop a pin or pick a venue instead.
+              {t("sessions.create.venue.unsupported")}
             </span>
           )}
         </div>
         {hasIssue("coords") && (
           <p className="mt-1.5 text-[11px] text-destructive">
-            Drop a pin or pick a nearby venue to set coordinates.
+            {t("sessions.create.venue.coordsRequired")}
           </p>
         )}
       </div>
@@ -256,7 +258,7 @@ export function SessionVenueField({
           className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <span>{error && error.startsWith("venue.") ? t(`sessions.create.${error}`) : error}</span>
         </div>
       )}
 
@@ -270,17 +272,17 @@ export function SessionVenueField({
       {(value.venue_address || hasIssue("address")) && (
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-            Address (edit if needed)
+            {t("sessions.create.venue.addressLabel")}
           </span>
           <input
             value={value.venue_address}
             onChange={(e) => onChange({ ...value, venue_address: e.target.value })}
             className={`premium-input ${hasIssue("address") ? "ring-2 ring-destructive/60" : ""}`}
             aria-invalid={hasIssue("address") || undefined}
-            placeholder={hasIssue("address") ? "Add a short address players can find" : undefined}
+            placeholder={hasIssue("address") ? t("sessions.create.venue.addressPlaceholder") : undefined}
           />
           {hasIssue("address") && (
-            <p className="mt-1 text-[11px] text-destructive">Address is required.</p>
+            <p className="mt-1 text-[11px] text-destructive">{t("sessions.create.venue.addressRequired")}</p>
           )}
         </label>
       )}
@@ -289,8 +291,8 @@ export function SessionVenueField({
         <span
           className={`mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] ${hasIssue("venue_type") ? "text-destructive" : "text-mist"}`}
         >
-          Venue environment{" "}
-          {hasIssue("venue_type") && <span className="ml-1 normal-case">— pick one</span>}
+          {t("sessions.create.venue.environment")}{" "}
+          {hasIssue("venue_type") && <span className="ml-1 normal-case">{t("sessions.create.venue.pickOne")}</span>}
         </span>
         <div
           className={`grid grid-cols-2 gap-2 ${hasIssue("venue_type") ? "rounded-2xl ring-2 ring-destructive/60 p-1" : ""}`}
@@ -309,10 +311,10 @@ export function SessionVenueField({
                 }`}
               >
                 <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
-                  {opt === "indoor" ? "Indoor" : "Outdoor"}
+                  {opt === "indoor" ? t("sessions.create.venue.indoor") : t("sessions.create.venue.outdoor")}
                 </p>
                 <p className="mt-0.5 text-xs leading-snug">
-                  {opt === "indoor" ? "Covered court or hall" : "Open-air pitch or park"}
+                  {opt === "indoor" ? t("sessions.create.venue.indoorHint") : t("sessions.create.venue.outdoorHint")}
                 </p>
               </button>
             );
@@ -320,8 +322,8 @@ export function SessionVenueField({
         </div>
         <p className="mt-2 text-[11px] leading-snug text-mist">
           {value.venue_type === "indoor"
-            ? "Protected from rain and weather interruptions."
-            : "Players may receive weather safety updates near session time."}
+            ? t("sessions.create.venue.indoorNote")
+            : t("sessions.create.venue.outdoorNote")}
         </p>
       </div>
     </div>

@@ -32,6 +32,7 @@ import { storeCopy } from "@/lib/i18n/domains/store";
 import { storePdpJourneyCopy } from "@/lib/i18n/domains/store-pdp-journey";
 import { footerCopy } from "@/lib/i18n/domains/footer";
 import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey";
+import { sessionCreateWizardCopy } from "@/lib/i18n/domains/session-create-wizard";
 import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
 import { sportsCopy } from "@/lib/i18n/domains/sports";
 import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
@@ -79,6 +80,7 @@ const DOMAIN_FILES = [
   storePdpJourneyCopy,
   footerCopy,
   verificationJourneyCopy,
+  sessionCreateWizardCopy,
   sessionsDetailCopy,
   sportsCopy,
   surfacesCopy,
@@ -123,6 +125,7 @@ const en = {
   ...storePdpJourneyCopy.en,
   ...footerCopy.en,
   ...verificationJourneyCopy.en,
+  ...sessionCreateWizardCopy.en,
   ...sessionsDetailCopy.en,
   ...sportsCopy.en,
   ...surfacesCopy.en,
