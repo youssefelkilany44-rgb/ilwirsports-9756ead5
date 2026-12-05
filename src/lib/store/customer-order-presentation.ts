@@ -28,29 +28,29 @@ export function customerPaymentExplanation(
   }
   switch (status) {
     case "pending":
-      return "Awaiting payment. Order creation is not payment confirmation.";
+      return t ? t("hk.payNote.pending") : "Awaiting payment. Order creation is not payment confirmation.";
     case "pending_review":
-      return "Payment proof under review. Payment is not yet verified.";
+      return t ? t("hk.payNote.pending_review") : "Payment proof under review. Payment is not yet verified.";
     case "abandoned":
-      return "Checkout abandoned. This order does not show a confirmed payment.";
+      return t ? t("hk.payNote.abandoned") : "Checkout abandoned. This order does not show a confirmed payment.";
     case "failed":
-      return "Payment failed. This order is not marked paid.";
+      return t ? t("hk.payNote.failed") : "Payment failed. This order is not marked paid.";
     case "cancelled":
-      return "Order cancelled. No new fulfilment is expected.";
+      return t ? t("hk.payNote.cancelled") : "Order cancelled. No new fulfilment is expected.";
     case "refund_requested":
-      return "Refund requested. Confirmation is still pending.";
+      return t ? t("hk.payNote.refund_requested") : "Refund requested. Confirmation is still pending.";
     case "refunded":
-      return "Order refunded. Refer to the receipt for provider details.";
+      return t ? t("hk.payNote.refunded") : "Order refunded. Refer to the receipt for provider details.";
     case "paid":
-      return "Order marked paid. Fulfilment depends on your purchased items.";
+      return t ? t("hk.payNote.paid") : "Order marked paid. Fulfilment depends on your purchased items.";
     case "packed":
-      return "Order marked paid and packed for dispatch.";
+      return t ? t("hk.payNote.packed") : "Order marked paid and packed for dispatch.";
     case "shipped":
-      return "Order marked shipped. Tracking appears when a physical parcel has a verified reference.";
+      return t ? t("hk.payNote.shipped") : "Order marked shipped. Tracking appears when a physical parcel has a verified reference.";
     case "delivered":
-      return "Order marked delivered.";
+      return t ? t("hk.payNote.delivered") : "Order marked delivered.";
     default:
-      return "Order status under review. Ask support for a receipt or payment confirmation.";
+      return t ? t("hk.payNote.default") : "Order status under review. Ask support for a receipt or payment confirmation.";
   }
 }
 

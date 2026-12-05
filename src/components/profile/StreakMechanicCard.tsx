@@ -105,17 +105,17 @@ export function StreakMechanicCard({
   const tierSecondaryPerk =
     tier === "elite"
       ? {
-          title: "10% Store Discount + Free Shipping + 25% Comp Savings",
-          detail: "Every store order, shipping fee, and competition entry gets your Elite pass advantage.",
+          title: t("hk.sm.elT"),
+          detail: t("hk.sm.elD"),
         }
       : tier === "pro"
         ? {
-            title: "5% Store Discount + 10% Comp Savings + AI Insights",
-            detail: "Your Pro pass unlocks store savings, competition discounts, and AI match intelligence.",
+            title: t("hk.sm.prT"),
+            detail: t("hk.sm.prD"),
           }
         : {
-            title: "Instant City Broadcast & Early Store Access",
-            detail: "Your ILWIR+ pass gives your hosted games priority reach and early drops access.",
+            title: t("hk.sm.plT"),
+            detail: t("hk.sm.plD"),
           };
 
   return (
@@ -214,15 +214,15 @@ export function StreakMechanicCard({
                   </div>
                   <div>
                     <h2 id="streak-modal-title" className="font-display text-base font-bold text-pearl">
-                      Daily Streak Mechanics
+                      {t("hk.sm.title")}
                     </h2>
-                    <p className="text-[11px] text-mist">Canonical user_streaks ledger</p>
+                    <p className="text-[11px] text-mist">{t("hk.sm.sub")}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDetailsOpen(false)}
-                  aria-label="Close streak details"
+                  aria-label={t("hk.sm.closeAria")}
                   className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl transition"
                 >
                   <X className="h-4 w-4" />
@@ -233,15 +233,15 @@ export function StreakMechanicCard({
                 {/* Current vs Longest Banner */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border border-gold/30 bg-gold/5 p-3 text-center">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-mist">Current Run</p>
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-mist">{t("hk.sm.current")}</p>
                     <p className="mt-0.5 font-display text-2xl font-black text-gold">
-                      {current} <span className="text-xs font-normal text-pearl">days</span>
+                      {current} <span className="text-xs font-normal text-pearl">{t("hk.sm.days")}</span>
                     </p>
                   </div>
                   <div className="rounded-2xl border border-border/60 bg-graphite/40 p-3 text-center">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-mist">Longest Run</p>
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-mist">{t("hk.sm.longest")}</p>
                     <p className="mt-0.5 font-display text-2xl font-black text-pearl">
-                      {longest} <span className="text-xs font-normal text-mist">days</span>
+                      {longest} <span className="text-xs font-normal text-mist">{t("hk.sm.days")}</span>
                     </p>
                   </div>
                 </div>
@@ -251,7 +251,7 @@ export function StreakMechanicCard({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 font-display text-xs font-bold text-pearl">
                       <Clock className="h-3.5 w-3.5 text-gold" />
-                      {isUnstarted ? "Today's Window" : "Hours Remaining"}
+                      {isUnstarted ? t("hk.sm.window") : t("hk.sm.remaining")}
                     </span>
                     <span
                       data-testid="streak-status-pill"
@@ -265,19 +265,19 @@ export function StreakMechanicCard({
                       )}
                     >
                       {isActiveToday
-                        ? "Secured Today"
+                        ? t("hk.sm.secured")
                         : isUnstarted
-                          ? `Ready to Start · ${hoursRemaining}h ${minutesRemaining}m left today`
-                          : `${hoursRemaining}h ${minutesRemaining}m left tonight`}
+                          ? t("hk.sm.ready", { h: hoursRemaining, m: minutesRemaining })
+                          : t("hk.sm.tonight", { h: hoursRemaining, m: minutesRemaining })}
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-pearl/90">
                     {isActiveToday
-                      ? "Secured Today · Protected until tomorrow midnight."
+                      ? t("hk.sm.protected")
                       : isUnstarted
-                        ? `${hoursRemaining}h ${minutesRemaining}m left today to ignite Day 1. Attend or host any session before midnight.`
+                        ? t("hk.sm.ignite", { h: hoursRemaining, m: minutesRemaining })
                         : streak?.what_breaks_it ??
-                          "Attend or host a session each calendar day before midnight to keep your run alive."}
+                          t("hk.sm.defaultBreak")}
                   </p>
                 </div>
 
@@ -290,10 +290,10 @@ export function StreakMechanicCard({
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-gold-ink">
                         <Crown className="h-3.5 w-3.5 text-gold" />
-                        Your {tierLabel} Pass is Active
+                        {t("hk.sm.passActive", { tier: tierLabel })}
                       </span>
                       <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-ink">
-                        {freezes} / {cap} Freezes
+                        {t("hk.sm.freezesN", { a: freezes, b: cap })}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 gap-2">
@@ -305,10 +305,10 @@ export function StreakMechanicCard({
                       >
                         <p className="flex items-center gap-1.5 text-xs font-bold text-pearl">
                           <Shield className="h-3.5 w-3.5 text-gold" />
-                          2 Streak Freezes Protected
+                          {t("hk.sm.twoFrozen")}
                         </p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-mist">
-                          Protected automatically — if a match day slips by, your pass saves your streak. Refills on the 1st of each month.
+                          {t("hk.sm.twoFrozenBody")}
                         </p>
                       </motion.div>
                       <motion.div
@@ -335,7 +335,7 @@ export function StreakMechanicCard({
                         className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#E6C987] via-[#D4AF37] to-[#F3DC9B] px-4 py-2.5 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-md transition hover:brightness-105"
                       >
                         <DiamondIcon className="h-3.5 w-3.5" />
-                        Go Pro · Unlock 5% Store &amp; AI Insights
+                        {t("hk.sm.goProLong")}
                       </Link>
                     )}
                   </div>
@@ -344,30 +344,30 @@ export function StreakMechanicCard({
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-display text-xs font-bold text-gold-ink">
                         <Shield className="h-3.5 w-3.5 text-gold" />
-                        Streak Protection
+                        {t("hk.sm.protection")}
                       </span>
                       <span className="font-mono text-xs font-bold text-pearl tabular-nums">
-                        {freezes} / {cap} Freezes Available
+                        {t("hk.sm.freezesAvail", { a: freezes, b: cap })}
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed text-pearl/90">
                       {streak?.what_protects_it ??
-                        "Streak freezes automatically absorb 1 missed day without resetting your streak."}
+                        t("hk.sm.defaultProtect")}
                     </p>
 
                     <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-background/60 p-2.5 text-[11px]">
                       <div className="flex items-center gap-2">
                         <Shield className="h-4 w-4 shrink-0 text-mist" />
                         <div>
-                          <p className="font-bold text-pearl">1 Freeze</p>
-                          <p className="text-[10px] text-mist">Free account</p>
+                          <p className="font-bold text-pearl">{t("hk.sm.oneFreeze")}</p>
+                          <p className="text-[10px] text-mist">{t("hk.sm.freeAccount")}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Sparkles className="h-4 w-4 shrink-0 text-gold" />
                         <div>
-                          <p className="font-bold text-gold-ink">2 Freezes / mo</p>
-                          <p className="text-[10px] text-mist">ILWIR+ &amp; Pro</p>
+                          <p className="font-bold text-gold-ink">{t("hk.sm.twoPerMo")}</p>
+                          <p className="text-[10px] text-mist">{t("hk.sm.plusPro")}</p>
                         </div>
                       </div>
                     </div>
@@ -381,7 +381,7 @@ export function StreakMechanicCard({
                         className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-slate-300/70 bg-gradient-to-r from-[#E5E9F0] via-[#CBD5E1] to-[#F1F5F9] px-3 py-2 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-sm transition hover:brightness-105"
                       >
                         <Shield className="h-3.5 w-3.5" />
-                        Go Plus
+                        {t("hk.sm.goPlus")}
                       </Link>
                       <Link
                         to="/membership"
@@ -391,7 +391,7 @@ export function StreakMechanicCard({
                         className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-[#E6C987] via-[#D4AF37] to-[#F3DC9B] px-3 py-2 text-center font-display text-xs font-extrabold uppercase tracking-wider text-[#0A0E12] shadow-md transition hover:brightness-105"
                       >
                         <DiamondIcon className="h-3.5 w-3.5" />
-                        Go Pro
+                        {t("hk.sm.goPro")}
                       </Link>
                     </div>
                   </div>
@@ -401,11 +401,10 @@ export function StreakMechanicCard({
                 <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-1.5">
                   <div className="flex items-center gap-1.5 font-display text-xs font-bold text-rose-300">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    What Breaks It
+                    {t("hk.sm.breaks")}
                   </div>
                   <p className="text-xs leading-relaxed text-rose-100/90">
-                    A streak resets to 0 if a full calendar day passes without attending or hosting an ILWIR
-                    sports session AND no streak freezes remain in your reserve.
+                    {t("hk.sm.breaksBody")}
                   </p>
                 </div>
               </div>
@@ -416,7 +415,7 @@ export function StreakMechanicCard({
                   onClick={() => setDetailsOpen(false)}
                   className="w-full rounded-full border border-border py-2 text-xs font-semibold text-mist hover:text-pearl transition"
                 >
-                  Close
+                  {t("hk.sm.close")}
                 </button>
               </div>
                 </motion.div>

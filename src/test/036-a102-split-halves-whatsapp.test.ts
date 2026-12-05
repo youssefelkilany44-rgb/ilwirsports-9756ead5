@@ -36,7 +36,7 @@ describe("Spec036 A102 screenshot #2 — WhatsApp share mode", () => {
   it("the session copy changes only when split mode config exists", () => {
     const file = readFileSync(resolve(process.cwd(), "src/routes/sessions.$sessionId.tsx"), "utf8");
     expect(file).toContain("withSplitHalvesWhatsAppDetails(standardLineupText, splitConfig, rosterPackages)");
-    expect(file).toContain('splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"');
-    expect(file).toContain("Share the current lineup and invite your teammates to fill open spots.");
+    expect(file).toContain('splitConfig ? t("hk.lnSplit") : t("hk.lnGroup")');
+    expect(file).toContain('t("hk.lnBody")');
   });
 });

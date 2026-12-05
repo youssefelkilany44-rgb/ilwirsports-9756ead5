@@ -490,7 +490,7 @@ export function ShareSheet({
           onClick={handleCopy}
           className={`${tile} text-mist hover:text-pearl hover:border-[var(--hairline-strong)]`}
         >
-          <Copy className="h-4 w-4" /> Copy
+          <Copy className="h-4 w-4" /> {t("hk.shCopy")}
         </motion.button>
         <motion.button
           whileTap={tap}
@@ -507,7 +507,7 @@ export function ShareSheet({
           onClick={handleCalendar}
           className={`${tile} text-gold hover:border-[var(--border-active-gold)] hover:glow-gold-sm`}
         >
-          <Calendar className="h-4 w-4" /> Calendar
+          <Calendar className="h-4 w-4" /> {t("hk.shCalendar")}
         </motion.button>
       </div>
 
@@ -519,7 +519,7 @@ export function ShareSheet({
       >
         <Eye className="h-3 w-3" /> {t("hk.previewShare")}
         <span className="ml-1 rounded-full border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[9px] tracking-wider text-emerald">
-          {state.toUpperCase()}
+          {state === "live" ? t("hk.shLive") : state === "completed" ? t("hk.shDone") : t("hk.shUpcoming")}
         </span>
       </button>
 

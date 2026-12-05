@@ -2226,14 +2226,14 @@ function SessionDetailPageInner() {
         {authUser?.id && lineupText !== null && (
           <div data-testid="lineup-share-cta" className="mt-4 space-y-2 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-4">
             <p className="text-sm font-semibold text-pearl">
-              {splitConfig ? "Share match segments and the current lineup" : "Let your WhatsApp group see who joined"}
+              {splitConfig ? t("hk.lnSplit") : t("hk.lnGroup")}
             </p>
             <p className="text-xs text-mist">
               {(s.fee_cents ?? 0) > 0 && isJoinedPlayer && paidTick?.label !== "Paid"
-                ? "Your lineup can be shared now, but your payment is not yet approved. The shared list shows each player's actual status."
+                ? t("hk.lnUnpaid")
                 : splitConfig
-                  ? "Share current package choices and team positions. The host confirms the playing order and substitutions."
-                  : "Share the current lineup and invite your teammates to fill open spots."}
+                  ? t("hk.lnSplitBody")
+                  : t("hk.lnBody")}
             </p>
             <ShareLineupButton shareText={lineupText} />
           </div>
@@ -2568,7 +2568,7 @@ function SessionDetailPageInner() {
       <SessionSectionBoundary section="share" label={t("sd.section.share")}>
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          {isHost ? "Host tools" : isJoinedPlayer ? "Share your vibe" : "Share"}
+          {isHost ? t("hk.shHost") : isJoinedPlayer ? t("hk.shVibe") : t("hk.shShare")}
         </h3>
         {isJoinedPlayer ? (
           <>
