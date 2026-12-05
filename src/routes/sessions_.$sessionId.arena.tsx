@@ -3396,6 +3396,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
   onSkip: () => void;
   onClose: () => void;
 }) {
+  const { t: tx } = useI18n();
   const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -3437,7 +3438,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={tx("sar.pp.close")}
             className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -3446,7 +3447,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
         <div className="mt-4 grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
           {roster.length === 0 && (
             <p className="col-span-full rounded-xl border border-white/10 bg-white/5 p-3 text-center text-sm text-white/60">
-              No roster yet — tap Skip to record this goal anonymously.
+              {tx("sar.pp.empty")}
             </p>
           )}
           {roster.map((p) => (
@@ -3456,17 +3457,17 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
               onClick={() => onPick(p.user_id)}
               className={`flex min-h-[64px] items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-2 text-left text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 ${mvpHalo ? "hover:ring-yellow-300/60" : ""}`}
               style={mvpHalo ? { boxShadow: `inset 0 0 0 1px ${accent}33` } : undefined}
-              aria-label={`Pick ${p.display_name ?? "player"}`}
+              aria-label={tx("sar.pp.pickAria", { name: p.display_name ?? tx("sar.player.fallback") })}
             >
               <PlayerAvatar
                 userId={p.user_id}
                 avatarUrl={p.avatar_url}
-                displayName={p.display_name ?? "Player"}
+                displayName={p.display_name ?? tx("sar.player.fallback")}
                 size={36}
                 tier={tiers[p.user_id] ?? null}
                 noOpen
               />
-              <span className="truncate text-sm font-semibold">{p.display_name ?? "Player"}</span>
+              <span className="truncate text-sm font-semibold">{p.display_name ?? tx("sar.player.fallback")}</span>
             </button>
           ))}
         </div>
@@ -3475,18 +3476,18 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
             type="button"
             onClick={onSkip}
             className="min-h-[44px] rounded-full border border-white/20 px-5 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/60"
-            aria-label="Skip — record without a player"
+            aria-label={tx("sar.pp.skipAria")}
           >
-            Skip / unknown
+            {tx("sar.pp.skip")}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
             style={{ background: accent }}
-            aria-label="Cancel"
+            aria-label={tx("sar.cb.cancel")}
           >
-            Cancel
+            {tx("sar.cb.cancel")}
           </button>
         </div>
       </div>
