@@ -9,6 +9,7 @@
  * row-change events re-anchor every mirror the instant a transition lands.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -141,6 +142,7 @@ function speakPrestige(line: string, soundOn: boolean) {
 
 /* ────────────────────────────── component ────────────────────────────── */
 function ArenaPage() {
+  const { t } = useI18n();
   const { sessionId } = Route.useParams();
   const qc = useQueryClient();
   const fnGet = useServerFn(getArenaState);
@@ -162,7 +164,7 @@ function ArenaPage() {
     return (
       <div className="grid min-h-dvh place-items-center bg-background text-pearl">
         {isLoading || isFetching ? (
-          "Loading Arena…"
+          t("sar.loading")
         ) : (
           <ArenaLoadError error={error} onRetry={() => { void refetch(); }} />
         )}
@@ -227,6 +229,7 @@ function ArenaLockedCard({
   opensAtMs: number | null;
   reason: "not_open_yet" | "closed";
 }) {
+  const { t } = useI18n();
   const opensAtLabel = opensAtMs
     ? new Date(opensAtMs).toLocaleTimeString(undefined, {
         hour: "numeric",
@@ -243,23 +246,23 @@ function ArenaLockedCard({
     : null;
   const isClosed = reason === "closed";
   const heading = isClosed
-    ? "Arena is closed for this session"
-    : "Arena opens 30 minutes before kickoff";
+    ? t("sar.lock.closedTitle")
+    : t("sar.lock.openTitle");
   const body = isClosed
-    ? "This session has ended. The live timer and scoreboard are no longer available — head back to Host Ops to review results."
-    : "Arena is your live timer and scoreboard for this session — big clock, two-team score, buzzer, and a wall-friendly display for the players.";
+    ? t("sar.lock.closedBody")
+    : t("sar.lock.openBody");
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-5 py-10 text-pearl">
       <div className="w-full max-w-md rounded-3xl border border-emerald-glow/40 bg-gradient-to-b from-black/70 via-black/60 to-black/80 p-6 shadow-emerald-soft">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR · Arena</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">{t("sar.lock.brand")}</p>
         <h1 className="mt-3 font-display text-2xl font-bold leading-tight text-pearl">{heading}</h1>
         <p className="mt-3 text-sm leading-relaxed text-mist">{body}</p>
         {!isClosed && opensAtLabel && (
           <p className="mt-4 rounded-2xl border border-border/60 bg-black/40 px-4 py-3 text-sm text-pearl">
-            <span className="text-mist">Come back at </span>
+            <span className="text-mist">{t("sar.lock.comeBack")}</span>
             <span className="font-mono font-bold text-emerald-glow">{opensAtLabel}</span>
             {opensAtDayLabel && <span className="text-mist"> · {opensAtDayLabel}</span>}
-            <span className="text-mist"> (your local time)</span>
+            <span className="text-mist">{t("sar.lock.localTime")}</span>
           </p>
         )}
         <Link
@@ -267,7 +270,7 @@ function ArenaLockedCard({
           params={{ sessionId }}
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-gradient-emerald px-4 py-2.5 text-xs font-bold uppercase tracking-[0.24em] text-onyx shadow-emerald-soft"
         >
-          Back to Host Ops
+          {t("sar.lock.back")}
         </Link>
       </div>
     </div>
