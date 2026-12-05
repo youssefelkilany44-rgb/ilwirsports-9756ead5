@@ -1,3 +1,4 @@
+import { sanitizePushUrl } from "@/lib/safe-push-url";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -142,7 +143,13 @@ async function pingCampaignDispatcher(campaignId: string): Promise<boolean> {
 const CampaignWriteSchema = z.object({
   title: z.string().trim().min(1).max(80),
   body: z.string().trim().min(1).max(240),
-  url: z.string().min(1).max(2048),
+  url: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((value) => sanitizePushUrl(value) !== null, {
+      message: "url must be an in-app path or an https link on ilwirsports.app",
+    }),
   category: z.enum(VALID_CATEGORIES),
   audience: AudienceSchema,
   deep_link_target: z.object({
