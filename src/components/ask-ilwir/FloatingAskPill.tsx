@@ -1411,7 +1411,7 @@ function FloatingAskPillInner() {
             )}
 
             {/* Mode chips */}
-            <div data-testid="ask-topic-row" role="group" aria-label="Ask ILWIR topics" className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/10 px-4 py-2 scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div data-testid="ask-topic-row" role="group" aria-label={t("ask.pill.topics")} className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/10 px-4 py-2 scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {MODES.map((m) => (
                 <button
                   key={m.id}
