@@ -21,6 +21,7 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { ErrorState } from "@/components/ui/empty-state";
 import { useI18n } from "@/lib/i18n";
+import { sportDisplayName } from "@/lib/i18n/domains/sports";
 import {
   CLUB_TABS,
   cityFilters,
