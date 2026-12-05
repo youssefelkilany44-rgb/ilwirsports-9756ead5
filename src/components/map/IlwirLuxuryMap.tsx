@@ -7,8 +7,10 @@ import {
   hasWebGLSupport,
 } from "@/components/map/MapLibreDiscoveryMap";
 import { useThemePrefsStore } from "@/lib/theme-prefs";
+import { escapeHtml } from "@/lib/escape-html";
 
 export type LuxuryMapProjection = "2d" | "3d" | "earth";
+
 export type LuxuryMapTheme = "dark" | "light";
 
 export type LuxuryPrayerPin = {
@@ -498,10 +500,10 @@ export function IlwirLuxuryMap({
             pin.distance_m >= 1000
               ? `${(pin.distance_m / 1000).toFixed(1)} km`
               : `${pin.distance_m} m`;
-          const levelLine = pin.level ? ` · Level ${pin.level}` : "";
+          const levelLine = pin.level ? ` · Level ${escapeHtml(pin.level)}` : "";
           const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`;
           const popupHtml = `<div style="font-family:system-ui,sans-serif;font-size:12px;color:#0f172a;max-width:210px;">
-            <div style="font-weight:700;">${pin.name.replace(/</g, "&lt;")}</div>
+            <div style="font-weight:700;">${escapeHtml(pin.name)}</div>
             <div style="font-size:11px;color:#475569;margin-top:2px;">${isSurau ? "Surau / Prayer room" : "Mosque"} · ${distLabel}${levelLine}</div>
             <a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#047857;text-decoration:underline;">Directions →</a>
           </div>`;
