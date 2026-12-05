@@ -11,9 +11,9 @@ const tabs = readFileSync(join(root, "src/routes/_tabs.tsx"), "utf8");
 
 describe("Spec036 A125-A129: session QR and GPS regressions", () => {
   it("split fee information is a labelled group, not a wrapping HTML label activating the hidden file input", () => {
-    expect(wizard).toContain('form.split_halves ? "Split-Halves package payment" : "Fee"} asGroup>');
+    expect(wizard).toContain('t("sessions.create.pricing.splitPackage") : t("sessions.create.pricing.feeLabel")} asGroup>');
     expect(wizard).toContain('const Wrapper: "div" | "label" = asGroup ? "div" : "label"');
-    const review = wizard.slice(wizard.indexOf('data-testid="split-halves-fee-tier-review"'), wizard.indexOf('Edit these package amounts in Step 2'));
+    const review = wizard.slice(wizard.indexOf('data-testid="split-halves-fee-tier-review"'), wizard.indexOf('sessions.create.pricing.editNote'));
     expect(review).toContain('role="listitem"');
     expect(review).not.toContain('onClick=');
     expect(review).not.toContain('<button');
@@ -21,7 +21,7 @@ describe("Spec036 A125-A129: session QR and GPS regressions", () => {
   });
 
   it("paid split flow still uses one reusable QR and no duplicate fixed-price editor", () => {
-    const splitBlock = wizard.slice(wizard.indexOf('data-testid="split-halves-fee-tier-review"'), wizard.indexOf('All offered packages are free.'));
+    const splitBlock = wizard.slice(wizard.indexOf('data-testid="split-halves-fee-tier-review"'), wizard.indexOf('sessions.create.pricing.allFree'));
     expect(splitBlock.match(/<PaymentQrUploader/g)?.length).toBe(1);
     expect(splitBlock).toContain("requireReusableStatic");
     expect(wizard).toContain("form.fee_mode !== \"free\"");
