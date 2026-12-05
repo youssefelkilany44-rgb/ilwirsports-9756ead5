@@ -2341,6 +2341,7 @@ function AccessView({
   onBack: () => void;
   onOpenHistory?: () => void;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
   const privacyFn = useServerFn(updateSessionPrivacy);
@@ -2436,10 +2437,10 @@ function AccessView({
       /row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)
     ) {
       if (/club/i.test(raw))
-        return "You don't have permission to post to that club (owner or admin required).";
+        return t("manage.access.errClub");
       if (/manual-payments|payment_qr|storage/i.test(raw))
-        return "Payment QR upload was rejected. Only images uploaded here are accepted.";
-      return "You don't have permission to perform this action.";
+        return t("manage.access.errQr");
+      return t("manage.access.errPerm");
     }
     // Only the following curated messages are safe to surface verbatim.
     if (/^only clubs you own or admin/i.test(raw)) return raw;
@@ -2460,13 +2461,13 @@ function AccessView({
   async function uploadQr(file: File) {
     setQrError(null);
     if (!ACCEPTED_MIME.has(file.type.toLowerCase())) {
-      const msg = `Unsupported file type (${file.type || "unknown"}). Use PNG, JPG, HEIC, or WebP.`;
+      const msg = t("manage.access.errFileType", { type: file.type || t("manage.access.unknownType") });
       setQrError(msg);
       toast.error(msg);
       return;
     }
     if (file.size > MAX_QR_BYTES) {
-      const msg = `QR image is ${(file.size / (1024 * 1024)).toFixed(1)} MB — max is 5 MB.`;
+      const msg = t("manage.access.errFileSize", { size: (file.size / (1024 * 1024)).toFixed(1) });
       setQrError(msg);
       toast.error(msg);
       return;
@@ -2507,7 +2508,7 @@ function AccessView({
       setQrUrl(signed.signedUrl);
       setQrVerified(false);
       setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
-      toast.success("Payment QR updated");
+      toast.success(t("manage.access.toastQrUpdated"));
       await invalidateAll();
     } catch (e: any) {
       URL.revokeObjectURL(previewUrl);
@@ -2532,7 +2533,7 @@ function AccessView({
       setQrUrl(null);
       setQrVerified(false);
       setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
-      toast.success("Payment QR removed");
+      toast.success(t("manage.access.toastQrRemoved"));
       await invalidateAll();
     } catch (e: any) {
       const msg = humanizeError(e);
@@ -2556,7 +2557,7 @@ function AccessView({
       // Club selection: only relevant when visibility=club. Ownership is
       // re-verified server-side in updateSessionClub.
       if (visibility === "club") {
-        if (!clubId) throw new Error("Pick a club to post this session to.");
+        if (!clubId) throw new Error(t("manage.access.errPickClub"));
         if ((extras?.club_id ?? null) !== clubId) {
           await setClubFn({ data: { session_id: session.id, club_id: clubId } });
           changed.push("club");
@@ -2594,9 +2595,9 @@ function AccessView({
     },
     onMutate: () => setSaveError(null),
     onSuccess: async (r) => {
-      if (!r.changed.length) toast.message("Nothing to save");
+      if (!r.changed.length) toast.message(t("manage.format.nothingToSave"));
       else {
-        toast.success("Community & Access updated");
+        toast.success(t("manage.access.toastUpdated"));
         setLastSavedFields(r.changed);
       }
       await invalidateAll();
@@ -2609,13 +2610,13 @@ function AccessView({
   });
 
   const FIELD_LABELS: Record<string, string> = {
-    visibility: "Visibility",
-    club: "Club",
-    access: "Access mode",
-    gender: "Gender rule",
-    photographer: "Photographer",
-    recurrence: "Recurrence",
-    payment_qr: "Payment QR",
+    visibility: t("manage.access.visibility"),
+    club: t("manage.access.field.club"),
+    access: t("manage.access.field.access"),
+    gender: t("manage.access.genderRule"),
+    photographer: t("manage.access.photographer"),
+    recurrence: t("manage.history.field.recurrence_rule"),
+    payment_qr: t("manage.access.qr"),
   };
 
   if (extrasQ.isLoading) {
@@ -2628,7 +2629,7 @@ function AccessView({
   if (extrasQ.error) {
     return (
       <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-        Couldn't load access settings.
+        {t("manage.access.loadFailed")}
       </div>
     );
   }
@@ -2649,7 +2650,7 @@ function AccessView({
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <div className="flex-1">
             <p className="font-semibold">
-              Saved: {lastSavedFields.map((f) => FIELD_LABELS[f] ?? f).join(" · ")}
+              {t("manage.access.saved", { fields: lastSavedFields.map((f) => FIELD_LABELS[f] ?? f).join(" · ") })}
             </p>
             {onOpenHistory && (
               <button
@@ -2657,40 +2658,39 @@ function AccessView({
                 onClick={onOpenHistory}
                 className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-glow underline underline-offset-2 hover:text-pearl"
               >
-                <History className="h-3 w-3" /> View change history
+                <History className="h-3 w-3" /> {t("manage.access.viewHistory")}
               </button>
             )}
           </div>
         </div>
       )}
-      <Field label="Visibility" hint="Who can discover this session in feeds">
+      <Field label={t("manage.access.visibility")} hint={t("manage.access.visibilityHint")}>
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>
-            Public
+            {t("manage.access.vis.public")}
           </Pill>
           <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>
-            Unlisted
+            {t("manage.access.vis.unlisted")}
           </Pill>
           <Pill active={visibility === "club"} onClick={() => setVisibility("club")}>
-            Club
+            {t("manage.access.vis.club")}
           </Pill>
           <Pill active={visibility === "private"} onClick={() => setVisibility("private")}>
-            Private
+            {t("manage.access.vis.private")}
           </Pill>
         </div>
       </Field>
 
       {visibility === "club" && (
-        <Field label="Post to club" hint="Only clubs you own or admin appear here.">
+        <Field label={t("manage.access.postToClub")} hint={t("manage.access.postToClubHint")}>
           {clubsQ.isLoading ? (
             <div className="rounded-xl border border-border bg-card p-3 text-xs text-mist">
               <Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" />
-              Loading your clubs…
+              {t("manage.access.clubsLoading")}
             </div>
           ) : clubs.length === 0 ? (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              You don't own or admin any clubs yet. Pick a different visibility, or create a club
-              first.
+              {t("manage.access.noClubs")}
             </div>
           ) : (
             <div className="grid gap-1.5">
@@ -2722,50 +2722,50 @@ function AccessView({
       )}
 
       <Field
-        label="Access"
-        hint="Open = anyone can join instantly · Private = host approves each request"
+        label={t("manage.access.access")}
+        hint={t("manage.access.accessHint")}
       >
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={access === "open"} onClick={() => setAccess("open")}>
-            Open
+            {t("manage.access.open")}
           </Pill>
           <Pill active={access === "private"} onClick={() => setAccess("private")}>
-            Private (approval)
+            {t("manage.access.privateApproval")}
           </Pill>
         </div>
       </Field>
 
-      <Field label="Gender rule" hint="Applies to who may join">
+      <Field label={t("manage.access.genderRule")} hint={t("manage.access.genderHint")}>
         <div className="grid grid-cols-3 gap-1.5">
           <Pill active={gender === "any"} onClick={() => setGender("any")}>
-            Mixed
+            {t("manage.access.mixed")}
           </Pill>
           <Pill active={gender === "male"} onClick={() => setGender("male")}>
-            Men
+            {t("manage.access.men")}
           </Pill>
           <Pill active={gender === "female"} onClick={() => setGender("female")}>
-            Women
+            {t("manage.access.women")}
           </Pill>
         </div>
       </Field>
 
       <Field
-        label="Photographer"
-        hint={photographer ? "A photographer will cover the session" : "No photographer"}
+        label={t("manage.access.photographer")}
+        hint={photographer ? t("manage.access.photographerYes") : t("manage.access.photographerNo")}
       >
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={photographer} onClick={() => setPhotographer(true)}>
-            Yes
+            {t("manage.access.yes")}
           </Pill>
           <Pill active={!photographer} onClick={() => setPhotographer(false)}>
-            No
+            {t("manage.access.no")}
           </Pill>
         </div>
       </Field>
 
       <Field
-        label="Recurrence rule"
-        hint="Optional RRULE string (e.g. FREQ=WEEKLY;BYDAY=MO,WE). Leave blank for a one-off."
+        label={t("manage.access.recurrence")}
+        hint={t("manage.access.recurrenceHint")}
       >
         <Input
           value={recurrence}
@@ -2776,8 +2776,8 @@ function AccessView({
       </Field>
 
       <Field
-        label="Payment QR"
-        hint="Shown to players when they upload their receipt. Uploads persist immediately."
+        label={t("manage.access.qr")}
+        hint={t("manage.access.qrHint")}
       >
         <input
           ref={qrInputRef}
@@ -2794,7 +2794,7 @@ function AccessView({
             <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
               <img
                 src={qrUrl}
-                alt="Payment QR preview"
+                alt={t("manage.access.qrAlt")}
                 className={
                   qrBusy
                     ? "h-20 w-20 rounded-xl object-cover opacity-70"
@@ -2805,15 +2805,15 @@ function AccessView({
                 {qrBusy ? (
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-mist">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {qrProgress < 30 ? "Validating…" : qrProgress < 85 ? "Uploading…" : "Saving…"}
+                    {qrProgress < 30 ? t("manage.access.qrValidating") : qrProgress < 85 ? t("manage.access.qrUploading") : t("manage.access.qrSaving")}
                   </p>
                 ) : qrVerified ? (
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
-                    <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
+                    <ShieldCheck className="h-3.5 w-3.5" /> {t("manage.access.qrVerified")}
                   </p>
                 ) : (
                   <p className="flex items-center gap-1.5 text-[11px] text-mist">
-                    <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
+                    <QrCode className="h-3.5 w-3.5" /> {t("manage.access.qrUnverified")}
                   </p>
                 )}
                 <div className="flex gap-2">
@@ -2828,7 +2828,7 @@ function AccessView({
                     ) : (
                       <Upload className="h-3 w-3" />
                     )}
-                    Replace
+                    {t("manage.access.qrReplace")}
                   </button>
                   <button
                     type="button"
@@ -2837,7 +2837,7 @@ function AccessView({
                     className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
                   >
                     <Trash className="h-3 w-3" />
-                    Remove
+                    {t("manage.access.qrRemove")}
                   </button>
                 </div>
               </div>
@@ -2865,7 +2865,7 @@ function AccessView({
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 py-4 text-xs font-semibold text-mist hover:text-pearl disabled:opacity-50"
           >
             {qrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {qrBusy ? `Uploading… ${qrProgress}%` : "Upload payment QR"}
+            {qrBusy ? t("manage.access.qrUploadingPct", { pct: qrProgress }) : t("manage.access.qrUpload")}
           </button>
         )}
         {qrError && (
@@ -2877,12 +2877,11 @@ function AccessView({
             <span>{qrError}</span>
           </p>
         )}
-        <p className="mt-1 text-[10px] text-mist">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
+        <p className="mt-1 text-[10px] text-mist">{t("manage.access.qrFormats")}</p>
       </Field>
 
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
-        Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server
-        validates the amount before writing.
+        {t("manage.access.feeNote")}
       </p>
 
       <Actions onBack={onBack} onSave={() => saveMut.mutate()} saving={saveMut.isPending} />
