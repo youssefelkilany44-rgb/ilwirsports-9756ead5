@@ -30,6 +30,9 @@ export type SessionDetailActionBarProps = {
   /** Resolved end Date, or null when the session has no end_at. */
   end: Date | null;
   myPart: any | undefined;
+  /** True when the viewer has a `kicked` participant row: show a disabled
+   * "Removed by host" state instead of a Join CTA that can only fail. */
+  removedByHost?: boolean;
   joinedCount: number | null;
   acting: boolean;
   accessState: { isClubMember?: boolean; hasInvite?: boolean } | null | undefined;
@@ -56,6 +59,7 @@ export function SessionDetailActionBar({
   isPastSession,
   end,
   myPart,
+  removedByHost = false,
   joinedCount,
   acting,
   accessState,
@@ -155,7 +159,21 @@ export function SessionDetailActionBar({
           const lockCopy = sessionLockCopy(s as any, meId === s.host_id ? "host" : "player");
           return (
             <div className="flex flex-1 flex-col gap-1">
-              {lockCopy.isBlocked ? (
+              {removedByHost ? (
+                <>
+                  <PremiumButton
+                    variant="ghost"
+                    size="md"
+                    disabled
+                    className="w-full uppercase tracking-[0.22em]"
+                  >
+                    {t("sdab.removedByHost")}
+                  </PremiumButton>
+                  <span className="text-center text-[11px] text-mist">
+                    {t("sdab.removedByHostNote")}
+                  </span>
+                </>
+              ) : lockCopy.isBlocked ? (
                 <>
                   <PremiumButton
                     variant="ghost"
