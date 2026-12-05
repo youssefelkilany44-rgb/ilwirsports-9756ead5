@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
  * Install (or uninstall) the pre-push git hook that runs
- * `npm run e2e:seven-tabs:ci-check` before every `git push`.
+ * `npm run e2e:seven-tabs:ci-check` and then scripts/gate-pre-push.sh
+ * (blocks pushes that add NEW unit-test failures vs origin/main)
+ * before every `git push`.
  *
  * Usage:
  *   node scripts/install-git-hooks.mjs            # install
  *   node scripts/install-git-hooks.mjs --uninstall
  *
  * Bypass at push time (no uninstall needed):
- *   SEVEN_TABS_SKIP_PREPUSH=1 git push
- *   # or: git push --no-verify
+ *   SEVEN_TABS_SKIP_PREPUSH=1 git push            # skip the e2e ci-check
+ *   ILWIR_SKIP_PREPUSH_GATE=1 git push            # skip the unit-test gate
+ *   # or: git push --no-verify                    # skip both
  */
 import { existsSync, mkdirSync, writeFileSync, rmSync, chmodSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -62,16 +65,22 @@ try {
 
 const script = `#!/bin/sh
 # Auto-installed by scripts/install-git-hooks.mjs
-# Bypass: SEVEN_TABS_SKIP_PREPUSH=1 git push   (or: git push --no-verify)
+# Bypass: SEVEN_TABS_SKIP_PREPUSH=1 and/or ILWIR_SKIP_PREPUSH_GATE=1 git push
+#         (or: git push --no-verify)
 if [ "\${SEVEN_TABS_SKIP_PREPUSH:-0}" = "1" ]; then
   echo "pre-push: SEVEN_TABS_SKIP_PREPUSH=1 → skipping ci-check."
-  exit 0
+else
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "pre-push: npm not found on PATH — skipping ci-check." >&2
+  else
+    npm run --silent prepush || exit 1
+  fi
 fi
-if ! command -v npm >/dev/null 2>&1; then
-  echo "pre-push: npm not found on PATH — skipping ci-check." >&2
-  exit 0
+# Unit-test gate: block pushes that add NEW failures vs origin/main.
+if command -v bash >/dev/null 2>&1 && [ -f scripts/gate-pre-push.sh ]; then
+  bash scripts/gate-pre-push.sh || exit 1
 fi
-exec npm run --silent prepush
+exit 0
 `;
 
 try {
