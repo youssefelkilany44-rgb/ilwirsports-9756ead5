@@ -12,21 +12,27 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ChevronDown, Download, History, Loader2 } from "lucide-react";
 import { getRsvpAuditTrail, type RsvpAuditEntry } from "@/lib/session-attendance.functions";
+import { useI18n } from "@/lib/i18n";
 
-function relTime(iso: string): string {
-  const t = new Date(iso).getTime();
-  const dt = Date.now() - t;
-  if (dt < 60_000) return "just now";
-  if (dt < 3600_000) return `${Math.round(dt / 60_000)}m ago`;
-  if (dt < 86_400_000) return `${Math.round(dt / 3600_000)}h ago`;
-  return `${Math.round(dt / 86_400_000)}d ago`;
+type TFn = (key: string, params?: Record<string, unknown>) => string;
+
+function relTime(iso: string, t: TFn): string {
+  const ts = new Date(iso).getTime();
+  const dt = Date.now() - ts;
+  if (dt < 60_000) return t("sd.rat.rel.justNow");
+  if (dt < 3600_000) return t("sd.rat.rel.m", { n: Math.round(dt / 60_000) });
+  if (dt < 86_400_000) return t("sd.rat.rel.h", { n: Math.round(dt / 3600_000) });
+  return t("sd.rat.rel.d", { n: Math.round(dt / 86_400_000) });
 }
 
-function chipFor(field: string, value: string | null): string {
+function chipFor(field: string, value: string | null, t: TFn): string {
   if (field !== "rsvp") return value ?? "—";
-  if (!value) return "pending";
-  if (value === "en_route") return "on the way";
-  if (value === "confirmed") return "confirmed";
+  if (!value) return t("sd.rat.chip.pending");
+  if (value === "en_route") return t("sd.rat.chip.enRoute");
+  if (value === "confirmed") return t("sd.rat.chip.confirmed");
+  if (value === "in") return t("sd.rat.chip.in");
+  if (value === "late") return t("sd.rat.chip.late");
+  if (value === "out") return t("sd.rat.chip.out");
   return value;
 }
 
@@ -99,6 +105,7 @@ function toCsv(rows: RsvpAuditEntry[]): string {
 }
 
 export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const fetcher = useServerFn(getRsvpAuditTrail);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<RsvpAuditEntry[] | null>(null);
@@ -116,7 +123,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
     setError(null);
     fetcher({ data: { session_id: sessionId } })
       .then((r) => !cancelled && setRows(r))
-      .catch((e) => !cancelled && setError(e?.message ?? "Couldn't load audit trail."))
+      .catch((e) => !cancelled && setError(e?.message ?? t("sd.rat.loadError")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -154,11 +161,14 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success("Audit CSV downloaded", {
-        description: `${filtered.length} row${filtered.length === 1 ? "" : "s"} · ${filename}`,
+      toast.success(t("sd.rat.toast.done"), {
+        description: t(
+          filtered.length === 1 ? "sd.rat.toast.doneDesc.one" : "sd.rat.toast.doneDesc.other",
+          { count: filtered.length, filename },
+        ),
       });
     } catch (err: any) {
-      toast.error("CSV export failed", { description: err?.message ?? "Try again." });
+      toast.error(t("sd.rat.toast.fail"), { description: err?.message ?? t("sd.rat.toast.failDesc") });
     }
   }
 
@@ -166,7 +176,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
     "rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-pearl focus:border-emerald-glow focus:outline-none";
 
   return (
-    <section aria-label="RSVP audit trail" className="rounded-3xl border border-border bg-card">
+    <section aria-label={t("sd.rat.title")} className="rounded-3xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -176,7 +186,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
       >
         <span className="flex items-center gap-2">
           <History className="h-4 w-4 text-mist" aria-hidden />
-          <span className="font-display text-sm font-bold text-pearl">RSVP audit trail</span>
+          <span className="font-display text-sm font-bold text-pearl">{t("sd.rat.title")}</span>
         </span>
         <ChevronDown
           className={`h-4 w-4 text-mist transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
@@ -188,47 +198,47 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
         <div id="rsvp-audit-body" className="border-t border-border px-4 py-3">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
-              Range
+              {t("sd.rat.range")}
               <select
                 value={range}
                 onChange={(e) => setRange(e.target.value as RangeFilter)}
                 className={selectCls}
-                aria-label="Filter by date range"
+                aria-label={t("sd.rat.rangeAria")}
               >
-                <option value="all">All time</option>
-                <option value="24h">Last 24h</option>
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
+                <option value="all">{t("sd.rat.range.all")}</option>
+                <option value="24h">{t("sd.rat.range.24h")}</option>
+                <option value="7d">{t("sd.rat.range.7d")}</option>
+                <option value="30d">{t("sd.rat.range.30d")}</option>
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
-              Type
+              {t("sd.rat.type")}
               <select
                 value={fieldFilter}
                 onChange={(e) => setFieldFilter(e.target.value as FieldFilter)}
                 className={selectCls}
-                aria-label="Filter by change type"
+                aria-label={t("sd.rat.typeAria")}
               >
-                <option value="all">All</option>
-                <option value="rsvp">RSVP only</option>
-                <option value="settings">Settings only</option>
+                <option value="all">{t("sd.rat.type.all")}</option>
+                <option value="rsvp">{t("sd.rat.type.rsvp")}</option>
+                <option value="settings">{t("sd.rat.type.settings")}</option>
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
-              Status
+              {t("sd.rat.status")}
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
                 className={selectCls}
-                aria-label="Filter by RSVP status"
+                aria-label={t("sd.rat.statusAria")}
                 disabled={fieldFilter === "settings"}
               >
-                <option value="all">All</option>
-                <option value="in">In</option>
-                <option value="late">Late</option>
-                <option value="en_route">On the way</option>
-                <option value="out">Out</option>
-                <option value="pending">Pending</option>
+                <option value="all">{t("sd.rat.status.all")}</option>
+                <option value="in">{t("sd.rat.status.in")}</option>
+                <option value="late">{t("sd.rat.status.late")}</option>
+                <option value="en_route">{t("sd.rat.status.enRoute")}</option>
+                <option value="out">{t("sd.rat.status.out")}</option>
+                <option value="pending">{t("sd.rat.status.pending")}</option>
               </select>
             </label>
             <button
@@ -236,9 +246,9 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
               onClick={onExport}
               disabled={filtered.length === 0}
               className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow disabled:opacity-50"
-              aria-label="Export filtered audit trail as CSV"
+              aria-label={t("sd.rat.exportAria")}
             >
-              <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+              <Download className="h-3.5 w-3.5" aria-hidden /> {t("sd.rat.export")}
             </button>
           </div>
 
@@ -248,7 +258,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                 className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]"
                 aria-hidden
               />
-              Loading history…
+              {t("sd.rat.loading")}
             </div>
           )}
           {error && (
@@ -258,7 +268,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
           )}
           {!loading && !error && rows && filtered.length === 0 && (
             <p className="py-3 text-xs text-mist">
-              {rows.length === 0 ? "No RSVP activity yet." : "No entries match these filters."}
+              {rows.length === 0 ? t("sd.rat.emptyNone") : t("sd.rat.emptyFilter")}
             </p>
           )}
           {!loading && !error && filtered.length > 0 && (
@@ -276,13 +286,13 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-pearl">
-                      {r.actor_name ?? "Player"}
+                      {r.actor_name ?? t("sd.rat.player")}
                     </p>
                     <p className="text-[11px] text-mist">
                       {r.field === "rsvp" ? (
                         <>
                           <span className="rounded bg-background px-1.5 py-0.5 text-[10px] text-mist">
-                            {chipFor(r.field, r.prev_value)}
+                            {chipFor(r.field, r.prev_value, t)}
                           </span>{" "}
                           <span aria-hidden>→</span>{" "}
                           <span
@@ -292,7 +302,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                                 : "bg-emerald-core/15 text-emerald-glow"
                             }`}
                           >
-                            {chipFor(r.field, r.new_value)}
+                            {chipFor(r.field, r.new_value, t)}
                           </span>
                         </>
                       ) : (
@@ -301,7 +311,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                     </p>
                   </div>
                   <time dateTime={r.created_at} className="shrink-0 text-[10px] text-mist">
-                    {relTime(r.created_at)}
+                    {relTime(r.created_at, t)}
                   </time>
                 </li>
               ))}
