@@ -316,12 +316,12 @@ export function CinematicPaymentStage({
       {!hostMode && canChangePendingMethod && !showChoices && (
         <button type="button" onClick={() => { setStage("idle"); setRechooseOpen(true); }}
           className="flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-core/40 bg-emerald-core/10 px-4 text-xs font-semibold text-emerald-glow">
-          Change payment method
+          {tx("sessions.pay.changeMethod")}
         </button>
       )}
       {!hostMode && canChangePendingMethod && showChoices && (
         <p role="status" data-testid="previous-payment-rechoice" className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-[11px] leading-relaxed text-pearl">
-          Your earlier request is still recorded. If you already transferred money, do not pay again — ask the host to review it.
+          {tx("sessions.pay.earlierRecorded")}
         </p>
       )}
       {/* The pay-me code, for as long as the player still owes money. Sitting

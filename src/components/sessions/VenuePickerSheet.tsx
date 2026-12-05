@@ -1085,7 +1085,7 @@ export function VenuePickerSheet({
               <button
                 onClick={() => onOpenChange(false)}
                 className="h-9 w-9 grid place-items-center rounded-full hover:bg-white/5"
-                aria-label="Close"
+                aria-label={tx("sessions.venuePicker.close")}
               >
                 <X className="h-4 w-4" />
               </button>
