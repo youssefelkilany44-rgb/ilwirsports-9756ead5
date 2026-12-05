@@ -41,7 +41,7 @@ export function StreakMechanicCard({
     return (
       <div
         aria-busy="true"
-        aria-label="Loading streak"
+        aria-label={t("sk.loading")}
         className={cn(
           "group relative flex flex-col items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 p-2.5 text-center animate-pulse",
           className,
@@ -123,7 +123,7 @@ export function StreakMechanicCard({
       <button
         type="button"
         onClick={() => setDetailsOpen(true)}
-        aria-label={`Streak details: ${current} days. Click to view rules and hours remaining.`}
+        aria-label={t("sk.aria", { n: current })}
         className={cn(
           "group relative flex flex-col items-center rounded-2xl border border-gold/30 bg-gold/5 p-2.5 text-center transition-all hover:border-gold/60 hover:bg-gold/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
           className,
@@ -157,30 +157,30 @@ export function StreakMechanicCard({
               {isActiveToday ? (
                 <>
                   <CheckCircle2 className="h-3 w-3 text-emerald-glow" />
-                  Secured
+                  {t("sk.secured")}
                 </>
               ) : (
                 <>
                   <Clock className="h-3 w-3 text-amber-300" />
-                  {hoursRemaining}h left
+                  {t("sk.hoursLeft", { n: hoursRemaining })}
                 </>
               )}
             </span>
             <span className="inline-flex items-center gap-1 text-[9.5px] text-mist">
               <Shield className="h-2.5 w-2.5 text-gold" />
-              {freezes}/{cap} freezes
+              {t("sk.freezes", { a: freezes, b: cap })}
             </span>
           </div>
         ) : (
           <span className="mt-1 text-[10px] text-mist flex items-center gap-0.5 group-hover:text-pearl">
-            <span>Tap for rules</span>
+            <span>{t("sk.tap")}</span>
             <ChevronRight className="h-3 w-3 opacity-60" />
           </span>
         )}
 
         {longest > 0 && (
           <p className="mt-1 text-[9.5px] font-mono uppercase tracking-wider text-mist/80">
-            Best: {longest}d
+            {t("sk.best", { n: longest })}
           </p>
         )}
       </button>
