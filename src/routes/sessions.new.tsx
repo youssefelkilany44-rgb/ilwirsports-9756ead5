@@ -6,7 +6,7 @@ import {
   Link,
   Outlet,
 } from "@tanstack/react-router";
-import { SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { SPORT_META, getSportMeta, sportDisplayName } from "@/lib/allowed-sports";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1603,7 +1603,7 @@ function BasicsStep({
                     active ? "text-pearl" : "text-mist",
                   )}
                 >
-                  {s.name}
+                  {sportDisplayName(t, s.name)}
                 </span>
                 {active && (
                   <motion.span

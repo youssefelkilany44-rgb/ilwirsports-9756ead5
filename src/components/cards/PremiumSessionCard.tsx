@@ -21,7 +21,7 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer
 import { MapPin, Clock, Users, Flame, Lock, Shield, Repeat, Moon, Crown, ChevronDown, ChevronRight, Calendar, Zap, Wand2, Link2, Camera, ArrowRight, RefreshCw, AlertCircle, BadgeCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
-import { getSportMeta } from "@/lib/allowed-sports";
+import { getSportMeta, sportDisplayName } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 import {
@@ -797,9 +797,9 @@ function PremiumSessionCardImpl({
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
             <span
               className="shrink-0 font-semibold text-pearl/80"
-              title={s.sports?.name ?? t("sessions.card.sport")}
+              title={s.sports?.name ? sportDisplayName(t, s.sports.name) : t("sessions.card.sport")}
             >
-              {s.sports?.name ?? t("sessions.card.sport")}
+              {s.sports?.name ? sportDisplayName(t, s.sports.name) : t("sessions.card.sport")}
             </span>
             <span
               className="inline-flex min-w-0 items-start gap-1 min-h-[1.25rem]"
