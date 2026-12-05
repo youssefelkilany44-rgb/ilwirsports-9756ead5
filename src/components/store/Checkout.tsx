@@ -73,6 +73,7 @@ import { LuxuryMediaThumb } from "./LuxuryMediaThumb";
 import { attachOrderAttribution } from "@/lib/guest-checkout.functions";
 import { readStoredCommerceAttribution } from "@/lib/commerce-attribution";
 import { useI18n } from "@/lib/i18n";
+import { localizedPartValue } from "@/lib/input-display-i18n";
 import { useAuth } from "@/lib/auth";
 import { authBoot } from "@/lib/auth-boot";
 import { readForCustomer, customerReadKey } from "@/lib/store/customer-read-scope";
@@ -1126,7 +1127,7 @@ export function CheckoutItemsSummary({ cart }: { cart: NormalizedCart }) {
                 )}
                 {it.customization?.display?.length ? (
                   <p className="text-[11px] text-gold/90">
-                    {it.customization.display.map((part) => part.value).join(" / ")}
+                    {it.customization.display.map((part) => localizedPartValue(part, t)).join(" / ")}
                   </p>
                 ) : null}
                 {it.quantity > 1 && (

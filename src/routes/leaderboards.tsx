@@ -25,6 +25,7 @@ import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { useI18n } from "@/lib/i18n";
+import { streakSentence } from "@/lib/streak-mechanic";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { pickIlwirQuote } from "@/lib/ilwir-quotes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -292,6 +293,7 @@ function Row({
   softFlag?: { note?: string } | null;
   streakData?: UserStreak | null;
 }) {
+  const { t } = useI18n();
   const unit =
     board === "xp"
       ? "XP"
@@ -361,10 +363,10 @@ function Row({
                   : "bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse",
               )}
             >
-              {streakData.is_active_today ? "Secured" : `⏳ ${streakData.hours_remaining}h left`}
+              {streakData.is_active_today ? t("sk.secured") : `⏳ ${t("sk.hLeft", { h: streakData.hours_remaining })}`}
             </span>
             <span
-              title={streakData.what_protects_it}
+              title={streakSentence(streakData.what_protects_msg, streakData.what_protects_it, t)}
               className="rounded-full bg-gold/10 px-1.5 py-0.2 text-gold border border-gold/20 font-mono"
             >
               🛡️ {streakData.freezes_available}/{streakData.freeze_cap}

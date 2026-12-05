@@ -50,6 +50,7 @@ import { trackRemoveFromCart, trackViewCart } from "@/lib/commerce-events";
 import { STORE_OFFERS_KEY } from "@/lib/store-offers-key";
 
 import { useI18n } from "@/lib/i18n";
+import { localizedPartValue } from "@/lib/input-display-i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { TrustRow } from "./TrustRow";
 
@@ -605,7 +606,7 @@ export function Cart({ source, mode, embedded = false }: CartProps) {
                   </p>
                   {it.customization?.display?.length ? (
                     <p className="mt-1 text-xs text-gold/90">
-                      {it.customization.display.map((part) => part.value).join(" / ")}
+                      {it.customization.display.map((part) => localizedPartValue(part, t)).join(" / ")}
                     </p>
                   ) : null}
                   <p className="mt-2 text-sm font-bold tabular-nums text-pearl notranslate" translate="no">

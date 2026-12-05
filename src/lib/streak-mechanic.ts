@@ -1,5 +1,7 @@
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
+export type StreakMsg = { key: string; vars?: Record<string, string | number> };
+
 export type StreakStatus = "active_today" | "at_risk" | "broken" | "inactive";
 
 export type StreakMechanicInput = {
@@ -24,6 +26,9 @@ export type StreakMechanicResult = {
   streak_status: StreakStatus;
   what_breaks_it: string;
   what_protects_it: string;
+  /** i18n keys for the two sentences above (English strings stay as the fallback). */
+  what_breaks_msg?: StreakMsg;
+  what_protects_msg?: StreakMsg;
   has_freeze_protection: boolean;
   tier: MembershipTier;
   is_active_today: boolean;
@@ -122,6 +127,11 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
       minutes_remaining: minutesRemaining,
       expires_at: todayDeadline.toISOString(),
       streak_status: "inactive",
+      what_breaks_msg: { key: "sk.b.inactive" },
+      what_protects_msg:
+        freezesAvailable > 0
+          ? { key: "sk.p.inactiveHas", vars: { a: freezesAvailable, c: cap } }
+          : { key: "sk.p.inactiveNone" },
       what_breaks_it: "Attend or host a session today before midnight to ignite Day 1 of your streak.",
       what_protects_it:
         freezesAvailable > 0
@@ -150,6 +160,11 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
       minutes_remaining: minutesRemaining,
       expires_at: deadline.toISOString(),
       streak_status: "active_today",
+      what_breaks_msg: { key: "sk.b.active" },
+      what_protects_msg:
+        freezesAvailable > 0
+          ? { key: "sk.p.activeHas", vars: { a: freezesAvailable, c: cap } }
+          : { key: "sk.p.activeNone" },
       what_breaks_it:
         "Streak is secured for today! You must attend or host another session before tomorrow midnight to continue your run.",
       what_protects_it:
@@ -180,6 +195,12 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
       minutes_remaining: minutesRemaining,
       expires_at: deadline.toISOString(),
       streak_status: "at_risk",
+      what_breaks_msg: hasProtection
+        ? { key: "sk.b.riskFreeze", vars: { n: freezesAvailable } }
+        : { key: "sk.b.riskCritical", vars: { d: currentDays, h: hoursRemaining, m: minutesRemaining } },
+      what_protects_msg: hasProtection
+        ? { key: "sk.p.riskHas", vars: { d: currentDays } }
+        : { key: "sk.p.riskNone" },
       what_breaks_it: hasProtection
         ? `Streak at risk today! Log a session before midnight, or 1 of your ${freezesAvailable} freeze${freezesAvailable > 1 ? "s" : ""} will automatically apply.`
         : `CRITICAL: Your ${currentDays}-day streak breaks in ${hoursRemaining}h ${minutesRemaining}m at midnight unless you attend or host a session today!`,
@@ -210,6 +231,8 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
       minutes_remaining: minutesRemaining,
       expires_at: deadline.toISOString(),
       streak_status: "at_risk",
+      what_breaks_msg: { key: "sk.b.grace" },
+      what_protects_msg: { key: "sk.p.grace", vars: { a: freezesAvailable } },
       what_breaks_it: `48h freeze grace expiring! Attend or host a session today before midnight to resume.`,
       what_protects_it: `Protected by streak freeze buffer (${freezesAvailable} remaining).`,
       has_freeze_protection: true,
@@ -234,6 +257,11 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
     minutes_remaining: brokenMinutes,
     expires_at: brokenDeadline.toISOString(),
     streak_status: "broken",
+    what_breaks_msg: { key: "sk.b.broken" },
+    what_protects_msg:
+      freezesAvailable > 0
+        ? { key: "sk.p.brokenHas", vars: { a: freezesAvailable } }
+        : { key: "sk.p.brokenNone" },
     what_breaks_it: "Streak broke due to inactivity. Attend or host a session today to ignite a new streak!",
     what_protects_it:
       freezesAvailable > 0
@@ -243,4 +271,13 @@ export function calculateStreakMechanic(input: StreakMechanicInput): StreakMecha
     tier,
     is_active_today: false,
   };
+}
+
+type StreakT = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Localized sentence for a streak message; falls back to the English string. */
+export function streakSentence(msg: StreakMsg | undefined, fallback: string, t: StreakT): string {
+  if (!msg) return fallback;
+  const out = t(msg.key, msg.vars);
+  return !out || out === msg.key || out.startsWith("\u27E6") ? fallback : out;
 }

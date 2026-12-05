@@ -46,6 +46,7 @@ import {authBoot} from "@/lib/auth-boot";
 import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
 import {useCustomerCommerceRealtime} from "@/hooks/use-customer-commerce-realtime";
 import { useI18n } from "@/lib/i18n";
+import { localizedPartLabel, localizedPartValue } from "@/lib/input-display-i18n";
 import { isPaidFulfillmentStatus } from "@/lib/store/order-status";
 
 export const Route = createFileRoute("/checkout/success")({
@@ -224,7 +225,7 @@ export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] |
         <p className="font-semibold text-pearl">{item.product_title ?? t("rc.item")} x {item.quantity ?? 1}</p>
         {item.variant_label && <p className="text-xs text-mist">{item.variant_label}</p>}
         {item.customer_input_snapshot?.display?.map((part) =>
-          <p key={part.id} className="break-words text-xs text-gold/90">{part.label}: {part.value}</p>)}
+          <p key={part.id} className="break-words text-xs text-gold/90">{localizedPartLabel(part, t)}: {localizedPartValue(part, t)}</p>)}
       </div>
       <span className="shrink-0 tabular-nums text-pearl">
         {formatPriceCents((item.unit_price_cents ?? 0) * (item.quantity ?? 1), currency)}

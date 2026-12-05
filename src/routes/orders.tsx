@@ -19,6 +19,7 @@ import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
 import { useI18n } from "@/lib/i18n";
+import { localizedPartLabel, localizedPartValue } from "@/lib/input-display-i18n";
 import { useMembership } from "@/hooks/use-membership";
 import { computeCumulativeOrderSavings, formatPriceCents } from "@/lib/store-pricing";
 import {
@@ -57,7 +58,7 @@ const STATUS_COLOR: Record<string, string> = {
 const AUTH_CONFIRM_GRACE_MS = 8_000;
 
 /** One order line as the card lists it. */
-function renderOrderLine(it: any, currency: string) {
+function renderOrderLine(it: any, currency: string, t: (key: string, vars?: Record<string, string | number>) => string) {
   return (
     <li key={it.id} className="flex justify-between">
       <span>
@@ -65,7 +66,7 @@ function renderOrderLine(it: any, currency: string) {
         {it.variant_label ? ` · ${it.variant_label}` : ""}
         {it.customer_input_snapshot?.display?.map((part: any) => (
           <span key={part.id} className="block break-words text-xs text-gold/90">
-            {part.label}: {part.value}
+            {localizedPartLabel(part, t)}: {localizedPartValue(part, t)}
           </span>
         ))}
       </span>
@@ -625,19 +626,19 @@ function OrdersVirtualList({
                   <section aria-label={t("orders.parcelItems")}>
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{t("orders.parcelItems")}</p>
                     <ul className="mt-1 space-y-1 text-sm text-pearl">
-                      {parcelItems.map((it: any) => renderOrderLine(it, o.currency))}
+                      {parcelItems.map((it: any) => renderOrderLine(it, o.currency, t))}
                     </ul>
                   </section>
                   <section aria-label={t("orders.digitalItems")}>
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{t("orders.digitalItems")}</p>
                     <ul className="mt-1 space-y-1 text-sm text-pearl">
-                      {otherItems.map((it: any) => renderOrderLine(it, o.currency))}
+                      {otherItems.map((it: any) => renderOrderLine(it, o.currency, t))}
                     </ul>
                   </section>
                 </div>
               ) : (
                 <ul className="mt-2 space-y-1 text-sm text-pearl">
-                  {items.map((it: any) => renderOrderLine(it, o.currency))}
+                  {items.map((it: any) => renderOrderLine(it, o.currency, t))}
                 </ul>
               )}
               {!isFree && (discountRows.length > 0 || (o.shipping_cents ?? 0) > 0 || (o.member_shipping_discount_cents ?? 0) > 0) ? (
