@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/kl-padel-court-guide")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · KUALA LUMPUR"
       title="Where to Play Padel in Kuala Lumpur: 2026 Guide"
       intro="Padel went from a curiosity to KL's fastest-growing racquet sport in about three years, and new courts are opening faster than any list can track. Rather than a leaderboard that is stale in a month, here is how to judge any KL padel venue and get onto a court that suits your level."

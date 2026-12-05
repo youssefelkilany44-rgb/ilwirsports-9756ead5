@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/match-day-prayer-scheduling")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="DEEN · MATCH DAY"
       title="How to Balance Evening Matches with Maghrib & Isha Prayers"
       intro="For a Muslim playing amateur sport in Malaysia, the hardest scheduling problem is not the court, it is the two prayers that fall right in the middle of prime playing hours. Maghrib and Isha bracket almost every good evening slot. Rushing either one to squeeze in a game is the wrong trade. Here is how to plan match day so your prayer and your sport both get their due."

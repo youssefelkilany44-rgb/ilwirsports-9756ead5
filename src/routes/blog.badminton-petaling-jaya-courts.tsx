@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · PETALING JAYA"
       title="Badminton Courts in PJ: How to Pick a Good Hall (2026)"
       intro="Badminton is Malaysia's quiet national sport, and Petaling Jaya is dense with halls — community centres, premium clubs and shop-lot setups side by side. To a beginner they all look the same. They are not. Here is how to read a PJ hall like a regular before you pay."

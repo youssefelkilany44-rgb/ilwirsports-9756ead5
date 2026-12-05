@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="PLAYBOOK · MALAYSIA"
       title="How to Build a Sports Community in Malaysia (2026 Playbook)"
       intro="Malaysia has the players. Anyone running a WhatsApp group with 80 silent members can tell you that. What's hard is converting those silent 80 into a real, repeating community that turns up every Tuesday at 8pm. Here's a playbook that works for Malaysian amateur clubs."

@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/halal-sports-nutrition-malaysia")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="NUTRITION · MALAYSIA"
       title="Halal Sports Nutrition: Pre-Match Fuel & Recovery in Malaysia"
       intro="You do not need imported powders to fuel a good game. Malaysia's everyday food is full of clean, halal, high-performance fuel, most amateur players just eat it at the wrong times. This is a practical guide to pre-match fuel and recovery built entirely around food you can buy at any mamak or pasar, with the prayer and fasting realities of Malaysian life baked in."

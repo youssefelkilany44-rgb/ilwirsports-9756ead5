@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/padel-subang-where-to-play")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · SUBANG"
       title="Padel in Subang: Where to Play, Costs & How to Start (2026)"
       intro="Subang and Subang Jaya have grown a steady padel scene, with new courts opening regularly. Operators and rates shift fast, so rather than a leaderboard that goes stale, here is how to judge any Subang court and get your first games booked."

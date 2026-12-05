@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · KUALA LUMPUR"
       title="KL Futsal Courts: How to Pick a Good One (2026)"
       intro="Kuala Lumpur has more futsal courts per square kilometre than almost any city in Southeast Asia — and the quality varies wildly. Operators, rates and line-ups change every season, so instead of a leaderboard that goes stale, here is how to read any KL court like a regular and book one worth your evening."

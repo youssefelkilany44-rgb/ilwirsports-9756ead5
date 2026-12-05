@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/sunway-pickleball-scene")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · BANDAR SUNWAY"
       title="Pickleball in Bandar Sunway: Courts, Communities & Gear"
       intro="Pickleball is the fastest sport to fall in love with: the rules click in one session and the rallies feel good immediately. Bandar Sunway, with its student density and courts already lined for multiple sports, has become one of the Klang Valley's easiest places to start. Here is what a beginner actually needs to know."

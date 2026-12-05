@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/subang-futsal-playbook")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · SUBANG JAYA"
       title="Subang Jaya Futsal Playbook: Courts, Costs & Peak Hours (2026)"
       intro="Subang Jaya and USJ have one of the densest clusters of futsal courts in the Klang Valley, which is a blessing and a trap: the good slots go fast and the surfaces vary wildly. This guide covers what actually matters when you book, so you spend on a good game instead of a bad floor."
