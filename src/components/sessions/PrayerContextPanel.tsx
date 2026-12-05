@@ -105,7 +105,7 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
 
       {!loading && !error && ctx && (
         <div className="mt-3 space-y-2 text-xs text-indigo-100/90 [.light_&]:text-indigo-950/90">
-          <p data-testid="prayer-context-source">{describePrayerProvenance(ctx)}</p>
+          <p data-testid="prayer-context-source">{describePrayerProvenance(ctx, t)}</p>
           {typeof ctx.fetched_at === "number" && Number.isFinite(ctx.fetched_at) && (
             <p data-testid="prayer-context-freshness" data-fetched-at={ctx.fetched_at}>
               {t("pcp.fetched", { when: new Date(ctx.fetched_at).toLocaleString() })}

@@ -346,7 +346,7 @@ export function PlayerPrayerCard({
         data-testid="prayer-source-attribution"
         className="mt-1 text-[10px] leading-relaxed text-indigo-800/90 dark:text-indigo-200/80"
       >
-        {prayer ? describePrayerProvenance(prayer) : t("pp.approx")}
+        {prayer ? describePrayerProvenance(prayer, t) : t("pp.approx")}
         {coordsLabel ? ` · ${t("pp.venueCoords", { coords: coordsLabel })}` : ""}
         {tzLabel ? ` · ${tzLabel}` : ""}. {t("pp.verify")}
       </p>
