@@ -1060,7 +1060,7 @@ export function VenuePickerSheet({
                 {geo && (
                   <span
                     className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-core border-2 border-[hsl(var(--background))]"
-                    aria-label="Location available"
+                    aria-label={tx("sessions.venuePicker.locationAvailable")}
                   />
                 )}
               </div>
@@ -1107,7 +1107,7 @@ export function VenuePickerSheet({
                 {q && (
                   <button
                     onClick={() => setQ("")}
-                    aria-label="Clear"
+                    aria-label={tx("sessions.venuePicker.clear")}
                     className="text-muted-foreground"
                   >
                     <X className="h-4 w-4" />
@@ -1122,8 +1122,8 @@ export function VenuePickerSheet({
               if (!meta?.regionFallback) return null;
               const scope =
                 meta.fallbackScope === "ecosystem"
-                  ? "Showing nearby region — no venues yet in your country"
-                  : "Showing global venues — none yet in your area";
+                  ? tx("sessions.venuePicker.scopeEcosystem")
+                  : tx("sessions.venuePicker.scopeGlobal");
               return (
                 <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-muted-foreground">
                   <Globe className="h-3 w-3 text-emerald-core" />
@@ -1177,10 +1177,10 @@ export function VenuePickerSheet({
                       data-testid={`venue-picker-cat-${c.id}`}
                       title={
                         c.id === "trending"
-                          ? "Based on sessions hosted in the last 7 days"
+                          ? tx("sessions.venuePicker.trendingHint")
                           : undefined
                       }
-                      aria-label={`Filter: ${c.label}${c.id === "trending" ? " (based on sessions in the last 7 days)" : ""}`}
+                      aria-label={tx(c.id === "trending" ? "sessions.venuePicker.filterAriaTrending" : "sessions.venuePicker.filterAria", { label: c.label })}
                       onClick={() => setCategory(c.id, "chip")}
                       className={cn(
                         "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
@@ -1217,9 +1217,9 @@ export function VenuePickerSheet({
                 <button
                   onClick={() => setRecentQueries(clearRecentQueries())}
                   className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-1"
-                  aria-label="Clear recent searches"
+                  aria-label={tx("sessions.venuePicker.clearRecent")}
                 >
-                  Clear
+                  {tx("sessions.venuePicker.clear")}
                 </button>
               </div>
             )}
@@ -1265,7 +1265,7 @@ export function VenuePickerSheet({
                   <EmptyState
                     icon={<DiamondIcon className="h-5 w-5" still />}
                     title={tx("sessions.venuePicker.couldntLoad")}
-                    hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
+                    hint={tx("sessions.venuePicker.loadErrorHint", { what: category === "all" ? tx("sessions.venuePicker.whatVenues") : category })}
                     action={
                       <button
                         type="button"
@@ -1384,8 +1384,8 @@ export function VenuePickerSheet({
                             <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
                               <MapPin className="h-3 w-3" />
                               {bucket.expanded
-                                ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
-                                : `Showing venues within ${bucket.radiusKm} km of you`}
+                                ? tx("sessions.venuePicker.expanding", { km: bucket.radiusKm })
+                                : tx("sessions.venuePicker.withinKm", { km: bucket.radiusKm })}
                             </div>
                           )}
                           {shown.map((v) => (
@@ -1492,32 +1492,32 @@ export function VenuePickerSheet({
 
                   {category !== "all" &&
                     (() => {
-                      const map: Record<string, { rows: unknown[]; label: string; hint: string }> =
+                      const map: Record<string, { rows: unknown[]; title: string; hint: string }> =
                         {
                           trending: {
                             rows: trending,
-                            label: "trending venues this week",
-                            hint: "Trending is based on sessions hosted in the last 7 days. Try another filter or tap All to see every venue we found.",
+                            title: tx("sessions.venuePicker.noneTrending"),
+                            hint: tx("sessions.venuePicker.hintTrending"),
                           },
                           featured: {
                             rows: featured,
-                            label: "featured venues",
-                            hint: "Featured venues are hand-picked by our team. Try another filter or tap All to see every venue we found.",
+                            title: tx("sessions.venuePicker.noneFeatured"),
+                            hint: tx("sessions.venuePicker.hintFeatured"),
                           },
                           popular: {
                             rows: popular,
-                            label: "popular venues",
-                            hint: "Popular venues have the most sessions overall. Try another filter or tap All to see every venue we found.",
+                            title: tx("sessions.venuePicker.nonePopular"),
+                            hint: tx("sessions.venuePicker.hintPopular"),
                           },
                           community: {
                             rows: communityFavorites,
-                            label: "community favourites",
-                            hint: "Community favourites are the most-saved venues. Try another filter or tap All to see every venue we found.",
+                            title: tx("sessions.venuePicker.noneCommunity"),
+                            hint: tx("sessions.venuePicker.hintCommunity"),
                           },
                           host: {
                             rows: hostFavorites,
-                            label: "host favourites",
-                            hint: "Host favourites are venues hosts return to often. Try another filter or tap All to see every venue we found.",
+                            title: tx("sessions.venuePicker.noneHost"),
+                            hint: tx("sessions.venuePicker.hintHost"),
                           },
                         };
                       const entry = map[category];
@@ -1530,7 +1530,7 @@ export function VenuePickerSheet({
                         >
                           <EmptyState
                             icon={<DiamondIcon className="h-5 w-5" still />}
-                            title={`No ${entry.label} yet`}
+                            title={entry.title}
                             hint={entry.hint}
                             action={
                               <button
