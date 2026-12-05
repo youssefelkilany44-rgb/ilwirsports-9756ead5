@@ -139,6 +139,7 @@ import { ApprovalCelebration } from "@/components/sessions/ApprovalCelebration";
 import { getMyPayment } from "@/lib/payments-flow.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
+import { SAFE_SESSION_MOTIVATIONS } from "@/lib/session-motivation-labels";
 import { track } from "@/lib/analytics";
 import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
@@ -1958,7 +1959,10 @@ function SessionDetailPageInner() {
             {heroMotivation && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/20">
                 <SparklesIcon className="h-3 w-3" />
-                {heroMotivation}
+                {(() => {
+                  const mi = (SAFE_SESSION_MOTIVATIONS as readonly string[]).indexOf(heroMotivation);
+                  return mi >= 0 ? t(`hk.mot.${mi}`) : heroMotivation;
+                })()}
               </p>
             )}
             {/* CHANGE 1: Host identity row — AvatarTier ring + VerifiedTick */}
