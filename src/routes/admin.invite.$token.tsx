@@ -54,6 +54,9 @@ function AcceptInvitePage() {
         INVITE_USED: "This invite has already been used. Ask an admin to issue a new one.",
         INVITE_EXPIRED: "This invite has expired. Ask an admin to reissue it.",
         INVITE_EMAIL_MISMATCH: e?.message ?? "This invite is for a different email.",
+        INVITE_EMAIL_UNVERIFIED:
+          e?.message ??
+          "Verify your email address first (open the confirmation link we sent), then accept the invite again.",
       };
       setErrorCode(code ?? null);
       setError(friendly[code ?? ""] ?? e?.message ?? "Failed to accept invite");
