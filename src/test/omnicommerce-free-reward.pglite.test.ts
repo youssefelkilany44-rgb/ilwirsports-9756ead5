@@ -92,6 +92,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     await db.exec(migration("20261128214500_spec038_canonical_event_scope"));
     await db.exec("CREATE VIEW store_public_products AS SELECT id,billing_model,catalog_visible,price_cents,currency,product_kind,early_access_until,false AS preorder FROM products WHERE is_active AND status='published' AND archived_at IS NULL AND draft_of IS NULL AND catalog_visible; CREATE VIEW store_public_product_variants AS SELECT id,product_id,price_cents,greatest(coalesce(stock,0)-coalesce(reserved,0),0) AS available FROM product_variants;");
     await db.exec(migration("20261128215500_spec038_public_free_reward_offer"));
+    await db.exec(migration("20261205130000_free_reward_powerup_custom_lines_v1"));
     await db.query("insert into auth.users values ($1),($2),($3)", [user, admin, other]);
     await db.query("insert into user_roles values ($1,'admin')", [admin]);
     await db.query(
@@ -291,7 +292,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
       product_discounts:[],shipping_discounts:[],base_subtotal_cents:1000,eligible_order_subtotal_cents:1000,
       shipping_cents:0,shipping_discount_cents:0,tax_cents:0,grand_total_cents:900,payable_shipping_cents:0,merchandise_total_cents:900,
       membership_snapshot:{tier:"free",welcome_eligible:false},free_reward:{grant_id:reward.grant_id,policy_revision:reward.policy_revision,effective_policy_revision:reward.effective_policy_revision,percent:reward.percent,code:reward.code}};
-    const personal={...normal,quote_version:"2026-09-27.2",quote_hash:"b".repeat(64),lines:[{...normalLine,line_key:"b".repeat(64),customization:{schema_version:1,restock_policy:"blank_only_v1"}}]};
+    const personal={...normal,quote_version:"2026-09-27.2",quote_hash:"b".repeat(64),lines:[{...normalLine,line_key:"b".repeat(64),customization:{schema_version:1,config_revision:"00000000-0000-4000-8000-0000000000aa",restock_policy:"blank_only_v1"}}]};
     const first="00000000-0000-4000-8000-000000000009",second="00000000-0000-4000-8000-000000000010";
     await db.exec("reset role;");
     for(const [id,quote] of [[first,normal],[second,personal]] as const){
@@ -309,11 +310,17 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     expect((await db.query<{signup_discount_pct:number}>("select signup_discount_pct from orders where id=$1",[first])).rows[0].signup_discount_pct).toBe(10);
     await db.query("update orders set status='cancelled' where id=$1",[first]);
     await service();
-    // The approved reward policy explicitly excludes customized lines: cancellation
-    // releases the grant, but must NOT make an ineligible personalized cart eligible.
+    // Owner decision 2026-12-05: customized (name/number printing) lines ARE
+    // eligible for the reward code. Cancellation releases the grant, and the
+    // personalized cart then redeems it through the personalized finalizer.
     expect(await rpc("commerce_free_reward_quote_v1",[user,JSON.stringify(lines),"MYR"])).toMatchObject({status:"available",amount_cents:100});
-    await expect(rpc("finalize_personalized_commerce_quote",[second,JSON.stringify(personal)])).rejects.toThrow("COMMERCE_FREE_REWARD_UNAVAILABLE");
+    expect(await rpc("finalize_personalized_commerce_quote",[second,JSON.stringify(personal)])).toEqual(personal);
+    expect(await rpc("finalize_personalized_commerce_quote",[second,JSON.stringify(personal)])).toEqual(personal);
     await db.exec("reset role;");
+    expect((await db.query<{n:number}>("select count(*)::int n from commerce_welcome_claims where user_id=$1",[user])).rows[0].n).toBe(1);
+    expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(1);
+    expect((await db.query<{signup_discount_pct:number}>("select signup_discount_pct from orders where id=$1",[second])).rows[0].signup_discount_pct).toBe(10);
+    await db.query("update orders set status='cancelled' where id=$1",[second]);
     expect((await db.query<{n:number}>("select count(*)::int n from commerce_welcome_claims where user_id=$1",[user])).rows[0].n).toBe(0);
     expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(0);
     // A no-grant customer's original first-purchase rule remains valid for the
@@ -337,5 +344,123 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     expect((await db.query<{order_id:string}>("select order_id from commerce_welcome_claims where user_id=$1",[other])).rows[0].order_id).toBe(third);
     expect((await db.query<{n:number}>("select reserved n from product_variants where id=$1",[variant])).rows[0].n).toBe(1);
     expect((await db.query<{signup_discount_pct:number}>("select signup_discount_pct from orders where id=$1",[third])).rows[0].signup_discount_pct).toBe(10);
+  });
+
+  it("applies the code to power-ups and to mixed blank/custom carts", async () => {
+    const power = "00000000-0000-4000-8000-000000000013";
+    const powerVariant = "00000000-0000-4000-8000-000000000014";
+    const user3 = "00000000-0000-4000-8000-000000000015";
+    await db.exec("reset role;");
+    await db.query("insert into auth.users values ($1)", [user3]);
+    // Power-ups are intentionally NOT catalog_visible; the code must still apply.
+    await db.query(
+      "insert into products(id,billing_model,product_kind,price_cents,currency,catalog_visible) values ($1,'one_time','power_up',2900,'MYR',false)",
+      [power],
+    );
+    await db.query(
+      "insert into product_variants(id,product_id,stock,price_cents) values ($1,$2,1000000,2900)",
+      [powerVariant, power],
+    );
+    await service();
+    const selector = { version: 1, product_ids: [product, power], collection_ids: [] };
+    const r = await rpc<{ scope: unknown; targets: Array<{ variant_id: string }> }>(
+      "resolve_commerce_free_reward_scope_v1",
+      [admin, source, JSON.stringify(selector), "MYR"],
+    );
+    expect(r.targets).toHaveLength(2);
+    await db.exec("reset role;");
+    const saved = (
+      await db.query<{ revision: string }>(
+        "select revision from commerce_free_reward_policies where source_product_id=$1",
+        [source],
+      )
+    ).rows[0];
+    const policy = {
+      enabled: true,
+      percent: 10,
+      expiry_days: 30,
+      currency: "MYR",
+      min_margin_bps: 1000,
+      cost_evidence: "Fixture approved costs",
+      scope: r.scope,
+      targets: [
+        { variant_id: variant, unit_cost_cents: 500 },
+        { variant_id: powerVariant, unit_cost_cents: 0 },
+      ],
+    };
+    await service();
+    expect(
+      await rpc("configure_commerce_free_reward_v1", [
+        admin,
+        source,
+        saved.revision,
+        JSON.stringify(policy),
+        "d".repeat(64),
+      ]),
+    ).toMatchObject({ replayed: false });
+    // A fresh claimer is issued the widened terms.
+    await account(user3);
+    const claim = await rpc<{ order_id: string }>("claim_free_product", [
+      source,
+      sourceVariant,
+      null,
+      "{}",
+      "reward-test-claim-powerup-scope",
+    ]);
+    expect(claim.order_id).toBeTruthy();
+    await service();
+    // A power-up-only cart redeems the code despite the product being hidden
+    // from the catalog (catalog_visible=false).
+    const powerLines = [
+      { variant_id: powerVariant, product_id: power, quantity: 1, unit_price_cents: 2900, currency: "MYR" },
+    ];
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify(powerLines), "MYR"]),
+    ).toMatchObject({ status: "available", amount_cents: 290 });
+    // A blank and a customized line of the SAME variant co-exist and both discount.
+    const custom = {
+      schema_version: 1,
+      config_revision: "00000000-0000-4000-8000-0000000000aa",
+      restock_policy: "blank_only_v1",
+    };
+    const mixed = [
+      { variant_id: variant, product_id: product, quantity: 1, unit_price_cents: 1000, currency: "MYR" },
+      {
+        variant_id: variant,
+        product_id: product,
+        quantity: 1,
+        unit_price_cents: 1000,
+        currency: "MYR",
+        line_key: "c".repeat(64),
+        customization: custom,
+      },
+    ];
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify(mixed), "MYR"]),
+    ).toMatchObject({ status: "available", amount_cents: 200 });
+    // Malformed customization shapes stay refused.
+    const badCustom = [{ ...mixed[1], customization: { schema_version: 2 } }];
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify(badCustom), "MYR"]),
+    ).toMatchObject({ status: "ineligible_cart", amount_cents: 0 });
+    const orphanKey = [{ ...mixed[0], line_key: "c".repeat(64) }];
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify(orphanKey), "MYR"]),
+    ).toMatchObject({ status: "ineligible_cart", amount_cents: 0 });
+    // Gift lines stay refused.
+    const gift = [{ ...powerLines[0], gift_offer_id: "00000000-0000-4000-8000-000000000016" }];
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify(gift), "MYR"]),
+    ).toMatchObject({ status: "ineligible_cart", amount_cents: 0 });
+    // A hidden PHYSICAL product is still refused: the catalog gate relaxes only
+    // for power-ups.
+    await db.exec("reset role;");
+    await db.query("update products set catalog_visible=false where id=$1", [product]);
+    await service();
+    expect(
+      await rpc("commerce_free_reward_quote_v1", [user3, JSON.stringify([mixed[0]]), "MYR"]),
+    ).toMatchObject({ status: "ineligible_cart", amount_cents: 0 });
+    await db.exec("reset role;");
+    await db.query("update products set catalog_visible=true where id=$1", [product]);
   });
 });
