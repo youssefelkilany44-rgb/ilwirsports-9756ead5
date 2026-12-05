@@ -69,7 +69,7 @@ export function SessionDetailActionBar({
   onJoinIntent,
 }: SessionDetailActionBarProps) {
   const s = session;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
       {isPastSession ? (
@@ -78,7 +78,7 @@ export function SessionDetailActionBar({
           // stays accessible above; the action bar explains why and shows when
           // the session ended (or was scheduled to end, if cancelled).
           const cancelled = s.status === "cancelled";
-          const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
+          const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at, { locale });
           return (
             <div
               role="status"

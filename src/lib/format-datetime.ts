@@ -191,13 +191,25 @@ export function formatSessionRange(
 export function formatSessionRangeLong(
   startIso: string | Date | null | undefined,
   endIso?: string | Date | null,
-  opts: { timeZone?: string } = {},
+  opts: { timeZone?: string; locale?: string | null } = {},
 ): string {
   const start = toDate(startIso);
   if (!start) return "";
   const end = toDate(endIso);
   const tzStr = opts.timeZone ?? DEFAULT_APP_TIMEZONE;
   const tz = ` ${formatTimeZone(start, tzStr)}`;
+  if (opts.locale && opts.locale !== "en") {
+    const tag = intlLocaleFor(opts.locale);
+    const dayFmt = new Intl.DateTimeFormat(tag, { weekday: "long", month: "short", day: "numeric", timeZone: tzStr });
+    const clockFmt = new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: tzStr });
+    if (end && sameLocalDay(start, end, tzStr)) {
+      return `${dayFmt.format(start)} · ${clockFmt.format(start)} – ${clockFmt.format(end)}${tz}`;
+    }
+    if (end) {
+      return `${dayFmt.format(start)} ${clockFmt.format(start)} → ${dayFmt.format(end)} ${clockFmt.format(end)}${tz}`;
+    }
+    return `${dayFmt.format(start)} · ${clockFmt.format(start)}${tz}`;
+  }
   const dateFmtLong =
     tzStr === DEFAULT_APP_TIMEZONE
       ? dateLongFmt
