@@ -42,7 +42,7 @@ describe("Spec036 A53 — honest 10-second duration bounds", () => {
     expect(code).toContain("disabled={running || s.duration < 70}");
     expect(code).toContain("disabled={running || s.duration <= 10}");
     expect(code).toContain("boundedArenaDuration(sec)");
-    expect(code).toContain('aria-label="Decrease game length by 10 seconds"');
+    expect(code).toContain('aria-label={t("asa.length.dec10")}');
   });
 });
 
@@ -70,7 +70,7 @@ describe("Spec036 A54–A57 — local audio, optional announcer and explicit pre
     const code = source();
     expect(code).toContain("const previewSelectedBuzzer = () => {");
     expect(code).toContain("audio.resume().then(() => fireBuzzer(s.buzzer, s.volume))");
-    expect(code).toContain("Test sound");
+    expect(code).toContain('t("asa.buzzer.testSound")');
     expect(code).toContain("disabled={!s.soundOn || s.volume <= 0}");
     expect(code).toContain('"stadium"');
     expect(code).toContain('id="arena-buzzer-volume"');
