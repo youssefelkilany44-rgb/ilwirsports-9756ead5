@@ -318,6 +318,16 @@ const APPAREL_ORDER: Record<string, number> = {
   "4XL": 8, "5XL": 9, "6XL": 10,
 };
 
+// The kit gallery is package artwork in package order. Switching package moves the
+// hero (and the "Product reference" thumbnail in Make-it-yours) to that package's
+// slide. A dedicated variant media slot, when present, still wins.
+export const PACKAGE_SLIDE_INDEX: Record<string, number> = {
+  "signal-jersey": 0,
+  "match-kit": 1,
+  "complete-player-system": 2,
+  "system-accessories": 3,
+};
+
 export function ProductPaymentChips({
   product,
   resolved,
@@ -480,6 +490,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const draftKey = authConfirmed && inputConfig?.enabled && product?.id
     ? personalizationDraftKey(user?.id ?? null, product.id, inputConfig.revision) : null;
   const [variantId, setVariantId] = useState<string | null>(null);
+  // Kit package the shopper tapped before choosing a size. Package and size are
+  // separate choices: tapping a package must NOT silently pick that package's first
+  // size (XS). It only moves the quote/summary/artwork to the package.
+  const [packageCode, setPackageCode] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [inputDraft, setInputDraft] = useState<{ key: string | null; values: Record<string, string> }>({ key: null, values: {} });
   const inputValues = draftKey && inputDraft.key === draftKey ? inputDraft.values : EMPTY_INPUT_VALUES;
@@ -734,9 +748,15 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       return ai - bi;
     });
   }, [data?.product?.product_variants]);
+  // Fallback (no explicit size yet): first variant of the tapped package, else
+  // variants[0]. `selected` below derives from this same value so the quote and
+  // the UI never disagree.
+  const fallbackVariant =
+    (packageCode ? variants.find((v) => v.product_packages?.code === packageCode) : undefined) ??
+    variants[0];
   const quoteVariantId =
     variants.find((v) => v.id === variantId)?.id ??
-    variants[0]?.id ??
+    fallbackVariant?.id ??
     null;
   const quoteQty = Math.min(100, Math.max(1, qty));
   const effectiveQuote = useCommerceQuote(
@@ -773,6 +793,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     const size = extras.data?.jersey_size;
     const vs = data?.product?.product_variants ?? [];
     if (!size || variantId || autoApplied || vs.length === 0) return;
+    // Multi-package kit: the package is chosen first, then the saved size is
+    // applied by the package tap. Never pick a package for the shopper on load
+    // (it made a signed-in session differ from an anonymous one).
+    if (new Set(vs.map((v) => v.product_packages?.code).filter(Boolean)).size > 1) return;
     if (typeof window !== "undefined") {
       const requestedVariant = new URLSearchParams(window.location.search).get("variant");
       if (requestedVariant && vs.some((v) => v.id === requestedVariant)) return;
@@ -874,6 +898,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     | "video";
   const resolvedMedia = useMemo(() => resolveProductMedia(data?.product ?? {}, variantId ?? undefined), [data?.product, variantId]);
   const productImageUrls = useMemo(() => resolvedMedia.displayGallery.map(i => i.url), [resolvedMedia]);
+  const explicitPackageCode =
+    (variantId ? variants.find((v) => v.id === variantId)?.product_packages?.code : null) ?? packageCode;
+  const packageSlideIndex = explicitPackageCode ? PACKAGE_SLIDE_INDEX[explicitPackageCode] : undefined;
+  const packageSlideUrl =
+    !resolvedMedia.variant && packageSlideIndex !== undefined
+      ? (resolvedMedia.gallery[packageSlideIndex]?.url ?? null)
+      : null;
+  useEffect(() => {
+    if (packageSlideUrl) { setActiveImage(packageSlideUrl); setMediaFocus(null); }
+  }, [packageSlideUrl]);
   useEffect(() => {
     if (resolvedMedia.variant) { setActiveImage(resolvedMedia.variant); setMediaFocus(null); }
   }, [resolvedMedia.variant]);
@@ -1001,7 +1035,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // Single source of truth: `variants` is the sorted useMemo declared above the
   // early returns. `selected` shares its fallback (variants[0]) with
   // `quoteVariantId`, so quote and UI start on the same variant.
-  const selected = variants.find((v) => v.id === variantId) ?? variants[0];
+  const selected = variants.find((v) => v.id === variantId) ?? fallbackVariant;
   // Only proceed to cart/checkout once a size is explicitly chosen (when the
   // product actually has multiple sizes). Otherwise flash the size picker and
   // scroll it into view instead of silently buying variants[0].
@@ -1114,7 +1148,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     typeof i18nDescription === "string" && i18nDescription.trim() ? i18nDescription : product.description,
   );
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
-  const primaryImageUrl = images[0]?.url ?? "";
+  const primaryImageUrl = packageSlideUrl ?? images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
   const shareCaption = t("store.share.caption", {
     title: displayTitle,
@@ -1657,7 +1691,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                         (v) => v.product_packages?.code === pkg.code,
                       );
                       const example = packageVariants[0];
-                      const active = selected?.product_packages?.code === pkg.code;
+                      const active = selected?.product_packages?.code === pkg.code && (!!variantId || packageCode === pkg.code);
                       // A kit not currently selected has no validated quote. Never
                       // advertise a guessed member or promotional price for it.
                       const kitPrice = active
@@ -1681,8 +1715,21 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => {
-                            const sameSize = packageVariants.find((v) => v.size === selected?.size);
-                            setVariantId((sameSize ?? example)?.id ?? null);
+                            // Keep an explicitly chosen size when this package has it;
+                            // otherwise leave the size unchosen (CTA stays "Choose size").
+                            const kept = variantId
+                              ? packageVariants.find((v) => v.size === selected?.size)
+                              : undefined;
+                            const saved = !kept && !variantId && extras.data?.jersey_size
+                              ? packageVariants.find(
+                                  (v) =>
+                                    (v.size ?? "").toUpperCase() === extras.data!.jersey_size!.toUpperCase() &&
+                                    isVariantPurchasable(v, { preorder: isPreorder }),
+                                )
+                              : undefined;
+                            setPackageCode(pkg.code);
+                            setVariantId((kept ?? saved)?.id ?? null);
+                            if (saved) setAutoApplied(true);
                           }}
                           data-tier={pkg.code}
                           className={`group relative min-w-0 overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 ${
