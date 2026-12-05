@@ -34,6 +34,7 @@ import { footerCopy } from "@/lib/i18n/domains/footer";
 import { verificationJourneyCopy } from "@/lib/i18n/domains/verification-journey";
 import { sessionsDetailCopy } from "@/lib/i18n/domains/sessions-detail";
 import { sportsCopy } from "@/lib/i18n/domains/sports";
+import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
@@ -77,6 +78,7 @@ const DOMAIN_FILES = [
   verificationJourneyCopy,
   sessionsDetailCopy,
   sportsCopy,
+  surfacesCopy,
   tabsProfileCopy,
   tabsShellCopy,
 ] as const;

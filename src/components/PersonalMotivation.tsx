@@ -7,6 +7,7 @@ import { usePersonalMotivation, type MotivationSurface } from "@/hooks/use-perso
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Premium pill that surfaces an AI-personalized motivational line tied to the
@@ -22,6 +23,7 @@ export function PersonalMotivation({
   className?: string;
   variant?: "card" | "inline";
 }) {
+  const { t } = useI18n();
   const { data, isLoading, isFetching, refetch, motivationError } = usePersonalMotivation(surface);
   const { reduced } = useMotionPreference();
   const { user } = useAuth();
@@ -33,12 +35,26 @@ export function PersonalMotivation({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const message = data?.message;
-  const tier = data?.tier ?? "Rookie";
+  const rawTier = data?.tier ?? "Rookie";
+  const tierKey = `tier.${rawTier}`;
+  const localizedTier = t(tierKey);
+  const tier = localizedTier === tierKey ? rawTier : localizedTier;
   const level = data?.level ?? 1;
   const next = data?.next;
   const isUnauthorized = motivationError?.kind === "unauthorized";
   const isDegraded = !!motivationError && !isUnauthorized;
   const showSkeleton = !mounted || isLoading || (!data && isFetching && !isUnauthorized);
+  // Never leave the skeleton up forever: if the query stalls (hung server fn,
+  // dropped connection), hide the card after 8s rather than spinning forever.
+  const [stalled, setStalled] = useState(false);
+  useEffect(() => {
+    if (!showSkeleton) {
+      setStalled(false);
+      return;
+    }
+    const id = window.setTimeout(() => setStalled(true), 8000);
+    return () => window.clearTimeout(id);
+  }, [showSkeleton]);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
@@ -91,6 +107,8 @@ export function PersonalMotivation({
     : "Open Rewards page";
 
   // 401 fallback: prompt the user to sign in instead of showing a blank card.
+  if (stalled) return null;
+
   // Preserves the deep link so they bounce right back after auth.
   if (isUnauthorized && !data) {
     const redirect =
@@ -110,10 +128,10 @@ export function PersonalMotivation({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-              For you
+              {t("mot.forYou")}
             </p>
             <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-pearl">
-              Sign in to unlock your personalized line.
+              {t("mot.signInLine")}
             </p>
           </div>
           <Link
@@ -122,7 +140,7 @@ export function PersonalMotivation({
             className="col-start-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
           >
             <LogIn className="h-3 w-3" />
-            Sign in
+            {t("mot.signIn")}
           </Link>
         </div>
       </div>
@@ -171,7 +189,7 @@ export function PersonalMotivation({
         <div className="min-w-0 flex-1">
           {showSkeleton ? (
             <>
-              <span className="sr-only">Loading your personalized motivation</span>
+              <span className="sr-only">{t("mot.loading")}</span>
               <div aria-hidden className="h-2 w-24 animate-pulse rounded-full bg-pearl/10" />
               <div
                 aria-hidden
@@ -197,14 +215,14 @@ export function PersonalMotivation({
           ) : (
             <>
               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                For you · {tier} · Lv {level}
+                {t("mot.header", { tier, level })}
               </p>
               <p className="mt-0.5 break-words text-[12.5px] font-medium leading-snug text-pearl">
-                {message ?? "Stay ready — your next milestone is closer than you think."}
+                {message ?? t("mot.fallbackLine")}
               </p>
               {next && (
                 <p className="mt-1 break-words text-[10px] leading-snug text-mist">
-                  Next unlock · Lv {next.level} → {next.percent}% off {next.label}
+                  {t("mot.nextUnlock", { level: next.level, percent: next.percent, label: next.label })}
                 </p>
               )}
             </>
@@ -229,9 +247,9 @@ export function PersonalMotivation({
           onClick={handleReroll}
           onKeyDown={handleRerollKey}
           disabled={showSkeleton || isFetching || routing}
-          aria-label="Re-roll motivational line"
+          aria-label={t("mot.rerollAria")}
           aria-busy={(mounted && isFetching) || undefined}
-          title="Generate a new AI motivational line"
+          title={t("mot.rerollTitle")}
           className={cn(
             "relative z-20 col-start-3 row-span-2 row-start-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 self-center rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
             "hover:border-emerald-glow/60 hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
