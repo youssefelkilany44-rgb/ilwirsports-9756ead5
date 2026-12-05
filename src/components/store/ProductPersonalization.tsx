@@ -94,6 +94,12 @@ export function ProductPersonalization({ config, values, onChange, imageUrl,
         <h2 className="font-display text-lg font-semibold text-pearl">{t("store.kit.title")}</h2>
         <span className="text-[11px] font-semibold uppercase text-emerald-300">{t("store.kit.included")}</span>
       </div>
+      {/* Reserve the tallest state (mode picker + name + number + placement preview)
+          so choosing a printing option does not push the page down (CLS). */}
+      <div
+        data-testid="kit-dynamic-region"
+        className={obsidian && modeField?.type === "choice" ? "min-h-[29rem] sm:min-h-[33rem]" : undefined}
+      >
       {obsidian && modeField?.type === "choice" ? (
         <div>
           <div role="group" aria-label={t("store.kit.mode.aria")} className="grid grid-cols-3 gap-1 rounded-md border border-border bg-card p-1">
@@ -186,6 +192,12 @@ export function ProductPersonalization({ config, values, onChange, imageUrl,
           </div>
         </div>
       )}
+      {obsidian && !mode && (
+        <p className="mt-5 rounded-md border border-dashed border-gold/25 px-3 py-6 text-center text-xs text-mist">
+          {t("store.kit.summary.chooseMode")}
+        </p>
+      )}
+      </div>
 
       <div className="mt-5 border-t border-border pt-4" aria-live="polite">
         <h3 className="text-[11px] font-bold uppercase text-gold">{obsidian ? t("store.kit.summary.kit") : t("store.kit.summary.selection")}</h3>

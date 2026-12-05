@@ -88,8 +88,12 @@ describe("Batch B UI Convergence (DEF-06, DEF-08)", () => {
       expect(quoteIdx).toBeGreaterThan(variantsIdx);
       expect(selectedIdx).toBeGreaterThan(quoteIdx);
       // Both fallbacks must read from the same sorted array.
-      expect(content).toMatch(/variants\.find\(.*variantId.*\)\s*\?\.\s*id\s*\?\?\s*variants\[0\]\?\.id/);
-      expect(content).toContain("const selected = variants.find((v) => v.id === variantId) ?? variants[0];");
+      // Both fallbacks share ONE `fallbackVariant` (first variant of the tapped
+      // package, else variants[0]) derived from the same sorted array.
+      expect(content).toMatch(/variants\.find\(.*variantId.*\)\s*\?\.\s*id\s*\?\?\s*fallbackVariant\?\.id/);
+      expect(content).toContain("const selected = variants.find((v) => v.id === variantId) ?? fallbackVariant;");
+      expect(content).toContain("fallbackVariant =");
+      expect(content).toContain("variants[0];");
     });
   });
 
