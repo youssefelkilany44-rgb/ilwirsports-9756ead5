@@ -83,8 +83,11 @@ export function PersonalMotivation({
     });
   };
 
-  const aria = message
-    ? `${message}. Open Rewards page${next ? `, next unlock at level ${next.level}` : ""}.`
+  // message strings already end with a period — strip it before appending
+  // the action sentence or screen readers hear "Discount.. Open".
+  const cleanMessage = message?.replace(/[.\s]+$/, "");
+  const aria = cleanMessage
+    ? `${cleanMessage}. Open Rewards page${next ? `, next unlock at level ${next.level}` : ""}.`
     : "Open Rewards page";
 
   // 401 fallback: prompt the user to sign in instead of showing a blank card.

@@ -85,46 +85,46 @@ type Cycle = "monthly" | "yearly";
 // PERK CATALOG — drives BOTH the per-card "plus:" lists AND the compare table.
 // Labels mirror /membership/overview GUIDE so every line is verifiable.
 // ============================================================================
-type PerkRow = { key: PerkKey; label: string };
+type PerkRow = { key: PerkKey; labelKey: string };
 
 const PERK_CATALOG: PerkRow[] = [
-  { key: "host.unlimited", label: "Unlimited hosting" },
-  { key: "host.featured", label: "Featured session badge" },
-  { key: "host.proTools", label: "Pro host tools (roster, attendance, templates)" },
-  { key: "host.spotlight7d", label: "7-day Discover spotlight on new sessions" },
-  { key: "history.full", label: "Full session history (no 30-day cutoff)" },
-  { key: "weather.advanced", label: "Advanced weather & travel ETA" },
-  { key: "missions.membersOnly", label: "Members-only missions" },
-  { key: "streak.freezes2", label: "Streak freezes ×2 per cycle" },
-  { key: "voices.all", label: "All coach voices" },
-  { key: "badge.gold", label: "Gold Player Card" },
-  { key: "store.earlyAccess48h", label: "Locker drops 48h early" },
-  { key: "host.topOfSessions", label: "Top of Sessions placement" },
-  { key: "clubs.three", label: "Run up to 3 clubs" },
-  { key: "clubs.featured", label: "Featured clubs in Discover" },
-  { key: "ai.advancedInsights", label: "Advanced AI insights" },
-  { key: "store.discount5", label: "5% off the Locker" },
-  { key: "fees.discount10", label: "10% off platform fees" },
-  { key: "support.priority", label: "Priority support" },
-  { key: "themes.custom", label: "Custom themes" },
-  { key: "boost.24hMonthly", label: "Free 24h XP Boost monthly (2× XP for 24h)" },
-  { key: "host.topOfHome", label: "Top of Home placement" },
-  { key: "clubs.unlimited", label: "Unlimited clubs" },
-  { key: "badge.eliteRing", label: "Animated Elite ring" },
-  { key: "store.earlyAccess72h", label: "Locker drops 72h early" },
-  { key: "store.discount10", label: "10% off the Locker" },
-  { key: "store.freeShipping", label: "Free shipping on every order" },
-  { key: "fees.discount25", label: "25% off platform fees" },
-  { key: "fees.prioritySlot", label: "Priority match slot" },
-  { key: "boost.7dMonthly", label: "Free 7-day XP Boost monthly (2× XP for a week)" },
-  { key: "vip", label: "Concierge VIP support" },
+  { key: "host.unlimited", labelKey: "membership.perk.hostUnlimited" },
+  { key: "host.featured", labelKey: "membership.perk.hostFeatured" },
+  { key: "host.proTools", labelKey: "membership.perk.hostProTools" },
+  { key: "host.spotlight7d", labelKey: "membership.perk.hostSpotlight7d" },
+  { key: "history.full", labelKey: "membership.perk.historyFull" },
+  { key: "weather.advanced", labelKey: "membership.perk.weatherAdvanced" },
+  { key: "missions.membersOnly", labelKey: "membership.perk.missionsMembersOnly" },
+  { key: "streak.freezes2", labelKey: "membership.perk.streakFreezes2" },
+  { key: "voices.all", labelKey: "membership.perk.voicesAll" },
+  { key: "badge.gold", labelKey: "membership.perk.badgeGold" },
+  { key: "store.earlyAccess48h", labelKey: "membership.perk.storeEarly48" },
+  { key: "host.topOfSessions", labelKey: "membership.perk.hostTopSessions" },
+  { key: "clubs.three", labelKey: "membership.perk.clubsThree" },
+  { key: "clubs.featured", labelKey: "membership.perk.clubsFeatured" },
+  { key: "ai.advancedInsights", labelKey: "membership.perk.aiAdvanced" },
+  { key: "store.discount5", labelKey: "membership.perk.storeDiscount5" },
+  { key: "fees.discount10", labelKey: "membership.perk.feesDiscount10" },
+  { key: "support.priority", labelKey: "membership.perk.supportPriority" },
+  { key: "themes.custom", labelKey: "membership.perk.themesCustom" },
+  { key: "boost.24hMonthly", labelKey: "membership.perk.boost24h" },
+  { key: "host.topOfHome", labelKey: "membership.perk.hostTopHome" },
+  { key: "clubs.unlimited", labelKey: "membership.perk.clubsUnlimited" },
+  { key: "badge.eliteRing", labelKey: "membership.perk.badgeEliteRing" },
+  { key: "store.earlyAccess72h", labelKey: "membership.perk.storeEarly72" },
+  { key: "store.discount10", labelKey: "membership.perk.storeDiscount10" },
+  { key: "store.freeShipping", labelKey: "membership.perk.storeFreeShipping" },
+  { key: "fees.discount25", labelKey: "membership.perk.feesDiscount25" },
+  { key: "fees.prioritySlot", labelKey: "membership.perk.feesPrioritySlot" },
+  { key: "boost.7dMonthly", labelKey: "membership.perk.boost7d" },
+  { key: "vip", labelKey: "membership.perk.vip" },
   // League perks (Step 19)
-  { key: "fees.leagueDiscount10", label: "10% off league entry" },
-  { key: "leagues.coachTools", label: "Coach tools (roster, attendance, plans)" },
-  { key: "leagues.advancedStandings", label: "Advanced standings & analytics" },
-  { key: "fees.leagueDiscount25", label: "25% off league entry" },
-  { key: "team.featuredBadge", label: "Featured Team badge in league listings" },
-  { key: "entry.prioritySlot", label: "Priority league slot · auto-confirmed registration" },
+  { key: "fees.leagueDiscount10", labelKey: "membership.perk.leagueDiscount10" },
+  { key: "leagues.coachTools", labelKey: "membership.perk.leagueCoachTools" },
+  { key: "leagues.advancedStandings", labelKey: "membership.perk.leagueAdvanced" },
+  { key: "fees.leagueDiscount25", labelKey: "membership.perk.leagueDiscount25" },
+  { key: "team.featuredBadge", labelKey: "membership.perk.teamFeaturedBadge" },
+  { key: "entry.prioritySlot", labelKey: "membership.perk.entryPrioritySlot" },
 ];
 
 /** Perks unlocked AT this tier but not the one below — the "plus:" deltas. */
@@ -164,10 +164,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_60px_-15px_oklch(0.78_0.17_156/0.35)]",
     border: "from-emerald-400/60 via-emerald-500/20 to-emerald-400/60",
     accent: "text-emerald-300",
-    identity: "I belong",
-    cta: "Become ILWIR+",
-    inheritFrom: "Free",
-    reframe: () => "Under RM3 a week",
+    identity: "membership.tier.plus.identity",
+    cta: "membership.tier.plus.cta",
+    inheritFrom: "membership.tier.free",
+    reframe: () => "membership.tier.plus.reframe",
   },
   pro: {
     label: "Pro",
@@ -177,10 +177,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_80px_-12px_oklch(0.78_0.17_156/0.55)]",
     border: "from-amber-300/70 via-emerald-400/30 to-amber-300/70",
     accent: "text-amber-200",
-    identity: "I compete",
-    cta: "Go Pro",
+    identity: "membership.tier.pro.identity",
+    cta: "membership.tier.pro.cta",
     inheritFrom: "ILWIR+",
-    reframe: () => "About RM1 a day",
+    reframe: () => "membership.tier.pro.reframe",
     popular: true,
   },
   elite: {
@@ -191,10 +191,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_100px_-10px_oklch(0.92_0.16_84/0.6)]",
     border: "from-amber-200 via-amber-400 to-amber-200",
     accent: "text-amber-100",
-    identity: "I lead & give",
-    cta: "Step up to Elite",
+    identity: "membership.tier.elite.identity",
+    cta: "membership.tier.elite.cta",
     inheritFrom: "Pro",
-    reframe: () => "Under RM2 a day · for everything",
+    reframe: () => "membership.tier.elite.reframe",
   },
 };
 
@@ -277,17 +277,17 @@ function MembershipLanding() {
     try {
       const r = (await trialFn()) as { ok: boolean; reason?: string };
       if (r.ok) {
-        toast.success("Your 7-day ILWIR+ trial is live. Enjoy the perks.");
+        toast.success(t("membership.toast.trialLive"));
         window.location.reload();
       } else if (r.reason === "trial_used") {
-        toast.error("You've already used your free trial.");
+        toast.error(t("membership.toast.trialUsed"));
       } else if (r.reason === "already_member") {
-        toast.error("You're already a member — no trial needed.");
+        toast.error(t("membership.toast.alreadyMember"));
       } else {
-        toast.error("Couldn't start the trial. Please try again.");
+        toast.error(t("membership.toast.trialFailed"));
       }
     } catch {
-      toast.error("Couldn't start the trial. Please try again.");
+      toast.error(t("membership.toast.trialFailed"));
     } finally {
       setTrialBusy(false);
     }
@@ -407,17 +407,17 @@ function MembershipLanding() {
       console.error("[membership] checkout failed", rawMsg);
       const friendly =
         /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
-          ? "Sandbox checkout is currently restricted to authorized test or admin accounts."
+          ? t("membership.err.sandboxRestricted")
           : /already_subscribed/.test(rawMsg)
             ? "You already have an active subscription on this plan. Open Billing to manage or switch plans."
             : /subscription_reconciliation_required|historical_subscription_reconciliation|historical_intent_reconciliation|pending_outcome_reconciliation|membership_checkout_requires_reconciliation/.test(rawMsg)
               ? "An earlier checkout or subscription needs attention before starting a new one. Review it in Billing, then retry."
               : /price_changed/.test(rawMsg)
-                ? "Plan pricing was updated. Refresh this page and try again."
+                ? t("membership.err.priceUpdated")
                 : /cancellation_pending/.test(rawMsg)
                   ? "Your previous plan cancellation is still finishing. Please wait a moment and check Billing."
                   : /rail_not_allowed|hitpay_not_configured/.test(rawMsg)
-                    ? "HitPay checkout is currently unavailable for memberships."
+                    ? t("membership.err.checkoutUnavailable")
                     : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
@@ -459,7 +459,7 @@ function MembershipLanding() {
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Membership · Coming soon</h1>
           <p className="text-muted-foreground">
-            {flag.message ?? "We're polishing the ILWIR membership experience."}
+            {flag.message ?? t("membership.page.comingSoon")}
           </p>
           <Link to="/" className="inline-flex items-center gap-1 text-primary hover:underline">
             Back to home <ChevronRight className="h-4 w-4" />
@@ -481,14 +481,14 @@ function MembershipLanding() {
       {paymentPresentation!=="ready" && (
         <section role="status" data-testid="membership-payment-status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-amber-200">
           <p className="font-semibold">{paymentStatus}</p>
-          <p className="mt-1 text-muted-foreground">{paymentPresentation==="paused"?"New paid subscriptions are temporarily paused. Your existing membership access is not changed by this checkout pause.":paymentPresentation==="checking"?"Checking whether new subscriptions can be started.":"Could not verify payment availability. Check the status before starting a new subscription."}</p>
+          <p className="mt-1 text-muted-foreground">{paymentPresentation==="paused"?"New paid subscriptions are temporarily paused. Your existing membership access is not changed by this checkout pause.":paymentPresentation==="checking"?t("membership.page.checkingAvailability"):"Could not verify payment availability. Check the status before starting a new subscription."}</p>
           {paymentPresentation!=="checking" && <button type="button" className="min-h-11 underline" onClick={() => void paymentMethods.refetch()}>Retry payment options</button>}
         </section>
       )}
       {handoff && (
         <SecureCheckoutHandoff
           tierLabel={TIER_LABEL[handoff.tier]}
-          cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
+          cycleLabel={handoff.cycle === "yearly" ? t("membership.cycle.yearly") : t("membership.cycle.monthly")}
         />
       )}
       {recoveryUnavailable && (
@@ -633,7 +633,7 @@ function MembershipLanding() {
               disabled={trialBusy}
               className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[var(--cta-emerald-bg)] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[var(--cta-emerald-fg)] transition hover:opacity-90 disabled:opacity-60"
             >
-              {trialBusy ? "Starting…" : "Start free trial"}
+              {trialBusy ? t("membership.cta.starting") : t("membership.cta.startTrial")}
             </button>
           </div>
         </section>
@@ -675,7 +675,7 @@ function MembershipLanding() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {c === "monthly" ? "Monthly" : "Yearly"}
+              {c === "monthly" ? t("membership.cycle.monthly") : t("membership.cycle.yearly")}
               {c === "yearly" && (
                 <span className="inline-flex items-center rounded-full border border-[var(--badge-emerald-border)] bg-[var(--badge-emerald-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--badge-emerald-fg)] uppercase whitespace-nowrap">
                   2 MONTHS FREE
@@ -691,7 +691,7 @@ function MembershipLanding() {
             <Award className="h-4 w-4" /> Free · I'm here
           </span>
           <span>
-            {membershipKnown && currentTier === "free" ? "Your current plan" : "Always available"}
+            {membershipKnown && currentTier === "free" ? t("membership.tier.yourCurrentPlan") : t("membership.tier.alwaysAvailable")}
           </span>
         </div>
       </section>
@@ -707,7 +707,7 @@ function MembershipLanding() {
             const isCurrent = membershipKnown && currentTier === tier && !isTrial;
             const isLower =
               membershipKnown && currentTier && !isTrial ? TIER_RANK[currentTier] > TIER_RANK[tier] : false;
-            const ctaLabel = isCurrent ? "Current plan" : isLower ? "Downgrade" : d.cta;
+            const ctaLabel = isCurrent ? t("membership.tier.currentPlan") : isLower ? t("membership.tier.downgrade") : t(d.cta);
             const myDeltas = deltas[tier];
 
             return (
@@ -748,7 +748,7 @@ function MembershipLanding() {
                           {d.label}
                         </span>
                       </div>
-                      {/* "You as this tier" preview — forces the card's tier, not the user's real tier */}
+                      {/* t("membership.tier.youAsTier") preview — forces the card's tier, not the user's real tier */}
                       <div className="flex flex-col items-center gap-1.5 shrink-0 w-[104px]">
                         <AvatarTier
                           userId={user?.id ?? null}
@@ -790,7 +790,7 @@ function MembershipLanding() {
                         d.accent,
                       )}
                     >
-                      {d.identity}
+                      {t(d.identity)}
                     </p>
 
                     <div className="mt-5 flex items-baseline gap-1">
@@ -807,12 +807,12 @@ function MembershipLanding() {
                     <p className="mt-1 text-[12px] text-muted-foreground">
                       {cycle === "yearly"
                         ? `~RM${perMo}/mo · Save RM${yearlySave}/year`
-                        : d.reframe(d.monthly)}
+                        : t(d.reframe(d.monthly))}
                     </p>
 
                     {/* Inheritance line */}
                     <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-foreground/80">
-                      Everything in {d.inheritFrom}, plus:
+                      {t("membership.tier.everythingInPlus", { tier: d.inheritFrom === "membership.tier.free" ? t("membership.tier.free") : d.inheritFrom })}
                     </p>
 
                     {/*
@@ -847,7 +847,7 @@ function MembershipLanding() {
                           <li key={p.key} className="flex items-start gap-2">
                             <Check className={cn("h-4 w-4 mt-0.5 shrink-0", d.accent)} />
                             <span>
-                              {p.label}
+                              {t(p.labelKey)}
                               {isPerkUnbuilt(p.key) && (
                                 <PerkComingSoonBadge className="ml-2 inline-flex whitespace-nowrap rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                               )}
@@ -871,7 +871,7 @@ function MembershipLanding() {
                     {!isCurrent && (
                       <div className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{paymentPresentation==="ready" ? "Secure checkout by HitPay" : paymentStatus}</span>
+                        <span>{paymentPresentation==="ready" ? t("membership.cta.secureCheckout") : paymentStatus}</span>
                       </div>
                     )}
                   </div>
@@ -909,13 +909,13 @@ function MembershipLanding() {
       <section className="px-4 md:px-6 py-12 max-w-5xl mx-auto">
         <Accordion type="single" collapsible>
           <AccordionItem value="perks" className="border-border">
-            <AccordionTrigger className="text-base">Compare all features</AccordionTrigger>
+            <AccordionTrigger className="text-base">{t("membership.page.compareFeatures")}</AccordionTrigger>
             <AccordionContent>
               <div className="-mx-2 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-xs md:text-sm">
                   <thead>
                     <tr className="text-left">
-                      <th className="py-2 px-2 font-semibold">Feature</th>
+                      <th className="py-2 px-2 font-semibold">{t("membership.page.feature")}</th>
                       <th className="py-2 px-2 font-semibold text-center">Free</th>
                       <th className="py-2 px-2 font-semibold text-center">ILWIR+</th>
                       <th className="py-2 px-2 font-semibold text-center">Pro</th>
@@ -926,7 +926,7 @@ function MembershipLanding() {
                     {PERK_CATALOG.filter((row) => earlyAccessPromoEnabled || !row.key.startsWith("store.earlyAccess")).map((row) => (
                       <tr key={row.key} className="border-t border-border/40">
                         <td className="py-2 px-2">
-                          {row.label}
+                          {t(row.labelKey)}
                           {isPerkUnbuilt(row.key) && (
                             <PerkComingSoonBadge className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                           )}
