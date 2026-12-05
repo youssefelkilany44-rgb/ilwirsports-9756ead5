@@ -2478,7 +2478,7 @@ function AccessView({
       setQrProgress(70);
       const { data: signed } = await supabase.storage
         .from("manual-payments")
-        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+        .createSignedUrl(path, 60 * 60 * 24 * 90);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
       setQrProgress(85);
       await setPaymentQrFn({

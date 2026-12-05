@@ -65,7 +65,7 @@ export const getHostedSessionReuseTemplate = createServerFn({ method: "POST" })
             if (key && pathParts.every((part) => part && part !== "." && part !== "..")) {
               const { data: signed, error: signError } = await supabaseAdmin.storage
                 .from("manual-payments")
-                .createSignedUrl(key, 60 * 60 * 24 * 365 * 5);
+                .createSignedUrl(key, 60 * 60 * 24 * 90);
               if (!signError && signed?.signedUrl) {
                 paymentQrUrl = signed.signedUrl;
                 paymentQrVerified = true;

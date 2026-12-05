@@ -426,7 +426,7 @@ export async function verifyAndStorePaymentQr(args: {
   if (up.error) return { ok: false, code: "storage_failed", reason: `Could not store the QR: ${up.error.message}` };
   const { data: signed } = await args.supabaseAdmin.storage
     .from("manual-payments")
-    .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+    .createSignedUrl(path, 60 * 60 * 24 * 90);
   if (!signed?.signedUrl) return { ok: false, code: "storage_failed", reason: "Could not sign the stored QR." };
 
   return { ok: true, signedUrl: signed.signedUrl, storagePath: path, decodedBy, parsed, label: labelFor(parsed) };
