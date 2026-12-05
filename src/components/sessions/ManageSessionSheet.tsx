@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 import {
   Pencil,
   CalendarClock,
@@ -123,6 +124,7 @@ type EditorSection = "essentials" | "schedule" | "communication";
 type View = "menu" | "editor" | "venue" | "format" | "split-halves" | "access" | "history" | "cancel";
 
 export function ManageSessionSheet({ open, onClose, session, focusView }: Props) {
+  const { t } = useI18n();
   const [view, setView] = useState<View>("menu");
   const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
 
@@ -165,25 +167,25 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
       eyebrow={
         <>
           <Settings2 className="h-3 w-3" />
-          Manage session
+          {t("manage.sheet.eyebrow")}
         </>
       }
       title={
         view === "menu"
           ? session.title
           : view === "editor"
-            ? "Session command editor"
+            ? t("manage.sheet.title.editor")
             : view === "venue"
-              ? "Update venue"
+              ? t("manage.sheet.title.venue")
               : view === "format"
-                ? "Format"
+                ? t("manage.sheet.title.format")
                 : view === "split-halves"
-                  ? "Pay as You Play"
+                  ? t("manage.sheet.title.splitHalves")
                 : view === "access"
-                  ? "Community & Access"
+                  ? t("manage.sheet.title.access")
                   : view === "history"
-                    ? "Change history"
-                    : "Cancel session"
+                    ? t("manage.sheet.title.history")
+                    : t("manage.sheet.title.cancel")
       }
     >
       {/*
@@ -198,12 +200,12 @@ export function ManageSessionSheet({ open, onClose, session, focusView }: Props)
           type="button"
           onClick={() => setView("menu")}
           className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-border/70 bg-card/70 px-3 py-1 text-[13px] font-semibold text-pearl/90 transition-colors hover:border-emerald-core/50 hover:bg-emerald-core/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60 motion-safe:transition-transform motion-safe:active:scale-95"
-          aria-label="Back to Manage session menu"
+          aria-label={t("manage.sheet.backAria")}
         >
           <span aria-hidden="true" className="text-base leading-none">
             ‹
           </span>
-          Back to menu
+          {t("manage.sheet.back")}
         </button>
       )}
       {/*
@@ -412,7 +414,7 @@ function MenuView({
         toast.error(f.title, {
           description: f.description,
           action: {
-            label: "Back to sessions",
+            label: t("manage.sheet.toast.backToSessions"),
             onClick: () => {
               try {
                 window.location.assign("/sessions");
@@ -428,9 +430,9 @@ function MenuView({
       // the session in the background, and let them retry with one tap.
       if (f.kind === "auth") {
         logManageSession(session.id, "lock:auth-retry", { message: String(e?.message ?? "") });
-        toast.message("Reconnecting your session…", {
+        toast.message(t("manage.sheet.toast.reconnecting"), {
           id: `lock-${session.id}`,
-          description: "Stay here — we're refreshing your access.",
+          description: t("manage.sheet.toast.reconnectingDesc"),
         });
         (async () => {
           try {
@@ -439,9 +441,9 @@ function MenuView({
             /* noop */
           }
           toast.dismiss(`lock-${session.id}`);
-          toast.message("Ready to try again", {
+          toast.message(t("manage.sheet.toast.ready"), {
             action: {
-              label: "Retry",
+              label: t("manage.sheet.toast.retry"),
               onClick: () => lockMut.mutate(),
             },
           });
@@ -467,28 +469,28 @@ function MenuView({
   }> = [
     {
       icon: Pencil,
-      label: "Edit session",
-      hint: "Title, description, capacity, fee, level",
+      label: t("manage.sheet.menu.edit"),
+      hint: t("manage.sheet.menu.editHint"),
       onClick: () => openEditor("essentials"),
     },
     {
       icon: CalendarClock,
-      label: "Reschedule",
-      hint: "Move kickoff or end time",
+      label: t("manage.sheet.menu.reschedule"),
+      hint: t("manage.sheet.menu.rescheduleHint"),
       onClick: () => openEditor("schedule"),
     },
     {
       icon: MapPin,
-      label: "Update venue",
-      hint: "Name, address, indoor/outdoor",
+      label: t("manage.sheet.menu.venue"),
+      hint: t("manage.sheet.menu.venueHint"),
       onClick: () => setView("venue"),
     },
     {
       icon: MessageSquareText,
-      label: "Post player note",
+      label: t("manage.sheet.menu.note"),
       hint: lockCopy.actionDisabledReason
         ? lockCopy.actionDisabledReason
-        : "System chat card + Change History + notify joined/attended/waitlist",
+        : t("manage.sheet.menu.noteHint"),
       onClick: () => {
         if (lockCopy.actionDisabledReason) {
           toast.message(lockCopy.actionDisabledReason);
@@ -506,20 +508,20 @@ function MenuView({
       label:
         lockMut.isPending && pendingAction
           ? pendingAction === "lock"
-            ? "Locking joins…"
-            : "Reopening joins…"
+            ? t("manage.sheet.menu.locking")
+            : t("manage.sheet.menu.reopening")
           : locked
-            ? "Unlock joins"
-            : "Lock joins",
+            ? t("manage.sheet.menu.unlock")
+            : t("manage.sheet.menu.lock"),
       hint: locked
-        ? "Squad locked"
+        ? t("manage.sheet.menu.lockHintLocked")
         : !authReady
-          ? "Checking host access…"
-          : "Close the squad after lineup is set",
+          ? t("manage.sheet.menu.lockHintChecking")
+          : t("manage.sheet.menu.lockHint"),
       onClick: () => {
         if (lockMut.isPending) return;
         if (!authReady || !user?.id) {
-          toast.message("Checking your host access — try again in a moment.");
+          toast.message(t("manage.sheet.toast.checkingHost"));
           return;
         }
         lockMut.mutate();
@@ -527,35 +529,35 @@ function MenuView({
     },
     {
       icon: Sliders,
-      label: "Format",
-      hint: "Play format, game template, min games, host counting",
+      label: t("manage.sheet.menu.format"),
+      hint: t("manage.sheet.menu.formatHint"),
       onClick: () => setView("format"),
     },
     ...(SPLIT_HALVES_RELEASE_ENABLED && splitHalvesHostingAllowed &&
       (session.sport_name === "Football" || session.sport_name === "Futsal")
       ? [{
           icon: Sliders,
-          label: "Pay as You Play",
-          hint: "Optional halves, minute note and package prices",
+          label: t("manage.sheet.title.splitHalves"),
+          hint: t("manage.sheet.menu.splitHalvesHint"),
           onClick: () => setView("split-halves"),
         }]
       : []),
     {
       icon: Users,
-      label: "Community & Access",
-      hint: "Visibility, approvals, gender rule, photographer, recurrence",
+      label: t("manage.sheet.menu.access"),
+      hint: t("manage.sheet.menu.accessHint"),
       onClick: () => setView("access"),
     },
     {
       icon: History,
-      label: "Change history",
-      hint: "Recent updates by host",
+      label: t("manage.sheet.menu.history"),
+      hint: t("manage.sheet.menu.historyHint"),
       onClick: () => setView("history"),
     },
     {
       icon: Trash2,
-      label: "Cancel session",
-      hint: "Notify squad immediately",
+      label: t("manage.sheet.menu.cancel"),
+      hint: t("manage.sheet.menu.cancelHint"),
       onClick: () => setView("cancel"),
       tone: "danger",
     },
