@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 import { getClientUserId } from "@/lib/require-auth-client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { Textarea } from "@/components/ui/textarea";
