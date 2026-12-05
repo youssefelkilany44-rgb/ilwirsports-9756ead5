@@ -1110,6 +1110,7 @@ export function StorefrontProductCard({
   source: StorefrontSource;
   mode: StorefrontMode;
 }) {
+  const { t } = useI18n();
   const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const firstImg = sortedImages[0]?.url ?? "";
   // The grid card uses the uncropped full image first; legacy square thumbnails are a fallback.
@@ -1133,7 +1134,6 @@ export function StorefrontProductCard({
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
-  const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
