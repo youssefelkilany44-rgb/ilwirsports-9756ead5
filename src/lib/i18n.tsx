@@ -96,7 +96,7 @@ function readServerCookieHeader(): string | null {
  * isomorphic builder. The `require("@tanstack/react-start/server")` inside
  * `readServerCookieHeader` is already lazy, so there is no client-bundle leak.
  */
-function getInitialLocale(): Locale {
+export function getInitialLocale(): Locale {
   // Browser path — preferred when document is available (client, jsdom tests).
   if (typeof document !== "undefined") {
     return readLocaleCookie() ?? "en";
