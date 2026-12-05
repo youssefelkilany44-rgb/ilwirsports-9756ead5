@@ -261,17 +261,17 @@ export function MembershipInlineBanner({
   cta,
   className,
 }: {
-  const { t } = useI18n();
-  const eyebrowText = eyebrow ?? t("gopro.cta");
-  const titleText = title ?? t("mem.spotlightTitle");
-  const subtitleText = subtitle ?? t("mem.freeTeaserSub");
-  const ctaText = cta ?? t("gopro.cta");
   eyebrow?: string;
   title?: string;
   subtitle?: string;
   cta?: string;
   className?: string;
 }) {
+  const { t } = useI18n();
+  const eyebrowText = eyebrow ?? t("gopro.cta");
+  const titleText = title ?? t("mem.spotlightTitle");
+  const subtitleText = subtitle ?? t("mem.freeTeaserSub");
+  const ctaText = cta ?? t("gopro.cta");
   const mounted = useClientMounted();
   const { enabled, isMember, isResolved, tier } = useMembershipEntryState();
   if (!mounted || !enabled || !isResolved || !tier || isMember) return null;
