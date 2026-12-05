@@ -160,7 +160,15 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
 
   // 1. SPORT
   if (input.sport) {
-    push({ key: `sport:${input.sport}`, label: input.sport, group: "sport", tone: "emerald" });
+    push({
+      key: `sport:${input.sport}`,
+      labelKey: (ALLOWED_SPORTS as readonly string[]).includes(input.sport)
+        ? `sport.${input.sport}`
+        : undefined,
+      label: input.sport,
+      group: "sport",
+      tone: "emerald",
+    });
   }
 
   // 2. ACCESS — single chip derived from `access` + `joins_locked`.
@@ -260,7 +268,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   // 6. SKILL
   push({
     key: `skill:${input.min_skill ?? "all"}`,
-    labelKey: input.min_skill ? undefined : "sessions.chip.allLevels",
+    labelKey: input.min_skill ? `sessions.skill.${input.min_skill}` : "sessions.chip.allLevels",
     label: input.min_skill ? cap(input.min_skill) : undefined,
     group: "skill",
     tone: "gold",
