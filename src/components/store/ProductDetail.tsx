@@ -818,13 +818,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("variant") !== variantId) {
-        url.searchParams.set("variant", variantId);
-        window.history.replaceState(window.history.state, "", url.toString());
+        // Never call window.history.replaceState here: the router patches it and
+        // treats it as a navigation, which scroll-restores to the top on every
+        // size/package tap. Go through the router with resetScroll:false instead.
+        navigate({
+          to: ".",
+          search: ((prev: Record<string, unknown>) => ({ ...prev, variant: variantId })) as never,
+          replace: true,
+          resetScroll: false,
+        });
       }
     } catch {
       /* noop */
     }
-  }, [variantId, source]);
+  }, [variantId, source, navigate]);
 
   // CH2: whenever the shopper picks a different variant, revalidate the
   // storefront product query so the "Only N left" badge and add-to-cart

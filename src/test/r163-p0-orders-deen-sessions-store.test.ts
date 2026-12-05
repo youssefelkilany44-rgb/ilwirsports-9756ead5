@@ -71,7 +71,9 @@ describe("R163 — P0 /admin/orders hotfix + 13 Browser Comments + Shopify-Parit
   it("Pillar E (Shopify-Parity Storefront & Store MCP): ?variant= URL sync, active-first health filtering, extended store_update_live_product fields", () => {
     const pdp = read("src/components/store/ProductDetail.tsx");
     expect(pdp).toContain('searchParams.get("variant")');
-    expect(pdp).toContain('url.searchParams.set("variant", variantId)');
+    expect(pdp).toContain('variant: variantId');
+    expect(pdp).toContain("resetScroll: false");
+    expect(pdp).not.toContain("window.history.replaceState(window.history.state");
 
     const health = read("src/lib/mcp/tools/store-operations-health.ts");
     expect(health).toContain("include_archived");
