@@ -455,6 +455,7 @@ export function cardinalFromBearing(deg: number): string {
 // The chip render itself lives in `NextPrayerLine`.
 import { selectNextPrayer, PRAYER_ENCOURAGEMENT } from "@/lib/prayer-next";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 // ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
 function qiblaGuidance(deltaDeg: number): string {
@@ -505,6 +506,7 @@ function pulseIconHTML(title: string, sport?: string | null) {
 }
 
 export function PremiumSessionMap(props: Props) {
+  const { t: tr } = useI18n();
   const {
     lat,
     lng,
@@ -1055,7 +1057,7 @@ export function PremiumSessionMap(props: Props) {
       const group = L.layerGroup().addTo(mapRef.current);
       for (const m of mosques) {
         const distanceLabel =
-          m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
+          m.km < 1 ? tr("pp.d.m", { n: Math.round(m.km * 1000) }) : tr("pp.d.km", { n: m.km.toFixed(1) });
         // D11-F4: the mosque markers were 28×28 with 4–13 px of safe space
         // (WCAG 2.5.8 wants 24×24 including spacing, the lane task asks for
         // 44×44). The visible dot stays 28 px — the *hit area* grows to 48×48
@@ -2028,7 +2030,7 @@ export function PremiumSessionMap(props: Props) {
                     venueName: m.name,
                   }) ?? "#";
                 const distance =
-                  m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
+                  m.km < 1 ? tr("pp.d.m", { n: Math.round(m.km * 1000) }) : tr("pp.d.km", { n: m.km.toFixed(1) });
                 return (
                   <li
                     key={`${m.lat}:${m.lng}:${m.name}`}

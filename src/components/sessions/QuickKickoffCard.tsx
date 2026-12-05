@@ -45,14 +45,14 @@ export function QuickKickoffCard({
     const diffMs = startMs - now;
     if (diffMs > 0) {
       const mins = Math.max(1, Math.round(diffMs / 60_000));
-      kickoffLabel = `Kickoff in ${mins} ${mins === 1 ? "min" : "mins"}`;
+      kickoffLabel = t("qk.in", { n: mins });
     } else if (status === "live") {
-      kickoffLabel = "Live now";
+      kickoffLabel = t("qk.live");
     } else {
-      kickoffLabel = "Kickoff passed";
+      kickoffLabel = t("qk.passed");
     }
   } else {
-    kickoffLabel = "Kickoff soon";
+    kickoffLabel = t("qk.soon");
   }
 
   // SVG Progress Ring calculations
@@ -74,7 +74,7 @@ export function QuickKickoffCard({
             </p>
           </div>
           <h3 className="mt-1 font-display text-base font-bold text-pearl">
-            {checkedIn} of {total} checked in · {kickoffLabel}
+            {t("qk.count", { a: checkedIn, b: total })} · {kickoffLabel}
           </h3>
           <p className="mt-0.5 text-xs text-mist">
             {t("sd.kickoff.subtitle")}
