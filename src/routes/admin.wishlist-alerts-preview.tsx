@@ -216,6 +216,9 @@ function WishlistAlertsPreviewPage() {
                   <iframe
                     title={`${label} preview`}
                     srcDoc={preview.html}
+                    // Rendered email HTML is untrusted-by-default: no scripts, no same-origin
+                    // access, so a bad product title can never run code in the admin session.
+                    sandbox=""
                     className="h-[520px] w-full rounded-md border border-border bg-white"
                   />
                 ) : (
