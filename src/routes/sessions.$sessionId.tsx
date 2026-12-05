@@ -2077,8 +2077,8 @@ function SessionDetailPageInner() {
                     in words. (This route is still English-hardcoded; the shared
                     key is t("sessions.card.spotsOpen") once it is localised.) */}
                 {joinedCount === null || !s.capacity
-                  ? "Spots open"
-                  : `${joinedCount} / ${s.capacity} joined`}
+                  ? t("sd.row.spotsOpen")
+                  : t("sd.row.joinedOf", { joined: joinedCount, total: s.capacity })}
               </Row>
             </div>
 

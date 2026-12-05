@@ -138,6 +138,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n}d",
     "sd.cd.h": "{n}h",
     "sd.cd.m": "{n}m",
+    "sd.row.spotsOpen": "Spots open",
+    "sd.row.joinedOf": "{joined} / {total} joined",
   },
   ms: {
     "sd.err.loadTitle": "Tidak dapat memuatkan sesi ini",
@@ -278,6 +280,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n}h",
     "sd.cd.h": "{n}j",
     "sd.cd.m": "{n}m",
+    "sd.row.spotsOpen": "Tempat dibuka",
+    "sd.row.joinedOf": "{joined} / {total} telah sertai",
   },
   ar: {
     "sd.err.loadTitle": "تعذر تحميل هذه الحصة",
@@ -418,6 +422,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n} ي",
     "sd.cd.h": "{n} س",
     "sd.cd.m": "{n} د",
+    "sd.row.spotsOpen": "الأماكن متاحة",
+    "sd.row.joinedOf": "انضم {joined} / {total}",
   },
   id: {
     "sd.err.loadTitle": "Tidak bisa memuat sesi ini",
@@ -558,6 +564,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n}h",
     "sd.cd.h": "{n}j",
     "sd.cd.m": "{n}m",
+    "sd.row.spotsOpen": "Slot tersedia",
+    "sd.row.joinedOf": "{joined} / {total} bergabung",
   },
   tr: {
     "sd.err.loadTitle": "Bu seans yüklenemedi",
@@ -698,6 +706,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n}g",
     "sd.cd.h": "{n}sa",
     "sd.cd.m": "{n}dk",
+    "sd.row.spotsOpen": "Yerler açık",
+    "sd.row.joinedOf": "{joined} / {total} katıldı",
   },
   ur: {
     "sd.err.loadTitle": "یہ سیشن لوڈ نہیں ہو سکا",
@@ -838,6 +848,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n} دن",
     "sd.cd.h": "{n} گھنٹے",
     "sd.cd.m": "{n} منٹ",
+    "sd.row.spotsOpen": "جگہیں دستیاب ہیں",
+    "sd.row.joinedOf": "{joined} / {total} شامل ہوئے",
   },
   fr: {
     "sd.err.loadTitle": "Impossible de charger cette session",
@@ -978,6 +990,8 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n} j",
     "sd.cd.h": "{n} h",
     "sd.cd.m": "{n} min",
+    "sd.row.spotsOpen": "Places disponibles",
+    "sd.row.joinedOf": "{joined} / {total} inscrits",
   },
   zh: {
     "sd.err.loadTitle": "无法加载该场次",
@@ -1118,5 +1132,7 @@ export const sessionsDetailCopy = {
     "sd.cd.d": "{n}天",
     "sd.cd.h": "{n}小时",
     "sd.cd.m": "{n}分",
+    "sd.row.spotsOpen": "仍有名额",
+    "sd.row.joinedOf": "已有 {joined} / {total} 人加入",
   },
 } as const;
