@@ -3,6 +3,7 @@
  * drag-and-drop receipt upload and pay-at-venue option. Consumes the
  * existing payments-flow server functions.
  */
+import { useI18n } from "@/lib/i18n";
 import { shouldShowHostPaymentQr } from "@/lib/payment-qr-visibility";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -117,6 +118,7 @@ export function CinematicPaymentStage({
   const refundFn = useServerFn(requestRefund);
   const decideFn = useServerFn(decidePayment);
   const myPayFn = useServerFn(getMyPayment);
+  const { t: tx } = useI18n();
   const qc = useQueryClient();
   const [refundOpen, setRefundOpen] = useState(false);
   const [hostRejectOpen, setHostRejectOpen] = useState(false);
@@ -212,7 +214,7 @@ export function CinematicPaymentStage({
     try {
       await venueFn({ data: { session_id: sessionId } });
       setStage("done");
-      toast.success("Marked as Pay at Venue — host notified");
+      toast.success(tx("sessions.pay.toastVenue"));
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       setTimeout(() => onDone?.(), 1100);
     } catch (e: any) {
@@ -265,7 +267,7 @@ export function CinematicPaymentStage({
       });
       setUploadStep(null);
       setStage("done");
-      toast.success("Receipt sent — awaiting host approval");
+      toast.success(tx("sessions.pay.toastReceipt"));
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       // Privacy-safe analytics: outcome + image source + device class only.
       void reportScanAnalytics({
@@ -328,10 +330,8 @@ export function CinematicPaymentStage({
       {recordedUnsettledPayment && (
         <p role="status" data-testid="recorded-payment-no-duplicate"
           className="rounded-2xl border border-gold/35 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-pearl">
-          <strong>{paymentMethod === "venue" ? "Pay at venue selected" : "Payment proof already submitted"}.</strong>
-          {" "}Your booking is recorded, but payment is not yet approved. Do not transfer
-          money a second time while the host reviews your payment choice.
-          You can review its status below or choose Change payment method where permitted.
+          <strong>{paymentMethod === "venue" ? tx("sessions.pay.venueSelected") : tx("sessions.pay.proofSubmitted")}.</strong>
+          {" "}{tx("sessions.pay.recordedBody")}
         </p>
       )}
       {showHostPaymentQr && (
@@ -382,7 +382,7 @@ export function CinematicPaymentStage({
           >
             <div className="mb-3 flex items-center justify-between">
               <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-                Upload receipt
+                {tx("sessions.pay.uploadReceipt")}
               </p>
               <button
                 onClick={() => {
@@ -391,7 +391,7 @@ export function CinematicPaymentStage({
                   setPreview(null);
                 }}
                 className="grid h-7 w-7 place-items-center rounded-full bg-card text-mist"
-                aria-label="Cancel"
+                aria-label={tx("sessions.pay.cancel")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -466,10 +466,10 @@ export function CinematicPaymentStage({
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
                   <span>
                     {uploadStep === "hashing"
-                      ? "Hashing receipt…"
+                      ? tx("sessions.pay.hashing")
                       : uploadStep === "uploading"
-                        ? "Uploading securely…"
-                        : "AI verification scan…"}
+                        ? tx("sessions.pay.uploadingSecurely")
+                        : tx("sessions.pay.aiScan")}
                   </span>
                   <Loader2 className="h-3 w-3 animate-spin text-gold" />
                 </div>
@@ -505,10 +505,10 @@ export function CinematicPaymentStage({
             >
               {uploadStep ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sending…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> {tx("sessions.pay.sending")}
                 </>
               ) : (
-                "Send to host"
+                tx("sessions.pay.sendToHost")
               )}
             </button>
           </motion.div>
@@ -523,13 +523,13 @@ export function CinematicPaymentStage({
             className="rounded-3xl border border-emerald-core/40 bg-gradient-onyx p-5"
           >
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-              Pay at venue
+              {tx("sessions.pay.payAtVenue")}
             </p>
-            <h3 className="mt-1 font-display text-lg font-bold text-pearl">Settle on arrival</h3>
+            <h3 className="mt-1 font-display text-lg font-bold text-pearl">{tx("sessions.pay.settleOnArrival")}</h3>
             <p className="mt-1 text-[12px] leading-relaxed text-mist">
-              The host will be notified. Show this confirmation when you check in.
+              {tx("sessions.pay.venueNote")}
               {(myPay.data as any)?.method === "upload" && canChangePendingMethod
-                ? " A receipt is awaiting host review. Do not switch if money was already transferred."
+                ? tx("sessions.pay.venueNoteUpload")
                 : ""}
             </p>
             <div className="mt-4 flex gap-2">
@@ -537,13 +537,13 @@ export function CinematicPaymentStage({
                 onClick={() => setStage("idle")}
                 className="flex-1 rounded-full border border-border bg-card py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
               >
-                Back
+                {tx("sessions.pay.back")}
               </button>
               <button
                 onClick={handleVenue}
                 className="flex-1 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
               >
-                Confirm
+                {tx("sessions.pay.confirm")}
               </button>
             </div>
           </motion.div>
@@ -559,7 +559,7 @@ export function CinematicPaymentStage({
           >
             <Loader2 className="h-8 w-8 animate-spin text-emerald-glow" />
             <p className="mt-3 text-[11px] uppercase tracking-[0.28em] text-mist">
-              Sending to host…
+              {tx("sessions.pay.sendingToHost")}
             </p>
           </motion.div>
         )}
