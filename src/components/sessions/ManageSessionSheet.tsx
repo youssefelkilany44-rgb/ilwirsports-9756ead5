@@ -708,16 +708,28 @@ function formatIsoHuman(iso: string | null | undefined): string {
   return `${time} · ${day}`;
 }
 
-function durationLabel(startIso: string, endIso: string | null): string {
-  if (!startIso || !endIso) return "Open-ended";
+function durationLabel(
+  startIso: string,
+  endIso: string | null,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (!startIso || !endIso) return t("manage.editor.durationOpen");
   const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
-  if (!Number.isFinite(ms) || ms <= 0) return "End before start";
+  if (!Number.isFinite(ms) || ms <= 0) return t("manage.editor.durationInvalid");
   const mins = Math.round(ms / 60_000);
-  if (mins < 60) return `${mins} min`;
+  if (mins < 60) return t("manage.editor.durationMin", { n: mins });
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
 }
+
+const IMPACT_KEYS: Record<string, string> = {
+  "Title change is announced to joined players.": "manage.editor.impact.title",
+  "Time change notifies the squad (push + chat).": "manage.editor.impact.time",
+  "Capacity change re-evaluates waitlist promotion.": "manage.editor.impact.capacity",
+  "Fee change is visible to players immediately.": "manage.editor.impact.fee",
+  "Cosmetic edit — no notification sent.": "manage.editor.impact.cosmetic",
+};
 
 function UnifiedEditorView({
   session,
@@ -737,6 +749,7 @@ function UnifiedEditorView({
   onBack: () => void;
   onDone: () => void;
 }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
 
@@ -837,10 +850,10 @@ function UnifiedEditorView({
     onSuccess: async (res: any) => {
       toast.success(
         res?.priority === "high"
-          ? "Squad notified instantly"
+          ? t("manage.editor.toastNotified")
           : res?.priority === "medium"
-            ? "Update sent to squad"
-            : "Saved",
+            ? t("manage.note.toastSent")
+            : t("manage.editor.toastSaved"),
       );
       // Reset baseline from the persisted server result — no local-first.
       const nextSnap = applyPersistedSessionResult(snapshot, res);
@@ -857,20 +870,18 @@ function UnifiedEditorView({
       console.error("[manage-session] save error", e);
       const message = String(e?.message ?? e ?? "");
       if (message.includes("CAPACITY_BELOW_OCCUPIED")) {
-        toast.error("Couldn't update the session", {
-          description:
-            "Capacity can't drop below the players who already joined or attended. Remove them first or pick a larger number.",
+        toast.error(t("manage.editor.toastFail"), {
+          description: t("manage.editor.errCapBelow"),
         });
         return;
       }
       if (message.includes("CAPACITY_MANAGED_BY_LINEUP")) {
-        toast.error("Couldn't update the session", {
-          description:
-            "Capacity follows the active lineup. Change the team count or bench per team in Format instead.",
+        toast.error(t("manage.editor.toastFail"), {
+          description: t("manage.editor.errCapLineup"),
         });
         return;
       }
-      toast.error("Couldn't update the session", { description: "Please try again." });
+      toast.error(t("manage.editor.toastFail"), { description: t("manage.cancel.toastFailDesc") });
     },
   });
 
@@ -883,25 +894,25 @@ function UnifiedEditorView({
   const fieldErrors = {
     title:
       trimmedTitle.length === 0
-        ? "Title is required"
+        ? t("manage.editor.err.titleRequired")
         : trimmedTitle.length > 120
-          ? "Title is too long (max 120)"
+          ? t("manage.editor.err.titleLong")
           : null,
     capacity:
       capacity === "" || !Number.isFinite(capNum)
-        ? "Capacity is required"
+        ? t("manage.editor.err.capRequired")
         : capNum < 2
-          ? "Capacity must be at least 2"
+          ? t("manage.editor.err.capMin")
           : capNum > 200
-            ? "Capacity max is 200"
+            ? t("manage.editor.err.capMax")
             : null,
     fee:
       fee === "" || !Number.isFinite(feeNum)
-        ? "Fee is required"
+        ? t("manage.editor.err.feeRequired")
         : feeNum < 0
-          ? "Fee cannot be negative"
+          ? t("manage.editor.err.feeNegative")
           : null,
-    end: endBeforeStart ? "End must be after start" : null,
+    end: endBeforeStart ? t("manage.editor.err.endAfterStart") : null,
   } as const;
   const hasFieldErrors = Object.values(fieldErrors).some((v) => v);
 
@@ -923,26 +934,26 @@ function UnifiedEditorView({
     status: "active" | "deferred";
     deferredCopy?: string;
   }> = [
-    { key: "essentials", label: "Essentials", status: "active" },
-    { key: "schedule", label: "Schedule", status: "active" },
-    { key: "communication", label: "Communication", status: "active" },
+    { key: "essentials", label: t("manage.editor.railEssentials"), status: "active" },
+    { key: "schedule", label: t("manage.editor.railSchedule"), status: "active" },
+    { key: "communication", label: t("manage.editor.railCommunication"), status: "active" },
     {
       key: "venue",
-      label: "Venue",
+      label: t("manage.editor.railVenue"),
       status: "deferred",
-      deferredCopy: "Open “Update venue” from the Manage menu",
+      deferredCopy: t("manage.editor.deferredVenue"),
     },
     {
       key: "history",
-      label: "History",
+      label: t("manage.editor.railHistory"),
       status: "deferred",
-      deferredCopy: "Open Change History from the Manage menu",
+      deferredCopy: t("manage.editor.deferredHistory"),
     },
     {
       key: "danger",
-      label: "Danger zone",
+      label: t("manage.editor.railDanger"),
       status: "deferred",
-      deferredCopy: "Cancel session lives in the Manage menu",
+      deferredCopy: t("manage.editor.deferredDanger"),
     },
   ];
 
@@ -952,16 +963,16 @@ function UnifiedEditorView({
   const serverDivergent = useMemo(() => {
     const serverSnap = snapshotFromSession(session);
     const changed: string[] = [];
-    if (serverSnap.title !== snapshot.title) changed.push("Title");
+    if (serverSnap.title !== snapshot.title) changed.push(t("manage.editor.changed.title"));
     if ((serverSnap.description ?? null) !== (snapshot.description ?? null))
-      changed.push("Description");
-    if (serverSnap.capacity !== snapshot.capacity) changed.push("Capacity");
-    if (serverSnap.fee_cents !== snapshot.fee_cents) changed.push("Fee");
-    if ((serverSnap.min_skill ?? null) !== (snapshot.min_skill ?? null)) changed.push("Skill");
-    if (serverSnap.start_at !== snapshot.start_at) changed.push("Kickoff");
-    if ((serverSnap.end_at ?? null) !== (snapshot.end_at ?? null)) changed.push("End time");
+      changed.push(t("manage.editor.description"));
+    if (serverSnap.capacity !== snapshot.capacity) changed.push(t("manage.editor.capacity"));
+    if (serverSnap.fee_cents !== snapshot.fee_cents) changed.push(t("manage.history.field.fee"));
+    if ((serverSnap.min_skill ?? null) !== (snapshot.min_skill ?? null)) changed.push(t("manage.editor.changed.skill"));
+    if (serverSnap.start_at !== snapshot.start_at) changed.push(t("manage.editor.kickoff"));
+    if ((serverSnap.end_at ?? null) !== (snapshot.end_at ?? null)) changed.push(t("manage.history.field.end_at"));
     return changed;
-  }, [session, snapshot]);
+  }, [session, snapshot, t]);
 
   const [staleDismissed, setStaleDismissed] = useState(false);
   const showStaleBanner = dirty && serverDivergent.length > 0 && !staleDismissed;
@@ -971,7 +982,7 @@ function UnifiedEditorView({
     setSnapshot(nextSnap);
     setDraft(draftFromSnapshot(nextSnap));
     setStaleDismissed(false);
-    toast.success("Editor refreshed with the latest session details");
+    toast.success(t("manage.editor.refreshed"));
   };
 
   return (
@@ -979,7 +990,7 @@ function UnifiedEditorView({
       {/* SECTION RAIL (desktop) + jump bar (mobile) ---------------------- */}
       <aside className="mb-3 md:mb-0">
         <nav
-          aria-label="Editor sections"
+          aria-label={t("manage.editor.sectionsAria")}
           className="flex gap-2 overflow-x-auto md:sticky md:top-2 md:flex-col md:gap-1 md:overflow-visible"
         >
           {rail.map((s) =>
@@ -1018,9 +1029,9 @@ function UnifiedEditorView({
             role="status"
             className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-[12px] text-pearl"
           >
-            <p className="font-semibold text-gold">This session changed elsewhere.</p>
+            <p className="font-semibold text-gold">{t("manage.editor.stale.title")}</p>
             <p className="mt-1 text-mist">
-              Review the latest details before saving. Changed on server:{" "}
+              {t("manage.editor.stale.body")}{" "}
               <span className="text-pearl">{serverDivergent.join(", ")}</span>.
             </p>
             <div className="mt-2 flex gap-2">
@@ -1029,14 +1040,14 @@ function UnifiedEditorView({
                 onClick={adoptServerBaseline}
                 className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
               >
-                Review latest
+                {t("manage.editor.reviewLatest")}
               </button>
               <button
                 type="button"
                 onClick={() => setStaleDismissed(true)}
                 className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
               >
-                Keep editing
+                {t("manage.editor.keepEditing")}
               </button>
             </div>
           </div>
@@ -1046,9 +1057,9 @@ function UnifiedEditorView({
             role="alert"
             className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-pearl"
           >
-            <p className="font-semibold text-destructive">Couldn't save your changes</p>
+            <p className="font-semibold text-destructive">{t("manage.editor.saveFailed")}</p>
             <p className="mt-1 text-mist">
-              {friendlyError(mut.error, "save your changes").description} Your draft is preserved.
+              {friendlyError(mut.error, "save your changes").description} {t("manage.editor.draftPreserved")}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
@@ -1057,29 +1068,29 @@ function UnifiedEditorView({
                 disabled={mut.isPending || hasFieldErrors || !dirty}
                 className="rounded-md border border-emerald-core/60 bg-emerald-core/20 px-3 py-1 text-[11px] font-bold text-emerald-glow hover:bg-emerald-core/30 disabled:opacity-50"
               >
-                Try again
+                {t("manage.editor.tryAgain")}
               </button>
               <button
                 type="button"
                 onClick={adoptServerBaseline}
                 className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
               >
-                Review latest
+                {t("manage.editor.reviewLatest")}
               </button>
               <button
                 type="button"
                 onClick={() => mut.reset()}
                 className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
               >
-                Keep editing
+                {t("manage.editor.keepEditing")}
               </button>
             </div>
           </div>
         )}
         {/* ESSENTIALS ------------------------------------------------------ */}
         <section ref={essentialsRef} className="space-y-3">
-          <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
-          <Field label="Title">
+          <SectionHeader label={t("manage.editor.essentials")} hint={t("manage.editor.essentialsHint")} />
+          <Field label={t("manage.editor.title")}>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -1089,7 +1100,7 @@ function UnifiedEditorView({
               <p className="mt-1 text-[11px] text-destructive">{fieldErrors.title}</p>
             )}
           </Field>
-          <Field label="Description" hint="Cosmetic edits won't notify the squad.">
+          <Field label={t("manage.editor.description")} hint={t("manage.editor.descriptionHint")}>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -1098,7 +1109,7 @@ function UnifiedEditorView({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Field label="Capacity">
+              <Field label={t("manage.editor.capacity")}>
                 <Input
                   type="number"
                   min={2}
@@ -1118,11 +1129,11 @@ function UnifiedEditorView({
               {/* Outside the <label> so it stays out of the input's accessible name. */}
               {capacityManagedByLineup && (
                 <p id="capacity-lineup-hint" className="mt-1 text-[10px] text-mist/80">
-                  Capacity follows the active lineup.
+                  {t("manage.editor.capacityLineup")}
                 </p>
               )}
             </div>
-            <Field label={`Fee (${session.currency})`}>
+            <Field label={t("manage.editor.fee", { currency: session.currency })}>
               <Input
                 type="number"
                 min={0}
@@ -1136,17 +1147,17 @@ function UnifiedEditorView({
               )}
             </Field>
           </div>
-          <Field label="Minimum skill">
+          <Field label={t("manage.editor.minSkill")}>
             <select
               value={minSkill}
               onChange={(e) => setMinSkill(e.target.value)}
               className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
             >
-              <option value="">Any level</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-              <option value="pro">Pro</option>
+              <option value="">{t("manage.editor.skill.any")}</option>
+              <option value="beginner">{t("manage.editor.skill.beginner")}</option>
+              <option value="intermediate">{t("manage.editor.skill.intermediate")}</option>
+              <option value="advanced">{t("manage.editor.skill.advanced")}</option>
+              <option value="pro">{t("manage.editor.skill.pro")}</option>
             </select>
           </Field>
           {/* Spec 017 FR-017-70: rename the share link; old links keep working. */}
@@ -1161,29 +1172,29 @@ function UnifiedEditorView({
 
         {/* SCHEDULE -------------------------------------------------------- */}
         <section ref={scheduleRef} className="space-y-3">
-          <SectionHeader label="Schedule" hint="Kickoff and end time" />
-          <Field label="Kickoff">
+          <SectionHeader label={t("manage.editor.schedule")} hint={t("manage.editor.scheduleHint")} />
+          <Field label={t("manage.editor.kickoff")}>
             <Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
             <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(startIso)}</p>
           </Field>
-          <Field label="End time (optional)">
+          <Field label={t("manage.editor.endOptional")}>
             <Input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
             <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(endIso)}</p>
           </Field>
           <div className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-            Duration:{" "}
+            {t("manage.editor.duration")}{" "}
             <span className={endBeforeStart ? "text-destructive" : "text-pearl"}>
-              {startIso ? durationLabel(startIso, endIso) : "—"}
+              {startIso ? durationLabel(startIso, endIso, t) : "—"}
             </span>
-            {endBeforeStart && <span className="ml-2 text-destructive">End is before start.</span>}
+            {endBeforeStart && <span className="ml-2 text-destructive">{t("manage.editor.endBeforeStartInline")}</span>}
           </div>
         </section>
 
         {/* COMMUNICATION --------------------------------------------------- */}
         <section ref={communicationRef} className="space-y-3">
           <SectionHeader
-            label="Communication"
-            hint="Send a one-time player update (separate from Save changes)"
+            label={t("manage.editor.communication")}
+            hint={t("manage.editor.communicationHint")}
           />
           <NoteView session={session} embedded onDone={onDone} onBack={() => {}} />
         </section>
@@ -1192,11 +1203,11 @@ function UnifiedEditorView({
         {impact.length > 0 && (
           <section className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-              Change impact
+              {t("manage.editor.impactTitle")}
             </p>
             <ul className="space-y-1 text-[12px] text-pearl">
               {impact.map((line, i) => (
-                <li key={i}>• {line}</li>
+                <li key={i}>• {IMPACT_KEYS[line] ? t(IMPACT_KEYS[line]) : line}</li>
               ))}
             </ul>
           </section>
@@ -1206,7 +1217,7 @@ function UnifiedEditorView({
         {serverDivergedFromBaseline && (
           <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
             <p className="text-[12px] font-semibold text-amber-200">
-              This session changed elsewhere. Review the latest details before saving.
+              {t("manage.editor.stale.short")}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -1218,14 +1229,14 @@ function UnifiedEditorView({
                 }}
                 className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
               >
-                Review latest
+                {t("manage.editor.reviewLatest")}
               </button>
               <button
                 type="button"
                 onClick={() => setSnapshot(serverSnapshot)}
                 className="rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
               >
-                Keep editing
+                {t("manage.editor.keepEditing")}
               </button>
             </div>
           </section>
@@ -1233,7 +1244,7 @@ function UnifiedEditorView({
 
         {/* STICKY ACTIONS -------------------------------------------------- */}
         <div className="sticky bottom-0 z-10 -mx-4 border-t border-emerald-core/25 bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] shadow-[0_-12px_25px_-18px_rgba(0,0,0,0.9)] backdrop-blur-md">
-          {dirty && <p className="mb-2 text-center text-[11px] text-gold">Unsaved changes</p>}
+          {dirty && <p className="mb-2 text-center text-[11px] text-gold">{t("manage.common.unsaved")}</p>}
           <Actions
             onBack={() => guard(onBack)}
             onSave={() => mut.mutate()}
