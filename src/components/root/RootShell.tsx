@@ -69,7 +69,12 @@ export function RootShell({
   const activeNetworks: readonly AdNetwork[] = enabledProviders ??
     (adProvider === "off" ? [] : [adProvider]);
   const loadAdSenseCode =
-    activeNetworks.includes("adsense") &&
+    // R266: the review bootstrap is independent of the owner's serving stack.
+    // During the AdSense review window the verification loader must stay on
+    // public routes even while another network (e.g. Adcash) is selected;
+    // otherwise selecting a non-AdSense provider silently removes the code
+    // Google's crawler needs to see.
+    (activeNetworks.includes("adsense") || adsReviewMode()) &&
     adsenseLoaderAllowed() &&
     !isAdForbiddenRoute(pathname) &&
     (!adsReviewMode() || isAdSenseVerificationRoute(pathname));

@@ -64,8 +64,11 @@ describe("R68 AdSense ownership verification without premature monetization", ()
     const loader = readFileSync(resolve(process.cwd(), "src/components/ads/AdSenseLoader.tsx"), "utf8");
     expect(root).toContain("adsenseLoaderAllowed()");
     expect(root).toContain("isAdSenseVerificationRoute(pathname)");
+    // R266: the review bootstrap survives a non-AdSense provider selection.
+    expect(root).toContain('activeNetworks.includes("adsense") || adsReviewMode()');
     expect(loader).toContain("adsenseLoaderAllowed()");
     expect(loader).toContain("adsReviewMode() && !isAdSenseVerificationRoute(currentPath)");
     expect(loader).toContain('message: "review-only AdSense bootstrap; no ad units"');
+    expect(loader).toContain("if (!adsReviewMode()) {");
   });
 });

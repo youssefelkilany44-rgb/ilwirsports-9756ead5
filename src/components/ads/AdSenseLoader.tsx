@@ -209,10 +209,15 @@ export function AdSenseLoader({ pathname, allowPublicReviewArticle = false, prov
   useEffect(() => {
     // R247: a site can detect Ezoic without running the AdSense loader too.
     if (provider !== "adsense") {
-      // A client-side admin/provider switch must not leave an existing
-      // Google ad SDK running while Ezoic owns the next page.
-      removeAdSenseScript();
-      return;
+      // R266: the review bootstrap is independent of the owner's serving
+      // stack. During the AdSense review window the verification loader
+      // stays on public verification routes even while another network is
+      // selected; outside review mode the provider switch still wins and a
+      // client-side switch must not leave the Google SDK running.
+      if (!adsReviewMode()) {
+        removeAdSenseScript();
+        return;
+      }
     }
     // 021 FR-041 — a forbidden route (worship, private messaging, checkout,
     // orders, library, settings, admin) must never load the SDK, whatever the
