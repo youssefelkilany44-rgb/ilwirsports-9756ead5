@@ -12,6 +12,7 @@
  * email.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { emailOptimizedImageUrl } from "@/lib/img";
 
 export type RewardShowcaseItem = {
   name: string;
@@ -79,7 +80,10 @@ export async function fetchRewardShowcase(limit = 3): Promise<RewardShowcase> {
       featured.push({
         name: String(p.title),
         slug: String(p.slug),
-        imageUrl: img.url,
+        // Mail clients fetch the raw URL: right-size it (1000w q80 via the
+        // render endpoint, or the local .webp sibling) so receipts stay fast
+        // on mobile data while staying crisp on retina screens.
+        imageUrl: emailOptimizedImageUrl(img.url),
         alt: img.alt || String(p.title),
       });
       if (featured.length >= limit) break;

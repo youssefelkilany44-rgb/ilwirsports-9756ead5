@@ -9,6 +9,22 @@
 const SUPABASE_RENDER = "/storage/v1/render/image/public/";
 const SUPABASE_OBJECT = "/storage/v1/object/public/";
 
+/**
+ * Cache-busting marker appended to every render-endpoint URL.
+ *
+ * Why: product images have been re-uploaded to the SAME storage path when
+ * they were upgraded to higher resolution (e.g. the duas artwork at
+ * products/af7fc8ea-duas-promo-1600x2000.webp went 640x800 -> 1600x2000 on
+ * 2026-11-24). Supabase edge POPs and browser caches key derived renditions
+ * by exact URL, so users kept being served the old low-res renditions
+ * (observed live: 640x800 for a width=750 request, 389x487 for width=480)
+ * while the stored original was already HD. Unknown query params pass
+ * through to the render service untouched, so `v` mints fresh cache keys
+ * without changing the rendition. Bump this when an image is ever replaced
+ * at an existing path — new uploads should always use fresh paths instead.
+ */
+export const SUPABASE_IMG_CONTENT_VERSION = "20261205";
+
 export type ImgFormat = "origin" | "webp" | "avif";
 
 export function isSupabaseStorageUrl(url: string) {
@@ -36,7 +52,23 @@ export function transformSupabaseImage(
   if (opts.height) u.searchParams.set("height", String(Math.round(opts.height)));
   if (opts.quality) u.searchParams.set("quality", String(opts.quality));
   if (opts.resize) u.searchParams.set("resize", opts.resize);
+  u.searchParams.set("v", SUPABASE_IMG_CONTENT_VERSION);
   return u.toString();
+}
+
+/**
+ * Product photo URL for transactional email (receipts, reward reminders).
+ * Email clients load the raw URL as-is: Supabase originals are multi-hundred
+ * KB and local /store PNGs are ~2.5MB, both heavy on mobile mail. Route
+ * Supabase art through the render endpoint at a mail-friendly width and
+ * prefer the verified local .webp sibling for bundled /store PNGs.
+ */
+export function emailOptimizedImageUrl(url: string): string {
+  if (!url) return url;
+  if (isSupabaseStorageUrl(url)) {
+    return transformSupabaseImage(url, { width: 1000, quality: 80, resize: "contain" });
+  }
+  return preferStaticWebp(url);
 }
 
 /**

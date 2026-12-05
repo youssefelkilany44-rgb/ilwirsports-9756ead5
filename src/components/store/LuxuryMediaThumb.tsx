@@ -1,5 +1,21 @@
 import { ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isSupabaseStorageUrl, preferStaticWebp, transformSupabaseImage } from "@/lib/img";
+
+/**
+ * Thumbs render at 48-80 CSS px but callers pass the catalog URL, which for
+ * Supabase-hosted art is the full original (hundreds of KB per cart line) and
+ * for bundled /store art the ~2.5MB PNG. Serve a right-sized rendition:
+ * 160w covers the 80px lg size at DPR-2; local PNGs swap to their verified
+ * .webp sibling. Signed/private-bucket URLs never match the public pattern
+ * and pass through untouched.
+ */
+function thumbOptimizedSrc(src: string): string {
+  if (isSupabaseStorageUrl(src)) {
+    return transformSupabaseImage(src, { width: 160, quality: 72, resize: "contain" });
+  }
+  return preferStaticWebp(src);
+}
 
 export interface LuxuryMediaThumbProps {
   src?: string | null;
@@ -71,7 +87,7 @@ export function LuxuryMediaThumb({
       {src ? (
         <>
           <img
-            src={src}
+            src={thumbOptimizedSrc(src)}
             alt={alt}
             loading="lazy"
             decoding="async"
