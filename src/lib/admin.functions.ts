@@ -3756,6 +3756,18 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
       );
     }
 
+    // Security: staff roles must never be granted on an unproven email
+    // address. Password sign-up can auto-confirm, so an attacker holding an
+    // invite link could register any address and match the string check
+    // above. Require the mailbox to be verified (confirmation email or a
+    // provider-verified identity) before inserting the role.
+    if (!u?.user?.email_confirmed_at) {
+      fail(
+        "INVITE_EMAIL_UNVERIFIED",
+        "Verify your email address first (open the confirmation link we sent), then accept the invite again.",
+      );
+    }
+
     {
       const { error: insErr } = await supabaseAdmin
         .from("user_roles")

@@ -6,6 +6,9 @@
  *   - INVITE_USED            — row.used_at is set
  *   - INVITE_EXPIRED         — row.expires_at < now
  *   - INVITE_EMAIL_MISMATCH  — user email ≠ invite.email
+ *   - INVITE_EMAIL_UNVERIFIED — user email matches but is not verified
+ *     (security: an auto-confirmed sign-up must not be enough to claim a
+ *     staff role from a leaked invite link)
  *   - happy path             — returns { ok: true, role }
  *
  * The error `code` field is the contract the invite route + the E2E spec
@@ -26,7 +29,10 @@ type InviteRow = {
 
 let invitesById: Record<string, InviteRow> = {};
 let invitesByToken: Record<string, InviteRow> = {};
-let userById: Record<string, { id: string; email: string } | null> = {};
+let userById: Record<
+  string,
+  { id: string; email: string; email_confirmed_at: string | null } | null
+> = {};
 let userRolesInserts: any[] = [];
 let inviteUpdates: any[] = [];
 
@@ -159,7 +165,13 @@ async function callAccept(token: string, userId = "user-1") {
 beforeEach(() => {
   invitesById = {};
   invitesByToken = {};
-  userById = { "user-1": { id: "user-1", email: "invitee@example.com" } };
+  userById = {
+    "user-1": {
+      id: "user-1",
+      email: "invitee@example.com",
+      email_confirmed_at: "2026-01-01T00:00:00Z",
+    },
+  };
   userRolesInserts = [];
   inviteUpdates = [];
 });
@@ -190,6 +202,20 @@ describe("acceptAdminInvite — categorized error codes", () => {
     await expect(callAccept("valid-token-1234")).rejects.toMatchObject({
       code: "INVITE_EMAIL_MISMATCH",
     });
+  });
+
+  it("INVITE_EMAIL_UNVERIFIED when the matching email is not verified", async () => {
+    seedInvite();
+    userById["user-1"] = {
+      id: "user-1",
+      email: "invitee@example.com",
+      email_confirmed_at: null,
+    };
+    await expect(callAccept("valid-token-1234")).rejects.toMatchObject({
+      code: "INVITE_EMAIL_UNVERIFIED",
+    });
+    // The attack path: no role may be inserted for an unproven address.
+    expect(userRolesInserts).toHaveLength(0);
   });
 
   it("happy path: returns { ok: true, role } and marks invite used", async () => {
