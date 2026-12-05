@@ -26,7 +26,7 @@ describe("034 Arena timer — pause/resume is not reset", () => {
     const code = source();
     expect(code).toContain("setRemaining(arenaSecondsRemaining(endAtRef.current, Date.now()))");
     expect(code).toContain("setHasStarted(true)");
-    expect(code).toContain('{hasStarted ? "Resume" : "Start"}');
+    expect(code).toContain('{hasStarted ? t("asa.resume") : t("asa.start")}');
     expect(code).not.toContain('if (!running) setRemaining(s.duration);');
     expect(code).toContain('if (running) return; // The live countdown is authoritative until paused.');
   });
@@ -81,8 +81,8 @@ describe("034 owner overrides and responsive hierarchy", () => {
     expect(code).toContain('<footer className="relative z-10');
     expect(code).toContain('<header className="sticky top-0 z-30');
     expect(code).toContain("disabled={running}");
-    expect(code).toContain('aria-label="Pause clock"');
-    expect(code).toContain('aria-label={hasStarted ? "Resume clock" : "Start clock"}');
+    expect(code).toContain('aria-label={t("asa.pause.aria")}');
+    expect(code).toContain('aria-label={hasStarted ? t("asa.resume.aria") : t("asa.start.aria")}');
   });
   it("chat bubble uses the same noncropping profile avatar at a recognizable size", () => {
     const chat = readFileSync("src/components/chat/ChatBubble.tsx", "utf8");
