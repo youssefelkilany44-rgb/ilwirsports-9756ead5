@@ -115,7 +115,7 @@ describe("Spec036 A69 — standalone Arena optional player names", () => {
     expect(file).toContain("Cancel rename");
     expect(file).toContain("Remove goal");
     expect(page).toContain("ArenaPlayerGoalsPanel");
-    expect(page).toContain("Top scorers");
+    expect(page).toContain('t("asa.scorers.title")');
     expect(page).toContain('const LS_KEY = "ilwir.staff-arena.v1"');
     expect(model+file).not.toMatch(/supabase|createServerFn|\.rpc\(|fetch\(/);
   });

@@ -58,7 +58,7 @@ describe("034 offline Arena game ledger", () => {
     const arena=readFileSync("src/components/arena/StandaloneArenaPage.tsx","utf8");
     expect(arena).toContain('const LS_ARCHIVE_KEY = "ilwir.arena.finished-series.v1";');
     expect(arena).toContain('aria-label={t("asa.games.aria")}');
-    expect(arena).toContain('aria-label="Arena final standings"');
+    expect(arena).toContain('aria-label={t("asa.standings.aria")}');
     expect(arena).toContain('const nextGame = () => {');
     expect(arena).toContain('goToGame(s.game + 1, true)');
     expect(arena).toContain('const startNewSeries = () => {');

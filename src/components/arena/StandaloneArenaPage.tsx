@@ -982,39 +982,39 @@ export function StandaloneArenaPage() {
       </main>
 
       {/* Local-only score archive; two team slots can host different named teams per game. */}
-      <section aria-label="Arena game history and standings" className="relative z-10 mx-auto w-full max-w-6xl border-t border-white/10 bg-[#07121a] px-3 py-3 sm:px-6">
+      <section aria-label={t("asa.history.aria")} className="relative z-10 mx-auto w-full max-w-6xl border-t border-white/10 bg-[#07121a] px-3 py-3 sm:px-6">
         <details className="group rounded-2xl border border-white/15 bg-white/[0.04] p-3" open={historyOpen} onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-black text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
-            <span className="flex min-w-0 flex-col gap-1"><span>Game history &amp; standings</span><span className="text-[11px] font-normal text-white/65 group-open:hidden">Tap to expand</span><span className="hidden text-[11px] font-normal text-white/65 group-open:inline">Tap to collapse</span></span>
-            <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-emerald-200">{savedGames.length} game(s) · offline <ChevronDown aria-hidden className="h-5 w-5 transition-transform group-open:rotate-180" /></span>
+            <span className="flex min-w-0 flex-col gap-1"><span>{t("asa.history.title")}</span><span className="text-[11px] font-normal text-white/65 group-open:hidden">{t("asa.history.expand")}</span><span className="hidden text-[11px] font-normal text-white/65 group-open:inline">{t("asa.history.collapse")}</span></span>
+            <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-emerald-200">{t("asa.history.count", { n: savedGames.length })} <ChevronDown aria-hidden className="h-5 w-5 transition-transform group-open:rotate-180" /></span>
           </summary>
           <div className="mt-3 space-y-4">
             {lastDeletionNotice && <p role="status" className="text-xs font-semibold text-emerald-200">{lastDeletionNotice}</p>}
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {savedGames.map((record) => (
                 <div key={record.game} className="rounded-xl border border-white/15 bg-[#122330] p-3 text-sm text-white">
-                  <div className="flex justify-between gap-2 text-xs font-bold uppercase tracking-wide text-white/65"><span>Game {record.game}</span><span>{record.completed ? "Completed" : "In progress"}</span></div>
+                  <div className="flex justify-between gap-2 text-xs font-bold uppercase tracking-wide text-white/65"><span>{t("asa.gameLabel", { game: record.game })}</span><span>{record.completed ? t("asa.history.completed") : t("asa.history.inProgress")}</span></div>
                   <div className="mt-2 flex items-center justify-between gap-2 font-bold"><span className="min-w-0 truncate">{record.leftName}</span><span className="shrink-0 text-lg tabular-nums text-amber-300">{record.leftScore} — {record.rightScore}</span><span className="min-w-0 truncate text-right">{record.rightName}</span></div>
-                  <div className="mt-1 text-xs text-white/65">Fouls {record.leftFouls}–{record.rightFouls} · Red cards {record.leftReds}–{record.rightReds}</div>
+                  <div className="mt-1 text-xs text-white/65">{t("asa.history.foulsReds", { lf: record.leftFouls, rf: record.rightFouls, lr: record.leftReds, rr: record.rightReds })}</div>
                   <button type="button" onClick={() => deleteRecordedGame(record.game)} disabled={running || s.seriesFinalized}
-                    aria-label={`Delete game ${record.game} from local history`}
+                    aria-label={t("asa.history.deleteAria", { game: record.game })}
                     className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-400/35 px-3 text-xs font-bold text-red-200 hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-40">
-                    <Trash2 className="h-4 w-4" aria-hidden /> Delete game
+                    <Trash2 className="h-4 w-4" aria-hidden /> {t("asa.history.delete")}
                   </button>
                 </div>
               ))}
             </div>
             {standings.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[310px] text-left text-xs text-white" aria-label="Arena final standings">
-                  <thead className="border-b border-white/20 text-[10px] uppercase tracking-wide text-emerald-200"><tr><th className="py-2">Team</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>
+                <table className="w-full min-w-[310px] text-left text-xs text-white" aria-label={t("asa.standings.aria")}>
+                  <thead className="border-b border-white/20 text-[10px] uppercase tracking-wide text-emerald-200"><tr><th className="py-2">{t("asa.standings.team")}</th><th>{t("asa.standings.played")}</th><th>{t("asa.standings.w")}</th><th>{t("asa.standings.d")}</th><th>{t("asa.standings.l")}</th><th>{t("asa.standings.gd")}</th><th>{t("asa.standings.pts")}</th></tr></thead>
                   <tbody>{standings.map((row) => <tr key={row.name} className="border-b border-white/10"><th className="py-2 pr-2 font-bold">{row.name}</th><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.gd}</td><td className="font-black text-emerald-300">{row.points}</td></tr>)}</tbody>
                 </table>
-                <p className="mt-2 text-xs text-white/60">Completed games only · win 3 points, draw 1 point. Teams are grouped by the name you enter.</p>
+                <p className="mt-2 text-xs text-white/60">{t("asa.standings.note")}</p>
               </div>
-            ) : <p className="text-sm text-white/70">Use Next game or Finalize to record a completed result.</p>}
-            <section aria-label="Arena top scorers" className="rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
-              <h3 className="text-xs font-black uppercase tracking-[0.14em] text-amber-200">Top scorers</h3>
+            ) : <p className="text-sm text-white/70">{t("asa.standings.empty")}</p>}
+            <section aria-label={t("asa.scorers.aria")} className="rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
+              <h3 className="text-xs font-black uppercase tracking-[0.14em] text-amber-200">{t("asa.scorers.title")}</h3>
               {topScorers.length > 0 ? (
                 <ol className="mt-2 space-y-1.5">
                   {topScorers.map((row, i) => (
@@ -1022,27 +1022,27 @@ export function StandaloneArenaPage() {
                       className="flex min-w-0 items-center gap-3 rounded-lg bg-white/[0.04] px-2.5 py-2 text-xs">
                       <span className="w-5 shrink-0 font-black tabular-nums text-amber-300">{i + 1}.</span>
                       <span className="min-w-0 flex-1 truncate font-bold text-white">{row.name}<span className="ml-1.5 text-[11px] font-normal text-white/55">{row.team}</span></span>
-                      <span className="shrink-0 font-black tabular-nums text-emerald-300">{row.goals} {row.goals === 1 ? "goal" : "goals"}</span>
+                      <span className="shrink-0 font-black tabular-nums text-emerald-300">{row.goals} {t(row.goals === 1 ? "asa.scorers.goal" : "asa.scorers.goals")}</span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="mt-2 text-xs text-white/65">Optional: assign a player to a goal to start a local top-scorer table. Unassigned team goals still count in the match score.</p>
+                <p className="mt-2 text-xs text-white/65">{t("asa.scorers.empty")}</p>
               )}
-              <p className="mt-2 text-[11px] text-white/45">This device only Â· current series Â· not official session statistics.</p>
+              <p className="mt-2 text-[11px] text-white/45">{t("asa.scorers.deviceOnly")}</p>
             </section>
             {archives.length > 0 && <div>
-              <button type="button" onClick={() => setShowArchives((v) => !v)} aria-expanded={showArchives} className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-bold text-emerald-200">Past finalized series ({archives.length})</button>
+              <button type="button" onClick={() => setShowArchives((v) => !v)} aria-expanded={showArchives} className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-bold text-emerald-200">{t("asa.archive.button", { n: archives.length })}</button>
               {showArchives && <ul className="mt-2 space-y-2">{archives.map((archive) => (
-                <li key={archive.finishedAt} className="rounded-lg border border-white/10 p-2 text-xs text-white/80">{new Date(archive.finishedAt).toLocaleString()} · {archive.games.length} game(s) · {arenaStandings(archive.games).map((v) => v.name).join(", ")}</li>
+                <li key={archive.finishedAt} className="rounded-lg border border-white/10 p-2 text-xs text-white/80">{t("asa.archive.item", { date: new Date(archive.finishedAt).toLocaleString(), n: archive.games.length, teams: arenaStandings(archive.games).map((v) => v.name).join(", ") })}</li>
               ))}</ul>}
             </div>}
           </div>
         </details>
         {s.seriesFinalized && (
           <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-4 text-white">
-            <div><p className="text-lg font-black">Series finalized</p><p className="text-xs text-white/75">Saved offline in this browser. Close returns to a neutral scoreboard next time.</p></div>
-            <button type="button" onClick={startNewSeries} className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-black text-black">Start new series</button>
+            <div><p className="text-lg font-black">{t("asa.finalized.title")}</p><p className="text-xs text-white/75">{t("asa.finalized.body")}</p></div>
+            <button type="button" onClick={startNewSeries} className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-black text-black">{t("asa.finalized.newSeries")}</button>
           </div>
         )}
       </section>
