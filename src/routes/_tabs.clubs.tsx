@@ -251,7 +251,7 @@ function ClubsPage() {
                       : "border border-gold/20 bg-card text-mist")
                   }
                 >
-                  {s.name}
+                  {sportDisplayName(t, s.name)}
                 </button>
               ))}
             </div>

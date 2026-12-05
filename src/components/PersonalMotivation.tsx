@@ -103,8 +103,10 @@ export function PersonalMotivation({
   // the action sentence or screen readers hear "Discount.. Open".
   const cleanMessage = message?.replace(/[.\s]+$/, "");
   const aria = cleanMessage
-    ? `${cleanMessage}. Open Rewards page${next ? `, next unlock at level ${next.level}` : ""}.`
-    : "Open Rewards page";
+    ? next
+      ? t("mot.openRewardsWithNext", { message: cleanMessage, level: next.level })
+      : `${cleanMessage}. ${t("mot.openRewards")}.`
+    : t("mot.openRewards");
 
   // 401 fallback: prompt the user to sign in instead of showing a blank card.
   if (stalled) return null;
@@ -235,7 +237,7 @@ export function PersonalMotivation({
           className="col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full border border-emerald-core bg-emerald-core px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-sm"
         >
           <Gift className="h-3 w-3" />
-          Rewards
+          {t("mot.rewards")}
           <ChevronRight className="h-3 w-3" />
         </span>
 
