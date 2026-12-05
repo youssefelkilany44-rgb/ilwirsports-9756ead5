@@ -32,6 +32,8 @@ export interface OrderReviewModalProps {
   isFree?: boolean;
   products: ReviewableOrderProduct[];
   initialProductId?: string | null;
+  /** Star 1..5 preselected from an email deep link (`?rating=`). Applies to the deep-linked product only. */
+  initialRating?: number | null;
   onSubmitted?: (productId: string, productSlug?: string | null) => void;
 }
 
@@ -46,6 +48,7 @@ export function OrderReviewModal({
   isFree = false,
   products,
   initialProductId,
+  initialRating = null,
   onSubmitted,
 }: OrderReviewModalProps) {
   const qc = useQueryClient();
@@ -75,11 +78,15 @@ export function OrderReviewModal({
 
   useEffect(() => {
     if (!selected) return;
-    setRating(selected.existingReview?.rating ?? 0);
+    const preselect =
+      initialRating && initialRating >= 1 && initialRating <= 5 && selected.productId === initialProductId
+        ? initialRating
+        : null;
+    setRating(preselect ?? selected.existingReview?.rating ?? 0);
     setHoverRating(0);
     setBody(selected.existingReview?.body ?? "");
     setPhotoUrl(selected.existingReview?.photo_url ?? null);
-  }, [selected]);
+  }, [selected, initialRating, initialProductId]);
 
   const copy = useMemo(
     () =>

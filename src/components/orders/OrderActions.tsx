@@ -46,6 +46,7 @@ import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n";
 import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
+import { isOrderReviewable } from "@/lib/store/order-review-gate";
 import {
   OrderReviewModal,
   type ReviewableOrderProduct,
@@ -86,6 +87,10 @@ export interface OrderActionsProps {
   reviewableProducts?: ReviewableOrderProduct[];
   /** Optional product id from `?review=<productId>` deep link to auto-open the modal. */
   autoOpenReviewProductId?: string | null;
+  /** Optional `?rating=1..5` deep-link value preselected in the review modal. */
+  autoOpenReviewRating?: number | null;
+  /** True when some line physically ships (digital-only paid orders may review without a courier step). */
+  needsShipping?: boolean;
 }
 
 export function OrderActions({
@@ -99,6 +104,8 @@ export function OrderActions({
   canContinueCheckout = false,
   reviewableProducts = [],
   autoOpenReviewProductId = null,
+  autoOpenReviewRating = null,
+  needsShipping = false,
 }: OrderActionsProps) {
   const { t } = useI18n();
   const settled = SETTLED_STATUSES.has(status);
@@ -106,7 +113,7 @@ export function OrderActions({
   const showDownload = hasDownload && settled;
   const showRefund = settled && !isFree && (totalCents === undefined || totalCents > 0);
   const showContinue = canContinueCheckout && status === "pending" && !isFree;
-  const showReview = settled && reviewableProducts.length > 0;
+  const showReview = isOrderReviewable({ status, isFree, hasDownload, needsShipping }) && reviewableProducts.length > 0;
 
   return (
     // No `border-t` on the row: the card's Total line above already draws one
@@ -185,6 +192,7 @@ export function OrderActions({
           isFree={isFree}
           products={reviewableProducts}
           autoOpenProductId={autoOpenReviewProductId}
+          autoOpenRating={autoOpenReviewRating}
         />
       ) : null}
 
@@ -201,12 +209,14 @@ function OrderReviewTrigger({
   isFree,
   products,
   autoOpenProductId,
+  autoOpenRating = null,
 }: {
   orderId: string;
   orderRef: string;
   isFree: boolean;
   products: ReviewableOrderProduct[];
   autoOpenProductId?: string | null;
+  autoOpenRating?: number | null;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -253,6 +263,7 @@ function OrderReviewTrigger({
         isFree={isFree}
         products={products}
         initialProductId={autoOpenProductId}
+        initialRating={autoOpenRating}
       />
     </>
   );

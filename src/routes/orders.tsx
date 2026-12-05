@@ -28,6 +28,7 @@ import {
   orderHasDownloadLine,
   orderNeedsShipping,
 } from "@/lib/store/order-fulfilment";
+import { isOrderReviewable, parseReviewRating } from "@/lib/store/order-review-gate";
 import { formatOrderRef } from "@/lib/store/order-contact";
 import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
 import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
@@ -78,11 +79,12 @@ function renderOrderLine(it: any, currency: string, t: (key: string, vars?: Reco
 function OrdersPage() {
   const { t } = useI18n();
   const search = (() => {
-    if (typeof window === "undefined") return { order: undefined, review: undefined };
+    if (typeof window === "undefined") return { order: undefined, review: undefined, rating: undefined };
     const sp = new URLSearchParams(window.location.search);
     return {
       order: sp.get("order") || undefined,
       review: sp.get("review") || undefined,
+      rating: sp.get("rating") || undefined,
     };
   })();
   const [historyView, setHistoryView] = useState<CustomerOrderView>("all");
@@ -315,6 +317,7 @@ function OrdersPage() {
               storeContactSettled={storeContactSettled}
               deepLinkOrderId={search.order ?? null}
               deepLinkReviewId={search.review ?? null}
+              deepLinkRating={parseReviewRating(search.rating)}
             /> : (
               <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-mist">
                 No orders in this status. Choose another view to see your history.
@@ -391,12 +394,14 @@ function OrdersVirtualList({
   storeContactSettled,
   deepLinkOrderId = null,
   deepLinkReviewId = null,
+  deepLinkRating = null,
 }: {
   orders: any[];
   whatsappNumber: string | null;
   storeContactSettled: boolean;
   deepLinkOrderId?: string | null;
   deepLinkReviewId?: string | null;
+  deepLinkRating?: number | null;
 }) {
   const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -682,9 +687,14 @@ function OrdersVirtualList({
                   totalCents={o.total_cents}
                   canContinueCheckout={canContinueCheckout}
                   reviewableProducts={o.reviewable_products ?? []}
+                  needsShipping={ships}
                   autoOpenReviewProductId={
-                    deepLinkOrderId && deepLinkOrderId === o.id ? deepLinkReviewId : null
+                    deepLinkOrderId && deepLinkOrderId === o.id &&
+                    isOrderReviewable({ status: o.status, isFree, hasDownload, needsShipping: ships })
+                      ? deepLinkReviewId
+                      : null
                   }
+                  autoOpenReviewRating={deepLinkOrderId && deepLinkOrderId === o.id ? deepLinkRating : null}
                 />
               ) : (
                 // Same grid, same cell count as the settled row below: the
@@ -698,7 +708,10 @@ function OrdersVirtualList({
                   isFree={isFree}
                   totalCents={o.total_cents}
                   canContinueCheckout={canContinueCheckout}
-                  hasReviewable={(o.reviewable_products?.length ?? 0) > 0}
+                  hasReviewable={
+                    (o.reviewable_products?.length ?? 0) > 0 &&
+                    isOrderReviewable({ status: o.status, isFree, hasDownload, needsShipping: ships })
+                  }
                 />
               )}
               <details className="mt-3 rounded-lg border border-border/80 bg-background/30 px-3 py-2">
