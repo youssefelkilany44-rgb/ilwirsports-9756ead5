@@ -21,6 +21,7 @@ import {
   CURRENT_TERMS_VERSION,
 } from "@/lib/legal-versions";
 import { useI18n } from "@/lib/i18n";
+import { recordLegalAcceptance } from "@/lib/legal-acceptance";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -113,30 +114,16 @@ export function ConsentManagementSettings() {
   async function accept(keys: DocKey[]) {
     if (!userId || keys.length === 0) return;
     setBusy(keys.length === 1 ? keys[0] : "all");
-    const now = new Date().toISOString();
     const ctx = await collectAuditContext();
-    const patch: Record<string, string | null> = {
-      legal_accepted_ip: ctx.ip,
-      legal_accepted_region: ctx.region,
-      legal_accepted_language: ctx.language ?? locale,
-      legal_accepted_device: ctx.device,
-    };
-    if (keys.includes("terms")) {
-      patch.terms_version_accepted = CURRENT_TERMS_VERSION;
-      patch.terms_accepted_at = now;
-    }
-    if (keys.includes("privacy")) {
-      patch.privacy_version_accepted = CURRENT_PRIVACY_VERSION;
-      patch.privacy_accepted_at = now;
-    }
-    if (keys.includes("guidelines")) {
-      patch.guidelines_version_accepted = CURRENT_GUIDELINES_VERSION;
-      patch.guidelines_accepted_at = now;
-    }
-    const { error } = await supabase
-      .from("profiles_private")
-      .update(patch as never)
-      .eq("id", userId);
+    const { error } = await recordLegalAcceptance(
+      userId,
+      {
+        terms: keys.includes("terms"),
+        privacy: keys.includes("privacy"),
+        guidelines: keys.includes("guidelines"),
+      },
+      { ip: ctx.ip, region: ctx.region, language: ctx.language ?? locale, device: ctx.device },
+    );
     setBusy(null);
     if (error) {
       toast.error(t("consent.acceptFailed"));
