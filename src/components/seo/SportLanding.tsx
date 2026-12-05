@@ -9,6 +9,7 @@
 
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
+import { staticGuidesForSport } from "@/lib/static-guides";
 import type { CityEditorialLink } from "@/lib/city-editorial-links";
 import type { CitySessionSummary } from "@/lib/city-seo-content";
 import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
@@ -42,6 +43,17 @@ export interface SportLandingProps {
   secondaryCta?: { label: string; to: string };
 }
 
+function mergeGuides(
+  first: CityEditorialLink[],
+  second: CityEditorialLink[],
+  max = 6,
+): CityEditorialLink[] {
+  const seen = new Set<string>();
+  return [...first, ...second]
+    .filter((g) => (seen.has(g.slug) ? false : (seen.add(g.slug), true)))
+    .slice(0, max);
+}
+
 export function SportLanding(props: SportLandingProps) {
   const {
     sport,
@@ -51,10 +63,12 @@ export function SportLanding(props: SportLandingProps) {
     faqs,
     cities,
     cityData,
-    editorialGuides = [],
+    editorialGuides: dbGuides = [],
     primaryCta = { label: "Find a session", to: "/discover" },
     secondaryCta = { label: "Host one", to: "/host" },
   } = props;
+  // DB guides first, then the hand-written guides for this sport, deduped by slug.
+  const editorialGuides = mergeGuides(dbGuides, staticGuidesForSport(sport));
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">

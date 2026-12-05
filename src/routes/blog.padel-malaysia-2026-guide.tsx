@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/padel-malaysia-2026-guide")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · MALAYSIA"
       title="Padel Malaysia 2026 Guide — Clubs, Costs & How to Start"
       intro="Padel has gone from a curiosity to one of the Klang Valley's fastest-growing racquet sports, and new courts are opening steadily across KL, Subang, Petaling Jaya and Cyberjaya. Here's everything you need to know to start playing padel in Malaysia this month."

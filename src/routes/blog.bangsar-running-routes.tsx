@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/bangsar-running-routes")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · BANGSAR & DAMANSARA"
       title="The Best 5km & 10km Running Routes in Bangsar & Damansara"
       intro="Bangsar and Damansara are deceptively good running country: leafy, undulating, and connected to some of KL's best green corridors, if you know where to string them together. The hills are real, though, and so is the heat. Here is how to plan a 5km or 10km that works, and how to make yourself actually run it."

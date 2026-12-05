@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/women-sports-malaysia")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · MALAYSIA"
       title="Women's Sports in Malaysia — Where to Play in 2026"
       intro="Casual sports in Malaysia have historically been a men's world. That's quietly changing — women-only futsal slots, hijab-friendly padel sessions and beginner badminton ladders are all findable if you know what to look for. Here's how."

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/sports-near-me-malaysia")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="GUIDE · MALAYSIA"
       title="Sports Near Me — How to Find Games in Malaysia Tonight"
       intro="You can play. You have the gear. You have the time tonight. But the WhatsApp group is dead, Instagram shows nothing useful, and Google Maps lists courts without telling you which have an open game. Here's the actual playbook for finding sports near you in Malaysia in 2026."

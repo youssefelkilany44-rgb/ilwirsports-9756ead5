@@ -3,6 +3,7 @@
  * no auth, no app chrome, optimized for crawlability and reading.
  */
 import { Link } from "@tanstack/react-router";
+import { relatedStaticGuides } from "@/lib/static-guides";
 import { APP_BRAND } from "@/lib/routes";
 import { BadgeCheck } from "lucide-react";
 
@@ -16,6 +17,8 @@ export interface BlogPostProps {
   author?: { name: string; role: string; profileSlug?: string };
   /** ISO yyyy-mm-dd; rendered next to the byline. */
   datePublished?: string;
+  /** Route slug (without /blog/); enables the related-guides block. */
+  slug?: string;
 }
 
 export function BlogPost({
@@ -26,7 +29,9 @@ export function BlogPost({
   cta,
   author,
   datePublished,
+  slug,
 }: BlogPostProps) {
+  const related = slug ? relatedStaticGuides(slug) : [];
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
       <div className="sticky top-0 z-10 border-b border-border/30 bg-background/90 px-4 py-3 backdrop-blur-md">
@@ -108,6 +113,24 @@ export function BlogPost({
             </section>
           ))}
         </article>
+
+        {related.length > 0 && (
+          <nav aria-label="Related guides" className="mt-12">
+            <h2 className="font-display text-xl font-semibold">Related guides</h2>
+            <ul className="mt-4 grid gap-3">
+              {related.map((g) => (
+                <li key={g.slug}>
+                  <a
+                    href={`/blog/${g.slug}`}
+                    className="block rounded-2xl border border-gold/20 bg-card/40 px-5 py-4 text-sm font-semibold text-pearl transition hover:border-gold/40 hover:text-gold"
+                  >
+                    {g.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         {cta && (
           <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">

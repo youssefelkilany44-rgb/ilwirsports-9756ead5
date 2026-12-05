@@ -17,6 +17,7 @@ export const Route = createFileRoute("/blog/how-to-host-your-first-sports-sessio
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="PLAYBOOK · HOSTS"
       title="How to Host Your First Sports Session (Without the Drama)"
       intro="Anyone can book a court. The hard part is filling it with the right people, collecting the money before game day, and avoiding the 'sorry bro can't make it' message at 6 PM. Here's a hosting playbook built from how regular ILWIR hosts actually run their sessions."

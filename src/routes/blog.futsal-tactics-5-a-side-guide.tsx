@@ -19,6 +19,7 @@ export const Route = createFileRoute("/blog/futsal-tactics-5-a-side-guide")({
     }),
   component: () => (
     <BlogPost
+      slug={PATH.replace("/blog/", "")}
       eyebrow="TACTICS · FUTSAL"
       title="5-a-Side Futsal Tactics: Diamond vs Square Formations"
       intro="Most amateur 5-a-side is chaos: everyone attacks, nobody covers, and the game becomes a series of end-to-end counters that the fitter team wins. It does not have to be. With four outfield players and a keeper, two simple shapes, the diamond and the square, turn that chaos into a game you can actually control. Here is how each works and when to pick it."
