@@ -84,6 +84,16 @@ import { evaluateSessionAccess } from "@/lib/session-access";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
 import { useI18n } from "@/lib/i18n";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SPLIT_HALVES_RELEASE_ENABLED, splitHalvesConfigSchema, splitHalvesTierLabel } from "@/lib/sessions/split-halves";
 import { withSplitHalvesWhatsAppDetails } from "@/lib/sessions/split-halves-whatsapp-share";
 import { useSessionSplitHalvesBadges } from "@/hooks/use-session-split-halves-badges";
@@ -368,6 +378,7 @@ function SessionDetailPageInner() {
   const [showCategorySheet, setShowCategorySheet] = useState(false);
   const [paymentChoiceOpen, setPaymentChoiceOpen] = useState(false);
   const [acting, setActing] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -2725,6 +2736,37 @@ function SessionDetailPageInner() {
         onSavedJoin={() => void resumeJoinAfterProfile()}
       />
 
+      <AlertDialog open={leaveConfirmOpen} onOpenChange={setLeaveConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {myPart?.status === "waitlist"
+                ? t("sd.leave.waitlistTitle")
+                : t("sd.leave.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {myPart?.status === "waitlist"
+                ? t("sd.leave.waitlistBody")
+                : (s.fee_cents ?? 0) > 0
+                  ? t("sd.leave.bodyPaid")
+                  : t("sd.leave.body")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={acting}>{t("sd.leave.stay")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={acting}
+              onClick={() => {
+                setLeaveConfirmOpen(false);
+                void doLeave();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("sd.leave.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <SessionDetailActionBar
         session={s}
         sessionId={sessionId}
@@ -2740,7 +2782,7 @@ function SessionDetailPageInner() {
         accessError={accessError}
         myReqStatus={myReqStatus}
         onCancelSession={doCancel}
-        onLeave={doLeave}
+        onLeave={() => setLeaveConfirmOpen(true)}
         onRequestAccess={doRequestAccess}
         onCancelRequest={doCancelRequest}
         onJoinIntent={openJoinIntent}

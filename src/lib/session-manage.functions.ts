@@ -534,6 +534,23 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
 
+    // A capacity increase opens seats: fill them from the waitlist (service
+    // role, atomic, loops until the RPC returns NULL). Never fails the edit.
+    if (p.capacity !== undefined && p.capacity > current.capacity) {
+      try {
+        const { promoteWaitlistAfterCapacityIncrease } = await import(
+          "@/lib/session-waitlist-promote.server"
+        );
+        await promoteWaitlistAfterCapacityIncrease(
+          supabaseAdmin as any,
+          data.session_id,
+          current.title ?? null,
+        );
+      } catch (e: any) {
+        console.warn("[session-edit] waitlist promotion failed", e?.message ?? e);
+      }
+    }
+
     // FR-013: flipping `include_host` must move the participant count, not only
     // the audit line. The RPC seats or unseats the host row in the same
     // transaction as the flag, under the session row lock.
