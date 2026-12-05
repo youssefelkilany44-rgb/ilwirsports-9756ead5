@@ -203,10 +203,10 @@ function KpiCards() {
         },
         {
           key: "sessions_7d",
-          label: "Sessions",
+          label: "Sessions created",
           value: fmt(data.sessions_7d),
           icon: CalendarDays,
-          hint: "Last 7 days",
+          hint: "Created in last 7 days",
         },
         {
           key: "total_tournaments",
