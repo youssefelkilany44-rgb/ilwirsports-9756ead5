@@ -1234,7 +1234,7 @@ function NewSessionEditor() {
             const reachedLine = i < step;
             return (
               <li
-                key={label}
+                key={stepId}
                 className="relative flex flex-1 flex-col items-center"
                 aria-current={isCurrent ? "step" : undefined}
               >
