@@ -177,7 +177,7 @@ export function PlayerCard({
               <div className="flex items-center gap-2">
                 <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
                   <DiamondIcon className="mr-1 inline h-3 w-3" />
-                  Player Card
+                  {t("pc.title")}
                 </p>
                 {liveDot && (
                   <span
@@ -264,26 +264,26 @@ export function PlayerCard({
           <div className="relative mt-4 grid grid-cols-3 gap-2">
             {[
               {
-                k: "Streak",
+                k: t("pc.streak"),
                 v: `${streak.currentDays}d`,
-                sub: `Longest ${streak.longestDays}`,
+                sub: t("pc.longest", { n: streak.longestDays }),
               },
-              { k: "MVPs", v: `${s?.wins ?? 0}`, sub: "earned" },
-              { k: "Attendance", v: `${s?.consistency ?? 0}%`, sub: "60d" },
-            ].map((t) => (
+              { k: t("pc.mvps"), v: `${s?.wins ?? 0}`, sub: t("pc.earned") },
+              { k: t("pc.attendance"), v: `${s?.consistency ?? 0}%`, sub: t("pc.days60") },
+            ].map((stat) => (
               <div
-                key={t.k}
+                key={stat.k}
                 className="rounded-xl border border-gold/20 bg-background/40 px-2.5 py-2 text-center backdrop-blur-md"
               >
-                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{t.k}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{stat.k}</p>
                 <p
                   className="font-display text-base font-black leading-tight text-pearl"
                   style={{ textShadow: "0 0 10px oklch(0.78 0.17 156 / 0.35)" }}
                 >
-                  {t.v}
+                  {stat.v}
                 </p>
                 <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-gold/70">
-                  {t.sub}
+                  {stat.sub}
                 </p>
               </div>
             ))}
@@ -377,16 +377,16 @@ export function PlayerCard({
           ) : !canSeeAdvancedInsights ? (
             <div className="relative mt-5 rounded-2xl border border-gold/30 bg-gold/[0.06] px-3 py-3 text-center">
               <p className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
-                🔒 AI Insights — unlock with {aiRequiredTier}
+                {t("pc.aiLocked", { tier: aiRequiredTier })}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-mist">
-                Pro coaching reveals the next move to raise your OVR fastest.
+                {t("pc.aiBody")}
               </p>
               <Link
                 to={"/membership" as never}
                 className="mt-3 inline-flex rounded-full bg-gold px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
               >
-                Unlock with {aiRequiredTier}
+                {t("pc.unlock", { tier: aiRequiredTier })}
               </Link>
             </div>
           ) : null}
