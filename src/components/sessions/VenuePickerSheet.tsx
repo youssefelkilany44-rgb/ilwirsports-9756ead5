@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { announce, auditFocusTrap, validateOverlayZ } from "@/lib/overlay-audit";
 import { useRouter } from "@tanstack/react-router";
@@ -215,6 +216,7 @@ export function VenuePickerSheet({
   /** Increment to open directly at the existing drop-pin map. */
   openDropPinRequest?: number;
 }) {
+  const { t: tx } = useI18n();
   const motionMode = useMotionPreference();
   const reduced = motionMode.reduced;
   const [q, setQ] = useState("");
@@ -1040,7 +1042,7 @@ export function VenuePickerSheet({
           )}
         >
           <VisuallyHidden>
-            <SheetTitle>Choose a venue</SheetTitle>
+            <SheetTitle>{tx("sessions.venuePicker.chooseVenue")}</SheetTitle>
             <SheetDescription>
               Browse nearby, featured, trending, and popular venues, or search for a specific
               location.
@@ -1064,14 +1066,14 @@ export function VenuePickerSheet({
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-base font-semibold text-foreground truncate">
-                  {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
+                  {sportLabel ? tx("sessions.venuePicker.pickSportVenue", { sport: sportLabel }) : tx("sessions.venuePicker.pickVenue")}
                 </h2>
                 <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
                   {geo ? (
                     <>
                       <span className="text-emerald-glow">●</span>
                       <span className="truncate">
-                        {[city, country].filter(Boolean).join(", ") || "Using your location"}
+                        {[city, country].filter(Boolean).join(", ") || tx("sessions.venuePicker.usingLocation")}
                       </span>
                     </>
                   ) : (
@@ -1099,7 +1101,7 @@ export function VenuePickerSheet({
                   ref={inputRef}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search any venue, city, or area"
+                  placeholder={tx("sessions.venuePicker.searchPlaceholder")}
                   className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
                 />
                 {q && (
@@ -1134,35 +1136,35 @@ export function VenuePickerSheet({
             {sportId && q.length === 0 && (
               <div
                 role="group"
-                aria-label="Filter venues by category"
+                aria-label={tx("sessions.venuePicker.filterByCategory")}
                 className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {(
                   [
-                    { id: "all", label: "All", icon: <Globe className="h-3 w-3" /> },
+                    { id: "all", label: tx("sessions.venuePicker.cat.all"), icon: <Globe className="h-3 w-3" /> },
                     {
                       id: "featured",
-                      label: "Featured",
+                      label: tx("sessions.venuePicker.cat.featured"),
                       icon: <Star className="h-3 w-3 text-amber-300" />,
                     },
                     {
                       id: "trending",
-                      label: "Trending",
+                      label: tx("sessions.venuePicker.cat.trending"),
                       icon: <Flame className="h-3 w-3 text-orange-400" />,
                     },
                     {
                       id: "popular",
-                      label: "Popular",
+                      label: tx("sessions.venuePicker.cat.popular"),
                       icon: <Trophy className="h-3 w-3 text-amber-300" />,
                     },
                     {
                       id: "community",
-                      label: "Community Favourite",
+                      label: tx("sessions.venuePicker.cat.community"),
                       icon: <Heart className="h-3 w-3 text-rose-400" />,
                     },
                     {
                       id: "host",
-                      label: "Host Favourite",
+                      label: tx("sessions.venuePicker.cat.host"),
                       icon: <Crown className="h-3 w-3 text-amber-300" />,
                     },
                   ] as { id: DiscoveryCategory; label: string; icon: ReactNode }[]
@@ -1251,7 +1253,7 @@ export function VenuePickerSheet({
               {!sportId && (
                 <EmptyState
                   icon={<DiamondIcon className="h-5 w-5" still />}
-                  title="Pick a sport first"
+                  title={tx("sessions.venuePicker.pickSportFirst")}
                   hint="ILWIR will instantly show only venues that host your sport."
                 />
               )}
@@ -1262,7 +1264,7 @@ export function VenuePickerSheet({
                 <div data-testid="venue-picker-error" role="alert" aria-live="assertive">
                   <EmptyState
                     icon={<DiamondIcon className="h-5 w-5" still />}
-                    title="Couldn't load venues"
+                    title={tx("sessions.venuePicker.couldntLoad")}
                     hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
                     action={
                       <button
@@ -1290,7 +1292,7 @@ export function VenuePickerSheet({
                 <>
                   {idleMode && favoriteVenues.length > 0 && (
                     <Section
-                      title="Favourites"
+                      title={tx("sessions.venuePicker.sec.favourites")}
                       accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}
                     >
                       {favoriteVenues.map((v) => (
@@ -1308,7 +1310,7 @@ export function VenuePickerSheet({
 
                   {idleMode && myVenues.length > 0 && (
                     <Section
-                      title="My places"
+                      title={tx("sessions.venuePicker.sec.myPlaces")}
                       accentIcon={<Pin className="h-3 w-3 text-emerald-glow" />}
                     >
                       {myVenues.map((v) => (
@@ -1325,7 +1327,7 @@ export function VenuePickerSheet({
                   )}
 
                   {recentsForSport.length > 0 && (
-                    <Section title="Recent">
+                    <Section title={tx("sessions.venuePicker.sec.recent")}>
                       {recentsForSport.map((r) => (
                         <RecentRow
                           key={r.id}
@@ -1353,7 +1355,7 @@ export function VenuePickerSheet({
                   Featured + Popular venues first — premium discovery. */}
                   {featured.length > 0 && (category === "all" || category === "featured") && (
                     <Section
-                      title="Featured & Trusted"
+                      title={tx("sessions.venuePicker.sec.featuredTrusted")}
                       accentIcon={<Star className="h-3 w-3 text-amber-300" />}
                     >
                       {featured.map((v) => (
@@ -1377,7 +1379,7 @@ export function VenuePickerSheet({
                         : { radiusKm: 15, expanded: false, rows: popular };
                       const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
                       return (
-                        <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                        <Section title={geo ? tx("sessions.venuePicker.sec.popularNearby") : tx("sessions.venuePicker.sec.popularVenues")} accent>
                           {geo && (
                             <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
                               <MapPin className="h-3 w-3" />
@@ -1420,7 +1422,7 @@ export function VenuePickerSheet({
 
                   {trending.length > 0 && (category === "all" || category === "trending") && (
                     <Section
-                      title="Trending this week"
+                      title={tx("sessions.venuePicker.sec.trendingWeek")}
                       accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
                     >
                       {trending.map((v) => (
@@ -1439,7 +1441,7 @@ export function VenuePickerSheet({
                   {communityFavorites.length > 0 &&
                     (category === "all" || category === "community") && (
                       <Section
-                        title="Community favourites"
+                        title={tx("sessions.venuePicker.sec.communityFavourites")}
                         accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
                       >
                         {communityFavorites.map((v) => (
@@ -1457,7 +1459,7 @@ export function VenuePickerSheet({
 
                   {hostFavorites.length > 0 && (category === "all" || category === "host") && (
                     <Section
-                      title="Host favourites"
+                      title={tx("sessions.venuePicker.sec.hostFavourites")}
                       accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
                     >
                       {hostFavorites.map((v) => (
@@ -1474,7 +1476,7 @@ export function VenuePickerSheet({
                   )}
 
                   {all.length > 0 && category === "all" && (
-                    <Section title="All venues">
+                    <Section title={tx("sessions.venuePicker.sec.allVenues")}>
                       {all.map((v) => (
                         <VenueRowItem
                           key={v.id}
@@ -1534,11 +1536,11 @@ export function VenuePickerSheet({
                               <button
                                 type="button"
                                 data-testid="venue-picker-show-all"
-                                aria-label="Show all venues"
+                                aria-label={tx("sessions.venuePicker.showAll")}
                                 onClick={() => setCategory("all", "empty_fallback")}
                                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
                               >
-                                Show all venues
+                                {tx("sessions.venuePicker.showAll")}
                               </button>
                             }
                           />
@@ -1563,10 +1565,10 @@ export function VenuePickerSheet({
                         icon={<MapPin className="h-5 w-5 text-emerald-core" />}
                         title={
                           debouncedQ.length >= 2
-                            ? "Nothing found yet"
+                            ? tx("sessions.venuePicker.nothingFound")
                             : geo
-                              ? "Looking for venues near you…"
-                              : "Type to search globally"
+                              ? tx("sessions.venuePicker.lookingNearby")
+                              : tx("sessions.venuePicker.typeToSearch")
                         }
                         hint={
                           debouncedQ.length >= 2
