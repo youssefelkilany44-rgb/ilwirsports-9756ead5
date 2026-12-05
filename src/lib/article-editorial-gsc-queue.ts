@@ -10,14 +10,14 @@
 import { selectEditorialTopics, type KeywordSignal } from "@/lib/article-editorial-opportunities";
 import { EDITORIAL_TOPICS, editorialTitleOverlap, type EditorialTopic, type EditorialSport } from "@/lib/article-editorial-autopilot-policy";
 
-type Facet = {
+export type Facet = {
   key: string;
   test: RegExp;
   label: string;
   angle: string;
 };
 
-const FACETS: readonly Facet[] = [
+export const FACETS: readonly Facet[] = [
   { key: "rotation", test: /\b(rotation|rotations|rotate|round robin|substitution|substitutions)\b/i,
     label: "Fair Player Rotation and Rest", angle: "Offer a completely hypothetical, worked rotation and rest example with an actionable fair-turn checklist. No invented real attendance, bookings or court availability." },
   { key: "communication", test: /\b(communication|communicate|captain|partner coordination|teamwork)\b/i,
@@ -32,9 +32,9 @@ const FACETS: readonly Facet[] = [
     label: "Respectful Social Game Etiquette", angle: "Explain consent, fair turns, and conflict resolution through original hypothetical examples and a usable checklist. Avoid fake testimonials and invented experiences." },
 ] as const;
 
-const FORBIDDEN = /\b(near me|nearby|best|top rated|open now|book(?:ing)?|tickets?|prices?|fees?|costs?|cheapest|discount|buy|shop|sale|official|laws?|rules?|injury|hydration|nutrition|medical|court|courts|pitches?|venues?|addresses?|directions?)\b/i;
+export const FORBIDDEN = /\b(near me|nearby|best|top rated|open now|book(?:ing)?|tickets?|prices?|fees?|costs?|cheapest|discount|buy|shop|sale|official|laws?|rules?|injury|hydration|nutrition|medical|court|courts|pitches?|venues?|addresses?|directions?)\b/i;
 
-function comparableTitle(title: string): string {
+export function comparableTitle(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 }
 

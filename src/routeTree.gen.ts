@@ -392,6 +392,7 @@ import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as ApiPublicHooksArticleAutopilotRouteImport } from './routes/api/public/hooks/article-autopilot'
+import { Route as ApiPublicHooksKeywordHarvestRouteImport } from './routes/api/public/hooks/keyword-harvest'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
@@ -2422,6 +2423,12 @@ const ApiPublicHooksArticleAutopilotRoute =
     path: '/api/public/hooks/article-autopilot',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksKeywordHarvestRoute =
+  ApiPublicHooksKeywordHarvestRouteImport.update({
+    id: '/api/public/hooks/keyword-harvest',
+    path: '/api/public/hooks/keyword-harvest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
   id: '/api/public/hooks/bland-call',
   path: '/api/public/hooks/bland-call',
@@ -3129,6 +3136,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -3564,6 +3572,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -4006,6 +4015,7 @@ export interface FileRoutesById {
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
@@ -4447,6 +4457,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/article-autopilot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -4882,6 +4893,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/article-autopilot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -5323,6 +5335,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/article-autopilot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
@@ -5570,6 +5583,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   ApiPublicHooksArticleAutopilotRoute: typeof ApiPublicHooksArticleAutopilotRoute
+  ApiPublicHooksKeywordHarvestRoute: typeof ApiPublicHooksKeywordHarvestRoute
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
@@ -8307,6 +8321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksArticleAutopilotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/keyword-harvest': {
+      id: '/api/public/hooks/keyword-harvest'
+      path: '/api/public/hooks/keyword-harvest'
+      fullPath: '/api/public/hooks/keyword-harvest'
+      preLoaderRoute: typeof ApiPublicHooksKeywordHarvestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/bland-call': {
       id: '/api/public/hooks/bland-call'
       path: '/api/public/hooks/bland-call'
@@ -9588,6 +9609,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
   ApiPublicHooksArticleAutopilotRoute: ApiPublicHooksArticleAutopilotRoute,
+  ApiPublicHooksKeywordHarvestRoute: ApiPublicHooksKeywordHarvestRoute,
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
