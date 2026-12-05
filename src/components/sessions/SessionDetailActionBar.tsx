@@ -8,6 +8,7 @@ import { resolveSessionAccessGate } from "@/lib/session-access-gate";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { directJoinCtaLabel } from "@/lib/session-cta";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Bottom action bar for /sessions/$sessionId.
@@ -68,6 +69,7 @@ export function SessionDetailActionBar({
   onJoinIntent,
 }: SessionDetailActionBarProps) {
   const s = session;
+  const { t } = useI18n();
   return (
     <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
       {isPastSession ? (
@@ -80,16 +82,16 @@ export function SessionDetailActionBar({
           return (
             <div
               role="status"
-              aria-label={cancelled ? "Session cancelled" : "Session ended"}
+              aria-label={cancelled ? t("sdab.cancelled") : t("sdab.ended")}
               className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
             >
               <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
-                {cancelled ? "Session cancelled" : "Session ended"}
+                {cancelled ? t("sdab.cancelled") : t("sdab.ended")}
               </span>
               <span className="text-[11px] text-mist">
                 {cancelled
-                  ? `Joining and chat are closed. Originally ${endLabel}.`
-                  : `Joining and chat are closed. Ended ${endLabel}.`}
+                  ? t("sdab.closedCancelled", { when: endLabel })
+                  : t("sdab.closedEnded", { when: endLabel })}
               </span>
             </div>
           );
@@ -103,7 +105,7 @@ export function SessionDetailActionBar({
             disabled={acting || s.status === "cancelled"}
             className="flex-1 uppercase tracking-[0.22em]"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Cancel
+            <Trash2 className="h-3.5 w-3.5" /> {t("sdab.cancel")}
           </PremiumButton>
           <Link to="/sessions/$sessionId/scan" params={{ sessionId }} className="flex-1">
             <PremiumButton
@@ -111,7 +113,7 @@ export function SessionDetailActionBar({
               size="md"
               className="w-full uppercase tracking-[0.22em]"
             >
-              <ScanLine className="h-3.5 w-3.5" /> SCAN QR
+              <ScanLine className="h-3.5 w-3.5" /> {t("sdab.scan")}
             </PremiumButton>
           </Link>
         </>
@@ -124,7 +126,7 @@ export function SessionDetailActionBar({
           disabled={acting}
           className="flex-1 uppercase tracking-[0.22em]"
         >
-          {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
+          {myPart.status === "waitlist" ? t("sdab.leaveWaitlist") : t("sdab.leaveSession")}
         </PremiumButton>
       ) : (
         (() => {
@@ -176,10 +178,10 @@ export function SessionDetailActionBar({
                     aria-busy="true"
                     className="w-full uppercase tracking-[0.22em]"
                   >
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking access
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("sdab.checking")}
                   </PremiumButton>
                   <span role="status" aria-live="polite" className="text-center text-[11px] text-mist">
-                    One moment — confirming whether you can join this session.
+                    {t("sdab.checkingNote")}
                   </span>
                 </>
               ) : blocked ? (
@@ -190,13 +192,13 @@ export function SessionDetailActionBar({
                     disabled
                     className="w-full uppercase tracking-[0.22em]"
                   >
-                    Invite required
+                    {t("sdab.inviteRequired")}
                   </PremiumButton>
                   <a
                     href={`mailto:?subject=${encodeURIComponent("Request to join: " + s.title)}&body=${encodeURIComponent("Hi, could I get an invite to your session?")}`}
                     className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-glow underline-offset-2 hover:underline"
                   >
-                    Request access from host
+                    {t("sdab.requestFromHost")}
                   </a>
                 </>
               ) : needsApproval ? (
@@ -215,10 +217,10 @@ export function SessionDetailActionBar({
                         disabled={acting}
                         className="w-full uppercase tracking-[0.22em]"
                       >
-                        Withdraw request
+                        {t("sdab.withdraw")}
                       </PremiumButton>
                       <span className="text-center text-[11px] text-mist">
-                        Waiting for the host to approve your request…
+                        {t("sdab.waitingHost")}
                       </span>
                     </>
                   ) : myReqStatus === "rejected" ? (
@@ -229,10 +231,10 @@ export function SessionDetailActionBar({
                         disabled
                         className="w-full uppercase tracking-[0.22em]"
                       >
-                        Request declined
+                        {t("sdab.declined")}
                       </PremiumButton>
                       <span className="text-center text-[11px] text-mist">
-                        The host declined your access request.
+                        {t("sdab.hostDeclined")}
                       </span>
                     </>
                   ) : (
@@ -245,10 +247,10 @@ export function SessionDetailActionBar({
                         disabled={acting || s.status === "cancelled"}
                         className="w-full uppercase tracking-[0.22em]"
                       >
-                        {myReqStatus === "cancelled" ? "Request again" : "Request access"}
+                        {myReqStatus === "cancelled" ? t("sdab.requestAgain") : t("sdab.requestAccess")}
                       </PremiumButton>
                       <span className="text-center text-[11px] text-mist">
-                        Private session — the host approves each player.
+                        {t("sdab.privateNote")}
                       </span>
                     </>
                   )}
@@ -263,21 +265,21 @@ export function SessionDetailActionBar({
                     disabled={acting || s.status === "cancelled"}
                     className="w-full uppercase tracking-[0.22em]"
                   >
-                    {directJoinCtaLabel({ acting, full: joinedCount !== null && joinedCount >= s.capacity })}
+                    {directJoinCtaLabel({ acting, full: joinedCount !== null && joinedCount >= s.capacity }, t)}
                   </PremiumButton>
                   {joinedCount === null && (
                     <span className="text-center text-[11px] text-mist">
-                      Availability is unavailable. Joining may place you on the waitlist.
+                      {t("sdab.availUnknown")}
                     </span>
                   )}
                   {accessUnknown ? (
                     <span className="text-center text-[11px] text-mist">
-                      We couldn&apos;t confirm your access just now — you can still try to join.
+                      {t("sdab.accessUnknown")}
                     </span>
                   ) : null}
                   {s.fee_cents > 0 && (
                     <span className="text-center text-[11px] text-mist">
-                      Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
+                      {t("sdab.cost", { amount: `${s.currency} ${(s.fee_cents / 100).toFixed(2)}` })}
                     </span>
                   )}
                 </>
