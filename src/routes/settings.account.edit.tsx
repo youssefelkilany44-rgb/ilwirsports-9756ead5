@@ -106,6 +106,7 @@ export async function fetchMyProfile(): Promise<ProfileRow | null> {
 
 function EditProfilePage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const membership = useMembership();
   const { data: profile, isLoading, isError, refetch } = useQuery({

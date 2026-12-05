@@ -248,7 +248,7 @@ function OutdoorWeather({
   isRamadan: boolean;
   embedded?: boolean;
 }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   // Temperature unit: visible toggle at the point of use (FR-076), persisted
   // per user, defaulting from locale. Local useState seed keeps SSR honest.
   const [unit, setUnit] = useState<UnitSystem>(() => defaultUnitForLocale(locale));
