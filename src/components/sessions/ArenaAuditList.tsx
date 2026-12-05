@@ -9,11 +9,13 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 import { SystemRow } from "@/components/chat/SystemRow";
 
 type Entry = { id: string; body: string | null; created_at: string };
 
 export function ArenaAuditList({ sessionId }: { sessionId: string }) {
+  const { t: tx } = useI18n();
   const [rows, setRows] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -64,9 +66,9 @@ export function ArenaAuditList({ sessionId }: { sessionId: string }) {
         Host audit
       </p>
       {loading ? (
-        <p className="text-center text-[11px] text-white/50">Loading audit…</p>
+        <p className="text-center text-[11px] text-white/50">{tx("sar.audit.loading")}</p>
       ) : rows.length === 0 ? (
-        <p className="text-center text-[11px] text-white/50">No edits or reopens yet.</p>
+        <p className="text-center text-[11px] text-white/50">{tx("sar.audit.empty")}</p>
       ) : (
         <div className="max-h-[40vh] overflow-y-auto">
           {rows.map((r) => (
