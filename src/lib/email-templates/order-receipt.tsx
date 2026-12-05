@@ -8,7 +8,9 @@ import {
   Container,
   Head,
   Heading,
+  Hr,
   Html,
+  Img,
   Link,
   Section,
   Text,
@@ -17,6 +19,7 @@ import { Preview } from "./_preheader";
 import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 import type { FreeClaimRewardEmail } from "@/lib/store/free-reward-receipt-presentation";
+import type { RewardShowcase } from "@/lib/store/reward-showcase.server";
 
 export interface OrderReceiptProps {
   orderId: string;
@@ -52,6 +55,12 @@ export interface OrderReceiptProps {
   accountCreated?: boolean;
   freeClaim?: boolean;
   freeClaimReward?: FreeClaimRewardEmail;
+  /**
+   * Owner decision 2026-12-05: the reward code is shown WITH the paid
+   * catalog — recently updated paid products with photos in gold framing.
+   * Power-ups appear as a text mention only, never with photos.
+   */
+  freeClaimRewardShowcase?: RewardShowcase;
 }
 
 const OrderReceipt: React.FC<OrderReceiptProps> = ({
@@ -71,6 +80,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   accountCreated = true,
   freeClaim = false,
   freeClaimReward,
+  freeClaimRewardShowcase,
 }) => {
   const shortRef = orderId.slice(0, 8).toUpperCase();
   const reward = freeClaim && !isGuest && freeClaimReward &&
@@ -90,7 +100,11 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
 
   return (
     <Html lang="en" dir="ltr">
-      <Head />
+      <Head>
+        {/* Email-safe CSS only (no JS): a slow sheen on the gold hairline.
+            Clients without keyframe support show the static gradient. */}
+        <style>{"@keyframes ilwir-sheen{0%{background-position:200% 0}100%{background-position:-200% 0}}"}</style>
+      </Head>
       <Preview>
         Bismillah — order {shortRef} confirmed · {displayTotal}
       </Preview>
@@ -206,6 +220,25 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             <Text style={{ margin: "0 0 14px", padding: "14px 16px", border: "1px dashed rgba(212,175,55,0.6)", color: "#f0d78c", fontFamily: "Menlo, Consolas, monospace", fontSize: 15, letterSpacing: "0.06em", textAlign: "center", wordBreak: "break-all" }}>{reward.code}</Text>
             <Text style={s.text}>Expires {rewardExpiry}. One account-bound redemption; eligible items, combination rules and final savings are checked at checkout.</Text>
             <Link href={deepLink("/library")} style={s.buttonPrimary}>View my reward</Link>
+            {freeClaimRewardShowcase && (freeClaimRewardShowcase.featured.length > 0 || freeClaimRewardShowcase.powerUpNames.length > 0) && (
+              <Section style={{ margin: "22px 0 0", padding: 0 }}>
+                <Hr style={{ height: 2, border: "none", margin: "0 0 18px", background: "linear-gradient(90deg,#050505,#f0d78c,#d4af37,#f0d78c,#050505)", backgroundSize: "200% 100%", animation: "ilwir-sheen 6s linear infinite" }} />
+                {freeClaimRewardShowcase.featured.length > 0 && (
+                  <>
+                    <Text style={{ ...s.eyebrow, margin: "0 0 12px" }}>Use it on the latest drop</Text>
+                    {freeClaimRewardShowcase.featured.map((item) => (
+                      <Link key={item.slug} href={deepLink(`/product/${item.slug}`)} style={{ textDecoration: "none" }}>
+                        <Img src={item.imageUrl} alt={item.alt} width="496" style={{ display: "block", width: "100%", maxWidth: 496, height: "auto", border: "1px solid rgba(212,175,55,0.55)", borderRadius: 4, margin: "0 0 6px" }} />
+                        <Text style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 17, color: "#faf5e6", margin: "0 0 16px" }}>{item.name}</Text>
+                      </Link>
+                    ))}
+                  </>
+                )}
+                {freeClaimRewardShowcase.powerUpNames.length > 0 && (
+                  <Text style={{ ...s.text, margin: 0 }}>Your code also applies to XP power-ups: {freeClaimRewardShowcase.powerUpNames.join(", ")}.</Text>
+                )}
+              </Section>
+            )}
           </Section>}
           <Text style={s.footer}>{BRAND.signature}</Text>
           <Text style={s.motto}>

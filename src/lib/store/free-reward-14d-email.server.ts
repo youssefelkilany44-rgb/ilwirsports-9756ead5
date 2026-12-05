@@ -17,6 +17,10 @@ import {
   marketingFooter,
   type MarketingLedger,
 } from "@/lib/email/marketing-send";
+import {
+  fetchRewardShowcase,
+  type RewardShowcase,
+} from "@/lib/store/reward-showcase.server";
 
 const ORIGIN = "https://ilwirsports.app";
 
@@ -38,18 +42,35 @@ export function reminderCampaignId(grantId: string, cycle: number): string {
 
 export function buildReminderMessage(
   g: Pick<DueGrant, "percent" | "code" | "expires_at">,
-  picks: { name: string; slug: string }[],
+  showcase: RewardShowcase,
   footer: { html: string; text: string },
 ) {
   const exp = new Date(g.expires_at).toLocaleDateString("en-MY", {
     day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur",
   });
   const subject = `Your ${g.percent}% ILWIR reward code is still waiting`;
-  const lines = picks.map((p) => `${p.name}: ${ORIGIN}/product/${p.slug}`);
+  const featured = showcase.featured;
+  const lines = featured.map((p) => `${p.name}: ${ORIGIN}/product/${p.slug}`);
   const gold = "#d4af37";
-  const li = picks.map((p) => `<li style="margin:0 0 8px"><a href="${ORIGIN}/product/${encodeURIComponent(p.slug)}" style="color:#f0d78c;text-decoration:none">${escapeCampaignHtml(p.name)}</a></li>`).join("");
-  const html = `<div style="background:#050505;padding:32px 12px;font-family:-apple-system,'SF Pro Display',Inter,Arial,sans-serif"><div style="max-width:560px;margin:0 auto;background:#0c0b09;border:1px solid rgba(212,175,55,0.38);padding:40px 32px;color:#e9e2d0"><p style="margin:0;text-align:center;font-size:13px;letter-spacing:0.42em;color:${gold};font-weight:700">ILWIR</p><p style="margin:0 0 28px;text-align:center;font-size:10px;letter-spacing:0.4em;color:${gold};font-weight:700">SPORTS</p><p style="margin:0 0 14px;font-size:10px;letter-spacing:0.28em;color:${gold};font-weight:700;text-transform:uppercase">Your reward is waiting</p><h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;color:#faf5e6;font-weight:700">${g.percent}% off your first paid purchase</h1><p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:rgba(233,226,208,0.8)">Your personal code is still unused. Enter it in the reward box at checkout.</p><p style="margin:0 0 16px;padding:14px 16px;border:1px dashed rgba(212,175,55,0.6);text-align:center;font-family:Menlo,Consolas,monospace;font-size:15px;letter-spacing:0.06em;color:#f0d78c;word-break:break-all">${escapeCampaignHtml(g.code)}</p><p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:rgba(233,226,208,0.7)">Valid until ${escapeCampaignHtml(exp)}. First paid order only.</p>${picks.length ? `<p style="margin:0 0 8px;font-size:10px;letter-spacing:0.28em;color:${gold};font-weight:700;text-transform:uppercase">Use it on</p><ul style="margin:0 0 22px;padding-left:18px;font-size:15px">${li}</ul>` : ""}<p style="margin:0"><a href="${ORIGIN}/store" style="display:inline-block;background:linear-gradient(135deg,#f0d78c,#d4af37 55%,#b8902a);background-color:#d4af37;color:#14100a;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;padding:14px 26px;text-decoration:none;border-radius:2px">Open the store</a></p><div style="margin-top:28px;font-size:11px;line-height:1.6;color:rgba(200,190,165,0.55)">${footer.html}</div></div></div>`;
-  const text = `${g.percent}% off your first ILWIR purchase\n\nYour personal code: ${g.code}\nValid until ${exp}. First paid order only.\n${lines.length ? "\nYou can use it on:\n" + lines.join("\n") + "\n" : ""}\nStore: ${ORIGIN}/store\n\n${footer.text}`;
+  // Photo cards: recently updated paid products with gold framing. Power-ups
+  // get NO photos (owner rule): at most a text mention below the cards.
+  const cards = featured
+    .map(
+      (p) =>
+        `<tr><td style="padding:0 0 18px"><a href="${ORIGIN}/product/${encodeURIComponent(p.slug)}" style="text-decoration:none"><img src="${escapeCampaignHtml(p.imageUrl)}" alt="${escapeCampaignHtml(p.alt)}" width="496" style="display:block;width:100%;max-width:496px;height:auto;border:1px solid rgba(212,175,55,0.55);border-radius:4px" /><span style="display:block;padding:10px 2px 0;font-family:Georgia,'Times New Roman',serif;font-size:17px;color:#faf5e6">${escapeCampaignHtml(p.name)}</span></a></td></tr>`,
+    )
+    .join("");
+  const powerUpNote = showcase.powerUpNames.length
+    ? `<p style="margin:0 0 22px;font-size:14px;line-height:1.7;color:rgba(233,226,208,0.75)">Your code also applies to XP power-ups: ${escapeCampaignHtml(showcase.powerUpNames.join(", "))}.</p>`
+    : "";
+  const showcaseHtml = featured.length
+    ? `<hr style="height:2px;border:none;margin:0 0 18px;background:linear-gradient(90deg,#050505,#f0d78c,#d4af37,#f0d78c,#050505);background-size:200% 100%;animation:ilwir-sheen 6s linear infinite" /><p style="margin:0 0 12px;font-size:10px;letter-spacing:0.28em;color:${gold};font-weight:700;text-transform:uppercase">Use it on the latest drop</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 4px">${cards}</table>${powerUpNote}`
+    : powerUpNote;
+  // Email-safe CSS only (no JS): a slow sheen on the gold hairline. Clients
+  // without keyframe support show the static gradient.
+  const head = `<style>@keyframes ilwir-sheen{0%{background-position:200% 0}100%{background-position:-200% 0}}</style>`;
+  const html = `${head}<div style="background:#050505;padding:32px 12px;font-family:-apple-system,'SF Pro Display',Inter,Arial,sans-serif"><div style="max-width:560px;margin:0 auto;background:#0c0b09;border:1px solid rgba(212,175,55,0.38);padding:40px 32px;color:#e9e2d0"><p style="margin:0;text-align:center;font-size:13px;letter-spacing:0.42em;color:${gold};font-weight:700">ILWIR</p><p style="margin:0 0 28px;text-align:center;font-size:10px;letter-spacing:0.4em;color:${gold};font-weight:700">SPORTS</p><p style="margin:0 0 14px;font-size:10px;letter-spacing:0.28em;color:${gold};font-weight:700;text-transform:uppercase">Your reward is waiting</p><h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;color:#faf5e6;font-weight:700">${g.percent}% off your first paid purchase</h1><p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:rgba(233,226,208,0.8)">Your personal code is still unused. Enter it in the reward box at checkout.</p><p style="margin:0 0 16px;padding:14px 16px;border:1px dashed rgba(212,175,55,0.6);text-align:center;font-family:Menlo,Consolas,monospace;font-size:15px;letter-spacing:0.06em;color:#f0d78c;word-break:break-all">${escapeCampaignHtml(g.code)}</p><p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:rgba(233,226,208,0.7)">Valid until ${escapeCampaignHtml(exp)}. First paid order only.</p>${showcaseHtml}<p style="margin:0"><a href="${ORIGIN}/store" style="display:inline-block;background:linear-gradient(135deg,#f0d78c,#d4af37 55%,#b8902a);background-color:#d4af37;color:#14100a;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;padding:14px 26px;text-decoration:none;border-radius:2px">Open the store</a></p><div style="margin-top:28px;font-size:11px;line-height:1.6;color:rgba(200,190,165,0.55)">${footer.html}</div></div></div>`;
+  const text = `${g.percent}% off your first ILWIR purchase\n\nYour personal code: ${g.code}\nValid until ${exp}. First paid order only.\n${lines.length ? "\nYou can use it on:\n" + lines.join("\n") + "\n" : ""}${showcase.powerUpNames.length ? "\nAlso applies to XP power-ups: " + showcase.powerUpNames.join(", ") + "\n" : ""}\nStore: ${ORIGIN}/store\n\n${footer.text}`;
   return { subject, html, text };
 }
 
@@ -70,19 +91,7 @@ const ledger: MarketingLedger = {
   },
 };
 
-async function recommendations(targets: unknown) {
-  const ids = Array.isArray(targets)
-    ? targets.map((t: any) => String(t?.variant_id ?? "").toLowerCase()).filter(Boolean).slice(0, 3)
-    : [];
-  if (!ids.length) return [];
-  const { data: vars } = await supabaseAdmin
-    .from("store_public_product_variants").select("id, product_id").in("id", ids);
-  const pids = Array.from(new Set((vars ?? []).map((v: any) => v.product_id)));
-  if (!pids.length) return [];
-  const { data: prods } = await supabaseAdmin
-    .from("store_public_products").select("id, title, slug").in("id", pids);
-  return (prods ?? []).filter((p: any) => p.slug && p.title).map((p: any) => ({ name: p.title, slug: p.slug }));
-}
+
 
 export async function runFreeReward14dEmailLoop(limit = 50) {
   const out = { due: 0, sent: 0, skipped_no_consent: 0, failed: 0 };
@@ -108,7 +117,7 @@ export async function runFreeReward14dEmailLoop(limit = 50) {
         labels: { why: dict["marketing.footer.why"], unsubscribe: dict["marketing.footer.unsubscribe"] },
         unsubscribeUrl,
       });
-      const msg = buildReminderMessage(g, await recommendations(g.issued_targets), footer);
+      const msg = buildReminderMessage(g, await fetchRewardShowcase(3), footer);
       const r = await deliverMarketingEmail({
         campaignId: reminderCampaignId(g.grant_id, g.cycle), userId: g.user_id, recipientEmail: email,
         ...msg, unsubscribeToken: token, unsubscribeUrl,

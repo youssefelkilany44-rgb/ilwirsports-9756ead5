@@ -9,16 +9,40 @@ describe("free reward 14d email loop", () => {
     expect(a).toBe(reminderCampaignId("11111111-1111-1111-1111-111111111111", 1));
     expect(a).not.toBe(reminderCampaignId("11111111-1111-1111-1111-111111111111", 2));
   });
-  it("email carries the code, percent, expiry and picks", () => {
+  it("email carries the code, percent, expiry and the photo showcase", () => {
     const m = buildReminderMessage(
       { percent: 10, code: "IFR-ABC", expires_at: "2027-01-10T00:00:00Z" },
-      [{ name: "Obsidian <Kit>", slug: "ilwir-obsidian-energy" }],
+      {
+        featured: [
+          {
+            name: "Obsidian <Kit>",
+            slug: "ilwir-obsidian-energy",
+            imageUrl: "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png",
+            alt: "Signal Jersey",
+          },
+        ],
+        powerUpNames: ["Momentum — 2× XP"],
+      },
       { html: "<i>f</i>", text: "f" },
     );
     expect(m.html).toContain("IFR-ABC");
     expect(m.text).toContain("IFR-ABC");
     expect(m.html).toContain("Obsidian &lt;Kit&gt;");
     expect(m.text).toContain("/product/ilwir-obsidian-energy");
+    // Photos for products, gold framing, and a text-only power-up mention.
+    expect(m.html).toContain("https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png");
+    expect(m.html).toContain("XP power-ups: Momentum");
+    expect(m.text).toContain("Momentum — 2× XP");
+  });
+  it("email without a showcase still carries the code and no photo block", () => {
+    const m = buildReminderMessage(
+      { percent: 10, code: "IFR-XYZ", expires_at: "2027-01-10T00:00:00Z" },
+      { featured: [], powerUpNames: [] },
+      { html: "<i>f</i>", text: "f" },
+    );
+    expect(m.html).toContain("IFR-XYZ");
+    expect(m.html).not.toContain("<img");
+    expect(m.html).not.toContain("XP power-ups");
   });
   it("guest path rejects XP-level codes and placeholder no longer leaks one", () => {
     const f = readFileSync("src/lib/orders.functions.ts", "utf8");
