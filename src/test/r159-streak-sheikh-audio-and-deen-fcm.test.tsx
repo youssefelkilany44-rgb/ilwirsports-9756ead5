@@ -48,8 +48,8 @@ describe("R159 — Streak Modal, Official Sheikh Audio, Sticky Reminders & Close
     expect(src).toContain("streak-active-pass-banner");
     expect(src).toContain("streak-go-plus-btn");
     expect(src).toContain("streak-go-pro-btn");
-    expect(src).toContain("Ready to Start");
-    expect(src).toContain("2 Streak Freezes Protected");
+    expect(src).toContain("hk.sm.ready");
+    expect(src).toContain("hk.sm.twoFrozen");
   });
 
   it("resolves verified HTTPS official Sheikh MP3 URLs for all 9 Adhkar entries across all 4 Quran Sheikhs", () => {
