@@ -31,7 +31,7 @@ const OTHER_ORDER = "33333333-3333-4333-8333-333333333333";
 const GRANT = "44444444-4444-4444-8444-444444444444";
 const OTHER_USER = "88888888-8888-4888-8888-888888888888";
 const OTHER_GRANT = "99999999-9999-4999-8999-999999999999";
-const codeFor = (id: string) => `IFR-${id.replace(/-/g, "").toUpperCase()}`;
+const codeFor = (_id: string) => "ILWIR-7KM3QX";
 type Grant = Extract<FreeRewardReceipt, { state: "grant" }>;
 function grant(overrides: Partial<Grant> = {}): Grant {
   return {

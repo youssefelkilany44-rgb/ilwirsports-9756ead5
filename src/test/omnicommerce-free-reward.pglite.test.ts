@@ -242,7 +242,7 @@ describe("free reward scope and receipt migrations (disposable SQL fixture)", ()
     expect(events[0].transaction_identity).toBe(events[1].transaction_identity);
     expect(events[0].payload).toMatchObject({ order_id: claim.order_id });
     expect(events[1].payload).toMatchObject({ source_order_id: claim.order_id });
-    expect(JSON.stringify(events)).not.toMatch(/user_id|email_hash|unit_cost|IFR-/);
+    expect(JSON.stringify(events)).not.toMatch(/user_id|email_hash|unit_cost|ILWIR-/);
     const batch = await rpc<{ claims: { event_id: string; lease_token: string }[] }>(
       "omni_growth_claim_events",
       [20],

@@ -228,7 +228,7 @@ export async function resolveDiscountCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string }
 > {
   const code = rawCode.trim().toUpperCase();
-  if (code.startsWith("IFR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
+  if (code.startsWith("ILWIR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
   // XP-level reward codes are account-bound (resolveRewardCode). A published
   // discount_codes row with the same name must never make them redeemable by guests.
   if (REWARDS_CATALOG.some((r) => r.code.toUpperCase() === code))
@@ -323,7 +323,7 @@ export async function resolveRewardCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: ResolvedReward }
 > {
   const code = rawCode.trim().toUpperCase();
-  if (code.startsWith("IFR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
+  if (code.startsWith("ILWIR-")) return {ok:false,reason:"locked",message:"Account reward unavailable. Review your reward and refresh checkout."};
   const def = REWARDS_CATALOG.find((r) => r.code === code);
   // Not an XP-level reward → try the admin-issued discount_codes table.
   // return resolveDiscountCode(rawCode, subtotalCents);
@@ -363,7 +363,7 @@ export const validateRewardCode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const code = data.code.trim().toUpperCase();
-    if (code.startsWith("IFR-")) {
+    if (code.startsWith("ILWIR-")) {
       // Only the verified account's own grant may be accepted. This validation
       // does not promise a discount: checkout re-quotes every line and margin.
       const {supabaseAdmin}=await import("@/integrations/supabase/client.server");

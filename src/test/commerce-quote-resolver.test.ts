@@ -310,14 +310,14 @@ it("uses an owned free reward from the authoritative RPC, not the old welcome fa
  const db=client({commerce_welcome_blocking_orders_v1:{count:0,error:null},store_volume_tiers:{data:[],error:null}});
  const grant_id="00000000-0000-4000-8000-000000000001";
  const policy_revision="00000000-0000-4000-8000-000000000002";
- const code="IFR-00000000000040008000000000000001";
+ const code="ILWIR-7KM3QX";
  db.rpc.mockResolvedValue({data:{status:"available",grant_id,policy_revision,effective_policy_revision:policy_revision,code,source_claim_id:grant_id,source_product_id:grant_id,currency:"MYR",percent:10,amount_cents:2370,expires_at:"2026-12-25T00:00:00+00:00"},error:null});
  const quote=await resolveCommerceQuote(db,{...request,reward_code:code},"user-1");
  expect(quote.free_reward).toEqual({grant_id,policy_revision,effective_policy_revision:policy_revision,code,percent:10});
  expect(quote.order_discounts).toEqual([{rule_id:"welcome:free-claim:"+grant_id,source:"welcome",amount_cents:2370}]);
  expect(db.rpc).toHaveBeenCalledWith("commerce_free_reward_quote_v1",expect.objectContaining({p_user:"user-1",p_currency:"MYR"}));
- await expect(resolveCommerceQuote(db,{...request,reward_code:"IFR-11111111111111111111111111111111"},"user-1")).rejects.toThrow("QUOTE_FREE_REWARD_INELIGIBLE");
- await expect(resolveCommerceQuote(db,{...request,reward_code:"ifR-not-a-real-code"},"user-1")).rejects.toThrow("QUOTE_FREE_REWARD_INELIGIBLE");
+ await expect(resolveCommerceQuote(db,{...request,reward_code:"ILWIR-AAAAAA"},"user-1")).rejects.toThrow("QUOTE_FREE_REWARD_INELIGIBLE");
+ await expect(resolveCommerceQuote(db,{...request,reward_code:"ilwir-not-a-real-code"},"user-1")).rejects.toThrow("QUOTE_FREE_REWARD_INELIGIBLE");
  expect((await resolveCommerceQuote(db,{...request,reward_code:code.toLowerCase()},"user-1")).free_reward?.code).toBe(code);
 });
 it("fails closed on unavailable reward verification",async()=>{

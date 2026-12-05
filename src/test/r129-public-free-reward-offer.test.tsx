@@ -9,7 +9,7 @@ describe("R129 public reward projection",()=>{
  it("accepts only configured percentages and bounded expiry; rejects private fields",()=>{
   expect(publicFreeRewardOfferSchema.safeParse({percent:5,expiry_days:21}).success).toBe(true);
   expect(publicFreeRewardOfferSchema.safeParse({percent:10,expiry_days:1}).success).toBe(true);
-  for(const bad of [{percent:15,expiry_days:21},{percent:5,expiry_days:0},{percent:5,expiry_days:91},{percent:5,expiry_days:21,code:"IFR-PRIVATE"},{percent:5,expiry_days:21,targets:[]}])expect(publicFreeRewardOfferSchema.safeParse(bad).success).toBe(false);
+  for(const bad of [{percent:15,expiry_days:21},{percent:5,expiry_days:0},{percent:5,expiry_days:91},{percent:5,expiry_days:21,code:"ILWIR-7KM3QX"},{percent:5,expiry_days:21,targets:[]}])expect(publicFreeRewardOfferSchema.safeParse(bad).success).toBe(false);
  });
  it("shows conditional terms rather than promising a universal coupon",()=>{
   render(<FreeRewardOfferCard offer={{percent:5,expiry_days:21}} signedIn={false}/>);

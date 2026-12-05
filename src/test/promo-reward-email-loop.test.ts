@@ -11,7 +11,7 @@ describe("free reward 14d email loop", () => {
   });
   it("email carries the code, percent, expiry and the photo showcase", () => {
     const m = buildReminderMessage(
-      { percent: 10, code: "IFR-ABC", expires_at: "2027-01-10T00:00:00Z" },
+      { percent: 10, code: "ILWIR-ABC234", expires_at: "2027-01-10T00:00:00Z" },
       {
         featured: [
           {
@@ -25,8 +25,8 @@ describe("free reward 14d email loop", () => {
       },
       { html: "<i>f</i>", text: "f" },
     );
-    expect(m.html).toContain("IFR-ABC");
-    expect(m.text).toContain("IFR-ABC");
+    expect(m.html).toContain("ILWIR-ABC234");
+    expect(m.text).toContain("ILWIR-ABC234");
     expect(m.html).toContain("Obsidian &lt;Kit&gt;");
     expect(m.text).toContain("/product/ilwir-obsidian-energy");
     // Photos for products, gold framing, and a text-only power-up mention.
@@ -36,11 +36,11 @@ describe("free reward 14d email loop", () => {
   });
   it("email without a showcase still carries the code and no photo block", () => {
     const m = buildReminderMessage(
-      { percent: 10, code: "IFR-XYZ", expires_at: "2027-01-10T00:00:00Z" },
+      { percent: 10, code: "ILWIR-XYZ789", expires_at: "2027-01-10T00:00:00Z" },
       { featured: [], powerUpNames: [] },
       { html: "<i>f</i>", text: "f" },
     );
-    expect(m.html).toContain("IFR-XYZ");
+    expect(m.html).toContain("ILWIR-XYZ789");
     expect(m.html).not.toContain("<img");
     expect(m.html).not.toContain("XP power-ups");
   });

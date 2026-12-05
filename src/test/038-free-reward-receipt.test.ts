@@ -24,7 +24,7 @@ const receipt = {
   issued_at: "2026-11-25T01:00:00.123456+00:00",
   expires_at: "2026-12-25T01:00:00.123456+00:00",
   percent: 10,
-  code: `IFR-${grantId.replace(/-/g, "").toUpperCase()}`,
+  code: "ILWIR-7KM3QX",
   currency: "MYR",
   policy_revision: "66666666-6666-4666-8666-666666666666",
   claim_order_id: null,
@@ -118,13 +118,13 @@ describe("own-account issued reward receipt", () => {
     });
   });
 
-  it("rejects false source relations, wrong context, mismatched code and invalid lifetime", async () => {
+  it("rejects false source relations, wrong context, malformed code and invalid lifetime", async () => {
     const rpc = vi.fn();
     for (const bad of [
       { ...receipt, claim_relation: "source_claim", claim_order_id: otherOrder },
       { ...receipt, claim_relation: "other_claim", claim_order_id: orderId },
       { ...receipt, claim_relation: "not_requested", claim_order_id: orderId },
-      { ...receipt, code: "IFR-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+      { ...receipt, code: "ILWIR-AO0IL" },
       { ...receipt, expires_at: receipt.issued_at },
       { ...receipt, claim_relation: "source_claim", claim_order_id: orderId },
     ]) {

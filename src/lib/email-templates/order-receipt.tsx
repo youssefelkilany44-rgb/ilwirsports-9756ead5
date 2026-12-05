@@ -85,7 +85,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   const shortRef = orderId.slice(0, 8).toUpperCase();
   const reward = freeClaim && !isGuest && freeClaimReward &&
     (freeClaimReward.percent===5||freeClaimReward.percent===10) &&
-    /^IFR-[A-F0-9]{32}$/.test(freeClaimReward.code) &&
+    /^ILWIR-[2-9A-HJ-KM-NP-Z]{6}$/.test(freeClaimReward.code) &&
     Number.isFinite(Date.parse(freeClaimReward.expires_at)) ? freeClaimReward : undefined;
   const rewardExpiry = reward ? new Intl.DateTimeFormat("en-MY",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"medium",timeStyle:"short"}).format(new Date(reward.expires_at))+" MYT" : "";
   // A guest with no account has no library and nothing to sign in to.
