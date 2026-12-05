@@ -228,6 +228,10 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     queryFn: () => resolveLocation({ data: undefined as any }),
     staleTime: 60 * 60_000,
     retry: false,
+    // Region is progressive enhancement: a transient geo-lookup failure must
+    // not escalate through the global throwOnError default and take down the
+    // root route for every page. Fall back to no-region UI instead.
+    throwOnError: false,
   });
 
   const { data: savedRegion } = useQuery({
@@ -236,6 +240,9 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     queryFn: withAuthFallback(() => getMyRegion({ data: undefined as any }), null),
     staleTime: 60_000,
     retry: false,
+    // Same rationale as the ip lookup above: never crash the app chrome for
+    // a saved-region read.
+    throwOnError: false,
   });
 
   const userPreferredCountry = savedRegion?.country ?? null;
