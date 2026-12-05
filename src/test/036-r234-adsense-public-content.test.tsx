@@ -11,6 +11,13 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+// HomeGettingStarted reads copy through useI18n; render it with the real English
+// strings so the assertions below still check what an English visitor/crawler gets.
+vi.mock("@/lib/i18n", async () => {
+  const actual: any = await vi.importActual("@/lib/i18n");
+  return { ...actual, useI18n: () => ({ t: (k: string, v?: any) => actual.translate("en", k, v) }) };
+});
+
 const { HomeGettingStarted } = await import("@/components/home/HomeGettingStarted");
 afterEach(cleanup);
 
