@@ -5,6 +5,17 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * R174 locked every locale to dir="ltr", but <html lang> still carries the
+ * locale (ar, ur, ...). Tailwind v4's built-in `rtl:` variant compiles to
+ * :dir(rtl), which Lightning CSS expands into a :lang() list (ar, ur, he, fa,
+ * ...) in the production build — so `rtl:*` utilities (e.g. rtl:rotate-180 on
+ * BackButton's arrow) fired on ALL Arabic pages even though the layout is LTR.
+ * Scope `rtl:` to an explicit dir="rtl" ancestor so it only applies inside
+ * real RTL islands (e.g. Arabic-script blocks that set dir="rtl" themselves).
+ */
+@custom-variant rtl (&:where([dir="rtl"], [dir="rtl"] *));
+
+/*
  * ILWIR SPORTS — Design Tokens
  * Matte black · Emerald · Gold
  * All colors in oklch.
