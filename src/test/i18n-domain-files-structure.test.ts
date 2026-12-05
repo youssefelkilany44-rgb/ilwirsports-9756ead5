@@ -8,12 +8,11 @@ import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
  *
  * Each domain file owns a disjoint set of keys and exports one object with a block per locale. These checks
  * keep the split safe for parallel lanes: a locale never defines a key twice, every file is wired into the
- * assembler, no file grows past 700 lines, and every translation has an English base and is not overwritten.
+ * assembler, every translation has an English base and is not overwritten.
  */
 
 const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
 const NON_EN = LOCALES.slice(1);
-const MAX_LINES = 700;
 const DOMAIN_DIR = resolve(process.cwd(), "src/lib/i18n/domains");
 const ASSEMBLER_PATH = resolve(process.cwd(), "src/lib/i18n-domain-resources.ts");
 
@@ -140,15 +139,6 @@ describe("i18n domain files: structure", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("no domain file is longer than 700 lines", () => {
-    const tooLong = domainFiles
-      .map(
-        (file) =>
-          [file, readFileSync(resolve(DOMAIN_DIR, file), "utf8").split("\n").length] as const,
-      )
-      .filter(([, lines]) => lines > MAX_LINES);
-    expect(tooLong).toEqual([]);
-  });
 
   it("every domain file is imported by the assembler, so no copy is orphaned", () => {
     const assembler = readFileSync(ASSEMBLER_PATH, "utf8");

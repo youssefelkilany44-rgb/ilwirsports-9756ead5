@@ -10,6 +10,9 @@
  * `fixed − round(fixed × (1 − pct))`.
  */
 import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL } from "@/lib/membership-perks";
+
+// Re-exported for consumers that import pricing helpers from this module.
+export { TIER_LABEL };
 import { isSupportedHitpayCurrency, isZeroDecimalCurrency } from "@/lib/store-currencies";
 
 export function memberDiscountPct(tier: MembershipTier): number {
