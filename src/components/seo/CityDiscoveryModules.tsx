@@ -2,6 +2,7 @@
  * Premium, SSR-rendered discovery modules for public city pages.
  * Lightweight, crawlable (no JS-gated content), prayer-aware copy.
  */
+import { isServedSportCitySlug } from "@/lib/served-sport-city";
 import { APP_BRAND } from "@/lib/routes";
 
 interface Props {
@@ -33,7 +34,7 @@ export function CityDiscoveryModules({ city, citySlug }: Props) {
         title={`Beginner sports in ${city}`}
         body={`No experience needed. These are the easiest sports to pick up in ${city} — most sessions welcome first-timers.`}
       >
-        {BEGINNER_SPORTS.map((s) => (
+        {BEGINNER_SPORTS.filter((s) => isServedSportCitySlug(`${s.slug}-${citySlug}`)).map((s) => (
           <Chip key={s.slug} href={`/${s.slug}-${citySlug}`}>
             Beginner {s.name}
           </Chip>
@@ -45,7 +46,7 @@ export function CityDiscoveryModules({ city, citySlug }: Props) {
         title={`Casual & social sports in ${city}`}
         body={`Low-pressure pickup games in ${city}. Show up, play, share teh tarik after.`}
       >
-        {SOCIAL_SPORTS.map((s) => (
+        {SOCIAL_SPORTS.filter((s) => isServedSportCitySlug(`${s.slug}-${citySlug}`)).map((s) => (
           <Chip key={s.slug} href={`/${s.slug}-${citySlug}`}>
             Social {s.name}
           </Chip>
@@ -59,8 +60,12 @@ export function CityDiscoveryModules({ city, citySlug }: Props) {
       >
         <Chip href="/blog/women-sports-malaysia">Women's sports guide</Chip>
         <Chip href={`/discover?city=${citySlug}&gender=women`}>Find women-only sessions</Chip>
-        <Chip href={`/badminton-${citySlug}`}>Women's Badminton</Chip>
-        <Chip href={`/padel-${citySlug}`}>Women's Padel</Chip>
+        {isServedSportCitySlug(`badminton-${citySlug}`) && (
+          <Chip href={`/badminton-${citySlug}`}>Women's Badminton</Chip>
+        )}
+        {isServedSportCitySlug(`padel-${citySlug}`) && (
+          <Chip href={`/padel-${citySlug}`}>Women's Padel</Chip>
+        )}
       </Module>
 
       <Module

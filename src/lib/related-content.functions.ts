@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
+import { isServedSportCityHref } from "@/lib/served-sport-city";
 import { SPORTS, sportHubPath, sportCityPath, getSport } from "@/lib/seo-taxonomy";
 
 const Input = z.object({
@@ -43,10 +44,11 @@ function hubsFor(
   const sportDef = getSport(sportKey);
   if (sportDef) {
     const hub = sportHubPath(sportDef.slug, "my");
-    if (hub) items.push({ href: hub, label: `${sportDef.name} in Malaysia`, meta: "Hub" });
+    if (hub && isServedSportCityHref(hub))
+      items.push({ href: hub, label: `${sportDef.name} in Malaysia`, meta: "Hub" });
     if (city) {
       const cityHub = sportCityPath(sportDef.slug, city, "my");
-      if (cityHub)
+      if (cityHub && isServedSportCityHref(cityHub))
         items.push({ href: cityHub, label: `${sportDef.name} in ${city}`, meta: "City" });
     }
   }
@@ -222,11 +224,13 @@ export const getRelatedContent = createServerFn({ method: "GET" })
     return {
       relatedSessions,
       relatedClubs,
-      relatedSports: Object.entries(SPORT_HUB_PATHS).map(([s, href]) => ({
-        href,
-        label: `${s[0].toUpperCase()}${s.slice(1)} in Malaysia`,
-        meta: "Hub",
-      })),
+      relatedSports: Object.entries(SPORT_HUB_PATHS)
+        .filter(([, href]) => isServedSportCityHref(href))
+        .map(([s, href]) => ({
+          href,
+          label: `${s[0].toUpperCase()}${s.slice(1)} in Malaysia`,
+          meta: "Hub",
+        })),
       nearby: [],
       relatedArticles,
     };

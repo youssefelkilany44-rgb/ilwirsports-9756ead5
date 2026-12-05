@@ -256,6 +256,22 @@ async function handleRequest(request: Request, env: unknown, ctx: unknown): Prom
         return "/";
       }
     })();
+    // Dead sport-city URLs (/padel-tokyo, /en-my/futsal-osaka): an answered 404 becomes 410 Gone or a
+    // 301 to a live hub. Only 404s are touched, so no URL that returns 200 can change.
+    if (firstResponse.status === 404 && (request.method === "GET" || request.method === "HEAD")) {
+      try {
+        const { resolveDeadSportCity } = await import("./lib/dead-url-policy");
+        const origin = new URL(request.url).origin;
+        const decided = await resolveDeadSportCity(pathname, async (path) => {
+          const probe = await handler.fetch(new Request(`${origin}${path}`, { method: "GET" }), env, ctx);
+          void probe.body?.cancel();
+          return probe.status;
+        });
+        if (decided) return decided;
+      } catch (error) {
+        console.error("[dead-url-policy] fell back to the original 404", error);
+      }
+    }
     const response =
       request.method === "GET"
         ? await guardClientOnlyShell(pathname, async () => handler.fetch(request.clone(), env, ctx), firstResponse)

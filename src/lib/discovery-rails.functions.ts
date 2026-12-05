@@ -6,6 +6,7 @@
  *
  * Unauthenticated. Safe for SSR + crawler indexing.
  */
+import { keepServedLink } from "@/lib/served-sport-city";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -100,7 +101,9 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
       const href = sportCityPath(sportSlug, city, c.code) ?? `/sports/${sportSlug}`;
       return { href, label: city };
     }),
-  ).slice(0, 10);
+  )
+    .filter((l) => keepServedLink(l, SPORTS.map((s) => s.slug)))
+    .slice(0, 10);
   const relatedSports: RailLink[] = currentSport
     ? SPORTS.filter((s) => s.category === currentSport.category && s.slug !== currentSport.slug)
         .slice(0, 6)
@@ -301,7 +304,8 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         const href =
           sportCityPath(sportForLink, c.name, countryForLink) ?? `/sports/${sportForLink}`;
         return { href, label: c.name };
-      });
+      })
+      .filter((l) => keepServedLink(l, SPORTS.map((s) => s.slug)));
 
     const trendingClubs: RailLink[] = selectTrendingClubs(clubs, 6).map((c: any) => ({
       href: `/club/${c.slug}`,
