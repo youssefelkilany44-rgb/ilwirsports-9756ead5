@@ -55,10 +55,20 @@ export async function recordLegalAcceptance(
   ctx: LegalAuditContext,
   acceptedAt: string = new Date().toISOString(),
 ): Promise<{ error: { message: string } | null }> {
-  const { error } = await supabase
-    .from("profiles_private")
-    .update(buildLegalAcceptancePatch(docs, ctx, acceptedAt) as never)
-    .eq("id", userId);
+  // Server-stamped write: profiles_private rejects direct changes to these columns.
+  // `userId` and `acceptedAt` are kept for call-site compatibility; the RPC uses the
+  // signed-in user and the server clock.
+  void userId;
+  void acceptedAt;
+  const { error } = await (supabase as any).rpc("record_legal_acceptance", {
+    p_terms_version: docs.terms ? CURRENT_TERMS_VERSION : null,
+    p_privacy_version: docs.privacy ? CURRENT_PRIVACY_VERSION : null,
+    p_guidelines_version: docs.guidelines ? CURRENT_GUIDELINES_VERSION : null,
+    p_ip: ctx.ip,
+    p_region: ctx.region,
+    p_language: ctx.language,
+    p_device: ctx.device,
+  });
   return { error: error ? { message: error.message } : null };
 }
 
