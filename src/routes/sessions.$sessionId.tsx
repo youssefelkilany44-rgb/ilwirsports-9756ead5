@@ -2123,6 +2123,10 @@ function SessionDetailPageInner() {
             {s.status !== "cancelled" &&
               !isPastSession &&
               !removedByHost &&
+              // A full session (or one the viewer is already waitlisted on)
+              // must not claim "You'll join instantly" above the waitlist CTA.
+              myPart?.status !== "waitlist" &&
+              !(sessionIsFull && !isHost && !isJoinedPlayer) &&
               (() => {
                 const copy = getJoinStateCopy({
                   access: (s as any).access,
