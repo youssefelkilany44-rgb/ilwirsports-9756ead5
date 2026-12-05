@@ -173,6 +173,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "Sending to host…",
     "sessions.pay.toastVenue": "Marked as Pay at Venue — host notified",
     "sessions.pay.toastReceipt": "Receipt sent — awaiting host approval",
+    "sessions.lineup.spot.slotUnknown": "That position is not on this pitch.",
   },
   ms: {
     "sessions.lineup.heading": "Susunan",
@@ -347,6 +348,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "Menghantar kepada hos…",
     "sessions.pay.toastVenue": "Ditandakan sebagai Bayar di Tempat — hos dimaklumkan",
     "sessions.pay.toastReceipt": "Resit dihantar — menunggu kelulusan hos",
+    "sessions.lineup.spot.slotUnknown": "Kedudukan itu tidak ada di padang ini.",
   },
   ar: {
     "sessions.lineup.heading": "التشكيلة",
@@ -519,6 +521,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "جارٍ الإرسال إلى المضيف…",
     "sessions.pay.toastVenue": "تم التحديد كدفع في المكان — تم إشعار المضيف",
     "sessions.pay.toastReceipt": "تم إرسال الإيصال — بانتظار موافقة المضيف",
+    "sessions.lineup.spot.slotUnknown": "هذا المركز غير موجود في هذا الملعب.",
   },
   id: {
     "sessions.lineup.heading": "Susunan",
@@ -693,6 +696,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "Mengirim ke host…",
     "sessions.pay.toastVenue": "Ditandai sebagai Bayar di Tempat — host diberi tahu",
     "sessions.pay.toastReceipt": "Tanda terima terkirim — menunggu persetujuan host",
+    "sessions.lineup.spot.slotUnknown": "Posisi itu tidak ada di lapangan ini.",
   },
   tr: {
     "sessions.lineup.heading": "Kadro",
@@ -866,6 +870,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "Ev sahibine gönderiliyor…",
     "sessions.pay.toastVenue": "Mekanda Ödeme olarak işaretlendi — ev sahibine bildirildi",
     "sessions.pay.toastReceipt": "Makbuz gönderildi — ev sahibinin onayı bekleniyor",
+    "sessions.lineup.spot.slotUnknown": "Bu pozisyon bu sahada yok.",
   },
   ur: {
     "sessions.lineup.heading": "لائن اپ",
@@ -1040,6 +1045,7 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "میزبان کو بھیجا جا رہا ہے…",
     "sessions.pay.toastVenue": "مقام پر ادائیگی کے طور پر نشان زد — میزبان کو مطلع کر دیا گیا",
     "sessions.pay.toastReceipt": "رسید بھیج دی گئی — میزبان کی منظوری کا انتظار",
+    "sessions.lineup.spot.slotUnknown": "یہ پوزیشن اس پیچ پر نہیں ہے.",
   },
   fr: {
     "sessions.lineup.heading": "Composition",
@@ -1218,5 +1224,6 @@ export const sessionsLineupCopy = {
     "sessions.pay.sendingToHost": "Envoi à l'hôte…",
     "sessions.pay.toastVenue": "Marqué comme paiement sur place — hôte averti",
     "sessions.pay.toastReceipt": "Reçu envoyé — en attente de l'approbation de l'hôte",
+    "sessions.lineup.spot.slotUnknown": "Ce poste n'existe pas sur ce terrain.",
   },
 } as const;

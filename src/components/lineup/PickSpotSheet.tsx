@@ -218,7 +218,13 @@ export function PickSpotSheet({
       onRefresh();
       return;
     }
-    setError(outcome.message ?? t("sessions.lineup.spot.generic"));
+    if (outcome.code === "SLOT_UNKNOWN") {
+      setError(t("sessions.lineup.spot.slotUnknown"));
+      return;
+    }
+    // Never surface a raw server message: every other refusal reads as a
+    // generic, localised "nothing changed" so non-English locales never see English.
+    setError(t("sessions.lineup.spot.generic"));
   }
 
   const pickedSlotLabel = pick
