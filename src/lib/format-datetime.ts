@@ -90,6 +90,58 @@ export function formatTime(
   }).format(d);
 }
 
+/**
+ * Map an app locale to an Intl locale tag. Latin digits are forced for
+ * Arabic and Urdu so dates/times match the prices and counts elsewhere in
+ * the UI. Unknown or "en" falls back to the historical "en-MY" output.
+ */
+export function intlLocaleFor(locale?: string | null): string {
+  switch (locale) {
+    case "ms": return "ms-MY";
+    case "ar": return "ar-u-nu-latn";
+    case "id": return "id-ID";
+    case "tr": return "tr-TR";
+    case "ur": return "ur-PK-u-nu-latn";
+    case "fr": return "fr-FR";
+    case "zh": return "zh-CN";
+    default: return "en-MY";
+  }
+}
+
+/** Locale-aware short weekday + day + month. `locale` is an app locale code. */
+export function formatDateLocalized(
+  iso: string | Date | null | undefined,
+  locale?: string | null,
+  timeZone: string = DEFAULT_APP_TIMEZONE,
+): string {
+  const d = toDate(iso);
+  if (!d) return "";
+  if (!locale || locale === "en") return formatDate(iso, timeZone);
+  return new Intl.DateTimeFormat(intlLocaleFor(locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone,
+  }).format(d);
+}
+
+/** Locale-aware 12-hour time. `locale` is an app locale code. */
+export function formatTimeLocalized(
+  iso: string | Date | null | undefined,
+  locale?: string | null,
+  timeZone: string = DEFAULT_APP_TIMEZONE,
+): string {
+  const d = toDate(iso);
+  if (!d) return "";
+  if (!locale || locale === "en") return formatTime(iso, timeZone);
+  return new Intl.DateTimeFormat(intlLocaleFor(locale), {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  }).format(d);
+}
+
 /** Local timezone short name, e.g. "GMT+8", "MYT", "PDT". */
 export function formatTimeZone(
   iso?: string | Date | null,

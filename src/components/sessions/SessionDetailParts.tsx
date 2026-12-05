@@ -25,8 +25,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
-import { formatCountdown } from "@/lib/countdown";
-import { formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
+import { formatTimeZone, formatDateLocalized, formatTimeLocalized } from "@/lib/format-datetime";
 import { useI18n } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ *
@@ -378,6 +377,7 @@ export function KickoffHero({
   startIso: string | null | undefined;
   endIso: string | null | undefined;
 }) {
+  const { t, locale } = useI18n();
   const startMs = startIso ? new Date(startIso).getTime() : NaN;
   const endMs = endIso ? new Date(endIso).getTime() : NaN;
   const [now, setNow] = useState<number>(() => Date.now());
@@ -407,29 +407,40 @@ export function KickoffHero({
   let countdownLabel: string;
   let countdownTone: string;
   if (isEnded) {
-    countdownLabel = "Ended";
+    countdownLabel = t("sd.kickoff.ended");
     countdownTone = "border-white/10 bg-white/5 text-mist";
   } else if (isLive) {
-    countdownLabel = "Live now";
+    countdownLabel = t("sd.kickoff.live");
     countdownTone = "border-emerald-400/40 bg-emerald-500/15 text-emerald-200";
   } else {
-    countdownLabel = `Starts in ${formatCountdown(msToStart)}`;
+    {
+    const left = Math.max(0, msToStart);
+    const days = Math.floor(left / 86400_000);
+    const hours = Math.floor((left % 86400_000) / 3600_000);
+    const mins = Math.floor((left % 3600_000) / 60_000);
+    const parts: string[] = [];
+    if (days > 0) parts.push(t("sd.cd.d", { n: days }));
+    if (days > 0 || hours > 0) parts.push(t("sd.cd.h", { n: hours }));
+    parts.push(t("sd.cd.m", { n: mins }));
+    countdownLabel = t("sd.kickoff.startsIn", { time: parts.join(" ") });
+  }
     countdownTone = "border-emerald-400/30 bg-emerald-500/10 text-emerald-100";
   }
 
-  const dateLabel = formatDate(startIso ?? null);
-  const timeLabel = formatTime(startIso ?? null);
-  const timeEndLabel = endIso ? formatTime(endIso) : null;
+  const dateLabel = formatDateLocalized(startIso ?? null, locale);
+  const timeLabel = formatTimeLocalized(startIso ?? null, locale);
+  const timeEndLabel = endIso ? formatTimeLocalized(endIso, locale) : null;
   const tz = formatTimeZone(startIso ?? null);
 
-  const rangeLabel = timeEndLabel
-    ? `${dateLabel} from ${timeLabel} to ${timeEndLabel}${tz ? ` ${tz}` : ""}`
-    : `${dateLabel} at ${timeLabel}${tz ? ` ${tz}` : ""}`;
+  const rangeLabel = (timeEndLabel
+    ? t("sd.kickoff.rangeSpan", { date: dateLabel, from: timeLabel, to: timeEndLabel, tz })
+    : t("sd.kickoff.rangeAt", { date: dateLabel, time: timeLabel, tz })
+  ).trim();
 
   return (
     <section
       role="group"
-      aria-label={`Session kickoff — ${rangeLabel}. ${countdownLabel}.`}
+      aria-label={t("sd.kickoff.aria", { range: rangeLabel, countdown: countdownLabel })}
       className="mt-5 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-4"
     >
       <div className="flex items-start gap-3">
@@ -438,7 +449,7 @@ export function KickoffHero({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-200/70">
-            Kickoff
+            {t("sd.kickoff.label")}
           </p>
           <p className="mt-0.5 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
             <time dateTime={startIso ?? undefined}>{timeLabel}</time>
@@ -461,7 +472,7 @@ export function KickoffHero({
           <p
             role="status"
             aria-live="polite"
-            aria-label={`Time until kickoff: ${countdownLabel}`}
+            aria-label={t("sd.kickoff.untilAria", { countdown: countdownLabel })}
             className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${countdownTone}`}
           >
             <span
