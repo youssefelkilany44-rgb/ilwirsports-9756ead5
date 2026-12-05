@@ -627,9 +627,9 @@ export function StandaloneArenaPage() {
       {/* Ambient breathing team-color accent bar (reduced-motion safe). */}
       <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
       {/* A single named team is editable, without duplicate labels. */}
-      <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80"><Pencil className="h-3 w-3" aria-hidden /> Tap name to rename</div>
+      <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80"><Pencil className="h-3 w-3" aria-hidden /> {t("asa.team.tapRename")}</div>
       <input
-        aria-label={`${side} team name`}
+        aria-label={t("asa.team.nameAria", { side: t(side === "left" ? "asa.side.left" : "asa.side.right") })}
         value={name}
         disabled={s.seriesFinalized}
         onChange={(e) =>
@@ -642,11 +642,11 @@ export function StandaloneArenaPage() {
         <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={reducedMotion} />
         <ArenaScoreNumber value={score} color="#ffbf36" />
       </div>
-      <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
+      <div role="group" aria-label={t("asa.team.scoreControlsAria", { name })} className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => bumpScore(side, -1)}
-          aria-label={`Decrease ${name} score`}
+          aria-label={t("asa.team.scoreDecAria", { name })}
           className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <Minus className="h-6 w-6" aria-hidden />
@@ -654,7 +654,7 @@ export function StandaloneArenaPage() {
         <button
           type="button"
           onClick={() => bumpScore(side, +1)}
-          aria-label={`Increase ${name} score`}
+          aria-label={t("asa.team.scoreIncAria", { name })}
           className="grid h-11 w-11 place-items-center rounded-full text-black font-black ring-1 ring-white/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           style={{ background: color }}
         >
@@ -662,7 +662,7 @@ export function StandaloneArenaPage() {
         </button>
         <input
           type="color"
-          aria-label={`${name} color`}
+          aria-label={t("asa.team.colorAria", { name })}
           value={color}
           onChange={(e) =>
             patch(side === "left" ? { leftColor: e.target.value } : { rightColor: e.target.value })
@@ -670,14 +670,14 @@ export function StandaloneArenaPage() {
           className="h-9 w-9 cursor-pointer rounded-full border border-white/20 bg-transparent p-0"
         />
       </div>
-      <div role="group" aria-label={`${name} foul and card controls`} className="flex w-full flex-wrap items-center justify-center gap-1.5">
-        <button type="button" onClick={() => recordLocalEvent(side, "foul", -1)} disabled={s[side === "left" ? "leftFouls" : "rightFouls"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-amber-400/35 bg-amber-300/10 text-amber-100 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={`Decrease fouls for ${name}`}><Minus className="h-4 w-4" /></button>
-        <button type="button" onClick={() => recordLocalEvent(side, "foul", +1)} className="min-h-11 rounded-xl border border-amber-400/45 bg-amber-300/15 px-2.5 py-2 text-[11px] font-bold text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={`Record foul for ${name}`}>
-          Fouls {s[side === "left" ? "leftFouls" : "rightFouls"]}
+      <div role="group" aria-label={t("asa.team.foulCardAria", { name })} className="flex w-full flex-wrap items-center justify-center gap-1.5">
+        <button type="button" onClick={() => recordLocalEvent(side, "foul", -1)} disabled={s[side === "left" ? "leftFouls" : "rightFouls"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-amber-400/35 bg-amber-300/10 text-amber-100 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={t("asa.team.foulDecAria", { name })}><Minus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => recordLocalEvent(side, "foul", +1)} className="min-h-11 rounded-xl border border-amber-400/45 bg-amber-300/15 px-2.5 py-2 text-[11px] font-bold text-amber-100 focus-visible:ring-2 focus-visible:ring-amber-300" aria-label={t("asa.team.foulAria", { name })}>
+          {t("asa.team.fouls", { n: s[side === "left" ? "leftFouls" : "rightFouls"] })}
         </button>
-        <button type="button" onClick={() => recordLocalEvent(side, "red card", -1)} disabled={s[side === "left" ? "leftReds" : "rightReds"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-red-500/35 bg-red-500/10 text-red-200 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={`Decrease red cards for ${name}`}><Minus className="h-4 w-4" /></button>
-        <button type="button" onClick={() => recordLocalEvent(side, "red card", +1)} className="min-h-11 rounded-xl border border-red-500/45 bg-red-500/15 px-2.5 py-2 text-[11px] font-bold text-red-200 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={`Record red card for ${name}`}>
-          Red {s[side === "left" ? "leftReds" : "rightReds"]}
+        <button type="button" onClick={() => recordLocalEvent(side, "red card", -1)} disabled={s[side === "left" ? "leftReds" : "rightReds"] === 0} className="grid h-11 w-11 place-items-center rounded-xl border border-red-500/35 bg-red-500/10 text-red-200 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={t("asa.team.redDecAria", { name })}><Minus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => recordLocalEvent(side, "red card", +1)} className="min-h-11 rounded-xl border border-red-500/45 bg-red-500/15 px-2.5 py-2 text-[11px] font-bold text-red-200 focus-visible:ring-2 focus-visible:ring-red-300" aria-label={t("asa.team.redAria", { name })}>
+          {t("asa.team.red", { n: s[side === "left" ? "leftReds" : "rightReds"] })}
         </button>
       </div>
       <ArenaPlayerGoalsPanel
@@ -911,14 +911,14 @@ export function StandaloneArenaPage() {
           tabIndex={0}
           role="timer"
           aria-atomic="true"
-          aria-label={`Time remaining ${fmt(remaining)}`}
+          aria-label={t("asa.clock.aria", { time: fmt(remaining) })}
           className="relative order-1 col-span-2 flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl px-1 py-2 font-black tabular-nums leading-none tracking-tight text-[#ff564d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:order-none lg:col-span-1 landscape:order-none landscape:col-span-1"
         >
           {/* Static ghosted ILWIR monogram behind the clock. */}
           <ArenaMonogram />
           <div className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-[#11241d] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-200">
             <img src={ilwirLogo} alt="" width={20} height={20} className="h-5 w-5 rounded object-contain" />
-            ILWIR · Game {s.game}
+            {t("asa.gameBadge", { game: s.game })}
           </div>
           <ArenaDigits seconds={remaining} />
           {milestoneCaption && !finalResult && <p role="status" aria-live="polite" className="max-w-full rounded-xl bg-emerald-400/10 px-3 py-2 text-center text-xs font-semibold text-emerald-200">{milestoneCaption}</p>}
@@ -930,12 +930,12 @@ export function StandaloneArenaPage() {
               <ArenaPillarQuote gameNumber={s.game} status="idle" reducedMotion={reducedMotion} />
             </div>
           )}
-          <p className="text-center text-sm font-black uppercase tracking-[0.14em] text-emerald-300 sm:text-lg">Play with purpose</p>
+          <p className="text-center text-sm font-black uppercase tracking-[0.14em] text-emerald-300 sm:text-lg">{t("asa.tagline")}</p>
           <button type="button" onClick={toggleAnnouncer} aria-pressed={announcerOn}
-            aria-label={announcerOn ? "Turn Arena voice off" : "Turn Arena voice on"}
+            aria-label={announcerOn ? t("asa.voice.offAria") : t("asa.voice.onAria")}
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 text-[11px] font-bold text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
             {announcerOn ? <Megaphone aria-hidden className="h-4 w-4" /> : <MicOff aria-hidden className="h-4 w-4" />}
-            {announcerOn ? (announcer.ready ? "Offline voice on" : "Voice on · local voice unavailable") : "Voice off"}
+            {announcerOn ? (announcer.ready ? t("asa.voice.ready") : t("asa.voice.unavailable")) : t("asa.voice.off")}
           </button>
           <div className="flex flex-wrap items-center justify-center gap-2 text-white">
             {running ? (
@@ -943,9 +943,9 @@ export function StandaloneArenaPage() {
                 type="button"
                 onClick={pause}
                 className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-black uppercase tracking-[0.18em] text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="Pause clock"
+                aria-label={t("asa.pause.aria")}
               >
-                <Pause className="h-4 w-4" aria-hidden /> Pause
+                <Pause className="h-4 w-4" aria-hidden /> {t("asa.pause")}
               </button>
             ) : (
               <button
@@ -953,18 +953,18 @@ export function StandaloneArenaPage() {
                 onClick={start}
                 disabled={s.seriesFinalized}
                 className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-400 px-6 py-3 text-sm font-black uppercase tracking-[0.18em] text-black hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
-                aria-label={hasStarted ? "Resume clock" : "Start clock"}
+                aria-label={hasStarted ? t("asa.resume.aria") : t("asa.start.aria")}
               >
-                <Play className="h-4 w-4" aria-hidden /> {hasStarted ? "Resume" : "Start"}
+                <Play className="h-4 w-4" aria-hidden /> {hasStarted ? t("asa.resume") : t("asa.start")}
               </button>
             )}
             <button
               type="button"
               onClick={reset}
               className="inline-flex min-h-11 items-center gap-1 rounded-full border border-white/20 bg-[#182735] px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              aria-label="Reset clock"
+              aria-label={t("asa.reset.aria")}
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> {t("asa.reset")}
             </button>
             <button
               type="button"
@@ -972,9 +972,9 @@ export function StandaloneArenaPage() {
               disabled={running || s.seriesFinalized}
               className="min-h-11 rounded-full bg-white/10 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white/85 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
-              Next game
+              {t("asa.nextGame")}
             </button>
-            <button type="button" onClick={undoLocalEvent} disabled={!s.history.length} className="min-h-11 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-amber-100 disabled:opacity-40" aria-label="Undo last local goal, foul or red card">Undo play</button>
+            <button type="button" onClick={undoLocalEvent} disabled={!s.history.length} className="min-h-11 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-amber-100 disabled:opacity-40" aria-label={t("asa.undo.aria")}>{t("asa.undo")}</button>
           </div>
         </div>
 
