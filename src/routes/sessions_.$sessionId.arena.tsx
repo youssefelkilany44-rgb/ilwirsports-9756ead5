@@ -118,13 +118,13 @@ function renderTennisPoint(mine: number, theirs: number): string {
 /* Web Audio buzzer + AudioContext lazy singleton live in @/lib/arena-engine
    so the standalone /staff/arena reuses the exact same code path. */
 
-const PRESTIGE_LINES = [
-  "Full time. Strong finish — that's Respect. ILWIR.",
-  "Time's up, champions. Ikhlās in every minute.",
-  "Full time. You showed up and moved — barakah in that.",
-  "Whistle blown. Finishing on time is its own victory.",
-  "Mashallah — a full match, well played.",
-];
+const PRESTIGE_KEYS = [
+  "sar.prestige.0",
+  "sar.prestige.1",
+  "sar.prestige.2",
+  "sar.prestige.3",
+  "sar.prestige.4",
+] as const;
 function speakPrestige(line: string, soundOn: boolean) {
   if (!soundOn) return;
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -294,6 +294,7 @@ function ArenaInner({
     fnCfg: ReturnType<typeof useServerFn<typeof setArenaConfig>>;
   };
 }) {
+  const { t: tx } = useI18n();
   const qc = useQueryClient();
   const state = (data as any).state;
   const canControl = !!data.canControl;
@@ -392,12 +393,14 @@ function ArenaInner({
     if (!announcer.ready || !announcerOn || !soundOn) return;
     if (welcomedRef.current) return;
     welcomedRef.current = true;
-    const where = sessionTitle ? `Welcome to ${sessionTitle}.` : "Welcome to the arena.";
-    announcer.speak(`${where} Let's play. No ego — just ILWIR.`, {
+    const welcome = sessionTitle
+      ? tx("sar.speech.welcomeTitled", { title: sessionTitle })
+      : tx("sar.speech.welcomeArena");
+    announcer.speak(welcome, {
       priority: "low",
       dedupeKey: "welcome",
     });
-  }, [announcer, announcerOn, soundOn, sessionTitle]);
+  }, [announcer, announcerOn, soundOn, sessionTitle, tx]);
 
   const lastBuzzedGame = useRef<number | null>(null);
   const [prestigeLine, setPrestigeLine] = useState<string | null>(null);
@@ -414,13 +417,13 @@ function ArenaInner({
         }
       }
       setFlashUntil(Date.now() + FULL_TIME_BUZZER_DURATION_MS + 600);
-      const line = PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)];
+      const line = tx(PRESTIGE_KEYS[Math.floor(Math.random() * PRESTIGE_KEYS.length)]);
       setPrestigeLine(line);
       speakPrestige(line, soundOn);
       // Auto-clear the prestige caption after ~7s.
       window.setTimeout(() => setPrestigeLine(null), 7000);
     }
-  }, [remaining, state, soundOn, volume]);
+  }, [remaining, state, soundOn, volume, tx]);
 
   // ── TARGET / SET engine: auto-buzz when a side hits the target (with win-by).
   // Replaces the clock-hits-zero trigger for non-clock sports.
@@ -520,9 +523,9 @@ function ArenaInner({
         await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
         const ts = Date.now();
         setLastResyncAt(ts);
-        if (userInitiated) toast.success("Resynced — timer & scores recovered");
+        if (userInitiated) toast.success(tx("sar.toast.resynced"));
       } catch (e: any) {
-        if (userInitiated) toast.error(e?.message ?? "Resync failed — will retry");
+        if (userInitiated) toast.error(e?.message ?? tx("sar.toast.resyncFailed"));
       } finally {
         if (userInitiated) {
           // Minimum-visible: 900ms so the pill never flashes on a fast success.
@@ -808,7 +811,7 @@ function ArenaInner({
   const onErr = (e: any) => {
     // Never white-screen on a transient socket / network drop.
     try {
-      toast.error(e?.message ?? "Action failed");
+      toast.error(e?.message ?? tx("sar.toast.actionFailed"));
     } catch {
       /* */
     }
@@ -845,7 +848,7 @@ function ArenaInner({
     },
     onSuccess: () => {
       invalidate();
-      toast.success("Game reset — scores cleared, clock restarted");
+      toast.success(tx("sar.toast.gameReset"));
     },
     onError: onErr,
   });
@@ -955,7 +958,7 @@ function ArenaInner({
       fnMvp({ data: { session_id: sessionId, ...v } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
-      toast.success("MVP saved");
+      toast.success(tx("sar.toast.mvpSaved"));
     },
     onError: onErr,
   });
@@ -967,7 +970,7 @@ function ArenaInner({
       setFinalSummary(r?.summary ?? null);
       setFinalizeOpen(false);
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
-      toast.success("Session finalized — banked to leaderboards");
+      toast.success(tx("sar.toast.finalized"));
     },
     onError: onErr,
   });
@@ -980,7 +983,7 @@ function ArenaInner({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
       qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      toast.success("Game updated — your squad sees the change live");
+      toast.success(tx("sar.toast.gameUpdated"));
     },
     onError: onErr,
   });
@@ -990,7 +993,7 @@ function ArenaInner({
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
       qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      toast.success(`Game ${v.game_number} reopened — it's now the live game`);
+      toast.success(tx("sar.toast.gameReopened", { n: v.game_number }));
     },
     onError: onErr,
   });
