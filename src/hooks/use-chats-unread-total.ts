@@ -131,6 +131,12 @@ export function useChatsUnreadSnapshot() {
     staleTime: 15_000,
     retry: false,
     refetchOnWindowFocus: false,
+    // A badge count is decorative chrome: a transient get_my_chat_unreads
+    // failure must never escalate through the global throwOnError default
+    // (non-auth errors throw) and take the whole route down with the
+    // BottomNav. Observed live: first load of /orders painted the route
+    // error page ("Unread counts are unavailable") and recovered on retry.
+    throwOnError: false,
   });
   const snapshot = uid && query.data?.actor_id === uid ? query.data : undefined;
   useEffect(() => {
