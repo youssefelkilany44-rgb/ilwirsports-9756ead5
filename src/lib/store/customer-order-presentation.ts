@@ -9,19 +9,22 @@ export type CustomerOrderFact = {
   currency?: string | null;
 };
 
-export function customerPaymentExplanation(order: CustomerOrderFact): string {
+export function customerPaymentExplanation(
+  order: CustomerOrderFact,
+  t?: (key: string) => string,
+): string {
   const status = String(order.status ?? "");
   if (
     order.payment_mode === "sandbox" &&
     ["paid", "packed", "shipped", "delivered"].includes(status)
   ) {
-    return "Sandbox test payment recorded. This is not a real-money charge.";
+    return t ? t("hk.payNoteSandbox") : "Sandbox test payment recorded. This is not a real-money charge.";
   }
   if (
     order.payment_mode === "free" &&
     ["paid", "packed", "shipped", "delivered"].includes(status)
   ) {
-    return "Free order confirmed. No payment was charged.";
+    return t ? t("hk.payNoteFree") : "Free order confirmed. No payment was charged.";
   }
   switch (status) {
     case "pending":

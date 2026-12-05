@@ -44,7 +44,7 @@ afterEach(() => {
 describe("T081 membership — recommendation, roadmap, arithmetic", () => {
   it("labels the featured tier Recommended, never MOST POPULAR", () => {
     expect(MEMBERSHIP).not.toContain("MOST POPULAR");
-    expect(MEMBERSHIP).toContain("Recommended");
+    expect(MEMBERSHIP).toContain("hk.recommended");
   });
 
   // Disposition (021 T049, owner decision 2026-10-19): unbuilt perks read "Coming soon" everywhere. The T081 "On the

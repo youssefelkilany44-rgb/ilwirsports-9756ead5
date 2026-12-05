@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { getMyOrderNotes } from "@/lib/store/customer-order-notes.functions";
 
 export function CustomerOrderNotes({ orderId }: { orderId: string }) {
+  const { t } = useI18n();
   const { user, authConfirmed } = useAuth();
   const [open, setOpen] = useState(false);
   const fn = useServerFn(getMyOrderNotes);
@@ -26,7 +28,7 @@ export function CustomerOrderNotes({ orderId }: { orderId: string }) {
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="min-h-11 cursor-pointer text-xs font-semibold leading-[44px] text-pearl">
-        Updates from the store
+        {t("hk.ordNotes")}
       </summary>
       {open &&
         (query.isError ? (

@@ -44,6 +44,7 @@ import { ArrowRight, BookOpen, Download, LifeBuoy, MessageCircle, Receipt, Star 
 import { openWhatsAppChat } from "@/lib/external-open";
 import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import { OrderRefundAppealModal } from "@/components/orders/OrderRefundAppealModal";
 import {
   OrderReviewModal,
@@ -99,6 +100,7 @@ export function OrderActions({
   reviewableProducts = [],
   autoOpenReviewProductId = null,
 }: OrderActionsProps) {
+  const { t } = useI18n();
   const settled = SETTLED_STATUSES.has(status);
   const inquiry = isFree ? null : whatsappOrderInquiry(whatsappNumber, orderId);
   const showDownload = hasDownload && settled;
@@ -123,7 +125,7 @@ export function OrderActions({
           aria-label={`Continue checkout — order ${orderRef}`}
           className={`${CONTROL_CLASS} col-span-2 justify-center border-emerald-glow/50 bg-emerald-glow/15 text-emerald-glow hover:bg-emerald-glow/25`}
         >
-          Continue checkout
+          {t("hk.ordContinue")}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       ) : null}
@@ -140,7 +142,7 @@ export function OrderActions({
           ) : (
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          {isFree ? "Open in Library" : "Download now"}
+          {isFree ? t("hk.ordOpenLibrary") : t("hk.ordDownload")}
         </Link>
       ) : null}
 
@@ -162,7 +164,7 @@ export function OrderActions({
           className={QUIET_CONTROL}
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Inquire on WhatsApp
+          {t("hk.ordWhatsapp")}
         </a>
       ) : null}
 
@@ -173,7 +175,7 @@ export function OrderActions({
         className={QUIET_CONTROL}
       >
         <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-        Ask support
+        {t("hk.ordSupport")}
       </Link>
 
       {showReview ? (
@@ -206,6 +208,7 @@ function OrderReviewTrigger({
   products: ReviewableOrderProduct[];
   autoOpenProductId?: string | null;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -219,9 +222,9 @@ function OrderReviewTrigger({
   const firstRating = products[0]?.existingReview?.rating;
   const label = allReviewed
     ? products.length === 1 && firstRating
-      ? `Reviewed (${firstRating}★)`
-      : `Reviewed (${reviewedCount}/${products.length})`
-    : "Review · +10 XP";
+      ? t("hk.ordReviewedOne", { r: firstRating })
+      : t("hk.ordReviewedMany", { n: reviewedCount, m: products.length })
+    : t("hk.ordReview");
 
   return (
     <>
@@ -264,6 +267,7 @@ function RefundAppealTrigger({
   orderRef: string;
   className: string;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -274,7 +278,7 @@ function RefundAppealTrigger({
         className={className}
       >
         <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-        Request a refund
+        {t("hk.ordRefund")}
       </button>
       <OrderRefundAppealModal
         open={open}

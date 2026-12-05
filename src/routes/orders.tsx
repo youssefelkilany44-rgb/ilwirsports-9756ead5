@@ -542,7 +542,7 @@ function OrdersVirtualList({
                     data-testid="order-free-claim-badge"
                     className="rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
                   >
-                    FREE CLAIM
+                    {t("hk.freeClaim")}
                   </p>
                 ) : (
                   <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
@@ -565,7 +565,7 @@ function OrdersVirtualList({
               </div>
               <OrderStatusTrack status={o.status} track={orderTrack} orderRef={orderRef} isFree={isFree} />
               <p data-testid="order-payment-explanation" className="mt-2 text-xs leading-relaxed text-mist">
-                {customerPaymentExplanation(o)}
+                {customerPaymentExplanation(o, t)}
               </p>
               {o.status === "abandoned" && (
                 <div className="mt-3">
@@ -702,7 +702,7 @@ function OrdersVirtualList({
               )}
               <details className="mt-3 rounded-lg border border-border/80 bg-background/30 px-3 py-2">
                 <summary className="min-h-11 cursor-pointer text-xs font-semibold leading-[44px] text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-                  {isFree ? "Claim & access details" : "Payment and delivery history"}
+                  {isFree ? t("hk.claimDetails") : t("hk.payHistory")}
                 </summary>
                 <OrderTimeline orderId={o.id} parcel={parcelPossible} />
               </details>
