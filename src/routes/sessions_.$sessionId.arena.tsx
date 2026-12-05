@@ -89,13 +89,13 @@ import {
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
-function relativeShort(ms: number): string {
+function relativeShort(ms: number, tx: (key: string, vars?: Record<string, string | number>) => string): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s ago`;
+  if (s < 60) return tx("sar.ago.s", { n: s });
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return tx("sar.ago.m", { n: m });
   const h = Math.floor(m / 60);
-  return `${h}h ago`;
+  return tx("sar.ago.h", { n: h });
 }
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -1089,7 +1089,7 @@ function ArenaInner({
     const id = window.setInterval(() => forceRelabel((n) => n + 1), 15_000);
     return () => window.clearInterval(id);
   }, []);
-  const lastSyncLabel = lastSyncAt ? relativeShort(Date.now() - lastSyncAt) : "never";
+  const lastSyncLabel = lastSyncAt ? relativeShort(Date.now() - lastSyncAt, tx) : tx("sar.sync.never");
 
   // FIX 1 — Local-optimistic score. Cleared ONLY when the server value matches
   // (reconciled) or after a defensive settle timeout — never mid-flight, so it
@@ -1160,12 +1160,12 @@ function ArenaInner({
     if (!side) return;
     setPulseSide(side);
     const label =
-      side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
+      side === "left" ? (state?.left_label ?? tx("sar.team.a")) : (state?.right_label ?? tx("sar.team.b"));
     const color = (side === "left" ? state?.left_color : state?.right_color) ?? "#10b981";
-    pushMoment({ kind: "score", text: `${label.toUpperCase()} SCORE — ${L}–${R}`, color });
+    pushMoment({ kind: "score", text: tx("sar.moment.score", { label: label.toUpperCase(), l: L, r: R }), color });
     // Announcer beat — sport-appropriate word ("Goal"/"Point"/"Bucket"/"Run"…).
     const word = announcerScoreWord(arenaCfg, sportName);
-    announcer.speak(`${label} ${word.toLowerCase()}s! ${L}–${R}.`, {
+    announcer.speak(tx("sar.speech.score", { label, word: word.toLowerCase(), l: L, r: R }), {
       priority: "high",
       dedupeKey: `score:${side}:${L}-${R}`,
     });
@@ -1271,21 +1271,21 @@ function ArenaInner({
     lastBuzzMomentRef.current = flashUntil;
     pushMoment({
       kind: "buzzer",
-      text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
+      text: tx("sar.moment.fullTime", { n: state?.game_number ?? 1 }),
       color: isGolden ? "#facc15" : themeTokens.accent,
     });
     // Announcer full-time beat with the current score.
     const lS = Number(state?.left_score ?? 0);
     const rS = Number(state?.right_score ?? 0);
-    const lL = state?.left_label ?? "Team A";
-    const rL = state?.right_label ?? "Team B";
+    const lL = state?.left_label ?? tx("sar.team.a");
+    const rL = state?.right_label ?? tx("sar.team.b");
     const result =
       lS === rS
-        ? `Draw. ${lS}–${rS}.`
+        ? tx("sar.speech.draw", { l: lS, r: rS })
         : lS > rS
-          ? `${lL} wins, ${lS} to ${rS}.`
-          : `${rL} wins, ${rS} to ${lS}.`;
-    announcer.speak(`Full time. ${result}`, {
+          ? tx("sar.speech.wins", { team: lL, a: lS, b: rS })
+          : tx("sar.speech.wins", { team: rL, a: rS, b: lS });
+    announcer.speak(tx("sar.speech.fullTime", { result }), {
       priority: "high",
       dedupeKey: `fulltime:${state?.game_number ?? 1}`,
     });
@@ -1375,7 +1375,7 @@ function ArenaInner({
           <button
             type="button"
             onClick={() => setArenaGuideOpen(true)}
-            aria-label="Open Arena operations guide"
+            aria-label={tx("sar.guide.open")}
             aria-haspopup="dialog"
             aria-expanded={arenaGuideOpen}
             className="fixed right-3 top-3 z-[70] grid h-11 w-11 place-items-center rounded-full border border-emerald-500/40 bg-black/50 text-emerald-200 backdrop-blur transition hover:border-emerald-300/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
@@ -1384,11 +1384,8 @@ function ArenaInner({
           </button>
           <DialogContent className="z-[110] max-h-[85vh] max-w-2xl overflow-y-auto border-emerald-900/40 bg-background p-4">
             <DialogHeader>
-              <DialogTitle>Arena operations guide</DialogTitle>
-              <DialogDescription>
-                Source, trust and next actions for live scoring. Score entry, attendance, QR and XP
-                are independent.
-              </DialogDescription>
+              <DialogTitle>{tx("sar.guide.title")}</DialogTitle>
+              <DialogDescription>{tx("sar.guide.desc")}</DialogDescription>
             </DialogHeader>
             <AdminSurfaceGuide routePattern="/sessions/$sessionId/arena" />
           </DialogContent>
@@ -1404,7 +1401,7 @@ function ArenaInner({
         >
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-            Resyncing…
+            {tx("sar.banner.resyncing")}
           </span>
         </div>
       )}
@@ -1414,7 +1411,7 @@ function ArenaInner({
           role="status"
           aria-live="polite"
         >
-          Live state recovered
+          {tx("sar.banner.recovered")}
         </div>
       )}
 
@@ -1429,9 +1426,9 @@ function ArenaInner({
         >
           <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-100 shadow-lg backdrop-blur-md">
             <WifiOff className="h-3.5 w-3.5" aria-hidden />
-            Offline — reconnect will resync quietly
+            {tx("sar.banner.offline")}
             <span className="ml-1 hidden sm:inline normal-case tracking-normal text-amber-200/80">
-              · last synced {lastSyncLabel}
+              {tx("sar.banner.lastSynced", { x: lastSyncLabel })}
             </span>
           </div>
         </div>
@@ -1445,7 +1442,7 @@ function ArenaInner({
         >
           <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100 shadow-lg backdrop-blur-md">
             <Wifi className="h-3.5 w-3.5" aria-hidden />
-            Back online — resyncing quietly
+            {tx("sar.banner.backOnline")}
           </div>
         </div>
       )}
@@ -1458,7 +1455,7 @@ function ArenaInner({
           aria-hidden
         >
           <span className="rounded-full border border-white/15 bg-black/50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70 backdrop-blur">
-            Synced {lastSyncLabel}
+            {tx("sar.banner.synced", { x: lastSyncLabel })}
           </span>
         </div>
       )}
