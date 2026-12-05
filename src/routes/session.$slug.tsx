@@ -45,6 +45,7 @@ export const Route = createFileRoute("/session/$slug")({
         endAt: res.endAt,
         venueName: res.venueName,
         description: res.description,
+        status: res.status,
         sportName: res.sportName,
         hostName: res.hostName,
         canonicalSlug: res.slug ?? params.slug,
@@ -77,10 +78,11 @@ export const Route = createFileRoute("/session/$slug")({
     // description obscures the real event and creates duplicate metadata.
     const descCore = buildSessionMetaDescription(p);
     // Indexing rule (T026): open + public + upcoming + not a QA fixture.
-    const status = String((p as { status?: string } | null)?.status ?? "open").toLowerCase();
+    const status = String((p as { status?: string } | null)?.status ?? "scheduled").toLowerCase();
+    const isCancelled = status === "cancelled";
     const isQaFixture = /^\s*(\[qa\]|qa[-_ ]|test[-_ ])/i.test(p?.title ?? "");
     const isUpcoming = !!p?.startAt && new Date(p.startAt).getTime() > Date.now();
-    const indexable = !!p && status === "open" && isUpcoming && !isQaFixture;
+    const indexable = !!p && (status === "open" || status === "scheduled") && isUpcoming && !isQaFixture;
     const scripts = p
       ? [
           {
@@ -91,7 +93,9 @@ export const Route = createFileRoute("/session/$slug")({
               name: p.title,
               startDate: p.startAt,
               ...(p.endAt ? { endDate: p.endAt } : {}),
-              eventStatus: "https://schema.org/EventScheduled",
+              eventStatus: isCancelled
+                ? "https://schema.org/EventCancelled"
+                : "https://schema.org/EventScheduled",
               eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
               ...(p.description ? { description: p.description } : {}),
               ...(p.venueName ? { location: { "@type": "Place", name: p.venueName } } : {}),

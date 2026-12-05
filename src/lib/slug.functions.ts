@@ -87,7 +87,7 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
     const { row, viaAlias } = await findPublicSessionBySlug(
       db,
       data.slug,
-      "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id",
+      "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id, status",
     );
     if (!row) return { found: false as const };
 
@@ -122,6 +122,7 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
       feeCents: row.fee_cents as number,
       currency: row.currency as string,
       visibility: row.visibility as string,
+      status: ((row as { status?: string }).status ?? "scheduled") as string,
       minSkill: (row.min_skill as string | null) ?? null,
       sportName: (sportRes?.data as { name?: string } | null)?.name ?? null,
       hostName:
