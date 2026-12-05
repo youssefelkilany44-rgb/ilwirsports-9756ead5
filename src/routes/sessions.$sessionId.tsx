@@ -2122,6 +2122,7 @@ function SessionDetailPageInner() {
 
             {s.status !== "cancelled" &&
               !isPastSession &&
+              !removedByHost &&
               (() => {
                 const copy = getJoinStateCopy({
                   access: (s as any).access,
