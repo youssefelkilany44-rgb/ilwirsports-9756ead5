@@ -50,6 +50,7 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "reversal-failure-alert",
   "order-receipt",
   "order-shipped",
+  "payment-reminder",
   "product-review-request",
   "guest-welcome",
   "wishlist-back-in-stock",

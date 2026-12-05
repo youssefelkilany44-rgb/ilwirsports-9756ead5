@@ -10,6 +10,7 @@ import { template as wishlistBackInStockTemplate } from "./wishlist-back-in-stoc
 import { template as wishlistPriceDropTemplate } from "./wishlist-price-drop";
 import { template as wishlistLowStockTemplate } from "./wishlist-low-stock";
 import { template as cartRecoveryTemplate } from "./cart-recovery";
+import { template as paymentReminderTemplate } from "./payment-reminder";
 import { template as newArrivalTemplate } from "./new-arrival";
 import { template as sessionReviewHostTemplate } from "./session-review-host";
 import { template as sessionReviewPlayerTemplate } from "./session-review-player";
@@ -45,6 +46,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "wishlist-price-drop": wishlistPriceDropTemplate,
   "wishlist-low-stock": wishlistLowStockTemplate,
   "cart-recovery": cartRecoveryTemplate,
+  "payment-reminder": paymentReminderTemplate,
   "new-arrival": newArrivalTemplate,
   "session-review-host": sessionReviewHostTemplate,
   "session-review-player": sessionReviewPlayerTemplate,
