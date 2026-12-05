@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { arenaStandaloneCopy } from "@/lib/i18n/domains/arena-standalone";
 import { readFileSync } from "node:fs";
 
 describe("Spec 036 A82 — noisy-court countdown clarity", () => {
@@ -44,10 +45,11 @@ describe("Spec 036 A82 — noisy-court countdown clarity", () => {
     const standalone = readFileSync("src/components/arena/StandaloneArenaPage.tsx","utf8");
     const hosted = readFileSync("src/routes/sessions_.$sessionId.arena.tsx","utf8");
     const engine = readFileSync("src/lib/arena-engine.tsx","utf8");
-    expect(standalone).toContain("Test final ×3");
-    expect(standalone).toContain("Test voice");
+    expect(standalone).toContain('t("asa.buzzer.testFinal")');
+    expect(standalone).toContain('t("asa.voice.test")');
     expect(standalone).toContain("!announcer.ready");
-    expect(standalone).toContain("external powered speaker");
+    expect(standalone).toContain('t("asa.noisyCourt")');
+    expect(arenaStandaloneCopy.en["asa.noisyCourt"]).toContain("external powered speaker");
     expect(standalone).toContain("fireCountdownBeep(left, s.soundOn ? s.volume : 0)");
     expect(hosted).toContain("fireCountdownBeep(s, volume)");
     expect(engine).toContain("fireFullTimeBuzzer");

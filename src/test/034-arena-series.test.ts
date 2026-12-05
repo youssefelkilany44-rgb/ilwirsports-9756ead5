@@ -64,7 +64,7 @@ describe("034 offline Arena game ledger", () => {
     expect(arena).toContain('const startNewSeries = () => {');
     expect(arena).toContain('ARENA_PLAY_URL = "https://ilwirsports.app/play"');
     expect(arena).not.toContain('<option value="siren">');
-    expect(arena).toContain('aria-label="Buzzer sound"');
+    expect(arena).toContain('aria-label={t("asa.buzzer.groupAria")}');
     expect(arena).toContain('aria-label={t("asa.share.aria")}');
   });
 });

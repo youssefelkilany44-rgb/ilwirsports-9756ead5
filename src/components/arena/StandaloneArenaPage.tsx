@@ -185,6 +185,14 @@ function saveState(s: StaffArenaState) {
   }
 }
 
+const BUZZER_KIND_KEYS: Record<BuzzerKind, string> = {
+  siren: "asa.buzzerKind.siren",
+  horn: "asa.buzzerKind.horn",
+  whistle: "asa.buzzerKind.whistle",
+  chime: "asa.buzzerKind.chime",
+  stadium: "asa.buzzerKind.stadium",
+};
+
 const PRESETS = [
   10,
   20,
@@ -1052,7 +1060,7 @@ export function StandaloneArenaPage() {
         <div className="mx-auto flex max-w-4xl flex-col gap-3">
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/90">Game length</span>
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/90">{t("asa.length.label")}</span>
               <strong className="text-base font-black tabular-nums text-white">{fmt(s.duration)}</strong>
             </div>
             <button
@@ -1063,20 +1071,20 @@ export function StandaloneArenaPage() {
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 lg:hidden"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden />
-              {settingsOpen ? "Hide settings" : "Settings"}
+              {settingsOpen ? t("asa.settings.hide") : t("asa.settings.show")}
             </button>
           </div>
           <div id="arena-game-settings" className={`${settingsOpen ? "flex" : "hidden lg:flex"} w-full flex-col items-center gap-3`}>
-          <div role="toolbar" aria-label="Game length steppers" className="flex max-w-full items-center justify-center gap-1 sm:gap-2">
+          <div role="toolbar" aria-label={t("asa.length.toolbarAria")} className="flex max-w-full items-center justify-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={() => bumpDuration(-60)}
               disabled={running || s.duration < 70}
-              aria-label="Decrease game length by 1 minute"
+              aria-label={t("asa.length.decMin")}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Minus className="h-5 w-5" aria-hidden />
-              <span className="sr-only">−1 min</span>
+              <span className="sr-only">{t("asa.length.decMinShort")}</span>
               <span
                 aria-hidden
                 className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5"
@@ -1088,7 +1096,7 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={() => bumpDuration(-10)}
               disabled={running || s.duration <= 10}
-              aria-label="Decrease game length by 10 seconds"
+              aria-label={t("asa.length.dec10")}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Minus className="h-4 w-4" aria-hidden />
@@ -1102,7 +1110,7 @@ export function StandaloneArenaPage() {
             <div
               className="min-w-[9ch] text-center font-black tabular-nums"
               style={{ fontSize: "clamp(30px, 6vw, 56px)" }}
-              aria-label={`Selected game length ${fmt(s.duration)}`}
+              aria-label={t("asa.length.selectedAria", { time: fmt(s.duration) })}
             >
               {fmt(s.duration)}
             </div>
@@ -1110,7 +1118,7 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={() => bumpDuration(+10)}
               disabled={running || s.duration >= 3600}
-              aria-label="Increase game length by 10 seconds"
+              aria-label={t("asa.length.inc10")}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Plus className="h-4 w-4" aria-hidden />
@@ -1125,7 +1133,7 @@ export function StandaloneArenaPage() {
               type="button"
               onClick={() => bumpDuration(+60)}
               disabled={running || s.duration > 3540}
-              aria-label="Increase game length by 1 minute"
+              aria-label={t("asa.length.incMin")}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Plus className="h-5 w-5" aria-hidden />
@@ -1139,7 +1147,7 @@ export function StandaloneArenaPage() {
           </div>
           <div
             role="group"
-            aria-label="Game length presets"
+            aria-label={t("asa.length.presetsAria")}
             className="flex flex-wrap items-center justify-center gap-2"
           >
             {PRESETS.map((sec) => {
@@ -1162,44 +1170,44 @@ export function StandaloneArenaPage() {
               );
             })}
           </div>
-          {running && <p className="text-xs font-semibold text-emerald-200">Pause the clock to change the game length.</p>}
+          {running && <p className="text-xs font-semibold text-emerald-200">{t("asa.length.pauseNote")}</p>}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
-              Buzzer
+              {t("asa.buzzer.label")}
             </label>
-            <div role="group" aria-label="Buzzer sound" className="flex flex-wrap justify-center gap-1.5">
+            <div role="group" aria-label={t("asa.buzzer.groupAria")} className="flex flex-wrap justify-center gap-1.5">
               {(["siren", "horn", "whistle", "chime", "stadium"] as BuzzerKind[]).map((kind) => (
                 <button key={kind} type="button" aria-pressed={s.buzzer === kind}
                   onClick={() => patch({ buzzer: kind })}
                   className={s.buzzer === kind
                     ? "min-h-11 rounded-full border border-emerald-400 bg-emerald-400 px-3 text-xs font-black capitalize text-black"
                     : "min-h-11 rounded-full border border-white/30 bg-[#253545] px-3 text-xs font-bold capitalize text-white hover:border-white/60"}>
-                  {kind}
+                  {t(BUZZER_KIND_KEYS[kind])}
                 </button>
               ))}
             </div>
             <button type="button" onClick={previewSelectedBuzzer} disabled={!s.soundOn || s.volume <= 0}
-              aria-label={`Test ${s.buzzer} buzzer at selected volume`}
+              aria-label={t("asa.buzzer.testAria", { kind: t(BUZZER_KIND_KEYS[s.buzzer]) })}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-4 text-xs font-black text-emerald-100 hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">
-              <Bell className="h-4 w-4" aria-hidden /> Test sound
+              <Bell className="h-4 w-4" aria-hidden /> {t("asa.buzzer.testSound")}
             </button>
             <button type="button" onClick={() => fireFullTimeBuzzer(s.buzzer, s.soundOn ? s.volume : 0)}
               disabled={!s.soundOn || s.volume <= 0}
-              aria-label="Test the three long full-time buzzer blasts at selected volume"
+              aria-label={t("asa.buzzer.testFinalAria")}
               className="inline-flex min-h-11 items-center rounded-full border border-amber-300/60 bg-amber-300/10 px-4 text-xs font-black text-amber-100 hover:bg-amber-300/20 disabled:opacity-40">
-              Test final ×3
+              {t("asa.buzzer.testFinal")}
             </button>
             <button type="button"
-              onClick={() => announcer.speak("Ten. Nine. Eight. Final whistle.", {
+              onClick={() => announcer.speak(t("asa.speak.voiceTest"), {
                 priority: "high", dedupeKey: "arena-voice-test",
               })}
               disabled={!s.soundOn || !announcerOn || !announcer.ready}
-              aria-label="Test locally installed Arena announcer voice"
+              aria-label={t("asa.voice.testAria")}
               className="inline-flex min-h-11 items-center rounded-full border border-white/35 bg-white/10 px-4 text-xs font-black text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">
-              Test voice
+              {t("asa.voice.test")}
             </button>
             <label htmlFor="arena-buzzer-volume" className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/75">
-              Volume
+              {t("asa.volume.label")}
             </label>
             <input
               id="arena-buzzer-volume"
@@ -1209,14 +1217,12 @@ export function StandaloneArenaPage() {
               step={0.05}
               value={s.volume}
               onChange={(e) => patch({ volume: Number(e.target.value) })}
-              aria-label="Buzzer volume"
+              aria-label={t("asa.volume.aria")}
               className="w-28 accent-emerald-400"
             />
           </div>
           <p className="mt-2 max-w-xl text-center text-xs leading-relaxed text-white/70">
-            Noisy court? Test before kickoff, set your phone media volume and Arena volume,
-            and use an external powered speaker if players are far away. Browser audio
-            cannot override your device's speaker limit. Keep distance and volume hearing-safe.
+            {t("asa.noisyCourt")}
           </p>
           </div>
         </div>
