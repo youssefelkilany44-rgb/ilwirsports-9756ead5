@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, purchaseJourney } from "@/lib/store/merchandising-presentation";
+import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, authoredProductBenefits, purchaseJourney } from "@/lib/store/merchandising-presentation";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
@@ -409,7 +409,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 }
 
 function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
@@ -1107,7 +1107,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const appliedBenefit = dominantBenefit(quoted);
   const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
-  const productCopy = parseProductCopy(product.description);
+  const i18nDescription = locale !== "en"
+    ? (product as { metadata?: { description_i18n?: Record<string, unknown> } }).metadata?.description_i18n?.[locale]
+    : null;
+  const productCopy = parseProductCopy(
+    typeof i18nDescription === "string" && i18nDescription.trim() ? i18nDescription : product.description,
+  );
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const primaryImageUrl = images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
@@ -1350,7 +1355,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (typeof digitalAsset?.bytes === "number" && digitalAsset.bytes > 0
       ? `${Math.max(1, Math.round(digitalAsset.bytes / 1024))} KB`
       : null);
-  const effectiveBenefits = factualProductBenefits({ ...product, product_kind: kind, metadata: meta }).map((label) => ({ icon: iconFor(label), label }));
+  const i18nBenefits = locale !== "en"
+    ? authoredProductBenefits({ benefits: meta.benefits_i18n?.[locale] })
+    : [];
+  const effectiveBenefits = (i18nBenefits.length
+    ? i18nBenefits
+    : factualProductBenefits({ ...product, product_kind: kind, metadata: meta }, t)
+  ).map((label) => ({ icon: iconFor(label), label }));
   const productPillars = authoredProductPillars((product as { pillars?: unknown }).pillars);
   const visiblePillars = DEFAULT_PILLARS.filter((p) => !!productPillars[p.key]);
   const journeySteps = purchaseJourney({ ...product, product_kind: kind, billing_model: isFreeLine ? "free" : product.billing_model }, product.requires_package === true);
@@ -2484,11 +2495,19 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         </h2>
         <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
           {(() => {
-            const productFaq = (Array.isArray((product as any)?.faq)
-              ? (product as any).faq
-              : Array.isArray((product as any)?.metadata?.faq)
-                ? (product as any).metadata.faq
-                : []) as Array<{ q: string; a: string }>;
+            const metaFaqI18n = locale !== "en"
+              ? (product as any)?.metadata?.faq_i18n?.[locale]
+              : null;
+            const rawFaq = Array.isArray(metaFaqI18n)
+              ? metaFaqI18n
+              : Array.isArray((product as any)?.faq)
+                ? (product as any).faq
+                : Array.isArray((product as any)?.metadata?.faq)
+                  ? (product as any).metadata.faq
+                  : [];
+            const productFaq = (rawFaq as Array<{ q: unknown; a: unknown }>).filter(
+              (f) => typeof f?.q === "string" && typeof f?.a === "string",
+            ) as Array<{ q: string; a: string }>;
             const faqs =
               productFaq.length > 0
                 ? productFaq

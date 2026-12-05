@@ -1,4 +1,3 @@
-// PDP purchase-journey steps and product-kind labels (store.pdp.journey.*, store.pdp.kind.*).
 export const storePdpJourneyCopy = {
   en: {
     "store.pdp.journey.reviewItem.title": "Review the item",
@@ -81,6 +80,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "View details",
     "store.card.customize": "Customize",
     "store.card.addToBag": "Add to bag",
+    "store.pdp.fact.duas": "{count} Qur'anic duas",
+    "store.pdp.fact.pages": "{count} pages",
+    "store.pdp.fact.levels": "{count} learning levels",
+    "store.pdp.fact.pdf": "Digital PDF",
   },
   ms: {
     "store.pdp.journey.reviewItem.title": "Semak item",
@@ -163,6 +166,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "Lihat butiran",
     "store.card.customize": "Sesuaikan",
     "store.card.addToBag": "Tambah ke beg",
+    "store.pdp.fact.duas": "{count} doa Al-Quran",
+    "store.pdp.fact.pages": "{count} halaman",
+    "store.pdp.fact.levels": "{count} tahap pembelajaran",
+    "store.pdp.fact.pdf": "PDF digital",
   },
   ar: {
     "store.pdp.journey.reviewItem.title": "راجع المنتج",
@@ -245,6 +252,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "عرض التفاصيل",
     "store.card.customize": "تخصيص",
     "store.card.addToBag": "أضف إلى الحقيبة",
+    "store.pdp.fact.duas": "{count} دعاء قرآني",
+    "store.pdp.fact.pages": "{count} صفحة",
+    "store.pdp.fact.levels": "{count} مستويات تعلم",
+    "store.pdp.fact.pdf": "PDF رقمي",
   },
   id: {
     "store.pdp.journey.reviewItem.title": "Tinjau item",
@@ -327,6 +338,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "Lihat detail",
     "store.card.customize": "Kustomisasi",
     "store.card.addToBag": "Tambah ke tas",
+    "store.pdp.fact.duas": "{count} doa Al-Qur'an",
+    "store.pdp.fact.pages": "{count} halaman",
+    "store.pdp.fact.levels": "{count} tingkat pembelajaran",
+    "store.pdp.fact.pdf": "PDF digital",
   },
   tr: {
     "store.pdp.journey.reviewItem.title": "Ürünü incele",
@@ -409,6 +424,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "Ayrıntıları gör",
     "store.card.customize": "Özelleştir",
     "store.card.addToBag": "Sepete ekle",
+    "store.pdp.fact.duas": "{count} Kur'an duası",
+    "store.pdp.fact.pages": "{count} sayfa",
+    "store.pdp.fact.levels": "{count} öğrenme seviyesi",
+    "store.pdp.fact.pdf": "Dijital PDF",
   },
   ur: {
     "store.pdp.journey.reviewItem.title": "آئٹم کا جائزہ لیں",
@@ -491,6 +510,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "تفصیلات دیکھیں",
     "store.card.customize": "کسٹمائز کریں",
     "store.card.addToBag": "بیگ میں ڈالیں",
+    "store.pdp.fact.duas": "{count} قرآنی دعائیں",
+    "store.pdp.fact.pages": "{count} صفحات",
+    "store.pdp.fact.levels": "{count} سیکھنے کے درجے",
+    "store.pdp.fact.pdf": "ڈیجیٹل پی ڈی ایف",
   },
   fr: {
     "store.pdp.journey.reviewItem.title": "Examiner l'article",
@@ -573,6 +596,10 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "Voir les détails",
     "store.card.customize": "Personnaliser",
     "store.card.addToBag": "Ajouter au panier",
+    "store.pdp.fact.duas": "{count} duas coraniques",
+    "store.pdp.fact.pages": "{count} pages",
+    "store.pdp.fact.levels": "{count} niveaux d'apprentissage",
+    "store.pdp.fact.pdf": "PDF numérique",
   },
   zh: {
     "store.pdp.journey.reviewItem.title": "查看商品",
@@ -655,5 +682,9 @@ export const storePdpJourneyCopy = {
     "store.card.viewDetails": "查看详情",
     "store.card.customize": "定制",
     "store.card.addToBag": "加入购物袋",
+    "store.pdp.fact.duas": "{count} 个《古兰经》祷词",
+    "store.pdp.fact.pages": "{count} 页",
+    "store.pdp.fact.levels": "{count} 个学习级别",
+    "store.pdp.fact.pdf": "数字 PDF",
   },
-};
+} as const;

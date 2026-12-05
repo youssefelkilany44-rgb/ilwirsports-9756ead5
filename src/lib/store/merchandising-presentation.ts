@@ -29,15 +29,18 @@ export function authoredProductBenefits(metadata: Record<string, unknown> | null
   return [...new Set(metadata.benefits.flatMap((v: unknown) => typeof v === "string" && v.trim() ? [v.trim()] : []))].slice(0, 8);
 }
 /** Facts from a merchant-authored digital metadata record, never from a different SKU. */
-export function factualProductBenefits(product: MerchandisingProduct): string[] {
+export function factualProductBenefits(
+  product: MerchandisingProduct,
+  t?: (key: string, values?: Record<string, string | number>) => string,
+): string[] {
   const authored = authoredProductBenefits(product.metadata);
   if (authored.length || product.product_kind !== "digital_download") return authored;
   const m = product.metadata ?? {};
   const facts: string[] = [];
-  if (typeof m.dua_count === "number" && Number.isInteger(m.dua_count) && m.dua_count > 0) facts.push(m.dua_count + " Qur’anic duas");
-  if (typeof m.page_count === "number" && Number.isInteger(m.page_count) && m.page_count > 0) facts.push(m.page_count + " pages");
-  if (Array.isArray(m.levels) && m.levels.length > 0 && m.levels.every(v => typeof v === "string" && v.trim())) facts.push(m.levels.length + " learning levels");
-  if (m.asset_format === "application/pdf") facts.push("Digital PDF");
+  if (typeof m.dua_count === "number" && Number.isInteger(m.dua_count) && m.dua_count > 0) facts.push(t ? t("store.pdp.fact.duas", { count: m.dua_count }) : m.dua_count + " Qur’anic duas");
+  if (typeof m.page_count === "number" && Number.isInteger(m.page_count) && m.page_count > 0) facts.push(t ? t("store.pdp.fact.pages", { count: m.page_count }) : m.page_count + " pages");
+  if (Array.isArray(m.levels) && m.levels.length > 0 && m.levels.every(v => typeof v === "string" && v.trim())) facts.push(t ? t("store.pdp.fact.levels", { count: m.levels.length }) : m.levels.length + " learning levels");
+  if (m.asset_format === "application/pdf") facts.push(t ? t("store.pdp.fact.pdf") : "Digital PDF");
   return facts;
 }
 /** Split long plain prose at sentence boundaries, preserving the author's wording. */
