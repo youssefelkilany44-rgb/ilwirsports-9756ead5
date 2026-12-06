@@ -6,10 +6,11 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useI18n } from "@/lib/i18n";
 
 type Tier = "plus" | "pro" | "elite";
 
-const STEPS = ["Confirming payment", "Activating your membership", "Building your card"] as const;
+const STEP_KEYS = ["mbs.steps.confirm", "mbs.steps.activate", "mbs.steps.card"] as const;
 
 import { TIER_THEME } from "@/lib/tier-theme";
 
@@ -28,7 +29,8 @@ const TIER_LABEL: Record<Tier | "unknown", string> = {
 };
 
 export function ActivationProgress({ tier }: { tier?: Tier | null }) {
-  const t: Tier | "unknown" = tier ?? "unknown";
+  const tierKey: Tier | "unknown" = tier ?? "unknown";
+  const { t } = useI18n();
   const { reduced } = useMotionPreference();
   const [step, setStep] = useState(0);
   const [pct, setPct] = useState(reduced ? 60 : 8);
@@ -36,7 +38,7 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
   useEffect(() => {
     if (reduced) return;
     const stepTimer = setInterval(() => {
-      setStep((s) => (s + 1) % STEPS.length);
+      setStep((s) => (s + 1) % STEP_KEYS.length);
     }, 1600);
     let raf = 0;
     const start = performance.now();
@@ -59,18 +61,18 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col items-center justify-center px-6 py-12 text-center">
       <div className="flex flex-col items-center gap-2">
         <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold/80">
-          {TIER_LABEL[t]}
+          {TIER_LABEL[tierKey]}
         </p>
         <h1 className="font-display text-3xl font-black leading-tight text-pearl sm:text-4xl">
-          Setting up your membership
+          {t("mbs.activation.title")}
         </h1>
-        <p className="max-w-xs text-sm text-mist">Hang tight — locking everything in for you.</p>
+        <p className="max-w-xs text-sm text-mist">{t("mbs.activation.sub")}</p>
       </div>
 
       <div className="mt-8 w-full">
         <div
           className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06] ring-1 ring-white/10"
-          aria-label="Activation progress"
+          aria-label={t("mbs.steps.aria")}
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -80,13 +82,13 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
             className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out"
             style={{
               width: `${pct}%`,
-              backgroundImage: TIER_BG[t],
+              backgroundImage: TIER_BG[tierKey],
               backgroundSize: "200% 100%",
               animation: reduced ? undefined : "ilwirActivationSweep 1.6s linear infinite",
               boxShadow:
-                t === "elite"
+                tierKey === "elite"
                   ? "0 0 18px oklch(0.92 0.16 84 / 0.55)"
-                  : t === "pro"
+                  : tierKey === "pro"
                     ? "0 0 16px oklch(0.78 0.17 156 / 0.45)"
                     : "0 0 14px oklch(0.88 0.16 84 / 0.4)",
             }}
@@ -95,7 +97,7 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
         <div className="mt-4 flex items-center justify-center gap-2 text-[12px] font-semibold text-pearl">
           {!reduced ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" /> : null}
           <span key={step} className="animate-fade-in">
-            {STEPS[step]}…
+            {t(STEP_KEYS[step])}…
           </span>
         </div>
       </div>
