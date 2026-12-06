@@ -36,9 +36,7 @@ export function HomeIntro() {
       </h1>
       <div className="mt-3 h-px w-16 rounded-full bg-emerald-core/40" />
       <p className="mt-4 max-w-[46ch] text-[13.5px] leading-relaxed text-mist">
-        Find futsal, badminton, padel and pickleball sessions near you. Prayer-aware scheduling,
-        clubs you can join, and venues listed by the people who play there
-        actually join.
+        {t("home.hero.subline")}
       </p>
 
       <nav className="mt-5 flex flex-wrap gap-2" aria-label="Explore ILWIR">

@@ -31,7 +31,9 @@ vi.mock("@/lib/i18n", () => ({
     t: (key: string) =>
       key === "home.hero.title"
         ? "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues."
-        : key,
+        : key === "home.hero.subline"
+          ? "Find futsal, badminton, padel and pickleball sessions near you, with prayer-aware scheduling, clubs you can actually join, and venues listed by the people who play there."
+          : key,
   }),
 }));
 
