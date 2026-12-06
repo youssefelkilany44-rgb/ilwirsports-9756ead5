@@ -1,18 +1,20 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyOrderTimeline } from "@/lib/admin.functions";
+import { useI18n } from "@/lib/i18n";
 
-const LABELS: Record<string, string> = {
-  created: "Order placed",
-  pending: "Pending payment",
-  pending_review: "Receipt under review",
-  paid: "Payment confirmed",
-  packed: "Packed",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  refund_requested: "Refund requested",
-  refunded: "Refunded",
+// Status -> i18n key. Parcel statuses reuse the shared orders.track.* keys.
+const LABEL_KEYS: Record<string, string> = {
+  created: "ord.timeline.orderPlaced",
+  pending: "ord.timeline.pendingPayment",
+  pending_review: "ord.timeline.receiptUnderReview",
+  paid: "ord.timeline.paymentConfirmed",
+  packed: "orders.track.packed",
+  shipped: "orders.track.shipped",
+  delivered: "orders.track.delivered",
+  cancelled: "orders.track.cancelled",
+  refund_requested: "orders.track.refundRequested",
+  refunded: "orders.track.refunded",
 };
 
 /** Steps that only exist for a parcel. A digital or unlock order never reaches them. */
@@ -49,6 +51,7 @@ function fmtTime(s: string) {
 }
 
 export function OrderTimeline({ orderId, parcel = true }: { orderId: string; parcel?: boolean }) {
+  const { t } = useI18n();
   const fn = useServerFn(getMyOrderTimeline);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["order-timeline", orderId],
@@ -91,7 +94,7 @@ export function OrderTimeline({ orderId, parcel = true }: { orderId: string; par
             />
             <div className="flex-1">
               <p className={last ? "font-semibold text-pearl" : "text-pearl/80"}>
-                {LABELS[e.status] ?? e.status}
+                {LABEL_KEYS[e.status] ? t(LABEL_KEYS[e.status]) : e.status}
                 {e.tracking_number ? (
                   <span className="ml-2 font-mono text-[11px] text-emerald-300">
                     {e.tracking_number}
