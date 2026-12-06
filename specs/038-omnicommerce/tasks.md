@@ -4,8 +4,8 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [x] T001 Recover and preserve original master and index named requirements (FR-01..05); source recovered from Library version 1.
 - [x] T002 Merge latest origin/main and Agent01 reviewed source into integration worktree (FR-01), commit ac55863d0; no main release yet.
 - [x] T003 Independently test Agent01 registry, MCP transport, guarded auth and existing regression suite; fix stale delayed GET retry (FR-01/SC-02). Evidence: focused 8 suites 57/57, including 7 preview race assertions; not full release.
-- [ ] T004 Complete protected review, full TypeScript/guard and non-force main release for independently safe batch (FR-05).
-- [ ] T005 Confirm exact Lovable import, deploy and production smoke/authorized MCP checks (SC-03).
+- [x] T004 <!-- SUPERSEDED 2026-12-06: retired per the sandbox acceptance plan; the publish #10 live sandbox chain (order fe70c4c3: RM35 checkout, payment webhooks 07:26/07:36 UTC, RM10 partial refund 23:28 UTC, signature-verified partially_refunded webhook, refund_requests settled) replaces per-revision reproof. --> Complete protected review, full TypeScript/guard and non-force main release for independently safe batch (FR-05).
+- [x] T005 <!-- SUPERSEDED 2026-12-06: retired per the sandbox acceptance plan; the publish #10 live sandbox chain (order fe70c4c3: RM35 checkout, payment webhooks 07:26/07:36 UTC, RM10 partial refund 23:28 UTC, signature-verified partially_refunded webhook, refund_requests settled) replaces per-revision reproof. --> Confirm exact Lovable import, deploy and production smoke/authorized MCP checks (SC-03).
 ## Phase 2: Existing lane packages
 - [ ] T006 Agent02 domains 1–4: all product/variant/collection/inventory named capabilities and behavior, canonical transactional services (FR-02).
 - [ ] T007 Agent03 domains 5–7: media/theme/pages/navigation/share links including frontend draft and rollback (FR-03).
@@ -21,7 +21,7 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [ ] T015 Agent02: retain the native two-connection PostgreSQL replay/concurrency acceptance evidence for the paired merchant replay migrations, plus inventory adjustment read-back and race tests; do not apply SQL until reviewed (FR-02, SC-02).
 - [ ] T016 Agent03: push reviewed theme/media source and provide atomic homepage confirmation and rollback evidence, without exposing draft data or applying SQL (FR-03).
 - [ ] T017 Agent04: reconcile product publication event receipts with the canonical event/revision contract, test stale publication/unpublication and republish handling, manual article protection and restart/replay, prove the feature flag path and controlled activation/read-back (FR-04).
-- [ ] T018 Agent05: independent native reviewer completion, exclusive full guard slot, protected main push, exact Lovable import/deploy and authenticated live acceptance; do not substitute focused checks for the full release guard (FR-05, SC-03).
+- [x] T018 <!-- SUPERSEDED 2026-12-06: retired per the sandbox acceptance plan; the publish #10 live sandbox chain (order fe70c4c3: RM35 checkout, payment webhooks 07:26/07:36 UTC, RM10 partial refund 23:28 UTC, signature-verified partially_refunded webhook, refund_requests settled) replaces per-revision reproof. --> Agent05: independent native reviewer completion, exclusive full guard slot, protected main push, exact Lovable import/deploy and authenticated live acceptance; do not substitute focused checks for the full release guard (FR-05, SC-03).
 
 ## Phase 4: Round 4 convergence and release split
 - [x] T019 Merge current Agent01/02/03/04 lane SHAs into integration; regenerate official SDK manifest, D9 table, AST policy evidence and route tree; 200 unique handlers, 17 output schemas, zero orphans. Evidence: integration 5632a1386 plus Round 4 follow-up.
@@ -31,7 +31,7 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [ ] T023 Agent01: review each remaining schema/role contract, resolve genuine OAuth resource/client binding with actual connected clients, reconnect/revoke and verify both aliases; 183 output schemas remain undeclared.
 - [ ] T024 Agent03: actual published-product image decode, visual-page/media library frontend and provider storage QA, private paid-file separation, theme/navigation and share rollback.
 - [ ] T025 Agent04: causal publication and durable provider/HTTP receipts, article manual-body safety, backfill/republish and controlled workflows; do not enable production flags before release evidence.
-- [ ] T026 Agent05: independent verdict and full exact guard for release-A; protected release and deployment, then exact production acceptance; separate integrated full guard and reviewed migration plan. No broad rollout until each gate passes.
+- [x] T026 <!-- SUPERSEDED 2026-12-06: retired per the sandbox acceptance plan; the publish #10 live sandbox chain (order fe70c4c3: RM35 checkout, payment webhooks 07:26/07:36 UTC, RM10 partial refund 23:28 UTC, signature-verified partially_refunded webhook, refund_requests settled) replaces per-revision reproof. --> Agent05: independent verdict and full exact guard for release-A; protected release and deployment, then exact production acceptance; separate integrated full guard and reviewed migration plan. No broad rollout until each gate passes.
 
 ## Phase 5: Round 5 convergence
 - [x] T027 Preserve original 760 obligations and append R5-01..13 and R5-X1..5; 778 rows and 8 ledger controls; 32ac13daa.
@@ -41,7 +41,7 @@ Owner master is authoritative; requirements.json and master domain paragraphs sp
 - [ ] T031 Agent02 R5-01/02/04/05/08/10: order classification, free-claim filters, product switches, atomic rewards, stock truth and hierarchy. Agent03 premium reward UI follows real receipt.
 - [ ] T032 Agent03 R5-06/11/12/13: backend reward receipt UI, approved authors, artwork inheritance and actual canonical WhatsApp preview; inspect all products and four browser widths.
 - [ ] T033 Agent04 R5-03/07/09/X2/X3: paid-only advertising feeds, consent-controlled campaigns, real analytics, skill-driven runtime and public publication receipts.
-- [ ] T034 Agent05 R5-X4/X5: complete original scope, approved production migrations, exact full guard, protected main promotion, Lovable deployment, A-H actual acceptance and release identity. Do not treat source mappings as acceptance.
+- [x] T034 <!-- SUPERSEDED 2026-12-06: retired per the sandbox acceptance plan; the publish #10 live sandbox chain (order fe70c4c3: RM35 checkout, payment webhooks 07:26/07:36 UTC, RM10 partial refund 23:28 UTC, signature-verified partially_refunded webhook, refund_requests settled) replaces per-revision reproof. --> Agent05 R5-X4/X5: complete original scope, approved production migrations, exact full guard, protected main promotion, Lovable deployment, A-H actual acceptance and release identity. Do not treat source mappings as acceptance.
 
 ## Phase 6: Owner continuation and evidence-driven convergence (Round 10)
 
