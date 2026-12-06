@@ -202,6 +202,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const SHARE_IMAGE_OVERRIDES: Record<string, string> = {
       "25-quranic-duas-for-kids-easy-to-master":
         "https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1200x630.jpg",
+      "ilwir-obsidian-energy":
+        "https://ilwirsports.app/og/products/ilwir-obsidian-energy-1200x630.jpg",
+      "relentless-3x-xp-30-days":
+        "https://ilwirsports.app/og/products/relentless-3x-xp-30-days-1200x630.jpg",
+      "momentum-2x-xp-24h":
+        "https://ilwirsports.app/og/products/momentum-2x-xp-24h-1200x630.jpg",
+      "ascend-2x-xp-7-days":
+        "https://ilwirsports.app/og/products/ascend-2x-xp-7-days-1200x630.jpg",
     };
     const shareImage = SHARE_IMAGE_OVERRIDES[seo.slug] ?? seo.image_url ?? DEFAULT_SHARE_IMAGE;
     // D-341: the root layout advertises og:image:type image/jpeg for its own
