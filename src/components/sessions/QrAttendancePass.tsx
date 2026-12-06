@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { cn } from "@/lib/utils";
 import { useUserId } from "@/hooks/use-user-id";
+import { useI18n } from "@/lib/i18n";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ import {
  * - triggers XP celebration the moment status flips to "attended"
  */
 export function QrAttendancePass({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const fn = useServerFn(getMyAttendancePass);
   const qc = useQueryClient();
   // Exponential backoff for locked-pass polling: 5s → 10s → 20s → 40s → 60s (cap).
@@ -167,7 +169,7 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
         // gets the cinematic XP burst, plus a toast so the host (looking at
         // the same screen during scan) sees the check-in confirmation too.
         try {
-          toast.success("✓ Checked in — marked attended");
+          toast.success(t("sqr.toast.checkedIn"));
         } catch {
           /* */
         }
@@ -179,7 +181,7 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
       } else {
         // Host manual attendance (host_attested): no XP awarded without canonical QR stamp
         try {
-          toast("Host marked your attendance");
+          toast(t("sqr.toast.hostMarked"));
         } catch {
           /* */
         }
@@ -243,24 +245,22 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
                 className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-200 ring-1 ring-amber-500/40"
                 data-badge="host_attested"
               >
-                Host-marked
+                {t("sqr.badge.hostMarked")}
               </span>
             ) : (
               <span
                 className="rounded-full bg-emerald-core/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-glow ring-1 ring-emerald-core/40"
                 data-badge="verified"
               >
-                QR Verified
+                {t("sqr.badge.verified")}
               </span>
             )}
           </div>
           <h3 className="mt-3 font-display text-xl font-bold text-pearl">
-            {isHostAttested ? "Host-attested attendance" : "Attendance confirmed"}
+            {isHostAttested ? t("sqr.confirmed.hostTitle") : t("sqr.confirmed.title")}
           </h3>
           <p className="mt-2 text-sm text-mist">
-            {isHostAttested
-              ? "Attendance confirmed by host · Verified XP requires QR check-in"
-              : "Barakah maintained. XP secured."}
+            {isHostAttested ? t("sqr.confirmed.hostSub") : t("sqr.confirmed.sub")}
           </p>
         </PassFrame>
         <XpCelebration open={celebrate} onDone={() => setCelebrate(false)} />
@@ -300,14 +300,14 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
       <PassFrame tone="emerald">
         <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
         <p className="mt-4 text-sm text-mist">
-          {(data as any).mint_error ? "Couldn't issue your code — retrying…" : "Issuing your secure check-in code…"}
+          {(data as any).mint_error ? t("sqr.issuingError") : t("sqr.issuing")}
         </p>
         <button
           type="button"
           onClick={() => refetch()}
           className="tap-44 mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-glow"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> Try again
+          <RefreshCw className="h-3.5 w-3.5" /> {t("sqr.tryAgain")}
         </button>
       </PassFrame>
     );
@@ -352,6 +352,7 @@ function UnlockedPass({
   isFetching: boolean;
   onRefresh: () => void;
 }) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -410,10 +411,10 @@ function UnlockedPass({
   );
 
   // aria-live: announce each code refresh (T051).
-  const [announcement, setAnnouncement] = useState("Preparing your attendance code…");
+  const [announcement, setAnnouncement] = useState(() => t("sqr.preparingAnnouncement"));
   useEffect(() => {
     if (!backupCode) return;
-    setAnnouncement(`New code ready. Backup code ${backupCode}.`);
+    setAnnouncement(t("sqr.announceNewCode", { code: backupCode }));
   }, [backupCode]);
 
   const remainMs = Math.max(0, expiresAt - now);
@@ -427,12 +428,9 @@ function UnlockedPass({
   return (
     <PassFrame tone="emerald" reduced={reduced}>
       <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
-        QR Attendance Pass
+        {t("sqr.eyebrow")}
       </p>
-      <p className="mt-1 max-w-[28ch] text-center text-xs text-mist">
-        Scan upon arrival to confirm attendance, unlock XP rewards, and continue your Barakah
-        streak.
-      </p>
+      <p className="mt-1 max-w-[28ch] text-center text-xs text-mist">{t("sqr.passSub")}</p>
 
       {/* Location priming reason + result (T051 / FR-G02). */}
       <div
@@ -441,13 +439,12 @@ function UnlockedPass({
       >
         {locKnown ? (
           <p className="flex items-center gap-2 text-[11px] text-emerald-glow">
-            <MapPin className="h-3.5 w-3.5 shrink-0" /> Location shared — distance only, never
-            coordinates.
+            <MapPin className="h-3.5 w-3.5 shrink-0" /> {t("sqr.locSharedDetail")}
           </p>
         ) : loc.status === "requesting" ? (
           <p className="flex items-start gap-2 text-[11px] text-mist">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
-            <span>Confirm you're at the court — we keep only distance, not your location.</span>
+            <span>{t("sqr.locConfirm")}</span>
           </p>
         ) : (
           <p
@@ -455,7 +452,7 @@ function UnlockedPass({
             data-testid="host-will-confirm"
           >
             <MapPinOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>Location is off. Your host will confirm you when you arrive.</span>
+            <span>{t("sqr.locOffDetail")}</span>
           </p>
         )}
       </div>
@@ -513,7 +510,7 @@ function UnlockedPass({
             >
               <span className="flex items-center gap-2 rounded-full bg-onyx px-4 py-2 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
                 <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-                Refresh credential
+                {t("sqr.refreshCredential")}
               </span>
             </button>
           )}
@@ -554,22 +551,22 @@ function UnlockedPass({
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-            {expired ? "Refreshing credential…" : `Rotates in ${remainSec}s`}
+            {expired ? t("sqr.refreshingCredential") : t("sqr.rotatesIn", { sec: remainSec })}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusPill
               ok={scanReady}
-              okLabel="Live · ready to scan"
-              badLabel={expired ? "Refreshing…" : "Preparing…"}
+              okLabel={t("sqr.liveReady")}
+              badLabel={expired ? t("sqr.refreshingShort") : t("sqr.preparingShort")}
             />
             <StatusPill
               ok={online}
               okIcon={<Wifi className="h-3 w-3" />}
               badIcon={<WifiOff className="h-3 w-3" />}
-              okLabel="Online"
-              badLabel="Offline"
+              okLabel={t("sqr.online")}
+              badLabel={t("sqr.offline")}
             />
-            <StatusPill ok={locKnown} okLabel="Location shared" badLabel="Location off" />
+            <StatusPill ok={locKnown} okLabel={t("sqr.locationShared")} badLabel={t("sqr.locationOff")} />
           </div>
         </div>
       </div>
@@ -580,17 +577,15 @@ function UnlockedPass({
         data-testid="backup-code"
       >
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-          <KeyRound className="h-3 w-3" /> Backup code
+          <KeyRound className="h-3 w-3" /> {t("sqr.backupLabel")}
         </p>
         <p
           className="mt-1 font-mono text-2xl font-bold tracking-[0.4em] text-pearl"
-          aria-label={backupCode ? `Backup code ${backupCode}` : "Backup code not ready"}
+          aria-label={backupCode ? t("sqr.backupAria", { code: backupCode }) : t("sqr.backupNotReady")}
         >
           {backupCode ?? "······"}
         </p>
-        <p className="mt-1 text-[10px] text-mist">
-          Read this out — your host can type it in if the camera isn't working.
-        </p>
+        <p className="mt-1 text-[10px] text-mist">{t("sqr.backupHint")}</p>
       </div>
 
       {/* aria-live announcement for each code refresh (FR-G08 / T051). */}
@@ -604,7 +599,7 @@ function UnlockedPass({
       </p>
 
       <p className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-        <ShieldCheck className="h-3 w-3" /> Secure rotating credential — do not screenshot
+        <ShieldCheck className="h-3 w-3" /> {t("sqr.secureNote")}
       </p>
     </PassFrame>
   );
@@ -644,6 +639,7 @@ function StatusPill({
 }
 
 function CheckinWindowPass({ state, opensAt }: { state: "not_yet" | "closed"; opensAt: number | null }) {
+  const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -653,8 +649,8 @@ function CheckinWindowPass({ state, opensAt }: { state: "not_yet" | "closed"; op
     return (
       <PassFrame tone="emerald">
         <Clock className="h-8 w-8 text-mist" />
-        <h3 className="mt-4 font-display text-lg font-bold text-pearl">Check-in has closed</h3>
-        <p className="mt-2 max-w-[30ch] text-center text-sm text-mist">This session has ended.</p>
+        <h3 className="mt-4 font-display text-lg font-bold text-pearl">{t("sqr.window.closedTitle")}</h3>
+        <p className="mt-2 max-w-[30ch] text-center text-sm text-mist">{t("sqr.window.closedSub")}</p>
       </PassFrame>
     );
   }
@@ -670,18 +666,16 @@ function CheckinWindowPass({ state, opensAt }: { state: "not_yet" | "closed"; op
       <div className="grid h-16 w-16 place-items-center rounded-full bg-emerald-core/15">
         <ShieldCheck className="h-8 w-8 text-emerald-glow" />
       </div>
-      <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">You're in</p>
-      <h3 className="mt-1 font-display text-lg font-bold text-pearl">Your check-in QR unlocks 30 min before kickoff</h3>
+      <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">{t("sqr.window.youreIn")}</p>
+      <h3 className="mt-1 font-display text-lg font-bold text-pearl">{t("sqr.window.title")}</h3>
       <p className="mt-2 text-sm text-mist" data-testid="checkin-opens-at">
-        Opens {when}
+        {t("sqr.window.opens", { when })}
       </p>
       <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-pearl" aria-live="polite">
         {h > 0 ? `${h}h ` : ""}
         {String(m).padStart(2, "0")}m {String(sec).padStart(2, "0")}s
       </p>
-      <p className="mt-3 max-w-[30ch] text-center text-xs text-mist">
-        At the venue, open this page — a secure rotating QR and a 6-character backup code will appear for your host to scan.
-      </p>
+      <p className="mt-3 max-w-[30ch] text-center text-xs text-mist">{t("sqr.window.hint")}</p>
     </PassFrame>
   );
 }
@@ -695,25 +689,26 @@ function LockedPass({
   onRefresh?: () => void;
   isFetching?: boolean;
 }) {
+  const { t } = useI18n();
   const copy = {
     no_payment: {
-      title: "Choose a payment method",
-      sub: "Choose Upload Receipt or Pay at Venue in the payment section. Your QR pass unlocks after the host confirms payment.",
+      title: t("sqr.locked.noPayment.title"),
+      sub: t("sqr.locked.noPayment.sub"),
       icon: Lock,
     },
     pending_payment: {
-      title: "Awaiting host approval",
-      sub: "Your receipt is submitted. Your QR pass unlocks once the host approves payment.",
+      title: t("sqr.locked.pendingPayment.title"),
+      sub: t("sqr.locked.pendingPayment.sub"),
       icon: Clock,
     },
     pay_at_venue_pending: {
-      title: "Awaiting venue payment",
-      sub: "Your QR Attendance Pass unlocks once the host confirms your payment at the venue.",
+      title: t("sqr.locked.venuePending.title"),
+      sub: t("sqr.locked.venuePending.sub"),
       icon: Clock,
     },
     waitlist: {
-      title: "You're on the waitlist",
-      sub: "If a spot opens, you'll move onto the roster. Paid sessions still need host payment confirmation before QR access.",
+      title: t("sqr.locked.waitlist.title"),
+      sub: t("sqr.locked.waitlist.sub"),
       icon: Clock,
     },
   }[reason];
@@ -725,7 +720,7 @@ function LockedPass({
         <Icon className="h-9 w-9 text-gold" />
       </div>
       <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
-        Pass locked
+        {t("sqr.locked.eyebrow")}
       </p>
       <h3 className="mt-2 font-display text-xl font-bold text-pearl">{copy.title}</h3>
       <p className="mt-2 max-w-[32ch] text-center text-sm text-mist">{copy.sub}</p>
@@ -735,7 +730,7 @@ function LockedPass({
           animate={{ opacity: [1, 0.3, 1] }}
           transition={{ duration: 1.6, repeat: Infinity }}
         />
-        Status updates refresh automatically
+        {t("sqr.locked.autoRefresh")}
       </p>
       {onRefresh && reason !== "no_payment" && (
         <button
@@ -745,7 +740,7 @@ function LockedPass({
           className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold transition hover:bg-gold/20 disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-          {isFetching ? "Checking…" : "Refresh status"}
+          {isFetching ? t("sqr.checking") : t("sqr.refreshStatus")}
         </button>
       )}
     </PassFrame>
@@ -818,6 +813,7 @@ export function AttendanceDecisionChip({
   reasons?: unknown;
   confidence?: number | null;
 }) {
+  const { t } = useI18n();
   const chip = decisionChip(decision);
   const tone = DECISION_TONE[chip.tone];
   const Icon = tone.icon;
@@ -838,7 +834,7 @@ export function AttendanceDecisionChip({
           </p>
           {typeof confidence === "number" && (
             <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
-              Confidence {confidence}%
+              {t("sqr.confidence", { confidence })}
             </p>
           )}
         </div>
@@ -874,6 +870,7 @@ type ReviewProof = {
  * anomaly-flagged — only an admin can decide those (FR-G04).
  */
 export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const listFn = useServerFn(listAttendanceReviews);
   const resolveFn = useServerFn(resolveAttendanceReview);
   const qc = useQueryClient();
@@ -891,11 +888,11 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
     setBusyId(proof.id);
     try {
       await resolveFn({ data: { proof_id: proof.id, approve, note: null } });
-      toast.success(approve ? "Attendance confirmed" : "Attendance denied");
+      toast.success(approve ? t("sqr.review.confirmedToast") : t("sqr.review.deniedToast"));
       qc.invalidateQueries({ queryKey: ["attendance-reviews", sessionId] });
       qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not update the review.");
+      toast.error(e?.message ?? t("sqr.review.updateError"));
     } finally {
       setBusyId(null);
     }
@@ -908,23 +905,21 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
     >
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-          Attendance review
+          {t("sqr.review.title")}
         </p>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-          {items.length} waiting
+          {t("sqr.review.waiting", { count: items.length })}
         </span>
       </div>
 
       {isLoading ? (
-        <p className="mt-3 text-[12px] text-mist">Loading…</p>
+        <p className="mt-3 text-[12px] text-mist">{t("sqr.review.loading")}</p>
       ) : error ? (
         <p className="mt-3 text-[12px] text-destructive" role="alert">
-          {(error as any)?.message ?? "Could not load the review queue."}
+          {(error as any)?.message ?? t("sqr.review.loadError")}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-3 text-[12px] text-mist">
-          Nothing to review. Scans that need a host decision show up here.
-        </p>
+        <p className="mt-3 text-[12px] text-mist">{t("sqr.review.empty")}</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {items.map((p) => {
@@ -942,7 +937,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
               >
                 <div className="flex items-center gap-2">
                   <p className="min-w-0 flex-1 truncate font-display text-sm font-bold text-pearl">
-                    {p.player?.display_name ?? p.player?.username ?? "Player"}
+                    {p.player?.display_name ?? p.player?.username ?? t("sqr.review.playerFallback")}
                   </p>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${chip.tone === "review" ? "bg-gold/15 text-gold" : ""}`}
@@ -956,7 +951,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                 {p.anomaly ? (
                   <div className="mt-2 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
-                      <ShieldAlert className="h-3 w-3" /> Admin review
+                      <ShieldAlert className="h-3 w-3" /> {t("sqr.review.adminReview")}
                     </span>
                     <button
                       type="button"
@@ -965,7 +960,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                       data-testid="confirm-disabled"
                       className="rounded-full border border-border bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist opacity-50"
                     >
-                      Confirm
+                      {t("sqr.review.confirm")}
                     </button>
                   </div>
                 ) : (
@@ -977,7 +972,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                       data-testid="confirm-review"
                       className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
                     >
-                      {busyId === p.id ? "Saving…" : "Confirm"}
+                      {busyId === p.id ? t("sqr.review.saving") : t("sqr.review.confirm")}
                     </button>
                     <button
                       type="button"
@@ -986,7 +981,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                       data-testid="deny-review"
                       className="rounded-full border border-border bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
                     >
-                      Deny
+                      {t("sqr.review.deny")}
                     </button>
                   </div>
                 )}

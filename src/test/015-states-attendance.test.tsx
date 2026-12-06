@@ -11,13 +11,19 @@ import { resolve } from "node:path";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const PASS = read("src/components/sessions/QrAttendancePass.tsx");
+// Sweep: attendance copy moved to the sessions-attendance i18n domain; assert
+// the component references the keys and the domain carries the en literals.
+const ATTENDANCE_DOMAIN = read("src/lib/i18n/domains/sessions-attendance.ts");
 const SCAN = read("src/routes/sessions_.$sessionId.scan.tsx");
 const FLEX = read("src/routes/flexmatch.$leagueId.$matchId.tsx");
 
 describe("T085 pass — priming / denied / live / reduced-motion / announced", () => {
   it("primes for location and degrades to host confirmation when denied", () => {
     expect(PASS).toContain("priming");
-    expect(PASS).toContain("Location is off. Your host will confirm you when you arrive.");
+    expect(PASS).toContain('t("sqr.locOffDetail")');
+    expect(ATTENDANCE_DOMAIN).toContain(
+      '"sqr.locOffDetail": "Location is off. Your host will confirm you when you arrive."',
+    );
   });
 
   it("counts down, announces refreshes, and respects reduced motion", () => {
@@ -52,12 +58,20 @@ describe("T085 scanner — decisions, backup code, anomaly gate, co-hosts", () =
 describe("T085 host review queue — failed / empty / success with confirm+deny", () => {
   it("covers error, empty and per-row decisions", () => {
     expect(PASS).toContain('data-testid="attendance-review-queue"');
-    expect(PASS).toContain("Could not load the review queue.");
-    expect(PASS).toContain("Nothing to review.");
+    expect(PASS).toContain('t("sqr.review.loadError")');
+    expect(PASS).toContain('t("sqr.review.empty")');
+    expect(ATTENDANCE_DOMAIN).toContain(
+      '"sqr.review.loadError": "Could not load the review queue."',
+    );
+    expect(ATTENDANCE_DOMAIN).toContain(
+      '"sqr.review.empty": "Nothing to review. Scans that need a host decision show up here."',
+    );
     expect(PASS).toContain('data-testid="confirm-review"');
     expect(PASS).toContain('data-testid="deny-review"');
-    expect(PASS).toContain("Attendance confirmed");
-    expect(PASS).toContain("Attendance denied");
+    expect(PASS).toContain('t("sqr.review.confirmedToast")');
+    expect(PASS).toContain('t("sqr.review.deniedToast")');
+    expect(ATTENDANCE_DOMAIN).toContain('"sqr.review.confirmedToast": "Attendance confirmed"');
+    expect(ATTENDANCE_DOMAIN).toContain('"sqr.review.deniedToast": "Attendance denied"');
   });
 });
 

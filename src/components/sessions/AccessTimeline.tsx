@@ -1,4 +1,5 @@
 import { Check, Clock, Send, X } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 type Status = "none" | "pending" | "approved" | "rejected" | "cancelled";
 
@@ -8,16 +9,17 @@ type Status = "none" | "pending" | "approved" | "rejected" | "cancelled";
  * Used on the join screen and in the My Sessions list.
  */
 export function AccessTimeline({ status, className = "" }: { status: Status; className?: string }) {
+  const { t } = useI18n();
   const requestSent = status !== "none";
   const decided = status === "approved" || status === "rejected";
   const finalLabel =
     status === "approved"
-      ? "Approved"
+      ? t("atl.approved")
       : status === "rejected"
-        ? "Declined"
+        ? t("atl.declined")
         : status === "cancelled"
-          ? "Withdrawn"
-          : "Decision";
+          ? t("atl.withdrawn")
+          : t("atl.decision");
   const finalTone =
     status === "approved"
       ? "text-emerald-glow"
@@ -35,17 +37,17 @@ export function AccessTimeline({ status, className = "" }: { status: Status; cla
     <ol
       data-testid="access-timeline"
       className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${className}`}
-      aria-label="Access request status"
+      aria-label={t("atl.aria")}
     >
       <Step
-        label="Requested"
+        label={t("atl.requested")}
         active={requestSent}
         icon={<Send className="h-2.5 w-2.5" />}
         tone={requestSent ? "text-emerald-glow" : "text-mist"}
       />
       <Bar active={requestSent} />
       <Step
-        label={status === "cancelled" ? "Withdrawn" : "Pending"}
+        label={status === "cancelled" ? t("atl.withdrawn") : t("atl.pending")}
         active={status === "pending" || decided}
         icon={
           status === "cancelled" ? <X className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />

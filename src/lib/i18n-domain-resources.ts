@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/i18n";
 import { arenaStandaloneCopy } from "@/lib/i18n/domains/arena-standalone";
 import { sessionsArenaCopy } from "@/lib/i18n/domains/sessions-arena";
+import { sessionsAttendanceCopy } from "@/lib/i18n/domains/sessions-attendance";
 import { askCopy } from "@/lib/i18n/domains/ask";
 import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
@@ -96,12 +97,14 @@ const DOMAIN_FILES = [
   storeKitConfigCopy,
   tabsProfileCopy,
   sessionsArenaCopy,
+  sessionsAttendanceCopy,
   tabsShellCopy,
 ] as const;
 
 const en = {
   ...arenaStandaloneCopy.en,
   ...sessionsArenaCopy.en,
+  ...sessionsAttendanceCopy.en,
   ...askCopy.en,
   ...checkoutCopy.en,
   ...checkoutErrorsCopy.en,

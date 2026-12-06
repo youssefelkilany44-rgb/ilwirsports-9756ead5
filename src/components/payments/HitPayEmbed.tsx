@@ -25,6 +25,7 @@
  */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const IFRAME_HOSTS = {
   sandbox: "sandbox.hit-pay.com",
@@ -46,6 +47,7 @@ export function HitPayEmbed({
   onClose?: (data: unknown) => void;
   onError?: (err: unknown) => void;
 }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [retryNonce, setRetryNonce] = useState(0);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
@@ -143,24 +145,23 @@ export function HitPayEmbed({
     <div className="rounded-xl border border-border bg-background/60 p-4 text-center">
       {status === "loading" && (
         <div className="flex items-center justify-center gap-2 text-sm text-mist">
-          <Loader2 className="size-4 animate-spin" /> Opening secure checkout…
+          <Loader2 className="size-4 animate-spin" /> {t("hpe.opening")}
         </div>
       )}
       {status === "ready" && (
         <div className="text-[12px] text-muted-foreground">
-          Secure checkout opened. Complete payment in the panel above — we'll confirm your order
-          automatically once your provider settles.
+          {t("hpe.ready")}
         </div>
       )}
       {status === "error" && (
         <div className="space-y-2">
-          <div className="text-[12px] text-rose-300">Could not open the embedded checkout.</div>
+          <div className="text-[12px] text-rose-300">{t("hpe.error")}</div>
           <button
             type="button"
             onClick={retry}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-[12px] font-medium text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
           >
-            <RefreshCw className="size-3.5" /> Retry
+            <RefreshCw className="size-3.5" /> {t("hpe.retry")}
           </button>
         </div>
       )}
