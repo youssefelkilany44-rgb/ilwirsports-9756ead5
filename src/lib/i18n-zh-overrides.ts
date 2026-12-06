@@ -342,6 +342,7 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "home.greeting": "愿平安归于你，{name}",
   "home.greetingDefaultName": "兄弟",
   "home.hero.title": "礼拜友好、凝聚情谊的穆斯林运动与场馆生态平台。",
+  "home.hero.subline": "找到你附近的五人制足球、羽毛球、板式网球和匹克球场次，礼拜时间友好，俱乐部真实可加入，场馆由在那里打球的人亲自收录。",
   "home.jerseyDrops": "球衣上新",
   "home.join": "加入",
   "home.limited": "正在重试，当前显示精简视图。",
