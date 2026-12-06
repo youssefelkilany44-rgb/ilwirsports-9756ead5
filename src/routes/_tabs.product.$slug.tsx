@@ -196,9 +196,13 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
-    // WhatsApp drops og:image files over ~300 KB. Products listed here get a
-    // small same-origin 1200x630 JPEG card for link previews only. The page's
-    // visible product imagery still comes from seo.image_url.
+    // CRISP PREVIEW RULE (owner rule 2026-12-06): every product's og:image /
+    // share preview uses the product's OWN original full-quality gallery image
+    // (seo.image_url) served directly. No downscaling, no re-encoding, no size
+    // caps, no designed-card overrides without the owner's explicit approval.
+    // TEMPORARY EXCEPTIONS pending proper original gallery images: the four
+    // products below keep their #396 JPEG cards until their galleries carry
+    // full-quality originals - flag them in every og audit.
     const SHARE_IMAGE_OVERRIDES: Record<string, string> = {
       "ilwir-obsidian-energy":
         "https://ilwirsports.app/og/products/ilwir-obsidian-energy-1200x630.jpg",
