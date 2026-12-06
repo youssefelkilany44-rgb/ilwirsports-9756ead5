@@ -62,6 +62,8 @@ import { ProductPersonalization } from "./ProductPersonalization";
 import { KIT_INCLUDED_ITEM_KEY } from "./kit-summary";
 import { useDialogA11y } from "@/lib/dialog-a11y";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
+import { QuantityBreaks } from "./QuantityBreaks";
+import { resolveQuantityBreaks } from "@/lib/store/quantity-breaks";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { productSelectionAttention } from "@/lib/store-pdp-selection";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
@@ -748,11 +750,21 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       return ai - bi;
     });
   }, [data?.product?.product_variants]);
-  // Fallback (no explicit size yet): first variant of the tapped package, else
-  // variants[0]. `selected` below derives from this same value so the quote and
-  // the UI never disagree.
+  // Quantity-break ladder (e.g. 1 / 2 / 3 piece): resolved against real variants
+  // so the advertised tier price is exactly the price checkout charges. When it
+  // resolves, the tier cards replace the plain variant pills below.
+  const quantityBreaks = useMemo(
+    () => resolveQuantityBreaks(data?.product?.metadata, variants, data?.product?.price_cents ?? 0),
+    [data?.product?.metadata, data?.product?.price_cents, variants],
+  );
+  // Fallback (no explicit size yet): first variant of the tapped package; for a
+  // quantity-break ladder the badged tier (e.g. "Most popular") so the
+  // highlighted deal is pre-selected; else variants[0]. `selected` below
+  // derives from this same value so the quote and the UI never disagree.
+  const badgeVariantId = quantityBreaks?.find((tier) => tier.badge)?.variantId;
   const fallbackVariant =
     (packageCode ? variants.find((v) => v.product_packages?.code === packageCode) : undefined) ??
+    (badgeVariantId ? variants.find((v) => v.id === badgeVariantId) : undefined) ??
     variants[0];
   const quoteVariantId =
     variants.find((v) => v.id === variantId)?.id ??
@@ -1805,6 +1817,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   </div>
                 </div>
               )}
+              {packages.length <= 1 && quantityBreaks && (
+                <div
+                  ref={sizeSectionRef}
+                  className={`scroll-mt-24 rounded-lg transition ${
+                    needSize ? "-mx-2 animate-pulse bg-rose-500/10 px-2 py-1 ring-1 ring-rose-400/60" : ""
+                  }`}
+                >
+                  <QuantityBreaks
+                    tiers={quantityBreaks}
+                    selectedVariantId={quoteVariantId}
+                    onSelect={(id) => setVariantId(id)}
+                    formatPrice={(cents) => formatPriceCents(cents, product.currency)}
+                  />
+                </div>
+              )}
+              {!(packages.length <= 1 && quantityBreaks) && (
+              <>
               <div
                 ref={sizeSectionRef}
                 className={`flex items-center justify-between scroll-mt-24 rounded-lg transition ${
@@ -1879,6 +1908,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   </button>
                 )}
               </div>
+              </>
+              )}
               {autoApplied && extras.data?.jersey_size && (
                 <p className="mt-2 text-[11px] text-amber-300/80">
                   {t("store.pdp.savedSize", { size: extras.data.jersey_size })}
