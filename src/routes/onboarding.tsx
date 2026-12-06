@@ -253,8 +253,9 @@ export const Route = createFileRoute("/onboarding")({
 });
 
 function OnboardingPageGated() {
+  const { t } = useI18n();
   return (
-    <AuthBootGate label="Preparing your journey">
+    <AuthBootGate label={t("obc.boot")}>
       <OnboardingPage />
     </AuthBootGate>
   );
@@ -1187,11 +1188,11 @@ function OnboardingPage() {
   const finish = async () => {
     if (completing.current) return;
     if (picked.sports.length === 0 || !picked.skill || !picked.size) {
-      toast.error("Complete every step first.");
+      toast.error(t("obc.toast.completeSteps"));
       return;
     }
     if (picked.gender !== "male" && picked.gender !== "female") {
-      toast.error("Pick men's or women's category to continue.");
+      toast.error(t("obc.toast.pickGender"));
       setStep(1);
       return;
     }
@@ -1341,13 +1342,13 @@ function OnboardingPage() {
     const friendlyAvatarError = (err: { code?: string; message?: string }) => {
       switch (classifyAvatarError(err)) {
         case "timeout":
-          return "Photo upload timed out (20s). Likely a slow connection — retry, or skip and add it later from your profile.";
+          return t("obc.toast.avatarTimeout");
         case "permission":
-          return "Storage permission denied for your photo (RLS). Retry, or skip — your profile will still save with a letter avatar.";
+          return t("obc.toast.avatarPermission");
         case "network":
-          return "Network dropped while uploading your photo. Check your connection, then retry — or skip for now.";
+          return t("obc.toast.avatarNetwork");
         default:
-          return "Couldn't attach your photo. Retry, or continue without it — you can add a photo later.";
+          return t("obc.toast.avatarGeneric");
       }
     };
 
@@ -1362,26 +1363,26 @@ function OnboardingPage() {
       } else if (err) {
         recordDiagError("avatar_upload", err);
         const toastId = toast.error(friendlyAvatarError(err), {
-          description: err.code ? `Code ${err.code}` : undefined,
+          description: err.code ? t("obc.toast.codeDesc", { code: err.code }) : undefined,
           duration: 14000,
           action: {
-            label: "Retry photo",
+            label: t("obc.toast.retryPhoto"),
             onClick: async () => {
               const retry = await tryUploadAvatar(avatarFile);
               bumpAvatarAttempt(retry.err);
               if (retry.url) {
                 recordDiag("avatar_uploaded_retry");
-                toast.success("Photo attached. Tap Complete again to save.");
+                toast.success(t("obc.toast.photoAttached"));
               } else if (retry.err) {
                 recordDiagError("avatar_upload_retry", retry.err);
                 toast.error(friendlyAvatarError(retry.err), {
-                  description: retry.err.code ? `Code ${retry.err.code}` : undefined,
+                  description: retry.err.code ? t("obc.toast.codeDesc", { code: retry.err.code }) : undefined,
                 });
               }
             },
           },
           cancel: {
-            label: "Skip for now",
+            label: t("obc.toast.skipPhoto"),
             onClick: () => {
               setAvatarFile(null);
               setAvatarPreview(null);
@@ -1389,7 +1390,7 @@ function OnboardingPage() {
               recordDiag("avatar_skipped");
               track("onboarding_avatar_skipped", {});
               toast.success(
-                "Skipped photo. Tap Complete to finish — we'll glow up a letter avatar.",
+                t("obc.toast.photoSkipped"),
                 {
                   id: toastId,
                 },
@@ -1419,23 +1420,23 @@ function OnboardingPage() {
     const friendlyError = (err: { message?: string; code?: string } | null | undefined) => {
       const msg = err?.message || "";
       if (err?.code === "42501" || /permission denied/i.test(msg)) {
-        return "We couldn't save your profile due to a permissions issue. Please try again — if it keeps failing, contact support.";
+        return t("obc.toast.savePermission");
       }
       if (err?.code === "23505" || /duplicate/i.test(msg)) {
-        return "That username or profile is already taken. Please try again.";
+        return t("obc.toast.saveDuplicate");
       }
       if (/network|fetch|failed to fetch/i.test(msg)) {
-        return "Network hiccup while saving. Check your connection and tap Retry.";
+        return t("obc.toast.saveNetwork");
       }
-      return msg || "Something went wrong saving your profile. Please try again.";
+      return msg || t("obc.toast.saveGeneric");
     };
     const showRetry = (label: string, err: { code?: string; message?: string }) => {
       recordDiagError(label, err);
       toast.error(friendlyError(err), {
-        description: err?.code ? `Code ${err.code}` : undefined,
+        description: err?.code ? t("obc.toast.codeDesc", { code: err.code }) : undefined,
         duration: 10000,
         action: {
-          label: "Retry",
+          label: t("obc.toast.retry"),
           onClick: () => {
             completing.current = false;
             void finish();
@@ -1543,7 +1544,7 @@ function OnboardingPage() {
     notifyProfileUpdated({ data: {} }).catch(() => {});
     clearResumeState();
     clearDiagState();
-    toast.success("Bismillah — welcome to ILWIR.");
+    toast.success(t("obc.toast.welcome"));
     // Best-effort: prompt for push permission once onboarding completes so the
     // user starts receiving session/club alerts. Silent no-op when unsupported,
     // already-granted (just refreshes token), or denied.
@@ -1597,7 +1598,7 @@ function OnboardingPage() {
         <div className="sr-only" role="status" aria-live="polite">
           Step {step + 1} of {total}
           {currentManifestStep ? `, ${currentManifestStep.playerLabel}` : ""}
-          {step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}
+          {step === 1 ? `, ${t("obc.progress.sections", { n: mergedSubCount })}` : ""}
         </div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">
           {step + 1}/{total}
@@ -1954,9 +1955,9 @@ function OnboardingPage() {
                   }}
                   className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl"
                 >
-                  No Ego.
+                  {t("obc.hero.noEgo")}
                   <br />
-                  Just <span className="text-gradient-emerald">ILWIR</span>.
+                  {t("obc.hero.just")} <span className="text-gradient-emerald">ILWIR</span>.
                 </motion.h1>
                 <motion.p
                   key={welcomeTagline}
@@ -1974,13 +1975,12 @@ function OnboardingPage() {
                   transition={{ duration: 0.5, delay: 0.2 }}
                   className="mt-3 text-sm leading-relaxed text-mist"
                 >
-                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen —
-                  one ecosystem for the Muslim athlete.
+                  {t("obc.hero.sub")}
                 </motion.p>
                 <div className="mt-6 flex items-center gap-3">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
                   <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">
-                    The Five Pillars
+                    {t("obc.hero.pillars")}
                   </span>
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
                 </div>
@@ -2052,10 +2052,10 @@ function OnboardingPage() {
             {step === 1 && (
               <>
                 <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">
-                  Build your player profile
+                  {t("obc.profile.title")}
                 </h1>
                 <p className="mt-2 text-sm text-mist">
-                  Three quick picks — sports, sessions, and how we reach you. Keep scrolling.
+                  {t("obc.profile.sub")}
                 </p>
 
                 {/* Section 1 — Sports */}
@@ -2070,10 +2070,10 @@ function OnboardingPage() {
                     id="onb-section-sports-heading"
                     className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
                   >
-                    01 · What do you play?
+                    {t("obc.sports.heading")}
                   </h2>
                   <p className="mt-1 text-[12px] text-mist">
-                    Tap every sport you play. They light up just for you.
+                    {t("obc.sports.sub")}
                   </p>
                   <div className="relative mt-3">
                     <div className="grid grid-cols-2 gap-2.5">
@@ -2096,7 +2096,7 @@ function OnboardingPage() {
                   </div>
                   {picked.sports.length === 0 && (
                     <p className="mt-2 text-[11px] text-amber-200/80">
-                      Pick at least 1 sport to unlock the next section.
+                      {t("obc.sports.hint")}
                     </p>
                   )}
                 </section>
@@ -2119,11 +2119,10 @@ function OnboardingPage() {
                     id="onb-section-gender-heading"
                     className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
                   >
-                    02 · How should we address you?
+                    {t("obc.gender.heading")}
                   </h2>
                   <p className="mt-1 text-[12px] text-mist">
-                    We use this to match you to men's or women's sessions — so you only see games
-                    you can actually play.
+                    {t("obc.gender.sub")}
                   </p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {(["male", "female"] as const).map((g) => {
@@ -2172,7 +2171,7 @@ function OnboardingPage() {
                           />
                           <div className="min-w-0">
                             <p className="font-display text-base font-bold capitalize text-pearl">
-                              {g}
+                              {t(`obc.gender.${g}`)}
                             </p>
                             <p className="text-[10px] uppercase tracking-[0.2em] text-mist/80">
                               {g === "male" ? "Brother" : "Sister"}
@@ -2216,10 +2215,10 @@ function OnboardingPage() {
                     id="onb-section-phone-heading"
                     className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
                   >
-                    03 · Stay in the loop
+                    {t("obc.phone.heading")}
                   </h2>
                   <p className="mt-1 text-[12px] text-mist">
-                    So your captain and ILWIR can reach you when the match is on.
+                    {t("obc.phone.sub")}
                   </p>
                   <div className="mt-3">
                     <PhoneStep
@@ -2233,8 +2232,8 @@ function OnboardingPage() {
             )}
 
             {step === 2 && (
-              <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div role="radiogroup" aria-label="Select your skill level" className="space-y-2.5">
+              <Step title={t("obc.skill.title")} sub={t("obc.skill.sub")}>
+                <div role="radiogroup" aria-label={t("obc.skill.aria")} className="space-y-2.5">
                   {skillMeta.map((m, i) => (
                     <SkillCard
                       key={m.name}
@@ -2280,7 +2279,7 @@ function OnboardingPage() {
             )}
 
             {step === 4 && (
-              <Step title="Your identity" sub="Add a photo and pick your kit size. Done.">
+              <Step title={t("obc.identity.title")} sub={t("obc.identity.sub")}>
                 <AvatarUploadCard
                   preview={avatarPreview}
                   busy={avatarBusy}
@@ -2307,7 +2306,7 @@ function OnboardingPage() {
                 </div>
                 <div
                   role="radiogroup"
-                  aria-label="Select your jersey size"
+                  aria-label={t("obc.size.aria")}
                   className="grid grid-cols-2 gap-3 sm:gap-3.5"
                 >
                   {sizes.map((s, i) => (
@@ -2382,10 +2381,10 @@ function OnboardingPage() {
             const stepGuidance =
               step === 1 && !(picked.sports.length > 0 && genderValid && phoneValid)
                 ? picked.sports.length === 0
-                  ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                  ? t("obc.guide.needSport")
                   : !genderValid
-                    ? "Pick men's or women's so we match you to the right sessions."
-                    : "Add a valid mobile number so your captain can reach you."
+                    ? t("obc.guide.needGender")
+                    : t("obc.guide.needPhone")
                 : null;
             if (step < total - 1) {
               return (
@@ -2445,7 +2444,6 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
 function PhoneStep({
-  value,
   onChange,
   compact = false,
 }: {
@@ -2453,6 +2451,7 @@ function PhoneStep({
   onChange: (v: string) => void;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const [savedPhone, setSavedPhone] = useState<string | null>(null);
   const [savedLoaded, setSavedLoaded] = useState(false);
 
@@ -2582,17 +2581,14 @@ function PhoneStep({
       <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
         <p className="flex items-start gap-2 text-xs text-emerald-100/85">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-          <span>
-            ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss a
-            game or play short. Only your captain and ILWIR see it. Never shared.
-          </span>
+          <span>{t("obc.phone.aiNote")}</span>
         </p>
         <Link
           to="/settings/notifications"
           search={{ returnTo: "/onboarding?section=phone" } as never}
           className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
         >
-          Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" aria-hidden />
+          {t("obc.phone.aiManage")} <ArrowRight className="h-3 w-3" aria-hidden />
         </Link>
       </div>
     </section>
@@ -2600,8 +2596,8 @@ function PhoneStep({
   if (compact) return body;
   return (
     <Step
-      title="Add your number"
-      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
+      title={t("obc.phone.sheetTitle")}
+      sub={t("obc.phone.sheetSub")}
     >
       {body}
     </Step>
@@ -2633,6 +2629,7 @@ function ReviewPanel({
   const phoneDisplay = phoneNorm.ok ? phoneNorm.e164 : phone || "—";
   const phoneOk = phoneNorm.ok;
 
+  const { t } = useI18n();
   const rows: Array<{
     key: string;
     label: string;
@@ -2642,7 +2639,7 @@ function ReviewPanel({
   }> = [
     {
       key: "sports",
-      label: "Sports",
+      label: t("obc.review.sports"),
       value:
         sports.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
@@ -2656,14 +2653,14 @@ function ReviewPanel({
             ))}
           </div>
         ) : (
-          <span className="text-rose-300/80 text-xs">Pick at least 1</span>
+          <span className="text-rose-300/80 text-xs">{t("obc.review.pickOne")}</span>
         ),
       onEdit: onEditSports,
       ok: sports.length > 0,
     },
     {
       key: "gender",
-      label: "Gender",
+      label: t("obc.review.gender"),
       value: (
         <span
           className={cn(
@@ -2679,7 +2676,7 @@ function ReviewPanel({
     },
     {
       key: "phone",
-      label: "Phone",
+      label: t("obc.review.phone"),
       value: (
         <span
           className={cn("font-mono text-sm", phoneOk ? "text-emerald-200" : "text-rose-300/80")}
@@ -2694,8 +2691,8 @@ function ReviewPanel({
 
   return (
     <Step
-      title="Review your identity"
-      sub="A quick look before we light it up. Tap Edit on any row to re-validate."
+      title={t("obc.review.title")}
+      sub={t("obc.review.sub")}
     >
       <motion.section
         initial={{ opacity: 0, y: 12 }}
@@ -2754,7 +2751,7 @@ function ReviewPanel({
                   onClick={row.onEdit}
                   className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-pearl transition hover:border-emerald-400/40 hover:text-emerald-200"
                 >
-                  Edit
+                  {t("obc.review.edit")}
                 </button>
               </div>
             </motion.li>
@@ -2763,7 +2760,7 @@ function ReviewPanel({
 
         <p className="relative mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
-          <span>Sport. Brotherhood. Community. Identity. Deen. Tap Complete to enter ILWIR.</span>
+          <span>{t("obc.review.footer")}</span>
         </p>
       </motion.section>
     </Step>
@@ -3582,6 +3579,7 @@ function SizeCard({
   onSelect: () => void;
   index: number;
 }) {
+  const { t } = useI18n();
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
   const triggerRipple = (x: number, y: number) => {
@@ -3788,7 +3786,7 @@ function SizeCard({
       </AnimatePresence>
 
       <span className="sr-only" aria-live="polite">
-        {selected ? `Size ${size} selected.` : ""}
+        {selected ? t("obc.size.selected", { size }) : ""}
       </span>
     </motion.button>
   );
@@ -3807,13 +3805,14 @@ function FinaleCTA({
   ready: boolean;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <motion.button
       type="button"
       onClick={onClick}
       disabled={busy}
       aria-busy={busy}
-      aria-label="Bismillah, enter ILWIR"
+      aria-label={t("obc.cta.aria")}
       whileTap={{ scale: 0.97 }}
       animate={
         ready && !busy
@@ -3881,7 +3880,7 @@ function FinaleCTA({
             className="flex items-center gap-2"
           >
             <Loader2 className="h-4 w-4 animate-spin" />
-            Entering…
+            {t("obc.cta.busy")}
           </motion.span>
         ) : (
           <motion.span
@@ -3891,7 +3890,7 @@ function FinaleCTA({
             exit={{ opacity: 0, y: -6 }}
             className="flex items-center gap-2"
           >
-            Bismillah · enter ILWIR
+            {t("obc.cta.ready")}
             <ArrowRight className="h-4 w-4" />
           </motion.span>
         )}
@@ -3926,7 +3925,7 @@ function Step3PositionsBlock({
       : null;
 
   return (
-    <Step title="Play style + positions" sub="Where do you play best in each sport?">
+    <Step title={t("obc.positions.title")} sub={t("obc.positions.sub")}>
       <AnimatePresence>
         {archetype && (
           <motion.div
@@ -3992,7 +3991,7 @@ function Step3PositionsBlock({
               </div>
               <div
                 role="radiogroup"
-                aria-label={`Select your preferred ${sport} position`}
+                aria-label={t("obc.positions.aria", { sport })}
                 className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
               >
                 {positions.map((p, i) => (
@@ -4031,6 +4030,7 @@ function AvatarUploadCard({
   onPick: (file: File) => void;
   onClear: () => void;
 }) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const tint = sportsList.find((s) => s.name === sportTint);
   const ringFrom = tint?.from ?? "#10b981";
@@ -4073,7 +4073,7 @@ function AvatarUploadCard({
           type="button"
           onClick={() => inputRef.current?.click()}
           className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-obsidian text-pearl"
-          aria-label="Upload profile photo"
+          aria-label={t("obc.photo.upload")}
         >
           {preview ? (
             <img src={preview} alt="" className="h-full w-full object-cover" />
@@ -4099,7 +4099,7 @@ function AvatarUploadCard({
             type="button"
             onClick={onClear}
             className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
-            aria-label="Remove photo"
+            aria-label={t("obc.photo.remove")}
           >
             <X className="h-3 w-3" />
           </button>
@@ -4111,12 +4111,12 @@ function AvatarUploadCard({
         className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
       >
         <Camera className="h-3 w-3" />
-        {preview ? "Change photo" : "Add photo"}
+        {preview ? t("obc.photo.change") : t("obc.photo.add")}
       </button>
       <p className="text-center text-[11px] text-mist">
         {preview
-          ? "Looking sharp. Tap to swap."
-          : "Optional. We'll glow up a letter avatar if you skip."}
+          ? t("obc.photo.swap")
+          : t("obc.photo.optional")}
       </p>
     </div>
   );
