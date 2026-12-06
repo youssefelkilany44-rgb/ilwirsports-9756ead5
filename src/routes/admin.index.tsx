@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
 import { listRecentUserActivity } from "@/lib/admin-user-activity.functions";
+import { getAdminHealthTiles, type HealthTileValue } from "@/lib/admin-health-tiles.functions";
 import { getAdminAnalytics } from "@/lib/admin.functions";
 import { logAuthFallback } from "@/lib/auth-fallback-log";
 import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
@@ -359,6 +360,8 @@ function AdminMissionControl() {
 
       <KpiCards />
 
+      <HealthTiles />
+
       <RecentActivityFeed />
       <RecentUserActivityFeed />
 
@@ -436,6 +439,54 @@ function actionTone(action: string): string {
   )
     return "bg-rose-500/10 text-rose-200 ring-rose-400/30";
   return "bg-emerald-500/10 text-muted-foreground ring-emerald-400/30";
+}
+
+function healthText(v: HealthTileValue | undefined): string {
+  if (!v || v.state !== "ready") return "\u2014";
+  return `${v.value.toLocaleString()}${v.truncated ? "+" : ""}`;
+}
+
+/** What broke for users and who is using the app, last 24 hours. */
+function HealthTiles() {
+  const fn = useServerFn(getAdminHealthTiles);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["admin-hub-health-tiles"],
+    queryFn: () => fn(),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const err = data?.clientErrors24h;
+  const hasErrors = err?.state === "ready" && err.value > 0;
+  const tiles: Array<{ label: string; value: string; hint: string; to: string; urgent?: boolean }> = [
+    { label: "Client errors", value: healthText(data?.clientErrors24h), hint: "Last 24 hours", to: "/admin/errors", urgent: hasErrors },
+    { label: "Users hit by errors", value: healthText(data?.usersAffected24h), hint: "Signed-in users, last 24 hours", to: "/admin/errors" },
+    { label: "Active users", value: healthText(data?.activeUsers24h), hint: "Signed-in, last 24 hours", to: "/admin/analytics" },
+  ];
+  return (
+    <section className="mt-8" data-testid="admin-health-tiles">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        Health, last 24 hours
+      </h2>
+      {isError && (
+        <p role="alert" className="mb-2 text-xs text-amber-200">
+          Could not load health numbers. Refresh to retry.
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <Link
+            key={t.label}
+            to={t.to as any}
+            className={`rounded-2xl border bg-card p-4 transition hover:border-emerald-400/40 ${t.urgent ? "border-amber-400/40" : "border-emerald-500/15"}`}
+          >
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t.label}</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{isLoading ? "\u2026" : t.value}</p>
+            <p className="text-[11px] text-muted-foreground">{t.hint}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 /**
