@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  PWA_INSTALL_CONFIG_QUERY_KEY,
+  fetchPwaInstallConfig,
+} from "@/hooks/use-pwa-install";
 
 /**
  * Lightweight "new build available" detector that works WITHOUT a service
@@ -65,16 +68,18 @@ export function usePwaUpdate() {
   const initialHashRef = useRef<string | null>(null);
   const dismissedForRef = useRef<string | null>(null);
 
+  // Shares the single pwa_install_config row read with the install prompt
+  // (same query key and fetcher), so boot costs one round trip, not two.
   const { data: cfg } = useQuery({
-    queryKey: ["pwa_update_config"],
-    queryFn: async (): Promise<UpdateCfg> => {
-      const { data } = await supabase
-        .from("pwa_install_config")
-        .select("update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle")
-        .maybeSingle();
-      return { ...DEFAULT_UPDATE_CFG, ...((data ?? {}) as Partial<UpdateCfg>) };
-    },
+    queryKey: PWA_INSTALL_CONFIG_QUERY_KEY,
+    queryFn: fetchPwaInstallConfig,
     staleTime: 60_000,
+    select: (row): UpdateCfg => ({
+      update_prompt_enabled: row.update_prompt_enabled,
+      update_check_interval_seconds: row.update_check_interval_seconds,
+      update_title: row.update_title,
+      update_subtitle: row.update_subtitle,
+    }),
   });
 
   const config = cfg ?? DEFAULT_UPDATE_CFG;
