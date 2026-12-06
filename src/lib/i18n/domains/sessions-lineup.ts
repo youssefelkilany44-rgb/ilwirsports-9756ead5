@@ -2034,4 +2034,5 @@ export const sessionsLineupCopy = {
     "sessions.venuePicker.savingVenueEllipsis": "Enregistrement du lieu…",
     "sessions.venuePicker.confirmVenue": "Confirmer le lieu",
   },
+  zh: {},
 } as const;

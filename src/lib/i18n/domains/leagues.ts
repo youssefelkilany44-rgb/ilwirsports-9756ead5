@@ -365,4 +365,5 @@ export const leaguesCopy = {
     "leagues.flex.path.voided": "Annulé",
     "leagues.flex.path.unknown": "Statut pas encore disponible",
   },
+  zh: {},
 } as const;

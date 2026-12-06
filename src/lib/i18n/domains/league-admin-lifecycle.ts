@@ -139,4 +139,5 @@ export const leagueAdminLifecycleCopy = {
     "league.admin.lifecycle.count.honour_record_count": "Distinctions de club enregistrées",
     "league.admin.lifecycle.count.history_record_count": "Historiques conservés",
   },
+  zh: {},
 } as const;

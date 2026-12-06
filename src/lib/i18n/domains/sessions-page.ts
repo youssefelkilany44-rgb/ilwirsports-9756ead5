@@ -318,4 +318,5 @@ export const sessionsPageCopy = {
     "sessions.faq.q3": "Comment la présence est-elle confirmée ?",
     "sessions.faq.a3": "Les joueurs s'enregistrent sur place avec le QR code rotatif de la session. Un hôte seul ne peut pas marquer la présence ; elle provient de vrais check-ins.",
   },
+  zh: {},
 } as const;

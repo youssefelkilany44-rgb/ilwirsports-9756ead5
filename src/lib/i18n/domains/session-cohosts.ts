@@ -196,4 +196,5 @@ export const sessionCoHostsCopy = {
     "sessions.coHosts.count": "{count} co-hôtes",
     "sessions.coHosts.anonymous": "Joueur",
   },
+  zh: {},
 };

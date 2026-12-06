@@ -211,4 +211,5 @@ export const sessionsReviewCopy = {
     "articles.reviews.stars": "{count} étoiles sur 5",
     "articles.reviews.showMore": "Afficher plus d'avis",
   },
+  zh: {},
 } as const;

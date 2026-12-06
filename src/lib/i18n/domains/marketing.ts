@@ -40,4 +40,5 @@ export const marketingCopy = {
       "Vous recevez ce message parce que vous avez accepté les e-mails marketing d'ILWIR SPORTS.",
     "marketing.footer.unsubscribe": "Se désabonner",
   },
+  zh: {},
 } as const;

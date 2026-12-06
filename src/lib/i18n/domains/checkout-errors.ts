@@ -119,4 +119,5 @@ export const checkoutErrorsCopy = {
     "checkout.fix.postcode": "Ajoutez votre code postal",
     "checkout.fix.country": "Ajoutez votre pays",
   },
+  zh: {},
 } as const;

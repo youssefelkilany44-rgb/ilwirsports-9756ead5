@@ -255,4 +255,5 @@ export const sessionsReviewNudgeCopy = {
     "sessions.reviewNudge.cta.button": "Donner mon avis",
     "sessions.reviewNudge.cta.thanks": "Merci. Votre avis est enregistré.",
   },
+  zh: {},
 } as const;

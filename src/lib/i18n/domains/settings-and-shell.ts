@@ -365,4 +365,5 @@ export const settingsAndShellCopy = {
     "sessions.retryHistory": "Recharger l'historique",
     "sessions.tryAgain": "Réessayer",
   },
+  zh: {},
 } as const;

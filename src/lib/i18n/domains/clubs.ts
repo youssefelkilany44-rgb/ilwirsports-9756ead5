@@ -428,4 +428,5 @@ export const clubsCopy = {
     "clubs.when.tomorrow": "Demain {time}",
     "clubs.when.date": "{date} {time}",
   },
+  zh: {},
 } as const;

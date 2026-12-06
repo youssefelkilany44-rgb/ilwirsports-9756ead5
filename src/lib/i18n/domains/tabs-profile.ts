@@ -528,4 +528,5 @@ export const tabsProfileCopy = {
     "tabs.profile.noShareActivity":
       "Pas encore d'activité de partage. Vos partages et inscriptions par parrainage apparaissent ici avec leur horodatage.",
   },
+  zh: {},
 } as const;

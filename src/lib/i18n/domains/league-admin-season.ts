@@ -227,4 +227,5 @@ export const leagueAdminSeasonCopy = {
     "league.admin.lifecycle.priceLocked":
       "Une saison terminée conserve le prix d’inscription qu’elle avait.",
   },
+  zh: {},
 } as const;

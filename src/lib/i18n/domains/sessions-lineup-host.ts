@@ -152,4 +152,5 @@ export const sessionsLineupHostCopy = {
       "La sélection de places est désactivée pour cette session.",
     "sessions.lineup.host.refused.generic": "Impossible de déplacer le joueur. Rien n'a changé.",
   },
+  zh: {},
 } as const;

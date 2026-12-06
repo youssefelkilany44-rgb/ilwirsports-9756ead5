@@ -568,4 +568,5 @@ export const leagueStaffCopy = {
     "league.staff.grants.revoked": "Révoqué",
     "league.staff.grants.stagesList": "Étapes : {stages}",
   },
+  zh: {},
 } as const;
