@@ -88,8 +88,12 @@ describe("host is on the roster; joiners get a real QR state", () => {
     expect(fn).toContain("checkin_window: window");
     expect(fn).toContain("checkin_opens_at: opensAt");
     const ui = read("src/components/sessions/QrAttendancePass.tsx");
+    const attendanceDomain = read("src/lib/i18n/domains/sessions-attendance.ts");
     expect(ui).toContain("<CheckinWindowPass");
-    expect(ui).toContain("Your check-in QR unlocks 30 min before kickoff");
+    expect(ui).toContain('t("sqr.window.title")');
+    expect(attendanceDomain).toContain(
+      '"sqr.window.title": "Your check-in QR unlocks 30 min before kickoff"',
+    );
   });
   it("join tool returns session link, payment step and check-in guidance", () => {
     const j = read("src/lib/mcp/tools/join-session-with-confirmation.ts");
