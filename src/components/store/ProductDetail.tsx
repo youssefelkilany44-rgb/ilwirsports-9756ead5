@@ -766,6 +766,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (packageCode ? variants.find((v) => v.product_packages?.code === packageCode) : undefined) ??
     (badgeVariantId ? variants.find((v) => v.id === badgeVariantId) : undefined) ??
     variants[0];
+  // Quantity-break ladder: the badged tier (e.g. "Most popular") is the
+  // pre-selected deal, so treat it as the chosen variant until the shopper
+  // taps a different tier. Without this the ATC gates on an explicit pick and
+  // flashes a hidden size section (tier cards replace the size pills).
+  useEffect(() => {
+    if (!variantId && badgeVariantId) setVariantId(badgeVariantId);
+  }, [variantId, badgeVariantId]);
   const quoteVariantId =
     variants.find((v) => v.id === variantId)?.id ??
     fallbackVariant?.id ??
