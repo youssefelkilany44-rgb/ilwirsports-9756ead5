@@ -391,18 +391,20 @@ import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/adm
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
+import { Route as ApiPublicHooksAbandonedPaymentRemindersRouteImport } from './routes/api/public/hooks/abandoned-payment-reminders'
 import { Route as ApiPublicHooksArticleAutopilotRouteImport } from './routes/api/public/hooks/article-autopilot'
-import { Route as ApiPublicHooksKeywordHarvestRouteImport } from './routes/api/public/hooks/keyword-harvest'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
 import { Route as ApiPublicHooksDeenPushDispatchRouteImport } from './routes/api.public.hooks.deen-push-dispatch'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
+import { Route as ApiPublicHooksFreeRewardRemindersRouteImport } from './routes/api.public.hooks.free-reward-reminders'
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
 import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
 import { Route as ApiPublicHooksGscIndexMonitorRouteImport } from './routes/api/public/hooks/gsc-index-monitor'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
+import { Route as ApiPublicHooksKeywordHarvestRouteImport } from './routes/api/public/hooks/keyword-harvest'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
 import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
@@ -2417,16 +2419,16 @@ const AdminStorePreviewCheckoutRoute =
     path: '/checkout',
     getParentRoute: () => AdminStorePreviewRoute,
   } as any)
+const ApiPublicHooksAbandonedPaymentRemindersRoute =
+  ApiPublicHooksAbandonedPaymentRemindersRouteImport.update({
+    id: '/api/public/hooks/abandoned-payment-reminders',
+    path: '/api/public/hooks/abandoned-payment-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksArticleAutopilotRoute =
   ApiPublicHooksArticleAutopilotRouteImport.update({
     id: '/api/public/hooks/article-autopilot',
     path: '/api/public/hooks/article-autopilot',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksKeywordHarvestRoute =
-  ApiPublicHooksKeywordHarvestRouteImport.update({
-    id: '/api/public/hooks/keyword-harvest',
-    path: '/api/public/hooks/keyword-harvest',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
@@ -2464,6 +2466,12 @@ const ApiPublicHooksFlexAutoConfirmRoute =
     path: '/api/public/hooks/flex-auto-confirm',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksFreeRewardRemindersRoute =
+  ApiPublicHooksFreeRewardRemindersRouteImport.update({
+    id: '/api/public/hooks/free-reward-reminders',
+    path: '/api/public/hooks/free-reward-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksGoldenSessionAwardRoute =
   ApiPublicHooksGoldenSessionAwardRouteImport.update({
     id: '/api/public/hooks/golden-session-award',
@@ -2486,6 +2494,12 @@ const ApiPublicHooksGscSnapshotRoute =
   ApiPublicHooksGscSnapshotRouteImport.update({
     id: '/api/public/hooks/gsc-snapshot',
     path: '/api/public/hooks/gsc-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksKeywordHarvestRoute =
+  ApiPublicHooksKeywordHarvestRouteImport.update({
+    id: '/api/public/hooks/keyword-harvest',
+    path: '/api/public/hooks/keyword-harvest',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksLockStaleChatsRoute =
@@ -3135,18 +3149,20 @@ export interface FileRoutesByFullPath {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/abandoned-payment-reminders': typeof ApiPublicHooksAbandonedPaymentRemindersRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
-  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
+  '/api/public/hooks/free-reward-reminders': typeof ApiPublicHooksFreeRewardRemindersRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
@@ -3571,18 +3587,20 @@ export interface FileRoutesByTo {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/abandoned-payment-reminders': typeof ApiPublicHooksAbandonedPaymentRemindersRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
-  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
+  '/api/public/hooks/free-reward-reminders': typeof ApiPublicHooksFreeRewardRemindersRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
@@ -4014,18 +4032,20 @@ export interface FileRoutesById {
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/abandoned-payment-reminders': typeof ApiPublicHooksAbandonedPaymentRemindersRoute
   '/api/public/hooks/article-autopilot': typeof ApiPublicHooksArticleAutopilotRoute
-  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/deen-push-dispatch': typeof ApiPublicHooksDeenPushDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
+  '/api/public/hooks/free-reward-reminders': typeof ApiPublicHooksFreeRewardRemindersRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-index-monitor': typeof ApiPublicHooksGscIndexMonitorRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
+  '/api/public/hooks/keyword-harvest': typeof ApiPublicHooksKeywordHarvestRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
@@ -4456,18 +4476,20 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/abandoned-payment-reminders'
     | '/api/public/hooks/article-autopilot'
-    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
+    | '/api/public/hooks/free-reward-reminders'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
@@ -4892,18 +4914,20 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/abandoned-payment-reminders'
     | '/api/public/hooks/article-autopilot'
-    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
+    | '/api/public/hooks/free-reward-reminders'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
@@ -5334,18 +5358,20 @@ export interface FileRouteTypes {
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/abandoned-payment-reminders'
     | '/api/public/hooks/article-autopilot'
-    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/deen-push-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
+    | '/api/public/hooks/free-reward-reminders'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-index-monitor'
     | '/api/public/hooks/gsc-snapshot'
+    | '/api/public/hooks/keyword-harvest'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
@@ -5582,18 +5608,20 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
+  ApiPublicHooksAbandonedPaymentRemindersRoute: typeof ApiPublicHooksAbandonedPaymentRemindersRoute
   ApiPublicHooksArticleAutopilotRoute: typeof ApiPublicHooksArticleAutopilotRoute
-  ApiPublicHooksKeywordHarvestRoute: typeof ApiPublicHooksKeywordHarvestRoute
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
   ApiPublicHooksDeenPushDispatchRoute: typeof ApiPublicHooksDeenPushDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
+  ApiPublicHooksFreeRewardRemindersRoute: typeof ApiPublicHooksFreeRewardRemindersRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
   ApiPublicHooksGoldenSessionPickRoute: typeof ApiPublicHooksGoldenSessionPickRoute
   ApiPublicHooksGscIndexMonitorRoute: typeof ApiPublicHooksGscIndexMonitorRoute
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
+  ApiPublicHooksKeywordHarvestRoute: typeof ApiPublicHooksKeywordHarvestRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
   ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
@@ -8314,18 +8342,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCheckoutRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
+    '/api/public/hooks/abandoned-payment-reminders': {
+      id: '/api/public/hooks/abandoned-payment-reminders'
+      path: '/api/public/hooks/abandoned-payment-reminders'
+      fullPath: '/api/public/hooks/abandoned-payment-reminders'
+      preLoaderRoute: typeof ApiPublicHooksAbandonedPaymentRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/article-autopilot': {
       id: '/api/public/hooks/article-autopilot'
       path: '/api/public/hooks/article-autopilot'
       fullPath: '/api/public/hooks/article-autopilot'
       preLoaderRoute: typeof ApiPublicHooksArticleAutopilotRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/keyword-harvest': {
-      id: '/api/public/hooks/keyword-harvest'
-      path: '/api/public/hooks/keyword-harvest'
-      fullPath: '/api/public/hooks/keyword-harvest'
-      preLoaderRoute: typeof ApiPublicHooksKeywordHarvestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/bland-call': {
@@ -8370,6 +8398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksFlexAutoConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/free-reward-reminders': {
+      id: '/api/public/hooks/free-reward-reminders'
+      path: '/api/public/hooks/free-reward-reminders'
+      fullPath: '/api/public/hooks/free-reward-reminders'
+      preLoaderRoute: typeof ApiPublicHooksFreeRewardRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/golden-session-award': {
       id: '/api/public/hooks/golden-session-award'
       path: '/api/public/hooks/golden-session-award'
@@ -8396,6 +8431,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/gsc-snapshot'
       fullPath: '/api/public/hooks/gsc-snapshot'
       preLoaderRoute: typeof ApiPublicHooksGscSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/keyword-harvest': {
+      id: '/api/public/hooks/keyword-harvest'
+      path: '/api/public/hooks/keyword-harvest'
+      fullPath: '/api/public/hooks/keyword-harvest'
+      preLoaderRoute: typeof ApiPublicHooksKeywordHarvestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/lock-stale-chats': {
@@ -9608,8 +9650,9 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
+  ApiPublicHooksAbandonedPaymentRemindersRoute:
+    ApiPublicHooksAbandonedPaymentRemindersRoute,
   ApiPublicHooksArticleAutopilotRoute: ApiPublicHooksArticleAutopilotRoute,
-  ApiPublicHooksKeywordHarvestRoute: ApiPublicHooksKeywordHarvestRoute,
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
@@ -9617,10 +9660,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,
+  ApiPublicHooksFreeRewardRemindersRoute:
+    ApiPublicHooksFreeRewardRemindersRoute,
   ApiPublicHooksGoldenSessionAwardRoute: ApiPublicHooksGoldenSessionAwardRoute,
   ApiPublicHooksGoldenSessionPickRoute: ApiPublicHooksGoldenSessionPickRoute,
   ApiPublicHooksGscIndexMonitorRoute: ApiPublicHooksGscIndexMonitorRoute,
   ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
+  ApiPublicHooksKeywordHarvestRoute: ApiPublicHooksKeywordHarvestRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksMembershipRemindersRoute:
     ApiPublicHooksMembershipRemindersRoute,
@@ -9675,3 +9721,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
