@@ -41,8 +41,8 @@ export const BRANDED_SHORTLINKS: Record<string, BrandedShortlink> = {
       description:
         "Free 30-page Qur’anic dua PDF with Arabic, Easy Read, meanings, " +
         "five levels and 3-2-1 memory practice for kids and beginners.",
-      image: "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
-      imageType: "image/webp",
+      image: "https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1600x2000.jpg",
+      imageType: "image/jpeg",
       imageWidth: 1600,
       imageHeight: 2000,
       imageAlt: "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
