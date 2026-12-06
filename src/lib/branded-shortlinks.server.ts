@@ -17,9 +17,13 @@
 type SocialCard = {
   title: string;
   description: string;
-  /** Absolute https URL of the 1200x630 JPEG. */
+  /** Absolute https URL of the card image. */
   image: string;
   imageAlt: string;
+  /** Defaults: image/jpeg 1200x630 (the original card shape). */
+  imageType?: string;
+  imageWidth?: number;
+  imageHeight?: number;
 };
 
 type BrandedShortlink = {
@@ -38,6 +42,9 @@ export const BRANDED_SHORTLINKS: Record<string, BrandedShortlink> = {
         "Free 30-page Qur’anic dua PDF with Arabic, Easy Read, meanings, " +
         "five levels and 3-2-1 memory practice for kids and beginners.",
       image: "https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp",
+      imageType: "image/webp",
+      imageWidth: 1600,
+      imageHeight: 2000,
       imageAlt: "25 Qur’anic Duas for Kids — Easy to Master (Free PDF)",
     },
   },
@@ -69,9 +76,9 @@ function socialCardHtml(url: URL, path: string, card: SocialCard): string {
     '<meta property="og:site_name" content="ILWIR Store">',
     `<meta property="og:image" content="${image}">`,
     `<meta property="og:image:secure_url" content="${image}">`,
-    '<meta property="og:image:type" content="image/jpeg">',
-    '<meta property="og:image:width" content="1200">',
-    '<meta property="og:image:height" content="630">',
+    `<meta property="og:image:type" content="${card.imageType ?? "image/jpeg"}">`,
+    `<meta property="og:image:width" content="${card.imageWidth ?? 1200}">`,
+    `<meta property="og:image:height" content="${card.imageHeight ?? 630}">`,
     `<meta property="og:image:alt" content="${imageAlt}">`,
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="twitter:image" content="${image}">`,
