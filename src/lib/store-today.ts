@@ -51,6 +51,8 @@ export type StoreToday = {
   /** The provider said no. Repeated failures mean something is wrong upstream. */
   failedPayments: number;
   refundRequests: number;
+  /** Sandbox/test orders in the window. Shown for cleanup, never counted as work. */
+  sandboxOrders: number;
 };
 
 const PAID_STATES = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -94,6 +96,7 @@ export function summariseStoreToday(
     pendingPayment: 0,
     failedPayments: 0,
     refundRequests: 0,
+    sandboxOrders: 0,
   };
 
   for (const order of orders) {
@@ -122,6 +125,13 @@ export function summariseStoreToday(
         if (age === 0) summary.paidTodayCents = add(summary.paidTodayCents);
         summary.paidWeekCents = add(summary.paidWeekCents);
       }
+    }
+
+    // A sandbox order is not work. Counting it made "37 past deadline" mostly
+    // test rows. It is tallied on its own so it can still be cleaned up.
+    if (order.payment_mode === "sandbox") {
+      summary.sandboxOrders += 1;
+      continue;
     }
 
     if (AWAITING_DISPATCH.has(status)) {

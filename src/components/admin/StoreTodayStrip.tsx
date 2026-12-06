@@ -147,6 +147,11 @@ export function StoreTodayStrip() {
                 hint="started, never paid"
                 to="/admin/orders"
               />
+              {today.sandboxOrders > 0 && (
+                <p className="col-span-full text-[11px] text-muted-foreground">
+                  {today.sandboxOrders} sandbox test order{today.sandboxOrders === 1 ? "" : "s"} not counted above.
+                </p>
+              )}
             </div>
             {!needsAttention(today) && (
               <p className="mt-3 text-[11.5px] text-muted-foreground">
