@@ -171,8 +171,8 @@ describe("the QR reaches the player", () => {
     const src = readFileSync("src/components/sessions/CinematicPaymentStage.tsx", "utf8");
     const panel = src.slice(src.indexOf("function HostQrPanel"));
     const body = panel.slice(0, panel.indexOf("function StatusTimeline"));
-    expect(body).toContain("No payment QR yet");
-    expect(body).toContain("Pay at venue");
+    expect(body).toContain('tx("cps.noQrTitle")');
+    expect(body).toContain('tx("sessions.pay.payAtVenue")');
   });
 
   it("tells the host of an already-live session that nobody can pay them", () => {

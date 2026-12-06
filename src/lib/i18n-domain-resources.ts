@@ -10,6 +10,7 @@ import { ordersCopy } from "@/lib/i18n/domains/orders";
 import { clubWizardCopy } from "@/lib/i18n/domains/club-wizard";
 import { teamWizardCopy } from "@/lib/i18n/domains/team-wizard";
 import { guestManualPaymentCopy } from "@/lib/i18n/domains/guest-manual-payment";
+import { cinematicPaymentCopy } from "@/lib/i18n/domains/cinematic-payment";
 import { askCopy } from "@/lib/i18n/domains/ask";
 import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
@@ -114,6 +115,7 @@ const DOMAIN_FILES = [
   clubWizardCopy,
   teamWizardCopy,
   guestManualPaymentCopy,
+  cinematicPaymentCopy,
   tabsShellCopy,
 ] as const;
 
@@ -129,6 +131,7 @@ const en = {
   ...clubWizardCopy.en,
   ...teamWizardCopy.en,
   ...guestManualPaymentCopy.en,
+  ...cinematicPaymentCopy.en,
   ...askCopy.en,
   ...checkoutCopy.en,
   ...checkoutErrorsCopy.en,
