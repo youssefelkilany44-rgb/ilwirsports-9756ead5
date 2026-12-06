@@ -3,7 +3,7 @@
  * no admin option, optional expiry, revoke with a reason of at least 8 characters.
  */
 import { useId, useState, type FormEvent } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 import { STAFF_STAGE_KEYS, type StaffStage } from "@/lib/leagues/staff-stages";
 import { GRANT_REASON_MIN_LENGTH } from "@/lib/leagues/staff-grants";
 
