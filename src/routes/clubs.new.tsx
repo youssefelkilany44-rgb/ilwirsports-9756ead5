@@ -89,8 +89,9 @@ function NewClubPage() {
     () =>
       createClubWizardSteps({
         sports,
+        t,
       }),
-    [sports],
+    [sports, t],
   );
 
   if (membership.isError || !membership.isResolved || !membership.tier) {
