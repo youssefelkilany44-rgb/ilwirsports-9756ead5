@@ -104,6 +104,12 @@ describe("autocomplete topic policy", () => {
     expect(autocompleteTopicsEnabled({ ILWIR_AUTOCOMPLETE_TOPICS_ENABLED: "true" })).toBe(false);
     expect(autocompleteTopicsEnabled({ ILWIR_AUTOCOMPLETE_TOPICS_ENABLED: "1" })).toBe(true);
   });
+  it("maps observed demand onto the widened facet bank", () => {
+    const t = pickAutocompleteEditorialTopic([], [row("badminton warm up tips")])!;
+    expect(t.slug).toMatch(/^badminton-ac-warmup-[a-z0-9]+$/);
+    expect(t.title).toBe("Badminton: Gentle Warm-Up and Cool-Down Routine for Community Players");
+    expect(t.sourceTrigger).toBe("google_autocomplete");
+  });
 });
 
 describe("tick wiring", () => {
