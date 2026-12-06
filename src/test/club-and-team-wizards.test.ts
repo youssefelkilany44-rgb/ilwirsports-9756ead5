@@ -111,6 +111,7 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
       userTier: "free",
       currentUserId: "user-1",
       currentUserName: "Captain Yusuf",
+      t: enT,
     });
     expect(steps.length).toBe(8);
     expect(steps[0].title).toBe("Select Season");
@@ -131,6 +132,7 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
       userTier: "free",
       currentUserId: "user-1",
       currentUserName: "Captain Yusuf",
+      t: enT,
     });
     expect(steps[0].validate?.({})).toBe(
       "No open seasons available. Cannot create team without season registration.",
