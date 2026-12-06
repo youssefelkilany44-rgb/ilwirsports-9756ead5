@@ -757,11 +757,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     () => resolveQuantityBreaks(data?.product?.metadata, variants, data?.product?.price_cents ?? 0),
     [data?.product?.metadata, data?.product?.price_cents, variants],
   );
-  // Fallback (no explicit size yet): first variant of the tapped package, else
-  // variants[0]. `selected` below derives from this same value so the quote and
-  // the UI never disagree.
+  // Fallback (no explicit size yet): first variant of the tapped package; for a
+  // quantity-break ladder the badged tier (e.g. "Most popular") so the
+  // highlighted deal is pre-selected; else variants[0]. `selected` below
+  // derives from this same value so the quote and the UI never disagree.
+  const badgeVariantId = quantityBreaks?.find((tier) => tier.badge)?.variantId;
   const fallbackVariant =
     (packageCode ? variants.find((v) => v.product_packages?.code === packageCode) : undefined) ??
+    (badgeVariantId ? variants.find((v) => v.id === badgeVariantId) : undefined) ??
     variants[0];
   const quoteVariantId =
     variants.find((v) => v.id === variantId)?.id ??
@@ -1823,7 +1826,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 >
                   <QuantityBreaks
                     tiers={quantityBreaks}
-                    selectedVariantId={variantId}
+                    selectedVariantId={quoteVariantId}
                     onSelect={(id) => setVariantId(id)}
                     formatPrice={(cents) => formatPriceCents(cents, product.currency)}
                   />
