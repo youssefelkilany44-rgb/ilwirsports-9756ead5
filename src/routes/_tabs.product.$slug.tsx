@@ -196,7 +196,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
-    const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
+    // WhatsApp drops og:image files over ~300 KB. Products listed here get a
+    // small same-origin 1200x630 JPEG card for link previews only. The page's
+    // visible product imagery still comes from seo.image_url.
+    const SHARE_IMAGE_OVERRIDES: Record<string, string> = {
+      "25-quranic-duas-for-kids-easy-to-master":
+        "https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1200x630.jpg",
+    };
+    const shareImage = SHARE_IMAGE_OVERRIDES[seo.slug] ?? seo.image_url ?? DEFAULT_SHARE_IMAGE;
     // D-341: the root layout advertises og:image:type image/jpeg for its own
     // default card. A PDP whose og:image is a .webp contradicted that. Derive
     // the type from the real asset extension and let it override the root.
