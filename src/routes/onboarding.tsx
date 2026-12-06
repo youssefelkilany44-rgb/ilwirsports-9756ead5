@@ -483,45 +483,46 @@ const sportInsights: Record<string, string> = {
   Pickleball: "onb.insight.pickleball",
 };
 
-/** Sport-specific position presets — only shown for selected sports. */
+/** Sport-specific position presets — only shown for selected sports.
+ *  label/desc are i18n keys (onboarding-data domain), translated at render. */
 const sportPositions: Record<string, PositionMeta[]> = {
   Football: [
     {
       code: "GK",
-      label: "Goalkeeper",
-      desc: "Last line. Calm hands.",
+      label: "onb.pos.football.gk.label",
+      desc: "onb.pos.football.gk.desc",
       from: "#fbbf24",
       to: "#b45309",
       emoji: "🧤",
     },
     {
       code: "DF",
-      label: "Defender",
-      desc: "Wall it. Win it back.",
+      label: "onb.pos.football.df.label",
+      desc: "onb.pos.football.df.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🛡️",
     },
     {
       code: "MF",
-      label: "Midfielder",
-      desc: "Engine. Tempo. Vision.",
+      label: "onb.pos.football.mf.label",
+      desc: "onb.pos.football.mf.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🎯",
     },
     {
       code: "FW",
-      label: "Forward",
-      desc: "Find the net. End it.",
+      label: "onb.pos.football.fw.label",
+      desc: "onb.pos.football.fw.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "Anywhere",
-      desc: "Wherever needed.",
+      label: "onb.pos.football.any.label",
+      desc: "onb.pos.football.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -530,40 +531,40 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Futsal: [
     {
       code: "GK",
-      label: "Goalkeeper",
-      desc: "Sweeper-keeper.",
+      label: "onb.pos.futsal.gk.label",
+      desc: "onb.pos.futsal.gk.desc",
       from: "#fbbf24",
       to: "#b45309",
       emoji: "🧤",
     },
     {
       code: "FX",
-      label: "Fixo",
-      desc: "Defensive anchor.",
+      label: "onb.pos.futsal.fx.label",
+      desc: "onb.pos.futsal.fx.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🛡️",
     },
     {
       code: "AL",
-      label: "Ala",
-      desc: "Wing engine.",
+      label: "onb.pos.futsal.al.label",
+      desc: "onb.pos.futsal.al.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🎯",
     },
     {
       code: "PV",
-      label: "Pivot",
-      desc: "Front man. Finish.",
+      label: "onb.pos.futsal.pv.label",
+      desc: "onb.pos.futsal.pv.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "Anywhere",
-      desc: "Wherever needed.",
+      label: "onb.pos.futsal.any.label",
+      desc: "onb.pos.futsal.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -572,32 +573,32 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Basketball: [
     {
       code: "G",
-      label: "Guard",
-      desc: "Run the floor.",
+      label: "onb.pos.basketball.g.label",
+      desc: "onb.pos.basketball.g.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🎯",
     },
     {
       code: "F",
-      label: "Forward",
-      desc: "Versatile scorer.",
+      label: "onb.pos.basketball.f.label",
+      desc: "onb.pos.basketball.f.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "⚡",
     },
     {
       code: "C",
-      label: "Center",
-      desc: "Paint protector.",
+      label: "onb.pos.basketball.c.label",
+      desc: "onb.pos.basketball.c.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "🛡️",
     },
     {
       code: "Any",
-      label: "Anywhere",
-      desc: "Positionless hooper.",
+      label: "onb.pos.basketball.any.label",
+      desc: "onb.pos.basketball.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -606,40 +607,40 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Volleyball: [
     {
       code: "S",
-      label: "Setter",
-      desc: "Tempo controller.",
+      label: "onb.pos.volleyball.s.label",
+      desc: "onb.pos.volleyball.s.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🎯",
     },
     {
       code: "L",
-      label: "Libero",
-      desc: "Defensive specialist.",
+      label: "onb.pos.volleyball.l.label",
+      desc: "onb.pos.volleyball.l.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🛡️",
     },
     {
       code: "MB",
-      label: "Middle",
-      desc: "Block + quick attack.",
+      label: "onb.pos.volleyball.mb.label",
+      desc: "onb.pos.volleyball.mb.desc",
       from: "#fbbf24",
       to: "#b45309",
       emoji: "⚡",
     },
     {
       code: "OH",
-      label: "Outside",
-      desc: "Power hitter.",
+      label: "onb.pos.volleyball.oh.label",
+      desc: "onb.pos.volleyball.oh.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "🔥",
     },
     {
       code: "Any",
-      label: "Anywhere",
-      desc: "Floor general.",
+      label: "onb.pos.volleyball.any.label",
+      desc: "onb.pos.volleyball.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -648,24 +649,24 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Padel: [
     {
       code: "L",
-      label: "Left side",
-      desc: "Forehand glass king.",
+      label: "onb.pos.padel.l.label",
+      desc: "onb.pos.padel.l.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🎯",
     },
     {
       code: "R",
-      label: "Right side",
-      desc: "Smash finisher.",
+      label: "onb.pos.padel.r.label",
+      desc: "onb.pos.padel.r.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "Both",
-      desc: "Switch as needed.",
+      label: "onb.pos.padel.any.label",
+      desc: "onb.pos.padel.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -674,24 +675,24 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Tennis: [
     {
       code: "BL",
-      label: "Baseliner",
-      desc: "Grind from the back.",
+      label: "onb.pos.tennis.bl.label",
+      desc: "onb.pos.tennis.bl.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🎯",
     },
     {
       code: "SV",
-      label: "Serve-volley",
-      desc: "Net attacker.",
+      label: "onb.pos.tennis.sv.label",
+      desc: "onb.pos.tennis.sv.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "All-court",
-      desc: "Adapt every point.",
+      label: "onb.pos.tennis.any.label",
+      desc: "onb.pos.tennis.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -700,24 +701,24 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Badminton: [
     {
       code: "SG",
-      label: "Singles",
-      desc: "Court coverage king.",
+      label: "onb.pos.badminton.sg.label",
+      desc: "onb.pos.badminton.sg.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🎯",
     },
     {
       code: "DB",
-      label: "Doubles",
-      desc: "Net + smash specialist.",
+      label: "onb.pos.badminton.db.label",
+      desc: "onb.pos.badminton.db.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "Both",
-      desc: "Versatile shuttler.",
+      label: "onb.pos.badminton.any.label",
+      desc: "onb.pos.badminton.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -726,24 +727,24 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Pickleball: [
     {
       code: "L",
-      label: "Left side",
-      desc: "Anchor the kitchen.",
+      label: "onb.pos.pickleball.l.label",
+      desc: "onb.pos.pickleball.l.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🎯",
     },
     {
       code: "R",
-      label: "Right side",
-      desc: "Forehand finisher.",
+      label: "onb.pos.pickleball.r.label",
+      desc: "onb.pos.pickleball.r.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "⚡",
     },
     {
       code: "Any",
-      label: "Both",
-      desc: "Stack & switch.",
+      label: "onb.pos.pickleball.any.label",
+      desc: "onb.pos.pickleball.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -752,40 +753,40 @@ const sportPositions: Record<string, PositionMeta[]> = {
   Netball: [
     {
       code: "GS",
-      label: "Goal Shoot",
-      desc: "Convert in the D.",
+      label: "onb.pos.netball.gs.label",
+      desc: "onb.pos.netball.gs.desc",
       from: "#fb7185",
       to: "#9f1239",
       emoji: "🎯",
     },
     {
       code: "GA",
-      label: "Goal Attack",
-      desc: "Feeder + finisher.",
+      label: "onb.pos.netball.ga.label",
+      desc: "onb.pos.netball.ga.desc",
       from: "#fbbf24",
       to: "#b45309",
       emoji: "⚡",
     },
     {
       code: "C",
-      label: "Centre",
-      desc: "Engine room.",
+      label: "onb.pos.netball.c.label",
+      desc: "onb.pos.netball.c.desc",
       from: "#34d399",
       to: "#047857",
       emoji: "🔥",
     },
     {
       code: "WD",
-      label: "Wing Def",
-      desc: "Lock down attackers.",
+      label: "onb.pos.netball.wd.label",
+      desc: "onb.pos.netball.wd.desc",
       from: "#38bdf8",
       to: "#0369a1",
       emoji: "🛡️",
     },
     {
       code: "Any",
-      label: "Anywhere",
-      desc: "Versatile court.",
+      label: "onb.pos.netball.any.label",
+      desc: "onb.pos.netball.any.desc",
       from: "#a78bfa",
       to: "#6d28d9",
       emoji: "✨",
@@ -3218,6 +3219,7 @@ function PositionCard({
   onSelect: () => void;
   index: number;
 }) {
+  const { t } = useI18n();
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
   const triggerRipple = (x: number, y: number) => {
@@ -3256,7 +3258,7 @@ function PositionCard({
       onKeyDown={handleKeyDown}
       role="radio"
       aria-checked={selected}
-      aria-label={`${meta.label} (${meta.code}) — ${meta.desc}`}
+      aria-label={`${t(meta.label)} (${meta.code}) — ${t(meta.desc)}`}
       tabIndex={0}
       initial={{ opacity: 0, y: 12, scale: 0.95 }}
       animate={{
@@ -3413,7 +3415,7 @@ function PositionCard({
         >
           {meta.code}
         </span>
-        <span className="text-[11px] font-medium leading-snug text-mist">{meta.label}</span>
+        <span className="text-[11px] font-medium leading-snug text-mist">{t(meta.label)}</span>
       </span>
 
       <span className="sr-only" aria-live="polite">
