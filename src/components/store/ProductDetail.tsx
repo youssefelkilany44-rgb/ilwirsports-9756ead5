@@ -2248,7 +2248,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             )}
 
             {/* T082 — delivery & returns truth (settings-driven, honest fallback). */}
-            {(kind === "physical" || kind == null) && <TrustRow variant="pdp" />}
+            {(kind === "physical" || kind == null) && (
+              <TrustRow variant="pdp" hideReturns={hideReturnsPromise} />
+            )}
 
             {/* Spec 028 T108 — PDP payment chips per product */}
             <ProductPaymentChips

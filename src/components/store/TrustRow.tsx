@@ -16,10 +16,14 @@ export function TrustRow({
   variant,
   deliveryText,
   returnsText,
+  hideReturns = false,
 }: {
   variant: "pdp" | "cart";
   deliveryText?: string | null;
   returnsText?: string | null;
+  // Product-level opt-out (metadata.returns_promise === false): the PDP drops
+  // the returns line entirely until the owner confirms a returns policy.
+  hideReturns?: boolean;
 }) {
   const { locale, t } = useI18n();
   const getFn = useServerFn(getStoreTrustSettings);
@@ -57,13 +61,15 @@ export function TrustRow({
           {delivery}
         </span>
       </p>
-      <p className="flex items-start gap-2">
-        <RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300/80" />
-        <span>
-          <b className="font-semibold">{t("store.trust.returnsLabel")}</b>{" "}
-          {returns}
-        </span>
-      </p>
+      {!hideReturns && (
+        <p className="flex items-start gap-2">
+          <RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300/80" />
+          <span>
+            <b className="font-semibold">{t("store.trust.returnsLabel")}</b>{" "}
+            {returns}
+          </span>
+        </p>
+      )}
       <Link
         to="/shipping-returns"
         className="inline-block text-[11px] font-medium text-emerald-300 hover:underline"
