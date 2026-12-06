@@ -307,26 +307,32 @@ const NAV_SECTIONS: {
   },
   {
     label: "Ops",
-    purpose: "Errors, performance, the audit trail, email and app setup. Most pages here only read.",
+    purpose: "Errors, performance, the audit trail, email health and app setup.",
     items: [
       { to: "/admin/perf", label: "Performance", icon: Activity },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
       { to: "/admin/connectors", label: "Connectors", icon: PlugZap },
-      { to: "/admin/push-diagnostics", label: "Push Diagnostics", icon: Bell },
-      { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
-      { to: "/admin/operations-coverage", label: "Operations Coverage", icon: ShieldCheck },
       { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
       { to: "/admin/security-findings", label: "Security Findings", icon: ShieldCheck },
-      { to: "/admin/ai-calls", label: "AI Calls", icon: Activity },
-      { to: "/admin/store/mcp-control", label: "Store MCP Control", icon: ShieldCheck },
-      { to: "/admin/store/mcp-audit", label: "Store MCP Audit", icon: ShieldCheck },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
-      { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
-      { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
-      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
       { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
       { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
       { to: "/admin/splash", label: "Splash Screen", icon: DiamondIcon },
+    ],
+  },
+  {
+    label: "Developer",
+    purpose: "Diagnostics and audits for debugging. Collapsed by default.",
+    items: [
+      { to: "/admin/push-diagnostics", label: "Push Diagnostics", icon: Bell },
+      { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
+      { to: "/admin/operations-coverage", label: "Operations Coverage", icon: ShieldCheck },
+      { to: "/admin/ai-calls", label: "AI Calls", icon: Activity },
+      { to: "/admin/store/mcp-control", label: "Store MCP Control", icon: ShieldCheck },
+      { to: "/admin/store/mcp-audit", label: "Store MCP Audit", icon: ShieldCheck },
+      { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
+      { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
+      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
       { to: "/admin/play-page-audit", label: "Play Page Audit", icon: ShieldCheck },
       { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
@@ -613,7 +619,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           </p>
         )}
         {filtered.map((section) => {
-          const isDiag = section.label === "Ops";
+          const isDiag = section.label === "Developer";
           const hasActiveRoute = section.items.some(
             (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
           );
