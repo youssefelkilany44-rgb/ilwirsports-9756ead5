@@ -1,15 +1,15 @@
 {
-  "build": "9a61ff20ad464c4d482749d999de235c5ef1f59a",
+  "build": "d54b88da9d7a7b6b4e62b4091ac6e21bf2bd77db",
   "build_source": "git",
-  "timestamp": 1796032842,
-  "branch": "fix/mcp-oauth-resource-binding-20261129",
+  "timestamp": 1796578660,
+  "branch": "main",
   "repo_owner": "youssefelkilany44-rgb",
   "repo_name": "ilwirsports-9756ead5",
   "source_integrity": {
     "status": "complete",
     "scheme": "ilwir-runtime-source-v1",
     "algorithm": "sha256",
-    "digest": "b0159cc8c3bbd8583ec917b1ffc6e11789062fdb795304b8d5d60e19c73e7874",
-    "files": 2667
+    "digest": "796cc6978f2a88fc3041a1ad08b005d01cf8337101836e0341c30246329e9e9d",
+    "files": 2754
   }
 }
