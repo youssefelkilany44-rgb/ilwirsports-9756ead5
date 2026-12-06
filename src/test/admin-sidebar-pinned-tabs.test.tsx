@@ -11,13 +11,17 @@ vi.mock("@tanstack/react-start", async () => {
 
 const remotePinned = { value: [] as string[] };
 const setPinsCalls: string[][] = [];
+const getPrefsCalls: number[] = [];
 
 vi.mock("@/lib/admin-nav-prefs.functions", () => {
   return {
-    getAdminNavPrefs: async () => ({
-      pinned: remotePinned.value,
-      diagnosticsCollapsed: true,
-    }),
+    getAdminNavPrefs: async () => {
+      getPrefsCalls.push(Date.now());
+      return {
+        pinned: remotePinned.value,
+        diagnosticsCollapsed: true,
+      };
+    },
     setPinnedAdminTabs: async ({ data }: { data: { pinned: string[] } }) => {
       setPinsCalls.push(data.pinned);
       remotePinned.value = data.pinned;
@@ -69,8 +73,13 @@ vi.mock("@/components/ui/command", () => ({
   CommandSeparator: () => null,
   CommandShortcut: () => null,
 }));
+// Pulling in the real banner drags the HitPay server functions (and their
+// module-scope env reads) into the test; the hooks never touch it.
+vi.mock("@/components/admin/HitpayLiveBanner", () => ({
+  HitpayLiveBanner: () => null,
+}));
 
-import { usePinnedTabs } from "@/routes/admin";
+import { usePinnedTabs, useDiagnosticsCollapsed } from "@/routes/admin";
 
 async function flushMicrotasks() {
   // Two ticks: one for the network promise, one for state batching.
@@ -83,6 +92,7 @@ describe("admin sidebar — pinned tabs", () => {
     window.localStorage.clear();
     remotePinned.value = [];
     setPinsCalls.length = 0;
+    getPrefsCalls.length = 0;
   });
 
   it("starts empty when no local or remote pins exist", async () => {
@@ -176,5 +186,16 @@ describe("admin sidebar — pinned tabs", () => {
     expect(result.current.pinned[0]).toBe("/admin/a");
     expect(result.current.pinned[7]).toBe("/admin/h");
     expect(result.current.isPinned("/admin/i")).toBe(false);
+  });
+
+  it("shares one nav-prefs read when both preference hooks mount together", async () => {
+    renderHook(() => {
+      usePinnedTabs();
+      useDiagnosticsCollapsed();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    expect(getPrefsCalls).toHaveLength(1);
   });
 });

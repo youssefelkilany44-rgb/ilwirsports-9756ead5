@@ -438,6 +438,23 @@ function writeLocalDiagCollapsed(collapsed: boolean) {
  * before the network resolves); admin_preview_prefs is the source of truth
  * so pins follow the admin across devices.
  */
+/**
+ * Both sidebar preference hooks read the same admin_preview_prefs row on every
+ * admin shell mount. Share the in-flight read so a mount fires one server call,
+ * not two. The reference clears when the read settles, so the next mount
+ * fetches fresh preferences. useEffect never runs during SSR, so this module
+ * state is only ever populated per-browser, never shared across users.
+ */
+let navPrefsInflight: Promise<any> | null = null;
+function readAdminNavPrefsOnce(getPrefsFn: (args: any) => Promise<any>): Promise<any> {
+  if (!navPrefsInflight) {
+    navPrefsInflight = getPrefsFn({}).finally(() => {
+      navPrefsInflight = null;
+    });
+  }
+  return navPrefsInflight;
+}
+
 export function usePinnedTabs() {
   const [pinned, setPinned] = useState<string[]>(() => readLocalPins());
   const hydratedRef = useRef(false);
@@ -446,7 +463,7 @@ export function usePinnedTabs() {
 
   useEffect(() => {
     let cancelled = false;
-    getPrefsFn({})
+    readAdminNavPrefsOnce(getPrefsFn)
       .then((res: any) => {
         if (cancelled) return;
         hydratedRef.current = true;
@@ -495,7 +512,7 @@ export function useDiagnosticsCollapsed() {
 
   useEffect(() => {
     let cancelled = false;
-    getPrefsFn({})
+    readAdminNavPrefsOnce(getPrefsFn)
       .then((res: any) => {
         if (cancelled) return;
         const remote = typeof res?.diagnosticsCollapsed === "boolean" ? res.diagnosticsCollapsed : true;
