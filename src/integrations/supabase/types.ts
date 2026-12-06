@@ -2506,6 +2506,7 @@ export type Database = {
       }
       commerce_free_reward_grants: {
         Row: {
+          code: string
           currency: string
           expires_at: string
           id: string
@@ -2523,6 +2524,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          code: string
           currency: string
           expires_at: string
           id?: string
@@ -2539,6 +2541,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          code?: string
           currency?: string
           expires_at?: string
           id?: string
@@ -6481,6 +6484,110 @@ export type Database = {
           receipt?: Json | null
           state?: string
           transaction_identity?: string
+        }
+        Relationships: []
+      }
+      omni_marketing_email_approvals: {
+        Row: {
+          accepted: number
+          actor_id: string
+          ambiguous: number
+          approval_fingerprint: string
+          approval_nonce: string
+          approved_at: string
+          approved_count: number | null
+          approved_payload: NonNullable<Json>
+          approved_users: string[]
+          campaign_id: string
+          cursor_pos: number
+          failed: number
+          lease_token: string | null
+          lease_until: string | null
+          recipient_user_id: string | null
+          scheduled_for: string
+          send_started_at: string | null
+          skipped: number
+        }
+        ComputedFields: never
+        Insert: {
+          accepted?: number
+          actor_id: string
+          ambiguous?: number
+          approval_fingerprint: string
+          approval_nonce: string
+          approved_at?: string
+          approved_count?: never
+          approved_payload: NonNullable<Json>
+          approved_users: string[]
+          campaign_id: string
+          cursor_pos?: number
+          failed?: number
+          lease_token?: string | null
+          lease_until?: string | null
+          recipient_user_id?: string | null
+          scheduled_for: string
+          send_started_at?: string | null
+          skipped?: number
+        }
+        Update: {
+          accepted?: number
+          actor_id?: string
+          ambiguous?: number
+          approval_fingerprint?: string
+          approval_nonce?: string
+          approved_at?: string
+          approved_count?: never
+          approved_payload?: NonNullable<Json>
+          approved_users?: string[]
+          campaign_id?: string
+          cursor_pos?: number
+          failed?: number
+          lease_token?: string | null
+          lease_until?: string | null
+          recipient_user_id?: string | null
+          scheduled_for?: string
+          send_started_at?: string | null
+          skipped?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omni_marketing_email_approvals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "notification_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      omni_marketing_email_policy: {
+        Row: {
+          enabled: boolean
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Relationships: []
+      }
+      omni_wishlist_alert_policy: {
+        Row: {
+          enabled: boolean
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
         }
         Relationships: []
       }
@@ -14946,6 +15053,50 @@ export type Database = {
           },
         ]
       }
+      store_payment_reminders: {
+        Row: {
+          claimed_at: string
+          order_id: string
+          settled_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          order_id: string
+          settled_at?: string | null
+          status?: string
+        }
+        Update: {
+          claimed_at?: string
+          order_id?: string
+          settled_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_payment_reminders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "commerce_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_payment_reminders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_payment_reminders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_product_input_drafts: {
         Row: {
           draft: NonNullable<Json>
@@ -14986,45 +15137,106 @@ export type Database = {
           },
         ]
       }
+      store_product_media_slot_receipts: {
+        Row: {
+          actor: string
+          created_at: string
+          product_id: string
+          request: NonNullable<Json>
+          request_id: string
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          created_at?: string
+          product_id: string
+          request: NonNullable<Json>
+          request_id: string
+          result: NonNullable<Json>
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          product_id?: string
+          request?: NonNullable<Json>
+          request_id?: string
+          result?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       store_product_media_slots: {
         Row: {
           alt_text: string | null
+          asset_id: string | null
+          asset_path: string | null
           created_at: string
+          gallery_image_id: string | null
           id: string
-          media_url: string
+          media_url: string | null
           package_id: string | null
           position: number
           product_id: string
           slot_key: string
           updated_at: string
           variant_id: string | null
+          version: number
         }
         ComputedFields: never
         Insert: {
           alt_text?: string | null
+          asset_id?: string | null
+          asset_path?: string | null
           created_at?: string
+          gallery_image_id?: string | null
           id?: string
-          media_url: string
+          media_url?: string | null
           package_id?: string | null
           position?: number
           product_id: string
           slot_key: string
           updated_at?: string
           variant_id?: string | null
+          version?: number
         }
         Update: {
           alt_text?: string | null
+          asset_id?: string | null
+          asset_path?: string | null
           created_at?: string
+          gallery_image_id?: string | null
           id?: string
-          media_url?: string
+          media_url?: string | null
           package_id?: string | null
           position?: number
           product_id?: string
           slot_key?: string
           updated_at?: string
           variant_id?: string | null
+          version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "store_product_media_slots_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "store_media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_gallery_image_id_fkey"
+            columns: ["gallery_image_id"]
+            isOneToOne: false
+            referencedRelation: "product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_gallery_image_id_fkey"
+            columns: ["gallery_image_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_images"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_product_media_slots_package_id_fkey"
             columns: ["package_id"]
@@ -15240,6 +15452,81 @@ export type Database = {
           tiktok_pixel_id?: string | null
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      store_stock_location_operations: {
+        Row: {
+          actor_id: string
+          after_snapshot: NonNullable<Json>
+          before_snapshot: Json | null
+          location_id: string
+          operation_key: string
+          receipt_id: string
+          recorded_at: string
+          request: NonNullable<Json>
+          store_stock_location_receipt_valid_v1: boolean | null
+        }
+        ComputedFields: "store_stock_location_receipt_valid_v1"
+        Insert: {
+          actor_id: string
+          after_snapshot: NonNullable<Json>
+          before_snapshot?: Json | null
+          location_id: string
+          operation_key: string
+          receipt_id?: string
+          recorded_at: string
+          request: NonNullable<Json>
+        }
+        Update: {
+          actor_id?: string
+          after_snapshot?: NonNullable<Json>
+          before_snapshot?: Json | null
+          location_id?: string
+          operation_key?: string
+          receipt_id?: string
+          recorded_at?: string
+          request?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_stock_location_operations_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "store_stock_locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_stock_locations: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+          version: number
+          store_stock_location_row_v1: Json | null
+        }
+        ComputedFields: "store_stock_location_row_v1"
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+          version?: number
         }
         Relationships: []
       }
@@ -17079,6 +17366,20 @@ export type Database = {
       wishlist_alert_events: {
         Row: {
           created_at: string
+          delivery_accepted: number
+          delivery_ambiguous: number
+          delivery_cursor: string | null
+          delivery_error: string | null
+          delivery_failures: number
+          delivery_lease_token: string | null
+          delivery_lease_until: string | null
+          delivery_log_id: string | null
+          delivery_next_at: string
+          delivery_skipped: number
+          delivery_started_at: string | null
+          delivery_state: string
+          delivery_wishlist_id: string | null
+          event_currency: string | null
           event_key: string
           id: number
           kind: string
@@ -17086,11 +17387,27 @@ export type Database = {
           old_value: number | null
           processed_at: string | null
           product_id: string
+          source_contract: string
           variant_id: string | null
+          omni_wishlist_alert_current: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "omni_wishlist_alert_current"
         Insert: {
           created_at?: string
+          delivery_accepted?: number
+          delivery_ambiguous?: number
+          delivery_cursor?: string | null
+          delivery_error?: string | null
+          delivery_failures?: number
+          delivery_lease_token?: string | null
+          delivery_lease_until?: string | null
+          delivery_log_id?: string | null
+          delivery_next_at?: string
+          delivery_skipped?: number
+          delivery_started_at?: string | null
+          delivery_state?: string
+          delivery_wishlist_id?: string | null
+          event_currency?: string | null
           event_key: string
           id?: number
           kind: string
@@ -17098,10 +17415,25 @@ export type Database = {
           old_value?: number | null
           processed_at?: string | null
           product_id: string
+          source_contract?: string
           variant_id?: string | null
         }
         Update: {
           created_at?: string
+          delivery_accepted?: number
+          delivery_ambiguous?: number
+          delivery_cursor?: string | null
+          delivery_error?: string | null
+          delivery_failures?: number
+          delivery_lease_token?: string | null
+          delivery_lease_until?: string | null
+          delivery_log_id?: string | null
+          delivery_next_at?: string
+          delivery_skipped?: number
+          delivery_started_at?: string | null
+          delivery_state?: string
+          delivery_wishlist_id?: string | null
+          event_currency?: string | null
           event_key?: string
           id?: number
           kind?: string
@@ -17109,6 +17441,7 @@ export type Database = {
           old_value?: number | null
           processed_at?: string | null
           product_id?: string
+          source_contract?: string
           variant_id?: string | null
         }
         Relationships: []
@@ -17120,6 +17453,7 @@ export type Database = {
           event_key: string
           id: string
           product_id: string
+          provider_message_id: string | null
           recipient_email: string
           sent_at: string
           status: string
@@ -17133,6 +17467,7 @@ export type Database = {
           event_key: string
           id?: string
           product_id: string
+          provider_message_id?: string | null
           recipient_email: string
           sent_at?: string
           status?: string
@@ -17145,6 +17480,7 @@ export type Database = {
           event_key?: string
           id?: string
           product_id?: string
+          provider_message_id?: string | null
           recipient_email?: string
           sent_at?: string
           status?: string
@@ -17682,6 +18018,71 @@ export type Database = {
           },
         ]
       }
+      store_public_product_media_slots: {
+        Row: {
+          alt: string | null
+          asset_id: string | null
+          asset_path: string | null
+          gallery_image_id: string | null
+          gallery_url: string | null
+          product_id: string | null
+          slot_key: string | null
+          variant_id: string | null
+          version: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "store_product_media_slots_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "store_media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_gallery_image_id_fkey"
+            columns: ["gallery_image_id"]
+            isOneToOne: false
+            referencedRelation: "product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_gallery_image_id_fkey"
+            columns: ["gallery_image_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_public_product_packages: {
         Row: {
           campaign_eligible: boolean | null
@@ -18183,6 +18584,7 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_free_claim_summary_v1: { Args: { p_actor: string }; Returns: Json }
       admin_grant_membership: {
         Args: {
           _cycle?: string
@@ -18258,6 +18660,10 @@ export type Database = {
       }
       admin_payment_readiness_v2: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_product_publication_snapshot_v1: {
+        Args: { p_product_id: string }
         Returns: Json
       }
       admin_product_rail_snapshot_v1: {
@@ -18502,6 +18908,16 @@ export type Database = {
       advance_free_recurring_sessions: {
         Args: { p_limit?: number }
         Returns: number
+      }
+      append_merchant_order_note_v1: {
+        Args: {
+          p_actor: string
+          p_body: string
+          p_internal: boolean
+          p_operation: string
+          p_order: string
+        }
+        Returns: Json
       }
       apply_membership_charge_v2: {
         Args: {
@@ -19593,6 +20009,22 @@ export type Database = {
         Returns: Json
       }
       flex_void_match_effects: { Args: { _match_id: string }; Returns: Json }
+      free_reward_14d_due_v1: {
+        Args: { p_limit?: number }
+        Returns: {
+          code: string
+          cycle: number
+          expires_at: string
+          grant_id: string
+          issued_targets: Json
+          percent: number
+          user_id: string
+        }[]
+      }
+      free_reward_14d_mark_sent_v1: {
+        Args: { p_cycle: number; p_grant: string }
+        Returns: boolean
+      }
       fulfil_order_entitlement: { Args: { _order_id: string }; Returns: Json }
       fulfil_paid_competition_order: {
         Args: { _actor_id?: string; _order_id: string }
@@ -20263,6 +20695,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      mutate_store_product_media_slot: {
+        Args: {
+          p_actor: string
+          p_asset: string
+          p_expected: number
+          p_gallery: string
+          p_product: string
+          p_request: string
+          p_slot: string
+          p_source: string
+          p_variant: string
+        }
+        Returns: Json
+      }
       mutate_store_visual_page: {
         Args: {
           p_action: string
@@ -20316,6 +20762,26 @@ export type Database = {
         Args: { p_id: string; p_kind: string; p_payload: Json; p_type: string }
         Returns: undefined
       }
+      omni_cancel_marketing_email_campaign: {
+        Args: { p_actor: string; p_id: string; p_version: string }
+        Returns: Json
+      }
+      omni_create_marketing_email_campaign: {
+        Args: {
+          p_actor: string
+          p_audience: Json
+          p_body: string
+          p_candidates: string[]
+          p_due: string
+          p_fingerprint: string
+          p_link: string
+          p_locale: string
+          p_nonce: string
+          p_title: string
+          p_users: string[]
+        }
+        Returns: Json
+      }
       omni_growth_claim_events: { Args: { p_limit?: number }; Returns: Json }
       omni_growth_dispatch_event: {
         Args: { p_event_id: string; p_lease_token: string }
@@ -20324,6 +20790,67 @@ export type Database = {
       omni_growth_event_scope_v1: {
         Args: { p_id: string; p_kind: string; p_payload: Json; p_type: string }
         Returns: string
+      }
+      omni_marketing_email_claim_next: { Args: { p_id: string }; Returns: Json }
+      omni_marketing_email_due_campaigns: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
+      omni_marketing_email_eligibility: {
+        Args: { now_at: string; uid: string }
+        Returns: string
+      }
+      omni_marketing_email_preview: {
+        Args: { p_users: string[] }
+        Returns: Json
+      }
+      omni_marketing_email_settle: {
+        Args: {
+          p_id: string
+          p_outcome: string
+          p_provider_id?: string
+          p_token: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      omni_marketing_email_validate_lease: {
+        Args: { p_email: string; p_id: string; p_token: string; p_user: string }
+        Returns: boolean
+      }
+      omni_wishlist_alert_begin: {
+        Args: { p_id: number; p_token: string; p_user: string }
+        Returns: Json
+      }
+      omni_wishlist_alert_claim: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      omni_wishlist_alert_current: {
+        Args: {
+          p_event: Omit<
+            Database["public"]["Tables"]["wishlist_alert_events"]["Row"],
+            Database["public"]["Tables"]["wishlist_alert_events"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      omni_wishlist_alert_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      omni_wishlist_alert_retry: {
+        Args: { p_id: number; p_token: string }
+        Returns: Json
+      }
+      omni_wishlist_alert_settle: {
+        Args: {
+          p_id: number
+          p_outcome: string
+          p_provider_id?: string
+          p_token: string
+        }
+        Returns: Json
       }
       omni_workflow_control: {
         Args: { p_actor: string; p_body: Json; p_op: string }
@@ -20435,10 +20962,21 @@ export type Database = {
         }
         Returns: string
       }
-      publish_product_atomic: {
-        Args: { _actor: string; _product_id: string }
-        Returns: Json
-      }
+      publish_product_atomic:
+        | { Args: { _actor: string; _product_id: string }; Returns: Json }
+        | {
+            Args: {
+              _actor: string
+              _configuration_revision: string
+              _confirmation: Json
+              _effective: Json
+              _operation_key: string
+              _product_id: string
+              _product_revision: string
+              _publication_revision: string
+            }
+            Returns: Json
+          }
       publish_store_product_input_draft: {
         Args: {
           _actor_user_id: string
@@ -20501,6 +21039,18 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      record_legal_acceptance: {
+        Args: {
+          p_device?: string
+          p_guidelines_version?: string
+          p_ip?: string
+          p_language?: string
+          p_privacy_version?: string
+          p_region?: string
+          p_terms_version?: string
+        }
+        Returns: undefined
       }
       record_payment_refund_event: {
         Args: {
@@ -20733,6 +21283,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reserve_admin_test_call: {
+        Args: {
+          _admin_id: string
+          _max?: number
+          _phone: string
+          _voice: string
+        }
+        Returns: string
       }
       reserve_commerce_quote_stock: {
         Args: { _order_id: string; _quote: Json }
@@ -21062,6 +21621,14 @@ export type Database = {
         }
         Returns: string
       }
+      staff_auth_method_signin_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          last_sign_in_at: string
+          provider: string
+          recent_identities: number
+        }[]
+      }
       staff_remove_league_fixture_media: {
         Args: { p_media_id: string; p_reason: string }
         Returns: undefined
@@ -21099,13 +21666,65 @@ export type Database = {
         Args: { p_order_id: string; p_original_mode: string }
         Returns: string
       }
+      store_confirm_inventory_adjustment_v1: {
+        Args: {
+          p_actor: string
+          p_expected_reserved: number
+          p_expected_stock: number
+          p_key: string
+          p_new_stock: number
+          p_product: string
+          p_reason: string
+          p_variant: string
+          p_version: string
+        }
+        Returns: Json
+      }
+      store_confirm_stock_location_v1: {
+        Args: { p_actor: string; p_key: string; p_request: Json }
+        Returns: Json
+      }
       store_inputs_match_config: {
         Args: { _config: Json; _values: Json }
         Returns: boolean
       }
+      store_inventory_adjustment_snapshot_v1: {
+        Args: { p_actor: string; p_variant: string }
+        Returns: Json
+      }
+      store_list_stock_locations_v1: {
+        Args: {
+          p_actor: string
+          p_after_id?: string
+          p_include_inactive?: boolean
+          p_limit?: number
+        }
+        Returns: Json
+      }
       store_merchandise_sales_snapshot_v1: {
         Args: { p_from: string; p_to: string }
         Returns: Json
+      }
+      store_payment_reminder_claim_v1: {
+        Args: { p_order: string }
+        Returns: boolean
+      }
+      store_payment_reminder_due_v1: {
+        Args: { p_limit?: number }
+        Returns: {
+          currency: string
+          guest_email: string
+          order_id: string
+          pay_url: string
+          reservation_expires_at: string
+          shipping_name: string
+          total_cents: number
+          user_id: string
+        }[]
+      }
+      store_payment_reminder_settle_v1: {
+        Args: { p_order: string; p_status: string }
+        Returns: undefined
       }
       store_public_free_reward_offer_v1: {
         Args: { p_source: string }
@@ -21120,6 +21739,58 @@ export type Database = {
         Returns: Json
       }
       store_recent_aov_cents: { Args: { _days?: number }; Returns: number }
+      store_recover_stock_location_receipt_v1: {
+        Args: { p_actor: string; p_key: string; p_request: Json }
+        Returns: Json
+      }
+      store_stock_location_name_valid_v1: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
+      store_stock_location_receipt_valid_v1: {
+        Args: {
+          p_row: Omit<
+            Database["public"]["Tables"]["store_stock_location_operations"]["Row"],
+            Database["public"]["Tables"]["store_stock_location_operations"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      store_stock_location_request_valid_v1: {
+        Args: { p_value: Json }
+        Returns: boolean
+      }
+      store_stock_location_result_v1: {
+        Args: {
+          p_already_applied: boolean
+          p_row: Omit<
+            Database["public"]["Tables"]["store_stock_location_operations"]["Row"],
+            Database["public"]["Tables"]["store_stock_location_operations"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      store_stock_location_row_v1: {
+        Args: {
+          p_row: Omit<
+            Database["public"]["Tables"]["store_stock_locations"]["Row"],
+            Database["public"]["Tables"]["store_stock_locations"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      store_stock_location_snapshot_v1: {
+        Args: { p_actor: string; p_code?: string; p_location_id?: string }
+        Returns: Json
+      }
+      store_stock_location_snapshot_valid_v1: {
+        Args: { p_value: Json }
+        Returns: boolean
+      }
+      store_stock_location_staff_v1: {
+        Args: { p_actor: string }
+        Returns: boolean
+      }
       store_suggested_gwp_threshold_cents: {
         Args: { _days?: number }
         Returns: number
