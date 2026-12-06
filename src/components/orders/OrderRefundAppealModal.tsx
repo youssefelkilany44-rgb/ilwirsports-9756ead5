@@ -13,14 +13,15 @@ import { Receipt, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { submitStoreRefundAppeal } from "@/lib/store-refund-appeal.functions";
+import { useI18n } from "@/lib/i18n";
 
 const REASONS = [
-  { value: "damaged", label: "Damaged or defective item" },
-  { value: "wrong_item", label: "Received wrong item" },
-  { value: "wrong_size", label: "Wrong size / fit issue" },
-  { value: "not_received", label: "Parcel not received" },
-  { value: "billing_duplicate", label: "Duplicate charge / billing error" },
-  { value: "other", label: "Other return or refund reason" },
+  { value: "damaged", labelKey: "ord.appeal.reason.damaged" },
+  { value: "wrong_item", labelKey: "ord.appeal.reason.wrongItem" },
+  { value: "wrong_size", labelKey: "ord.appeal.reason.wrongSize" },
+  { value: "not_received", labelKey: "ord.appeal.reason.notReceived" },
+  { value: "billing_duplicate", labelKey: "ord.appeal.reason.duplicate" },
+  { value: "other", labelKey: "ord.appeal.reason.other" },
 ] as const;
 
 export function OrderRefundAppealModal({
@@ -38,6 +39,7 @@ export function OrderRefundAppealModal({
   guestToken?: string | null;
   onSubmitted?: () => void;
 }) {
+  const { t } = useI18n();
   const submitFn = useServerFn(submitStoreRefundAppeal);
   const qc = useQueryClient();
   const [reason, setReason] = useState<(typeof REASONS)[number]["value"]>("damaged");
@@ -54,14 +56,14 @@ export function OrderRefundAppealModal({
         },
       }),
     onSuccess: () => {
-      toast.success("Refund appeal submitted. Our team will review it in Admin Orders.");
+      toast.success(t("ord.appeal.success"));
       qc.invalidateQueries({ queryKey: ["my-orders"] });
       qc.invalidateQueries({ queryKey: ["guest-receipt", orderId] });
       onSubmitted?.();
       onClose();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : "Could not submit refund appeal.");
+      toast.error(err instanceof Error ? err.message : t("ord.appeal.error"));
     },
   });
 
@@ -87,7 +89,7 @@ export function OrderRefundAppealModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close refund appeal dialog"
+            aria-label={t("ord.appeal.closeAria")}
             className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
@@ -113,7 +115,7 @@ export function OrderRefundAppealModal({
             >
               {REASONS.map((r) => (
                 <option key={r.value} value={r.value}>
-                  {r.label}
+                  {t(r.labelKey)}
                 </option>
               ))}
             </select>
@@ -128,7 +130,7 @@ export function OrderRefundAppealModal({
               rows={3}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              placeholder="Tell us what happened (e.g. item arrived torn, wrong size delivered)…"
+              placeholder={t("ord.appeal.placeholder")}
               className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
             />
           </div>
@@ -143,7 +145,7 @@ export function OrderRefundAppealModal({
             disabled={mutation.isPending || details.trim().length < 5}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? "Submitting…" : "Submit Appeal"}
+            {mutation.isPending ? t("ord.appeal.submitting") : t("ord.appeal.submit")}
           </Button>
         </div>
       </div>

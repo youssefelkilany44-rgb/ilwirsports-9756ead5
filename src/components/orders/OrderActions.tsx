@@ -141,7 +141,7 @@ export function OrderActions({
         <Link
           to="/library"
           search={isFree ? ({ order: orderId } as any) : undefined}
-          aria-label={`${isFree ? "Open in Library" : "Download now"} — order ${orderRef}`}
+          aria-label={t("ord.actions.aria", { action: isFree ? t("ord.actions.openLibrary") : t("ord.actions.downloadNow"), ref: orderRef })}
           className={`${CONTROL_CLASS} border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow hover:bg-emerald-glow/20`}
         >
           {isFree ? (
@@ -164,7 +164,7 @@ export function OrderActions({
             e.preventDefault();
             openWhatsAppChat(inquiry, {
               context: "order_inquiry",
-              fallbackHint: "Or use Ask about this order below to reach us in-app.",
+              fallbackHint: t("ord.actions.supportHint"),
             });
           }}
           aria-label={`Inquire on WhatsApp — order ${orderRef}`}
@@ -242,7 +242,7 @@ function OrderReviewTrigger({
         type="button"
         data-testid="order-review-trigger"
         onClick={() => setOpen(true)}
-        aria-label={`${allReviewed ? "Edit review" : "Leave review"} — order ${orderRef}`}
+        aria-label={t("ord.actions.aria", { action: allReviewed ? t("ord.actions.editReview") : t("ord.actions.leaveReview"), ref: orderRef })}
         className={`${CONTROL_CLASS} ${
           allReviewed
             ? "border-gold/30 bg-gold/10 text-gold hover:bg-gold/20"

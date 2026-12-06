@@ -47,7 +47,7 @@ export function CustomerOrderNotes({ orderId }: { orderId: string }) {
         ) : (
           <div className="space-y-2 pb-2">
             {query.data?.notes.length === 0 && (
-              <p className="text-xs text-mist">No store updates yet.</p>
+              <p className="text-xs text-mist">{t("ord.notes.empty")}</p>
             )}
             {query.data?.notes.map((note) => (
               <div key={note.id} className="rounded-lg border border-border p-3 text-xs text-pearl">

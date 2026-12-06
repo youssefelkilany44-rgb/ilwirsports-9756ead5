@@ -9,6 +9,7 @@ import {
   submitProductReview,
 } from "@/lib/store-reviews.functions";
 import { getProductReviewCopy } from "@/lib/store/review-copy";
+import { useI18n } from "@/lib/i18n";
 
 export type ReviewableOrderProduct = {
   productId: string;
@@ -40,7 +41,7 @@ export interface OrderReviewModalProps {
 const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-export function OrderReviewModal({
+export function OrderReviewModal(
   open,
   onClose,
   orderId,
@@ -51,6 +52,7 @@ export function OrderReviewModal({
   initialRating = null,
   onSubmitted,
 }: OrderReviewModalProps) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const submitFn = useServerFn(submitProductReview);
   const uploadUrlFn = useServerFn(getReviewPhotoUploadUrl);
@@ -100,7 +102,7 @@ export function OrderReviewModal({
 
   const submit = useMutation({
     mutationFn: async () => {
-      if (!selected) throw new Error("Select a product to review.");
+      if (!selected) throw new Error(t("ord.review.selectProduct"));
       if (rating < 1 || rating > 5) throw new Error("Choose a star rating from 1 to 5.");
       return submitFn({
         data: {
@@ -116,7 +118,7 @@ export function OrderReviewModal({
       if (res.xpAwarded > 0) {
         toast.success(`Review published · +${res.xpAwarded} XP awarded`);
       } else {
-        toast.success("Review updated");
+        toast.success(t("ord.review.updated"));
       }
       void qc.invalidateQueries({ queryKey: ["my-orders"] });
       void qc.invalidateQueries({ queryKey: ["xp"] });
@@ -128,18 +130,18 @@ export function OrderReviewModal({
       onClose();
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Couldn't submit your review.");
+      toast.error(err.message || t("ord.review.submitError"));
     },
   });
 
   async function handlePhotoSelect(file: File | null) {
     if (!file || !selected) return;
     if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
-      toast.error("Please choose a JPEG, PNG, or WebP photo.");
+      toast.error(t("ord.review.photoType"));
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      toast.error("Photo must be 5 MB or smaller.");
+      toast.error(t("ord.review.photoTooBig"));
       return;
     }
     setUploadingPhoto(true);
@@ -153,11 +155,11 @@ export function OrderReviewModal({
         headers: { "Content-Type": file.type },
         body: file,
       });
-      if (!putRes.ok) throw new Error("Photo upload failed.");
+      if (!putRes.ok) throw new Error(t("ord.review.photoFailed"));
       setPhotoUrl(publicUrl);
-      toast.success("Photo attached");
+      toast.success(t("ord.review.photoAttached"));
     } catch (err: any) {
-      toast.error(err?.message ?? "Couldn't upload photo.");
+      toast.error(err?.message ?? t("ord.review.uploadError"));
     } finally {
       setUploadingPhoto(false);
     }
@@ -194,7 +196,7 @@ export function OrderReviewModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close review modal"
+            aria-label={t("ord.review.closeAria")}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-mist hover:text-pearl"
           >
             <X className="h-4 w-4" />
@@ -204,7 +206,7 @@ export function OrderReviewModal({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300 ring-1 ring-emerald-400/30">
             <BadgeCheck className="h-3 w-3" />
-            {isFree ? "Verified Free Claim" : "Verified Purchase"}
+            {isFree ? t("ord.review.verifiedFree") : t("ord.review.verifiedPurchase")}
           </span>
           {!isEditing && (
             <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-0.5 text-[10px] font-semibold text-gold ring-1 ring-gold/30">
@@ -240,7 +242,7 @@ export function OrderReviewModal({
 
         <div
           role="radiogroup"
-          aria-label="Star rating"
+          aria-label={t("ord.review.starAria")}
           className="mt-4 flex items-center gap-1"
           onKeyDown={(e) => {
             if (e.key === "ArrowRight" || e.key === "ArrowUp") {
@@ -304,13 +306,13 @@ export function OrderReviewModal({
             <div className="relative inline-block">
               <img
                 src={photoUrl}
-                alt="Review attachment preview"
+                alt={t("ord.review.previewAria")}
                 className="h-20 w-20 rounded-xl object-cover ring-1 ring-border"
               />
               <button
                 type="button"
                 onClick={() => setPhotoUrl(null)}
-                aria-label="Remove review photo"
+                aria-label={t("ord.review.removePhotoAria")}
                 className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -328,7 +330,7 @@ export function OrderReviewModal({
               ) : (
                 <Camera className="h-3.5 w-3.5" />
               )}
-              {uploadingPhoto ? "Uploading photo…" : "Add a photo (optional)"}
+              {uploadingPhoto ? t("ord.review.uploading") : t("ord.review.addPhoto")}
             </button>
           )}
         </div>
@@ -351,12 +353,12 @@ export function OrderReviewModal({
             {submit.isPending ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Saving…
+                {t("ord.review.saving")}
               </>
             ) : isEditing ? (
-              "Update review"
+              t("ord.review.updateCta")
             ) : (
-              "Post review · +10 XP"
+              t("ord.review.postCta")
             )}
           </button>
         </div>
