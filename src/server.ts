@@ -12,6 +12,7 @@ import {
 import { sanitizeSsrHtmlResponse } from "./lib/ssr-error-sanitizer";
 import { guardClientOnlyShell } from "./lib/client-only-shell-guard";
 import { runWithRequestContext } from "./lib/worker-request-context.server";
+import { withProductHtmlCache } from "./lib/product-html-cache.server";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -234,7 +235,9 @@ export default {
     const waitUntil = typeof runtimeContext?.waitUntil === "function"
       ? runtimeContext.waitUntil.bind(runtimeContext)
       : undefined;
-    return runWithRequestContext(waitUntil, () => handleRequest(request, env, ctx));
+    return runWithRequestContext(waitUntil, () =>
+      withProductHtmlCache(request, runtimeContext, () => handleRequest(request, env, ctx)),
+    );
   },
 };
 
