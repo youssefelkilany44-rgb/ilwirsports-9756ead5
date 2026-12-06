@@ -200,8 +200,6 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // small same-origin 1200x630 JPEG card for link previews only. The page's
     // visible product imagery still comes from seo.image_url.
     const SHARE_IMAGE_OVERRIDES: Record<string, string> = {
-      "25-quranic-duas-for-kids-easy-to-master":
-        "https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1200x630.jpg",
       "ilwir-obsidian-energy":
         "https://ilwirsports.app/og/products/ilwir-obsidian-energy-1200x630.jpg",
       "relentless-3x-xp-30-days":

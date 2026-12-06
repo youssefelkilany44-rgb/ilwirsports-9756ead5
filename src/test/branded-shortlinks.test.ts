@@ -41,7 +41,7 @@ describe("brandedShortlinkRedirect", () => {
       expect(html).toContain('<meta property="og:title" content="25 Qur’anic Duas for Kids');
       expect(html).toContain('<meta property="og:url" content="https://ilwirsports.app/25-duas">');
       expect(html).toContain(
-        '<meta property="og:image" content="https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1200x630.jpg">',
+        '<meta property="og:image" content="https://mvsmlwgemeyhdeaecimf.supabase.co/storage/v1/object/public/store-assets/products/af7fc8ea-duas-promo-1600x2000.webp">',
       );
       expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     }
