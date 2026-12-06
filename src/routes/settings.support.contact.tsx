@@ -2,6 +2,7 @@ import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router"
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { SupportChat } from "@/components/support/SupportChat";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useI18n } from "@/lib/i18n";
 import { formatOrderRef } from "@/lib/store/order-contact";
 
 export const Route = createFileRoute("/settings/support/contact")({
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/settings/support/contact")({
 });
 
 function ContactSupportPage() {
+  const { t } = useI18n();
   const { order, topic } = Route.useSearch();
   const orderRef = formatOrderRef(order);
 
@@ -45,9 +47,9 @@ function ContactSupportPage() {
         <BackButton fallbackTo="/chats" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Help
+            {t("ssu.helpEyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">Contact support</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("ssu.contactSupport")}</h1>
         </div>
       </header>
       <main className="relative z-10 mx-auto mt-4 max-w-2xl px-5">
@@ -56,12 +58,10 @@ function ContactSupportPage() {
             data-testid="support-order-context"
             className="mb-3 rounded-xl border border-border bg-card/60 px-4 py-2.5 text-xs text-mist"
           >
-            {topic === "refund" ? "Refund request for order " : "About order "}
+            {topic === "refund" ? t("ssu.contact.refundPrefix") : t("ssu.contact.aboutPrefix")}
             <span className="font-mono tracking-wider text-pearl">{orderRef}</span>
             {". "}
-            {topic === "refund"
-              ? "Tell us why and our team will review it — refunds are issued by a human, not automatically."
-              : "Your first message carries this reference so we know which order you mean."}
+            {topic === "refund" ? t("ssu.contact.refundSuffix") : t("ssu.contact.aboutSuffix")}
           </p>
         ) : null}
         <SupportChat
@@ -70,8 +70,8 @@ function ContactSupportPage() {
           composerPrefill={
             order
               ? topic === "refund"
-                ? `Refund request for order ${orderRef}: `
-                : `About order ${orderRef}: `
+                ? t("ssu.contact.prefillRefund", { ref: orderRef })
+                : t("ssu.contact.prefillAbout", { ref: orderRef })
               : null
           }
         />

@@ -254,17 +254,19 @@ export type AttendanceDecision = "accept" | "review" | "reject";
 
 export function decisionChip(decision: string | null | undefined): {
   label: string;
+  /** i18n key for `label` (sqr.chip.*) — components render t(labelKey). */
+  labelKey: string;
   tone: "accept" | "review" | "reject";
 } {
   switch (decision) {
     case "accept":
-      return { label: "Accepted", tone: "accept" };
+      return { label: "Accepted", labelKey: "sqr.chip.accepted", tone: "accept" };
     case "review":
-      return { label: "Needs review", tone: "review" };
+      return { label: "Needs review", labelKey: "sqr.chip.needsReview", tone: "review" };
     case "reject":
-      return { label: "Rejected", tone: "reject" };
+      return { label: "Rejected", labelKey: "sqr.chip.rejected", tone: "reject" };
     default:
-      return { label: "Not verified", tone: "review" };
+      return { label: "Not verified", labelKey: "sqr.chip.notVerified", tone: "review" };
   }
 }
 
@@ -296,6 +298,38 @@ export function attendanceReasonCopy(reasons: unknown): string[] {
     const key = String(r);
     const copy = REASON_COPY[key];
     if (copy && !out.includes(copy)) out.push(copy);
+  }
+  return out;
+}
+
+/** Reason token → sqr.reason.* i18n key (mirrors REASON_COPY above). */
+const REASON_KEYS: Record<string, string> = {
+  token_fresh: "sqr.reason.tokenFresh",
+  player_in_geofence: "sqr.reason.playerInGeofence",
+  player_near: "sqr.reason.playerNear",
+  player_far: "sqr.reason.playerFar",
+  accuracy_ok: "sqr.reason.accuracyOk",
+  player_low_accuracy: "sqr.reason.playerLowAccuracy",
+  player_location_unavailable: "sqr.reason.playerLocationUnavailable",
+  location_denied: "sqr.reason.locationDenied",
+  location_cap_review: "sqr.reason.locationCapReview",
+  pair_close: "sqr.reason.pairClose",
+  pair_far: "sqr.reason.pairFar",
+  shared_device: "sqr.reason.sharedDevice",
+  geo_far: "sqr.reason.geoFar",
+  already_attended: "sqr.reason.alreadyAttended",
+  already_checked_in: "sqr.reason.alreadyCheckedIn",
+  legacy_static_token: "sqr.reason.legacyStaticToken",
+  legacy_self_review_pending: "sqr.reason.legacySelfReviewPending",
+};
+
+/** Server `reasons[]` tokens → i18n keys; components render t(key). */
+export function attendanceReasonKeys(reasons: unknown): string[] {
+  if (!Array.isArray(reasons)) return [];
+  const out: string[] = [];
+  for (const r of reasons) {
+    const key = REASON_KEYS[String(r)];
+    if (key && !out.includes(key)) out.push(key);
   }
   return out;
 }

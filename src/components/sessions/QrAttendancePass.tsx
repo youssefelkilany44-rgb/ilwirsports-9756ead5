@@ -31,7 +31,7 @@ import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
 import { toast } from "sonner";
 import {
-  attendanceReasonCopy,
+  attendanceReasonKeys,
   canHostResolveReview,
   decisionChip,
   deriveBackupCode,
@@ -817,7 +817,7 @@ export function AttendanceDecisionChip({
   const chip = decisionChip(decision);
   const tone = DECISION_TONE[chip.tone];
   const Icon = tone.icon;
-  const lines = attendanceReasonCopy(reasons);
+  const lines = attendanceReasonKeys(reasons);
   return (
     <div
       className={`rounded-2xl border bg-gradient-onyx p-3 ${tone.ring}`}
@@ -830,7 +830,7 @@ export function AttendanceDecisionChip({
         </div>
         <div className="min-w-0 flex-1">
           <p className={`text-[11px] font-bold uppercase tracking-[0.22em] ${tone.chip.split(" ")[1]}`}>
-            {chip.label}
+            {t(chip.labelKey)}
           </p>
           {typeof confidence === "number" && (
             <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
@@ -843,7 +843,7 @@ export function AttendanceDecisionChip({
         <ul className="mt-2 space-y-0.5 pl-1">
           {lines.map((l) => (
             <li key={l} className="text-[11px] text-mist">
-              · {l}
+              · {t(l)}
             </li>
           ))}
         </ul>
@@ -925,7 +925,7 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
           {items.map((p) => {
             const chip = decisionChip("review");
             const canConfirm = canHostResolveReview(p);
-            const lines = attendanceReasonCopy(p.reasons);
+            const lines = attendanceReasonKeys(p.reasons);
             return (
               <li
                 key={p.id}
@@ -942,11 +942,11 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                   <span
                     className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${chip.tone === "review" ? "bg-gold/15 text-gold" : ""}`}
                   >
-                    {chip.label}
+                    {t(chip.labelKey)}
                   </span>
                 </div>
                 {lines.length > 0 && (
-                  <p className="mt-1 text-[11px] text-mist">{lines.join(" · ")}</p>
+                  <p className="mt-1 text-[11px] text-mist">{lines.map((l) => t(l)).join(" · ")}</p>
                 )}
                 {p.anomaly ? (
                   <div className="mt-2 flex items-center gap-2">
