@@ -41,7 +41,7 @@ export interface OrderReviewModalProps {
 const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-export function OrderReviewModal(
+export function OrderReviewModal({
   open,
   onClose,
   orderId,
