@@ -49,4 +49,5 @@ export const deenReaderCopy = {
     "deen.dua.noSearchResults": "Aucune doua correspondante",
     "deen.dua.searchHint": "Essayez un autre mot ou une autre catégorie.",
   },
+  zh: {},
 } as const;

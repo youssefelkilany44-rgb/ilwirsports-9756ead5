@@ -112,4 +112,5 @@ export const paymentsCopy = {
     "payments.health.present": "présent",
     "payments.health.absent": "absent",
   },
+  zh: {},
 } as const;

@@ -639,4 +639,5 @@ export const checkoutCopy = {
     "checkout.receiptUploaded": "Reçu importé",
     "checkout.fixSummary": "Presque fini — complétez simplement les champs surlignés 👇",
   },
+  zh: {},
 } as const;

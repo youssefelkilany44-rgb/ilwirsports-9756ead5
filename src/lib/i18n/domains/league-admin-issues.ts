@@ -111,4 +111,5 @@ export const leagueAdminIssuesCopy = {
     "league.admin.issues.notRecorded":
       "Les inscriptions échouées et les refus liés au code de conduite ne sont pas encore enregistrés ; cette liste ne les affiche donc pas.",
   },
+  zh: {},
 } as const;

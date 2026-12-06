@@ -340,4 +340,5 @@ export const shellCopy = {
     "settings.marketing.saveError": "Impossible d'enregistrer. Votre réglage n'a pas changé.",
     "settings.marketing.switchAria": "E-mails marketing",
   },
+  zh: {},
 } as const;

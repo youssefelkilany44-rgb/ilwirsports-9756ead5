@@ -121,4 +121,5 @@ export const tabsShellCopy = {
     "tabs.fallback.goHome": "Accueil",
     "tabs.invite.label": "Invitation",
   },
+  zh: {},
 } as const;

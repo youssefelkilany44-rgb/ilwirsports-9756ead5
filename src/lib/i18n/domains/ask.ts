@@ -206,4 +206,5 @@ export const askCopy = {
     "ask.voice.transcribing": "Transcription de votre voix…",
     "ask.pill.topics": "Sujets Demander à ILWIR",
   },
+  zh: {},
 } as const;

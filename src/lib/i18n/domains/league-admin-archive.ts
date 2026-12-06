@@ -58,4 +58,5 @@ export const leagueAdminArchiveCopy = {
     "league.admin.lifecycle.show": "Afficher",
     "league.admin.lifecycle.archive": "Archiver",
   },
+  zh: {},
 } as const;

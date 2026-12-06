@@ -35,4 +35,5 @@ export const sessionsRecapCardCopy = {
     "sessions.recapCard.review": "Écrire un avis",
     "sessions.recapCard.view": "Voir le récapitulatif",
   },
+  zh: {},
 } as const;

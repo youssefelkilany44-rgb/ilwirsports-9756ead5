@@ -109,4 +109,5 @@ export const sessionsReviewGuestCopy = {
     "sessions.review.guest.claimReturnedRefused":
       "Nous n'avons pas pu lier cet avis. Ouvrez le lien en un geste depuis votre e-mail sur l'appareil utilisé pour le publier.",
   },
+  zh: {},
 } as const;

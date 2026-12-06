@@ -272,4 +272,5 @@ export const leagueCaptainCopy = {
     "league.captain.pickPlayer": "Choisissez un joueur",
     "league.captain.remove": "Retirer",
   },
+  zh: {},
 } as const;

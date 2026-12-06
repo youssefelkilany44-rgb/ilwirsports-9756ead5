@@ -380,4 +380,5 @@ export const leagueTeamCopy = {
     "league.console.disputes.sideA": "Côté A",
     "league.console.disputes.sideB": "Côté B",
   },
+  zh: {},
 } as const;

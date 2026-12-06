@@ -447,4 +447,5 @@ export const storeCopy = {
     "product.faq": "Questions fréquentes",
     "product.out": "épuisé",
   },
+  zh: {},
 } as const;

@@ -11,7 +11,7 @@ import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
  * assembler, every translation has an English base and is not overwritten.
  */
 
-const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
+const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr", "zh"] as const;
 const NON_EN = LOCALES.slice(1);
 const DOMAIN_DIR = resolve(process.cwd(), "src/lib/i18n/domains");
 const ASSEMBLER_PATH = resolve(process.cwd(), "src/lib/i18n-domain-resources.ts");
@@ -45,7 +45,7 @@ function blockEntries(text: string): Entry[] {
   const entries: Entry[] = [];
   let locale: string | undefined;
   for (const line of text.split("\n")) {
-    const open = /^ {2}(en|ms|ar|id|tr|ur|fr): \{$/.exec(line);
+    const open = /^ {2}(en|ms|ar|id|tr|ur|fr|zh): \{$/.exec(line);
     if (open) {
       locale = open[1];
       continue;
@@ -83,10 +83,13 @@ describe("i18n domain files: structure", () => {
     ).toEqual(domainFiles);
   });
 
-  it("every file exports exactly one copy object with all seven locales, each a map of strings", () => {
+  it("every file exports exactly one copy object with all eight locales, each a map of strings", () => {
     const problems: string[] = [];
     for (const [path, mod] of Object.entries(modules)) {
-      const exported = Object.entries(mod);
+      // Non-object exports (helper functions like sportDisplayName) are allowed alongside the copy object.
+      const exported = Object.entries(mod).filter(
+        ([, value]) => typeof value === "object" && value !== null,
+      );
       if (exported.length !== 1) problems.push(`${basename(path)}: ${exported.length} exports`);
       for (const [name, copy] of exported) {
         const locales = Object.keys(copy).sort();

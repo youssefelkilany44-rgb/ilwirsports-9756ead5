@@ -299,4 +299,5 @@ export const commerceCopy = {
     "cart.checkout": "Paiement sécurisé",
     "cart.remove": "Retirer l'article",
   },
+  zh: {},
 } as const;

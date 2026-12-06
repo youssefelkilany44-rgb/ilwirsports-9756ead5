@@ -488,4 +488,5 @@ export const leagueAdminFlowCopy = {
     "league.admin.flow.readinessLoading": "Chargement de l’état de la saison…",
     "league.admin.flow.readinessFailed": "Impossible de charger l’état de la saison.",
   },
+  zh: {},
 } as const;

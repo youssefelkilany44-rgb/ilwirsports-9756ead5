@@ -195,4 +195,5 @@ export const membershipCopy = {
     "membership.downgradeKeep": "Conserver mon forfait",
     "membership.downgradeConfirmCta": "Confirmer le changement",
   },
+  zh: {},
 } as const;
