@@ -13,6 +13,11 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 export const ADMIN_COMMERCE_QUERY_KEYS = [
   ["admin-orders"],
   ["admin-analytics"],
+  // Mission Control's consolidated reads (#384). Without these, orders/
+  // payments/refund changes stopped refreshing the dashboard KPIs in real
+  // time when the bootstrap was batched under new keys.
+  ["admin-dashboard-kpis"],
+  ["admin-dashboard-activity"],
   ["admin", "store", "today"],
   ["store-analytics"],
   ["admin-payments-stream"],
@@ -20,7 +25,6 @@ export const ADMIN_COMMERCE_QUERY_KEYS = [
   ["admin-manual-review-queue"],
   ["store-live-view-v1"],
   ["merchant-store-work-count"],
-  ["admin-hub-activity"],
 ] as const;
 
 export function invalidateAdminCommerceQueries(qc: QueryClient): void {
