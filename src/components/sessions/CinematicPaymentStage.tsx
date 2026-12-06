@@ -70,10 +70,10 @@ type Props = {
 
 type Stage = "idle" | "upload" | "venue" | "submitting" | "done";
 
-const TIMELINE: Array<{ key: string; label: string; icon: any }> = [
-  { key: "submitted", label: "Submitted", icon: Receipt },
-  { key: "approved", label: "Approved", icon: ShieldCheck },
-  { key: "refunded", label: "Refunded", icon: Undo2 },
+const TIMELINE: Array<{ key: string; labelKey: string; icon: any }> = [
+  { key: "submitted", labelKey: "cps.status.submitted", icon: Receipt },
+  { key: "approved", labelKey: "cps.status.approved", icon: ShieldCheck },
+  { key: "refunded", labelKey: "cps.status.refunded", icon: Undo2 },
 ];
 
 function statusToStep(status?: string | null): number {
@@ -218,7 +218,7 @@ export function CinematicPaymentStage({
       qc.invalidateQueries({ queryKey: ["my-payment", sessionId] });
       setTimeout(() => onDone?.(), 1100);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not save");
+      toast.error(e.message ?? tx("cps.errSave"));
       setStage("venue");
     }
   }
@@ -232,7 +232,7 @@ export function CinematicPaymentStage({
       const hash = await sha256OfFile(file);
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
       const uid = await currentUserId();
-      if (!uid) throw new Error("Please sign in to upload a receipt.");
+      if (!uid) throw new Error(tx("cps.errSignIn"));
       // Path must be `${sessionId}/${userId}/...` to satisfy RLS:
       // "manual payments insert own" requires foldername[2] = auth.uid(),
       // and "manual payments read host" reads foldername[1] = sessionId.
@@ -245,16 +245,16 @@ export function CinematicPaymentStage({
         const m = up.error.message ?? "";
         throw new Error(
           /payload too large|exceeded/i.test(m)
-            ? "File too large for upload — keep it under 8 MB."
+            ? tx("cps.errTooLarge")
             : /network|fetch/i.test(m)
-              ? "Network problem — check your connection and try again."
+              ? tx("cps.errNetwork")
               : `Upload failed: ${m}`,
         );
       }
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365);
-      if (!signed?.signedUrl) throw new Error("Could not generate signed URL");
+      if (!signed?.signedUrl) throw new Error(tx("cps.errSignedUrl"));
       setUploadStep("analyzing");
       await submitFn({
         data: {
@@ -279,7 +279,7 @@ export function CinematicPaymentStage({
       });
       setTimeout(() => onDone?.(), 1200);
     } catch (e: any) {
-      const msg = e?.message ?? "Upload failed";
+      const msg = e?.message ?? tx("cps.errUpload");
       setUploadError(msg);
       toast.error(msg);
       setUploadStep(null);
@@ -358,15 +358,15 @@ export function CinematicPaymentStage({
             <PaymentOption
               tone="gold"
               icon={<Upload className="h-5 w-5" />}
-              title="Upload receipt"
-              caption={`Send a DuitNow / bank screenshot · ${feeLabel}`}
+              title={tx("sessions.pay.uploadReceipt")}
+              caption={tx("cps.choiceUploadCaption", { fee: feeLabel })}
               onClick={() => setStage("upload")}
             />
             <PaymentOption
               tone="emerald"
               icon={<MapPin className="h-5 w-5" />}
-              title="Pay at venue"
-              caption={`Settle on arrival · ${feeLabel}`}
+              title={tx("sessions.pay.payAtVenue")}
+              caption={tx("cps.choiceVenueCaption", { fee: feeLabel })}
               onClick={() => setStage("venue")}
             />
           </motion.div>
@@ -426,7 +426,7 @@ export function CinematicPaymentStage({
               {preview ? (
                 <PrivateReceiptImage
                   src={preview}
-                  alt="Receipt preview"
+                  alt={tx("cps.receiptPreviewAlt")}
                   className="mx-auto max-h-56 w-fit rounded-xl"
                   imgClassName="max-h-56 rounded-xl object-contain"
                 />
@@ -492,7 +492,7 @@ export function CinematicPaymentStage({
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional note for the host…"
+              placeholder={tx("cps.notePh")}
               maxLength={300}
               rows={2}
               className="mt-3 w-full resize-none rounded-2xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
@@ -573,8 +573,8 @@ export function CinematicPaymentStage({
           >
             <div className="grid place-items-center rounded-3xl border border-emerald-core/40 bg-gradient-onyx py-10">
               <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
-              <p className="mt-3 font-display text-lg font-bold text-pearl">Locked in</p>
-              <p className="mt-1 text-[12px] text-mist">Host has been notified.</p>
+              <p className="mt-3 font-display text-lg font-bold text-pearl">{tx("cps.lockedIn")}</p>
+              <p className="mt-1 text-[12px] text-mist">{tx("cps.hostNotified")}</p>
             </div>
           </motion.div>
         )}
@@ -619,13 +619,14 @@ export function CinematicPaymentStage({
  * point at the two things that actually work: ask the host, or pay at venue.
  */
 function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string | null; feeLabel: string; splitHalvesPackageLabel?: string | null }) {
+  const { t: tx } = useI18n();
   const [savingQr, setSavingQr] = useState(false);
   async function saveQr() {
     if (!url || savingQr) return;
     setSavingQr(true);
     try {
       const res = await fetch(url, { mode: "cors", credentials: "omit" });
-      if (!res.ok) throw new Error("QR image unavailable");
+      if (!res.ok) throw new Error(tx("cps.qrUnavailable"));
       const blob = await res.blob();
       if (!blob.type.startsWith("image/")) throw new Error("Not a QR image");
       const objectUrl = URL.createObjectURL(blob);
@@ -636,9 +637,9 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      toast.success("QR image saved");
+      toast.success(tx("cps.qrSaved"));
     } catch {
-      toast.error("Could not save the QR. Try opening the image in your browser.");
+      toast.error(tx("cps.errQrSave"));
     } finally {
       setSavingQr(false);
     }
@@ -647,12 +648,12 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
     return (
       <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-          No payment QR yet
+          {tx("cps.noQrTitle")}
         </p>
         <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-          This session costs {feeLabel}, but the host has not added a DuitNow QR. Ask them in the
-          session chat, or choose <strong className="text-foreground">Pay at venue</strong> and
-          settle on arrival.
+          {tx("cps.noQrBody", { fee: feeLabel })}{" "}
+          <strong className="text-foreground">{tx("sessions.pay.payAtVenue")}</strong>{" "}
+          {tx("cps.noQrBodyEnd")}
         </p>
       </div>
     );
@@ -664,31 +665,31 @@ function HostQrPanel({ url, feeLabel, splitHalvesPackageLabel }: { url: string |
       </p>
       {splitHalvesPackageLabel && (
         <p className="mb-2 text-[10px] font-semibold tracking-wide text-onyx/75" data-testid="split-halves-qr-amount">
-          {splitHalvesPackageLabel} · {feeLabel} · PAY EXACT AMOUNT
+          {splitHalvesPackageLabel} · {feeLabel} · {tx("cps.payExact")}
         </p>
       )}
       <img
         src={url}
-        alt="Host DuitNow QR"
+        alt={tx("cps.hostQrAlt")}
         className="mx-auto max-h-[min(50dvh,440px)] w-full max-w-[390px] rounded-xl object-contain"
       />
       <div className="mt-2 flex items-center justify-center gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-onyx/65">
-          Scan with any Malaysian bank app
+          {tx("cps.scanBank")}
         </p>
         <button
           type="button"
           onClick={() => void saveQr()}
           disabled={savingQr}
-          title="Save QR image"
-          aria-label="Save DuitNow QR image"
+          title={tx("cps.saveQr")}
+          aria-label={tx("cps.saveQrAria")}
           className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full border border-onyx/15 text-onyx/80 transition hover:bg-onyx/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-50"
         >
           {savingQr ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
         </button>
         <a href={url} target="_blank" rel="noopener noreferrer"
           className="text-[10px] font-semibold text-onyx/70 underline underline-offset-2">
-          Open QR
+          {tx("cps.openQr")}
         </a>
       </div>
     </div>
@@ -712,6 +713,7 @@ function StatusTimeline({
   onRequestRefund: () => void;
   onReupload: () => void;
 }) {
+  const { t: tx } = useI18n();
   const isRejected = status === "rejected";
   const isRefundReq = status === "refund_requested";
   const isReupload = status === "reupload_requested";
@@ -727,7 +729,7 @@ function StatusTimeline({
     <div className="rounded-3xl border border-border bg-gradient-onyx p-4">
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-          Payment status
+          {tx("cps.paymentStatus")}
         </p>
         <span
           className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
@@ -766,7 +768,7 @@ function StatusTimeline({
               >
                 <Icon className="h-3.5 w-3.5" />
               </div>
-              <p className="text-[9px] uppercase tracking-[0.2em] text-mist">{t.label}</p>
+              <p className="text-[9px] uppercase tracking-[0.2em] text-mist">{tx(t.labelKey)}</p>
             </div>
           );
         })}
@@ -849,11 +851,12 @@ function RefundSheet({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
+  const { t: tx } = useI18n();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   async function go() {
     if (reason.trim().length < 3) {
-      toast.error("Tell the host why");
+      toast.error(tx("cps.refundErrShort"));
       return;
     }
     setBusy(true);
@@ -861,23 +864,23 @@ function RefundSheet({
       await refundFn({
         data: { payment_id: paymentId, reason: reason.trim() },
       });
-      toast.success("Refund requested");
+      toast.success(tx("cps.refundSent"));
       onSubmitted();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not request refund");
+      toast.error(e.message ?? tx("cps.errRefund"));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <SheetShell title="Request refund" accent="gold" onClose={onClose}>
+    <SheetShell title={tx("cps.refundTitle")} accent="gold" onClose={onClose}>
       <p className="text-[12px] text-mist">
-        Your host will review and process the refund manually.
+        {tx("cps.refundBody")}
       </p>
       <textarea
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Reason for refund…"
+        placeholder={tx("cps.refundPh")}
         rows={3}
         maxLength={500}
         className="mt-3 w-full resize-none rounded-2xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-gold focus:outline-none"
@@ -887,7 +890,7 @@ function RefundSheet({
         onClick={go}
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send request"}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("cps.refundSend")}
       </button>
     </SheetShell>
   );
@@ -904,6 +907,7 @@ function RejectSheet({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
+  const { t: tx } = useI18n();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -916,23 +920,23 @@ function RejectSheet({
           reason: reason.trim() || undefined,
         },
       });
-      toast.success("Payment rejected");
+      toast.success(tx("cps.rejectSent"));
       onSubmitted();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not reject");
+      toast.error(e.message ?? tx("cps.errReject"));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <SheetShell title="Reject payment" accent="destructive" onClose={onClose}>
+    <SheetShell title={tx("cps.rejectTitle")} accent="destructive" onClose={onClose}>
       <p className="text-[12px] text-mist">
-        Tell the participant what to fix. They'll see this in their thread.
+        {tx("cps.rejectBody")}
       </p>
       <textarea
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Reason (optional)…"
+        placeholder={tx("cps.rejectPh")}
         rows={3}
         maxLength={500}
         className="mt-3 w-full resize-none rounded-2xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-destructive focus:outline-none"
@@ -942,7 +946,7 @@ function RejectSheet({
         onClick={go}
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-destructive/40 bg-destructive/10 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-destructive disabled:opacity-50"
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm rejection"}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("cps.rejectConfirm")}
       </button>
     </SheetShell>
   );
