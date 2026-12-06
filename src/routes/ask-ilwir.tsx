@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { getMcpConnectionStatus, type McpConnectionStatus } from "@/lib/mcp-connect.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { MCP_SERVER_URL } from "@/lib/mcp-url";
 import { validateAskSearch } from "@/lib/ask-ilwir/deep-link";
 
@@ -52,168 +53,64 @@ export const Route = createFileRoute("/ask-ilwir")({
   component: AskIlwirPage,
 });
 
-const CAPABILITIES: ReadonlyArray<{
+function buildCapabilities(t: (key: string) => string): ReadonlyArray<{
   group: string;
   items: ReadonlyArray<{ q: string; note: string }>;
-}> = [
-  {
-    group: "Find & join",
-    items: [
-      {
-        q: "Find me a futsal session near KL tonight.",
-        note: "Real public sessions with spots left.",
-      },
-      { q: "Can I still join this match?", note: "Preview before you confirm — no silent joins." },
-      { q: "Find clubs for badminton.", note: "Real ILWIR clubs by city and sport." },
-      {
-        q: "Find tournaments I can join.",
-        note: "Leagues, tournaments, flex ladders — real ones only.",
-      },
-    ],
-  },
-  {
-    group: "Match-day ready",
-    items: [
-      { q: "What time should I arrive?", note: "15-min-early arrival plan." },
-      { q: "Where is the venue?", note: "Venue name, address, and OSM directions." },
-      {
-        q: "Have I checked in for this session?",
-        note: "Live QR check-in status with the next step.",
-      },
-      { q: "What do I need before check-in?", note: "QR, fee, modest kit, water." },
-    ],
-  },
-  {
-    group: "Deen & progress",
-    items: [
-      {
-        q: "Is there a mosque nearby?",
-        note: "Qibla bearing + nearest mosque from OpenStreetMap.",
-      },
-      { q: "Show my XP and next level.", note: "Live XP, tier, streaks, next move." },
-      { q: "What sessions am I joining this week?", note: "Every joined and hosted session." },
-      { q: "What did I unlock this week?", note: "Orders, boosts, achievements." },
-    ],
-  },
-];
+}> {
+  return [1, 2, 3].map((g) => ({
+    group: t(`askl.caps.g${g}`),
+    items: [1, 2, 3, 4].map((i) => ({
+      q: t(`askl.caps.g${g}i${i}.q`),
+      note: t(`askl.caps.g${g}i${i}.note`),
+    })),
+  }));
+}
 
-const CANVA_CAROUSEL: ReadonlyArray<{
+function buildCanvaCarousel(t: (key: string) => string): ReadonlyArray<{
   slide: number;
   headline: string;
   body: string;
   cta: string;
-}> = [
-  {
-    slide: 1,
-    headline: "Meet Ask ILWIR.",
-    body: "Your premium player assistant. Built for real players, real sessions, real venues.",
-    cta: "Swipe →",
-  },
-  {
-    slide: 2,
-    headline: "Find the session.",
-    body: "“Find me a futsal session near KL tonight.” Real sessions. Real spots. No fake listings.",
-    cta: "Swipe →",
-  },
-  {
-    slide: 3,
-    headline: "Show up ready.",
-    body: "Arrival time. Venue directions. QR check-in status. Nearest mosque. All in one place.",
-    cta: "Swipe →",
-  },
-  {
-    slide: 4,
-    headline: "Earn it.",
-    body: "XP, boosts, streaks and validation — the honest way. No ego. No shortcuts.",
-    cta: "Swipe →",
-  },
-  {
-    slide: 5,
-    headline: "Safe by design.",
-    body: "Ask ILWIR never joins or leaves a session silently. Every action needs your confirmation.",
-    cta: "Swipe →",
-  },
-  {
-    slide: 6,
-    headline: "Ask ILWIR.",
-    body: "Connect from Claude, ChatGPT or Cursor. Your account. Your data. Your game.",
-    cta: "Try it →",
-  },
-];
+}> {
+  return [1, 2, 3, 4, 5, 6].map((n) => ({
+    slide: n,
+    headline: t(`askl.canva.s${n}.headline`),
+    body: t(`askl.canva.s${n}.body`),
+    cta: n === 6 ? t("askl.canva.tryIt") : t("askl.canva.swipe"),
+  }));
+}
 
-const UGC_SCRIPTS: ReadonlyArray<{
+function buildUgcScripts(t: (key: string) => string): ReadonlyArray<{
   id: string;
   title: string;
   hook: string;
   beats: ReadonlyArray<string>;
   cta: string;
-}> = [
-  {
-    id: "ugc-1",
-    title: "The 15-second find",
-    hook: "POV: it's 6pm, you want to ball but every group chat is dead.",
-    beats: [
-      "Open Ask ILWIR.",
-      "'Find me a futsal session near me tonight.'",
-      "Real session, 4 spots left, 12 mins away.",
-      "Confirm → QR ready.",
-    ],
-    cta: "Ask ILWIR. Find the session. Show up ready. Earn it.",
-  },
-  {
-    id: "ugc-2",
-    title: "Never miss check-in",
-    hook: "Ever paid for a session and forgotten to check in?",
-    beats: [
-      "Open Ask ILWIR.",
-      "'Have I checked in for tonight?'",
-      "Status: pending. Next step: scan your QR at the venue.",
-      "Scan → validated → XP unlocked.",
-    ],
-    cta: "No ghost sessions. Only real reps.",
-  },
-  {
-    id: "ugc-3",
-    title: "Prayer-aware players",
-    hook: "The one thing no other sports app does for us.",
-    beats: [
-      "Open Ask ILWIR before the match.",
-      "'Is there a mosque nearby the venue?'",
-      "Qibla bearing + nearest mosque, straight from OpenStreetMap.",
-      "Pray. Play. Repeat.",
-    ],
-    cta: "Iman · Leadership · Workrate · Ikhlas · Respect.",
-  },
-  {
-    id: "ugc-4",
-    title: "One tap, full brief",
-    hook: "Stop scrolling five apps to prep for a match.",
-    beats: [
-      "Open Ask ILWIR.",
-      "'Give me the brief for this session.'",
-      "What, when, where, spots, fee, QR, prayer, next step.",
-      "Everything the player needs — nothing the player doesn't.",
-    ],
-    cta: "The premium player assistant.",
-  },
-  {
-    id: "ugc-5",
-    title: "From Claude to court",
-    hook: "Yes — you can literally ask ChatGPT or Claude to run your sports life.",
-    beats: [
-      "Connect Ask ILWIR as an MCP tool in Claude / ChatGPT / Cursor.",
-      "'Show me the sessions I'm joining this week.'",
-      "Real sessions from your real ILWIR account.",
-      "Approve any action. Nothing silent.",
-    ],
-    cta: "Your assistant. Your account. Your game.",
-  },
-];
+}> {
+  const opens = [
+    t("askl.ugc.open"),
+    t("askl.ugc.open"),
+    t("askl.ugc.u3.b1"),
+    t("askl.ugc.open"),
+    t("askl.ugc.u5.b1"),
+  ];
+  return [1, 2, 3, 4, 5].map((n) => ({
+    id: `ugc-${n}`,
+    title: t(`askl.ugc.u${n}.title`),
+    hook: t(`askl.ugc.u${n}.hook`),
+    beats: [opens[n - 1], t(`askl.ugc.u${n}.b2`), t(`askl.ugc.u${n}.b3`), t(`askl.ugc.u${n}.b4`)],
+    cta: t(`askl.ugc.u${n}.cta`),
+  }));
+}
 
-const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
+const PILLAR_KEYS = ["iman", "leadership", "workrate", "ikhlas", "respect"] as const;
 
 function AskIlwirPage() {
+  const { t } = useI18n();
   const search = Route.useSearch();
+  const capabilities = buildCapabilities(t);
+  const canvaCarousel = buildCanvaCarousel(t);
+  const ugcScripts = buildUgcScripts(t);
   useEffect(() => {
     if (search.setup !== "assistant") return;
     const el = document.getElementById("assistant-setup");
@@ -228,19 +125,16 @@ function AskIlwirPage() {
             Ask ILWIR
           </p>
           <h1 className="mt-2 font-display text-4xl font-bold leading-tight md:text-5xl">
-            Ask ILWIR. Find the session. Show up ready. Earn it.
+            {t("askl.hero.h1")}
           </h1>
-          <p className="mt-4 max-w-2xl text-base text-pearl/75">
-            Your premium player assistant — connected to your real ILWIR account. No ego. No noise.
-            Just the next move.
-          </p>
+          <p className="mt-4 max-w-2xl text-base text-pearl/75">{t("askl.hero.sub")}</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            {PILLARS.map((p) => (
+            {PILLAR_KEYS.map((p) => (
               <span
                 key={p}
                 className="rounded-full border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-1 text-xs font-semibold text-emerald-glow"
               >
-                {p}
+                {t(`askl.pillar.${p}`)}
               </span>
             ))}
           </div>
@@ -249,7 +143,7 @@ function AskIlwirPage() {
               to="/connect"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-2 text-sm font-semibold text-emerald-glow transition hover:bg-emerald-glow/15"
             >
-              <Link2 className="h-4 w-4" /> Connect to ChatGPT or Claude
+              <Link2 className="h-4 w-4" /> {t("askl.hero.connect")}
             </Link>
             <AskIlwirConnectionShell>
               <CopyMcpUrlButton />
@@ -261,43 +155,27 @@ function AskIlwirPage() {
 
       <section aria-labelledby="companion" className="mx-auto max-w-3xl px-5 pb-2">
         <h2 id="companion" className="font-display text-xl font-bold">
-          Ask ILWIR, like a teammate
+          {t("askl.teammate.heading")}
         </h2>
         <ol className="mt-3 grid gap-3 sm:grid-cols-2">
-          {[
-            ["Find a session", "Ask for futsal near you tonight — real spots, real venues."],
-            [
-              "Join with confidence",
-              "Preview before you confirm. No silent joins, no surprise fees.",
-            ],
-            [
-              "Prepare for match day",
-              "Arrival time, venue directions, kit list — all in one brief.",
-            ],
-            ["Check in with QR", "See your check-in status and the exact next step."],
-            ["Respect prayer time", "Nearest mosque + Qibla bearing before the whistle."],
-            ["Track XP and levels", "Progress, streaks, and what unlocks next."],
-            ["Find clubs, leagues, tournaments", "Real communities and competitions in your city."],
-            ["Manage your profile", "Update phone, city, or gender — you confirm every change."],
-            ["You stay in control", "Contact info stays private. Every action needs your yes."],
-          ].map(([title, body]) => (
-            <li key={title} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
-              <p className="font-semibold text-pearl">{title}</p>
-              <p className="mt-1 text-sm text-pearl/70">{body}</p>
-            </li>
-          ))}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9]
+            .map((n) => [t(`askl.teammate.${n}.title`), t(`askl.teammate.${n}.body`)] as const)
+            .map(([title, body]) => (
+              <li key={title} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
+                <p className="font-semibold text-pearl">{title}</p>
+                <p className="mt-1 text-sm text-pearl/70">{body}</p>
+              </li>
+            ))}
         </ol>
       </section>
 
       <section aria-labelledby="capabilities" className="mx-auto max-w-3xl px-5">
         <h2 id="capabilities" className="font-display text-xl font-bold">
-          What can Ask ILWIR do?
+          {t("askl.caps.heading")}
         </h2>
-        <p className="mt-1 text-sm text-pearl/60">
-          Grouped by what you'd actually ask — pick a prompt, paste it into your assistant.
-        </p>
+        <p className="mt-1 text-sm text-pearl/60">{t("askl.caps.sub")}</p>
         <div className="mt-4 space-y-6">
-          {CAPABILITIES.map((section) => (
+          {capabilities.map((section) => (
             <div key={section.group}>
               <h3 className="text-xs font-semibold uppercase tracking-[0.25em] text-pearl/50">
                 {section.group}
@@ -317,19 +195,17 @@ function AskIlwirPage() {
 
       <section aria-labelledby="canva" className="mx-auto mt-12 max-w-3xl px-5">
         <h2 id="canva" className="font-display text-xl font-bold">
-          Canva carousel — 6 slides
+          {t("askl.canva.heading")}
         </h2>
-        <p className="mt-1 text-sm text-pearl/60">
-          Drop each slide into your Canva template as-is. Obsidian bg, emerald depth, gold accents.
-        </p>
+        <p className="mt-1 text-sm text-pearl/60">{t("askl.canva.sub")}</p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
-          {CANVA_CAROUSEL.map((s) => (
+          {canvaCarousel.map((s) => (
             <li
               key={s.slide}
               className="rounded-2xl border border-emerald-glow/15 bg-emerald-glow/[0.03] p-4"
             >
               <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-                Slide {s.slide}
+                {t("askl.canva.slideN", { n: s.slide })}
               </p>
               <p className="mt-1 font-display text-lg font-bold text-pearl">{s.headline}</p>
               <p className="mt-2 text-sm text-pearl/75">{s.body}</p>
@@ -341,41 +217,38 @@ function AskIlwirPage() {
 
       <section aria-labelledby="ugc" className="mx-auto mt-12 max-w-3xl px-5">
         <h2 id="ugc" className="font-display text-xl font-bold">
-          5 UGC scripts (Reels / TikTok)
+          {t("askl.ugc.heading")}
         </h2>
-        <p className="mt-1 text-sm text-pearl/60">
-          Short, honest, player-first. 15–30 seconds each. No fake stats, no fake crowds.
-        </p>
+        <p className="mt-1 text-sm text-pearl/60">{t("askl.ugc.sub")}</p>
         <div className="mt-4 space-y-4">
-          {UGC_SCRIPTS.map((u) => (
+          {ugcScripts.map((u) => (
             <article key={u.id} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
                 {u.id.toUpperCase()}
               </p>
               <h3 className="mt-1 font-display text-lg font-bold text-pearl">{u.title}</h3>
-              <p className="mt-2 text-sm italic text-pearl/75">Hook: {u.hook}</p>
+              <p className="mt-2 text-sm italic text-pearl/75">
+                {t("askl.ugc.hookLabel")} {u.hook}
+              </p>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-pearl/80">
                 {u.beats.map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}
               </ol>
-              <p className="mt-3 text-sm font-semibold text-emerald-glow">CTA: {u.cta}</p>
+              <p className="mt-3 text-sm font-semibold text-emerald-glow">
+                {t("askl.ugc.ctaLabel")} {u.cta}
+              </p>
             </article>
           ))}
         </div>
       </section>
 
       <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] px-5 py-6">
-        <h2 className="font-display text-lg font-bold">Safe by design</h2>
-        <p className="mt-2 text-sm text-pearl/80">
-          Ask ILWIR never joins or leaves a session silently. Every action shows a preview first and
-          needs your confirmation. Your data stays yours.
-        </p>
+        <h2 className="font-display text-lg font-bold">{t("askl.safe.heading")}</h2>
+        <p className="mt-2 text-sm text-pearl/80">{t("askl.safe.body")}</p>
       </section>
 
-      <footer className="mx-auto mt-8 max-w-3xl px-5 text-xs text-pearl">
-        Powered by the ILWIR MCP · connect from Claude, ChatGPT, Cursor.
-      </footer>
+      <footer className="mx-auto mt-8 max-w-3xl px-5 text-xs text-pearl">{t("askl.footer")}</footer>
     </main>
   );
 }
@@ -393,6 +266,7 @@ function AskIlwirConnectionShell({ children }: { children: ReactNode }) {
 }
 
 function ConnectionStatusBadge() {
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const [cached, setCached] = useState<CachedStatus | null>(null);
   const { loading, isConfirmedAuthenticated } = useAuth();
@@ -426,14 +300,16 @@ function ConnectionStatusBadge() {
   const isUnavailable = mounted && (q.isError || (!loading && !isConfirmedAuthenticated));
   const label =
     !mounted || loading || (q.isLoading && !effective)
-      ? "Checking connection…"
+      ? t("askl.status.checking")
       : !isConfirmedAuthenticated
-        ? "Sign in to check connection"
+        ? t("askl.status.signIn")
         : q.isError && !effective
-          ? "Connection status unavailable"
+          ? t("askl.status.unavailable")
           : connected
-            ? `Authorized · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
-            : "Disconnected";
+            ? (effective?.consents ?? 0) === 1
+              ? t("askl.status.authorizedOne", { n: effective?.consents ?? 0 })
+              : t("askl.status.authorizedMany", { n: effective?.consents ?? 0 })
+            : t("askl.status.disconnected");
   const Icon = connected ? CheckCircle2 : XCircle;
   const tone = connected
     ? "border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow"
@@ -448,14 +324,14 @@ function ConnectionStatusBadge() {
     if (!canRetry) return;
     const result = await q.refetch({ cancelRefetch: false });
     if (result.isError) {
-      toast.error("Connection check failed", {
-        description: "Please try again, or open Connect to reconnect your assistant.",
+      toast.error(t("askl.toast.failed"), {
+        description: t("askl.toast.failedDesc"),
       });
     } else if (result.data?.connected) {
-      toast.success("Assistant authorization exists; test the connector to verify access");
+      toast.success(t("askl.toast.exists"));
     } else {
-      toast.message("No assistant connected yet", {
-        description: "Open Connect and paste the MCP URL into ChatGPT or Claude.",
+      toast.message(t("askl.toast.none"), {
+        description: t("askl.toast.noneDesc"),
       });
     }
   }
@@ -466,8 +342,8 @@ function ConnectionStatusBadge() {
     >
       <Link
         to="/connect"
-        aria-label="Open Connect to copy the MCP URL"
-        title="Open Connect to copy the MCP URL"
+        aria-label={t("askl.status.ariaConnect")}
+        title={t("askl.status.ariaConnect")}
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -477,8 +353,8 @@ function ConnectionStatusBadge() {
         type="button"
         onClick={retryStatus}
         disabled={!canRetry}
-        aria-label="Retry connection status"
-        title="Retry connection status"
+        aria-label={t("askl.status.ariaRetry")}
+        title={t("askl.status.ariaRetry")}
         className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-pearl/20 text-pearl/70 transition hover:bg-pearl/10 disabled:opacity-50"
       >
         <RefreshCw className={`h-3 w-3 ${mounted && q.isFetching ? "animate-spin" : ""}`} />
@@ -488,16 +364,17 @@ function ConnectionStatusBadge() {
 }
 
 function CopyMcpUrlButton() {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const attemptsRef = useRef(0);
   const url = MCP_SERVER_URL;
 
   async function onCopy() {
     if (!url) {
-      toast.error("MCP URL is temporarily unavailable", {
-        description: "Retrying automatically — you can also open Connect to copy manually.",
+      toast.error(t("askl.copy.unavailable"), {
+        description: t("askl.copy.unavailableDesc"),
         action: {
-          label: "Open Connect",
+          label: t("askl.copy.openConnect"),
           onClick: () => {
             window.location.href = "/connect";
           },
@@ -509,26 +386,26 @@ function CopyMcpUrlButton() {
     if (ok) {
       attemptsRef.current = 0;
       setCopied(true);
-      toast.success("MCP URL copied", {
-        description: "Paste it into ChatGPT or Claude to connect Ask ILWIR.",
+      toast.success(t("askl.copy.copied"), {
+        description: t("askl.copy.copiedDesc"),
       });
       setTimeout(() => setCopied(false), 1800);
       return;
     }
     attemptsRef.current += 1;
     if (attemptsRef.current < 2) {
-      toast.message("Retrying copy…", {
-        description: "One more try — grant clipboard access if prompted.",
+      toast.message(t("askl.copy.retrying"), {
+        description: t("askl.copy.retryingDesc"),
       });
       setTimeout(() => {
         void onCopy();
       }, 400);
       return;
     }
-    toast.error("Couldn't copy MCP URL", {
-      description: "Open Connect to copy the URL manually.",
+    toast.error(t("askl.copy.failed"), {
+      description: t("askl.copy.failedDesc"),
       action: {
-        label: "Open Connect",
+        label: t("askl.copy.openConnect"),
         onClick: () => {
           window.location.href = "/connect";
         },
@@ -540,7 +417,7 @@ function CopyMcpUrlButton() {
     <button
       type="button"
       onClick={onCopy}
-      aria-label="Copy MCP server URL"
+      aria-label={t("askl.copy.aria")}
       className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-pearl/20 bg-pearl/5 px-3 py-1.5 text-xs font-semibold text-pearl/80 transition hover:bg-pearl/10 sm:w-auto"
     >
       {copied ? (
@@ -548,7 +425,9 @@ function CopyMcpUrlButton() {
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}
-      <span className="max-w-[220px] truncate">{copied ? "Copied MCP URL" : "Copy MCP URL"}</span>
+      <span className="max-w-[220px] truncate">
+        {copied ? t("askl.copy.copiedLabel") : t("askl.copy.copyLabel")}
+      </span>
     </button>
   );
 }
