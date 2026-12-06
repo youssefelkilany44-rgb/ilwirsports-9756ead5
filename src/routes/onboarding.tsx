@@ -38,6 +38,7 @@ import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
+import { useI18n } from "@/lib/i18n";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 import {
   ONBOARDING_STEPS,
@@ -202,30 +203,31 @@ async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File
  * archetype copy at the end of onboarding.
  * ============================================================ */
 function getSportInsight(sport: string, skill: string): string | undefined {
+  // Values are i18n keys (onboarding-data domain), translated at render.
   const tieredInsights: Record<string, Partial<Record<string, string>>> = {
     Football: {
-      beginner: "Beginner pickup runs every weekend.",
-      intermediate: "Active evening 7-a-side leagues.",
-      advanced: "Competitive 11v11 nights near you.",
-      pro: "Elite trial sessions trending up.",
+      beginner: "onb.insight.football.beginner",
+      intermediate: "onb.insight.football.intermediate",
+      advanced: "onb.insight.football.advanced",
+      pro: "onb.insight.football.pro",
     },
     Futsal: {
-      beginner: "Indoor learner courts after Isha.",
-      intermediate: "Fastest growing indoor scene.",
-      advanced: "High-tempo PRO nights weekly.",
-      pro: "Tournament-grade futsal circuits live.",
+      beginner: "onb.insight.futsal.beginner",
+      intermediate: "onb.insight.futsal.intermediate",
+      advanced: "onb.insight.futsal.advanced",
+      pro: "onb.insight.futsal.pro",
     },
     Basketball: {
-      beginner: "Casual hoops sessions every weekend.",
-      intermediate: "Active urban courts in your city.",
-      advanced: "Competitive 5v5 runs after Maghrib.",
-      pro: "Elite scrimmages trending nearby.",
+      beginner: "onb.insight.basketball.beginner",
+      intermediate: "onb.insight.basketball.intermediate",
+      advanced: "onb.insight.basketball.advanced",
+      pro: "onb.insight.basketball.pro",
     },
     Padel: {
-      beginner: "Beginner-friendly clubs opening up.",
-      intermediate: "Premium clubs trending up.",
-      advanced: "Competitive doubles every weekend.",
-      pro: "PRO-tier tournaments in your region.",
+      beginner: "onb.insight.padel.beginner",
+      intermediate: "onb.insight.padel.intermediate",
+      advanced: "onb.insight.padel.advanced",
+      pro: "onb.insight.padel.pro",
     },
   };
   const tier = tieredInsights[sport]?.[skill];
@@ -272,7 +274,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Badminton",
     icon: CircleDot,
-    desc: "Smashes & rallies.",
+    desc: "onb.sport.badminton.desc",
     from: "#a78bfa",
     to: "#7c3aed",
     emoji: "🏸",
@@ -280,7 +282,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Basketball",
     icon: Dribbble,
-    desc: "Hoops & fastbreaks.",
+    desc: "onb.sport.basketball.desc",
     from: "#fb923c",
     to: "#dc2626",
     emoji: "🏀",
@@ -288,7 +290,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Football",
     icon: Trophy,
-    desc: "11-a-side. The beautiful game.",
+    desc: "onb.sport.football.desc",
     from: "#10b981",
     to: "#059669",
     emoji: "⚽",
@@ -296,7 +298,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Futsal",
     icon: Goal,
-    desc: "Fast 5-a-side indoor.",
+    desc: "onb.sport.futsal.desc",
     from: "#f59e0b",
     to: "#ea580c",
     emoji: "🥅",
@@ -304,7 +306,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Netball",
     icon: Hand,
-    desc: "Pass, pivot, shoot.",
+    desc: "onb.sport.netball.desc",
     from: "#f472b6",
     to: "#db2777",
     emoji: "🏐",
@@ -312,7 +314,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Padel",
     icon: CircleDot,
-    desc: "Glass-walled doubles.",
+    desc: "onb.sport.padel.desc",
     from: "#5eead4",
     to: "#0d9488",
     emoji: "🎾",
@@ -320,7 +322,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Pickleball",
     icon: Target,
-    desc: "Paddle court craze.",
+    desc: "onb.sport.pickleball.desc",
     from: "#84cc16",
     to: "#16a34a",
     emoji: "🥒",
@@ -328,7 +330,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Tennis",
     icon: CircleDot,
-    desc: "Serves & baseline duels.",
+    desc: "onb.sport.tennis.desc",
     from: "#bef264",
     to: "#65a30d",
     emoji: "🎾",
@@ -336,7 +338,7 @@ const sportsList: SportMeta[] = [
   {
     name: "Volleyball",
     icon: Volleyball,
-    desc: "Sets, spikes, blocks.",
+    desc: "onb.sport.volleyball.desc",
     from: "#fde047",
     to: "#f59e0b",
     emoji: "🏐",
@@ -355,8 +357,8 @@ type SkillMeta = {
 const skillMeta: SkillMeta[] = [
   {
     name: "beginner",
-    label: "Beginner",
-    desc: "Just lacing up. Learning the ropes.",
+    label: "onb.skill.beginner.label",
+    desc: "onb.skill.beginner.desc",
     from: "#34d399",
     to: "#059669",
     emoji: "🌱",
@@ -364,8 +366,8 @@ const skillMeta: SkillMeta[] = [
   },
   {
     name: "intermediate",
-    label: "Intermediate",
-    desc: "Solid fundamentals. Playing weekly.",
+    label: "onb.skill.intermediate.label",
+    desc: "onb.skill.intermediate.desc",
     from: "#38bdf8",
     to: "#0369a1",
     emoji: "⚡",
@@ -373,8 +375,8 @@ const skillMeta: SkillMeta[] = [
   },
   {
     name: "advanced",
-    label: "Advanced",
-    desc: "Sharp technique. Competing seriously.",
+    label: "onb.skill.advanced.label",
+    desc: "onb.skill.advanced.desc",
     from: "#a78bfa",
     to: "#6d28d9",
     emoji: "🔥",
@@ -382,8 +384,8 @@ const skillMeta: SkillMeta[] = [
   },
   {
     name: "pro",
-    label: "Pro",
-    desc: "Elite tier. Train, perform, dominate.",
+    label: "onb.skill.pro.label",
+    desc: "onb.skill.pro.desc",
     from: "#fbbf24",
     to: "#b45309",
     emoji: "👑",
@@ -443,12 +445,13 @@ const positionMeta: PositionMeta[] = [
 ];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
+// l/d are i18n keys (onboarding-data domain), translated at render.
 const code: { l: string; d: string; glyph: string }[] = [
-  { l: "Iman", d: "Faith & discipline.", glyph: "☾" },
-  { l: "Leadership", d: "Lead by example.", glyph: "★" },
-  { l: "Workrate", d: "Consistency over flash.", glyph: "⚡" },
-  { l: "Ikhlas", d: "Pure intentions.", glyph: "◆" },
-  { l: "Respect", d: "Respect everyone.", glyph: "✦" },
+  { l: "onb.value.iman.l", d: "onb.value.iman.d", glyph: "☾" },
+  { l: "onb.value.leadership.l", d: "onb.value.leadership.d", glyph: "★" },
+  { l: "onb.value.workrate.l", d: "onb.value.workrate.d", glyph: "⚡" },
+  { l: "onb.value.ikhlas.l", d: "onb.value.ikhlas.d", glyph: "◆" },
+  { l: "onb.value.respect.l", d: "onb.value.respect.d", glyph: "✦" },
 ];
 
 /* ============================================================
@@ -457,25 +460,27 @@ const code: { l: string; d: string; glyph: string }[] = [
  * ============================================================ */
 
 /** Rotating premium tagline shown on Step 0 (sport-agnostic, pre-selection). */
+// i18n keys (onboarding-data domain), translated at render.
 const welcomeTaglines = [
-  "Your sports identity starts here.",
-  "Lead with workrate. Play with ikhlas.",
-  "Built for the modern Muslim athlete.",
-  "Where elite energy meets discipline.",
-  "Enter the ILWIR sports ecosystem.",
+  "onb.tagline.0",
+  "onb.tagline.1",
+  "onb.tagline.2",
+  "onb.tagline.3",
+  "onb.tagline.4",
 ];
 
 /** Per-sport micro-insight shown under a selected SportTile. */
+// i18n keys (onboarding-data domain), translated at render.
 const sportInsights: Record<string, string> = {
-  Football: "Strong evening community near you.",
-  Futsal: "Fastest growing indoor scene.",
-  Basketball: "Active urban courts in your city.",
-  Badminton: "Most active after Maghrib.",
-  Padel: "Premium clubs trending up.",
-  Tennis: "Weekend doubles popular nearby.",
-  Volleyball: "Beach + indoor crews active.",
-  Netball: "Sisters' nights running weekly.",
-  Pickleball: "Newest scene — early adopters welcome.",
+  Football: "onb.insight.football",
+  Futsal: "onb.insight.futsal",
+  Basketball: "onb.insight.basketball",
+  Badminton: "onb.insight.badminton",
+  Padel: "onb.insight.padel",
+  Tennis: "onb.insight.tennis",
+  Volleyball: "onb.insight.volleyball",
+  Netball: "onb.insight.netball",
+  Pickleball: "onb.insight.pickleball",
 };
 
 /** Sport-specific position presets — only shown for selected sports. */
@@ -791,30 +796,32 @@ const sportPositions: Record<string, PositionMeta[]> = {
 /** Static archetype derivation — sport + skill + position. */
 function deriveArchetype(sport: string, skill: string, position: string): string {
   const key = `${sport}:${position}`;
+  // Values are i18n keys (onboarding-data domain), translated at render.
   const map: Record<string, string> = {
-    "Football:GK": "Silent Wall",
-    "Football:DF": "Defensive Anchor",
-    "Football:MF": "Creative Playmaker",
-    "Football:FW": "Silent Finisher",
-    "Basketball:G": "Floor General",
-    "Basketball:F": "Two-Way Wing",
-    "Basketball:C": "Paint Enforcer",
-    "Futsal:PV": "Fast Break Specialist",
-    "Volleyball:S": "Tempo Architect",
-    "Volleyball:OH": "Power Hitter",
-    "Padel:L": "Glass Tactician",
-    "Padel:R": "Smash Closer",
-    "Tennis:BL": "Baseline Grinder",
-    "Badminton:SG": "Court Sweeper",
+    "Football:GK": "onb.archetype.footballGk",
+    "Football:DF": "onb.archetype.footballDf",
+    "Football:MF": "onb.archetype.footballMf",
+    "Football:FW": "onb.archetype.footballFw",
+    "Basketball:G": "onb.archetype.basketballG",
+    "Basketball:F": "onb.archetype.basketballF",
+    "Basketball:C": "onb.archetype.basketballC",
+    "Futsal:PV": "onb.archetype.futsalPv",
+    "Volleyball:S": "onb.archetype.volleyballS",
+    "Volleyball:OH": "onb.archetype.volleyballOh",
+    "Padel:L": "onb.archetype.padelL",
+    "Padel:R": "onb.archetype.padelR",
+    "Tennis:BL": "onb.archetype.tennisBl",
+    "Badminton:SG": "onb.archetype.badmintonSg",
   };
   const archetype = map[key];
   if (archetype) return archetype;
-  if (skill === "pro" || skill === "advanced") return "Elite Operator";
-  if (skill === "intermediate") return "Rising Workhorse";
-  return "Discipline First";
+  if (skill === "pro" || skill === "advanced") return "onb.archetype.elite";
+  if (skill === "intermediate") return "onb.archetype.workhorse";
+  return "onb.archetype.discipline";
 }
 
 function OnboardingPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const qc = useQueryClient();
@@ -1958,7 +1965,7 @@ function OnboardingPage() {
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/5 px-3 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-gradient-gold"
                 >
                   <DiamondIcon className="h-3 w-3" still />
-                  {welcomeTagline}
+                  {t(welcomeTagline)}
                 </motion.p>
                 <motion.p
                   initial={{ opacity: 0 }}
@@ -2029,8 +2036,8 @@ function OnboardingPage() {
                         />
                       </span>
                       <div className="relative min-w-0">
-                        <p className="font-display text-sm font-bold text-pearl">{c.l}</p>
-                        <p className="text-[12px] text-mist">{c.d}</p>
+                        <p className="font-display text-sm font-bold text-pearl">{t(c.l)}</p>
+                        <p className="text-[12px] text-mist">{t(c.d)}</p>
                       </div>
                       <span className="relative ml-auto text-[10px] font-bold tabular-nums uppercase tracking-[0.2em] text-emerald-glow/70">
                         0{i + 1}
@@ -2779,6 +2786,7 @@ function SportTile({
   index: number;
   insight?: string;
 }) {
+  const { t } = useI18n();
   const Icon = sport.icon;
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
@@ -2929,7 +2937,7 @@ function SportTile({
             )}
           </AnimatePresence>
         </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{sport.desc}</span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{t(sport.desc)}</span>
         {/* Hybrid AI insight — appears once selected; tier-aware via getSportInsight. */}
         <AnimatePresence>
           {selected && insight && (
@@ -2943,7 +2951,7 @@ function SportTile({
               style={{ textShadow: `0 0 12px ${sport.from}55` }}
             >
               <span aria-hidden>✦</span>
-              {insight}
+              {t(insight)}
             </motion.span>
           )}
         </AnimatePresence>
@@ -2967,6 +2975,7 @@ function SkillCard({
   onSelect: () => void;
   index: number;
 }) {
+  const { t } = useI18n();
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
 
   const triggerRipple = (x: number, y: number) => {
@@ -3004,7 +3013,7 @@ function SkillCard({
     }
   };
 
-  const a11yLabel = `${meta.label} skill — ${meta.desc} Tier ${meta.level} of 4.`;
+  const a11yLabel = `${t(meta.label)} skill — ${t(meta.desc)} Tier ${meta.level} of 4.`;
 
   return (
     <motion.button
@@ -3122,7 +3131,7 @@ function SkillCard({
             className="font-display text-base font-bold text-pearl"
             style={selected ? { textShadow: `0 0 18px ${meta.from}80` } : undefined}
           >
-            {meta.label}
+            {t(meta.label)}
           </span>
           <AnimatePresence>
             {selected && (
@@ -3143,7 +3152,7 @@ function SkillCard({
             )}
           </AnimatePresence>
         </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{meta.desc}</span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{t(meta.desc)}</span>
 
         {/* Progression bars — fill smoothly to the tier on select,
             revert cleanly to a dim baseline on deselect. */}
@@ -3186,7 +3195,7 @@ function SkillCard({
           })}
         </span>
         <span className="sr-only" aria-live="polite">
-          {selected ? `${meta.label} selected.` : ""}
+          {selected ? `${t(meta.label)} selected.` : ""}
         </span>
       </span>
     </motion.button>
@@ -3408,7 +3417,7 @@ function PositionCard({
       </span>
 
       <span className="sr-only" aria-live="polite">
-        {selected ? `${meta.label} selected.` : ""}
+        {selected ? `${t(meta.label)} selected.` : ""}
       </span>
     </motion.button>
   );
@@ -3907,6 +3916,7 @@ function Step3PositionsBlock({
   pickedPositionSport: string;
   onSelect: (sport: string, code: string) => void;
 }) {
+  const { t } = useI18n();
   const sports = pickedSports.length > 0 ? pickedSports : ["Football"];
   const archetype =
     pickedPosition && pickedPositionSport
@@ -3925,7 +3935,7 @@ function Step3PositionsBlock({
             className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-gradient-gold"
           >
             <DiamondIcon className="h-3 w-3" still />
-            {archetype}
+            {t(archetype)}
           </motion.div>
         )}
       </AnimatePresence>
