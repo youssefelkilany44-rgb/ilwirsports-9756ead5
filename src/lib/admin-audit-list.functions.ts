@@ -113,6 +113,13 @@ export const listRecentAdminActivity = createServerFn({ method: "GET" })
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (!isAdmin) return { rows: [] };
+    return computeRecentAdminActivity(supabase);
+  });
+
+/** The five most recent audit entries with actor profiles, without the
+ * transport and role gate. Shared by listRecentAdminActivity and the
+ * dashboard bootstrap. */
+export async function computeRecentAdminActivity(supabase: any) {
     const { data: rows } = await supabase
       .from("admin_audit_log")
       .select(
@@ -137,4 +144,4 @@ export const listRecentAdminActivity = createServerFn({ method: "GET" })
         actor: profilesMap.get(r.actor_id) ?? null,
       })),
     };
-  });
+}

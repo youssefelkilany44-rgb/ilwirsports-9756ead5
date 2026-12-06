@@ -37,7 +37,12 @@ export const getAdminHealthTiles = createServerFn({ method: "GET" })
     });
     if (roleErr) throw new Error(`role_check_failed: ${roleErr.message}`);
     if (!isAdmin) throw new Error("Forbidden: admin role required");
+    return computeAdminHealthTiles();
+  });
 
+/** The health-tile read, without the transport and role-gate wrapper.
+ * Shared by getAdminHealthTiles and the dashboard bootstrap. */
+export async function computeAdminHealthTiles(): Promise<AdminHealthTiles> {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - DAY_MS).toISOString();
 
@@ -82,4 +87,4 @@ export const getAdminHealthTiles = createServerFn({ method: "GET" })
           },
       generatedAt: new Date().toISOString(),
     };
-  });
+}

@@ -10,10 +10,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
-import { listRecentUserActivity } from "@/lib/admin-user-activity.functions";
-import { getAdminHealthTiles, type HealthTileValue } from "@/lib/admin-health-tiles.functions";
-import { getAdminAnalytics } from "@/lib/admin.functions";
+import {
+  getAdminDashboardKpis,
+  getAdminDashboardActivity,
+} from "@/lib/admin-dashboard.functions";
+import { type AdminHealthTiles, type HealthTileValue } from "@/lib/admin-health-tiles.functions";
 import { logAuthFallback } from "@/lib/auth-fallback-log";
 import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
 import { isAuthError } from "@/lib/query-client";
@@ -135,22 +136,35 @@ function money(c: number) {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(c / 100);
 }
 
-function KpiCards() {
-  const fn = useServerFn(getAdminAnalytics);
-  // A lapsed session here returns the admin to this dashboard after sign-in, not to Home.
-  const signInSearch = useSignInSearch();
-  // 021 T031 / FR-017: the query never resolves to a silent null. Every outcome is a typed KPI state, and the
-  // page renders a distinct state for each, so a failed or lapsed read is never a blank grid or a zero.
-  const { data: kpi, isLoading, refetch, isFetching, dataUpdatedAt } = useQuery({
-    queryKey: ["admin-analytics"],
-    queryFn: async (): Promise<KpiResult<unknown>> => {
+type DashboardKpisQueryResult = {
+  analytics: KpiResult<unknown>;
+  healthTiles: AdminHealthTiles | null;
+  healthTilesError: boolean;
+};
+
+/**
+ * One round trip for the 60-second dashboard pair (KPI cards + health
+ * tiles). The auth-lapse synthesis the KPI grid depends on (021 T031:
+ * never a silent null) lives in this shared queryFn; both observers read
+ * their slice with select.
+ */
+function useDashboardKpisQuery() {
+  const fn = useServerFn(getAdminDashboardKpis);
+  return {
+    queryKey: ["admin-dashboard-kpis"] as const,
+    queryFn: async (): Promise<DashboardKpisQueryResult> => {
       if (isAuthLapsed()) {
         logAuthFallback("admin-analytics", "lapsed");
-        return kpiFromFailure(null, { authLapsed: true, online: true });
+        return {
+          analytics: kpiFromFailure(null, { authLapsed: true, online: true }),
+          healthTiles: null,
+          healthTilesError: true,
+        };
       }
       try {
         // The server decides ok or empty and stamps the read (021 T031). The typed result passes through unchanged.
-        return await fn();
+        const b = await fn();
+        return { analytics: b.analytics, healthTiles: b.healthTiles, healthTilesError: false };
       } catch (err) {
         const authError = isAuthError(err);
         if (authError) {
@@ -158,12 +172,36 @@ function KpiCards() {
           logAuthFallback("admin-analytics", "auth-error", undefined, err);
         }
         const online = typeof navigator === "undefined" ? true : navigator.onLine;
-        return kpiFromFailure(err, { authLapsed: authError, online });
+        return {
+          analytics: kpiFromFailure(err, { authLapsed: authError, online }),
+          healthTiles: null,
+          healthTilesError: true,
+        };
       }
     },
+  };
+}
+
+/** One round trip for the 30-second dashboard pair (user + admin activity). */
+function useDashboardActivityQuery() {
+  const fn = useServerFn(getAdminDashboardActivity);
+  return {
+    queryKey: ["admin-dashboard-activity"] as const,
+    queryFn: () => fn(),
+  };
+}
+
+function KpiCards() {
+  // A lapsed session here returns the admin to this dashboard after sign-in, not to Home.
+  const signInSearch = useSignInSearch();
+  // 021 T031 / FR-017: the query never resolves to a silent null. Every outcome is a typed KPI state, and the
+  // page renders a distinct state for each, so a failed or lapsed read is never a blank grid or a zero.
+  const { data: kpi, isLoading, refetch, isFetching, dataUpdatedAt } = useQuery({
+    ...useDashboardKpisQuery(),
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
+    select: (r) => r.analytics,
   });
 
   const data = kpi?.state === "ok" ? (kpi.value as any) : null;
@@ -448,13 +486,14 @@ function healthText(v: HealthTileValue | undefined): string {
 
 /** What broke for users and who is using the app, last 24 hours. */
 function HealthTiles() {
-  const fn = useServerFn(getAdminHealthTiles);
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin-hub-health-tiles"],
-    queryFn: () => fn(),
+  const { data: slice, isLoading, isError } = useQuery({
+    ...useDashboardKpisQuery(),
     staleTime: 30_000,
     refetchInterval: 60_000,
+    select: (r) => ({ tiles: r.healthTiles, failed: r.healthTilesError }),
   });
+  const data = slice?.tiles ?? undefined;
+  const failed = isError || (slice?.failed ?? false);
   const err = data?.clientErrors24h;
   const hasErrors = err?.state === "ready" && err.value > 0;
   const tiles: Array<{ label: string; value: string; hint: string; to: string; urgent?: boolean }> = [
@@ -467,7 +506,7 @@ function HealthTiles() {
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         Health, last 24 hours
       </h2>
-      {isError && (
+      {failed && (
         <p role="alert" className="mb-2 text-xs text-amber-200">
           Could not load health numbers. Refresh to retry.
         </p>
@@ -494,12 +533,11 @@ function HealthTiles() {
  * what admins did, which tells you nothing about the app being used.
  */
 function RecentUserActivityFeed() {
-  const fn = useServerFn(listRecentUserActivity);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin-hub-recent-user-activity"],
-    queryFn: () => fn({ data: { limit: 30 } }),
+    ...useDashboardActivityQuery(),
     staleTime: 15_000,
     refetchInterval: 30_000,
+    select: (b) => b.recentUserActivity,
   });
   const rows = data?.rows ?? [];
 
@@ -565,12 +603,11 @@ function RecentUserActivityFeed() {
 }
 
 function RecentActivityFeed() {
-  const fn = useServerFn(listRecentAdminActivity);
   const { data } = useQuery({
-    queryKey: ["admin-hub-recent-activity"],
-    queryFn: () => fn(),
+    ...useDashboardActivityQuery(),
     staleTime: 15_000,
     refetchInterval: 30_000,
+    select: (b) => b.recentAdminActivity,
   });
   const rows = data?.rows ?? [];
   return (
