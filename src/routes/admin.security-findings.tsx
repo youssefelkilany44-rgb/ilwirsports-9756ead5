@@ -328,7 +328,7 @@ function SecurityFindingsScreen() {
         />
       )}
       <div
-        className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200"
+        className="rounded-lg border border-amber-500/40 bg-amber-950/60 p-4 text-amber-100"
         data-testid="class-d-demo-banner"
       >
         <div className="flex items-center gap-2">
@@ -341,7 +341,7 @@ function SecurityFindingsScreen() {
           </Badge>
           <span className="font-semibold text-amber-100">Intentionally Local / Manual Tracker</span>
         </div>
-        <p className="mt-1.5 text-xs text-amber-200/80">
+        <p className="mt-1.5 text-sm text-amber-100">
           This surface is a manual tracking demonstration and register (backed by local state/manual entries).
           It does <strong>not</strong> execute live automated vulnerability scans or represent automated telemetry.
         </p>
