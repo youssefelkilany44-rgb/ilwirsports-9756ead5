@@ -13,6 +13,7 @@ import { sanitizeSsrHtmlResponse } from "./lib/ssr-error-sanitizer";
 import { guardClientOnlyShell } from "./lib/client-only-shell-guard";
 import { runWithRequestContext } from "./lib/worker-request-context.server";
 import { withProductHtmlCache } from "./lib/product-html-cache.server";
+import { brandedShortlinkRedirect } from "./lib/branded-shortlinks.server";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -227,6 +228,9 @@ async function normalizeCatastrophicSsrResponse(
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Branded short links (e.g. /25-duas): instant 302 before any SSR work.
+    const shortlink = brandedShortlinkRedirect(request);
+    if (shortlink) return shortlink;
     // C-RECEIPT — bind this request's own `ctx.waitUntil` for the whole
     // invocation (including the retry and error paths below), so a caught
     // best-effort task such as the free-claim receipt can continue after the
