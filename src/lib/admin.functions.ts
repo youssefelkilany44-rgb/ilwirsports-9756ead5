@@ -2761,7 +2761,32 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       } catch { /* best effort */ }
     }
 
+    // Free claims send their receipt through email_send_log, not the paid-order
+    // job table, so the order page said "no email jobs" even when a receipt went.
+    // email_send_log has no order id, so match on template + recipient + time
+    // and say so in the UI. Read-only; a read failure reports "unavailable".
+    let receiptLog: { state: "ready" | "unavailable" | "not_applicable"; rows: Array<{ status: string; created_at: string; error_message: string | null }> } = { state: "not_applicable", rows: [] };
+    if ((order as any).payment_mode === "free" && (order as any).total_cents === 0) {
+      const receiptTo = String(customerEmail ?? (order as any).guest_email ?? "").trim().toLowerCase();
+      if (!receiptTo) {
+        receiptLog = { state: "unavailable", rows: [] };
+      } else {
+        const { data: logRows, error: logErr } = await supabaseAdmin
+          .from("email_send_log")
+          .select("status, created_at, error_message")
+          .eq("template_name", "order-receipt")
+          .ilike("recipient_email", receiptTo)
+          .gte("created_at", new Date(Date.parse((order as any).created_at) - 60_000).toISOString())
+          .order("created_at", { ascending: true })
+          .limit(5);
+        receiptLog = logErr || !Array.isArray(logRows)
+          ? { state: "unavailable", rows: [] }
+          : { state: "ready", rows: logRows as any };
+      }
+    }
+
     return {
+      receiptLog,
       order: {
         ...(order as any),
         customer_email: customerEmail,

@@ -11,6 +11,7 @@ export type OrderEmailJob = {
   last_error?: string | null;
 };
 type Delivery = {state:string; jobs?:OrderEmailJob[]};
+export type ReceiptLog = {state:"ready"|"unavailable"|"not_applicable"; rows:{status:string;created_at:string;error_message?:string|null}[]};
 
 const jobCopy: Record<string,{label:string;detail:string; tone:string}> = {
   queued: {label:"Queued",detail:"Waiting for the email worker to make an attempt.",tone:"text-amber-200"},
@@ -36,8 +37,8 @@ function reasonCopy(reason:string|null|undefined) {
   return reason?"The worker recorded an unsuccessful attempt. Review the email health dashboard for details.":null;
 }
 
-export function OrderEmailStatus({delivery,orderStatus,isGuest,isFetching,checkedAt,onRefresh,onRetry,retryPending}:{
-  delivery?:Delivery;orderStatus:string;isGuest:boolean;isFetching:boolean;checkedAt:number;
+export function OrderEmailStatus({delivery,receiptLog,orderStatus,isGuest,isFetching,checkedAt,onRefresh,onRetry,retryPending}:{
+  delivery?:Delivery;receiptLog?:ReceiptLog;orderStatus:string;isGuest:boolean;isFetching:boolean;checkedAt:number;
   onRefresh:()=>Promise<"ready"|"unavailable">;
   onRetry:(id:string)=>void;retryPending:boolean;
 }) {
@@ -92,6 +93,16 @@ export function OrderEmailStatus({delivery,orderStatus,isGuest,isFetching,checke
             className="mt-2 min-h-11 rounded-lg border border-amber-400/40 px-3 text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">Retry email</button>}
         </div>;
       })}
+    {receiptLog&&receiptLog.state!=="not_applicable"&&<div className="rounded-lg border border-border/60 p-3" data-testid="free-claim-receipt-log">
+      <p className="font-medium text-foreground">Free-claim receipt</p>
+      {receiptLog.state==="unavailable"?<p className="mt-1 text-amber-200">The send log could not be read for this order. This does not prove no receipt was sent.</p>:
+        receiptLog.rows.length===0?<p className="mt-1 text-amber-200">No receipt is recorded in the send log for this customer since the claim.</p>:
+        receiptLog.rows.map((r,i)=>{const when=dateText(r.created_at);return <p key={i} className="mt-1 text-muted-foreground">
+          <span className={r.status==="sent"?"font-semibold text-emerald-300":"font-semibold text-amber-200"}>{r.status==="sent"?"Receipt sent":r.status==="suppressed"?"Receipt suppressed":"Receipt "+r.status}</span>
+          {when&&<> · <time dateTime={when.iso}>{when.label}</time></>}
+        </p>;})}
+      <p className="mt-1 text-muted-foreground">Matched by customer address and time, since the send log has no order id.</p>
+    </div>}
     <p className="text-muted-foreground">A provider acceptance is not proof of delivery. Delivered or bounced outcomes are not shown unless verified for the specific message.</p>
   </div>;
 }

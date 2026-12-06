@@ -391,7 +391,7 @@ function OrderDetailPage() {
     );
   }
 
-  const { order: o, payments, notes, timeline, delivery } = d;
+  const { order: o, payments, notes, timeline, delivery, receiptLog } = d as typeof d & { receiptLog?: import("@/components/admin/OrderEmailStatus").ReceiptLog };
   const status = o.status as string;
   const presentationKind = merchantOrderPresentationKind(o);
   const physicalFulfilment = presentationKind === "physical";
@@ -788,6 +788,7 @@ function OrderDetailPage() {
           <OrderEmailStatus
             key={id+":"+actor+":"+actorRevision}
             delivery={delivery}
+            receiptLog={receiptLog}
             orderStatus={status}
             isGuest={!!o.guest_email}
             isFetching={isFetching}
