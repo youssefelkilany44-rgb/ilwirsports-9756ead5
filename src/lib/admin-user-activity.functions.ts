@@ -87,7 +87,17 @@ export const listRecentUserActivity = createServerFn({ method: "POST" })
     });
     if (roleErr) throw new Error(`role_check_failed: ${roleErr.message}`);
     if (!isAdmin) throw new Error("Forbidden: admin role required");
+    return computeRecentUserActivity(supabase, data);
+  });
 
+export type RecentUserActivityInput = z.infer<typeof InputSchema>;
+
+/** The recent-user-activity read, without the transport and role gate.
+ * Shared by listRecentUserActivity and the dashboard bootstrap. */
+export async function computeRecentUserActivity(
+  supabase: any,
+  data: RecentUserActivityInput,
+): Promise<{ rows: UserActivityRow[] }> {
     let q = supabase
       .from("analytics_events")
       .select("id, name, props, user_id, path, created_at")
@@ -133,4 +143,4 @@ export const listRecentUserActivity = createServerFn({ method: "POST" })
         };
       }),
     };
-  });
+}

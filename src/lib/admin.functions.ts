@@ -3074,6 +3074,14 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId);
+    return computeAdminAnalytics();
+  });
+
+/**
+ * The dashboard KPI card stats, without the transport and staff-gate
+ * wrapper. Shared by getAdminAnalytics and the dashboard bootstrap.
+ */
+export async function computeAdminAnalytics() {
     const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
     // orders_today is the KL business calendar day, not a rolling 24h window
     // (which at 00:05 MYT still counted yesterday as "today").
@@ -3229,7 +3237,7 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
       stats,
       generated_at: new Date().toISOString(),
     });
-  });
+}
 
 // ============ RECENT ACTIVITY ============
 
