@@ -1930,7 +1930,12 @@ export const listManualReviewQueue = createServerFn({ method: "GET" })
       throw new Error(`[queue_load_failed] ${error.message} — refresh the page`);
     }
 
-    const rawRows = (payments ?? []) as Array<Record<string, any>>;
+    // Sandbox/test orders are not real money waiting on a human. One sat in
+    // this queue since Nov 3 and read as a live approval. Hidden here; the
+    // payment and order rows themselves are untouched.
+    const rawRows = ((payments ?? []) as Array<Record<string, any>>).filter(
+      (p) => p.orders?.payment_mode !== "sandbox",
+    );
     const orderIds = Array.from(
       new Set(rawRows.map((p) => (p.order_id ? String(p.order_id) : "")).filter(Boolean)),
     );
