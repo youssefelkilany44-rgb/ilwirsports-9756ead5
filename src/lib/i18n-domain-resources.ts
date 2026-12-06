@@ -34,6 +34,7 @@ import { paymentsCopy } from "@/lib/i18n/domains/payments";
 import { sessionsLineupCopy } from "@/lib/i18n/domains/sessions-lineup";
 import { sessionManageSheetCopy } from "@/lib/i18n/domains/session-manage-sheet";
 import { sessionsLineupHostCopy } from "@/lib/i18n/domains/sessions-lineup-host";
+import { sessionsHostCopy } from "@/lib/i18n/domains/sessions-host";
 import { sessionsPageCopy } from "@/lib/i18n/domains/sessions-page";
 import { sessionsReviewCopy } from "@/lib/i18n/domains/sessions-review";
 import { sessionsReviewGuestCopy } from "@/lib/i18n/domains/sessions-review-guest";
@@ -84,6 +85,7 @@ const DOMAIN_FILES = [
   paymentsCopy,
   sessionsLineupCopy,
   sessionsLineupHostCopy,
+  sessionsHostCopy,
   sessionManageSheetCopy,
   sessionsPageCopy,
   sessionsReviewCopy,
@@ -156,6 +158,7 @@ const en = {
   ...paymentsCopy.en,
   ...sessionsLineupCopy.en,
   ...sessionsLineupHostCopy.en,
+  ...sessionsHostCopy.en,
   ...sessionManageSheetCopy.en,
   ...sessionsPageCopy.en,
   ...sessionsReviewCopy.en,
