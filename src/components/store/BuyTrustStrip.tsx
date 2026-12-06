@@ -16,7 +16,7 @@ export type BuyTrustKind = string | null | undefined;
 
 type Item = { icon: LucideIcon; key: string };
 
-export function buyTrustItems(kind: BuyTrustKind): Item[] {
+export function buyTrustItems(kind: BuyTrustKind, opts?: { hideReturns?: boolean }): Item[] {
   const secure: Item = { icon: Lock, key: "store.pdp.trustStrip.secure" };
   if (kind === "digital_download") {
     return [
@@ -32,17 +32,30 @@ export function buyTrustItems(kind: BuyTrustKind): Item[] {
       { icon: UserCheck, key: "store.pdp.trustStrip.accountBound" },
     ];
   }
-  return [
+  const items = [
     secure,
     { icon: Truck, key: "store.pdp.trustStrip.trackedDelivery" },
     { icon: RotateCcw, key: "store.pdp.trustStrip.easyReturns" },
   ];
+  // Product-level opt-out (metadata.returns_promise === false) drops the
+  // returns line until the owner confirms a returns policy for that product.
+  return opts?.hideReturns
+    ? items.filter((i) => i.key !== "store.pdp.trustStrip.easyReturns")
+    : items;
 }
 
-export function BuyTrustStrip({ kind, compact = false }: { kind: BuyTrustKind; compact?: boolean }) {
+export function BuyTrustStrip({
+  kind,
+  compact = false,
+  hideReturns = false,
+}: {
+  kind: BuyTrustKind;
+  compact?: boolean;
+  hideReturns?: boolean;
+}) {
   const { t } = useI18n();
   if (kind === "external_link") return null;
-  const items = buyTrustItems(kind);
+  const items = buyTrustItems(kind, { hideReturns });
   return (
     <ul
       data-testid="pdp-buy-trust-strip"

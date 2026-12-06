@@ -753,6 +753,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // Quantity-break ladder (e.g. 1 / 2 / 3 piece): resolved against real variants
   // so the advertised tier price is exactly the price checkout charges. When it
   // resolves, the tier cards replace the plain variant pills below.
+  // Product-level returns-line opt-out (owner has not confirmed a returns
+  // policy for this product): metadata.returns_promise === false hides the
+  // 14-day trust item on this PDP only.
+  const hideReturnsPromise = (data?.product as { metadata?: { returns_promise?: unknown } } | undefined)
+    ?.metadata?.returns_promise === false;
   const quantityBreaks = useMemo(
     () => resolveQuantityBreaks(data?.product?.metadata, variants, data?.product?.price_cents ?? 0),
     [data?.product?.metadata, data?.product?.price_cents, variants],
@@ -2098,7 +2103,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               the docked Buy bar sits (desktop renders it inside the inline CTA). */}
           {!isExternalLink && priceReady && (
             <div className="mt-6 lg:hidden" data-testid="pdp-buy-trust-strip-mobile">
-              <BuyTrustStrip kind={kind} />
+              <BuyTrustStrip kind={kind} hideReturns={hideReturnsPromise} />
             </div>
           )}
 
@@ -2157,7 +2162,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 </div>
               )}
               {source==="live"&&mode==="real"&&isFreeLine&&isPurchasable&&priceReady&&!membershipRequired&&<PublicFreeRewardOffer key={product.id} productId={product.id} signedIn={authConfirmed&&!!user?.id}/>}
-              <BuyTrustStrip kind={kind} />
+              <BuyTrustStrip kind={kind} hideReturns={hideReturnsPromise} />
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   data-testid="pdp-primary-cta"
@@ -2787,7 +2792,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           // Buy. Below 420px the ≤80px bar budget (T083) wins; the same strip
           // renders in the page flow above the buy area instead.
           <div className="hidden min-[420px]:block">
-            <BuyTrustStrip kind={kind} compact />
+            <BuyTrustStrip kind={kind} compact hideReturns={hideReturnsPromise} />
           </div>
         )}
         {priceReady && !added && goodsSavedCents > 0 && (

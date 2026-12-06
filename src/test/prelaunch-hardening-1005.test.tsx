@@ -102,9 +102,9 @@ describe("F-012 anon power-up PDP", () => {
 
 describe("Owner request — 3 trust icons above Buy", () => {
   it("is rendered on desktop above the CTA and on mobile in the page flow", () => {
-    expect(PDP).toContain("<BuyTrustStrip kind={kind} />");
+    expect(PDP).toContain("<BuyTrustStrip kind={kind} hideReturns={hideReturnsPromise} />");
     expect(PDP).toContain('data-testid="pdp-buy-trust-strip-mobile"');
-    expect(PDP).toContain("<BuyTrustStrip kind={kind} compact />");
+    expect(PDP).toContain("<BuyTrustStrip kind={kind} compact hideReturns={hideReturnsPromise} />");
   });
   it("is honest per product kind", () => {
     expect(buyTrustItems("physical").map((i) => i.key)).toEqual([
