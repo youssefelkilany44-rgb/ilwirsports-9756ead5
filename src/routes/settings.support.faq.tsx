@@ -4,40 +4,19 @@ import { ArrowLeft, ChevronDown, HelpCircle, Mail } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BackButton } from "@/components/navigation/BackButton";
+import { translate, useI18n } from "@/lib/i18n";
 
-const FAQ: Array<{ q: string; a: string }> = [
-  {
-    q: "What is ILWIR?",
-    a: "ILWIR is a luxury operating system for Muslim athletes — sessions, clubs, deen, and community held together by Barakah.",
-  },
-  {
-    q: "How do I host a session?",
-    a: "Open Sessions, tap the host button, choose your sport, time, venue and capacity. Invitations and chat are created automatically.",
-  },
-  {
-    q: "How do invites and joining work?",
-    a: "You can share a session link, QR code, or invite friends directly. Hosts can approve requests when the session requires it.",
-  },
-  {
-    q: "What is Barakah mode?",
-    a: "Barakah mode calms the interface, honors prayer windows, and surfaces Islamic ambience like dhikr, Jumu'ah cues, and a Ramadan glow.",
-  },
-  {
-    q: "How do I change notifications?",
-    a: "Settings → Notifications. You can test a real push, set quiet hours, and tune per-category alerts.",
-  },
-  {
-    q: "How do I export my data?",
-    a: "Settings → Data → Export my data. You'll download a full JSON archive of your profile, sessions, notifications, blocks, and reports.",
-  },
-  {
-    q: "How do I delete my account?",
-    a: "Settings → Data → Delete account. Deletion happens after a 30-day grace period — you can cancel any time during that window.",
-  },
-  {
-    q: "I found a bug or have feedback. How do I reach you?",
-    a: "Email support@ilwirsports.app and we'll respond within two business days.",
-  },
+// FAQ copy lives in the settings-support i18n domain (ssu.faq.*). The static
+// JSON-LD below renders the English originals via translate("en", ...).
+const FAQ: Array<{ qKey: string; aKey: string }> = [
+  { qKey: "ssu.faq.q1", aKey: "ssu.faq.a1" },
+  { qKey: "ssu.faq.q2", aKey: "ssu.faq.a2" },
+  { qKey: "ssu.faq.q3", aKey: "ssu.faq.a3" },
+  { qKey: "ssu.faq.q4", aKey: "ssu.faq.a4" },
+  { qKey: "ssu.faq.q5", aKey: "ssu.faq.a5" },
+  { qKey: "ssu.faq.q6", aKey: "ssu.faq.a6" },
+  { qKey: "ssu.faq.q7", aKey: "ssu.faq.a7" },
+  { qKey: "ssu.faq.q8", aKey: "ssu.faq.a8" },
 ];
 
 export const Route = createFileRoute("/settings/support/faq")({
@@ -52,8 +31,8 @@ export const Route = createFileRoute("/settings/support/faq")({
           "@type": "FAQPage",
           mainEntity: FAQ.map((item) => ({
             "@type": "Question",
-            name: item.q,
-            acceptedAnswer: { "@type": "Answer", text: item.a },
+            name: translate("en", item.qKey),
+            acceptedAnswer: { "@type": "Answer", text: translate("en", item.aKey) },
           })),
         }),
       },
@@ -63,6 +42,7 @@ export const Route = createFileRoute("/settings/support/faq")({
 });
 
 function FaqPage() {
+  const { t } = useI18n();
   const [open, setOpen] = useState<number | null>(0);
   return (
     <div className="relative min-h-dvh bg-background pb-24">
@@ -78,9 +58,9 @@ function FaqPage() {
         <BackButton fallbackTo="/chats" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            Help
+            {t("ssu.helpEyebrow")}
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">FAQ</h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">{t("ssu.faq.title")}</h1>
         </div>
       </header>
 
@@ -90,7 +70,7 @@ function FaqPage() {
             {FAQ.map((item, i) => {
               const expanded = open === i;
               return (
-                <li key={item.q}>
+                <li key={item.qKey}>
                   <button
                     type="button"
                     onClick={() => setOpen(expanded ? null : i)}
@@ -99,14 +79,14 @@ function FaqPage() {
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <HelpCircle className="h-4 w-4 shrink-0 text-emerald-glow" />
-                      <span className="text-sm text-pearl">{item.q}</span>
+                      <span className="text-sm text-pearl">{t(item.qKey)}</span>
                     </span>
                     <ChevronDown
                       className={`h-4 w-4 shrink-0 text-mist transition-transform ${expanded ? "rotate-180" : ""}`}
                     />
                   </button>
                   {expanded && (
-                    <p className="px-5 pb-5 text-[13px] leading-relaxed text-mist">{item.a}</p>
+                    <p className="px-5 pb-5 text-[13px] leading-relaxed text-mist">{t(item.aKey)}</p>
                   )}
                 </li>
               );
@@ -119,11 +99,11 @@ function FaqPage() {
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-emerald-glow/30 bg-emerald-glow/5 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-glow transition hover:bg-emerald-glow/10"
         >
           <Mail className="h-4 w-4" />
-          Contact support
+          {t("ssu.contactSupport")}
         </a>
 
         <p className="mt-4 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-          No Ego. Just ILWIR.
+          {t("ssu.signoff")}
         </p>
       </main>
     </div>
