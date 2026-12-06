@@ -6,7 +6,7 @@ import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { MetaCatalogReadinessCard } from "@/components/admin/MetaCatalogReadinessCard";
 import { getAdminConnectorStatuses } from "@/lib/admin-connectors.functions";
 import { summarizeConnectorEvidence, type ConnectorEvidence, type ConnectorState } from "@/lib/admin-connector-status";
-import { useI18n } from "@/lib/i18n";
+import { translate } from "@/lib/i18n";
 
 const LOVABLE_CONNECTOR_GUIDE = "https://docs.lovable.dev/integrations/introduction";
 
@@ -138,7 +138,9 @@ function formatDate(value: string | null, locale: string, t: (key: string) => st
 }
 
 function ConnectorsPage() {
-  const { t, locale } = useI18n();
+  // Admin is English-only. The visitor's app language must not leak in here.
+  const locale = "en-GB";
+  const t = (key: string, values?: Record<string, string | number>) => translate("en", key, values);
   const fetchStatuses = useServerFn(getAdminConnectorStatuses);
   const query = useQuery({
     queryKey: ["admin-connector-statuses"],

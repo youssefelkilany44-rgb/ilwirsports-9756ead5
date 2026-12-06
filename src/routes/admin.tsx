@@ -46,6 +46,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
+import { translate } from "@/lib/i18n";
 import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 // Supabase persists browser sessions in localStorage. SSR has no session to
@@ -392,8 +393,9 @@ const ADMIN_NAV_LABELS: Record<string, string> = Object.fromEntries(
   NAV_SECTIONS.flatMap((section) => section.items.map((item) => [item.to, item.label])),
 );
 
-function adminNavItemLabel(to: string, label: string, t: (key: string) => string) {
-  return to === "/admin/connectors" ? t("admin.connectors.nav") : label;
+function adminNavItemLabel(to: string, label: string, _t: (key: string) => string) {
+  // Admin is English-only: ignore the visitor's app language.
+  return to === "/admin/connectors" ? translate("en", "admin.connectors.nav") : label;
 }
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
