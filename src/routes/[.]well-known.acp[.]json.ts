@@ -1,6 +1,6 @@
 /**
  * R173 — Dynamic /.well-known/acp.json (Agentic Commerce Protocol feed).
- * Authoritatively denominated in MYR (Malaysia), gates enable_checkout on hitpay_settings.mode,
+ * Authoritatively denominated in MYR (Malaysia), enable_checkout derived from public catalogue data only,
  * includes free digital products cleanly, omits bogus slug GTINs, and never caches stale edits.
  */
 import { createFileRoute } from "@tanstack/react-router";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/.well-known/acp.json")({
 
         try {
           const client = getPublicStoreClient();
-          const [{ data: products, error: pErr }, { data: rates }, { data: hp }] =
+          const [{ data: products, error: pErr }, { data: rates }] =
             await Promise.all([
               client
                 .from("store_public_products")
@@ -43,16 +43,10 @@ export const Route = createFileRoute("/.well-known/acp.json")({
               supabaseAdmin
                 .from("shipping_rates")
                 .select("region, flat_rate_cents, free_over_cents"),
-              supabaseAdmin
-                .from("hitpay_settings")
-                .select("mode")
-                .eq("id", 1)
-                .maybeSingle(),
             ]);
 
           if (pErr) throw pErr;
           const eligible = (products ?? []).filter(isPublicCatalogueEligible);
-          const hitpayMode = hp?.mode === "live" ? "live" : "sandbox";
 
           const items = (eligible as any[]).map((p) => {
             const meta = (p.metadata ?? {}) as Record<string, unknown>;
@@ -83,7 +77,13 @@ export const Route = createFileRoute("/.well-known/acp.json")({
               is_free: isFree,
               availability: p.preorder ? "preorder" : "in_stock",
               enable_search: true,
-              enable_checkout: hitpayMode === "live" || isFree,
+              // Derived from public catalogue data only. The PSP sandbox/live
+              // mode is internal payment-stack posture and is never published
+              // here; checkout creation enforces it server-side. Caveat: in
+              // sandbox mode agents may attempt checkouts that then run in
+              // the PSP's sandbox - accepted tradeoff per security triage
+              // (one public bit beats leaking the mode itself).
+              enable_checkout: true,
               checkout_url: isFree
                 ? `https://ilwirsports.app/product/${p.slug}`
                 : `https://ilwirsports.app/checkout/guest?product=${encodeURIComponent(String(p.slug))}`,
