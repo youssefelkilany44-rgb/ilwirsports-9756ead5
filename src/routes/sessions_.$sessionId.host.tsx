@@ -66,18 +66,19 @@ import { ParticipantActionSheet } from "@/components/sessions/ParticipantActionS
 
 // Friendly, one-line-per-tab hint copy. Rendered under the tab row in place
 // of the removed HostSurfaceGuideSlot block.
-const TAB_HINTS: Record<
-  "overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls",
-  string
-> = {
-  overview: "Your session at a glance — roster, attendance, and quick actions.",
-  people: "Manage who's in — message, mark attendance, or remove players.",
-  fixtures: "Draw teams and plan the match-ups for this session.",
-  arena: "Open the live timer + scoreboard when kickoff is close.",
-  mvp: "Pick the standout player once the session wraps.",
-  xp: "See the XP awarded to players for this session.",
-  polls: "Ask the squad quick questions — kickoff time, team choice, anything.",
-};
+function buildTabHints(
+  t: (key: string) => string,
+): Record<"overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls", string> {
+  return {
+    overview: t("sessions.host.tabHint.overview"),
+    people: t("sessions.host.tabHint.people"),
+    fixtures: t("sessions.host.tabHint.fixtures"),
+    arena: t("sessions.host.tabHint.arena"),
+    mvp: t("sessions.host.tabHint.mvp"),
+    xp: t("sessions.host.tabHint.xp"),
+    polls: t("sessions.host.tabHint.polls"),
+  };
+}
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   // Gated on the browser session (localStorage): render on the client, or a
@@ -93,10 +94,10 @@ export const Route = createFileRoute("/sessions_/$sessionId/host")({
       .eq("id", params.sessionId)
       .single();
     if (error || !session) {
-      return { hostAccessError: "This session could not be found or is no longer available." };
+      return { hostAccessError: "sessions.host.err.notFound" };
     }
     if (session.host_id !== uid) {
-      return { hostAccessError: "Only the session host can open Host Operations." };
+      return { hostAccessError: "sessions.host.err.hostOnly" };
     }
     return { hostAccessError: null };
   },
@@ -104,29 +105,31 @@ export const Route = createFileRoute("/sessions_/$sessionId/host")({
   component: HostDashboard,
 });
 
-function getHostDashboardErrorMessage(error: unknown) {
+function getHostDashboardErrorMessage(error: unknown, t: (key: string) => string) {
   if (error instanceof Response) {
-    if (error.status === 401) return "Please sign in again to open Host Operations.";
-    if (error.status === 403) return "Only the session host can open Host Operations.";
-    return "Host Operations is unavailable right now. Please try again.";
+    if (error.status === 401) return t("sessions.host.err.signIn");
+    if (error.status === 403) return t("sessions.host.err.hostOnly");
+    return t("sessions.host.err.unavailable");
   }
   const message = error instanceof Error ? error.message : String(error ?? "");
   if (!message || message === "[object Response]") {
-    return "Host Operations is unavailable right now. Please try again.";
+    return t("sessions.host.err.unavailable");
   }
   if (message.toLowerCase().includes("not the host")) {
-    return "Only the session host can open Host Operations.";
+    return t("sessions.host.err.hostOnly");
   }
   if (message.toLowerCase().includes("session not found")) {
-    return "This session could not be found or is no longer available.";
+    return t("sessions.host.err.notFound");
   }
   return message;
 }
 
 function HostDashboard() {
+  const { t } = useI18n();
+  const tabHints = buildTabHints(t);
   const { sessionId } = Route.useParams();
   const routeContext = Route.useRouteContext() as { hostAccessError?: string | null };
-  const hostAccessError = routeContext.hostAccessError ?? null;
+  const hostAccessError = routeContext.hostAccessError ? t(routeContext.hostAccessError) : null;
   const fn = useServerFn(getHostDashboard);
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
@@ -231,14 +234,14 @@ function HostDashboard() {
 
   useEffect(() => {
     if (!error) return;
-    toast.error(getHostDashboardErrorMessage(error));
+    toast.error(getHostDashboardErrorMessage(error, t));
   }, [error]);
 
   if (hostAccessError || error) {
     return (
       <ErrorShell
         sessionId={sessionId}
-        message={hostAccessError ?? getHostDashboardErrorMessage(error)}
+        message={hostAccessError ?? getHostDashboardErrorMessage(error, t)}
       />
     );
   }
@@ -258,7 +261,7 @@ function HostDashboard() {
           <button
             type="button"
             onClick={() => setNotifyOpen(true)}
-            aria-label="Notify participants"
+            aria-label={t("sessions.host.notify")}
             className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-emerald)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
           >
             <Send className="h-3.5 w-3.5" />
@@ -267,7 +270,7 @@ function HostDashboard() {
           <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId }}
-            aria-label="Open attendance scanner"
+            aria-label={t("sessions.host.openScannerAria")}
             className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold shadow-emerald-soft"
           >
             <ScanLine className="h-3.5 w-3.5" />
@@ -290,7 +293,7 @@ function HostDashboard() {
               ["fixtures", "Fixtures"],
               ["arena", "Arena"],
               ["mvp", "MVP"],
-              ["xp", "XP Feed"],
+              ["xp", t("sessions.host.xpFeed")],
               ["polls", "Polls"],
             ] as const
           ).map(([k, label]) => (
@@ -310,7 +313,7 @@ function HostDashboard() {
 
         {/* Per-tab one-liner — friendly, muted, no big card. Replaces the old
           Host Console guide block. */}
-        <p className="px-5 pt-2 text-[12px] leading-snug text-mist">{TAB_HINTS[tab]}</p>
+        <p className="px-5 pt-2 text-[12px] leading-snug text-mist">{tabHints[tab]}</p>
 
         {isLoading && (
           <div className="grid place-items-center py-16 text-mist">
@@ -359,7 +362,7 @@ function HostDashboard() {
           type="button"
           onClick={() => setEmailOpen(true)}
           className="fixed bottom-[calc(env(safe-area-inset-bottom)+6rem)] right-4 z-40 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-card/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.5)]"
-          aria-label="Email participants"
+          aria-label={t("sessions.host.emailParticipants")}
         >
           <Send className="h-3.5 w-3.5" />
           Email
@@ -370,6 +373,7 @@ function HostDashboard() {
 }
 
 function ErrorShell({ sessionId, message }: { sessionId: string; message: string }) {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-background px-5 pt-20 text-center">
       <h1 className="font-display text-lg font-bold text-pearl">Host access only</h1>
@@ -379,13 +383,14 @@ function ErrorShell({ sessionId, message }: { sessionId: string; message: string
         params={{ sessionId }}
         className="mt-5 inline-block rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
       >
-        Back to session
+        {t("sessions.host.backToSession")}
       </Link>
     </div>
   );
 }
 
 function Overview({ data, sessionId }: { data: any; sessionId: string }) {
+  const { t } = useI18n();
   const exportCsv = useServerFn(exportAttendanceCsv);
   const reconcile = useServerFn(reconcileAttendance);
   const queryClient = useQueryClient();
@@ -401,7 +406,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
     { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
     { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
     {
-      label: "Left / Removed",
+      label: t("sessions.host.leftRemoved"),
       value: data.grouped.cancelled.length,
       icon: XCircle,
       tone: "neutral",
@@ -422,9 +427,9 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success("Attendance CSV downloaded");
+      toast.success(t("sessions.host.csvAttendanceDownloaded"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Export failed");
+      toast.error(e?.message ?? t("sessions.host.exportFailed"));
     } finally {
       setDownloading(false);
     }
@@ -441,7 +446,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
 
   async function handleReconcile() {
     if (selected.size === 0) {
-      toast.error("Select at least one participant.");
+      toast.error(t("sessions.host.selectOneParticipant"));
       return;
     }
     setReconciling(true);
@@ -464,7 +469,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
         queryKey: ["host-dashboard", sessionId],
       });
     } catch (e: any) {
-      toast.error(e?.message ?? "Reconcile failed");
+      toast.error(e?.message ?? t("sessions.host.reconcileFailed"));
     } finally {
       setReconciling(false);
     }
@@ -526,7 +531,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       <div className="rounded-2xl border border-emerald-core/40 bg-card p-4">
         <div className="flex items-center justify-between">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Attendance rate
+            {t("sessions.host.attendanceRate")}
           </p>
           <p className="font-display text-xl font-bold text-pearl">{data.attendanceRate ?? 0}%</p>
         </div>
@@ -548,7 +553,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            {downloading ? "Preparing…" : "Export CSV"}
+            {downloading ? t("sessions.host.preparing") : t("sessions.host.exportCsv")}
           </button>
           <button
             onClick={() => setReconcileOpen((v) => !v)}
@@ -567,7 +572,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             className="flex items-center gap-1.5 rounded-full border border-border bg-black/30 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
           >
             <History className="h-3.5 w-3.5" />
-            Audit log
+            {t("sessions.host.auditLog")}
           </button>
         </div>
       </div>
@@ -588,14 +593,11 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
           >
             <div className="p-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                Reconcile attendance
+                {t("sessions.host.reconcileAttendance")}
               </p>
-              <p className="mt-1 text-[11px] text-mist">
-                Select joined participants who showed up but weren't scanned. Marking them attended
-                writes an audit log entry.
-              </p>
+              <p className="mt-1 text-[11px] text-mist">{t("sessions.host.reconcileHint")}</p>
               {data.grouped.joined.length === 0 ? (
-                <p className="mt-3 text-[12px] text-mist">No outstanding joined participants.</p>
+                <p className="mt-3 text-[12px] text-mist">{t("sessions.host.noOutstanding")}</p>
               ) : (
                 <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-1">
                   {data.grouped.joined.map((p: any) => {
@@ -644,7 +646,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={280}
-                placeholder="Audit note (optional, e.g. 'arrived late, host confirmed')"
+                placeholder={t("sessions.host.auditNotePlaceholder")}
                 className="mt-3 w-full rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
               />
               <div className="mt-3 flex items-center justify-between">
@@ -656,7 +658,9 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                   disabled={reconciling || selected.size === 0}
                   className="rounded-full bg-gradient-emerald px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
                 >
-                  {reconciling ? "Saving…" : "Mark attended"}
+                  {reconciling
+                    ? t("sessions.host.savingEllipsis")
+                    : t("sessions.host.markAttended")}
                 </button>
               </div>
             </div>
@@ -667,20 +671,18 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Recent scans
+            {t("sessions.host.recentScans")}
           </p>
           <Link
             to="/sessions/$sessionId/scan"
             params={{ sessionId: data.session.id }}
             className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold"
           >
-            Open scanner
+            {t("sessions.host.openScanner")}
           </Link>
         </div>
         {!data.recentScans || data.recentScans.length === 0 ? (
-          <p className="mt-3 text-[12px] text-mist">
-            No scans yet. Open the scanner to welcome the squad.
-          </p>
+          <p className="mt-3 text-[12px] text-mist">{t("sessions.host.noScans")}</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {data.recentScans.slice(0, 5).map((s: any) => (
@@ -721,9 +723,9 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Payments</p>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <Mini label="Pending" value={data.paymentSummary.pending} />
-          <Mini label="Approved" value={data.paymentSummary.approved} />
-          <Mini label="Rejected" value={data.paymentSummary.rejected} />
+          <Mini label={t("sessions.host.miniPending")} value={data.paymentSummary.pending} />
+          <Mini label={t("sessions.host.miniApproved")} value={data.paymentSummary.approved} />
+          <Mini label={t("sessions.host.miniRejected")} value={data.paymentSummary.rejected} />
         </div>
         <p className="mt-3 text-center text-[12px] text-mist">
           Approved total:{" "}
@@ -745,6 +747,7 @@ function AuditLogDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const fn = useServerFn(getAttendanceAuditLog);
   const queryClient = useQueryClient();
   const [pulseId, setPulseId] = useState<string | null>(null);
@@ -794,7 +797,7 @@ function AuditLogDrawer({
           />
           <motion.aside
             role="dialog"
-            aria-label="Attendance audit log"
+            aria-label={t("sessions.host.auditLogAria")}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -804,10 +807,10 @@ function AuditLogDrawer({
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-                  Live · Audit log
+                  {t("sessions.host.liveAuditLog")}
                 </p>
                 <h2 className="font-display text-base font-bold text-pearl">
-                  Reconciliation activity
+                  {t("sessions.host.reconciliationActivity")}
                 </h2>
               </div>
               <button
@@ -817,7 +820,7 @@ function AuditLogDrawer({
                     queryKey: ["host-audit-log", sessionId],
                   });
                 }}
-                aria-label="Close audit log"
+                aria-label={t("sessions.host.closeAuditLog")}
                 className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
               >
                 <X className="h-4 w-4" />
@@ -831,7 +834,7 @@ function AuditLogDrawer({
                 </div>
               ) : entries.length === 0 ? (
                 <p className="py-10 text-center text-[12px] text-mist">
-                  No audit entries yet. Manual check-ins will stream here in real time.
+                  {t("sessions.host.noAuditEntries")}
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -852,7 +855,7 @@ function AuditLogDrawer({
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                                {labelForAction(e.action)}
+                                {labelForAction(e.action, t)}
                               </span>
                               {e.source ? (
                                 <span
@@ -864,7 +867,7 @@ function AuditLogDrawer({
                                       : "border-border bg-black/30 text-mist")
                                   }
                                 >
-                                  {labelForSource(e.source)}
+                                  {labelForSource(e.source, t)}
                                 </span>
                               ) : null}
                             </div>
@@ -902,15 +905,15 @@ function AuditLogDrawer({
   );
 }
 
-function labelForAction(action: string) {
+function labelForAction(action: string, t: (key: string) => string) {
   switch (action) {
     case "manual_check_in":
       // D-04: this action is only ever written by the host override path
       // (source='host_override'). Calling it a "check-in" made an unverified
       // manual action read exactly like a verified QR check-in.
-      return "Host override";
+      return t("sessions.host.action.hostOverride");
     case "undo_check_in":
-      return "Undo check-in";
+      return t("sessions.host.action.undoCheckIn");
     default:
       return action.replace(/_/g, " ");
   }
@@ -922,16 +925,16 @@ function labelForAction(action: string) {
  * the difference between verified and unverified attendance is visible to a
  * host. Rendering it is what stops an override masquerading as verification.
  */
-function labelForSource(source: string) {
+function labelForSource(source: string, t: (key: string) => string) {
   switch (source) {
     case "host_override":
-      return "QR bypassed";
+      return t("sessions.host.source.qrBypassed");
     case "self_qr":
-      return "Self QR";
+      return t("sessions.host.source.selfQr");
     case "host_reconcile":
-      return "Bulk reconcile";
+      return t("sessions.host.source.hostReconcile");
     case "host_action":
-      return "Host action";
+      return t("sessions.host.source.hostAction");
     default:
       return source.replace(/_/g, " ");
   }
@@ -950,18 +953,19 @@ type RosterFilter = "all" | "approved" | "pending_receipt" | "attended";
 
 const FILTER_LABEL: Record<RosterFilter, string> = {
   all: "All",
-  approved: "Approved payments",
-  pending_receipt: "Pending receipts",
+  approved: t("sessions.host.approvedPayments"),
+  pending_receipt: t("sessions.host.pendingReceipts"),
   attended: "Attended",
 };
 
 function People({ data, sessionId }: { data: any; sessionId: string }) {
+  const { t } = useI18n();
   const allGroups: [string, any[]][] = [
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
     ["No-show", data.grouped.noShow ?? []],
-    ["Left / Removed", data.grouped.cancelled],
+    [t("sessions.host.leftRemoved"), data.grouped.cancelled],
   ];
 
   const [filter, setFilter] = useState<RosterFilter>("all");
@@ -994,7 +998,7 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
       return {
         label: "Free",
         tone: "neutral" as const,
-        plain: "Free session",
+        plain: t("sessions.host.freeSession"),
         status: "free",
         method: null as string | null,
       };
@@ -1010,16 +1014,23 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
       };
     if (p.status === "approved")
       return {
-        label: p.method === "venue" ? "Paid · Venue" : "Paid · Receipt",
-        plain: p.method === "venue" ? "Paid at venue" : "Paid (receipt approved)",
+        label: p.method === "venue" ? t("sessions.host.paidVenue") : t("sessions.host.paidReceipt"),
+        plain:
+          p.method === "venue"
+            ? t("sessions.host.paidAtVenue")
+            : t("sessions.host.paidReceiptApproved"),
         tone: "emerald" as const,
         status: "approved",
         method: p.method,
       };
     if (p.status === "pending")
       return {
-        label: p.method === "venue" ? "Venue · Pending" : "Receipt · Review",
-        plain: p.method === "venue" ? "Venue payment pending" : "Receipt under review",
+        label:
+          p.method === "venue" ? t("sessions.host.venuePending") : t("sessions.host.receiptReview"),
+        plain:
+          p.method === "venue"
+            ? t("sessions.host.venuePaymentPending")
+            : t("sessions.host.receiptUnderReview"),
         tone: "gold" as const,
         status: "pending",
         method: p.method,
@@ -1027,7 +1038,7 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
     if (p.status === "rejected")
       return {
         label: "Rejected",
-        plain: "Receipt rejected",
+        plain: t("sessions.host.receiptRejected"),
         tone: "rose" as const,
         status: "rejected",
         method: p.method,
@@ -1086,7 +1097,8 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
         const name = p.profiles?.display_name ?? "Player";
         const handle = p.profiles?.username ? ` (@${p.profiles.username})` : "";
         const pay = paymentState(p.user_id);
-        const attendance = p.status === "attended" ? "Attended" : "Not checked in";
+        const attendance =
+          p.status === "attended" ? t("sessions.host.attended") : t("sessions.host.notCheckedIn");
         lines.push(`${idx + 1}. ${name}${handle}`);
         lines.push(`   Payment: ${pay.plain}`);
         lines.push(`   Attendance: ${attendance}`);
@@ -1105,12 +1117,12 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
   async function confirmCopy() {
     try {
       await navigator.clipboard.writeText(buildExportText());
-      toast.success("Roster copied", {
-        description: "Paste it into WhatsApp or your group chat.",
+      toast.success(t("sessions.host.rosterCopied"), {
+        description: t("sessions.host.rosterCopiedHint"),
       });
       setPreviewOpen(false);
     } catch {
-      toast.error("Copy failed — long-press the preview to copy manually");
+      toast.error(t("sessions.host.copyFailed"));
     }
   }
 
@@ -1135,7 +1147,7 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
             </p>
             <p className="text-[11px] text-mist">
               {filter === "all"
-                ? "Share or copy with one tap"
+                ? t("sessions.host.shareOrCopy")
                 : `${filteredCount} of ${totalPeople} match “${FILTER_LABEL[filter]}”`}
             </p>
           </div>
@@ -1221,14 +1233,14 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
                     onClick={confirmCopy}
                     className="rounded-full bg-emerald-core/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/50 hover:bg-emerald-core/35"
                   >
-                    Copy to clipboard
+                    {t("sessions.host.copyToClipboard")}
                   </button>
                 ) : (
                   <button
                     onClick={confirmWhatsApp}
                     className="rounded-full bg-emerald-core/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow ring-1 ring-emerald-core/50 hover:bg-emerald-core/35"
                   >
-                    Open WhatsApp
+                    {t("sessions.host.openWhatsApp")}
                   </button>
                 )}
               </div>
@@ -1265,6 +1277,7 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
 }
 
 function HostPill({ session, hostProfile }: { session: any; hostProfile: any }) {
+  const { t } = useI18n();
   if (!hostProfile) return null;
   const tier = asDisplayTier(hostProfile.display_tier);
   const variant = getVerifiedVariant(hostProfile);
@@ -1288,7 +1301,7 @@ function HostPill({ session, hostProfile }: { session: any; hostProfile: any }) 
             {variant ? <VerifiedTick size="xs" variant={variant} /> : null}
           </p>
           <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-            Host · {playing ? "Playing" : "Not playing"}
+            Host · {playing ? t("sessions.host.playing") : t("sessions.host.notPlaying")}
           </p>
         </div>
         <span className="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-gold">
@@ -1419,7 +1432,9 @@ function ParticipantRow({
           onClick={() => setOpen(true)}
           className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-black/30 text-mist hover:text-pearl"
           aria-haspopup="dialog"
-          aria-label={`Actions for ${p.profiles?.display_name ?? "player"}`}
+          aria-label={t("sessions.host.actionsFor", {
+            name: p.profiles?.display_name ?? t("sessions.host.playerWord"),
+          })}
         >
           <MoreVertical className="h-4 w-4" />
         </button>
@@ -1484,6 +1499,7 @@ function Polls({
   sessionSlug?: string;
   sessionTitle?: string;
 }) {
+  const { t } = useI18n();
   const [creating, setCreating] = useState(false);
   const create = useServerFn(createSessionPoll);
   const vote = useServerFn(voteSessionPoll);
@@ -1495,7 +1511,7 @@ function Polls({
   async function submit() {
     const cleaned = opts.map((o) => o.trim()).filter(Boolean);
     if (q.trim().length < 3 || cleaned.length < 2) {
-      toast.error("Add a question and at least two options");
+      toast.error(t("sessions.host.pollNeedsFields"));
       return;
     }
     setBusy(true);
@@ -1508,7 +1524,7 @@ function Polls({
           closes_in_min: 60,
         },
       });
-      toast.success("Poll launched");
+      toast.success(t("sessions.host.pollLaunched"));
       setCreating(false);
       setQ("");
       setOpts(["", ""]);
@@ -1550,7 +1566,7 @@ function Polls({
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Question (e.g. Where to eat after?)"
+                placeholder={t("sessions.host.pollQuestionPlaceholder")}
                 maxLength={200}
                 className="w-full rounded-xl border border-border bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
@@ -1591,9 +1607,7 @@ function Polls({
       </AnimatePresence>
 
       {polls.length === 0 && !creating && (
-        <p className="py-8 text-center text-sm text-mist">
-          No polls yet. Ask the squad something live.
-        </p>
+        <p className="py-8 text-center text-sm text-mist">{t("sessions.host.noPolls")}</p>
       )}
 
       {polls.map((p) => (
@@ -1623,6 +1637,7 @@ function PollCard({
   sessionTitle?: string;
   onVote: (i: number) => void;
 }) {
+  const { t } = useI18n();
   const total = poll.total || 0;
   const closed = !!poll.closed_at || (poll.closes_at && new Date(poll.closes_at) < new Date());
   const closeFn = useServerFn(closePoll);
@@ -1637,7 +1652,7 @@ function PollCard({
     setBusy("close");
     try {
       await closeFn({ data: { poll_id: poll.id } });
-      toast.success("Poll closed");
+      toast.success(t("sessions.host.pollClosed"));
       qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
     } catch (e: any) {
       toast.error(e.message);
@@ -1659,7 +1674,7 @@ function PollCard({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success("CSV downloaded");
+      toast.success(t("sessions.host.csvDownloaded"));
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -1698,7 +1713,7 @@ function PollCard({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
-                  {tie ? "Tied winners" : "Winner"}
+                  {tie ? t("sessions.host.tiedWinners") : t("sessions.host.winner")}
                 </p>
                 <p className="truncate font-display text-sm font-bold text-pearl">
                   {winners.map((w) => w.label).join(" · ")}
@@ -1761,7 +1776,7 @@ function PollCard({
               })
             }
             className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
-            aria-label="Share poll to WhatsApp"
+            aria-label={t("sessions.host.sharePollWhatsApp")}
           >
             <Share2 className="h-3 w-3" />
             Share
@@ -1790,7 +1805,7 @@ function PollCard({
             ) : (
               <Download className="h-3 w-3" />
             )}
-            Export CSV
+            {t("sessions.host.exportCsv")}
           </button>
         </div>
       </div>
@@ -1804,6 +1819,7 @@ function PollCard({
  * the page. Lightweight client query — keeps the host server fn unchanged.
  */
 function HostVenueStrip({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n();
   const { data } = useQuery({
     queryKey: ["host-venue-strip", sessionId],
     staleTime: 60_000,
@@ -1872,7 +1888,7 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
           />
         </div>
         <div className="truncate text-[11px] text-mist">
-          {data.city || data.address || "Location pending"}
+          {data.city || data.address || t("sessions.host.locationPending")}
           {sessionsHosted > 0 && (
             <>
               {" · "}
