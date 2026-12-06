@@ -3,7 +3,7 @@
  * Staff (canEdit false) see the current version as text and no control.
  */
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 export const TIEBREAK_VERSIONS = ["v1-pts-gd-gs-h2h", "v2-pts-gd-gs-h2h-fairplay"] as const;
 export type TiebreakVersion = (typeof TIEBREAK_VERSIONS)[number];
