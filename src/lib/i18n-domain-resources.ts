@@ -3,6 +3,7 @@ import { arenaStandaloneCopy } from "@/lib/i18n/domains/arena-standalone";
 import { sessionsArenaCopy } from "@/lib/i18n/domains/sessions-arena";
 import { sessionsAttendanceCopy } from "@/lib/i18n/domains/sessions-attendance";
 import { onboardingDataCopy } from "@/lib/i18n/domains/onboarding-data";
+import { onboardingChromeCopy } from "@/lib/i18n/domains/onboarding-chrome";
 import { askCopy } from "@/lib/i18n/domains/ask";
 import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
@@ -100,6 +101,7 @@ const DOMAIN_FILES = [
   sessionsArenaCopy,
   sessionsAttendanceCopy,
   onboardingDataCopy,
+  onboardingChromeCopy,
   tabsShellCopy,
 ] as const;
 
@@ -108,6 +110,7 @@ const en = {
   ...sessionsArenaCopy.en,
   ...sessionsAttendanceCopy.en,
   ...onboardingDataCopy.en,
+  ...onboardingChromeCopy.en,
   ...askCopy.en,
   ...checkoutCopy.en,
   ...checkoutErrorsCopy.en,
