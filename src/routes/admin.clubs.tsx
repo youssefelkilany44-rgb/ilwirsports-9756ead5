@@ -53,8 +53,8 @@ export function AdminClubsPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight">Clubs & Directories</h1>
         <p className="text-sm text-muted-foreground">
-          S-X20: Manage club classification. Toggle between member-led <strong>Community</strong> clubs
-          and public <strong>Directory</strong> hubs. All flips are recorded with before/after audit snapshots.
+          Choose how each club is classified: member-led <strong>Community</strong> clubs
+          or public <strong>Directory</strong> hubs. Every change is saved to the audit log with before and after values.
         </p>
       </header>
 
