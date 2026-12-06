@@ -11,6 +11,9 @@
 
 import { describe, it, expect } from "vitest";
 import { createClubWizardSteps } from "@/components/clubs/club-wizard-steps";
+import { translate } from "@/lib/i18n";
+
+const enT = (key: string) => translate("en", key);
 import { createTeamWizardSteps, type EligibleSeason } from "@/components/clubs/team-wizard-steps";
 import { rosterRule, validateRosterSize } from "@/lib/roster-rules";
 import { autoSlug, extractCreateClubPayload } from "@/lib/club-wizard.schema";
@@ -23,7 +26,7 @@ describe("T123 — Club Wizard Steps (FR-110)", () => {
   ];
 
   it("produces exactly eleven steps matching FR-110", () => {
-    const steps = createClubWizardSteps({ sports: mockSports });
+    const steps = createClubWizardSteps({ sports: mockSports, t: enT });
     expect(steps.length).toBe(11);
     expect(steps[0].title).toBe("Club Purpose");
     expect(steps[1].title).toBe("Club Identity");
@@ -39,7 +42,7 @@ describe("T123 — Club Wizard Steps (FR-110)", () => {
   });
 
   it("validates identity step requiring name >= 2 chars", () => {
-    const steps = createClubWizardSteps({ sports: mockSports });
+    const steps = createClubWizardSteps({ sports: mockSports, t: enT });
     const identityStep = steps[1];
     expect(identityStep.validate?.({})).toBe("Club name must be at least 2 characters.");
     expect(identityStep.validate?.({ name: "A" })).toBe("Club name must be at least 2 characters.");

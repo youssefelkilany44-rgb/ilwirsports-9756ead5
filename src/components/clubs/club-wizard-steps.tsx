@@ -30,25 +30,27 @@ import { useUserId } from "@/hooks/use-user-id";
 export function createClubWizardSteps({
   sports,
   isNameTaken,
+  t,
 }: {
   sports: Array<{ id: string; name: string; slug: string }>;
   isNameTaken?: (name: string) => Promise<boolean>;
+  t: (key: string, params?: Record<string, unknown>) => string;
 }): WizardStep<ClubDraft>[] {
   return [
     // ── Step 1: Purpose ───────────────────────────────────────────────
     {
-      title: "Club Purpose",
+      title: t("cwz.title.purpose"),
       render: ({ data, update }) => {
         const purposes = [
-          { id: "community", title: "Community Club", desc: "Open social play, casual games, and welcoming all skill levels." },
-          { id: "competitive", title: "Competitive Club", desc: "Ranked tournaments, Flex League, and team league entries." },
-          { id: "training", title: "Academy / Training", desc: "Coaching sessions, skill development, and structured clinics." },
-          { id: "team_club", title: "Team Organization", desc: "Dedicated squad competing in official leagues and playoffs." },
+          { id: "community", title: t("cwz.purpose.community.t"), desc: t("cwz.purpose.community.d") },
+          { id: "competitive", title: t("cwz.purpose.competitive.t"), desc: t("cwz.purpose.competitive.d") },
+          { id: "training", title: t("cwz.purpose.training.t"), desc: t("cwz.purpose.training.d") },
+          { id: "team_club", title: t("cwz.purpose.team.t"), desc: t("cwz.purpose.team.d") },
         ] as const;
 
         return (
           <div className="space-y-3">
-            <p className="text-xs text-mist">Select the primary purpose that guides your club's activities and community.</p>
+            <p className="text-xs text-mist">{t("cwz.purpose.hint")}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {purposes.map((p) => {
                 const selected = data.purpose === p.id;
@@ -72,12 +74,12 @@ export function createClubWizardSteps({
           </div>
         );
       },
-      validate: (data) => (!data.purpose ? "Please select a club purpose." : null),
+      validate: (data) => (!data.purpose ? t("cwz.purpose.error") : null),
     },
 
     // ── Step 2: Identity ──────────────────────────────────────────────
     {
-      title: "Club Identity",
+      title: t("cwz.title.identity"),
       render: ({ data, update }) => {
         const [uploadError, setUploadError] = useState<string | null>(null);
         const uid = useUserId();
@@ -104,7 +106,7 @@ export function createClubWizardSteps({
 
         const handleUploaded = (field: "logo_url" | "banner_url") => (result: UploadResult) => {
           if (!result.publicUrl) {
-            setUploadError("Upload finished but returned no public URL. Please try again.");
+            setUploadError(t("cwz.identity.uploadNoUrl"));
             return;
           }
           setUploadError(null);
@@ -120,7 +122,7 @@ export function createClubWizardSteps({
           <div className="space-y-4">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Club Name <span className="text-emerald-glow">*</span>
+                {t("cwz.identity.nameLabel")} <span className="text-emerald-glow">*</span>
               </label>
               <input
                 type="text"
@@ -132,7 +134,7 @@ export function createClubWizardSteps({
                     slug: data.slug ? data.slug : autoSlug(val),
                   });
                 }}
-                placeholder="e.g. Al-Madinah FC"
+                placeholder={t("cwz.identity.phName")}
                 maxLength={60}
                 className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
@@ -140,13 +142,13 @@ export function createClubWizardSteps({
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Slug (URL identifier)
+                {t("cwz.identity.slugLabel")}
               </label>
               <input
                 type="text"
                 value={data.slug ?? ""}
                 onChange={(e) => update({ slug: autoSlug(e.target.value) })}
-                placeholder="al-madinah-fc"
+                placeholder={t("cwz.identity.phSlug")}
                 maxLength={40}
                 className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 font-mono text-xs text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
@@ -155,12 +157,12 @@ export function createClubWizardSteps({
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Short Description
+                {t("cwz.identity.descLabel")}
               </label>
               <textarea
                 value={data.description ?? ""}
                 onChange={(e) => update({ description: e.target.value })}
-                placeholder="What does your club stand for? Values, motto, training philosophy..."
+                placeholder={t("cwz.identity.phDesc")}
                 rows={3}
                 maxLength={1000}
                 className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
@@ -170,10 +172,10 @@ export function createClubWizardSteps({
             {/* Logo / Cover upload — real file inputs, T125 error isolation */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card/60 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">Club Crest / Logo</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{t("cwz.identity.crestLabel")}</p>
                 <div className="mt-2 flex items-center gap-3">
                   {data.logo_url ? (
-                    <img src={data.logo_url} alt="Crest" className="h-10 w-10 rounded-xl object-cover border border-border" />
+                    <img src={data.logo_url} alt={t("cwz.identity.crestLabel")} className="h-10 w-10 rounded-xl object-cover border border-border" />
                   ) : (
                     <div className="grid h-10 w-10 place-items-center rounded-xl bg-onyx border border-border text-mist">
                       <Shield className="h-5 w-5" />
@@ -185,7 +187,7 @@ export function createClubWizardSteps({
                       accept="image/png,image/jpeg,image/webp,image/svg+xml"
                       buildPath={buildPath("logo_url")}
                       upsert
-                      label={data.logo_url ? "Change logo" : "Upload logo"}
+                      label={data.logo_url ? t("cwz.identity.changeLogo") : t("cwz.identity.uploadLogo")}
                       onUploaded={handleUploaded("logo_url")}
                     />
                     {data.logo_url && (
@@ -194,7 +196,7 @@ export function createClubWizardSteps({
                         onClick={() => clearImage("logo_url")}
                         className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
                       >
-                        Remove
+                        {t("cwz.identity.remove")}
                       </button>
                     )}
                   </div>
@@ -202,10 +204,10 @@ export function createClubWizardSteps({
               </div>
 
               <div className="rounded-2xl border border-border bg-card/60 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">Cover Banner</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{t("cwz.identity.bannerLabel")}</p>
                 <div className="mt-2 flex items-center gap-3">
                   {data.banner_url ? (
-                    <img src={data.banner_url} alt="Banner" className="h-10 w-16 rounded-lg object-cover border border-border" />
+                    <img src={data.banner_url} alt={t("cwz.identity.bannerLabel")} className="h-10 w-16 rounded-lg object-cover border border-border" />
                   ) : (
                     <div className="grid h-10 w-16 place-items-center rounded-lg bg-onyx border border-border text-mist">
                       <Upload className="h-4 w-4" />
@@ -217,7 +219,7 @@ export function createClubWizardSteps({
                       accept="image/png,image/jpeg,image/webp"
                       buildPath={buildPath("banner_url")}
                       upsert
-                      label={data.banner_url ? "Change banner" : "Upload banner"}
+                      label={data.banner_url ? t("cwz.identity.changeBanner") : t("cwz.identity.uploadBanner")}
                       onUploaded={handleUploaded("banner_url")}
                     />
                     {data.banner_url && (
@@ -226,7 +228,7 @@ export function createClubWizardSteps({
                         onClick={() => clearImage("banner_url")}
                         className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
                       >
-                        Remove
+                        {t("cwz.identity.remove")}
                       </button>
                     )}
                   </div>
@@ -244,19 +246,19 @@ export function createClubWizardSteps({
         );
       },
       validate: (data) => {
-        if (!data.name || data.name.trim().length < 2) return "Club name must be at least 2 characters.";
-        if (data.name.length > 60) return "Club name must be under 60 characters.";
+        if (!data.name || data.name.trim().length < 2) return t("cwz.identity.errNameShort");
+        if (data.name.length > 60) return t("cwz.identity.errNameLong");
         return null;
       },
     },
 
     // ── Step 3: Sport ─────────────────────────────────────────────────
     {
-      title: "Primary Sport",
+      title: t("cwz.title.primarySport"),
       render: ({ data, update }) => {
         return (
           <div className="space-y-4">
-            <p className="text-xs text-mist">Select the primary sport your club organizes and competes in.</p>
+            <p className="text-xs text-mist">{t("cwz.sport.hint")}</p>
             <div className="flex flex-wrap gap-2">
               {sports.map((s) => {
                 const selected = data.sport_id === s.id;
@@ -281,44 +283,44 @@ export function createClubWizardSteps({
           </div>
         );
       },
-      validate: (data) => (!data.sport_id ? "Please select a primary sport." : null),
+      validate: (data) => (!data.sport_id ? t("cwz.sport.error") : null),
     },
 
     // ── Step 4: Location ──────────────────────────────────────────────
     {
-      title: "Home Base & Location",
+      title: t("cwz.title.homeBase"),
       render: ({ data, update }) => {
         return (
           <div className="space-y-4">
-            <p className="text-xs text-mist">Where is your club based? This powers local discovery and nearby player matching.</p>
+            <p className="text-xs text-mist">{t("cwz.location.hint")}</p>
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Region / Area</label>
+              <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{t("cwz.location.regionLabel")}</label>
               <input
                 type="text"
                 value={data.region ?? ""}
                 onChange={(e) => update({ region: e.target.value })}
-                placeholder="e.g. Klang Valley / Bangsar"
+                placeholder={t("cwz.location.phRegion")}
                 className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">City</label>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{t("cwz.location.cityLabel")}</label>
                 <input
                   type="text"
                   value={data.city ?? ""}
                   onChange={(e) => update({ city: e.target.value })}
-                  placeholder="Kuala Lumpur"
+                  placeholder={t("cwz.location.phCity")}
                   className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Country</label>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{t("cwz.location.countryLabel")}</label>
                 <input
                   type="text"
                   value={data.country ?? "Malaysia"}
                   onChange={(e) => update({ country: e.target.value })}
-                  placeholder="Malaysia"
+                  placeholder={t("cwz.location.phCountry")}
                   className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                 />
               </div>
@@ -326,23 +328,23 @@ export function createClubWizardSteps({
           </div>
         );
       },
-      validate: (data) => (!data.region?.trim() && !data.city?.trim() ? "Please specify a region or city." : null),
+      validate: (data) => (!data.region?.trim() && !data.city?.trim() ? t("cwz.location.error") : null),
     },
 
     // ── Step 5: Visibility & Joining ──────────────────────────────────
     {
-      title: "Visibility & Joining Policy",
+      title: t("cwz.title.visibility"),
       render: ({ data, update }) => {
         const policies = [
-          { id: "public", title: "Open Community", desc: "Anyone can view sessions and join freely." },
-          { id: "approval", title: "Request & Approval", desc: "Players submit a request; admins review and accept." },
-          { id: "invite_only", title: "Invite Only", desc: "Direct invitation or QR link required to join." },
-          { id: "private", title: "Private Sanctuary", desc: "Hidden from public directory. Members-only visibility." },
+          { id: "public", title: t("cwz.visibility.public.t"), desc: t("cwz.visibility.public.d") },
+          { id: "approval", title: t("cwz.visibility.approval.t"), desc: t("cwz.visibility.approval.d") },
+          { id: "invite_only", title: t("cwz.visibility.invite.t"), desc: t("cwz.visibility.invite.d") },
+          { id: "private", title: t("cwz.visibility.private.t"), desc: t("cwz.visibility.private.d") },
         ] as const;
 
         return (
           <div className="space-y-3">
-            <p className="text-xs text-mist">Control how players discover and join your club.</p>
+            <p className="text-xs text-mist">{t("cwz.visibility.hint")}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {policies.map((p) => {
                 const selected = (data.visibility ?? "public") === p.id;
@@ -370,7 +372,7 @@ export function createClubWizardSteps({
 
     // ── Step 6: Leadership ────────────────────────────────────────────
     {
-      title: "Club Leadership",
+      title: t("cwz.title.leadership"),
       render: () => {
         return (
           <div className="space-y-4">
@@ -380,13 +382,13 @@ export function createClubWizardSteps({
                   <Shield className="h-5 w-5 text-onyx" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-pearl">You are the Founding Owner</p>
-                  <p className="text-xs text-mist">Full authority to manage roster, host sessions, and register teams.</p>
+                  <p className="text-sm font-bold text-pearl">{t("cwz.leadership.ownerTitle")}</p>
+                  <p className="text-xs text-mist">{t("cwz.leadership.ownerSub")}</p>
                 </div>
               </div>
             </div>
             <p className="text-xs text-mist/80">
-              You can appoint Captains, Coaches, and Moderators from your roster in the Club Management console after creation.
+              {t("cwz.leadership.appoint")}
             </p>
           </div>
         );
@@ -395,24 +397,24 @@ export function createClubWizardSteps({
 
     // ── Step 7: Activities ────────────────────────────────────────────
     {
-      title: "Activities & Sessions",
+      title: t("cwz.title.activities"),
       render: () => {
         return (
           <div className="space-y-4">
-            <p className="text-xs text-mist">What cadence of activities does your club offer?</p>
+            <p className="text-xs text-mist">{t("cwz.activities.hint")}</p>
             <div className="space-y-2">
               <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/60 p-3.5">
                 <CheckCircle2 className="h-5 w-5 text-emerald-glow shrink-0" />
                 <div>
-                  <p className="text-xs font-bold text-pearl">Recurring Weekly Sessions</p>
-                  <p className="text-[11px] text-mist">Scheduled drop-in games with RSVPs and weather forecasts.</p>
+                  <p className="text-xs font-bold text-pearl">{t("cwz.activities.weekly.t")}</p>
+                  <p className="text-[11px] text-mist">{t("cwz.activities.weekly.d")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/60 p-3.5">
                 <CheckCircle2 className="h-5 w-5 text-emerald-glow shrink-0" />
                 <div>
-                  <p className="text-xs font-bold text-pearl">Matchday Competitions</p>
-                  <p className="text-[11px] text-mist">Fielding teams in Flex Leagues, Team Leagues, and Tournaments.</p>
+                  <p className="text-xs font-bold text-pearl">{t("cwz.activities.matchday.t")}</p>
+                  <p className="text-[11px] text-mist">{t("cwz.activities.matchday.d")}</p>
                 </div>
               </div>
             </div>
@@ -423,14 +425,14 @@ export function createClubWizardSteps({
 
     // ── Step 8: Community ─────────────────────────────────────────────
     {
-      title: "Community & Channels",
+      title: t("cwz.title.community"),
       render: ({ data, update }) => {
         return (
           <div className="space-y-4">
-            <p className="text-xs text-mist">Provide communication channels for your members.</p>
+            <p className="text-xs text-mist">{t("cwz.community.hint")}</p>
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                WhatsApp Group / Contact Link (Optional)
+                {t("cwz.community.whatsappLabel")}
               </label>
               <div className="mt-1 flex items-center rounded-2xl border border-border bg-card px-4 py-3">
                 <MessageCircle className="mr-2 h-4 w-4 text-emerald-glow shrink-0" />
@@ -438,7 +440,7 @@ export function createClubWizardSteps({
                   type="text"
                   value={data.whatsapp_link ?? ""}
                   onChange={(e) => update({ whatsapp_link: e.target.value })}
-                  placeholder="https://chat.whatsapp.com/..."
+                  placeholder={t("cwz.community.phWhatsapp")}
                   className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
                 />
               </div>
@@ -450,23 +452,23 @@ export function createClubWizardSteps({
 
     // ── Step 9: Competition Connections ───────────────────────────────
     {
-      title: "Competition Affiliation",
+      title: t("cwz.title.competition"),
       render: () => {
         return (
           <div className="space-y-4">
             <p className="text-xs text-mist">
-              Your club will be able to field teams and represent players in connected ILWIR competitions.
+              {t("cwz.competition.intro")}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card/60 p-4">
                 <Trophy className="h-5 w-5 text-gold" />
-                <p className="mt-2 font-display text-sm font-bold text-pearl">Flex League</p>
-                <p className="mt-1 text-xs text-mist">Members can affiliate with your club on the singles/doubles ladder.</p>
+                <p className="mt-2 font-display text-sm font-bold text-pearl">{t("cwz.competition.flexT")}</p>
+                <p className="mt-1 text-xs text-mist">{t("cwz.competition.flexD")}</p>
               </div>
               <div className="rounded-2xl border border-border bg-card/60 p-4">
                 <Users className="h-5 w-5 text-emerald-glow" />
-                <p className="mt-2 font-display text-sm font-bold text-pearl">Team Leagues</p>
-                <p className="mt-1 text-xs text-mist">Field squads in 11v11 football, 5v5 futsal, and division seasons.</p>
+                <p className="mt-2 font-display text-sm font-bold text-pearl">{t("cwz.competition.teamT")}</p>
+                <p className="mt-1 text-xs text-mist">{t("cwz.competition.teamD")}</p>
               </div>
             </div>
           </div>
@@ -476,12 +478,12 @@ export function createClubWizardSteps({
 
     // ── Step 10: Optional Paid Products ───────────────────────────────
     {
-      title: "Membership Model",
+      title: t("cwz.title.membership"),
       render: ({ data, update }) => {
         return (
           <div className="space-y-4">
             <p className="text-xs text-mist">
-              Choose whether joining your club is completely free or requires a club membership fee.
+              {t("cwz.membership.hint")}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <button
@@ -493,8 +495,8 @@ export function createClubWizardSteps({
                     : "border-border bg-card/60 hover:border-mist/30"
                 }`}
               >
-                <span className="font-display text-sm font-bold text-pearl">Free Club</span>
-                <span className="mt-1 text-xs text-mist">Free admission for all members. Default and recommended.</span>
+                <span className="font-display text-sm font-bold text-pearl">{t("cwz.membership.free.t")}</span>
+                <span className="mt-1 text-xs text-mist">{t("cwz.membership.free.d")}</span>
               </button>
 
               <button
@@ -506,8 +508,8 @@ export function createClubWizardSteps({
                     : "border-border bg-card/60 hover:border-mist/30"
                 }`}
               >
-                <span className="font-display text-sm font-bold text-pearl">Paid Club Plans</span>
-                <span className="mt-1 text-xs text-mist">Configurable subscription fees handled directly by the club.</span>
+                <span className="font-display text-sm font-bold text-pearl">{t("cwz.membership.paid.t")}</span>
+                <span className="mt-1 text-xs text-mist">{t("cwz.membership.paid.d")}</span>
               </button>
             </div>
           </div>
@@ -517,55 +519,59 @@ export function createClubWizardSteps({
 
     // ── Step 11: Review & Publish ─────────────────────────────────────
     {
-      title: "Review & Founding Summary",
+      title: t("cwz.title.review"),
       render: ({ data }) => {
-        const sportName = sports.find((s) => s.id === data.sport_id)?.name ?? "Not selected";
+        const sportName = sports.find((s) => s.id === data.sport_id)?.name ?? t("cwz.review.notSelected");
         return (
           <div className="space-y-4">
             <div className="rounded-3xl border border-emerald-core/30 bg-card p-5 shadow-emerald-soft">
               <div className="flex items-center gap-3">
                 {data.logo_url ? (
-                  <img src={data.logo_url} alt="Logo" className="h-12 w-12 rounded-2xl object-cover border border-border" />
+                  <img src={data.logo_url} alt={t("cwz.identity.crestLabel")} className="h-12 w-12 rounded-2xl object-cover border border-border" />
                 ) : (
                   <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-emerald text-primary-foreground font-display font-bold text-lg">
                     {data.name?.[0]?.toUpperCase() ?? "C"}
                   </div>
                 )}
                 <div>
-                  <h3 className="font-display text-lg font-bold text-pearl">{data.name || "Unnamed Club"}</h3>
+                  <h3 className="font-display text-lg font-bold text-pearl">{data.name || t("cwz.review.unnamed")}</h3>
                   <p className="text-xs text-mist font-mono">/{data.slug || "slug"}</p>
                 </div>
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-xs">
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-mist">Sport</dt>
+                  <dt className="text-[10px] uppercase tracking-wider text-mist">{t("cwz.review.sportLabel")}</dt>
                   <dd className="font-semibold text-pearl">{sportName}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-mist">Location</dt>
-                  <dd className="font-semibold text-pearl">{data.region || data.city || "Unspecified"}</dd>
+                  <dt className="text-[10px] uppercase tracking-wider text-mist">{t("cwz.review.locationLabel")}</dt>
+                  <dd className="font-semibold text-pearl">{data.region || data.city || t("cwz.review.unspecified")}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-mist">Purpose</dt>
-                  <dd className="font-semibold text-pearl capitalize">{data.purpose?.replace("_", " ") ?? "Community"}</dd>
+                  <dt className="text-[10px] uppercase tracking-wider text-mist">{t("cwz.review.purposeLabel")}</dt>
+                  <dd className="font-semibold text-pearl capitalize">
+                    {data.purpose
+                      ? t(`cwz.purpose.${data.purpose === "team_club" ? "team" : data.purpose}.t`)
+                      : t("cwz.review.communityDefault")}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-mist">Model</dt>
-                  <dd className="font-semibold text-pearl">{data.is_paid ? "Paid Plans" : "Free Admission"}</dd>
+                  <dt className="text-[10px] uppercase tracking-wider text-mist">{t("cwz.review.modelLabel")}</dt>
+                  <dd className="font-semibold text-pearl">{data.is_paid ? t("cwz.review.paidPlans") : t("cwz.review.freeAdmission")}</dd>
                 </div>
               </dl>
             </div>
 
             <p className="text-[11px] text-mist/80 text-center">
-              By founding this club, you establish its initial presence on ILWIR. You can refine all details in the Club Management console at any time.
+              {t("cwz.review.disclaimer")}
             </p>
           </div>
         );
       },
       validate: (data) => {
-        if (!data.name || data.name.trim().length < 2) return "Club name is missing or too short.";
-        if (!data.sport_id) return "Please choose a sport before publishing.";
+        if (!data.name || data.name.trim().length < 2) return t("cwz.review.errNameMissing");
+        if (!data.sport_id) return t("cwz.review.errSportMissing");
         return null;
       },
     },
