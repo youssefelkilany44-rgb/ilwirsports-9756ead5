@@ -46,7 +46,7 @@ import {
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { DisputeNote } from "@/components/admin/DisputeNote";
 import { StaffFlexRescheduleAction } from "@/components/staff/StaffFlexRescheduleAction";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 type SetRow = { a: string; b: string };
 

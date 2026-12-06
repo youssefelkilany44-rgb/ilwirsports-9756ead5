@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { requireCompetitionStaffSession } from "@/lib/admin-guard";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 export const Route = createFileRoute("/admin/leagues")({
   beforeLoad: ({ location }) => requireCompetitionStaffSession("admin.leagues.beforeLoad", location.pathname),

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertTriangle, RefreshCw, Bell } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 export const Route = createFileRoute("/admin/payments-health")({
   head: () => ({ meta: [{ title: "Admin · Payments Health — ILWIR" }] }),
