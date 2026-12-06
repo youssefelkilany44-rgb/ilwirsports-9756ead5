@@ -298,7 +298,7 @@ export function VenuePickerSheet({
     }
     setDropPinPrefill(prefillName);
     setDropPinOpen(true);
-    setDropPinAnnouncement("Drop pin map opened. Press Escape to close.");
+    setDropPinAnnouncement(tx("sessions.venuePicker.dropPin.announceOpen"));
     const openedAt = Date.now();
     dropPinOpenedAtRef.current = openedAt;
     track("venues.drop_pin_opened", {
@@ -322,7 +322,7 @@ export function VenuePickerSheet({
 
   function closeDropPin(reason: "user" | "esc" | "confirmed" = "user") {
     setDropPinOpen(false);
-    setDropPinAnnouncement("Drop pin map closed.");
+    setDropPinAnnouncement(tx("sessions.venuePicker.dropPin.announceClosed"));
     const closedAt = Date.now();
     const openedAt = dropPinOpenedAtRef.current;
     const durationMs = openedAt ? closedAt - openedAt : null;
@@ -475,7 +475,7 @@ export function VenuePickerSheet({
         else next.delete(v.id);
         return next;
       });
-      toast.error(err?.message || "Couldn't update favourite");
+      toast.error(err?.message || tx("sessions.venuePicker.toast.favouriteFailed"));
     }
   }
   const { data, isLoading, error, refetch } = useQuery({
@@ -808,7 +808,7 @@ export function VenuePickerSheet({
           suggestion: s.name,
           attempts: attempts.length,
         });
-        toast.message("Couldn't auto-locate — drop a pin to confirm");
+        toast.message(tx("sessions.venuePicker.toast.autoLocateFailed"));
         setPinPrefillName(s.name);
         goToPinDrop(s.name);
       }
@@ -817,7 +817,7 @@ export function VenuePickerSheet({
         suggestion: s.name,
         message: e?.message ?? "unknown",
       });
-      toast.error(e?.message || "Lookup failed");
+      toast.error(e?.message || tx("sessions.venuePicker.toast.lookupFailed"));
     } finally {
       setResolvingAi(null);
       setCascadeProgress(null);
@@ -886,7 +886,7 @@ export function VenuePickerSheet({
   // Radix's FocusScope is trapping tab navigation inside SheetContent.
   useEffect(() => {
     if (open) {
-      announce("Venue picker opened. Browse nearby venues, search, or drop a pin.");
+      announce(tx("sessions.venuePicker.announce.opened"));
       const id = window.setTimeout(() => {
         validateOverlayZ();
         const content = document.querySelector<HTMLElement>(
@@ -896,7 +896,7 @@ export function VenuePickerSheet({
       }, 80);
       return () => window.clearTimeout(id);
     }
-    announce("Venue picker closed.");
+    announce(tx("sessions.venuePicker.announce.closed"));
     return undefined;
   }, [open]);
 
@@ -928,7 +928,7 @@ export function VenuePickerSheet({
 
   function pickRow(v: VenueRow) {
     if (v.lat == null || v.lng == null) {
-      toast.error("This venue is missing coordinates.");
+      toast.error(tx("sessions.venuePicker.toast.missingCoordinates"));
       return;
     }
     commit({
@@ -969,7 +969,7 @@ export function VenuePickerSheet({
   }) {
     if (webSavingRef.current) return;
     if (!sportId) {
-      toast.error("Pick a sport first");
+      toast.error(tx("sessions.venuePicker.pickSportFirst"));
       return;
     }
     webSavingRef.current = true;
@@ -1017,7 +1017,7 @@ export function VenuePickerSheet({
       // the confirmation card, anchored above the sticky Confirm bar, so the
       // user keeps the same context and can Retry without losing their edits.
       setWebSaveError(e);
-      const reason = humanizeSaveError(e).title;
+      const reason = humanizeSaveError(e, tx).title;
       track("venues.web_save_failed", {
         sport_id: sportId ?? null,
         message: (e as any)?.message ?? "unknown",
@@ -1043,10 +1043,7 @@ export function VenuePickerSheet({
         >
           <VisuallyHidden>
             <SheetTitle>{tx("sessions.venuePicker.chooseVenue")}</SheetTitle>
-            <SheetDescription>
-              Browse nearby, featured, trending, and popular venues, or search for a specific
-              location.
-            </SheetDescription>
+            <SheetDescription>{tx("sessions.venuePicker.sheetDescription")}</SheetDescription>
           </VisuallyHidden>
           {/* Header — GPS-aware, premium */}
           <div
@@ -1066,18 +1063,21 @@ export function VenuePickerSheet({
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-base font-semibold text-foreground truncate">
-                  {sportLabel ? tx("sessions.venuePicker.pickSportVenue", { sport: sportLabel }) : tx("sessions.venuePicker.pickVenue")}
+                  {sportLabel
+                    ? tx("sessions.venuePicker.pickSportVenue", { sport: sportLabel })
+                    : tx("sessions.venuePicker.pickVenue")}
                 </h2>
                 <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
                   {geo ? (
                     <>
                       <span className="text-emerald-glow">●</span>
                       <span className="truncate">
-                        {[city, country].filter(Boolean).join(", ") || tx("sessions.venuePicker.usingLocation")}
+                        {[city, country].filter(Boolean).join(", ") ||
+                          tx("sessions.venuePicker.usingLocation")}
                       </span>
                     </>
                   ) : (
-                    <span className="truncate">Enable location for nearby picks</span>
+                    <span className="truncate">{tx("sessions.venuePicker.enableLocation")}</span>
                   )}
                   {sportLabel && <span className="text-muted-foreground/60">· {sportLabel}</span>}
                 </p>
@@ -1141,7 +1141,11 @@ export function VenuePickerSheet({
               >
                 {(
                   [
-                    { id: "all", label: tx("sessions.venuePicker.cat.all"), icon: <Globe className="h-3 w-3" /> },
+                    {
+                      id: "all",
+                      label: tx("sessions.venuePicker.cat.all"),
+                      icon: <Globe className="h-3 w-3" />,
+                    },
                     {
                       id: "featured",
                       label: tx("sessions.venuePicker.cat.featured"),
@@ -1176,11 +1180,14 @@ export function VenuePickerSheet({
                       type="button"
                       data-testid={`venue-picker-cat-${c.id}`}
                       title={
-                        c.id === "trending"
-                          ? tx("sessions.venuePicker.trendingHint")
-                          : undefined
+                        c.id === "trending" ? tx("sessions.venuePicker.trendingHint") : undefined
                       }
-                      aria-label={tx(c.id === "trending" ? "sessions.venuePicker.filterAriaTrending" : "sessions.venuePicker.filterAria", { label: c.label })}
+                      aria-label={tx(
+                        c.id === "trending"
+                          ? "sessions.venuePicker.filterAriaTrending"
+                          : "sessions.venuePicker.filterAria",
+                        { label: c.label },
+                      )}
                       onClick={() => setCategory(c.id, "chip")}
                       className={cn(
                         "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
@@ -1254,7 +1261,7 @@ export function VenuePickerSheet({
                 <EmptyState
                   icon={<DiamondIcon className="h-5 w-5" still />}
                   title={tx("sessions.venuePicker.pickSportFirst")}
-                  hint="ILWIR will instantly show only venues that host your sport."
+                  hint={tx("sessions.venuePicker.pickSportHint")}
                 />
               )}
 
@@ -1265,12 +1272,14 @@ export function VenuePickerSheet({
                   <EmptyState
                     icon={<DiamondIcon className="h-5 w-5" still />}
                     title={tx("sessions.venuePicker.couldntLoad")}
-                    hint={tx("sessions.venuePicker.loadErrorHint", { what: category === "all" ? tx("sessions.venuePicker.whatVenues") : category })}
+                    hint={tx("sessions.venuePicker.loadErrorHint", {
+                      what: category === "all" ? tx("sessions.venuePicker.whatVenues") : category,
+                    })}
                     action={
                       <button
                         type="button"
                         data-testid="venue-picker-retry"
-                        aria-label="Retry loading venues"
+                        aria-label={tx("sessions.venuePicker.retryLoading")}
                         onClick={() => {
                           track("venue_picker_retry", {
                             category,
@@ -1344,7 +1353,9 @@ export function VenuePickerSheet({
                                   lng: r.lng,
                                   sport_slugs: r.sport_slugs,
                                 })
-                              : toast.error("Missing coordinates")
+                              : toast.error(
+                                  tx("sessions.venuePicker.toast.missingCoordinatesShort"),
+                                )
                           }
                         />
                       ))}
@@ -1379,7 +1390,14 @@ export function VenuePickerSheet({
                         : { radiusKm: 15, expanded: false, rows: popular };
                       const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
                       return (
-                        <Section title={geo ? tx("sessions.venuePicker.sec.popularNearby") : tx("sessions.venuePicker.sec.popularVenues")} accent>
+                        <Section
+                          title={
+                            geo
+                              ? tx("sessions.venuePicker.sec.popularNearby")
+                              : tx("sessions.venuePicker.sec.popularVenues")
+                          }
+                          accent
+                        >
                           {geo && (
                             <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
                               <MapPin className="h-3 w-3" />
@@ -1572,10 +1590,10 @@ export function VenuePickerSheet({
                         }
                         hint={
                           debouncedQ.length >= 2
-                            ? "Tap the pin below to use your search as a custom location."
+                            ? tx("sessions.venuePicker.hint.customFromSearch")
                             : geo
-                              ? "We're pulling nearby spots — or type a venue, mall, park or area."
-                              : "Type a venue, street, mall, park or area — we search across the whole world."
+                              ? tx("sessions.venuePicker.hint.pullingNearby")
+                              : tx("sessions.venuePicker.hint.typeWorldwide")
                         }
                       />
                     )}
@@ -1587,7 +1605,11 @@ export function VenuePickerSheet({
                 <div className="mt-4">
                   <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                     <Globe className="h-3 w-3 text-sky-300" />
-                    {isNearbyMode ? `Nearby ${sportLabel ?? "venues"}` : "From the world"}
+                    {isNearbyMode
+                      ? tx("sessions.venuePicker.nearbyWithSport", {
+                          sport: sportLabel ?? tx("sessions.venuePicker.venuesWord"),
+                        })
+                      : tx("sessions.venuePicker.fromWorld")}
                     {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
                   </div>
 
@@ -1627,7 +1649,7 @@ export function VenuePickerSheet({
                     <div className="mt-4">
                       <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
                         <Wand2 className="h-3 w-3 text-amber-300" />
-                        Did you mean
+                        {tx("sessions.venuePicker.didYouMean")}
                         {aiLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
                       </div>
                       {aiLoading && aiSuggestions.length === 0 ? (
@@ -1666,7 +1688,7 @@ export function VenuePickerSheet({
                                 <div className="text-[12px] text-muted-foreground truncate">
                                   {resolvingAi === s.name && cascadeProgress
                                     ? `Locating… try ${cascadeProgress.step} of ${cascadeProgress.total}`
-                                    : s.hint || "Tap to locate"}
+                                    : s.hint || tx("sessions.venuePicker.tapToLocate")}
                                 </div>
                               </div>
                             </button>
@@ -1713,7 +1735,9 @@ export function VenuePickerSheet({
                       type="button"
                       data-testid="venue-picker-drop-pin"
                       aria-label={
-                        dropPinOpen ? "Hide drop pin map" : "Open inline map to drop a pin"
+                        dropPinOpen
+                          ? tx("sessions.venuePicker.dropPin.hide")
+                          : tx("sessions.venuePicker.dropPin.openInline")
                       }
                       aria-expanded={dropPinOpen}
                       aria-controls="venue-picker-drop-pin-panel"
@@ -1725,14 +1749,16 @@ export function VenuePickerSheet({
                       className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
                     >
                       <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-                      {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
+                      {dropPinOpen
+                        ? tx("sessions.venuePicker.dropPin.hideMap")
+                        : tx("sessions.venuePicker.dropPin.dropPinOnMap")}
                     </button>
 
                     <div
                       id="venue-picker-drop-pin-panel"
                       ref={dropPinPanelRef}
                       role="region"
-                      aria-label="Drop pin map"
+                      aria-label={tx("sessions.venuePicker.dropPin.mapAria")}
                       aria-hidden={!dropPinOpen}
                       className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
                         dropPinOpen
@@ -1765,14 +1791,14 @@ export function VenuePickerSheet({
                       <summary
                         className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition"
                         data-testid="venue-picker-more-options-summary"
-                        aria-label="More venue options"
+                        aria-label={tx("sessions.venuePicker.moreOptionsAria")}
                       >
                         <span className="flex items-center gap-1.5">
                           <Plus className="h-3 w-3" aria-hidden="true" />
-                          More options
+                          {tx("sessions.venuePicker.moreOptions")}
                         </span>
                         <span className="text-[10px] opacity-60 group-open:hidden">
-                          Manual · Custom
+                          {tx("sessions.venuePicker.manualCustom")}
                         </span>
                       </summary>
                       <div className="px-2 pb-2 space-y-2 border-t border-white/5">
@@ -1782,7 +1808,7 @@ export function VenuePickerSheet({
                             className="mt-2 w-full rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            Add manually with address / coordinates
+                            {tx("sessions.venuePicker.addManuallyHint")}
                           </button>
                         )}
                         {showManual && (
@@ -1857,6 +1883,7 @@ function VenueRowItem({
   onToggleFavorite?: (e: React.MouseEvent) => void;
   onClick: () => void;
 }) {
+  const { t: tx } = useI18n();
   const dist = formatDistance(v.distance_km ?? null);
   const displayName = v.nickname || v.name;
   const sub = v.nickname ? v.name : null;
@@ -1900,7 +1927,7 @@ function VenueRowItem({
           {v.verified && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em]"
-              title="Verified venue"
+              title={tx("sessions.venuePicker.verifiedVenue")}
             >
               <BadgeCheck className="h-2.5 w-2.5" />
               Verified
@@ -1969,7 +1996,11 @@ function VenueRowItem({
                 onToggleFavorite(e as unknown as React.MouseEvent);
               }
             }}
-            aria-label={isFavorite ? "Remove favourite" : "Add favourite"}
+            aria-label={
+              isFavorite
+                ? tx("sessions.venuePicker.removeFavourite")
+                : tx("sessions.venuePicker.addFavourite")
+            }
             className={cn(
               "h-7 w-7 grid place-items-center rounded-full cursor-pointer transition",
               isFavorite
@@ -2021,12 +2052,13 @@ function RecentRow({
 }
 
 function Skeletons() {
+  const { t: tx } = useI18n();
   return (
     <div
       className="mt-4 space-y-1.5 px-1"
       data-testid="venue-picker-skeletons"
       aria-busy="true"
-      aria-label="Loading venues"
+      aria-label={tx("sessions.venuePicker.loadingVenues")}
     >
       {Array.from({ length: 6 }).map((_, i) => (
         <div
@@ -2072,6 +2104,7 @@ function ManualForm({
   onCreated: (row: VenueRow) => void;
   addHost: ReturnType<typeof useServerFn<typeof addHostVenueFn>>;
 }) {
+  const { t: tx } = useI18n();
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [maps, setMaps] = useState("");
@@ -2092,12 +2125,12 @@ function ManualForm({
   }, [maps]);
 
   async function save() {
-    if (!sportId) return toast.error("Pick a sport first");
-    if (name.trim().length < 2) return toast.error("Venue name is too short");
+    if (!sportId) return toast.error(tx("sessions.venuePicker.pickSportFirst"));
+    if (name.trim().length < 2) return toast.error(tx("sessions.venuePicker.toast.nameTooShort"));
     const latN = Number(lat);
     const lngN = Number(lng);
     if (!Number.isFinite(latN) || !Number.isFinite(lngN))
-      return toast.error("Paste a Google Maps link, or fill latitude and longitude");
+      return toast.error(tx("sessions.venuePicker.toast.pasteMapsOrCoords"));
     setSaving(true);
     try {
       const res = await addHost({
@@ -2111,14 +2144,14 @@ function ManualForm({
           sportId,
         },
       });
-      toast.success("Venue saved");
+      toast.success(tx("sessions.venuePicker.toast.saved"));
       const row: VenueRow = {
         ...(res.venue as any),
         sport_slugs: sportSlug ? [sportSlug] : ((res.venue as any).sport_slugs ?? []),
       };
       onCreated(row);
     } catch (e: any) {
-      toast.error(e?.message || "Could not save venue");
+      toast.error(e?.message || tx("sessions.venuePicker.toast.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -2131,29 +2164,31 @@ function ManualForm({
         animate={{ opacity: 1, y: 0 }}
         className="rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3 space-y-2"
       >
-        <div className="text-xs text-emerald-core uppercase tracking-wider">Add manually</div>
+        <div className="text-xs text-emerald-core uppercase tracking-wider">
+          {tx("sessions.venuePicker.addManually")}
+        </div>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Venue name"
+          placeholder={tx("sessions.venuePicker.venueName")}
           className="premium-input w-full"
         />
         <input
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          placeholder="City (e.g. Puchong)"
+          placeholder={tx("sessions.venuePicker.cityPlaceholder")}
           className="premium-input w-full"
         />
         <input
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="Address"
+          placeholder={tx("sessions.venuePicker.addressLabel")}
           className="premium-input w-full"
         />
         <input
           value={maps}
           onChange={(e) => setMaps(e.target.value)}
-          placeholder="Paste Google Maps link (auto-fills coordinates)"
+          placeholder={tx("sessions.venuePicker.mapsLinkPlaceholder")}
           className="premium-input w-full"
         />
         <div className="grid grid-cols-2 gap-2">
@@ -2185,7 +2220,7 @@ function ManualForm({
             className="flex-[2] h-10 rounded-xl bg-emerald-core/90 hover:bg-emerald-core text-sm font-medium text-black flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Save venue
+            {tx("sessions.venuePicker.saveVenue")}
           </button>
         </div>
       </motion.div>
@@ -2202,6 +2237,7 @@ function WebResultRow({
   active?: boolean;
   onClick: () => void;
 }) {
+  const { t: tx } = useI18n();
   const dist = formatDistance(w.distance_km ?? null);
   const mapsUrl = buildMapsLink(w.lat, w.lng, w.name);
   return (
@@ -2253,9 +2289,9 @@ function WebResultRow({
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           className="text-[11px] inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 px-1.5 py-0.5 rounded-md bg-sky-300/10"
-          aria-label="Open in Google Maps"
+          aria-label={tx("sessions.venuePicker.openInMaps")}
         >
-          Open <ExternalLink className="h-3 w-3" />
+          {tx("sessions.venuePicker.openLink")} <ExternalLink className="h-3 w-3" />
         </a>
       </div>
     </motion.div>
@@ -2267,22 +2303,34 @@ function WebResultRow({
  * server / network jargon ("Failed to fetch", "unique_violation") onto the
  * premium confirmation surface.
  */
-function humanizeSaveError(e: unknown): { title: string; hint: string } {
+function humanizeSaveError(
+  e: unknown,
+  tx: (key: string) => string,
+): { title: string; hint: string } {
   const msg = ((e as any)?.message ?? "").toString().toLowerCase();
   if (msg.includes("network") || msg.includes("fetch") || msg.includes("offline"))
-    return { title: "Connection lost", hint: "Check your internet and tap Retry." };
+    return {
+      title: tx("sessions.venuePicker.errConnectionLost"),
+      hint: tx("sessions.venuePicker.errConnectionLostHint"),
+    };
   if (msg.includes("duplicate") || msg.includes("unique") || msg.includes("already"))
     return {
-      title: "This venue is already saved",
-      hint: "Tap Change to pick it from your list instead.",
+      title: tx("sessions.venuePicker.errAlreadySaved"),
+      hint: tx("sessions.venuePicker.errAlreadySavedHint"),
     };
   if (msg.includes("coord") || msg.includes("lat") || msg.includes("lng"))
-    return { title: "Location looks off", hint: "Edit the address, then Retry." };
+    return {
+      title: tx("sessions.venuePicker.errLocationOff"),
+      hint: tx("sessions.venuePicker.errLocationOffHint"),
+    };
   if (msg.includes("sport"))
-    return { title: "Pick a sport first", hint: "Go back and choose a sport, then Retry." };
+    return {
+      title: tx("sessions.venuePicker.pickSportFirst"),
+      hint: tx("sessions.venuePicker.errPickSportHint"),
+    };
   return {
-    title: "Couldn't save this venue",
-    hint: "Tap Retry, or edit the details and try again.",
+    title: tx("sessions.venuePicker.errSaveFailed"),
+    hint: tx("sessions.venuePicker.errSaveFailedHint"),
   };
 }
 
@@ -2380,6 +2428,7 @@ function WebConfirmForm({
     maps_link: string;
   }) => void | Promise<void>;
 }) {
+  const { t: tx } = useI18n();
   const [name, setName] = useState(initial.name);
   const [address, setAddress] = useState(initial.address ?? "");
   const [city, setCity] = useState(initial.city ?? "");
@@ -2391,7 +2440,7 @@ function WebConfirmForm({
   function submit() {
     if (saving) return;
     if (name.trim().length < 2) {
-      toast.error("Venue name is too short");
+      toast.error(tx("sessions.venuePicker.toast.nameTooShort"));
       return;
     }
     // Clear any prior inline error so Retry feels fresh.
@@ -2431,7 +2480,7 @@ function WebConfirmForm({
 
   const locationLine =
     [address || initial.address, city || initial.city].filter(Boolean).join(", ") ||
-    "Location details unavailable";
+    tx("sessions.venuePicker.locationUnavailable");
 
   return (
     <motion.div
@@ -2452,7 +2501,7 @@ function WebConfirmForm({
           onClick={onCancel}
           disabled={saving}
           className="h-10 w-10 grid place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
-          aria-label="Back to results"
+          aria-label={tx("sessions.venuePicker.backToResults")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -2467,7 +2516,7 @@ function WebConfirmForm({
               <div className="h-4 w-3/4 rounded bg-white/10" />
               <div className="h-3 w-1/2 rounded bg-white/10" />
               <div className="h-3 w-2/5 rounded bg-white/10" />
-              <span className="sr-only">Loading venue details…</span>
+              <span className="sr-only">{tx("sessions.venuePicker.loadingDetails")}</span>
             </div>
           </div>
         ) : (
@@ -2484,7 +2533,7 @@ function WebConfirmForm({
                 >
                   <VenueThumb
                     src={imageUrl}
-                    alt={`${name || initial.name} venue image`}
+                    alt={tx("sessions.venuePicker.venueImageAlt", { name: name || initial.name })}
                     className="h-full w-full rounded-2xl"
                     fallbackIconClassName="h-7 w-7"
                     testId="venue-picker-confirm-thumb-media"
@@ -2576,7 +2625,7 @@ function WebConfirmForm({
                   onClick={onCancel}
                   disabled={saving}
                   className="h-11 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[12px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
-                  aria-label="Change venue"
+                  aria-label={tx("sessions.venuePicker.changeVenue")}
                 >
                   Change
                 </button>
@@ -2588,14 +2637,16 @@ function WebConfirmForm({
             {similar && similar.length >= 2 && onPickSimilar ? (
               <section
                 data-testid="venue-picker-similar-nearby"
-                aria-label="Nearby similar venues"
+                aria-label={tx("sessions.venuePicker.similarVenuesAria")}
                 className="space-y-2"
               >
                 <header className="flex items-baseline justify-between px-1">
                   <h3 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    Similar nearby
+                    {tx("sessions.venuePicker.similarNearby")}
                   </h3>
-                  <span className="text-[10px] text-muted-foreground">Tap to switch</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {tx("sessions.venuePicker.tapToSwitch")}
+                  </span>
                 </header>
                 <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {similar.slice(0, 3).map((v) => (
@@ -2605,13 +2656,13 @@ function WebConfirmForm({
                       data-testid="venue-picker-similar-tile"
                       onClick={() => onPickSimilar(v)}
                       disabled={saving}
-                      aria-label={`Switch to ${v.name}`}
+                      aria-label={tx("sessions.venuePicker.switchTo", { name: v.name })}
                       className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                     >
                       <div className="flex items-center gap-2">
                         <VenueThumb
                           src={pickVenueImage(v as unknown as Record<string, unknown>)}
-                          alt={`${v.name} venue image`}
+                          alt={tx("sessions.venuePicker.venueImageAlt", { name: v.name })}
                           className="h-10 w-10 rounded-xl"
                           testId="venue-picker-similar-thumb"
                         />
@@ -2647,21 +2698,21 @@ function WebConfirmForm({
                 data-testid="venue-picker-similar-empty"
                 aria-label={
                   similar && similar.length === 1
-                    ? "Limited similar venues nearby"
-                    : "No similar venues nearby"
+                    ? tx("sessions.venuePicker.similarLimited")
+                    : tx("sessions.venuePicker.similarNone")
                 }
                 className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-foreground">
                     {similar && similar.length === 1
-                      ? "Limited alternatives nearby"
-                      : "No close alternatives nearby"}
+                      ? tx("sessions.venuePicker.altLimited")
+                      : tx("sessions.venuePicker.altNone")}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
                     {similar && similar.length === 1
-                      ? "One nearby option is available, or keep searching."
-                      : "Confirm this venue, or keep searching for another."}
+                      ? tx("sessions.venuePicker.altOneHint")
+                      : tx("sessions.venuePicker.altConfirmHint")}
                   </div>
                 </div>
                 {similar && similar.length === 1 && onPickSimilar ? (
@@ -2672,7 +2723,7 @@ function WebConfirmForm({
                     disabled={saving}
                     className="shrink-0 h-10 max-w-[120px] truncate px-3 rounded-lg border border-emerald-core/30 bg-emerald-core/[0.08] text-[11px] font-medium text-emerald-glow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                   >
-                    Switch
+                    {tx("sessions.venuePicker.switchLabel")}
                   </button>
                 ) : null}
                 <button
@@ -2682,7 +2733,7 @@ function WebConfirmForm({
                   disabled={saving}
                   className="shrink-0 h-10 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                 >
-                  Keep searching
+                  {tx("sessions.venuePicker.keepSearching")}
                 </button>
               </section>
             )}
@@ -2693,50 +2744,55 @@ function WebConfirmForm({
               className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]"
             >
               <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between text-[13px] text-foreground">
-                <span className="font-medium">Fix venue name or address</span>
-                <span className="text-[11px] text-muted-foreground">Optional</span>
+                <span className="font-medium">{tx("sessions.venuePicker.fixVenueName")}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {tx("sessions.venuePicker.optional")}
+                </span>
               </summary>
               <div className="px-4 pb-4 space-y-2">
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Venue name"
+                  placeholder={tx("sessions.venuePicker.venueName")}
                   className="premium-input w-full"
-                  aria-label="Venue name"
+                  aria-label={tx("sessions.venuePicker.venueName")}
                 />
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Address"
                   className="premium-input w-full"
-                  aria-label="Address"
+                  aria-label={tx("sessions.venuePicker.addressLabel")}
                 />
                 <input
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="City"
+                  placeholder={tx("sessions.venuePicker.cityLabel")}
                   className="premium-input w-full"
-                  aria-label="City"
+                  aria-label={tx("sessions.venuePicker.cityLabel")}
                 />
               </div>
             </details>
 
             <details className="group rounded-2xl border border-white/5 bg-transparent">
               <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70">
-                <span>Advanced details</span>
-                <span className="text-[10px] normal-case tracking-normal">Optional</span>
+                <span>{tx("sessions.venuePicker.advancedDetails")}</span>
+                <span className="text-[10px] normal-case tracking-normal">
+                  {tx("sessions.venuePicker.optional")}
+                </span>
               </summary>
               <div className="px-4 pb-4 space-y-2">
                 <input
                   value={mapsLink}
                   onChange={(e) => setMapsLink(e.target.value)}
-                  placeholder="Google Maps link"
+                  placeholder={tx("sessions.venuePicker.mapsLink")}
                   className="premium-input w-full text-[12px]"
-                  aria-label="Google Maps link"
+                  aria-label={tx("sessions.venuePicker.mapsLink")}
                 />
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>
-                    Coordinates: {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}
+                    {tx("sessions.venuePicker.coordinatesLabel")} {initial.lat.toFixed(5)},{" "}
+                    {initial.lng.toFixed(5)}
                   </span>
                   <a
                     href={osmLink}
@@ -2744,7 +2800,7 @@ function WebConfirmForm({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-emerald-core hover:text-emerald-300"
                   >
-                    View on OSM <ExternalLink className="h-3 w-3" />
+                    {tx("sessions.venuePicker.viewOnOsm")} <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               </div>
@@ -2770,10 +2826,10 @@ function WebConfirmForm({
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-rose-200">
-                {humanizeSaveError(saveError).title}
+                {humanizeSaveError(saveError, tx).title}
               </div>
               <div className="text-[11px] text-rose-200/80 mt-0.5">
-                {humanizeSaveError(saveError).hint}
+                {humanizeSaveError(saveError, tx).hint}
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <button
@@ -2781,7 +2837,7 @@ function WebConfirmForm({
                   data-testid="venue-picker-confirm-retry"
                   onClick={() => {
                     track("venues.web_save_retry_clicked", {
-                      reason: humanizeSaveError(saveError).title,
+                      reason: humanizeSaveError(saveError, tx).title,
                     });
                     onClearError?.();
                     submit();
@@ -2789,10 +2845,16 @@ function WebConfirmForm({
                   disabled={saving}
                   aria-busy={saving}
                   aria-disabled={saving}
-                  aria-label={saving ? "Retrying save" : "Retry saving venue"}
+                  aria-label={
+                    saving
+                      ? tx("sessions.venuePicker.retryingSave")
+                      : tx("sessions.venuePicker.retrySave")
+                  }
                   className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
                 >
-                  {saving ? "Retrying…" : "Retry"}
+                  {saving
+                    ? tx("sessions.venuePicker.retryingEllipsis")
+                    : tx("sessions.venuePicker.retryLabel")}
                 </button>
                 <button
                   type="button"
@@ -2803,7 +2865,7 @@ function WebConfirmForm({
                   }}
                   className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
                 >
-                  Edit details
+                  {tx("sessions.venuePicker.editDetails")}
                 </button>
               </div>
             </div>
@@ -2815,7 +2877,7 @@ function WebConfirmForm({
       <div
         className="sticky bottom-0 z-10 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] bg-gradient-onyx border-t border-white/10"
         role="group"
-        aria-label="Confirm venue actions"
+        aria-label={tx("sessions.venuePicker.confirmActions")}
       >
         <div className="mb-2 flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground truncate pr-2">
@@ -2825,7 +2887,7 @@ function WebConfirmForm({
             type="button"
             onClick={onCancel}
             disabled={saving}
-            aria-label="Change selected venue"
+            aria-label={tx("sessions.venuePicker.changeSelected")}
             className="text-emerald-glow hover:text-emerald-core disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60 rounded"
           >
             Change
@@ -2839,7 +2901,11 @@ function WebConfirmForm({
           aria-busy={saving}
           aria-disabled={saving || isLoading}
           data-testid="venue-picker-confirm-cta"
-          aria-label={saving ? "Saving venue" : `Confirm venue ${name || initial.name}`}
+          aria-label={
+            saving
+              ? tx("sessions.venuePicker.savingVenue")
+              : tx("sessions.venuePicker.confirmVenueWithName", { name: name || initial.name })
+          }
           className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
         >
           {saving ? (
@@ -2847,7 +2913,9 @@ function WebConfirmForm({
           ) : (
             <CheckCircle2 className="h-4 w-4" aria-hidden />
           )}
-          {saving ? "Saving venue…" : "Confirm Venue"}
+          {saving
+            ? tx("sessions.venuePicker.savingVenueEllipsis")
+            : tx("sessions.venuePicker.confirmVenue")}
         </button>
       </div>
     </motion.div>
