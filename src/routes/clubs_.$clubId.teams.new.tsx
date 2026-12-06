@@ -169,8 +169,9 @@ function NewClubTeamPage() {
       userTier: tier,
       currentUserId: uid ?? "",
       currentUserName: userName,
+      t,
     });
-  }, [clubId, club, seasons, rosterCandidates, tier, uid, userName]);
+  }, [clubId, club, seasons, rosterCandidates, tier, uid, userName, t]);
 
   if (membership.isError || !membership.isResolved || !membership.tier) {
     return (

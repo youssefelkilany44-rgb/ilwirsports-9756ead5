@@ -8,6 +8,7 @@ import { membershipSuccessCopy } from "@/lib/i18n/domains/membership-success";
 import { settingsSupportCopy } from "@/lib/i18n/domains/settings-support";
 import { ordersCopy } from "@/lib/i18n/domains/orders";
 import { clubWizardCopy } from "@/lib/i18n/domains/club-wizard";
+import { teamWizardCopy } from "@/lib/i18n/domains/team-wizard";
 import { askCopy } from "@/lib/i18n/domains/ask";
 import { checkoutCopy } from "@/lib/i18n/domains/checkout";
 import { checkoutErrorsCopy } from "@/lib/i18n/domains/checkout-errors";
@@ -110,6 +111,7 @@ const DOMAIN_FILES = [
   settingsSupportCopy,
   ordersCopy,
   clubWizardCopy,
+  teamWizardCopy,
   tabsShellCopy,
 ] as const;
 
@@ -123,6 +125,7 @@ const en = {
   ...settingsSupportCopy.en,
   ...ordersCopy.en,
   ...clubWizardCopy.en,
+  ...teamWizardCopy.en,
   ...askCopy.en,
   ...checkoutCopy.en,
   ...checkoutErrorsCopy.en,
