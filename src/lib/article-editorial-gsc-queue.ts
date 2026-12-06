@@ -30,6 +30,16 @@ export const FACETS: readonly Facet[] = [
     label: "Practical Role-Sharing Scenarios", angle: "Offer useful hypothetical role rotation, player communication and trade-offs with an illustrated decision scenario. Avoid claimed official regulations or exact real-world measurements." },
   { key: "etiquette", test: /\b(etiquette|fair play|court sharing|respect|sportsmanship)\b/i,
     label: "Respectful Social Game Etiquette", angle: "Explain consent, fair turns, and conflict resolution through original hypothetical examples and a usable checklist. Avoid fake testimonials and invented experiences." },
+  { key: "warmup", test: /\b(warm.?ups?|warming up|stretches|stretching|cool.?downs?)\b/i,
+    label: "Gentle Warm-Up and Cool-Down Routine", angle: "Offer a completely hypothetical, equipment-light warm-up and cool-down routine with an illustrative timing checklist. Never claim medical or injury-prevention benefits." },
+  { key: "scorekeeping", test: /\b(scorekeeping|keeping score|scoring system|points system|score tracking)\b/i,
+    label: "Simple Social Scorekeeping", angle: "Show a worked hypothetical scoring example with a clear tie-break decision and a reusable checklist. Avoid claimed official regulations." },
+  { key: "team-balance", test: /\b(balancing teams|balance teams|fair teams|team selection|picking teams|even teams|skill balance)\b/i,
+    label: "Balancing Teams Fairly", angle: "Offer a completely hypothetical team-balancing worked example with trade-offs and a repeatable selection checklist. No invented real player ratings." },
+  { key: "new-players", test: /\b(new player|new players|newcomer|newcomers|integrating beginners|welcoming players)\b/i,
+    label: "Welcoming New Players", angle: "Give original example welcome messages, pairing decisions and a practical first-night integration checklist. Never claim an actual interaction occurred." },
+  { key: "weather-backup", test: /\b(rain plan|wet weather|weather backup|backup plan|rainy day)\b/i,
+    label: "Wet-Weather Backup Planning", angle: "Show a worked hypothetical rain-call decision timeline with communication examples and a fallback checklist. Avoid fabricated local venue supply." },
 ] as const;
 
 export const FORBIDDEN = /\b(near me|nearby|best|top rated|open now|book(?:ing)?|tickets?|prices?|fees?|costs?|cheapest|discount|buy|shop|sale|official|laws?|rules?|injury|hydration|nutrition|medical|court|courts|pitches?|venues?|addresses?|directions?)\b/i;

@@ -64,3 +64,33 @@ describe("Spec036 R196: genuine GSC evidence, no automated doorway content", () 
     ])).toBeNull();
   });
 });
+
+describe("more title templates: widened facet bank stays bounded and safe", () => {
+  it.each([
+    ["futsal warm up guide", "warmup", "Futsal: Gentle Warm-Up and Cool-Down Routine for Community Players"],
+    ["badminton keeping score for social games", "scorekeeping", "Badminton: Simple Social Scorekeeping for Community Players"],
+    ["pickleball balancing teams fairly", "team-balance", "Pickleball: Balancing Teams Fairly for Community Players"],
+    ["football welcoming new players", "new-players", "Football: Welcoming New Players for Community Players"],
+    ["futsal wet weather backup plan", "weather-backup", "Futsal: Wet-Weather Backup Planning for Community Players"],
+  ])("maps %j to the fixed %s template, never the raw query", (query, key, title) => {
+    const topic = pickGscEditorialTopic([signal(query)], []);
+    expect(topic?.slug).toBe(`${query.split(" ")[0]}-social-${key}-worked-guide`);
+    expect(topic?.title).toBe(title);
+    expect(topic?.sourceTrigger).toBe("google_search_console");
+    const pack = EDITORIAL_TOPICS.find((t) => t.sport === query.split(" ")[0]);
+    expect(topic?.links).toEqual(pack?.links);
+  });
+  it("keeps the original six facets first in line", () => {
+    expect(pickGscEditorialTopic([signal("futsal rotation tips")], [])?.slug)
+      .toBe("futsal-social-rotation-worked-guide");
+    expect(pickGscEditorialTopic([signal("basketball fair play etiquette")], [])?.slug)
+      .toBe("basketball-social-etiquette-worked-guide");
+  });
+  it("still refuses forbidden intent even when it mentions a new facet", () => {
+    expect(pickGscEditorialTopic([
+      signal("futsal warm up injury prevention", 500),
+      signal("pickleball balancing teams booking", 400),
+      signal("badminton wet weather court price", 300),
+    ], [])).toBeNull();
+  });
+});
