@@ -39,7 +39,7 @@ import { LeagueStaffAccessSection } from "@/components/leagues/admin/LeagueStaff
 import { CompetitionSeasonStaffActions } from "@/components/admin/CompetitionSeasonStaffActions";
 import { leagueFormatLabel, leagueTier } from "@/lib/competition-format";
 import { LEAGUE_SEASON_CLOSE_DISABLED_MESSAGE } from "@/lib/leagues/season-close-gate";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert, Eye, EyeOff, Trash2, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({

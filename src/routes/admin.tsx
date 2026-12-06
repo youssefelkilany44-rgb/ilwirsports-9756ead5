@@ -46,7 +46,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 
 // Supabase persists browser sessions in localStorage. SSR has no session to
 // authorize, so let the browser run beforeLoad on initial navigation too.

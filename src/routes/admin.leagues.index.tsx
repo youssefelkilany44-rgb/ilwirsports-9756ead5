@@ -11,7 +11,7 @@ import { seedSeasonOneLeagues, archiveCompetitionTestData } from "@/lib/admin-le
 import { staffListLeagues } from "@/lib/admin-league-lifecycle.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { createLeague } from "@/lib/leagues.functions";
-import { useI18n } from "@/lib/i18n";
+import { useAdminI18n as useI18n } from "@/lib/admin-i18n";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { leagueFormatShort } from "@/lib/competition-format";
 import { Plus, RefreshCw, Trophy, ArrowRight, Loader2 } from "lucide-react";
