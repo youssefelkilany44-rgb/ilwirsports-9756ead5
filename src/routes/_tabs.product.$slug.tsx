@@ -204,6 +204,12 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // products below keep their #396 JPEG cards until their galleries carry
     // full-quality originals - flag them in every og audit.
     const SHARE_IMAGE_OVERRIDES: Record<string, string> = {
+      // Owner-approved exception (voice, 2026-12-06 ~1:44pm): WhatsApp's
+      // preview fetcher rejects the original webp outright (PDP-URL test),
+      // so the duas PDP og:image serves a full-resolution quality-95 JPEG
+      // conversion of the SAME original poster - no downscale, no redesign.
+      "25-quranic-duas-for-kids-easy-to-master":
+        "https://ilwirsports.app/og/products/25-quranic-duas-for-kids-1600x2000.jpg",
       "ilwir-obsidian-energy":
         "https://ilwirsports.app/og/products/ilwir-obsidian-energy-1200x630.jpg",
       "relentless-3x-xp-30-days":
