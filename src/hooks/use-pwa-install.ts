@@ -178,6 +178,10 @@ type Config = {
   aggressive_mode: boolean;
   title: string;
   subtitle: string;
+  update_prompt_enabled: boolean;
+  update_check_interval_seconds: number;
+  update_title: string;
+  update_subtitle: string;
 };
 
 const DEFAULT_CFG: Config = {
@@ -193,7 +197,26 @@ const DEFAULT_CFG: Config = {
   aggressive_mode: false,
   title: "Install ILWIR SPORTS",
   subtitle: "Experience the fastest, most immersive version of ILWIR SPORTS.",
+  update_prompt_enabled: true,
+  update_check_interval_seconds: 900,
+  update_title: "New ILWIR SPORTS Experience Available",
+  update_subtitle: "Refresh to get the latest premium features and performance.",
 };
+
+// One shared read for the whole pwa_install_config row. The install prompt
+// and the update prompt used to fetch the same single-row table under two
+// query keys, costing a duplicate round trip on every app boot.
+export const PWA_INSTALL_CONFIG_QUERY_KEY = ["pwa_install_config"] as const;
+
+export async function fetchPwaInstallConfig(): Promise<Config> {
+  const { data } = await supabase
+    .from("pwa_install_config")
+    .select(
+      "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,delay_seconds,min_page_views,every_visit,platform_filter,aggressive_mode,title,subtitle,update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle",
+    )
+    .maybeSingle();
+  return { ...DEFAULT_CFG, ...((data ?? {}) as Partial<Config>) };
+}
 
 function platformAllowed(filter: Config["platform_filter"], platform: Platform): boolean {
   switch (filter) {
@@ -225,16 +248,8 @@ export function usePwaInstall() {
   const syncedRef = useRef(false);
 
   const { data: cfg } = useQuery({
-    queryKey: ["pwa_install_config"],
-    queryFn: async (): Promise<Config> => {
-      const { data } = await supabase
-        .from("pwa_install_config")
-        .select(
-          "enabled,cooldown_days,min_sessions,max_reminders,reminder_interval_hours,delay_seconds,min_page_views,every_visit,platform_filter,aggressive_mode,title,subtitle",
-        )
-        .maybeSingle();
-      return { ...DEFAULT_CFG, ...((data ?? {}) as Partial<Config>) };
-    },
+    queryKey: PWA_INSTALL_CONFIG_QUERY_KEY,
+    queryFn: fetchPwaInstallConfig,
     staleTime: 60_000,
   });
 
