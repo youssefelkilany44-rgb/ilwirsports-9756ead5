@@ -293,6 +293,67 @@ describe("loadSessionLineup: view mapping, ticks and no personal data", () => {
   });
 });
 
+describe("loadSessionLineup: unplaced players (host places a joined player with no spot)", () => {
+  it("lists joined spotless players for the host, with name and tick and no phone or email", async () => {
+    const tables = baseTables();
+    tables.session_participants.push({ session_id: SESSION, user_id: OUTSIDER, status: "joined" });
+    tables.profiles.push({
+      id: OUTSIDER,
+      display_name: "Chandran",
+      phone: "+60111111111",
+      email: "chandran@example.com",
+    });
+    const { client } = makeDb({ tables, user: HOST });
+    const view = await loadSessionLineup(client, SESSION, HOST);
+
+    expect(view?.canEdit).toBe(true);
+    expect(view?.unplacedPlayers).toHaveLength(1);
+    expect(view?.unplacedPlayers?.[0]).toMatchObject({ userId: OUTSIDER, displayName: "Chandran" });
+    expect(JSON.stringify(view?.unplacedPlayers)).not.toContain("60111111111");
+    expect(JSON.stringify(view?.unplacedPlayers)).not.toContain("chandran@example.com");
+  });
+
+  it("never sends the unplaced list to a member who cannot edit", async () => {
+    const tables = baseTables();
+    tables.session_participants.push({ session_id: SESSION, user_id: OUTSIDER, status: "joined" });
+    const { client } = makeDb({ tables, user: PLAYER_A });
+    const view = await loadSessionLineup(client, SESSION, PLAYER_A);
+
+    expect(view?.canEdit).toBe(false);
+    expect(view?.unplacedPlayers).toBeUndefined();
+  });
+
+  it("omits a player whose payment was rejected - the RPC would refuse the placement", async () => {
+    const tables = baseTables();
+    tables.session_participants.push({ session_id: SESSION, user_id: OUTSIDER, status: "joined" });
+    tables.participant_payments.push({
+      session_id: SESSION,
+      user_id: OUTSIDER,
+      status: "rejected",
+    });
+    const { client } = makeDb({ tables, user: HOST });
+    const view = await loadSessionLineup(client, SESSION, HOST);
+
+    expect(view?.unplacedPlayers).toEqual([]);
+  });
+
+  it("reports an empty list when every active player already holds a spot", async () => {
+    const { client } = makeDb({ tables: baseTables(), user: HOST });
+    const view = await loadSessionLineup(client, SESSION, HOST);
+
+    expect(view?.unplacedPlayers).toEqual([]);
+  });
+
+  it("ignores left and removed participants", async () => {
+    const tables = baseTables();
+    tables.session_participants.push({ session_id: SESSION, user_id: OUTSIDER, status: "left" });
+    const { client } = makeDb({ tables, user: HOST });
+    const view = await loadSessionLineup(client, SESSION, HOST);
+
+    expect(view?.unplacedPlayers).toEqual([]);
+  });
+});
+
 describe("claim and join-and-claim: real RPC codes become short human messages", () => {
   it("maps SLOT_TAKEN to 'Just taken — pick another' with no raw Postgres text", async () => {
     const { client } = makeDb({
@@ -312,7 +373,11 @@ describe("claim and join-and-claim: real RPC codes become short human messages",
         user: OUTSIDER,
         rpc: () => ({ data: null, error: { message: `P0001: ${code}` } }),
       });
-      const result = await joinAndClaimSpot(client, { sessionId: SESSION, teamIndex: 1, slot: "ST" });
+      const result = await joinAndClaimSpot(client, {
+        sessionId: SESSION,
+        teamIndex: 1,
+        slot: "ST",
+      });
       expect(result).toMatchObject({ ok: false, code });
       if (!result.ok) expect(result.message).not.toContain("P0001");
     },
@@ -595,7 +660,9 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     const view = await loadSessionLineup(viewer, SESSION, PLAYER_B, trusted);
     const approved = view?.spots.find((spot) => spot.userId === PLAYER_A);
     expect(approved?.tick).toEqual({ symbol: "✅", label: "Paid" });
-    expect(JSON.stringify(view)).not.toMatch(/receipt_path|receipt_url|manual_review|@example|\+60/);
+    expect(JSON.stringify(view)).not.toMatch(
+      /receipt_path|receipt_url|manual_review|@example|\+60/,
+    );
   });
 
   it("private sessions never use privileged public status access for a member", async () => {
@@ -605,8 +672,10 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     const { client: viewer } = makeDb({ tables: participantScoped, user: PLAYER_B });
     const { client: trusted } = makeDb({ tables: privileged });
     const view = await loadSessionLineup(viewer, SESSION, PLAYER_B, trusted);
-    expect(view?.spots.find((spot) => spot.userId === PLAYER_A)?.tick)
-      .toEqual({ symbol: "⏳", label: "Awaiting payment" });
+    expect(view?.spots.find((spot) => spot.userId === PLAYER_A)?.tick).toEqual({
+      symbol: "⏳",
+      label: "Awaiting payment",
+    });
   });
 
   it("paid rejected participant never shows a confirmed tick in the public projection", async () => {
@@ -622,8 +691,10 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     tables.participant_payments = [];
     const { client } = makeDb({ tables });
     const view = await loadPublicSessionLineup(client, SESSION);
-    expect(view?.spots?.map((spot) => spot.tick))
-      .toEqual([{ symbol: "✅", label: "Confirmed" }, { symbol: "✅", label: "Confirmed" }]);
+    expect(view?.spots?.map((spot) => spot.tick)).toEqual([
+      { symbol: "✅", label: "Confirmed" },
+      { symbol: "✅", label: "Confirmed" },
+    ]);
   });
 
   it("hides names and user ids for a private session and keeps the per-team counts", async () => {
@@ -645,10 +716,17 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     expect(view?.spots).toEqual(
       expect.arrayContaining([
         { teamIndex: 0, slot: "GK", displayName: "Amir", tick: { symbol: "✅", label: "Paid" } },
-        { teamIndex: 1, slot: "CB", displayName: "Bilal", tick: { symbol: "⏳", label: "Awaiting payment" } },
+        {
+          teamIndex: 1,
+          slot: "CB",
+          displayName: "Bilal",
+          tick: { symbol: "⏳", label: "Awaiting payment" },
+        },
       ]),
     );
-    expect(JSON.stringify(view)).not.toMatch(/userId|receipt|manual_review|created_at|\+60|@example/);
+    expect(JSON.stringify(view)).not.toMatch(
+      /userId|receipt|manual_review|created_at|\+60|@example/,
+    );
   });
 
   it("does not count a stale spot whose player is no longer active", async () => {
@@ -800,11 +878,19 @@ describe("023 LINEUP-PREMIUM: avatar and tier on each spot", () => {
 
   it("public session view carries photo and tier; a private session still has no spots at all", async () => {
     const tables = baseTables({ visibility: "public" });
-    tables.profiles[0] = { ...tables.profiles[0], avatar_url: "https://cdn.example.test/amir.jpg", display_tier: "pro" };
+    tables.profiles[0] = {
+      ...tables.profiles[0],
+      avatar_url: "https://cdn.example.test/amir.jpg",
+      display_tier: "pro",
+    };
     const pub = await loadPublicSessionLineup(makeDb({ tables }).client, SESSION);
     expect(pub?.spots).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ displayName: "Amir", avatarUrl: "https://cdn.example.test/amir.jpg", tier: "pro" }),
+        expect.objectContaining({
+          displayName: "Amir",
+          avatarUrl: "https://cdn.example.test/amir.jpg",
+          tier: "pro",
+        }),
       ]),
     );
     const priv = await loadPublicSessionLineup(

@@ -25,8 +25,7 @@ import { useI18n } from "@/lib/i18n";
 import { useSessionSplitHalvesBadges } from "@/hooks/use-session-split-halves-badges";
 
 export type SessionLineupQueryData =
-  | { kind: "member"; view: LineupView | null }
-  | { kind: "guest"; view: PublicLineupView | null };
+  { kind: "member"; view: LineupView | null } | { kind: "guest"; view: PublicLineupView | null };
 
 export function lineupQueryKey(sessionId: string, viewerId: string | null) {
   return ["session-lineup", sessionId, viewerId ?? null] as const;
@@ -137,16 +136,21 @@ export function buildLineupShareText(input: {
         label: def.label,
         displayName: spot?.displayName ?? null,
         tick: spot?.tick ?? null,
-        packageLabel: spot?.userId && /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
-          ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
+        packageLabel:
+          spot?.userId && /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
+            ? (input.halvesBadges?.[spot.userId] as "FULL" | `${number}H`)
+            : null,
       };
     });
     if (defs.length === 0) {
       for (const spot of outfield) {
         slots.push({
-          label: spot.slot, displayName: spot.displayName, tick: spot.tick,
+          label: spot.slot,
+          displayName: spot.displayName,
+          tick: spot.tick,
           packageLabel: /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
-            ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
+            ? (input.halvesBadges?.[spot.userId] as "FULL" | `${number}H`)
+            : null,
         });
       }
     }
@@ -157,7 +161,8 @@ export function buildLineupShareText(input: {
         displayName: spot.displayName,
         tick: spot.tick,
         packageLabel: /^(?:FULL|[1-4]H)$/.test(input.halvesBadges?.[spot.userId] ?? "")
-          ? input.halvesBadges?.[spot.userId] as "FULL" | `${number}H` : null,
+          ? (input.halvesBadges?.[spot.userId] as "FULL" | `${number}H`)
+          : null,
       });
     });
     const openBench = Math.max(0, benchCap - bench.length);
@@ -222,17 +227,32 @@ export function SessionLineupBlock({
     document.addEventListener("visibilitychange", onVisible);
     // Realtime updates are an acceleration, never a dependency: non-host and
     // guest roles cannot subscribe to raw private participant/payment events.
-    const unsubscribe = viewerId ? createSafeChannel(
-      `session-lineup-status-${sessionId}-${viewerId}`,
-      (channel) => {
-        for (const table of ["session_lineup_spots", "session_participants", "session_lineup_settings"]) {
-          channel.on("postgres_changes", {
-            event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}`,
-          }, reconcile);
-        }
-      },
-      (status) => { if (status === "SUBSCRIBED") reconcile(); },
-    ) : undefined;
+    const unsubscribe = viewerId
+      ? createSafeChannel(
+          `session-lineup-status-${sessionId}-${viewerId}`,
+          (channel) => {
+            for (const table of [
+              "session_lineup_spots",
+              "session_participants",
+              "session_lineup_settings",
+            ]) {
+              channel.on(
+                "postgres_changes",
+                {
+                  event: "*",
+                  schema: "public",
+                  table,
+                  filter: `session_id=eq.${sessionId}`,
+                },
+                reconcile,
+              );
+            }
+          },
+          (status) => {
+            if (status === "SUBSCRIBED") reconcile();
+          },
+        )
+      : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       unsubscribe?.();
@@ -375,8 +395,12 @@ export function SessionLineupBlock({
       </h2>
       <LineupTeamTabs teams={view.teams} active={active} onChange={setChosenTeam} />
       {member?.canEdit && (
-        <p role="note" className="rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-xs font-medium text-pearl">
-          Host controls: tap a player's profile photo to move them. Review the destination before confirming.
+        <p
+          role="note"
+          className="rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-xs font-medium text-pearl"
+        >
+          Host controls: tap a player's profile photo to move them. Review the destination before
+          confirming.
         </p>
       )}
       <LineupPitch
@@ -407,20 +431,63 @@ export function SessionLineupBlock({
         <details className="rounded-2xl border border-emerald-core/30 bg-card/80 p-3">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-bold text-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow">
             Manage player positions
-            <span className="text-xs font-medium text-mist">Tap a profile photo above or choose a player below</span>
+            <span className="text-xs font-medium text-mist">
+              Tap a profile photo above or choose a player below
+            </span>
           </summary>
           <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
-            {member.spots.filter((spot) => spot.teamIndex === active).map((spot) => (
-              <button type="button" key={spot.userId + ":" + spot.slot}
-                onClick={() => setHostPlayer({ userId: spot.userId, displayName: spot.displayName, teamIndex: spot.teamIndex, slot: spot.slot })}
-                aria-label={"Move " + spot.displayName}
-                className="flex min-h-11 min-w-[148px] shrink-0 items-center justify-between gap-2 rounded-xl border border-white/20 bg-onyx px-3 text-left text-xs font-bold text-pearl hover:border-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow">
-                <span className="min-w-0 truncate">{spot.displayName}</span>
-                <span className="shrink-0 text-emerald-glow">MOVE</span>
+            {member.spots
+              .filter((spot) => spot.teamIndex === active)
+              .map((spot) => (
+                <button
+                  type="button"
+                  key={spot.userId + ":" + spot.slot}
+                  onClick={() =>
+                    setHostPlayer({
+                      userId: spot.userId,
+                      displayName: spot.displayName,
+                      teamIndex: spot.teamIndex,
+                      slot: spot.slot,
+                    })
+                  }
+                  aria-label={"Move " + spot.displayName}
+                  className="flex min-h-11 min-w-[148px] shrink-0 items-center justify-between gap-2 rounded-xl border border-white/20 bg-onyx px-3 text-left text-xs font-bold text-pearl hover:border-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                >
+                  <span className="min-w-0 truncate">{spot.displayName}</span>
+                  <span className="shrink-0 text-emerald-glow">MOVE</span>
+                </button>
+              ))}
+          </div>
+        </details>
+      )}
+      {member?.canEdit && (member.unplacedPlayers?.length ?? 0) > 0 && (
+        <div className="rounded-2xl border border-emerald-core/30 bg-card/80 p-3">
+          <p className="text-sm font-bold text-emerald-glow">Unplaced players</p>
+          <p className="text-xs font-medium text-mist">
+            Joined but no spot yet — tap a player, then choose a team and an open slot.
+          </p>
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+            {(member.unplacedPlayers ?? []).map((player) => (
+              <button
+                type="button"
+                key={player.userId}
+                onClick={() =>
+                  setHostPlayer({
+                    userId: player.userId,
+                    displayName: player.displayName,
+                    teamIndex: null,
+                    slot: null,
+                  })
+                }
+                aria-label={"Place " + player.displayName}
+                className="flex min-h-11 min-w-[148px] shrink-0 items-center justify-between gap-2 rounded-xl border border-white/20 bg-onyx px-3 text-left text-xs font-bold text-pearl hover:border-emerald-glow focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                <span className="min-w-0 truncate">{player.displayName}</span>
+                <span className="shrink-0 text-emerald-glow">PLACE</span>
               </button>
             ))}
           </div>
-        </details>
+        </div>
       )}
       {member?.canEdit && (
         <HostMoveSheet

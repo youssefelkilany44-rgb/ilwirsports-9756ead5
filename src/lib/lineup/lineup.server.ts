@@ -22,6 +22,7 @@ export type {
   LineupTeam,
   LineupSpot,
   LineupView,
+  LineupUnplacedPlayer,
   PublicLineupSpot,
   PublicLineupView,
   LineupFailure,
@@ -34,6 +35,7 @@ import type {
   LineupTeam,
   LineupSpot,
   LineupView,
+  LineupUnplacedPlayer,
   PublicLineupSpot,
   PublicLineupView,
   LineupFailure,
@@ -400,11 +402,62 @@ export async function loadSessionLineup(
   });
 
   const mine = viewerId ? spots.find((spot) => spot.userId === viewerId) : undefined;
+
+  // Host/admin only: active players who hold no spot, so the host can place them. The pitch and
+  // the move list only render players with a spot row, so without this list a player who joined
+  // before the team sheet existed (or never picked) is impossible for the host to place. The
+  // backend already accepts them: _place_lineup_spot upserts a row for any active participant.
+  let unplacedPlayers: LineupUnplacedPlayer[] | undefined;
+  if (canEdit) {
+    const placedIds = new Set(spotRows.map((row) => String(row.user_id)));
+    const statusClient =
+      isPublicSession(session) && publicStatusClient ? publicStatusClient : client;
+    const { data: activeRows, error: activeError } = await statusClient
+      .from("session_participants")
+      .select("user_id,status")
+      .eq("session_id", sessionId)
+      .in("status", [...ACTIVE_STATUSES]);
+    if (activeError) throw new Error("LINEUP_PARTICIPANTS_READ_FAILED");
+    const unplacedIds = ((activeRows ?? []) as Row[])
+      .map((row) => String(row.user_id))
+      .filter((id) => !placedIds.has(id));
+    if (unplacedIds.length > 0) {
+      const [unplacedProfiles, unplacedState] = await Promise.all([
+        profilePublic(client, unplacedIds),
+        participantState(statusClient, sessionId, unplacedIds),
+      ]);
+      // The RPC refuses a player whose latest payment was rejected; listing them would be a dead tap.
+      const placeableIds = unplacedIds.filter(
+        (id) =>
+          String((unplacedState.paymentByUser.get(id) as Row | undefined)?.status ?? "") !==
+          "rejected",
+      );
+      unplacedPlayers = placeableIds.map((id) => {
+        const profile = unplacedProfiles.get(id);
+        return {
+          userId: id,
+          displayName: profile?.displayName ?? "Player",
+          ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+          ...(profile?.tier ? { tier: profile.tier } : {}),
+          tick: tickFor({
+            sessionIsFree,
+            participantStatus: unplacedState.statusByUser.get(id) ?? null,
+            isHost: id === session.host_id,
+            payment: (unplacedState.paymentByUser.get(id) as TickPayment | undefined) ?? null,
+          }),
+        };
+      });
+    } else {
+      unplacedPlayers = [];
+    }
+  }
+
   return {
     ...base,
     enabled: true,
     spots,
     mySpot: mine ? { teamIndex: mine.teamIndex, slot: mine.slot, userId: mine.userId } : null,
+    ...(unplacedPlayers ? { unplacedPlayers } : {}),
   };
 }
 
@@ -650,7 +703,11 @@ export async function saveLineupSettings(
     }
   }
   if (input.capacity !== undefined) {
-    if (!Number.isInteger(input.capacity) || input.capacity < 2 || input.capacity > MAX_SESSION_CAPACITY) {
+    if (
+      !Number.isInteger(input.capacity) ||
+      input.capacity < 2 ||
+      input.capacity > MAX_SESSION_CAPACITY
+    ) {
       return fail("INVALID_CAPACITY");
     }
   }
@@ -868,8 +925,8 @@ export async function loadSessionTeamSheets(
           .maybeSingle(),
         admin.rpc("has_role", { _user_id: viewerId, _role: "admin" }),
       ]);
-      const activeMember = partResult.data &&
-        ACTIVE_STATUSES.has(String((partResult.data as Row).status ?? ""));
+      const activeMember =
+        partResult.data && ACTIVE_STATUSES.has(String((partResult.data as Row).status ?? ""));
       if (!activeMember && roleResult.data !== true) {
         if (partResult.error || roleResult.error) throw new Error("TEAM_SHEET_ACCESS_READ_FAILED");
         return [];
@@ -923,11 +980,13 @@ export async function loadSessionTeamSheets(
     settings = lineupSettings;
   }
 
-  const candidateIds = [...new Set(
-    (teams.length ? members : spotRows)
-      .map((row) => row.user_id)
-      .filter((id): id is string => typeof id === "string" && Boolean(id)),
-  )];
+  const candidateIds = [
+    ...new Set(
+      (teams.length ? members : spotRows)
+        .map((row) => row.user_id)
+        .filter((id): id is string => typeof id === "string" && Boolean(id)),
+    ),
+  ];
   const activeUserIds = new Set<string>();
   if (candidateIds.length) {
     const participants = await admin
@@ -947,7 +1006,9 @@ export async function loadSessionTeamSheets(
     if (activeSpots.length === 0) return [];
     const teamCount = settings ? Number(settings.team_count) : 2;
     const savedTeams = normalizeTeams(settings?.teams, Math.max(2, teamCount));
-    const indices = [...new Set(activeSpots.map((s) => Number(s.team_index)))].sort((a, b) => a - b);
+    const indices = [...new Set(activeSpots.map((s) => Number(s.team_index)))].sort(
+      (a, b) => a - b,
+    );
     return indices.map((idx) => {
       const meta = savedTeams.find((t) => t.index === idx);
       const colorHex =
