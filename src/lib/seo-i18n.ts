@@ -354,10 +354,13 @@ const LEGACY_UK_CITIES = new Set([
 
 export function countryForLegacyCitySlug(citySlug: string): Country {
   if (LEGACY_UK_CITIES.has(citySlug)) return "GB";
-  // All remaining recognized legacy city slugs belong to Malaysia. Keep
-  // the registry as the authority for Malaysia's primary advertised cities.
+  // The country registry is the authority for every recognized city: a
+  // Singapore or Jakarta club city belongs to its own market, so its locale
+  // twins, market guard and hreflang cluster resolve there. Unrecognized
+  // slugs keep the legacy Malaysia default (pre-registry city URLs were
+  // all Malaysian).
   const known = COUNTRIES.find((market) => market.cities.includes(citySlug));
-  return known?.country === "GB" ? "GB" : "MY";
+  return known?.country ?? "MY";
 }
 
 /**
@@ -422,6 +425,23 @@ export function stripLocalePrefix(path: string): string {
  * locale URL that 404s is worse than silence (D-337 — /store, the PDP and
  * /login are intentionally single-locale and carry no alternates).
  */
+/**
+ * The un-prefixed `/{sport}-{city}` URL answers 200 only for the cities
+ * with a static route file (src/routes/<sport>-<city>.tsx); the dynamic
+ * `/$sportCity` route is shadowed by `/$locale`, so every other
+ * un-prefixed sport-city URL goes through the dead-url policy and 410s.
+ * x-default must never advertise a 410 (live defect: /en-gb/football-london
+ * pointed x-default at /football-london, a 410), so cities outside this
+ * set point x-default at their market's first locale twin instead.
+ */
+const SERVED_UNPREFIXED_SPORT_CITY = new Set([
+  "futsal-kuala-lumpur",
+  "football-kuala-lumpur",
+  "badminton-kuala-lumpur",
+  "badminton-petaling-jaya",
+  "padel-subang",
+]);
+
 export function buildHreflangAlternates(
   canonicalPath: string,
 ): { rel: "alternate"; hrefLang: string; href: string }[] {
@@ -441,10 +461,14 @@ export function buildHreflangAlternates(
     hrefLang: code,
     href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
   }));
+  const xDefaultHref =
+    city && !SERVED_UNPREFIXED_SPORT_CITY.has(`${city.sportSlug}-${city.citySlug}`)
+      ? `${APP_ORIGIN}/${localeCodes[0].toLowerCase()}${suffix}`
+      : `${APP_ORIGIN}${suffix || "/"}`;
   alternates.push({
     rel: "alternate" as const,
     hrefLang: "x-default",
-    href: `${APP_ORIGIN}${suffix || "/"}`,
+    href: xDefaultHref,
   });
   return alternates;
 }
