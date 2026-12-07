@@ -6,14 +6,23 @@
  */
 export const SEED_SPORTS = ["futsal", "football", "badminton", "padel", "pickleball", "basketball"] as const;
 export const SEED_CONTEXTS = ["malaysia", "kuala lumpur", "petaling jaya", "subang", "penang", "johor bahru"] as const;
-export const SEED_INTENTS = [
-  "how to organize", "beginners guide", "etiquette", "rotation", "checklist",
-  "what to bring", "mixed gender", "prayer time", "ramadan", "kit guide",
-] as const;
-
-export const SEED_MATRIX: readonly string[] = SEED_SPORTS.flatMap((sport) =>
-  SEED_CONTEXTS.flatMap((ctx) => SEED_INTENTS.map((intent) => `${sport} ${ctx} ${intent}`)),
-);
+/**
+ * Autocomplete prefix matrix. Google Autocomplete completes prefixes people
+ * are still typing; a fully typed-out phrase returns []. Live proof
+ * (2026-12-07): the old "sport + city + intent" long-tail seeds harvested
+ * zero suggestions across two daily runs, while the shapes below return
+ * 4-10 suggestions each (verified against suggestqueries.google.com):
+ *   - sport + context          ("futsal malaysia")
+ *   - how to organize {sport}
+ *   - {sport} for beginners
+ *   - {sport} kit
+ */
+export const SEED_MATRIX: readonly string[] = [
+  ...SEED_SPORTS.flatMap((sport) => SEED_CONTEXTS.map((ctx) => `${sport} ${ctx}`)),
+  ...SEED_SPORTS.map((sport) => `how to organize ${sport}`),
+  ...SEED_SPORTS.map((sport) => `${sport} for beginners`),
+  ...SEED_SPORTS.map((sport) => `${sport} kit`),
+];
 
 export type HarvestMarket = { gl: string; hl: string };
 export const DEFAULT_HARVEST_MARKETS: readonly HarvestMarket[] = [

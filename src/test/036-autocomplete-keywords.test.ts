@@ -43,11 +43,24 @@ describe("keyword screening", () => {
 });
 
 describe("seed rotation", () => {
-  it("covers the matrix across 3 days with no repeats inside the window", () => {
+  it("rotates through the full matrix inside a 2-day window", () => {
     const seen = new Set<string>();
-    for (let d = 100; d < 103; d++) planHarvest(d, 40).forEach((p) => seen.add(p.seed));
-    expect(seen.size).toBe(120);
-    expect(SEED_MATRIX.length).toBeGreaterThanOrEqual(120);
+    for (let d = 100; d < 102; d++) planHarvest(d, 40).forEach((p) => seen.add(p.seed));
+    // Matrix is 54 prefix seeds (sport+context, how-to-organize, for-beginners, kit);
+    // 40/day covers all 54 in two days.
+    expect(seen.size).toBe(SEED_MATRIX.length);
+    expect(SEED_MATRIX.length).toBeGreaterThanOrEqual(54);
+  });
+  it("uses autocomplete-friendly prefix shapes (live-verified 2026-12-07)", () => {
+    // Long-tail "sport + city + intent" phrases return [] from Google suggest;
+    // every seed must stay a short prefix.
+    expect(SEED_MATRIX).toContain("futsal malaysia");
+    expect(SEED_MATRIX).toContain("how to organize futsal");
+    expect(SEED_MATRIX).toContain("badminton for beginners");
+    expect(SEED_MATRIX).toContain("padel kit");
+    for (const seed of SEED_MATRIX) {
+      expect(seed.split(" ").length).toBeLessThanOrEqual(4);
+    }
   });
   it("splits a run across all default markets", () => {
     const markets = new Set(planHarvest(7, 40).map((p) => p.market.gl + p.market.hl));
@@ -71,6 +84,11 @@ describe("seed rotation", () => {
     expect(out.failedSeeds).toBe(1);
     expect(out.signals).toHaveLength(1);
     expect(out.signals[0]).toMatchObject({ source: "google_autocomplete", impressions: 0, market: { gl: "sg" } });
+    // Per-seed outcomes keep a quiet or failing harvest diagnosable.
+    expect(out.outcomes).toEqual([
+      { seed: "a", gl: "sg", raw: 1, kept: 1 },
+      { seed: "b", gl: "my", raw: 0, kept: 0, error: "net" },
+    ]);
   });
 });
 
