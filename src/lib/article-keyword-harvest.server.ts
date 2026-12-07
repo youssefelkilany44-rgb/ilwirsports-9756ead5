@@ -9,9 +9,18 @@ import { harvestPlan } from "@/lib/article-keyword-harvest";
 import {
   dayOfYear, parseHarvestMarkets, planHarvest, seedsPerRun,
 } from "@/lib/article-keyword-seeds";
+import type { HarvestSeedOutcome } from "@/lib/article-keyword-harvest";
 
 type Db = typeof supabaseAdmin;
-export type KeywordHarvestResult = { seeds: number; harvested: number; kept: number; stored: number };
+export type KeywordHarvestResult = {
+  seeds: number;
+  harvested: number;
+  kept: number;
+  stored: number;
+  failedSeeds: number;
+  emptySeeds: number;
+  outcomes: HarvestSeedOutcome[];
+};
 
 export const autocompleteTopicKey = (query: string): string =>
   "ac:" + sha256Hex(query.toLowerCase().trim()).slice(0, 18);
@@ -26,7 +35,23 @@ export async function runKeywordHarvest(
   const count = seedsPerRun(env.ILWIR_KEYWORD_HARVEST_SEEDS);
   const markets = parseHarvestMarkets(env.ILWIR_KEYWORD_HARVEST_MARKETS);
   const plan = planHarvest(dayOfYear(now), count, markets);
-  const { signals, harvested } = await harvestPlan(plan, fetchFn, sleep);
+  const { signals, harvested, failedSeeds, outcomes } = await harvestPlan(plan, fetchFn, sleep);
+  const emptySeeds = outcomes.filter((o) => !o.error && o.kept === 0).length;
+
+  // Visibility: a zero-yield run must be diagnosable from logs alone.
+  const logLine = {
+    seeds: plan.length,
+    harvested,
+    kept: signals.length,
+    failedSeeds,
+    emptySeeds,
+    sampleErrors: outcomes.filter((o) => o.error).slice(0, 5).map((o) => `${o.seed}:${o.error}`),
+  };
+  if (failedSeeds > 0 || signals.length === 0) {
+    console.warn("[keyword-harvest] low-yield run", logLine);
+  } else {
+    console.info("[keyword-harvest] run", logLine);
+  }
 
   // One row per distinct query; first market that heard it wins.
   const byKey = new Map<string, (typeof signals)[number]>();
@@ -35,7 +60,15 @@ export async function runKeywordHarvest(
     if (!byKey.has(key)) byKey.set(key, s);
   }
   const keys = [...byKey.keys()];
-  const result: KeywordHarvestResult = { seeds: plan.length, harvested, kept: keys.length, stored: 0 };
+  const result: KeywordHarvestResult = {
+    seeds: plan.length,
+    harvested,
+    kept: keys.length,
+    stored: 0,
+    failedSeeds,
+    emptySeeds,
+    outcomes,
+  };
   if (!keys.length) return result;
 
   const { data: known, error: knownError } = await db

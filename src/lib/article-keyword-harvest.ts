@@ -15,6 +15,15 @@ export type HarvestedSignal = KeywordSignal & {
   seed: string;
 };
 
+/** Per-seed outcome so a quiet harvest is diagnosable from the run log/response. */
+export type HarvestSeedOutcome = {
+  seed: string;
+  gl: string;
+  raw: number;
+  kept: number;
+  error?: string;
+};
+
 export const HARVEST_MIN_DELAY_MS = 150;
 export const HARVEST_TIMEOUT_MS = 5_000;
 
@@ -75,8 +84,9 @@ export async function harvestPlan(
   plan: ReadonlyArray<{ seed: string; market: HarvestMarket }>,
   fetchFn: typeof fetch = globalThis.fetch,
   sleep: (ms: number) => Promise<void> = defaultSleep,
-): Promise<{ signals: HarvestedSignal[]; harvested: number; failedSeeds: number }> {
+): Promise<{ signals: HarvestedSignal[]; harvested: number; failedSeeds: number; outcomes: HarvestSeedOutcome[] }> {
   const signals: HarvestedSignal[] = [];
+  const outcomes: HarvestSeedOutcome[] = [];
   let harvested = 0;
   let failedSeeds = 0;
   for (let i = 0; i < plan.length; i++) {
@@ -85,12 +95,21 @@ export async function harvestPlan(
     try {
       const raw = await harvestSuggestions(seed, market, fetchFn);
       harvested += raw.length;
-      for (const query of screenSuggestions(raw)) {
+      const kept = screenSuggestions(raw);
+      for (const query of kept) {
         signals.push({ query, clicks: 0, impressions: 0, ctr: 0, position: 0, source: "google_autocomplete", market, seed });
       }
-    } catch {
-      failedSeeds++; // fail closed: this seed contributes nothing
+      outcomes.push({ seed, gl: market.gl, raw: raw.length, kept: kept.length });
+    } catch (e) {
+      failedSeeds++; // fail closed: this seed contributes nothing, but the failure stays visible
+      outcomes.push({
+        seed,
+        gl: market.gl,
+        raw: 0,
+        kept: 0,
+        error: e instanceof Error ? e.message : "unknown",
+      });
     }
   }
-  return { signals, harvested, failedSeeds };
+  return { signals, harvested, failedSeeds, outcomes };
 }
