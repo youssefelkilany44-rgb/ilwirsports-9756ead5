@@ -48,6 +48,10 @@ const KIND_EXTRAS: Record<(typeof CONTRACT_KINDS)[number], Record<string, unknow
   digital_download: {},
   external_link: { external_url: "https://partner.example.com/item" },
   power_up: { power_up: { multiplier: 2, duration_hours: 24 } },
+  bundle: {},
+  preorder: {},
+  service_event: {},
+  gift_card: {},
 };
 
 function fieldsOf(result: ReturnType<typeof parseProductCreateInput>): string[] {
@@ -152,6 +156,10 @@ const KIND_EXTRAS_JSON: Record<string, Record<string, unknown>> = {
   digital_download: {},
   external_link: { external_url: "https://partner.example.com/item" },
   power_up: { metadata: { power_up: { multiplier: 2, duration_hours: 24 } } },
+  bundle: {},
+  preorder: {},
+  service_event: {},
+  gift_card: {},
 };
 
 async function draftTool() {

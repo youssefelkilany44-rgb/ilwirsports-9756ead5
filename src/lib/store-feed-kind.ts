@@ -8,10 +8,10 @@
  * entitlement with no shipping, condition, size or GTIN, so exporting it into a
  * physical shopping feed is a channel-policy and data-correctness defect.
  *
- * The launch product_kind domain is fixed at the database level:
- *   products_product_kind_check CHECK (product_kind IN ('physical', 'power_up'))
- * so only `physical` is feed-eligible today. Any future feed-eligible kind must
- * be added here deliberately, never inferred.
+ * The launch product_kind domain is fixed at the database level
+ * (products_product_kind_check, widened by later migrations to the catalogue
+ * kinds), and only `physical` is feed-eligible today. Any future
+ * feed-eligible kind must be added here deliberately, never inferred.
  */
 export const MERCHANT_FEED_ELIGIBLE_KINDS = ["physical"] as const;
 

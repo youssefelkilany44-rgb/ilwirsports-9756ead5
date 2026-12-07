@@ -6,6 +6,7 @@ import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 import { parseMcpDraftProductContract } from "../product-create-transport";
 import {
+  productKindSchema,
   deliveryMethodSchema,
   fulfillmentTypeSchema,
   inventoryPolicySchema,
@@ -42,7 +43,7 @@ export default defineTool({
     description: z.string().min(1).max(8000).optional(),
     price_cents: z.number().int().min(0).optional(),
     currency: z.string().length(3).optional(),
-    product_kind: z.enum(["physical", "digital_download", "external_link", "power_up"]).optional(),
+    product_kind: productKindSchema.optional(),
     billing_model: z.enum(["one_time", "free"]).optional(),
     // C2-07 — the capability atoms the resolver actually reads. Without these a
     // caller could not create a service or entitlement product at all; they had

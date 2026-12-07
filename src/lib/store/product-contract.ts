@@ -1,8 +1,9 @@
 /**
  * Spec 019 FR-019-01 / T101 — the product create contract.
  *
- * One closed shape per `product_kind` (physical | digital_download |
- * external_link | power_up), each crossed with `billing_model` (free |
+ * One closed shape per `product_kind` (the CONTRACT_KINDS list: the four
+ * original kinds plus bundle, preorder, service_event and gift_card from
+ * store future-proof Phase 2), each crossed with `billing_model` (free |
  * one_time). Every create path (MCP draft tool, MCP JSON tool) parses with
  * this before calling the product authority, so a field is either accepted
  * and persisted or refused with its name — never silently dropped.
@@ -31,7 +32,16 @@ import {
 export const SUBSCRIPTION_REFUSAL =
   "Subscriptions are not products — manage memberships in /admin/memberships.";
 
-export const CONTRACT_KINDS = ["physical", "digital_download", "external_link", "power_up"] as const;
+export const CONTRACT_KINDS = [
+  "physical",
+  "digital_download",
+  "external_link",
+  "power_up",
+  "bundle",
+  "preorder",
+  "service_event",
+  "gift_card",
+] as const;
 export const CONTRACT_BILLING_MODELS = ["free", "one_time"] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 export type ContractBillingModel = (typeof CONTRACT_BILLING_MODELS)[number];
@@ -47,6 +57,14 @@ export const PRODUCT_KIND_REQUIREMENTS: Record<ContractKind, string> = {
   digital_download: "title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish",
   external_link: "title, external_url (https://), price_cents (display price, 0 if free)",
   power_up: `title, price_cents (0 if free), power_up.multiplier (${POWER_UP_LIMITS.multiplier.min}–${POWER_UP_LIMITS.multiplier.max}), power_up.duration_hours (${POWER_UP_LIMITS.duration_hours.min}–${POWER_UP_LIMITS.duration_hours.max})`,
+  bundle:
+    "title, price_cents (0 if free); a bundle ships and stock-gates like a physical product - link its variants with store_manage_product_packages",
+  preorder:
+    "title, price_cents (0 if free); ships like physical but skips the stock gate until release (inventory_policy preorder)",
+  service_event:
+    "title, price_cents (0 if free); no shipping, access delivered as event access (e.g. a paid session or class)",
+  gift_card:
+    "title, price_cents (0 if free); no shipping and no stock, delivered as an account unlock",
 };
 
 export function describeProductContract(): string {
@@ -225,6 +243,10 @@ const productContractUnion = z.discriminatedUnion(
     z.object({ product_kind: z.literal("digital_download"), ...commonFields }).strict(),
     z.object({ product_kind: z.literal("external_link"), ...commonFields, external_url: httpsUrlField }).strict(),
     z.object({ product_kind: z.literal("power_up"), ...commonFields, power_up: powerUpField }).strict(),
+    z.object({ product_kind: z.literal("bundle"), ...commonFields }).strict(),
+    z.object({ product_kind: z.literal("preorder"), ...commonFields }).strict(),
+    z.object({ product_kind: z.literal("service_event"), ...commonFields }).strict(),
+    z.object({ product_kind: z.literal("gift_card"), ...commonFields }).strict(),
   ],
   { errorMap: () => ({ message: `product_kind must be one of ${CONTRACT_KINDS.join(", ")}` }) },
 );
