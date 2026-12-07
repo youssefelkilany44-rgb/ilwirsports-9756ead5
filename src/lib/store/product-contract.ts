@@ -53,6 +53,7 @@ export function describeProductContract(): string {
   return [
     "billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships.",
     ...CONTRACT_KINDS.map((kind) => `${kind}: ${PRODUCT_KIND_REQUIREMENTS[kind]}.`),
+    "Optional full-page fields: faq (up to 12 {q,a}), pillars ({iman, leadership, workrate, ikhlas, respect}), quantity_breaks ({tiers: >=2 unique-qty {sku, qty 1-50, badge?}}; skus must match variants added later), description_i18n / faq_i18n / pillars_i18n (maps keyed by locale: en, ms, ar, id, tr, ur, fr, zh).",
   ].join(" ");
 }
 
@@ -98,6 +99,86 @@ const powerUpField = z
   )
   .strict();
 
+/* ── Full-page create extensions (store future-proof Phase 1) ────────────
+ * FAQ/pillars mirror the admin draftContentSchema limits so an MCP create
+ * accepts exactly what the admin editor accepts. quantity_breaks mirrors
+ * readQuantityBreakTiers (src/lib/store/quantity-breaks.ts): >=2 tiers,
+ * unique qty 1-50, sku required. i18n maps mirror the public metadata
+ * contract (migration 20261207190000): description_i18n {locale: string},
+ * faq_i18n {locale: [{q,a}]}, pillars_i18n {locale: {pillar: string}}.
+ * Locale keys are the 8 UI locales (src/lib/i18n.tsx LOCALES).
+ */
+export const PRODUCT_I18N_LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr", "zh"] as const;
+export const FAQ_LIMITS = { q: 300, a: 1200, max: 12 } as const;
+
+const localeRecord = <S extends z.ZodType>(valueSchema: S, label: string) =>
+  z
+    .record(z.string(), valueSchema)
+    .superRefine((value, ctx) => {
+      for (const key of Object.keys(value)) {
+        if (!(PRODUCT_I18N_LOCALES as readonly string[]).includes(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${label}.${key}: locale must be one of ${PRODUCT_I18N_LOCALES.join(", ")}`,
+          });
+        }
+      }
+    });
+
+const faqItemSchema = z
+  .object({
+    q: z.string().trim().min(1, "faq.q is required").max(FAQ_LIMITS.q),
+    a: z.string().trim().min(1, "faq.a is required").max(FAQ_LIMITS.a),
+  })
+  .strict();
+
+const faqField = z.array(faqItemSchema).max(FAQ_LIMITS.max).optional();
+
+const pillarsField = z
+  .object({
+    iman: z.string().max(400).nullable().optional(),
+    leadership: z.string().max(400).nullable().optional(),
+    workrate: z.string().max(400).nullable().optional(),
+    ikhlas: z.string().max(400).nullable().optional(),
+    respect: z.string().max(400).nullable().optional(),
+  })
+  .strict()
+  .optional();
+
+const quantityBreaksField = z
+  .object({
+    tiers: z
+      .array(
+        z
+          .object({
+            sku: z.string().trim().min(1, "quantity_breaks tier sku is required"),
+            qty: z.number().int().min(1).max(50),
+            badge: z.string().trim().min(1).max(40).optional(),
+          })
+          .strict(),
+      )
+      .min(2, "quantity_breaks needs at least 2 tiers"),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const seen = new Set<number>();
+    for (const tier of value.tiers) {
+      if (seen.has(tier.qty)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "quantity_breaks tier quantities must be unique" });
+        return;
+      }
+      seen.add(tier.qty);
+    }
+  })
+  .optional();
+
+const descriptionI18nField = localeRecord(z.string().min(1).max(8000), "description_i18n").optional();
+const faqI18nField = localeRecord(z.array(faqItemSchema).max(FAQ_LIMITS.max), "faq_i18n").optional();
+const pillarsI18nField = localeRecord(
+  z.record(z.string(), z.string().max(400)),
+  "pillars_i18n",
+).optional();
+
 const commonFields = {
   // ── Spec 015 capability atoms (FR-A02) ────────────────────────────────────
   // Optional and nullable: an omitted atom means "use the kind default", which
@@ -121,6 +202,12 @@ const commonFields = {
   description: z.string().trim().max(8000).nullable().optional(),
   price_cents: z.number().int("price_cents must be a whole number").min(0, "price_cents cannot be negative").optional(),
   compare_at_price_cents: z.number().int().min(0).nullable().optional(),
+  faq: faqField,
+  pillars: pillarsField,
+  quantity_breaks: quantityBreaksField,
+  description_i18n: descriptionI18nField,
+  faq_i18n: faqI18nField,
+  pillars_i18n: pillarsI18nField,
   currency: z
     .string()
     .trim()
@@ -208,10 +295,20 @@ export function contractToProductFields(value: ProductCreateContract): Record<st
   if (value.description !== undefined) fields.description = value.description;
   if (value.currency !== undefined) fields.currency = value.currency;
   if (value.compare_at_price_cents !== undefined) fields.compare_at_price_cents = value.compare_at_price_cents;
+  if (value.faq !== undefined) fields.faq = value.faq;
+  if (value.pillars !== undefined) fields.pillars = value.pillars;
   if (value.product_kind === "external_link") fields.external_url = value.external_url;
+  // Full-page extras ride metadata, matching the public metadata contract
+  // (migration 20261207190000): quantity_breaks + the three *_i18n maps.
+  const metadata: Record<string, unknown> = {};
   if (value.product_kind === "power_up") {
-    fields.metadata = { power_up: { multiplier: value.power_up.multiplier, duration_hours: value.power_up.duration_hours } };
+    metadata.power_up = { multiplier: value.power_up.multiplier, duration_hours: value.power_up.duration_hours };
   }
+  if (value.quantity_breaks !== undefined) metadata.quantity_breaks = value.quantity_breaks;
+  if (value.description_i18n !== undefined) metadata.description_i18n = value.description_i18n;
+  if (value.faq_i18n !== undefined) metadata.faq_i18n = value.faq_i18n;
+  if (value.pillars_i18n !== undefined) metadata.pillars_i18n = value.pillars_i18n;
+  if (Object.keys(metadata).length > 0) fields.metadata = metadata;
   // C2-07: an atom the contract accepts must reach the insert. Before this the
   // create tools validated these and then dropped them, so a product could be
   // created as "physical" while the caller believed they had asked for

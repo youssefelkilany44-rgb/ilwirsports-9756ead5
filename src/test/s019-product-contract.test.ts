@@ -288,3 +288,96 @@ describe("T107 the legacy publish-with-confirmation tool is not registered", () 
     expect(index).toContain("storePublishProductWithConfirmationTool");
   });
 });
+
+/* ── Store future-proof Phase 1 PR A: full-page create contract fields ────── */
+
+describe("full-page create contract: faq, pillars, quantity_breaks, i18n", () => {
+  it("accepts and persists faq + pillars to their columns", () => {
+    const parsed = parseProductCreateInput({
+      title: "Futsal Grip Socks",
+      price_cents: 2500,
+      faq: [{ q: "Sizes?", a: "39-45 EU." }],
+      pillars: { iman: "Play with intention." },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const fields = contractToProductFields(parsed.value);
+    expect(fields.faq).toEqual([{ q: "Sizes?", a: "39-45 EU." }]);
+    expect(fields.pillars).toEqual({ iman: "Play with intention." });
+  });
+
+  it("quantity_breaks rides metadata with unique qty enforced", () => {
+    const ok = parseProductCreateInput({
+      title: "Jersey",
+      price_cents: 8900,
+      quantity_breaks: { tiers: [{ sku: "JER-M", qty: 1 }, { sku: "JER-M-2", qty: 2, badge: "Pair" }] },
+    });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect((contractToProductFields(ok.value).metadata as any).quantity_breaks.tiers).toHaveLength(2);
+    }
+    const dup = parseProductCreateInput({
+      title: "Jersey",
+      price_cents: 8900,
+      quantity_breaks: { tiers: [{ sku: "A", qty: 2 }, { sku: "B", qty: 2 }] },
+    });
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(formatErrors(dup.errors)).toMatch(/unique/);
+    const single = parseProductCreateInput({
+      title: "Jersey",
+      price_cents: 8900,
+      quantity_breaks: { tiers: [{ sku: "A", qty: 1 }] },
+    });
+    expect(single.ok).toBe(false);
+  });
+
+  it("i18n maps accept the 8 UI locales and refuse unknown ones", () => {
+    const ok = parseProductCreateInput({
+      title: "Jersey",
+      price_cents: 8900,
+      description_i18n: { en: "Breathable jersey.", ms: "Jersi bernafas." },
+      faq_i18n: { ar: [{ q: "المقاسات؟", a: "٣٩-٤٥" }] },
+      pillars_i18n: { ur: { iman: "نیت کے ساتھ کھیلیں۔" } },
+    });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      const metadata = contractToProductFields(ok.value).metadata as any;
+      expect(metadata.description_i18n.ms).toBe("Jersi bernafas.");
+      expect(metadata.faq_i18n.ar[0].q).toBe("المقاسات؟");
+    }
+    const bad = parseProductCreateInput({
+      title: "Jersey",
+      price_cents: 8900,
+      description_i18n: { xx: "nope" },
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(formatErrors(bad.errors)).toMatch(/description_i18n\.xx/);
+  });
+
+  it("power_up metadata still merges with the new metadata extras", () => {
+    const parsed = parseProductCreateInput({
+      title: "XP Boost",
+      product_kind: "power_up",
+      price_cents: 0,
+      billing_model: "free",
+      power_up: { multiplier: 2, duration_hours: 24 },
+      quantity_breaks: { tiers: [{ sku: "A", qty: 1 }, { sku: "B", qty: 3 }] },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const metadata = contractToProductFields(parsed.value).metadata as any;
+    expect(metadata.power_up).toEqual({ multiplier: 2, duration_hours: 24 });
+    expect(metadata.quantity_breaks.tiers).toHaveLength(2);
+  });
+
+  it("no full-page fields means no metadata key at all", () => {
+    const parsed = parseProductCreateInput({ title: "Plain Tee", price_cents: 5000 });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(contractToProductFields(parsed.value)).not.toHaveProperty("metadata");
+  });
+});
+
+function formatErrors(errors: Array<{ field: string; message: string }>): string {
+  return errors.map((e) => `${e.field}: ${e.message}`).join("; ");
+}
