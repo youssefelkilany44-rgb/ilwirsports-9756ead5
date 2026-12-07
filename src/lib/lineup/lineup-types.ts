@@ -19,6 +19,17 @@ export type LineupSpot = {
   tier?: string | null;
 };
 
+/** A joined player who holds no spot yet. Host/admin viewers only: never sent to other viewers. */
+export type LineupUnplacedPlayer = {
+  userId: string;
+  displayName: string;
+  tick: LineupTick | null;
+  /** Public profile photo. Absent when the player has none. */
+  avatarUrl?: string | null;
+  /** Membership tier key for the avatar ring. Absent when unknown. */
+  tier?: string | null;
+};
+
 export type LineupView = {
   sessionId: string;
   enabled: boolean;
@@ -35,6 +46,11 @@ export type LineupView = {
   spots: LineupSpot[];
   mySpot: { teamIndex: number; slot: string; userId?: string } | null;
   canEdit: boolean;
+  /**
+   * Host/admin only: active players (joined or attended, no rejected payment) who hold no spot,
+   * so the host can place them. Absent for every other viewer, empty when everyone is placed.
+   */
+  unplacedPlayers?: LineupUnplacedPlayer[];
 };
 
 export type PublicLineupSpot = {

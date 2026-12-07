@@ -20,8 +20,9 @@ import { useI18n } from "@/lib/i18n";
 export type HostMovePlayer = {
   userId: string;
   displayName: string;
-  teamIndex: number;
-  slot: string;
+  /** Current position. Both null for a joined player who holds no spot yet (host places them). */
+  teamIndex: number | null;
+  slot: string | null;
 };
 
 export type HostMoveSheetProps = {
@@ -91,7 +92,9 @@ export function HostMoveSheet({
   const takenKeys = new Set(
     view.spots.filter((s) => s.teamIndex === activeTeam && s.slot !== "SUB").map((s) => s.slot),
   );
-  const benchCount = view.spots.filter((s) => s.teamIndex === activeTeam && s.slot === "SUB").length;
+  const benchCount = view.spots.filter(
+    (s) => s.teamIndex === activeTeam && s.slot === "SUB",
+  ).length;
   const benchCap = view.positionLimits.SUB ?? null;
   const benchFull = benchCap !== null && benchCount >= benchCap;
   const alreadyOnActiveBench = player.teamIndex === activeTeam && player.slot === "SUB";
@@ -187,11 +190,13 @@ export function HostMoveSheet({
           {t("sessions.lineup.host.sheetTitle")}
         </h2>
         <p className="mt-2 text-sm text-mist">
-          {t("sessions.lineup.host.detail", {
-            name: player.displayName,
-            slot: slotLabelOf(player.slot),
-            team: teamName(player.teamIndex),
-          })}
+          {player.teamIndex === null || player.slot === null
+            ? t("sessions.lineup.host.detailUnplaced", { name: player.displayName })
+            : t("sessions.lineup.host.detail", {
+                name: player.displayName,
+                slot: slotLabelOf(player.slot),
+                team: teamName(player.teamIndex),
+              })}
         </p>
 
         {/* From → to, stated plainly. The server never swaps, so saying so here
@@ -200,7 +205,9 @@ export function HostMoveSheet({
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">From</p>
             <p className="mt-0.5 truncate text-sm font-semibold text-pearl">
-              {teamName(player.teamIndex)} · {slotLabelOf(player.slot)}
+              {player.teamIndex === null || player.slot === null
+                ? t("sessions.lineup.host.unplaced")
+                : `${teamName(player.teamIndex)} · ${slotLabelOf(player.slot)}`}
             </p>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-gold" aria-hidden />
@@ -211,13 +218,15 @@ export function HostMoveSheet({
                 pick ? "text-emerald-glow" : "text-mist"
               }`}
             >
-              {pick ? `${teamName(pick.teamIndex)} · ${slotLabelOf(pick.slot)}` : "Pick an empty slot"}
+              {pick
+                ? `${teamName(pick.teamIndex)} · ${slotLabelOf(pick.slot)}`
+                : "Pick an empty slot"}
             </p>
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-mist">
-          This moves one player into an empty slot — it does not swap two players. To swap, move
-          one of them to the bench first.
+          This moves one player into an empty slot — it does not swap two players. To swap, move one
+          of them to the bench first.
         </p>
 
         <div className="mt-4 space-y-4">
@@ -231,7 +240,7 @@ export function HostMoveSheet({
             }}
           />
 
-           <fieldset className="space-y-2">
+          <fieldset className="space-y-2">
             <legend className="text-[10px] uppercase tracking-[0.25em] text-mist">
               {t("sessions.lineup.host.targetsTitle")}
             </legend>
