@@ -563,6 +563,18 @@ const CITY_NAME_MAP: Record<string, string> = {
   southampton: "Southampton",
   coventry: "Coventry",
   leicester: "Leicester",
+  // Cities with real public club data beyond Malaysia/UK (phase-2 SEO
+  // expansion). Each slug is also listed in its COUNTRIES profile in
+  // src/lib/locales.ts, so locale twins and hreflang resolve to the right
+  // market. Only cities with live public content belong here: a registered
+  // slug turns 410s into served pages, and empty shells stay noindex.
+  singapore: "Singapore",
+  jakarta: "Jakarta",
+  dubai: "Dubai",
+  riyadh: "Riyadh",
+  cairo: "Cairo",
+  "new-york": "New York",
+  sydney: "Sydney",
 };
 
 function slugToCityName(slug: string): string {
