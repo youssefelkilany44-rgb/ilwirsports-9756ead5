@@ -153,6 +153,7 @@ import hostGetCheckinCodeTool from "./tools/host-get-checkin-code";
 import hostGetShareLinksTool from "./tools/host-get-share-links";
 import storeUpdateLiveProductTool from "./tools/store-update-live-product";
 import storeCreateProductFromJsonTool from "./tools/store-create-product-from-json";
+import storeDuplicateProductTool from "./tools/store-duplicate-product";
 import storeSetProductActiveTool from "./tools/store-set-product-active";
 // 021 G2 — confirmed safe delete (T039). Registered here so the tool is reachable, not only present on disk.
 import storeDeleteProductTool from "./tools/store-delete-product";
@@ -462,6 +463,7 @@ export default defineMcp({
     hostGetShareLinksTool,
     storeUpdateLiveProductTool,
     storeCreateProductFromJsonTool,
+    storeDuplicateProductTool,
     storeSetProductActiveTool,
     storeDeleteProductTool,
     storeCreateDigitalUploadTool,
