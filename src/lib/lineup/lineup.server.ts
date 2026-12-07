@@ -11,7 +11,7 @@
  */
 import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { writeAdminAudit } from "@/lib/admin-audit.server";
-import { JOIN_REFUSAL_CODES } from "@/lib/sessions/join-refusal";
+import { matchJoinRefusalCode } from "@/lib/sessions/join-refusal";
 import { notifyUsers } from "@/lib/notify.server";
 import { defaultLimits, formationsFor, type Formation } from "./formations";
 import { canonicalLineupCapacity, MAX_SESSION_CAPACITY } from "./capacity";
@@ -110,7 +110,7 @@ function fromRpcError(error: { message?: string } | null | undefined): LineupFai
   if (code) return fail(code);
   // Join refusals from join_session pass through by code so the page can open
   // its own phone / category sheets (the raw text is still never shown).
-  const refusal = JOIN_REFUSAL_CODES.find((known) => text.includes(known));
+  const refusal = matchJoinRefusalCode(text);
   return refusal ? fail(refusal) : fail("UNKNOWN");
 }
 
