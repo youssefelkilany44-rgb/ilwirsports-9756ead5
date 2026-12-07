@@ -73,6 +73,11 @@ export function SplitHalvesEditView({
         qc.invalidateQueries({queryKey:["host-split-halves-settings",sessionId]}),
         qc.invalidateQueries({queryKey:["session-split-halves-card-prices",sessionId]}),
         qc.invalidateQueries({queryKey:["session-split-halves-badges",sessionId]}),
+        // The session detail page reads the same table under this key and
+        // renders the "Pay as you play" package chips from it. Without this
+        // the badges keep showing the pre-save state (e.g. RM0.00 tiers)
+        // until a full reload after the toggle is saved OFF.
+        qc.invalidateQueries({queryKey:["session-split-config",sessionId]}),
         qc.invalidateQueries({queryKey:["session",sessionId]}),
         qc.invalidateQueries({queryKey:["sessions"]}),
       ]);

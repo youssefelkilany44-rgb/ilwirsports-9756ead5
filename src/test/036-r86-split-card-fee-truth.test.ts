@@ -42,3 +42,17 @@ describe("Spec036 A106 — no contradictory flat fee on split-priced session car
     })).toBe("flat");
   });
 });
+
+describe("P3 — toggle-OFF save clears the detail-page package chips", () => {
+  it("the Pay as You Play save invalidates the session-split-config query", () => {
+    // Health-agent repro (2026-12-07, session 04508d48): after saving Pay as
+    // You Play OFF, the session detail kept rendering "PAY AS YOU PLAY
+    // 1H/2H/FULL RM0.00" chips until a full reload. The detail page reads the
+    // same table under ["session-split-config", sessionId]; the save path
+    // invalidated every sibling key but that one.
+    const view = readFileSync("src/components/sessions/SplitHalvesEditView.tsx", "utf8");
+    const detail = readFileSync("src/routes/sessions.$sessionId.tsx", "utf8");
+    expect(detail).toContain('queryKey: ["session-split-config", sessionId]');
+    expect(view).toContain('qc.invalidateQueries({queryKey:["session-split-config",sessionId]})');
+  });
+});
