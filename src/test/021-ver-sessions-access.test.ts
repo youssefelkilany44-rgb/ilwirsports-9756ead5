@@ -51,14 +51,23 @@ describe("VER sessions — canonical join access", () => {
     ).toEqual({ allowed: false, reason: "invite_required" });
   });
 
-  it("a private or unlisted session needs an invite", () => {
+  it("a private session needs an invite", () => {
     expect(evaluateSessionAccess({ visibility: "private", hostId: HOST, userId: MEMBER })).toEqual({
       allowed: false,
       reason: "invite_required",
     });
-    expect(evaluateSessionAccess({ visibility: "unlisted", hostId: HOST, userId: MEMBER, hasInvite: true })).toEqual({
+    expect(evaluateSessionAccess({ visibility: "private", hostId: HOST, userId: MEMBER, hasInvite: true })).toEqual({
       allowed: true,
       reason: "invite",
+    });
+  });
+
+  it("an unlisted session admits any signed-in member by link", () => {
+    // Owner decision (a), 2026-12-07: the link is the distribution, sign-in
+    // is the gate; no invite needed. Discovery feeds still exclude unlisted.
+    expect(evaluateSessionAccess({ visibility: "unlisted", hostId: HOST, userId: MEMBER })).toEqual({
+      allowed: true,
+      reason: "public",
     });
   });
 
