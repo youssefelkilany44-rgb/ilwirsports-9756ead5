@@ -27,7 +27,7 @@ import type {
   PublicTournamentLite,
   PublicProfileLite,
 } from "@/lib/seo-public.functions";
-import type { CitySessionSummary } from "@/lib/city-seo-content";
+import { hasCitySeoContent, type CitySessionSummary } from "@/lib/city-seo-content";
 import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
 
 interface Props {
@@ -271,16 +271,18 @@ export function PublicCityPage(props: Props) {
         {trendingSports.length > 0 && (
           <Section title={`Also trending in ${city}`}>
             <ul className="flex flex-wrap gap-2">
-              {trendingSports.filter((t) => isServedSportCitySlug(`${t.slug}-${citySlug}`)).map((t) => (
-                <li key={t.slug}>
-                  <a
-                    href={`/${t.slug}-${citySlug}`}
-                    className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md transition hover:border-gold/40"
-                  >
-                    {t.name} in {city}
-                  </a>
-                </li>
-              ))}
+              {trendingSports
+                .filter((t) => isServedSportCitySlug(`${t.slug}-${citySlug}`))
+                .map((t) => (
+                  <li key={t.slug}>
+                    <a
+                      href={`/${t.slug}-${citySlug}`}
+                      className="rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md transition hover:border-gold/40"
+                    >
+                      {t.name} in {city}
+                    </a>
+                  </li>
+                ))}
             </ul>
           </Section>
         )}
@@ -291,33 +293,25 @@ export function PublicCityPage(props: Props) {
         {/* Cross-network internal links */}
         <InternalLinkGraph
           title="Explore the network"
-          clubs={clubs.slice(0, 5).map(
-            (c): GraphItem => ({
-              href: `/club/${c.slug}`,
-              label: c.name,
-              meta: `${String(c.member_count).padStart(3, "0")} members`,
-            }),
-          )}
-          athletes={profiles.slice(0, 5).map(
-            (p): GraphItem => ({
-              href: `/u/${p.username}`,
-              label: `@${p.username}`,
-            }),
-          )}
-          sessions={sessions.slice(0, 5).map(
-            (s): GraphItem => ({
-              href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
-              label: s.title,
-              meta: fmtDate(s.start_at),
-            }),
-          )}
-          tournaments={tournaments.slice(0, 5).map(
-            (t): GraphItem => ({
-              href: `/tournament/${t.id}`,
-              label: t.name,
-              meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
-            }),
-          )}
+          clubs={clubs.slice(0, 5).map((c): GraphItem => ({
+            href: `/club/${c.slug}`,
+            label: c.name,
+            meta: `${String(c.member_count).padStart(3, "0")} members`,
+          }))}
+          athletes={profiles.slice(0, 5).map((p): GraphItem => ({
+            href: `/u/${p.username}`,
+            label: `@${p.username}`,
+          }))}
+          sessions={sessions.slice(0, 5).map((s): GraphItem => ({
+            href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+            label: s.title,
+            meta: fmtDate(s.start_at),
+          }))}
+          tournaments={tournaments.slice(0, 5).map((t): GraphItem => ({
+            href: `/tournament/${t.id}`,
+            label: t.name,
+            meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
+          }))}
           hubs={buildGraphHubs([
             ...(isServedSportCitySlug(`${sportSlug}-malaysia`)
               ? [{ label: `${sport} Malaysia`, href: `/${sportSlug}-malaysia` }]
@@ -364,7 +358,12 @@ export function PublicCityPage(props: Props) {
           </div>
         </section>
 
-        <PageLocaleSwitcher kind="sportCity" sportSlug={sportSlug} citySlug={citySlug} />
+        <PageLocaleSwitcher
+          kind="sportCity"
+          sportSlug={sportSlug}
+          citySlug={citySlug}
+          hasContent={hasCitySeoContent({ summary, sessions, clubs, tournaments, profiles })}
+        />
       </main>
     </div>
   );
