@@ -951,15 +951,17 @@ function Mini({ label, value }: { label: string; value: number }) {
 
 type RosterFilter = "all" | "approved" | "pending_receipt" | "attended";
 
-const FILTER_LABEL: Record<RosterFilter, string> = {
-  all: "All",
-  approved: t("sessions.host.approvedPayments"),
-  pending_receipt: t("sessions.host.pendingReceipts"),
-  attended: "Attended",
-};
-
 function People({ data, sessionId }: { data: any; sessionId: string }) {
   const { t } = useI18n();
+  // Labels must be computed inside the component: t() only exists via
+  // useI18n(). A module-scope t() reference crashes the route at render
+  // (ReferenceError: t is not defined) for every visitor.
+  const FILTER_LABEL: Record<RosterFilter, string> = {
+    all: "All",
+    approved: t("sessions.host.approvedPayments"),
+    pending_receipt: t("sessions.host.pendingReceipts"),
+    attended: "Attended",
+  };
   const allGroups: [string, any[]][] = [
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
