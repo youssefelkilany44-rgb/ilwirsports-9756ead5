@@ -117,7 +117,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
   const [range, setRange] = useState<RangeFilter>("all");
 
   useEffect(() => {
-    if (!open || rows !== null || loading) return;
+    if (!open || rows !== null) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -128,7 +128,12 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [open, rows, loading, sessionId, fetcher]);
+    // `loading` must NOT be a dep: setLoading(true) re-runs the effect, the
+    // cleanup flips `cancelled`, and the in-flight response is discarded —
+    // the trail stayed on "Loading history…" forever (live repro 2026-12-07,
+    // server returned 200).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, rows, sessionId, fetcher]);
 
   const filtered = useMemo(() => {
     if (!rows) return [] as RsvpAuditEntry[];
