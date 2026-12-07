@@ -27,6 +27,11 @@ export function evaluateSessionAccess(ctx: AccessContext): AccessResult {
   }
   const v = (ctx.visibility ?? "public") as Visibility;
   if (v === "public") return { allowed: true, reason: "public" };
+  // Unlisted is join-by-link for any signed-in member (owner decision (a),
+  // 2026-12-07): the link is the distribution, sign-in is the gate. This
+  // mirrors the unlisted branch in join_session. Private and club sessions
+  // stay gated below, and access='private' approval is enforced separately.
+  if (v === "unlisted") return { allowed: true, reason: "public" };
   if (v === "club" && ctx.clubId && ctx.isClubMember) {
     return { allowed: true, reason: "club" };
   }

@@ -62,9 +62,11 @@ describe("evaluateSessionAccess", () => {
     expect(r).toEqual({ allowed: true, reason: "invite" });
   });
 
-  it("blocks unlisted session without invite", () => {
+  it("allows any signed-in member into an unlisted session by link", () => {
+    // Owner decision (a), 2026-12-07: unlisted is join-by-link for signed-in
+    // members; sign-in is the gate (unauthenticated case covered above).
     const r = evaluateSessionAccess({ ...base, visibility: "unlisted" });
-    expect(r.allowed).toBe(false);
+    expect(r).toEqual({ allowed: true, reason: "public" });
   });
 });
 
