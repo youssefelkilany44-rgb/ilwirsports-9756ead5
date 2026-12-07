@@ -18,6 +18,7 @@ const F_IS_HOST = "20260603053807_3f530cbf-6b92-49ae-98d3-e955d6b4cd6d.sql";
 const F_DECIDE = "20260703154524_7b82358a-5db6-4cf3-a1e1-d59926f116d0.sql";
 const F_HOST_SETTINGS = "20260703160642_5ce2addc-d3a7-4927-a052-1af6c81e1735.sql";
 const F_CANCEL = "20260823190000_session_cancel_refund_ledger.sql";
+const F_PRIVACY_CAST_FIX = "20261207220000_update_session_privacy_visibility_enum_cast.sql";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const HOST = id(1);
@@ -107,6 +108,7 @@ beforeAll(async () => {
   await db.exec(extract(F_HOST_SETTINGS, /GRANT EXECUTE ON FUNCTION public\.update_session_sport_settings_with_audit\(uuid, jsonb\) TO authenticated;/, "sport settings grant"));
   await db.exec(extract(F_HOST_SETTINGS, /CREATE OR REPLACE FUNCTION public\.update_session_privacy_with_audit\([\s\S]*?\$\$;/, "privacy fn"));
   await db.exec(extract(F_HOST_SETTINGS, /GRANT EXECUTE ON FUNCTION public\.update_session_privacy_with_audit\(uuid, text, uuid, boolean, boolean\) TO authenticated;/, "privacy grant"));
+  await db.exec(migration(F_PRIVACY_CAST_FIX));
   await db.exec(migration(F_CANCEL));
 }, 60_000);
 beforeEach(async () => { await seed(); });
@@ -158,10 +160,10 @@ describe("VER sessions T060 — host settings and cancel (SES-FR-08)", () => {
     expect(await logCount(S1, "visibility")).toBe(0);
   });
 
-  // DEFECT (SES-FR-08 host action persistence). Observed: the shipped body assigns a text parameter to the
-  // session_visibility enum column (sessions.visibility was never retyped), which PostgreSQL rejects in an UPDATE. The
-  // host's visibility change therefore errors instead of persisting. Recorded in evidence/lane-ver.md; not fixed in 021.
-  it.fails("DEFECT SES-FR-08: the host's visibility change persists once and writes one change-log row", async () => {
+  // FIXED (SES-FR-08 host action persistence). The shipped body assigned the text parameter straight into the
+  // session_visibility enum column and PostgreSQL rejected the UPDATE (42804). 20261207220000 replaces the function
+  // with `_visibility::public.session_visibility`; this suite now loads that fix and the host change persists.
+  it("the host's visibility change persists once and writes one change-log row (SES-FR-08 fixed)", async () => {
     const result = (await as(HOST, `SELECT public.update_session_privacy_with_audit('${S1}'::uuid, 'private', NULL, true, false) AS r;`))[0].r;
     expect(result).toEqual({ changed: true });
     expect((await sessionRow(S1)).visibility).toBe("private");
