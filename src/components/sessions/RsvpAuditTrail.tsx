@@ -128,12 +128,12 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
     return () => {
       cancelled = true;
     };
-    // `loading` must NOT be a dep: setLoading(true) re-runs the effect, the
-    // cleanup flips `cancelled`, and the in-flight response is discarded —
-    // the trail stayed on "Loading history…" forever (live repro 2026-12-07,
-    // server returned 200).
+    // Only stable values may be deps. `loading` re-ran the effect and the
+    // cleanup discarded the in-flight response; `fetcher` (useServerFn) is
+    // a NEW function every render and did the same. Live repro 2026-12-07:
+    // server answered 200 in ~600ms, panel stayed on "Loading history…".
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, rows, sessionId, fetcher]);
+  }, [open, rows, sessionId]);
 
   const filtered = useMemo(() => {
     if (!rows) return [] as RsvpAuditEntry[];

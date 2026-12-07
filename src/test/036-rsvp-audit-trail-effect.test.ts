@@ -14,10 +14,14 @@ const source = readFileSync(
 );
 
 describe("RsvpAuditTrail fetch effect", () => {
-  it("does not list `loading` in the fetch effect deps (would discard the response)", () => {
+  it("keeps only stable values in the fetch effect deps", () => {
     const effect = source.match(/useEffect\(\(\) => \{[\s\S]*?\}\);/);
     expect(effect).not.toBeNull();
+    // `loading` re-runs the effect via setLoading; `fetcher` (useServerFn)
+    // is a new function every render. Both re-run the effect and the cleanup
+    // discards the in-flight response (live repro 2026-12-07).
     expect(effect![0]).not.toMatch(/\}, \[[^\]]*\bloading\b[^\]]*\]\)/);
+    expect(effect![0]).not.toMatch(/\}, \[[^\]]*\bfetcher\b[^\]]*\]\)/);
   });
   it("still guards on open and rows and fetches the audit trail", () => {
     expect(source).toContain("if (!open || rows !== null) return;");
