@@ -89,10 +89,10 @@ export function SessionDetailActionBar({
               aria-label={cancelled ? t("sdab.cancelled") : t("sdab.ended")}
               className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
             >
-              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
+              <span className="text-xs font-bold uppercase tracking-[0.22em] text-pearl">
                 {cancelled ? t("sdab.cancelled") : t("sdab.ended")}
               </span>
-              <span className="text-[11px] text-mist">
+              <span className="text-xs text-mist">
                 {cancelled
                   ? t("sdab.closedCancelled", { when: endLabel })
                   : t("sdab.closedEnded", { when: endLabel })}
@@ -169,7 +169,7 @@ export function SessionDetailActionBar({
                   >
                     {t("sdab.removedByHost")}
                   </PremiumButton>
-                  <span className="text-center text-[11px] text-mist">
+                  <span className="text-center text-xs text-mist">
                     {t("sdab.removedByHostNote")}
                   </span>
                 </>
@@ -183,9 +183,7 @@ export function SessionDetailActionBar({
                   >
                     <Lock className="h-3.5 w-3.5" /> {lockCopy.badge}
                   </PremiumButton>
-                  <span className="text-center text-[11px] text-mist">
-                    {lockCopy.description}
-                  </span>
+                  <span className="text-center text-xs text-mist">{lockCopy.description}</span>
                 </>
               ) : checking ? (
                 <>
@@ -198,14 +196,14 @@ export function SessionDetailActionBar({
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("sdab.checking")}
                   </PremiumButton>
-                  <span role="status" aria-live="polite" className="text-center text-[11px] text-mist">
+                  <span role="status" aria-live="polite" className="text-center text-xs text-mist">
                     {t("sdab.checkingNote")}
                   </span>
                 </>
               ) : blocked || needsApproval ? (
                 <>
                   {blocked && (
-                    <span className="text-center text-[11px] text-mist">
+                    <span className="text-center text-xs text-mist">
                       {t("sdab.inviteRequired")}
                     </span>
                   )}
@@ -225,9 +223,7 @@ export function SessionDetailActionBar({
                       >
                         {t("sdab.withdraw")}
                       </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
-                        {t("sdab.waitingHost")}
-                      </span>
+                      <span className="text-center text-xs text-mist">{t("sdab.waitingHost")}</span>
                     </>
                   ) : myReqStatus === "rejected" ? (
                     <>
@@ -239,7 +235,7 @@ export function SessionDetailActionBar({
                       >
                         {t("sdab.declined")}
                       </PremiumButton>
-                      <span className="text-center text-[11px] text-mist">
+                      <span className="text-center text-xs text-mist">
                         {t("sdab.hostDeclined")}
                       </span>
                     </>
@@ -256,7 +252,7 @@ export function SessionDetailActionBar({
                         {myReqStatus === "cancelled" ? t("sdab.requestAgain") : t("sdab.requestAccess")}
                       </PremiumButton>
                       {!blocked && (
-                        <span className="text-center text-[11px] text-mist">
+                        <span className="text-center text-xs text-mist">
                           {t("sdab.privateNote")}
                         </span>
                       )}
@@ -276,17 +272,17 @@ export function SessionDetailActionBar({
                     {directJoinCtaLabel({ acting, full: joinedCount !== null && joinedCount >= s.capacity }, t)}
                   </PremiumButton>
                   {joinedCount === null && (
-                    <span className="text-center text-[11px] text-mist">
+                    <span className="text-center text-xs text-mist">
                       {t("sdab.availUnknown")}
                     </span>
                   )}
                   {accessUnknown ? (
-                    <span className="text-center text-[11px] text-mist">
+                    <span className="text-center text-xs text-mist">
                       {t("sdab.accessUnknown")}
                     </span>
                   ) : null}
                   {s.fee_cents > 0 && (
-                    <span className="text-center text-[11px] text-mist">
+                    <span className="text-center text-xs text-mist">
                       {t("sdab.cost", { amount: `${s.currency} ${(s.fee_cents / 100).toFixed(2)}` })}
                     </span>
                   )}

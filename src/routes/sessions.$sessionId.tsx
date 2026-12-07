@@ -1344,7 +1344,7 @@ function SessionDetailPageInner() {
             description: t("sd.toast.positionUnavailableDesc"),
           });
         } else {
-          toast.error(claimed.message ?? "Could not confirm whether you joined");
+          toast.error(claimed.message ?? t("sd.toast.joinUnconfirmed"));
           void qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }
         return;
@@ -1400,11 +1400,11 @@ function SessionDetailPageInner() {
       // A position claim is not a new payment. Keep the real paid/review
       // status on the page instead of stacking a success or payment dialog.
       toast.message(myPayment.status === "approved"
-        ? "Position saved — payment already approved"
-        : "Position saved — payment still pending", {
+        ? t("sd.toast.positionSavedPaid")
+        : t("sd.toast.positionSavedPending"), {
         description: myPayment.status === "approved"
-          ? "Your lineup has been updated."
-          : "Review your existing payment below. Do not pay a second time.",
+          ? t("sd.toast.positionSavedPaidDesc")
+          : t("sd.toast.positionSavedPendingDesc"),
       });
       requestAnimationFrame(() => paymentSectionRef.current?.scrollIntoView({
         behavior: "smooth", block: "center",
