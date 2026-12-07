@@ -18,6 +18,12 @@
  * crawler indexes.
  */
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  getIndexableSportCityLinks,
+  isIndexableSportCityLink,
+  type IndexableSportCityLink,
+} from "@/lib/seo-indexable-links";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -58,7 +64,18 @@ export const Route = createFileRoute("/markets")({
   loaderDeps: ({ search }) => ({
     hasFilters: Boolean(search.q || search.sport || search.city),
   }),
-  loader: ({ deps }) => ({ hasFilters: deps.hasFilters }),
+  loader: async ({ deps }) => {
+    // City links are gated to pages that would render 200 with real public
+    // content (hasCitySeoContent parity). Degrades to an empty set on any
+    // failure: the hub then shows market homes only, never a dead link.
+    const indexableLinks = await withDeadline(
+      getIndexableSportCityLinks(),
+      SSR_LOADER_DEADLINE_MS,
+      [] as IndexableSportCityLink[],
+      "markets indexable-links",
+    );
+    return { hasFilters: deps.hasFilters, indexableLinks };
+  },
   head: ({ loaderData }) => {
     const hasFilters = Boolean(loaderData?.hasFilters);
     const meta: Array<Record<string, string>> = [
@@ -112,6 +129,7 @@ const ALL_CITIES = Array.from(new Set(COUNTRIES.flatMap((c) => c.cities))).sort(
 
 function MarketsPage() {
   const { q = "", sport = "", city = "" } = Route.useSearch();
+  const { indexableLinks } = Route.useLoaderData();
   const navigate = useNavigate({ from: "/markets" });
   const [draft, setDraft] = useState(q);
   // Debounce the free-text input so we sync the URL ~300ms after the
@@ -334,6 +352,26 @@ function MarketsPage() {
         {filtered.map((country) => {
           const locales = localesForCountry(country.country);
           const primary = locales[0];
+          // Content-backed sport and city links for this market only; a
+          // market with no real public content shows no city links at all.
+          const sportLinks = country.sports
+            .map((sp) => ({
+              sport: sp,
+              city: country.cities.find((ci) =>
+                isIndexableSportCityLink(indexableLinks, sp, ci, country.country),
+              ),
+            }))
+            .filter((x): x is { sport: string; city: string } => Boolean(x.city))
+            .slice(0, 6);
+          const cityLinks = country.cities
+            .map((ci) => ({
+              city: ci,
+              sport: country.sports.find((sp) =>
+                isIndexableSportCityLink(indexableLinks, sp, ci, country.country),
+              ),
+            }))
+            .filter((x): x is { city: string; sport: string } => Boolean(x.sport))
+            .slice(0, 5);
           return (
             <section
               key={country.country}
@@ -351,34 +389,35 @@ function MarketsPage() {
                 </div>
               </header>
 
-              <div className="mb-4">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
-                  Sports
-                </p>
-                <ul className="flex flex-wrap gap-2">
-                  {country.sports.slice(0, 6).map((s) => (
-                    <li key={s}>
-                      <Link
-                        to={primary ? localizedPath.sportCity(primary, s, country.cities[0]) : "/"}
-                        search={true}
-                        params={true}
-                        className="rounded-full bg-mist/5 px-3 py-1 text-xs text-pearl hover:bg-gold/20"
-                      >
-                        {primary ? localizedSportName(s, primary.lang) : s}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {sportLinks.length > 0 ? (
+                <div className="mb-4">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
+                    Sports
+                  </p>
+                  <ul className="flex flex-wrap gap-2">
+                    {sportLinks.map(({ sport: s, city: linkedCity }) => (
+                      <li key={s}>
+                        <Link
+                          to={primary ? localizedPath.sportCity(primary, s, linkedCity) : "/"}
+                          search={true}
+                          params={true}
+                          className="rounded-full bg-mist/5 px-3 py-1 text-xs text-pearl hover:bg-gold/20"
+                        >
+                          {primary ? localizedSportName(s, primary.lang) : s}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
-              <div>
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
-                  Cities
-                </p>
-                <ul className="space-y-1 text-sm">
-                  {country.cities.slice(0, 5).map((ci) => {
-                    const s = country.sports[0];
-                    return (
+              {cityLinks.length > 0 ? (
+                <div>
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
+                    Cities
+                  </p>
+                  <ul className="space-y-1 text-sm">
+                    {cityLinks.map(({ city: ci, sport: s }) => (
                       <li key={ci}>
                         <Link
                           to={primary ? localizedPath.sportCity(primary, s, ci) : "/"}
@@ -392,10 +431,10 @@ function MarketsPage() {
                           </span>
                         </Link>
                       </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
               {locales.length > 1 ? (
                 <div className="mt-4 border-t border-mist/10 pt-3">

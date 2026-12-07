@@ -61,11 +61,11 @@ export function buildCitySeoFaqs(sport: string, city: string, summary: CitySessi
 export function hasCitySeoContent(data?: CitySeoContentLike | null) {
   return Boolean(
     data &&
-      ((data.summary?.count ?? 0) > 0 ||
-        (data.sessions?.length ?? 0) > 0 ||
-        (data.clubs?.length ?? 0) > 0 ||
-        (data.tournaments?.length ?? 0) > 0 ||
-        (data.profiles?.length ?? 0) > 0),
+    ((data.summary?.count ?? 0) > 0 ||
+      (data.sessions?.length ?? 0) > 0 ||
+      (data.clubs?.length ?? 0) > 0 ||
+      (data.tournaments?.length ?? 0) > 0 ||
+      (data.profiles?.length ?? 0) > 0),
   );
 }
 
@@ -81,23 +81,28 @@ export function describePublicCitySessions(
   summary?: CitySessionSummary | null,
 ): string {
   const rawCount = summary?.count;
-  const count = typeof rawCount === "number" && Number.isSafeInteger(rawCount) &&
-    rawCount > 0 ? rawCount : 0;
+  const count =
+    typeof rawCount === "number" && Number.isSafeInteger(rawCount) && rawCount > 0 ? rawCount : 0;
   const noun = sport.toLowerCase();
   if (count === 0) {
     return `No upcoming public ${noun} sessions are shown in ${city} right now. Browse ILWIR SPORTS guides or host a game.`;
   }
   const plural = count === 1 ? "session is" : "sessions are";
-  const feeNote = (summary?.priceRanges?.length ?? 0) > 0
-    ? "listed fees" : "joining details";
+  const feeNote = (summary?.priceRanges?.length ?? 0) > 0 ? "listed fees" : "joining details";
   return `${count} upcoming public ${noun} ${plural} listed in ${city}. Check each game's date, venue and ${feeNote} before joining.`;
 }
 
-export function noindexEmptyCityPage<T extends { meta?: unknown[] }>(head: T, hasContent: boolean): T {
+export function noindexEmptyCityPage<T extends { meta?: unknown[]; links?: { rel: string }[] }>(
+  head: T,
+  hasContent: boolean,
+): T {
   if (hasContent) return head;
   return {
     ...head,
     meta: [...(head.meta ?? []), { name: "robots", content: "noindex, follow" }],
+    // A noindex page must not advertise hreflang alternates: search engines
+    // ignore them, and every alternate is a crawl of another thin twin.
+    links: head.links?.filter((l) => l.rel !== "alternate"),
   } as T;
 }
 
@@ -114,7 +119,11 @@ export function buildDataDrivenCityLandingHead(input: {
     description: describePublicCitySessions(input.sport, input.city, input.data?.summary),
     sport: input.sport,
     region: input.city,
-    faqs: buildCitySeoFaqs(input.sport, input.city, input.data?.summary ?? { count: 0, priceRanges: [] }),
+    faqs: buildCitySeoFaqs(
+      input.sport,
+      input.city,
+      input.data?.summary ?? { count: 0, priceRanges: [] },
+    ),
   });
   return noindexEmptyCityPage(head, hasCitySeoContent(input.data));
 }

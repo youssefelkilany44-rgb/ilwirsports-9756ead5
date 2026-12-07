@@ -9,11 +9,19 @@
  * shows the entire list (every alternate is crawlable).
  */
 import { useEffect, useState } from "react";
-import { COUNTRIES, ALL_LOCALES, localePathPrefix, type Locale } from "@/lib/locales";
-import { localizedPath } from "@/lib/seo-i18n";
+import {
+  COUNTRIES,
+  ALL_LOCALES,
+  localesForCountry,
+  localePathPrefix,
+  type Locale,
+} from "@/lib/locales";
+import { countryForLegacyCitySlug, localizedPath } from "@/lib/seo-i18n";
 
 type Kind =
-  | { kind: "sportCity"; sportSlug: string; citySlug: string }
+  // hasContent=false means every locale twin of this page is noindex
+  // (thin city shell), so no locale link may be rendered at all.
+  | { kind: "sportCity"; sportSlug: string; citySlug: string; hasContent?: boolean }
   | { kind: "club"; slug: string }
   | { kind: "tournament"; id: string }
   | { kind: "session"; slug: string }
@@ -36,6 +44,16 @@ function buildHref(locale: Locale, target: Kind): string {
 
 export function PageLocaleSwitcher(props: Kind & { compact?: boolean }) {
   const [activeCode, setActiveCode] = useState<string | null>(null);
+  const countries =
+    props.kind === "sportCity"
+      ? COUNTRIES.filter((c) => c.country === countryForLegacyCitySlug(props.citySlug))
+      : COUNTRIES;
+  // A locale twin of a noindex shell is itself noindex; when the city page
+  // has content, only that market's own locales resolve to a real page.
+  const localesFor = (countryCode: (typeof COUNTRIES)[number]["country"]) =>
+    props.kind === "sportCity"
+      ? localesForCountry(countryCode)
+      : ALL_LOCALES.filter((l) => l.country === countryCode);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -43,13 +61,19 @@ export function PageLocaleSwitcher(props: Kind & { compact?: boolean }) {
     setActiveCode(m ? m[1].toLowerCase() : null);
   }, []);
 
+  // City pages are not interchangeable across countries, and a thin city
+  // page has only noindex twins: link nothing rather than dead or noindexed
+  // URLs (GSC 2026-12-07 crawl-budget finding). Runs after the hooks so the
+  // hook order never changes between renders.
+  if (props.kind === "sportCity" && props.hasContent === false) return null;
+
   return (
     <section className="mt-14 rounded-3xl border border-gold/20 bg-card/40 p-6 backdrop-blur-md">
       <h2 className="font-display text-lg font-bold text-pearl">Worldwide on ILWIR</h2>
       <p className="mt-1 text-[12px] text-mist">Open this page in another language or market.</p>
       <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {COUNTRIES.map((c) => {
-          const locales = ALL_LOCALES.filter((l) => l.country === c.country);
+        {countries.map((c) => {
+          const locales = localesFor(c.country);
           return (
             <li key={c.country}>
               <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
