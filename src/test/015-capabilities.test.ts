@@ -1,7 +1,7 @@
 /**
  * Spec 015 T011 / FR-A01 / FR-A02 — catalogue kinds + capability overrides.
  *
- * The four kinds are KNOWN and each has a default atom set. A declared override
+ * The catalogue kinds are KNOWN and each has a default atom set. A declared override
  * is laid over the defaults; an unknown atom, a contradictory override, or
  * `subscription` billing is a REFUSAL (never a silent default). The legacy
  * two-kind snapshot must stay byte-identical, which
@@ -20,16 +20,23 @@ import {
 } from "@/lib/product-capabilities";
 
 describe("015 FR-A01 — the closed catalogue kind set", () => {
-  it("declares exactly the four kinds the spec names", () => {
+  it("declares exactly the eight kinds the spec names", () => {
+    // Four original spec-015 kinds plus the store future-proof Phase 2 kinds
+    // (bundle, preorder, service_event, gift_card). The Phase 2 defaults and
+    // refusals are pinned in 039-store-product-kinds.test.ts.
     expect([...CATALOGUE_KINDS]).toEqual([
       "physical",
       "power_up",
       "digital_download",
       "external_link",
+      "bundle",
+      "preorder",
+      "service_event",
+      "gift_card",
     ]);
   });
 
-  it("recognises the four kinds and nothing else", () => {
+  it("recognises the eight kinds and nothing else", () => {
     for (const k of CATALOGUE_KINDS) expect(isCatalogueKind(k)).toBe(true);
     for (const k of ["digital", "free_claim", "service", "teleport_pass", "", null, undefined]) {
       expect(isCatalogueKind(k as never)).toBe(false);

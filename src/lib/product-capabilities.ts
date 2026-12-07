@@ -109,12 +109,20 @@ function member<T extends readonly string[]>(set: T, v: string | null | undefine
   return v != null && (set as readonly string[]).includes(v) ? (v as T[number]) : null;
 }
 
-/** Spec 015 FR-A01 — the closed set of catalogue kinds (DB CHECK mirrors this). */
+/** Spec 015 FR-A01 — the closed set of catalogue kinds (DB CHECK mirrors this).
+ *  Store future-proof Phase 2 adds the four named kinds from the 2026-12-07
+ *  audit (bundle, preorder, service_event, gift_card), each mapped to the
+ *  existing capability atoms. `subscription` stays refused by design
+ *  (billing_model_subscription_not_supported). */
 export const CATALOGUE_KINDS = [
   "physical",
   "power_up",
   "digital_download",
   "external_link",
+  "bundle",
+  "preorder",
+  "service_event",
+  "gift_card",
 ] as const;
 export type CatalogueKind = (typeof CATALOGUE_KINDS)[number];
 
@@ -148,6 +156,34 @@ const KIND_DEFAULTS: Record<CatalogueKind, AtomSet> = {
     fulfillment: "none", inventory: "none", delivery: "none",
     billing: "one_time", payment: "none",
   },
+  bundle: {
+    fulfillment: "bundle",
+    inventory: "finite",
+    delivery: "shipping",
+    billing: "one_time",
+    payment: "external_provider",
+  },
+  preorder: {
+    fulfillment: "physical",
+    inventory: "preorder",
+    delivery: "shipping",
+    billing: "one_time",
+    payment: "external_provider",
+  },
+  service_event: {
+    fulfillment: "service",
+    inventory: "none",
+    delivery: "event_access",
+    billing: "one_time",
+    payment: "external_provider",
+  },
+  gift_card: {
+    fulfillment: "entitlement",
+    inventory: "none",
+    delivery: "account_unlock",
+    billing: "one_time",
+    payment: "external_provider",
+  },
 };
 
 /** Which fulfillment atoms a catalogue kind may legitimately resolve to. */
@@ -156,6 +192,10 @@ const KIND_ALLOWED_FULFILLMENT: Record<CatalogueKind, readonly string[]> = {
   power_up: ["entitlement"],
   digital_download: ["digital"],
   external_link: ["none"],
+  bundle: ["bundle", "physical"],
+  preorder: ["physical", "bundle"],
+  service_event: ["service", "entitlement"],
+  gift_card: ["entitlement", "digital"],
 };
 
 function refusal(
@@ -293,7 +333,10 @@ export function resolveProductCapabilities(
   // their byte-identical four-key legacy output below).
   const kindValue = product?.product_kind ?? null;
   if (isCatalogueKind(kindValue)) {
-    const newKind = kindValue === "digital_download" || kindValue === "external_link";
+    // The spec-015+ kinds always take the full resolver path (defaults +
+    // overrides); the two legacy kinds keep their four-key legacy output
+    // unless the row declares capability atoms.
+    const newKind = kindValue !== "physical" && kindValue !== "power_up";
     if (newKind || declaresCapabilities) return resolveKnownKind(kindValue, product ?? {});
   }
 
