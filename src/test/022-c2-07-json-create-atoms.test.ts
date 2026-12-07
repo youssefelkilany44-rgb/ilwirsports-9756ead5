@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import createFromJson from "@/lib/mcp/tools/store-create-product-from-json";
 import createDraft from "@/lib/mcp/tools/store-create-product-draft";
+import { parseMcpDraftProductContract } from "@/lib/mcp/product-create-transport";
+import { contractToProductFields } from "@/lib/store/product-contract";
 import {
   deliveryMethodSchema,
   fulfillmentTypeSchema,
@@ -85,6 +87,89 @@ describe("store_create_product_from_json advertises the capability atoms", () =>
     if (!result.success) {
       expect(result.error.issues.some((issue) => issue.path.join(".") === "product.fulfillment_type")).toBe(true);
     }
+  });
+});
+
+describe("full-page create fields (Phase 1)", () => {
+  const FULLPAGE = {
+    faq: [{ q: "How does it fit?", a: "True to size." }],
+    pillars: { iman: "Play with purpose", respect: "Everyone is welcome" },
+    quantity_breaks: {
+      tiers: [
+        { sku: "BIB-1", qty: 1 },
+        { sku: "BIB-5", qty: 5, badge: "Team set" },
+      ],
+    },
+    description_i18n: { ms: "Bib latihan kelab." },
+    faq_i18n: { ms: [{ q: "Saiz?", a: "Biasa." }] },
+    pillars_i18n: { ms: { respect: "Semua dialu-alukan." } },
+  } as const;
+  const FULLPAGE_KEYS = ["faq", "pillars", "quantity_breaks", "description_i18n", "faq_i18n", "pillars_i18n"] as const;
+
+  it("both create tools advertise the very same shared field objects as the contract", () => {
+    for (const key of FULLPAGE_KEYS) {
+      expect(productSchema[key], `from-json ${key}`).toBeDefined();
+      expect(draftSchema[key], `draft ${key}`).toBeDefined();
+      expect(productSchema[key], key).toBe(draftSchema[key]);
+    }
+  });
+
+  it("a full-page payload survives the JSON dry run with columns and metadata mapped", async () => {
+    const input = schema.parse({ product: { ...BASE, ...FULLPAGE }, dry_run: true });
+    const output = await (createFromJson as { handler: (i: unknown, c: unknown) => Promise<unknown> }).handler(input, {});
+    const created = dryRunPayload(output);
+    expect(created.faq).toEqual(FULLPAGE.faq);
+    expect(created.pillars).toEqual(FULLPAGE.pillars);
+    const metadata = created.metadata as Record<string, unknown>;
+    expect(metadata.quantity_breaks).toEqual(FULLPAGE.quantity_breaks);
+    expect(metadata.description_i18n).toEqual(FULLPAGE.description_i18n);
+    expect(metadata.faq_i18n).toEqual(FULLPAGE.faq_i18n);
+    expect(metadata.pillars_i18n).toEqual(FULLPAGE.pillars_i18n);
+  });
+
+  it("omitted full-page fields stay absent, so the kind defaults still apply", async () => {
+    const input = schema.parse({ product: { ...BASE }, dry_run: true });
+    const output = await (createFromJson as { handler: (i: unknown, c: unknown) => Promise<unknown> }).handler(input, {});
+    const created = dryRunPayload(output);
+    expect(created).not.toHaveProperty("faq");
+    expect(created).not.toHaveProperty("pillars");
+    expect(created).not.toHaveProperty("metadata");
+  });
+
+  it("the draft tool transport forwards full-page fields into the contract and onto the insert", () => {
+    const parsed = parseMcpDraftProductContract({
+      title: "Club Training Bib",
+      slug: "club-training-bib",
+      price_cents: 1500,
+      ...FULLPAGE,
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const fields = contractToProductFields(parsed.value);
+      expect(fields.faq).toEqual(FULLPAGE.faq);
+      expect(fields.pillars).toEqual(FULLPAGE.pillars);
+      const metadata = fields.metadata as Record<string, unknown>;
+      expect(metadata.quantity_breaks).toEqual(FULLPAGE.quantity_breaks);
+      expect(metadata.description_i18n).toEqual(FULLPAGE.description_i18n);
+      expect(metadata.faq_i18n).toEqual(FULLPAGE.faq_i18n);
+      expect(metadata.pillars_i18n).toEqual(FULLPAGE.pillars_i18n);
+    }
+  });
+
+  it("out-of-contract full-page values are refused by name at the tool boundary", () => {
+    const tooManyFaq = schema.safeParse({
+      product: { ...BASE, faq: Array.from({ length: 13 }, () => ({ q: "q", a: "a" })) },
+      dry_run: true,
+    });
+    expect(tooManyFaq.success).toBe(false);
+    if (!tooManyFaq.success) {
+      expect(tooManyFaq.error.issues.some((issue) => issue.path.join(".") === "product.faq")).toBe(true);
+    }
+    const badLocale = schema.safeParse({
+      product: { ...BASE, faq_i18n: { xx: [{ q: "q", a: "a" }] } },
+      dry_run: true,
+    });
+    expect(badLocale.success).toBe(false);
   });
 });
 

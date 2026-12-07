@@ -18,6 +18,12 @@ import {
   describeProductContract,
   formatProductContractErrors,
   parseProductCreateInput,
+  faqField,
+  pillarsField,
+  quantityBreaksField,
+  descriptionI18nField,
+  faqI18nField,
+  pillarsI18nField,
 } from "@/lib/store/product-contract";
 
 function safeDatabaseError(operation: string, error: unknown) {
@@ -97,6 +103,14 @@ export default defineTool({
         delivery_method: deliveryMethodSchema.optional(),
         payment_policy: paymentPolicySchema.optional(),
         external_url: z.string().url().max(2048).optional(),
+        // Full-page create (Phase 1): the same shared zod objects the strict
+        // contract validates with, so the MCP surface cannot drift from it.
+        faq: faqField,
+        pillars: pillarsField,
+        quantity_breaks: quantityBreaksField,
+        description_i18n: descriptionI18nField,
+        faq_i18n: faqI18nField,
+        pillars_i18n: pillarsI18nField,
         metadata: z
           .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })
           .optional(),
@@ -160,6 +174,12 @@ export default defineTool({
       ...(product.inventory_policy !== undefined ? { inventory_policy: product.inventory_policy } : {}),
       ...(product.delivery_method !== undefined ? { delivery_method: product.delivery_method } : {}),
       ...(product.payment_policy !== undefined ? { payment_policy: product.payment_policy } : {}),
+      ...(product.faq !== undefined ? { faq: product.faq } : {}),
+      ...(product.pillars !== undefined ? { pillars: product.pillars } : {}),
+      ...(product.quantity_breaks !== undefined ? { quantity_breaks: product.quantity_breaks } : {}),
+      ...(product.description_i18n !== undefined ? { description_i18n: product.description_i18n } : {}),
+      ...(product.faq_i18n !== undefined ? { faq_i18n: product.faq_i18n } : {}),
+      ...(product.pillars_i18n !== undefined ? { pillars_i18n: product.pillars_i18n } : {}),
     });
     if (!parsed.ok) return errorResult(formatProductContractErrors(parsed.errors), "invalid_product");
     const fields = contractToProductFields(parsed.value);
