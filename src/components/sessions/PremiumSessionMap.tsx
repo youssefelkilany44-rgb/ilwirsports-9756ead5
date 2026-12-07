@@ -1566,40 +1566,6 @@ export function PremiumSessionMap(props: Props) {
           {mosquesStatus}
         </span>
 
-        {/* Mosque & Surau layer toggle (venue marker always visible) */}
-        {hasVenueCoords && !mosquesLoading && mosques.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowMosques((v) => {
-                const next = !v;
-                setMosquesStatus(
-                  next
-                    ? `Showing ${mosques.length} mosque & surau marker${mosques.length === 1 ? "" : "s"}.`
-                    : "Mosque & surau markers hidden.",
-                );
-                return next;
-              });
-            }}
-            role="switch"
-            aria-checked={showMosques}
-            aria-label={
-              showMosques
-                ? `Hide ${mosques.length} nearby mosque and surau markers`
-                : `Show ${mosques.length} nearby mosque and surau markers`
-            }
-            title={showMosques ? "Hide prayer space markers" : "Show prayer space markers"}
-            className={`absolute left-3 bottom-3 z-10 pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
-              showMosques
-                ? "border-gold/40 bg-gold/15 text-gold"
-                : "border-white/15 bg-black/50 text-mist"
-            }`}
-          >
-            <MoonStar className="h-3 w-3" aria-hidden />
-            <span>{showMosques ? "Surau & Mosques on" : "Surau & Mosques off"}</span>
-          </button>
-        )}
-
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-14 z-10 flex max-w-[calc(100%_-_1.5rem)] flex-col items-end gap-2">
           {current && wxKind && (
@@ -1708,7 +1674,42 @@ export function PremiumSessionMap(props: Props) {
         )}
       </div>
 
-      <div data-testid="map-attribution" className="mt-1 flex flex-wrap items-center justify-end gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
+      {/* Mosque & Surau layer toggle sits BELOW the map, next to the attribution,
+          so it never covers the route, the venue pin or the "You" beacon. */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {hasVenueCoords && !mosquesLoading && mosques.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowMosques((v) => {
+                const next = !v;
+                setMosquesStatus(
+                  next
+                    ? `Showing ${mosques.length} mosque & surau marker${mosques.length === 1 ? "" : "s"}.`
+                    : "Mosque & surau markers hidden.",
+                );
+                return next;
+              });
+            }}
+            role="switch"
+            aria-checked={showMosques}
+            aria-label={
+              showMosques
+                ? `Hide ${mosques.length} nearby mosque and surau markers`
+                : `Show ${mosques.length} nearby mosque and surau markers`
+            }
+            title={showMosques ? "Hide prayer space markers" : "Show prayer space markers"}
+            className={`pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+              showMosques
+                ? "border-gold/40 bg-gold/15 text-gold"
+                : "border-white/15 bg-black/50 text-mist"
+            }`}
+          >
+            <MoonStar className="h-3 w-3" aria-hidden />
+            <span>{showMosques ? "Surau & Mosques on" : "Surau & Mosques off"}</span>
+          </button>
+        )}
+        <div data-testid="map-attribution" className="ms-auto flex flex-wrap items-center justify-end gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         {tileProvider === "mapbox" && <span>© Mapbox ·</span>}
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -1724,6 +1725,7 @@ export function PremiumSessionMap(props: Props) {
             <span data-testid="basic-map-label" className="rounded bg-muted px-1 font-semibold">Basic map</span>
           </>
         )}
+        </div>
       </div>
       {/* Weather belongs BELOW the map, never across player route / venue pins.
           The values retain the provider's observed-at timestamp. */}

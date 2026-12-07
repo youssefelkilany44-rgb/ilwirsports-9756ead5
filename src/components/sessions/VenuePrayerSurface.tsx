@@ -137,7 +137,9 @@ export function VenuePrayerSurface(props: VenuePrayerSurfaceProps) {
       className="mt-4 scroll-mb-[calc(var(--bottom-nav-h,4rem)+env(safe-area-inset-bottom)+5rem)] px-5"
       data-venue-prayer-surface
     >
-      <div className="rounded-3xl border border-border bg-card/70 p-4 shadow-elegant sm:p-5">
+      {/* Flat surface: the Matchday card already provides the frame, so no second
+          bordered card around weather/prayer/map — keeps the map full-width on phones. */}
+      <div>
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
             {t("sd.vps.eyebrow")}
