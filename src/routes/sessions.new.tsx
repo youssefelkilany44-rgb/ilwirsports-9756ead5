@@ -1523,7 +1523,7 @@ function BasicsStep({
             <span
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold text-sky-200"
+              className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold text-[var(--ink-step)]"
             >
               <Sparkles aria-hidden className="h-3 w-3" />
               {t("sessions.create.title.autoNote")}

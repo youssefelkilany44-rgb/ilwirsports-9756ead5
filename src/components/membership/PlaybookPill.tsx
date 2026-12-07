@@ -17,6 +17,7 @@ import { usePlaybookStore, playbookProgress } from "@/lib/playbook-store";
 import { useMembership } from "@/hooks/use-membership";
 import { useUserId } from "@/hooks/use-user-id";
 import { isChatSurface } from "@/lib/chat-surface-routes";
+import { claimOverlay, releaseOverlay, useOverlaySuppressed } from "@/lib/overlay-coordinator";
 
 export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
@@ -49,6 +50,38 @@ export function PlaybookPill() {
   const dismiss = usePlaybookStore((s) => s.dismiss);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  // Contrast pass: one floating overlay at a time. While the pill is visible
+  // it holds a claim so lower-priority widgets (Ask pill, FABs) stay hidden;
+  // a higher-priority overlay (PWA install sheet) suppresses the pill.
+  const overlaySuppressed = useOverlaySuppressed("playbook-pill", 40);
+  const visible =
+    mounted &&
+    !!uid &&
+    !isCompletedForUser(uid) &&
+    !isHiddenForUser(uid) &&
+    !isError &&
+    isResolved &&
+    !!liveTier &&
+    liveTier !== "free" &&
+    !!tier &&
+    !dismissed &&
+    !completed &&
+    !isChatSurface(pathname) &&
+    !pathname.startsWith("/membership/playbook") &&
+    !pathname.startsWith("/membership/success") &&
+    !pathname.startsWith("/membership/overview") &&
+    !pathname.startsWith("/clubs") &&
+    !pathname.startsWith("/profile") &&
+    !pathname.startsWith("/deen") &&
+    !pathname.startsWith("/checkout") &&
+    !pathname.startsWith("/cart");
+
+  useEffect(() => {
+    if (!visible || overlaySuppressed) return;
+    claimOverlay("playbook-pill", 40);
+    return () => releaseOverlay("playbook-pill");
+  }, [visible, overlaySuppressed]);
+
   if (!mounted || !uid) return null;
   // Avoid unscoped dismissals before identity hydrates.
   // Permanently completed for this user — never show again, even on re-subscribe.
@@ -68,6 +101,8 @@ export function PlaybookPill() {
   if (pathname.startsWith("/deen")) return null;
   // D-321: the floating pill overlapped the checkout form fields.
   if (pathname.startsWith("/checkout") || pathname.startsWith("/cart")) return null;
+  // Contrast pass: one overlay at a time — the install sheet outranks the pill.
+  if (overlaySuppressed) return null;
 
   const { done: d, total } = playbookProgress(tier, done);
 

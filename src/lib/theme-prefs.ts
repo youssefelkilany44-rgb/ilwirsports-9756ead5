@@ -49,11 +49,19 @@ interface State {
   setClarity: (clarity: ClarityMode) => void;
 }
 
+/** Contrast pass: true when the OS asks for more contrast (prefers-contrast: more). */
+function prefersHighContrast(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-contrast: more)").matches;
+}
+
 export const useThemePrefsStore = create<State>()(
   persist(
     (set) => ({
       mode: readThemeModeCookie() ?? "night",
-      clarity: readClarityModeCookie() ?? "standard",
+      // Contrast pass: with no explicit user choice, honor the OS-level
+      // prefers-contrast: more request by starting in High-Clarity mode.
+      clarity: readClarityModeCookie() ?? (prefersHighContrast() ? "high" : "standard"),
       setMode: (mode) => {
         applyThemeMode(mode);
         set({ mode });

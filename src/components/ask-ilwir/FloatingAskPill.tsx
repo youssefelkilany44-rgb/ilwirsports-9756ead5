@@ -1160,6 +1160,11 @@ function FloatingAskPillInner() {
     };
   }, [releaseMediaCapture]);
 
+  // Contrast pass: one floating overlay at a time. The Ask pill sits at the
+  // persistent tier, so any transient overlay (install sheet, Playbook pill)
+  // hides the floating button until it closes. The open sheet is unaffected.
+  const overlaySuppressed = useOverlaySuppressed("ask-pill", 30);
+
   // SSR-safe render gate + route guards.
   if (!hydrated) return null;
   if (shouldHide(path)) return null;
@@ -1173,7 +1178,7 @@ function FloatingAskPillInner() {
 
   return (
     <>
-      {!open && !footerLinkVisible && !modalActive && (
+      {!open && !footerLinkVisible && !modalActive && !overlaySuppressed && (
         <button
           type="button"
           onClick={openSheet}

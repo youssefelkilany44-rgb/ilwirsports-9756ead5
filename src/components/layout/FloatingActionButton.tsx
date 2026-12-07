@@ -16,6 +16,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { tap, transitions } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useOverlaySuppressed } from "@/lib/overlay-coordinator";
 
 export interface FloatingActionButtonProps {
   to: string;
@@ -131,6 +132,11 @@ export function FloatingActionButton({
   const fabRef = React.useRef<HTMLDivElement | null>(null);
   const lastY = React.useRef(0);
 
+  // Contrast pass: one floating overlay at a time. FABs sit at the persistent
+  // tier, so a transient overlay (install sheet, Playbook pill) hides them
+  // until it closes.
+  const overlaySuppressed = useOverlaySuppressed("fab", 30);
+
   // Eagerly preload the target route's chunk + loader the moment this FAB
   // mounts. The destination (e.g. /sessions/new) is heavy, and waiting for
   // touchstart "intent" preload still leaves visible lag on slow networks.
@@ -198,7 +204,8 @@ export function FloatingActionButton({
     };
   }, []);
 
-  const shouldRender = !hidden && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
+  const shouldRender =
+    !hidden && !overlaySuppressed && !scrollHidden && !(hideWhenNoBottomNav && bottomNavHeight === 0);
   const expanded = compact ? false : extendable ? !scrolledPast : false;
   const baseBottom =
     bottomNavHeight && bottomNavHeight > 0

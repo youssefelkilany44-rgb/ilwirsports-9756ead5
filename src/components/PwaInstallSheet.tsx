@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Share, Plus, Home, Zap, Bell, Maximize2, RefreshCw, X, CheckCircle2 } from "lucide-react";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { claimOverlay, releaseOverlay } from "@/lib/overlay-coordinator";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useEffect, useState } from "react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -18,6 +19,14 @@ export function PwaInstallSheet() {
     usePwaInstall();
   const { reduced } = useMotionPreference();
   const [success, setSuccess] = useState(false);
+
+  // Contrast pass: while the install sheet is up it is the only floating
+  // overlay - the Playbook pill, Ask pill and FABs stay out of its way.
+  useEffect(() => {
+    if (!open) return;
+    claimOverlay("pwa-install", 50);
+    return () => releaseOverlay("pwa-install");
+  }, [open]);
 
   useEffect(() => {
     const onInstalled = () => {
