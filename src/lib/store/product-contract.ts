@@ -132,9 +132,9 @@ const faqItemSchema = z
   })
   .strict();
 
-const faqField = z.array(faqItemSchema).max(FAQ_LIMITS.max).optional();
+export const faqField = z.array(faqItemSchema).max(FAQ_LIMITS.max).optional();
 
-const pillarsField = z
+export const pillarsField = z
   .object({
     iman: z.string().max(400).nullable().optional(),
     leadership: z.string().max(400).nullable().optional(),
@@ -145,7 +145,7 @@ const pillarsField = z
   .strict()
   .optional();
 
-const quantityBreaksField = z
+export const quantityBreaksField = z
   .object({
     tiers: z
       .array(
@@ -172,9 +172,9 @@ const quantityBreaksField = z
   })
   .optional();
 
-const descriptionI18nField = localeRecord(z.string().min(1).max(8000), "description_i18n").optional();
-const faqI18nField = localeRecord(z.array(faqItemSchema).max(FAQ_LIMITS.max), "faq_i18n").optional();
-const pillarsI18nField = localeRecord(
+export const descriptionI18nField = localeRecord(z.string().min(1).max(8000), "description_i18n").optional();
+export const faqI18nField = localeRecord(z.array(faqItemSchema).max(FAQ_LIMITS.max), "faq_i18n").optional();
+export const pillarsI18nField = localeRecord(
   z.record(z.string(), z.string().max(400)),
   "pillars_i18n",
 ).optional();

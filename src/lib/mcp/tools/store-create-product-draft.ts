@@ -15,6 +15,12 @@ import {
   contractToProductFields,
   describeProductContract,
   formatProductContractErrors,
+  faqField,
+  pillarsField,
+  quantityBreaksField,
+  descriptionI18nField,
+  faqI18nField,
+  pillarsI18nField,
 } from "@/lib/store/product-contract";
 
 function safeDatabaseError(error: unknown) {
@@ -49,6 +55,14 @@ export default defineTool({
     free_claim_limit: z.number().int().min(1).max(100).optional(),
     download_limit: z.number().int().min(1).max(100).optional(),
     external_url: z.string().url().max(2048).optional(),
+    // Full-page create (Phase 1): the same shared zod objects the strict
+    // contract validates with, so the MCP surface cannot drift from it.
+    faq: faqField,
+    pillars: pillarsField,
+    quantity_breaks: quantityBreaksField,
+    description_i18n: descriptionI18nField,
+    faq_i18n: faqI18nField,
+    pillars_i18n: pillarsI18nField,
     metadata: z
       .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })
       .optional(),
