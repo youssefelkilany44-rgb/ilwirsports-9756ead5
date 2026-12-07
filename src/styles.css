@@ -197,6 +197,15 @@
   --pearl: oklch(0.97 0.005 90); /* #F5F5F2 */
   --mist: oklch(0.81 0.006 90); /* R146 dark-mode secondary copy clarity lift */
 
+  /*
+   * Step / done accent (contrast pass): single source for the "Langkah n /
+   * step done" blue and other progress accents. Light + dark pairs verified
+   * numerically (>= 4.5:1 on each mode's card and page surfaces);
+   * --ink-step-strong is the midpoint hover/pressed tint.
+   */
+  --ink-step: oklch(0.8 0.1 236);
+  --ink-step-strong: oklch(0.86 0.08 236);
+
   /* Semantic mapping */
   --background: var(--onyx);
   --foreground: var(--pearl);
@@ -446,11 +455,13 @@ body :where(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
  * ============================================================ */
 .light {
   /* Deep antique gold for TEXT only — the bright brand gold is unreadable on
-     a pearl canvas. See the .text-gold rule below for why this is scoped. */
-  --gold-ink: oklch(0.5 0.13 72);
+     a pearl canvas. See the .text-gold rule below for why this is scoped.
+     Contrast pass: darkened so gold never carries essential text below
+     4.5:1 on any light surface (7.5:1 card / 7.0:1 page / 6.5:1 graphite). */
+  --gold-ink: oklch(0.45 0.11 72);
   /* Same problem, same shape: --emerald-glow measures 1.55:1 on the Day
-     canvas. This one measures 4.63:1 there and 5.44:1 on a card. */
-  --emerald-ink: oklch(0.5 0.13 156);
+     canvas. Darkened in the contrast pass to ~6.9:1 card / 6.4:1 page. */
+  --emerald-ink: oklch(0.45 0.12 156);
   /* R150: High-contrast Day ink for session card sport-glow text & icons */
   --card-glow-ink: var(--emerald-ink);
 
@@ -488,7 +499,11 @@ body :where(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
 
   /* Text */
   --pearl: oklch(0.18 0.01 250); /* primary text */
-  --mist: oklch(0.46 0.01 250); /* secondary text */
+  --mist: oklch(0.42 0.012 250); /* secondary text (contrast pass: 8.4:1 card / 7.8:1 page / 7.3:1 graphite) */
+
+  /* Contrast pass: step/done accent pair (expert range #0F6CBD-#0969DA). */
+  --ink-step: oklch(0.526 0.149 251.6); /* #0F6CBD */
+  --ink-step-strong: oklch(0.54 0.191 257.5); /* #0969DA, hover/pressed */
 
   /* Semantic mapping */
   --background: var(--onyx);
@@ -507,8 +522,8 @@ body :where(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
   --accent-foreground: oklch(0.18 0.01 250);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.27 0.02 210 / 28%);
-  --input: oklch(0.27 0.02 210 / 36%);
+  --border: oklch(0.24 0.02 210 / 72%);
+  --input: oklch(0.24 0.02 210 / 78%);
   --ring: var(--emerald-core);
 
   /* Surfaces (semantic layers) */
@@ -517,7 +532,8 @@ body :where(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
   --surface-3: var(--graphite);
   --surface-glass: oklch(0 0 0 / 0.04);
   --surface-elevated: oklch(0.99 0 0);
-  --surface-hero-radar: linear-gradient(180deg, oklch(0.98 0.01 160) 0%, oklch(0.945 0.012 180) 100%);
+  /* Contrast pass: flat off-white hero instead of the teal gradient. */
+  --surface-hero-radar: #eef3f4;
   --surface-card-emerald: linear-gradient(135deg, oklch(0.96 0.025 158) 0%, oklch(0.99 0.004 160) 100%);
   --surface-card-gold: linear-gradient(135deg, oklch(0.965 0.025 82) 0%, oklch(0.99 0.004 82) 100%);
 
