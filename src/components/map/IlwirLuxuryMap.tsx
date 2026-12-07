@@ -563,7 +563,7 @@ export function IlwirLuxuryMap({
       {/* Top-left floating luxury projection + theme + recenter controls */}
       <div
         data-testid="luxury-map-controls"
-        className={`pointer-events-auto absolute left-3 top-3 z-10 flex items-center gap-1 rounded-full border p-1 text-[10px] font-bold uppercase tracking-[0.12em] shadow-lg backdrop-blur-md ${
+        className={`pointer-events-auto absolute left-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-2xl border p-1 text-[10px] font-bold uppercase tracking-[0.12em] shadow-lg backdrop-blur-md ${
           isLightHud
             ? "border-slate-900/15 bg-white/90 text-slate-900"
             : "border-white/15 bg-black/75 text-white"
