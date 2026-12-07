@@ -414,8 +414,28 @@ html.light[data-clarity="high"] .barakah {
 .light body :where(.text-violet-300, .text-indigo-300) {
   color: oklch(0.42 0.15 275) !important;
 }
+/* Contrast pass: progress accents (the "Langkah n" step blues) use the
+   step-ink scale so they hold >= 4.5:1 on day surfaces. */
+.light body :where(.text-sky-200, .text-sky-300, .text-blue-200, .text-blue-300) {
+  color: var(--ink-step) !important;
+}
+
 .light body :where(.text-emerald-200, .text-emerald-300) {
   color: var(--emerald-ink) !important;
+}
+
+/* Contrast pass: day cards get a real 1px border plus a soft shadow so
+   surfaces separate from the flat off-white canvas (3:1 non-text boundary
+   plus an elevation cue) without any layout change. */
+.light body :where(.rounded-xl.bg-card, .rounded-2xl.bg-card, .rounded-3xl.bg-card) {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-1);
+}
+
+/* Contrast pass: 12px type floor. Tiny 9-11px utility labels fail
+   legibility in both modes; the floor is global so no per-file sweep. */
+body :where(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+  font-size: 12px;
 }
 
 /* ============================================================

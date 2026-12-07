@@ -542,7 +542,10 @@ function ProfilePage() {
       <LevelUpToast level={id?.level ?? 1} />
 
       {/* ============ Brand Header (single settings, +bell, +barakah) ============ */}
-      <header className="flex items-center gap-3 px-5 pt-5">
+      {/* Contrast pass: title stacks above the icon row so a long localized
+          title can never slide under the icon buttons on narrow screens. */}
+      <header className="flex flex-col gap-3 px-5 pt-5">
+        <div className="flex items-center gap-3">
         <div
           className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
           style={{
@@ -568,6 +571,8 @@ function ProfilePage() {
             {t("profile.identity.title")}
           </h1>
         </div>
+        </div>
+        <div className="flex items-center justify-end gap-3">
         <ProfileBellLink />
 
         <Link
@@ -597,6 +602,7 @@ function ProfilePage() {
         >
           <LogOut className="h-4 w-4" />
         </button>
+        </div>
       </header>
 
       <div className="mt-3 flex justify-center px-5">
