@@ -49,6 +49,22 @@ describe("T062 join refusal codes (FR-F04)", () => {
     expect(mapJoinRefusal({ message: "PHONE_REQUIRED" })?.error).toBe("PHONE_REQUIRED");
   });
 
+  it("maps the live English refusal sentences (20261206 rebuild regression) to codes", () => {
+    expect(
+      mapJoinRefusal("P0001: Add your number before joining your first session")?.error,
+    ).toBe("PHONE_REQUIRED");
+    expect(
+      mapJoinRefusal("Set your category in your profile to join this session")?.error,
+    ).toBe("CATEGORY_RESTRICTED");
+    expect(mapJoinRefusal("This session has a player restriction")?.error).toBe(
+      "CATEGORY_RESTRICTED",
+    );
+    expect(mapJoinRefusal("Joins are locked for this session")?.error).toBe("SESSION_LOCKED");
+    expect(mapJoinRefusal("Session is closed or has ended")?.error).toBe("SESSION_CLOSED");
+    // Non-refusal errors still fall through untouched.
+    expect(mapJoinRefusal("duplicate key value violates unique constraint")).toBeNull();
+  });
+
   it("isJoinRefusalCode accepts only the four codes", () => {
     expect(isJoinRefusalCode("SESSION_CLOSED")).toBe(true);
     expect(isJoinRefusalCode("JOIN_FAILED")).toBe(false);

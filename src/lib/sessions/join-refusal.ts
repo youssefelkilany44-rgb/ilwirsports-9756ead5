@@ -41,6 +41,33 @@ export function isJoinRefusalCode(value: unknown): value is JoinRefusalCode {
   return typeof value === "string" && (JOIN_REFUSAL_CODES as readonly string[]).includes(value);
 }
 
+/**
+ * The live join_session rebuilt by 2026120613* reverts to raising these English
+ * sentences instead of the stable codes above (FR-F04 regression). Match them to
+ * the same codes so the client keeps its actionable sheet instead of the generic
+ * error. Ordered longest-first so a shorter phrase never wins over a longer one.
+ */
+const LEGACY_JOIN_REFUSAL_PHRASES: ReadonlyArray<readonly [string, JoinRefusalCode]> = [
+  ["Add your number before joining your first session", "PHONE_REQUIRED"],
+  ["Set your category in your profile to join this session", "CATEGORY_RESTRICTED"],
+  ["This session has a player restriction", "CATEGORY_RESTRICTED"],
+  ["Joins are locked for this session", "SESSION_LOCKED"],
+  ["Session is closed or has ended", "SESSION_CLOSED"],
+];
+
+/** Detect a join refusal in raw RPC error text, by stable code or legacy sentence. */
+export function matchJoinRefusalCode(raw: unknown): JoinRefusalCode | null {
+  const text = rawText(raw);
+  if (!text) return null;
+  for (const code of JOIN_REFUSAL_CODES) {
+    if (text.includes(code)) return code;
+  }
+  for (const [phrase, code] of LEGACY_JOIN_REFUSAL_PHRASES) {
+    if (text.includes(phrase)) return code;
+  }
+  return null;
+}
+
 function rawText(raw: unknown): string {
   if (typeof raw === "string") return raw;
   if (raw instanceof Error) return raw.message ?? "";
@@ -58,9 +85,6 @@ function rawText(raw: unknown): string {
 export function mapJoinRefusal(
   raw: unknown,
 ): { error: JoinRefusalCode; message: string } | null {
-  const text = rawText(raw);
-  for (const code of JOIN_REFUSAL_CODES) {
-    if (text.includes(code)) return { error: code, message: JOIN_REFUSAL_MESSAGE[code] };
-  }
-  return null;
+  const code = matchJoinRefusalCode(raw);
+  return code ? { error: code, message: JOIN_REFUSAL_MESSAGE[code] } : null;
 }
