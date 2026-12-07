@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sdk_version": "0.20.0",
+  "sdk_version": "0.20.1",
   "path": "/mcp",
   "auth": {
     "type": "oauth",
@@ -14480,7 +14480,11 @@
                             "physical",
                             "power_up",
                             "digital_download",
-                            "external_link"
+                            "external_link",
+                            "bundle",
+                            "preorder",
+                            "service_event",
+                            "gift_card"
                           ]
                         },
                         {
@@ -15561,7 +15565,7 @@
       {
         "name": "store_create_product_draft",
         "title": "Create a product draft (inactive)",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. Select the correct product kind and fulfillment capabilities. After creation, use store_update_product_draft for factual benefits, pillars and FAQ; use save_product_draft.page_sections then publish_product_page for ordered content. Media: 1600x2000 (4:5), WebP/AVIF, whole product visible, no clipped text, specific alt text. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. Select the correct product kind and fulfillment capabilities. After creation, use store_update_product_draft for factual benefits, pillars and FAQ; use save_product_draft.page_sections then publish_product_page for ordered content. Media: 1600x2000 (4:5), WebP/AVIF, whole product visible, no clipped text, specific alt text. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720). bundle: title, price_cents (0 if free); a bundle ships and stock-gates like a physical product - link its variants with store_manage_product_packages. preorder: title, price_cents (0 if free); ships like physical but skips the stock gate until release (inventory_policy preorder). service_event: title, price_cents (0 if free); no shipping, access delivered as event access (e.g. a paid session or class). gift_card: title, price_cents (0 if free); no shipping and no stock, delivered as an account unlock. Optional full-page fields: faq (up to 12 {q,a}), pillars ({iman, leadership, workrate, ikhlas, respect}), quantity_breaks ({tiers: >=2 unique-qty {sku, qty 1-50, badge?}}; skus must match variants added later), description_i18n / faq_i18n / pillars_i18n (maps keyed by locale: en, ms, ar, id, tr, ur, fr, zh).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -15599,9 +15603,13 @@
               "type": "string",
               "enum": [
                 "physical",
+                "power_up",
                 "digital_download",
                 "external_link",
-                "power_up"
+                "bundle",
+                "preorder",
+                "service_event",
+                "gift_card"
               ]
             },
             "billing_model": {
@@ -15667,6 +15675,156 @@
               "type": "string",
               "format": "uri",
               "maxLength": 2048
+            },
+            "faq": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "a": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1200
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12
+            },
+            "pillars": {
+              "type": "object",
+              "properties": {
+                "iman": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "leadership": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "workrate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ikhlas": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "respect": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "quantity_breaks": {
+              "type": "object",
+              "properties": {
+                "tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sku": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "qty": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "badge": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      }
+                    },
+                    "required": [
+                      "sku",
+                      "qty"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 2
+                }
+              },
+              "required": [
+                "tiers"
+              ],
+              "additionalProperties": false
+            },
+            "description_i18n": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              }
+            },
+            "faq_i18n": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/faq/items"
+                },
+                "maxItems": 12
+              }
+            },
+            "pillars_i18n": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              }
             },
             "metadata": {
               "type": "object",
@@ -15776,7 +15934,11 @@
                     "physical",
                     "power_up",
                     "digital_download",
-                    "external_link"
+                    "external_link",
+                    "bundle",
+                    "preorder",
+                    "service_event",
+                    "gift_card"
                   ]
                 },
                 "fulfillment_type": {
@@ -20425,7 +20587,11 @@
                     "physical",
                     "power_up",
                     "digital_download",
-                    "external_link"
+                    "external_link",
+                    "bundle",
+                    "preorder",
+                    "service_event",
+                    "gift_card"
                   ]
                 },
                 "preorder": {
@@ -20582,7 +20748,7 @@
       {
         "name": "store_create_product_from_json",
         "title": "Create a product draft from JSON",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. Optional capability atoms fulfillment_type, inventory_policy, delivery_method and payment_policy take the same values as store_create_product_draft; omit them to keep the kind default. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. Optional capability atoms fulfillment_type, inventory_policy, delivery_method and payment_policy take the same values as store_create_product_draft; omit them to keep the kind default. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720). bundle: title, price_cents (0 if free); a bundle ships and stock-gates like a physical product - link its variants with store_manage_product_packages. preorder: title, price_cents (0 if free); ships like physical but skips the stock gate until release (inventory_policy preorder). service_event: title, price_cents (0 if free); no shipping, access delivered as event access (e.g. a paid session or class). gift_card: title, price_cents (0 if free); no shipping and no stock, delivered as an account unlock. Optional full-page fields: faq (up to 12 {q,a}), pillars ({iman, leadership, workrate, ikhlas, respect}), quantity_breaks ({tiers: >=2 unique-qty {sku, qty 1-50, badge?}}; skus must match variants added later), description_i18n / faq_i18n / pillars_i18n (maps keyed by locale: en, ms, ar, id, tr, ur, fr, zh).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -20623,7 +20789,11 @@
                     "physical",
                     "power_up",
                     "digital_download",
-                    "external_link"
+                    "external_link",
+                    "bundle",
+                    "preorder",
+                    "service_event",
+                    "gift_card"
                   ],
                   "default": "physical"
                 },
@@ -20677,6 +20847,156 @@
                   "type": "string",
                   "format": "uri",
                   "maxLength": 2048
+                },
+                "faq": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "q": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "a": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1200
+                      }
+                    },
+                    "required": [
+                      "q",
+                      "a"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 12
+                },
+                "pillars": {
+                  "type": "object",
+                  "properties": {
+                    "iman": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "leadership": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workrate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ikhlas": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "respect": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "quantity_breaks": {
+                  "type": "object",
+                  "properties": {
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sku": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "qty": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "badge": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "sku",
+                          "qty"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 2
+                    }
+                  },
+                  "required": [
+                    "tiers"
+                  ],
+                  "additionalProperties": false
+                },
+                "description_i18n": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  }
+                },
+                "faq_i18n": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/product/properties/faq/items"
+                    },
+                    "maxItems": 12
+                  }
+                },
+                "pillars_i18n": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  }
                 },
                 "metadata": {
                   "type": "object",
@@ -20799,6 +21119,157 @@
           },
           "required": [
             "product"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_duplicate_product",
+        "title": "Duplicate a product as an inactive draft",
+        "description": "Staff only (admin/super_admin/store_manager). Copies one product row into a new INACTIVE draft (is_active=false, status=draft, catalog_visible=false) titled '<title> (copy)' with a unique '<slug>-copy' URL. Never publishes. The copy carries no variants, images or orders: set them afterwards with store_set_variants and store_manage_product_media. Use store_get_product_detail to find the source product_id. Every call is audited.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_collections",
+        "title": "Update a collection and assign products to it",
+        "description": "Staff only (admin/super_admin/store_manager). action=preview_update/update changes a collection's title, subtitle, hero_url or sort (never its status: publication stays with the approved release workflow). action=preview_assign/assign sets products.collection_id for up to 50 products; preview_unassign/unassign clears it. Create collections with store_collection_drafts; list them there too. Every write needs the preview's confirm_token and is audited. Use store_get_product_detail to find product_ids.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "preview_update",
+                "update",
+                "preview_assign",
+                "assign",
+                "preview_unassign",
+                "unassign"
+              ]
+            },
+            "collection_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "updates": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 120
+                },
+                "subtitle": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 240
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hero_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sort": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9999
+                }
+              },
+              "additionalProperties": false
+            },
+            "product_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "action"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
