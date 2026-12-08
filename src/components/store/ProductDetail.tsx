@@ -365,6 +365,7 @@ export function ProductPaymentChips({
   isError: boolean;
   onRetry: () => void;
 }) {
+  const { t } = useI18n();
   const isPowerUp = product.product_kind === "power_up";
 
   // Free claims are not paid checkout and must remain reachable during a hold.
@@ -419,7 +420,7 @@ export function ProductPaymentChips({
       data-testid="pdp-payment-chips" data-state={checkoutReady ? "ready" : "selected"}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[9px] text-pearl/60 uppercase tracking-widest mr-1">
-          {checkoutReady ? "Accepted:" : "Payment methods:"}
+          {checkoutReady ? t("store.pdp.payment.accepted") : t("store.pdp.payment.methods")}
         </span>
         {selections.map(([rail, label, tone]) => (
           <span key={rail} className={`inline-flex items-center rounded-full border px-2 py-0.5 ${tone}`}>

@@ -38,10 +38,10 @@ export function QuantityBreaks({
             >
               {tier.badge ? (
                 <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-amber-300">
-                  {tier.badge}
+                  {tier.badge.trim().toLowerCase() === "most popular" ? t("store.qb.badge.mostPopular") : tier.badge}
                 </span>
               ) : hasBadge ? (
-                <span aria-hidden className="select-none text-[9px] leading-normal opacity-0">
+                <span aria-hidden className="hidden select-none text-[9px] leading-normal opacity-0 sm:block">
                   &nbsp;
                 </span>
               ) : null}
