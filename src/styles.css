@@ -2146,3 +2146,17 @@ html.light .ilwir-crystal-subcard-done {
 [dir="rtl"] :not(.font-mono):not([dir="ltr"]) {
   letter-spacing: 0 !important;
 }
+
+/* Pillar badge unlock (spec: 1.0s rim-light sweep, 0.3s arrival, one-shot) */
+.badge-unlock { animation: badge-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.badge-unlock .sweep {
+  stroke-dasharray: 16 84;
+  animation: rim-sweep 1000ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+@keyframes badge-in { from { transform: scale(0.92); opacity: 0.9; } to { transform: scale(1); opacity: 1; } }
+@keyframes rim-sweep { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .badge-unlock { animation: badge-fade 200ms ease-out both; }
+  .badge-unlock .sweep-wrap { display: none; }
+}
+@keyframes badge-fade { from { opacity: 0; } to { opacity: 1; } }
