@@ -7,9 +7,10 @@
 
 export const LES_STORE_SLUG = "littleegyptshop";
 
-// Publicly listed shop phone (Little Egypt Shop Facebook page). WhatsApp-first
+// Confirmed by Yusuf (2026-12-09): the Little Egypt Shop WhatsApp Business
+// number. WhatsApp-first
 // is the shop's real sales flow ("WhatsApp us for prices and options").
-export const LES_WHATSAPP_NUMBER = "601123805023";
+export const LES_WHATSAPP_NUMBER = "60172242624";
 
 export type LesProduct = {
   id: string;
