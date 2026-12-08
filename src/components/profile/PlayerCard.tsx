@@ -275,7 +275,7 @@ export function PlayerCard({
                 key={stat.k}
                 className="rounded-xl border border-gold/20 bg-background/40 px-2.5 py-2 text-center backdrop-blur-md"
               >
-                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{stat.k}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-mist [overflow-wrap:anywhere]">{stat.k}</p>
                 <p
                   className="font-display text-base font-black leading-tight text-pearl"
                   style={{ textShadow: "0 0 10px oklch(0.78 0.17 156 / 0.35)" }}
