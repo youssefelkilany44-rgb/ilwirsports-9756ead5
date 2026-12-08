@@ -32,6 +32,9 @@ export type VisitorSummary = {
   firstSeen: string;
   lastSeen: string;
   signedIn: boolean;
+  displayName: string | null;
+  username: string | null;
+  tier: string | null;
   pageViews: number;
   storeViews: number;
   productViews: number;
@@ -131,6 +134,7 @@ export const getAdminVisitorActivity = createServerFn({ method: "POST" })
       if (!v) {
         v = {
           key, firstSeen: at, lastSeen: at, signedIn: false,
+          displayName: null, username: null, tier: null,
           pageViews: 0, storeViews: 0, productViews: 0, cartAdds: 0,
           checkoutStarts: 0, purchases: 0, lastPath: "", recent: [],
         };
@@ -180,6 +184,25 @@ export const getAdminVisitorActivity = createServerFn({ method: "POST" })
       if (v) {
         v.purchases += 1;
         v.recent.push({ at: row.created_at, kind: "purchase", detail: String(row.order_id ?? "") });
+      }
+    }
+
+    // Identity enrichment: name + membership tier for signed-in visitors,
+    // from profiles (display_tier is synced from memberships by trigger).
+    const signedInUserIds = [...userKey.keys()];
+    if (signedInUserIds.length) {
+      const { data: profileRows } = await supabaseAdmin
+        .from("profiles")
+        .select("id,display_name,username,display_tier")
+        .in("id", signedInUserIds);
+      for (const row of (profileRows as any[] | null) ?? []) {
+        const key = row?.id ? userKey.get(row.id) : undefined;
+        const v = key ? visitors.get(key) : undefined;
+        if (v) {
+          v.displayName = typeof row.display_name === "string" && row.display_name.trim() ? row.display_name.trim() : null;
+          v.username = typeof row.username === "string" && row.username.trim() ? row.username.trim() : null;
+          v.tier = typeof row.display_tier === "string" && row.display_tier.trim() ? row.display_tier.trim() : null;
+        }
       }
     }
 
