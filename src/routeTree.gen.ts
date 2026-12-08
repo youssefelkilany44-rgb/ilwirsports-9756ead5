@@ -231,6 +231,7 @@ import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
+import { Route as LittleegyptshopIndexRouteImport } from './routes/littleegyptshop.index'
 import { Route as LittleegyptshopCartRouteImport } from './routes/littleegyptshop.cart'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
@@ -1590,6 +1591,11 @@ const LeaguesNewRoute = LeaguesNewRouteImport.update({
   id: '/leagues/new',
   path: '/leagues/new',
   getParentRoute: () => rootRouteImport,
+} as any)
+const LittleegyptshopIndexRoute = LittleegyptshopIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LittleegyptshopRoute,
 } as any)
 const LittleegyptshopCartRoute = LittleegyptshopCartRouteImport.update({
   id: '/cart',
@@ -3049,6 +3055,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/littleegyptshop/': typeof LittleegyptshopIndexRoute
   '/teams/': typeof TeamsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -3266,7 +3273,6 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
-  '/littleegyptshop': typeof LittleegyptshopRouteWithChildren
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -3491,6 +3497,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/leagues': typeof LeaguesIndexRoute
+  '/littleegyptshop': typeof LittleegyptshopIndexRoute
   '/teams': typeof TeamsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -3938,6 +3945,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/littleegyptshop/': typeof LittleegyptshopIndexRoute
   '/teams/': typeof TeamsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -4385,6 +4393,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/blog/'
     | '/leagues/'
+    | '/littleegyptshop/'
     | '/teams/'
     | '/tournaments/'
     | '/$locale/club/$slug'
@@ -4602,7 +4611,6 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
-    | '/littleegyptshop'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
@@ -4827,6 +4835,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/blog'
     | '/leagues'
+    | '/littleegyptshop'
     | '/teams'
     | '/tournaments'
     | '/$locale/club/$slug'
@@ -5273,6 +5282,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/blog/'
     | '/leagues/'
+    | '/littleegyptshop/'
     | '/teams/'
     | '/tournaments/'
     | '/$locale/club/$slug'
@@ -7259,6 +7269,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/leagues/new'
       preLoaderRoute: typeof LeaguesNewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/littleegyptshop/': {
+      id: '/littleegyptshop/'
+      path: '/'
+      fullPath: '/littleegyptshop/'
+      preLoaderRoute: typeof LittleegyptshopIndexRouteImport
+      parentRoute: typeof LittleegyptshopRoute
     }
     '/littleegyptshop/cart': {
       id: '/littleegyptshop/cart'
@@ -9306,11 +9323,13 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 
 interface LittleegyptshopRouteChildren {
   LittleegyptshopCartRoute: typeof LittleegyptshopCartRoute
+  LittleegyptshopIndexRoute: typeof LittleegyptshopIndexRoute
   LittleegyptshopProductSlugRoute: typeof LittleegyptshopProductSlugRoute
 }
 
 const LittleegyptshopRouteChildren: LittleegyptshopRouteChildren = {
   LittleegyptshopCartRoute: LittleegyptshopCartRoute,
+  LittleegyptshopIndexRoute: LittleegyptshopIndexRoute,
   LittleegyptshopProductSlugRoute: LittleegyptshopProductSlugRoute,
 }
 
