@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { toast } from "sonner";
 import { listWebhookEvents, listPaymentAuditLogs } from "@/lib/payment-debug.functions";
 import { retryHitpayWebhookEvent } from "@/lib/staff-surfaces.functions";
@@ -20,11 +21,7 @@ function toCsv(rows: any[]): string {
       return s;
     }, new Set<string>()),
   ) as string[];
-  const esc = (v: any) => {
-    if (v == null) return "";
-    const s = typeof v === "object" ? JSON.stringify(v) : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  const esc = (v: any) => csvSpreadsheetCell(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
   return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
 }
 
