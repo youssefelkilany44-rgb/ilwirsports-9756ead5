@@ -580,10 +580,11 @@ function UnlockedPass({
           <KeyRound className="h-3 w-3" /> {t("sqr.backupLabel")}
         </p>
         <p
-          className="mt-1 font-mono text-2xl font-bold tracking-[0.4em] text-pearl"
+          className="mt-1 font-mono text-2xl font-bold tracking-[0.3em] text-pearl"
+          dir="ltr"
           aria-label={backupCode ? t("sqr.backupAria", { code: backupCode }) : t("sqr.backupNotReady")}
         >
-          {backupCode ?? "······"}
+          {backupCode ? `${backupCode.slice(0, 3)} ${backupCode.slice(3)}` : "··· ···"}
         </p>
         <p className="mt-1 text-[10px] text-mist">{t("sqr.backupHint")}</p>
       </div>
@@ -945,6 +946,11 @@ export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
                     {t(chip.labelKey)}
                   </span>
                 </div>
+                {p.kind === "host_player_code" && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                    {t("sqr.review.hostCode")}
+                  </p>
+                )}
                 {lines.length > 0 && (
                   <p className="mt-1 text-[11px] text-mist">{lines.map((l) => t(l)).join(" · ")}</p>
                 )}

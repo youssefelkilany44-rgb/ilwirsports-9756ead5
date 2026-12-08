@@ -8,6 +8,8 @@ import {
   checkinWithRotatingCodeCore,
   consumeAttendanceChallengeCore,
   getSessionCheckinCodeCore,
+  hostCheckInWithPlayerCodeCore,
+  hostUndoPlayerCodeCheckinCore,
   isAnomalyFlagged,
   postAttendancePresenceCore,
   resolveAttendanceReviewCore,
@@ -707,9 +709,10 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
     const m = data.payload.match(
       /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?([^\s]*))?/i,
     );
+    const ilw = data.payload.match(/^ILW-([0-9a-f]{8})$/i);
     let scannedSessionId: string;
     let participantId: string;
-    let format: "url" | "uuid";
+    let format: "url" | "uuid" | "member_id";
     let hasLiveCredential = false;
     if (m) {
       scannedSessionId = m[1];
@@ -721,6 +724,52 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       hasLiveCredential =
         /(?:^|&)c=[0-9a-f-]{36}(?:&|$)/i.test(qs) &&
         /(?:^|&)n=[0-9a-f]{32,}(?:&|$)/i.test(qs);
+    } else if (ilw) {
+      // Member ID ("ILW-" + first 8 hex of the user's id, as shown on the
+      // profile and player card). Lookup-only: resolves the roster row, never
+      // marks attendance. Rate-limited per host per session via scan_audit_log.
+      scannedSessionId = data.session_id;
+      format = "member_id";
+      participantId = "";
+      const { count } = await supabase
+        .from("scan_audit_log")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", data.session_id)
+        .eq("scanner_id", userId)
+        .eq("source", "manual_lookup")
+        .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+      if ((count ?? 0) >= 20) {
+        return {
+          ok: false as const,
+          reason: "rate_limited" as const,
+          message: "Too many lookups — wait a few minutes and try again.",
+          format,
+        };
+      }
+      await supabase.from("scan_audit_log").insert({
+        session_id: data.session_id,
+        scanner_id: userId,
+        reason: "member_id_lookup",
+        source: "manual_lookup",
+        payload_excerpt: data.payload.toUpperCase(),
+      });
+      const prefix = ilw[1].toLowerCase();
+      const { data: roster } = await supabase
+        .from("session_participants")
+        .select("id, user_id")
+        .eq("session_id", data.session_id);
+      const hit = (roster ?? []).find((r: any) =>
+        String(r.user_id).toLowerCase().replace(/-/g, "").startsWith(prefix),
+      );
+      if (!hit) {
+        return {
+          ok: false as const,
+          reason: "not_found" as const,
+          message: "That member ID doesn't match any player in this session.",
+          format,
+        };
+      }
+      participantId = hit.id;
     } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
       scannedSessionId = data.session_id;
       participantId = data.payload;
@@ -791,6 +840,15 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       return {
         ok: true as const,
         reason: "already" as const,
+        format,
+        participant: part,
+      };
+    }
+    // Member-ID lookups are find-only: they show the player, never mark.
+    if (format === "member_id") {
+      return {
+        ok: true as const,
+        reason: "found" as const,
         format,
         participant: part,
       };
@@ -1175,6 +1233,39 @@ export const getSessionCheckinCode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     return getSessionCheckinCodeCore(supabase, data);
+  });
+
+/**
+ * Host/co-host → check a player in by typing the 6-character check-in code
+ * from the player's pass (FR-G08). Two-step: confirm=false previews the
+ * player (name/avatar, no writes); confirm=true consumes the code.
+ */
+export const hostCheckInWithPlayerCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { session_id: string; code: string; confirm?: boolean }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          code: z.string().trim().min(4).max(12),
+          confirm: z.boolean().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return hostCheckInWithPlayerCodeCore(supabase, data);
+  });
+
+/** Host/co-host → undo their own host-code check-in (15-minute window). */
+export const hostUndoPlayerCodeCheckin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { participant_id: string }) =>
+    z.object({ participant_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return hostUndoPlayerCodeCheckinCore(supabase, data);
   });
 
 /** Player → submit the host's 6-character code (accessible fallback). */
