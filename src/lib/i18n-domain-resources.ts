@@ -54,6 +54,7 @@ import { staticPagesCopy } from "@/lib/i18n/domains/static-pages";
 import { surfacesCopy } from "@/lib/i18n/domains/surfaces";
 import { receiptCopy } from "@/lib/i18n/domains/receipt";
 import { settingsAccountCopy } from "@/lib/i18n/domains/settings-account";
+import { lesCopy } from "@/lib/i18n/domains/les";
 import { storeKitConfigCopy } from "@/lib/i18n/domains/store-kit-config";
 import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
 import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
@@ -64,6 +65,7 @@ import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 // override it. i18n-domain-files-structure.test.ts fails if one locale defines a key in two domain files.
 const DOMAIN_FILES = [
   arenaStandaloneCopy,
+  lesCopy,
   askCopy,
   checkoutCopy,
   checkoutErrorsCopy,
