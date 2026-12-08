@@ -44,6 +44,7 @@ import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LittleegyptshopRouteImport } from './routes/littleegyptshop'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
@@ -230,6 +231,7 @@ import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
+import { Route as LittleegyptshopCartRouteImport } from './routes/littleegyptshop.cart'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -348,6 +350,7 @@ import { Route as JoinSlugReviewRouteImport } from './routes/join_.$slug.review'
 import { Route as LeaguesLeagueIdAdminRouteImport } from './routes/leagues.$leagueId.admin'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as LeaguesLeagueIdLeadersRouteImport } from './routes/leagues.$leagueId.leaders'
+import { Route as LittleegyptshopProductSlugRouteImport } from './routes/littleegyptshop.product.$slug'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
@@ -624,6 +627,11 @@ const LeaderboardsRoute = LeaderboardsRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LittleegyptshopRoute = LittleegyptshopRouteImport.update({
+  id: '/littleegyptshop',
+  path: '/littleegyptshop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
@@ -1583,6 +1591,11 @@ const LeaguesNewRoute = LeaguesNewRouteImport.update({
   path: '/leagues/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LittleegyptshopCartRoute = LittleegyptshopCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => LittleegyptshopRoute,
+} as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
@@ -2188,6 +2201,12 @@ const LeaguesLeagueIdLeadersRoute = LeaguesLeagueIdLeadersRouteImport.update({
   path: '/leaders',
   getParentRoute: () => LeaguesLeagueIdRoute,
 } as any)
+const LittleegyptshopProductSlugRoute =
+  LittleegyptshopProductSlugRouteImport.update({
+    id: '/product/$slug',
+    path: '/product/$slug',
+    getParentRoute: () => LittleegyptshopRoute,
+  } as any)
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   id: '/lovable/email/events',
   path: '/lovable/email/events',
@@ -2804,6 +2823,7 @@ export interface FileRoutesByFullPath {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/littleegyptshop': typeof LittleegyptshopRouteWithChildren
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -2985,6 +3005,7 @@ export interface FileRoutesByFullPath {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3105,6 +3126,7 @@ export interface FileRoutesByFullPath {
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
+  '/littleegyptshop/product/$slug': typeof LittleegyptshopProductSlugRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -3244,6 +3266,7 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/littleegyptshop': typeof LittleegyptshopRouteWithChildren
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -3424,6 +3447,7 @@ export interface FileRoutesByTo {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3543,6 +3567,7 @@ export interface FileRoutesByTo {
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
+  '/littleegyptshop/product/$slug': typeof LittleegyptshopProductSlugRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -3686,6 +3711,7 @@ export interface FileRoutesById {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/littleegyptshop': typeof LittleegyptshopRouteWithChildren
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -3867,6 +3893,7 @@ export interface FileRoutesById {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3988,6 +4015,7 @@ export interface FileRoutesById {
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
+  '/littleegyptshop/product/$slug': typeof LittleegyptshopProductSlugRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -4131,6 +4159,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/littleegyptshop'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
@@ -4312,6 +4341,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/cart'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -4432,6 +4462,7 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
+    | '/littleegyptshop/product/$slug'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -4571,6 +4602,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/littleegyptshop'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
@@ -4751,6 +4783,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/cart'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -4870,6 +4903,7 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
+    | '/littleegyptshop/product/$slug'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -5012,6 +5046,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/littleegyptshop'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/login'
@@ -5193,6 +5228,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/cart'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -5314,6 +5350,7 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/leagues/$leagueId/leaders'
+    | '/littleegyptshop/product/$slug'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -5457,6 +5494,7 @@ export interface RootRouteChildren {
   HostRoute: typeof HostRoute
   LeaderboardsRoute: typeof LeaderboardsRoute
   LibraryRoute: typeof LibraryRoute
+  LittleegyptshopRoute: typeof LittleegyptshopRouteWithChildren
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   LoginRoute: typeof LoginRoute
@@ -5911,6 +5949,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/littleegyptshop': {
+      id: '/littleegyptshop'
+      path: '/littleegyptshop'
+      fullPath: '/littleegyptshop'
+      preLoaderRoute: typeof LittleegyptshopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms-full.txt': {
@@ -7215,6 +7260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeaguesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/littleegyptshop/cart': {
+      id: '/littleegyptshop/cart'
+      path: '/cart'
+      fullPath: '/littleegyptshop/cart'
+      preLoaderRoute: typeof LittleegyptshopCartRouteImport
+      parentRoute: typeof LittleegyptshopRoute
+    }
     '/membership/billing': {
       id: '/membership/billing'
       path: '/billing'
@@ -8040,6 +8092,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/leagues/$leagueId/leaders'
       preLoaderRoute: typeof LeaguesLeagueIdLeadersRouteImport
       parentRoute: typeof LeaguesLeagueIdRoute
+    }
+    '/littleegyptshop/product/$slug': {
+      id: '/littleegyptshop/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/littleegyptshop/product/$slug'
+      preLoaderRoute: typeof LittleegyptshopProductSlugRouteImport
+      parentRoute: typeof LittleegyptshopRoute
     }
     '/lovable/email/events': {
       id: '/lovable/email/events'
@@ -9245,6 +9304,20 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
   CheckoutRouteChildren,
 )
 
+interface LittleegyptshopRouteChildren {
+  LittleegyptshopCartRoute: typeof LittleegyptshopCartRoute
+  LittleegyptshopProductSlugRoute: typeof LittleegyptshopProductSlugRoute
+}
+
+const LittleegyptshopRouteChildren: LittleegyptshopRouteChildren = {
+  LittleegyptshopCartRoute: LittleegyptshopCartRoute,
+  LittleegyptshopProductSlugRoute: LittleegyptshopProductSlugRoute,
+}
+
+const LittleegyptshopRouteWithChildren = LittleegyptshopRoute._addFileChildren(
+  LittleegyptshopRouteChildren,
+)
+
 interface MembershipRouteChildren {
   MembershipBillingRoute: typeof MembershipBillingRoute
   MembershipOverviewRoute: typeof MembershipOverviewRoute
@@ -9496,6 +9569,7 @@ const rootRouteChildren: RootRouteChildren = {
   HostRoute: HostRoute,
   LeaderboardsRoute: LeaderboardsRoute,
   LibraryRoute: LibraryRoute,
+  LittleegyptshopRoute: LittleegyptshopRouteWithChildren,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   LoginRoute: LoginRoute,
