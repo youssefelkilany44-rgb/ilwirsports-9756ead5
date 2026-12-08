@@ -451,6 +451,16 @@ type Check = {
  *   60–79      → warning (still allowed)
  *   < 60       → block publish
  */
+/**
+ * QA diagnosis 2026-12-09: writers sometimes emit a literal backslash-n
+ * sequence instead of real line breaks. Normalize those to real newlines
+ * before the quality gate scores the body (word count, headings, links),
+ * so the gate reads the article as it will actually render.
+ */
+function normalizeLiteralNewlines(s: string): string {
+  return (s || "").replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+}
+
 /** Normalize body for similarity: lowercase, strip md/punct, collapse spaces. */
 function normalizeBody(s: string): string {
   return (s || "")
@@ -481,6 +491,9 @@ function jaccard(a: Set<string>, b: Set<string>): number {
 
 export async function buildReadinessReport(p: ReadinessInput) {
   const checks: Check[] = [];
+  // Score the body with literal "\\n" sequences turned into real line breaks;
+  // a single-line body with escaped newlines read as one giant line.
+  const bodyMd = normalizeLiteralNewlines(p.body_md ?? "");
 
   // A product article has no city, club or session and never will. Scoring it
   // on those edges cost 36 of 90 points before a word was read, capping a
@@ -599,8 +612,8 @@ export async function buildReadinessReport(p: ReadinessInput) {
   let productOk = false;
   let productDetail = "No product page linked";
   if (store) {
-    const links = pdpLinksInBody(p.body_md);
-    productSlug = primaryProductSlug(p.body_md);
+    const links = pdpLinksInBody(bodyMd);
+    productSlug = primaryProductSlug(bodyMd);
     if (!links.length) {
       productDetail = "Body has no link to a /product/... page";
     } else if (productSlug) {
@@ -634,8 +647,8 @@ export async function buildReadinessReport(p: ReadinessInput) {
       label: "Conversion CTA present",
       category: "links",
       weight: 6,
-      ok: pdpLinksInBody(p.body_md).length >= 1,
-      detail: `${pdpLinksInBody(p.body_md).length} product link(s) in body`,
+      ok: pdpLinksInBody(bodyMd).length >= 1,
+      detail: `${pdpLinksInBody(bodyMd).length} product link(s) in body`,
       fixHint: "Close the article with a markdown link to the product page",
     });
   }
@@ -664,7 +677,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
   });
 
   // ── Internal links
-  const internalLinks = publicArticleInternalLinks(p.body_md);
+  const internalLinks = publicArticleInternalLinks(bodyMd);
   checks.push({
     key: "internal_links",
     label: store ? "Verified product/internal navigation (≥ 1)" : "Public article navigation (≥ 2)",
@@ -719,7 +732,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
   });
 
   // ── Content quality
-  const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
+  const words = bodyMd.trim().split(/\s+/).filter(Boolean).length;
   checks.push({
     key: "body_length",
     label: store ? "Specific product guide (≥ 300 words)" : "Complete article (≥ 600 words)",
@@ -769,7 +782,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
   // Near-duplicate body (5-gram Jaccard against recent articles, same sport when set)
   let bestSim = 0;
   let bestSlug: string | null = null;
-  const norm = normalizeBody(p.body_md ?? "");
+  const norm = normalizeBody(bodyMd);
   if (norm.split(" ").length >= 80) {
     const draftShingles = shingleSet(norm);
     let nq = supabaseAdmin

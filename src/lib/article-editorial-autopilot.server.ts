@@ -228,7 +228,11 @@ export async function runEditorialPublishingTick(
     };
     const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
     if (!generated || typeof generated.body_md !== "string") throw new Error("Invalid generated article");
-    const enrichedBody = generated.body_md + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence);
+    // QA diagnosis 2026-12-09: store real line breaks, not literal "\\n"
+    // sequences, so the saved prose renders as paragraphs and the readiness
+    // gate scores the article as it will actually render.
+    const generatedBody = generated.body_md.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+    const enrichedBody = generatedBody + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence);
     const heroUrl = "https://ilwirsports.app/og/cards/" + candidate.sport + ".png";
     // Always save as an agent-owned draft first; never mutate a manually owned
     // row or attempt to bypass the CMS readiness gate.

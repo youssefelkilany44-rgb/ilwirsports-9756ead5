@@ -17,8 +17,24 @@ export const SEED_CONTEXTS = ["malaysia", "kuala lumpur", "petaling jaya", "suba
  *   - {sport} for beginners
  *   - {sport} kit
  */
+/**
+ * Sport × city alignment (QA diagnosis 2026-12-09): pair sports only with
+ * places that have real clubs/sessions. Badminton pairs with Petaling Jaya
+ * (its real scene); padel/pickleball/basketball are held out of Kuala Lumpur
+ * until real clubs/sessions exist there. Non-city contexts ("malaysia")
+ * stay for every sport.
+ */
+const SPORT_CONTEXT_PAIRS: ReadonlyArray<readonly [string, string]> = SEED_SPORTS.flatMap((sport) =>
+  SEED_CONTEXTS.filter((ctx) => {
+    if (ctx === "malaysia") return true;
+    if (sport === "badminton") return ctx === "petaling jaya";
+    if ((sport === "padel" || sport === "pickleball" || sport === "basketball") && ctx === "kuala lumpur") return false;
+    return true;
+  }).map((ctx) => [sport, ctx] as const),
+);
+
 export const SEED_MATRIX: readonly string[] = [
-  ...SEED_SPORTS.flatMap((sport) => SEED_CONTEXTS.map((ctx) => `${sport} ${ctx}`)),
+  ...SPORT_CONTEXT_PAIRS.map(([sport, ctx]) => `${sport} ${ctx}`),
   ...SEED_SPORTS.map((sport) => `how to organize ${sport}`),
   ...SEED_SPORTS.map((sport) => `${sport} for beginners`),
   ...SEED_SPORTS.map((sport) => `${sport} kit`),

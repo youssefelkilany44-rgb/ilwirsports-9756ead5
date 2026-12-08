@@ -46,10 +46,27 @@ describe("seed rotation", () => {
   it("rotates through the full matrix inside a 2-day window", () => {
     const seen = new Set<string>();
     for (let d = 100; d < 102; d++) planHarvest(d, 40).forEach((p) => seen.add(p.seed));
-    // Matrix is 54 prefix seeds (sport+context, how-to-organize, for-beginners, kit);
-    // 40/day covers all 54 in two days.
+    // Matrix is 47 prefix seeds after the 2026-12-09 sport x city alignment
+    // (QA diagnosis: badminton pairs with Petaling Jaya only, and padel/
+    // pickleball/basketball are held out of Kuala Lumpur); 40/day covers
+    // all 47 in two days.
     expect(seen.size).toBe(SEED_MATRIX.length);
-    expect(SEED_MATRIX.length).toBeGreaterThanOrEqual(54);
+    expect(SEED_MATRIX.length).toBe(47);
+  });
+  it("aligns sport x city pairs to places with real clubs/sessions", () => {
+    // Badminton: only the non-city context and Petaling Jaya.
+    expect(SEED_MATRIX).toContain("badminton malaysia");
+    expect(SEED_MATRIX).toContain("badminton petaling jaya");
+    expect(SEED_MATRIX).not.toContain("badminton kuala lumpur");
+    expect(SEED_MATRIX).not.toContain("badminton subang");
+    expect(SEED_MATRIX).not.toContain("badminton penang");
+    expect(SEED_MATRIX).not.toContain("badminton johor bahru");
+    // Padel/pickleball/basketball: held out of Kuala Lumpur until real
+    // clubs/sessions exist there; other contexts stand.
+    for (const sport of ["padel", "pickleball", "basketball"]) {
+      expect(SEED_MATRIX).not.toContain(`${sport} kuala lumpur`);
+      expect(SEED_MATRIX).toContain(`${sport} malaysia`);
+    }
   });
   it("uses autocomplete-friendly prefix shapes (live-verified 2026-12-07)", () => {
     // Long-tail "sport + city + intent" phrases return [] from Google suggest;
