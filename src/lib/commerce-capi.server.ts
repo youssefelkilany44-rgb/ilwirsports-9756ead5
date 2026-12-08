@@ -190,3 +190,143 @@ export async function dispatchServerPurchaseConversions(ev: ServerPurchaseEvent)
 
   return result;
 }
+
+export interface ServerFunnelEvent {
+  eventName: "ViewContent" | "AddToCart" | "InitiateCheckout";
+  eventId: string;
+  value: number;
+  currency: string;
+  email?: string | null;
+  phone?: string | null;
+  externalId?: string | null;
+  eventSourceUrl?: string | null;
+  fbc?: string | null;
+  fbp?: string | null;
+  ttclid?: string | null;
+  ttp?: string | null;
+  clientIp?: string | null;
+  clientUserAgent?: string | null;
+  contentIds?: string[];
+  testEventCode?: string | null;
+}
+
+const TIKTOK_FUNNEL_EVENT: Record<ServerFunnelEvent["eventName"], string> = {
+  ViewContent: "ViewContent",
+  AddToCart: "AddToCart",
+  InitiateCheckout: "InitiateCheckout",
+};
+
+/**
+ * Server-side mid-funnel conversions (ViewContent / AddToCart / InitiateCheckout)
+ * for Meta CAPI + TikTok Events API. Mirrors dispatchServerPurchaseConversions:
+ * same config resolution, same hashed user data, event_id dedup against the
+ * browser pixel event. Never throws.
+ */
+export async function dispatchServerFunnelConversions(ev: ServerFunnelEvent): Promise<{
+  meta: "sent" | "skipped" | "failed";
+  tiktok: "sent" | "skipped" | "failed";
+}> {
+  const result: { meta: "sent" | "skipped" | "failed"; tiktok: "sent" | "skipped" | "failed" } = {
+    meta: "skipped",
+    tiktok: "skipped",
+  };
+  const cfg = await resolveAdConversionConfig();
+  const eventTime = Math.floor(Date.now() / 1000);
+  const em = sha256Norm(ev.email);
+  const ph = sha256Norm(ev.phone);
+  const ext = sha256Norm(ev.externalId);
+
+  if (cfg.metaPixelId && cfg.metaToken) {
+    try {
+      const r = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.metaPixelId)}/events`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cfg.metaToken}`,
+          },
+          body: JSON.stringify({
+            ...(ev.testEventCode ? { test_event_code: ev.testEventCode } : {}),
+            data: [
+              {
+                event_name: ev.eventName,
+                event_time: eventTime,
+                event_id: ev.eventId,
+                action_source: "website",
+                event_source_url: ev.eventSourceUrl || "https://ilwirsports.app/store",
+                user_data: {
+                  ...(em ? { em: [em] } : {}),
+                  ...(ph ? { ph: [ph] } : {}),
+                  ...(ext ? { external_id: [ext] } : {}),
+                  ...(ev.fbc ? { fbc: ev.fbc } : {}),
+                  ...(ev.fbp ? { fbp: ev.fbp } : {}),
+                  ...(ev.clientIp ? { client_ip_address: ev.clientIp } : {}),
+                  ...(ev.clientUserAgent ? { client_user_agent: ev.clientUserAgent } : {}),
+                },
+                custom_data: {
+                  currency: ev.currency.toUpperCase(),
+                  value: ev.value,
+                  content_type: "product",
+                  ...(ev.contentIds?.length ? { content_ids: ev.contentIds } : {}),
+                },
+              },
+            ],
+          }),
+        },
+      );
+      result.meta = r.ok ? "sent" : "failed";
+    } catch {
+      result.meta = "failed";
+    }
+  }
+
+  if (cfg.tiktokPixelId && cfg.tiktokToken) {
+    try {
+      const r = await fetch("https://business-api.tiktok.com/open_api/v1.3/event/track/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Token": cfg.tiktokToken,
+        },
+        body: JSON.stringify({
+          event_source: "web",
+          event_source_id: cfg.tiktokPixelId,
+          ...(ev.testEventCode ? { test_event_code: ev.testEventCode } : {}),
+          data: [
+            {
+              event: TIKTOK_FUNNEL_EVENT[ev.eventName],
+              event_time: eventTime,
+              event_id: ev.eventId,
+              user: {
+                ...(em ? { email: em } : {}),
+                ...(ph ? { phone: ph } : {}),
+                ...(ext ? { external_id: ext } : {}),
+                ...(ev.ttclid ? { ttclid: ev.ttclid } : {}),
+                ...(ev.ttp ? { ttp: ev.ttp } : {}),
+                ...(ev.clientIp ? { ip: ev.clientIp } : {}),
+                ...(ev.clientUserAgent ? { user_agent: ev.clientUserAgent } : {}),
+              },
+              page: {
+                url: ev.eventSourceUrl || "https://ilwirsports.app/store",
+              },
+              properties: {
+                currency: ev.currency.toUpperCase(),
+                value: ev.value,
+                content_type: "product",
+                ...(ev.contentIds?.length
+                  ? { contents: ev.contentIds.map((id) => ({ content_id: id, content_type: "product" })) }
+                  : {}),
+              },
+            },
+          ],
+        }),
+      });
+      result.tiktok = r.ok ? "sent" : "failed";
+    } catch {
+      result.tiktok = "failed";
+    }
+  }
+
+  return result;
+}
