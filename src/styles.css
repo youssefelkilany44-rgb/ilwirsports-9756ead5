@@ -2419,3 +2419,204 @@ html.light .ilwir-crystal-subcard-done {
   font-size: 15px;
   text-align: center;
 }
+
+/*
+ * LES mockup-faithful restyle (Dec 9, owner-approved mockups): navy page,
+ * brand header with logo + search + cart badge, category chips, stacked
+ * white product cards with finish swatches, size chips, garnet BUY NOW,
+ * ADD TO CART + WHATSAPP, and the Card • DuitNow QR line. Card-scoped so
+ * the PDP keeps its navy styling.
+ */
+.les { padding-bottom: 40px; }
+.les-wordmark { min-width: 0; }
+.les-header { padding: 6px 0 14px; }
+.les-logo { width: 52px; height: 52px; }
+.les-eyebrow {
+  font-family: Georgia, "Times New Roman", serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 19px;
+}
+.les-headericons {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.les-iconbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--les-gold);
+  cursor: pointer;
+  text-decoration: none;
+}
+.les-iconbtn:hover { background: rgba(215, 156, 70, 0.12); }
+.les-cartbadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--les-gold);
+  color: var(--les-navy);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+}
+.les-searchrow { padding-bottom: 12px; }
+.les-searchinput {
+  width: 100%;
+  border: 1px solid var(--les-gold);
+  background: var(--les-navy-card);
+  color: var(--les-ivory);
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-size: 17px;
+  min-height: 48px;
+}
+.les-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0 14px;
+  scrollbar-width: none;
+}
+.les-chips::-webkit-scrollbar { display: none; }
+.les-chips .les-chip { flex: 0 0 auto; }
+
+.les-card {
+  background: #fff;
+  color: #1c2130;
+  border-radius: 20px;
+  overflow: hidden;
+  border: none;
+}
+.les-card-imgwrap { position: relative; display: block; }
+.les-card .les-card-img { aspect-ratio: 4 / 3; }
+.les-imgnav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1c2130;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.les-imgnav-prev { left: 10px; }
+.les-imgnav-next { right: 10px; }
+.les-card .les-card-body { padding: 16px 16px 14px; }
+.les-card .les-card-title { margin: 0 0 6px; font-size: 21px; font-weight: 700; color: #1c2130; }
+.les-card-titlelink { color: inherit; text-decoration: none; }
+.les-card .les-price { color: #1c2130; }
+.les-card .les-price-ask { color: var(--les-garnet); }
+.les-optrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.les-optlabel { font-size: 15px; color: #5a5f6e; min-width: 52px; }
+.les-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  padding: 0;
+}
+.les-swatch.on { border-color: #1c2130; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1c2130; }
+.les-sizechip {
+  border: 1px solid #b9bdc9;
+  background: #fff;
+  color: #1c2130;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 15px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.les-sizechip.on { background: #1c2130; color: #fff; border-color: #1c2130; }
+.les-buynow {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  background: var(--les-garnet);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  padding: 15px 22px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  min-height: 52px;
+  cursor: pointer;
+}
+.les-btnrow {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.les-addcart {
+  flex: 1;
+  background: #fff;
+  color: #1c2130;
+  border: 1.5px solid #1c2130;
+  border-radius: 12px;
+  padding: 13px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  min-height: 52px;
+  cursor: pointer;
+}
+.les-wa {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #22c15e;
+  color: #fff;
+  border-radius: 12px;
+  padding: 13px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-decoration: none;
+  min-height: 52px;
+}
+.les-payline {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #5a5f6e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.les-paybadges { display: inline-flex; align-items: center; gap: 5px; }
+.les-paybadges svg { display: block; border-radius: 4px; }
