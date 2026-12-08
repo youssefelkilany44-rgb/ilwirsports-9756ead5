@@ -39,6 +39,8 @@ export const lesCopy = {
     "les.search": "Search",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "Delivery",
+    "les.freeOver": "free over",
   },
   ms: {
     "les.eyebrow": "Little Egypt Shop",
@@ -78,6 +80,8 @@ export const lesCopy = {
     "les.search": "Cari",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "Penghantaran",
+    "les.freeOver": "percuma melebihi",
   },
   ar: {
     "les.eyebrow": "Little Egypt Shop",
@@ -117,6 +121,8 @@ export const lesCopy = {
     "les.search": "بحث",
     "les.whatsapp": "واتساب",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "التوصيل",
+    "les.freeOver": "مجاني للطلبات فوق",
   },
   id: {
     "les.eyebrow": "Little Egypt Shop",
@@ -156,6 +162,8 @@ export const lesCopy = {
     "les.search": "Cari",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "Pengiriman",
+    "les.freeOver": "gratis untuk pembelian di atas",
   },
   tr: {
     "les.eyebrow": "Little Egypt Shop",
@@ -195,6 +203,8 @@ export const lesCopy = {
     "les.search": "Ara",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "Teslimat",
+    "les.freeOver": "şu tutarın üzerinde ücretsiz",
   },
   ur: {
     "les.eyebrow": "Little Egypt Shop",
@@ -234,6 +244,8 @@ export const lesCopy = {
     "les.search": "تلاش",
     "les.whatsapp": "واٹس ایپ",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "ترسیل",
+    "les.freeOver": "اس رقم سے اوپر مفت",
   },
   fr: {
     "les.eyebrow": "Little Egypt Shop",
@@ -273,6 +285,8 @@ export const lesCopy = {
     "les.search": "Rechercher",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "Livraison",
+    "les.freeOver": "offerte dès",
   },
   zh: {
     "les.eyebrow": "Little Egypt Shop",
@@ -312,5 +326,7 @@ export const lesCopy = {
     "les.search": "搜索",
     "les.whatsapp": "WhatsApp",
     "les.payLine": "Card • DuitNow QR",
+    "les.shipping": "配送",
+    "les.freeOver": "满额免运费",
   },
 };

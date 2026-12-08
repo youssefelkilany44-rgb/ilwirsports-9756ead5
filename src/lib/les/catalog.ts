@@ -84,6 +84,33 @@ export const LES_PREVIEW_PRODUCTS: LesProduct[] = [
   { id: "preview-set-18", slug: "les-set-18", title: "Set 18", description: null, price_cents: 0, currency: "MYR", thumb_url: "/les/sets/set-18.webp", metadata: { les: { placeholder: true, finish_options: [...LES_FINISH_OPTIONS], size_options: [...LES_SIZE_OPTIONS] } } },
 ];
 
+export type LesShippingRate = {
+  region: string;
+  rate_cents: number;
+  free_above_cents: number | null;
+  currency: string;
+  label: string | null;
+};
+
+/** LES delivery terms shown on the product page (owner decision 2026-12-09:
+ * pickup/delivery terms are unset, so the PDP shows the shop's current
+ * les_shipping_rates exactly as stored). Anon-readable via policy; returns
+ * [] when the table or policy is not deployed yet. */
+export async function fetchLesShippingRates(): Promise<LesShippingRate[]> {
+  try {
+    const client = (await import("@/integrations/supabase/client")).supabase;
+    const { data, error } = await client
+      .from("les_shipping_rates")
+      .select("region, rate_cents, free_above_cents, currency, label");
+    if (error) return [];
+    const rows = (data ?? []) as LesShippingRate[];
+    const rank = (r: string) => (r === "MY" ? 0 : r === "SG" ? 1 : r === "BN" ? 2 : 3);
+    return rows.sort((a, b) => rank(a.region) - rank(b.region) || a.region.localeCompare(b.region));
+  } catch {
+    return [];
+  }
+}
+
 /** Live catalogue from the LES-only public view (anon-readable). Returns null
  * when the view is not deployed yet so callers can fall back to preview. */
 export async function fetchLesProducts(): Promise<LesProduct[] | null> {

@@ -2620,3 +2620,19 @@ html.light .ilwir-crystal-subcard-done {
 }
 .les-paybadges { display: inline-flex; align-items: center; gap: 5px; }
 .les-paybadges svg { display: block; border-radius: 4px; }
+
+/* LES PDP delivery terms (owner decision 2026-12-09: show les_shipping_rates
+   as-is while pickup/delivery terms are unset). */
+.les-shipping {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(215, 156, 70, 0.28);
+  border-radius: 10px;
+  background: rgba(21, 26, 40, 0.55);
+}
+.les-shipping-line {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d8d2c4;
+}

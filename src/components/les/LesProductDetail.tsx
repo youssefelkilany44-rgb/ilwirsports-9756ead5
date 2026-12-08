@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import {
   fetchLesProducts,
+  fetchLesShippingRates,
   lesFinishOptions,
   lesHasPrice,
   lesSizeOptions,
@@ -22,6 +23,8 @@ function formatPrice(cents: number, currency: string): string {
 export function LesProductDetail({ slug, preview }: { slug: string; preview: boolean }) {
   const { t } = useI18n();
   const live = useQuery({ queryKey: ["les-products"], queryFn: fetchLesProducts, staleTime: 60_000 });
+  const shipping = useQuery({ queryKey: ["les-shipping"], queryFn: fetchLesShippingRates, staleTime: 300_000 });
+  const shippingRates = shipping.data ?? [];
   const liveProducts = live.data ?? null;
   const catalog: LesProduct[] =
     liveProducts && liveProducts.length > 0 ? liveProducts : preview ? LES_PREVIEW_PRODUCTS : [];
@@ -80,6 +83,20 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           <p className="les-price-ask">{t("les.priceOnRequest")}</p>
         )}
         {product.description && <p className="les-sub">{product.description}</p>}
+
+        {shippingRates.length > 0 && (
+          <div className="les-shipping">
+            <span className="les-filter-label">{t("les.shipping")}</span>
+            {shippingRates.map((r) => (
+              <p key={r.region} className="les-shipping-line">
+                {r.label ?? r.region}: {formatPrice(r.rate_cents, r.currency)}
+                {r.free_above_cents != null
+                  ? ` · ${t("les.freeOver")} ${formatPrice(r.free_above_cents, r.currency)}`
+                  : ""}
+              </p>
+            ))}
+          </div>
+        )}
 
         {finishes.length > 0 && (
           <div className="les-filters">
