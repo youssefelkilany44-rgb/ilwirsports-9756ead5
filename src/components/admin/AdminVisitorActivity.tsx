@@ -118,8 +118,23 @@ export function AdminVisitorActivity() {
                 {data.visitors.map((v) => (
                   <tr key={v.key} className="border-b border-border/60 align-top">
                     <td className="px-3 py-2">
-                      <div className="font-mono text-xs text-foreground">{v.key.slice(0, 12)}</div>
-                      {v.signedIn ? <div className="text-xs text-emerald-600">signed in</div> : <div className="text-xs text-muted-foreground">guest</div>}
+                      {v.signedIn ? (
+                        <>
+                          <div className="text-sm font-semibold text-foreground">
+                            {v.displayName ?? v.username ?? "Signed-in member"}
+                          </div>
+                          <div className="text-xs">
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium uppercase tracking-wide text-primary">
+                              {v.tier ?? "free"}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-sm font-semibold text-muted-foreground">Guest</div>
+                      )}
+                      <div className="font-mono text-xs text-muted-foreground" title={v.key}>
+                        {v.key.slice(0, 12)}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{timeLabel(v.lastSeen)}</td>
                     <td className="px-3 py-2">{v.pageViews}</td>
@@ -128,6 +143,9 @@ export function AdminVisitorActivity() {
                     <td className="px-3 py-2">{v.checkoutStarts}</td>
                     <td className="px-3 py-2">{v.purchases}</td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
+                      <div className="mb-1 font-medium text-foreground">
+                        {v.pageViews} pages · {v.productViews} products · {v.cartAdds} carts · {v.checkoutStarts} checkouts · {v.purchases} purchases
+                      </div>
                       {v.recent.slice(0, 4).map((e, i) => (
                         <div key={i}>
                           {kindLabel(e.kind)}{e.detail ? `: ${e.detail.slice(0, 40)}` : ""}
