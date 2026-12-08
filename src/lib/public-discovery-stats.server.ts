@@ -97,7 +97,7 @@ export async function getOpenSessionSnapshot(opts?: { asOf?: Date }): Promise<Op
  */
 export interface ValidatedSessionSnapshot {
   snapshotId: string;
-  definitionVersion: "validated-v1";
+  definitionVersion: "validated-v2";
   asOf: string;
   expiresAt: string;
   scope: "global";
@@ -109,7 +109,7 @@ export function __resetValidatedSessionSnapshotCache() {
 }
 export async function getValidatedSessionSnapshot(opts?: { asOf?: Date }): Promise<ValidatedSessionSnapshot> {
   const at = bucket(opts?.asOf ?? new Date());
-  const snapshotId = `validated-v1:${at.toISOString()}`;
+  const snapshotId = `validated-v2:${at.toISOString()}`;
   const hit = validatedCache.get(snapshotId);
   const now = Date.now();
   if (hit && Date.parse(hit.snapshot.expiresAt) > now) return hit.snapshot;
@@ -124,7 +124,7 @@ export async function getValidatedSessionSnapshot(opts?: { asOf?: Date }): Promi
     if (!Number.isSafeInteger(n) || n < 0) throw new Error("validated_count_invalid");
     const snapshot: ValidatedSessionSnapshot = {
       snapshotId,
-      definitionVersion: "validated-v1",
+      definitionVersion: "validated-v2",
       asOf: at.toISOString(),
       expiresAt: new Date(at.getTime() + TTL_MS).toISOString(),
       scope: "global",
@@ -139,7 +139,7 @@ export async function getValidatedSessionSnapshot(opts?: { asOf?: Date }): Promi
     }
     return {
       snapshotId,
-      definitionVersion: "validated-v1",
+      definitionVersion: "validated-v2",
       asOf: at.toISOString(),
       expiresAt: new Date(at.getTime() + TTL_MS).toISOString(),
       scope: "global",
