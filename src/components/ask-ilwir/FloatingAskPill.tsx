@@ -34,6 +34,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOverlaySuppressed } from "@/lib/overlay-coordinator";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 import { classifyAsk } from "@/lib/ask-ilwir/intent";
