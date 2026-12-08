@@ -370,13 +370,13 @@ export function ProductPaymentChips({
 
   // Free claims are not paid checkout and must remain reachable during a hold.
   if (resolved?.free) {
-    return <p role="status" data-testid="pdp-payment-chips" className="mt-3 text-xs font-semibold text-emerald-300">Free Instant Claim · No payment required</p>;
+    return <p role="status" data-testid="pdp-payment-chips" className="mt-3 text-xs font-semibold text-emerald-300">{t("store.pdp.payment.freeClaim")}</p>;
   }
   if (isError) {
     return (
       <div role="alert" data-testid="pdp-payment-state" data-state="error" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-amber-200">
-        <span>Payment status could not be verified. Checkout remains disabled until it recovers.</span>
-        <button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-400/40 px-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">Retry payment options</button>
+        <span>{t("store.pdp.payment.error")}</span>
+        <button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-400/40 px-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">{t("store.pdp.payment.retry")}</button>
       </div>
     );
   }
@@ -387,14 +387,14 @@ export function ProductPaymentChips({
   // checkout based on the informational selected_rails projection.
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
-    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">Checking current payment options…</p>;
+    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">{t("store.pdp.payment.checking")}</p>;
   }
 
   if (isPowerUp && resolved.rails.includes("hitpay")) {
     return (
       <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-amber-300" data-testid="pdp-payment-chips">
         <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
-          Secure checkout by HitPay
+          {t("store.pdp.payment.secureHitpay")}
         </span>
       </div>
     );
@@ -412,7 +412,7 @@ export function ProductPaymentChips({
   ).filter(([rail]) => displayed.includes(rail));
 
   if (selections.length === 0) {
-    return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">No payment methods are selected for this product right now.</p>;
+    return <p role="status" data-testid="pdp-payment-state" data-state="unavailable" className="mt-3 text-xs text-mist">{t("store.pdp.payment.noneSelected")}</p>;
   }
 
   return (
@@ -3669,7 +3669,7 @@ function ReviewComposer({
             onClick={() => photoInputRef.current?.click()}
             className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 text-xs font-medium text-mist hover:border-gold/40 hover:text-pearl disabled:opacity-50"
           >
-            {uploading ? "Uploading photo…" : "Add a photo (optional)"}
+            {uploading ? t("ord.review.uploading") : t("ord.review.addPhoto")}
           </button>
         )}
         {uploadError && <p className="mt-1 text-xs text-rose-400">{uploadError}</p>}
