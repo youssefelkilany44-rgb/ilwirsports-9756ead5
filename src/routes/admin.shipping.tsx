@@ -3,7 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Truck, Trash2, Plus } from "lucide-react";
-import { listShippingRates, upsertShippingRate, deleteShippingRate } from "@/lib/admin.functions";
+import {
+  listShippingRates,
+  upsertShippingRate,
+  deleteShippingRate,
+  listLesShippingRates,
+  upsertLesShippingRate,
+  deleteLesShippingRate,
+} from "@/lib/admin.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/shipping")({ component: ShippingPage });
@@ -21,14 +28,28 @@ function money(c: number) {
   return (c / 100).toFixed(2);
 }
 
-function ShippingPage() {
-  const list = useServerFn(listShippingRates);
-  const upsert = useServerFn(upsertShippingRate);
-  const del = useServerFn(deleteShippingRate);
+function ShippingSection({
+  title,
+  description,
+  queryKey,
+  listFn,
+  upsertFn,
+  delFn,
+}: {
+  title: string;
+  description: string;
+  queryKey: string;
+  listFn: any;
+  upsertFn: any;
+  delFn: any;
+}) {
+  const list = useServerFn(listFn);
+  const upsert = useServerFn(upsertFn);
+  const del = useServerFn(delFn);
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["admin-shipping"],
+    queryKey: [queryKey],
     queryFn: () => list({}),
   });
 
@@ -43,7 +64,7 @@ function ShippingPage() {
   const save = useMutation({
     mutationFn: (r: Row) => upsert({ data: r as any }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-shipping"] });
+      qc.invalidateQueries({ queryKey: [queryKey] });
       setDraft({ region: "MY", rate_cents: 0, free_above_cents: null, currency: "MYR", label: "" });
       toast.success("Shipping rate saved successfully");
     },
@@ -54,7 +75,7 @@ function ShippingPage() {
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-shipping"] });
+      qc.invalidateQueries({ queryKey: [queryKey] });
       toast.success("Shipping rate deleted");
     },
     onError: (e: any) => {
@@ -63,19 +84,14 @@ function ShippingPage() {
   });
 
   return (
-    <div className="p-6 md:p-10">
-      <div className="flex items-center gap-3">
-        <Truck className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-3xl font-bold text-foreground">Shipping rates</h1>
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Region rates apply to checkout totals. Use ISO code (MY, SG, ID…).
-      </p>
+    <section className="mt-8">
+      <h2 className="font-display text-xl font-bold text-foreground">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
 
-      <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-        <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground/80">
+      <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+        <h3 className="font-display text-sm uppercase tracking-widest text-muted-foreground/80">
           Add / update rate
-        </h2>
+        </h3>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
           <input
             placeholder="Label (e.g. Standard)"
@@ -119,15 +135,15 @@ function ShippingPage() {
             disabled={save.isPending}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-sm font-medium text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
           >
-            <Plus className="h-4 w-4" /> Save
+            <Plus className="h-4 w-4" /> {save.isPending ? "Saving…" : "Save rate"}
           </button>
         </div>
       </div>
 
-      <div className="mt-6 space-y-2">
-        {isLoading && <p className="text-muted-foreground">Loading…</p>}
+      <div className="mt-4 space-y-3">
+        {isLoading && <p className="text-sm text-muted-foreground">Loading rates…</p>}
         {isError && (
-          <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
             <p>Shipping rates could not be loaded. No rate data was changed.</p>
             <button
               type="button"
@@ -180,10 +196,41 @@ function ShippingPage() {
             </div>
           </div>
         ))}
-        {!isLoading && !isError && data?.length === 0 && (
-          <p className="text-muted-foreground">No shipping rates yet.</p>
+        {!isLoading && !isError && (data ?? []).length === 0 && (
+          <p className="text-sm text-muted-foreground">No shipping rates yet.</p>
         )}
       </div>
+    </section>
+  );
+}
+
+function ShippingPage() {
+  return (
+    <div className="p-6 md:p-10">
+      <div className="flex items-center gap-3">
+        <Truck className="h-6 w-6 text-emerald-300" />
+        <h1 className="font-display text-3xl font-bold text-foreground">Shipping rates</h1>
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Region rates apply to checkout totals. Use ISO code (MY, SG, ID…).
+      </p>
+
+      <ShippingSection
+        title="ILWIR Sports"
+        description="Rates for ILWIR physical-product checkout."
+        queryKey="admin-shipping"
+        listFn={listShippingRates}
+        upsertFn={upsertShippingRate}
+        delFn={deleteShippingRate}
+      />
+      <ShippingSection
+        title="Little Egypt Shop"
+        description="Separate rates for Little Egypt Shop orders. Starts from the same values as ILWIR; edit independently."
+        queryKey="admin-shipping-les"
+        listFn={listLesShippingRates}
+        upsertFn={upsertLesShippingRate}
+        delFn={deleteLesShippingRate}
+      />
     </div>
   );
 }

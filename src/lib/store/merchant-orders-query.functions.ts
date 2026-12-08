@@ -58,6 +58,9 @@ const inputSchema = z
     search: z.string().trim().max(120).default(""),
     fromDate: dateSchema.optional(),
     throughDate: dateSchema.optional(),
+    // LES storefront scoping: orders carry store_slug (migration
+    // 20261208233000). Absent/undefined means every store.
+    storeSlug: z.string().trim().max(40).optional(),
     offset: z.number().int().min(0).max(1_000_000).default(0),
     limit: z.number().int().min(1).max(100).default(50),
   })
@@ -97,11 +100,12 @@ function afterMYT(date: string): string {
   return new Date(Date.parse(date + "T00:00:00+08:00") + 86_400_000).toISOString();
 }
 
-async function statusCounts(): Promise<Record<string, number>> {
+async function statusCounts(storeSlug?: string): Promise<Record<string, number>> {
   const entries = await Promise.all(
     ["all", ...ORDER_STATUSES].map(async (status) => {
       let q = supabaseAdmin.from("orders").select("id", { count: "exact", head: true });
       if (status !== "all") q = q.eq("status", status as (typeof ORDER_STATUSES)[number]);
+      if (storeSlug) q = q.eq("store_slug" as never, storeSlug);
       const { count, error } = await q;
       if (error || count === null) throw new Error("Order status counts could not be verified.");
       return [status, count] as const;
@@ -208,6 +212,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
     if (!scanNeeded) {
       let query = supabaseAdmin.from("orders").select(DETAILS, { count: "exact" });
       if (data.status) query = query.eq("status", data.status);
+      if (data.storeSlug) query = query.eq("store_slug" as never, data.storeSlug);
       const sortColumn = data.sortBy === "newest_placed" ? "created_at" : "updated_at";
       const page = toListPage(
         await applyStablePage(query, {
@@ -221,7 +226,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
       return {
         ...page,
         rows,
-        status_counts: await statusCounts(),
+        status_counts: await statusCounts(data.storeSlug),
         server_filtered: true,
         exact: true,
       };
@@ -236,6 +241,7 @@ export const listMerchantOrdersFiltered = createServerFn({ method: "POST" })
         if (data.paymentMode !== "unknown" && data.paymentMode !== "all") query = query.eq("payment_mode", data.paymentMode);
         if (data.fromDate) query = query.gte("created_at", startMYT(data.fromDate));
         if (data.throughDate) query = query.lt("created_at", afterMYT(data.throughDate));
+        if (data.storeSlug) query = query.eq("store_slug" as never, data.storeSlug);
         return query.order("updated_at", { ascending: false }).order("id", { ascending: false });
       },
       500,

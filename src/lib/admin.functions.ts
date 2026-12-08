@@ -3559,6 +3559,121 @@ export const deleteShippingRate = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// ============ LES SHIPPING RATES ============
+// Little Egypt Shop shipping lives in its own table so the ILWIR
+// shipping_rates region UNIQUE constraint (read by the authoritative quote,
+// cart preview and mcp_confirm_shipping_rate RPC) stays untouched.
+
+export const listLesShippingRates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data, error } = await supabaseAdmin
+      .from("les_shipping_rates" as never)
+      .select("*")
+      .order("region", { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as unknown as any[];
+  });
+
+export const upsertLesShippingRate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      id?: string;
+      region: string;
+      rate_cents: number;
+      free_above_cents?: number | null;
+      currency?: string;
+      label?: string | null;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          region: z.string().min(1).max(8),
+          rate_cents: z.number().int().min(0),
+          free_above_cents: z.number().int().min(0).nullable().optional(),
+          currency: z.string().min(3).max(8).optional(),
+          label: z.string().max(120).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const row: any = {
+      region: data.region.toUpperCase(),
+      rate_cents: data.rate_cents,
+      free_above_cents: data.free_above_cents ?? null,
+      currency: data.currency ?? "MYR",
+      label: data.label ?? null,
+    };
+    if (data.id) row.id = data.id;
+    const { data: out, error } = await supabaseAdmin
+      .from("les_shipping_rates" as never)
+      .upsert(row)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return out as unknown as any;
+  });
+
+export const deleteLesShippingRate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { error } = await supabaseAdmin.from("les_shipping_rates" as never).delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ LES STORE ANALYTICS ============
+// Compact Little Egypt Shop analytics (orders + product counts) for the
+// admin Store > Analytics page. Read-only, staff-only.
+
+export const getLesAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const ranges = { "24h": 1, "7d": 7, "30d": 30, all: 0 } as const;
+    const out: Record<string, any> = {};
+    for (const [label, days] of Object.entries(ranges)) {
+      let q = supabaseAdmin
+        .from("orders")
+        .select("id, status, total_cents, created_at")
+        .eq("store_slug" as never, "littleegyptshop")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (days > 0) q = q.gte("created_at", new Date(Date.now() - days * 86400_000).toISOString());
+      const { data: orders, error } = await q;
+      if (error) throw new Error(error.message);
+      const paidStatuses = new Set(["paid", "fulfilled", "shipped", "delivered", "completed"]);
+      const statusBreakdown: Record<string, number> = {};
+      let revenue = 0;
+      for (const o of orders ?? []) {
+        statusBreakdown[(o as any).status] = (statusBreakdown[(o as any).status] ?? 0) + 1;
+        if (paidStatuses.has((o as any).status)) revenue += (o as any).total_cents ?? 0;
+      }
+      out[label] = { order_count: (orders ?? []).length, revenue_cents: revenue, status_breakdown: statusBreakdown };
+    }
+    const { data: products, error: pErr } = await supabaseAdmin
+      .from("products")
+      .select("id, status, catalog_visible")
+      .eq("store_slug" as never, "littleegyptshop");
+    if (pErr) throw new Error(pErr.message);
+    return {
+      ranges: out,
+      products_total: (products ?? []).length,
+      products_published: (products ?? []).filter((p: any) => p.status === "published").length,
+      products_draft: (products ?? []).filter((p: any) => p.status === "draft").length,
+      products_catalog_visible: (products ?? []).filter((p: any) => p.catalog_visible).length,
+    };
+  });
+
 export const assignOrderShipping = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: {order_id:string;shipping_rate_id:string|null;expected_id:string|null;operation_id:string}) =>

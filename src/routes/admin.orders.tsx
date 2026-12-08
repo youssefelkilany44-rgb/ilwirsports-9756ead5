@@ -158,6 +158,7 @@ function OrdersPage() {
   const [throughDate, setThroughDate] = useState("");
   const [offset, setOffset] = useState(0);
   const [category, setCategory] = useState<MerchantOrderCategory>("all");
+  const [storeFilter, setStoreFilter] = useState<"all" | "ilwir" | "littleegyptshop">("all");
   const [paymentModeFilter, setPaymentModeFilter] = useState<MerchantOrderPaymentMode>("all");
   const [actionFilter, setActionFilter] = useState<MerchantOrderAction>("all");
   const [savedViews, setSavedViews] = useState<SavedMerchantOrderView[]>([]);
@@ -328,6 +329,7 @@ function OrdersPage() {
       submittedSearch,
       fromDate,
       throughDate,
+      storeFilter,
       offset,
     ],
     queryFn: () =>
@@ -342,6 +344,7 @@ function OrdersPage() {
           search: submittedSearch,
           ...(fromDate ? { fromDate } : {}),
           ...(throughDate ? { throughDate } : {}),
+          ...(storeFilter === "all" ? {} : { storeSlug: storeFilter }),
           offset,
           limit: ORDERS_PAGE_SIZE,
         },
@@ -717,6 +720,21 @@ function OrdersPage() {
             </select>
           </label>
           <label className="text-xs text-muted-foreground">
+            Store
+            <select
+              value={storeFilter}
+              onChange={(event) => {
+                setStoreFilter(event.target.value as "all" | "ilwir" | "littleegyptshop");
+                setOffset(0);
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              <option value="all">All stores</option>
+              <option value="ilwir">ILWIR</option>
+              <option value="littleegyptshop">Little Egypt Shop</option>
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">
             Payment mode
             <select
               value={paymentModeFilter}
@@ -884,6 +902,7 @@ function OrdersPage() {
               : category !== "all" ||
                   paymentModeFilter !== "all" ||
                   actionFilter !== "all" ||
+                  storeFilter !== "all" ||
                   fromDate ||
                   throughDate
                 ? "No orders match these server filters."
@@ -941,6 +960,11 @@ function OrdersPage() {
                       <span className="rounded-full border border-border bg-background/70 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         {MERCHANT_ORDER_KIND_COPY[kind]?.title ?? kind}
                       </span>
+                      {(o as { store_slug?: string }).store_slug === "littleegyptshop" && (
+                        <span className="rounded-full border border-[#D79C46]/50 bg-[#D79C46]/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#D79C46]">
+                          Little Egypt Shop
+                        </span>
+                      )}
                       <PaymentModeBadge order={o} />
                       <OrderFreeChip order={o} />
                       {o.business_domain === "store_product" && o.product_kind_resolution !== "verified" && (

@@ -77,6 +77,23 @@ import adminStoreOverviewTool from "./tools/admin-store-overview";
 import storeOperationsHealthTool from "./tools/store-operations-health";
 import storeManageKitPricesTool from "./tools/store-manage-kit-prices";
 import storeManageShippingPolicyTool from "./tools/store-manage-shipping-policy";
+import {
+  littleegyptshopListProductsTool,
+  littleegyptshopGetProductTool,
+  littleegyptshopCreateProductTool,
+  littleegyptshopUpdateProductTool,
+  littleegyptshopSetVariantsTool,
+  littleegyptshopAdjustInventoryTool,
+  littleegyptshopAttachImageTool,
+  littleegyptshopListOrdersTool,
+  littleegyptshopGetOrderTool,
+  littleegyptshopAddOrderNoteTool,
+  littleegyptshopListShippingRatesTool,
+  littleegyptshopUpsertShippingRateTool,
+  littleegyptshopGetAnalyticsTool,
+  littleegyptshopGetSettingsTool,
+  littleegyptshopUpdateSettingTool,
+} from "./tools/les-tools";
 import adminListProductsTool from "./tools/admin-list-products";
 import adminGetProductDetailTool from "./tools/admin-get-product-detail";
 import adminDiagnoseProductTool from "./tools/admin-diagnose-product";
@@ -401,6 +418,21 @@ export default defineMcp({
     ilwirGenerateProductMediaPlanTool,
     importProductUrlAsDraftTool,
     storeImportMarketplaceProductTool,
+    littleegyptshopListProductsTool,
+    littleegyptshopGetProductTool,
+    littleegyptshopCreateProductTool,
+    littleegyptshopUpdateProductTool,
+    littleegyptshopSetVariantsTool,
+    littleegyptshopAdjustInventoryTool,
+    littleegyptshopAttachImageTool,
+    littleegyptshopListOrdersTool,
+    littleegyptshopGetOrderTool,
+    littleegyptshopAddOrderNoteTool,
+    littleegyptshopListShippingRatesTool,
+    littleegyptshopUpsertShippingRateTool,
+    littleegyptshopGetAnalyticsTool,
+    littleegyptshopGetSettingsTool,
+    littleegyptshopUpdateSettingTool,
     storeGetImportStatusTool,
     storeRetryImportTool,
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
+import { getLesAnalytics } from "@/lib/admin.functions";
 import { csvSpreadsheetCell } from "@/lib/csv-safe";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { StoreLiveView } from "@/components/admin/StoreLiveView";
@@ -772,7 +773,58 @@ function AnalyticsPage() {
           </>
         )}
       </StoreAdminSurfaceState>
+
+      <LesAnalyticsSection />
     </div>
+  );
+}
+
+function LesAnalyticsSection() {
+  const fetchLes = useServerFn(getLesAnalytics);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["les-analytics"],
+    queryFn: () => fetchLes({}),
+    retry: false,
+  });
+  const ranges = (data as any)?.ranges ?? {};
+  const fmt = (c: number) => `RM ${(c / 100).toFixed(2)}`;
+  return (
+    <section className="mt-10 rounded-2xl border border-[#D79C46]/30 bg-card p-5">
+      <h2 className="font-display text-xl font-bold text-foreground">Little Egypt Shop</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Orders and product status for the LES storefront (store_slug littleegyptshop). ILWIR numbers above exclude LES.
+      </p>
+      {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading LES analytics…</p>}
+      {error && (
+        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
+          <p>LES analytics could not be loaded.</p>
+          <button type="button" onClick={() => void refetch()} className="mt-3 min-h-11 rounded-lg border border-rose-400/40 px-3 text-xs">
+            Try again
+          </button>
+        </div>
+      )}
+      {data && (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {(["24h", "7d", "30d", "all"] as const).map((r) => (
+              <div key={r} className="rounded-xl border border-border bg-background/60 p-4">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">
+                  {r === "24h" ? "Past 24 hours" : r === "7d" ? "Past 7 days" : r === "30d" ? "Past 30 days" : "All time"}
+                </p>
+                <p className="mt-1 font-display text-lg font-bold text-foreground">
+                  {fmt(ranges[r]?.revenue_cents ?? 0)}
+                </p>
+                <p className="text-xs text-muted-foreground">{ranges[r]?.order_count ?? 0} orders</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Products: {(data as any).products_total} total · {(data as any).products_published} published ·{" "}
+            {(data as any).products_draft} draft · {(data as any).products_catalog_visible} catalog-visible
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
