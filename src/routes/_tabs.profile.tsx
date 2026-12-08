@@ -2912,6 +2912,7 @@ function Ring({
             stroke="color-mix(in oklab, var(--border) 70%, transparent)"
             strokeWidth="3"
           />
+          {v > 0 && (
           <motion.circle
             cx="18"
             cy="18"
@@ -2926,6 +2927,7 @@ function Ring({
             transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
             style={{ filter: `drop-shadow(0 0 6px ${c})` }}
           />
+          )}
         </svg>
         <div className="absolute inset-0 grid place-items-center">
           <Icon className={cn("h-4 w-4", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
@@ -2940,7 +2942,7 @@ function Ring({
         {value}
         {suffix ?? ""}
       </p>
-      <p className="text-center text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
+      <p className="text-center text-[9px] uppercase leading-tight tracking-[0.12em] text-mist [overflow-wrap:anywhere]">{label}</p>
     </div>
   );
 }

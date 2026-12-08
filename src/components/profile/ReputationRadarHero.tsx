@@ -123,7 +123,7 @@ function ReputationRadarHeroInner({
             {title ?? "Reputation"}
           </p>
           {subtitle && (
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist truncate">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist break-words leading-snug">
               {subtitle}
             </p>
           )}

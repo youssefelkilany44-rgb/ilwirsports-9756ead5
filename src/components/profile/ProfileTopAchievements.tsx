@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { getMyAchievements } from "@/lib/achievements.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
@@ -87,7 +87,7 @@ export function ProfileTopAchievements() {
           to="/rewards/achievements"
           className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow"
         >
-          {t("profile.ranks.viewAll")} <ArrowRight className="h-3 w-3" />
+          {t("profile.ranks.viewAll")}
         </Link>
       </div>
       <div className="grid grid-cols-3 gap-2">
@@ -97,12 +97,12 @@ export function ProfileTopAchievements() {
             className="relative overflow-hidden rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3"
             title={a.description}
           >
-            <div className="flex items-start gap-2">
+            <div className="flex flex-col items-start gap-2">
               <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/20 text-gold">
                 <DiamondIcon className="h-4 w-4" />
               </div>
-              <div className="min-w-0">
-                <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>
+              <div className="min-w-0 w-full">
+                <p className="font-display text-[12px] font-bold leading-tight text-pearl [overflow-wrap:anywhere] hyphens-auto">{a.title}</p>
                 {a.tier && (
                   <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-gold">
                     {a.tier}
