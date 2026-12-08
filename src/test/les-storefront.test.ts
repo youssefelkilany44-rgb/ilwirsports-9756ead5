@@ -42,7 +42,8 @@ describe("les catalog", () => {
   });
 
   it("preview products are placeholders with committed set images", () => {
-    expect(LES_PREVIEW_PRODUCTS).toHaveLength(4);
+    // 17 sets: 01, 03-18 (Set 02's Drive folder is empty, 2026-12-09).
+    expect(LES_PREVIEW_PRODUCTS).toHaveLength(17);
     for (const p of LES_PREVIEW_PRODUCTS) {
       expect(lesHasPrice(p)).toBe(false);
       expect(p.thumb_url?.startsWith("/les/sets/")).toBe(true);
