@@ -1,11 +1,13 @@
--- Validation AND-rule (owner directive 8 Dec 2026): a session is VALIDATED only
--- when BOTH (a) at least one non-host attendee checked in (QR scan, 6-letter
--- code, backup code, or member ID - anything that sets attended_at) AND
--- (b) at least one non-host member submitted a session review (visible or
--- pending, not deleted). The host can never validate a session alone.
--- Anti-farm: sessions shorter than 20 minutes cannot validate.
--- Previously this was an OR over (attendee, review-claim), which let a bare
--- review (no real check-in) validate a session.
+-- Validation rule v2 (owner directive 8 Dec 2026, supersedes the earlier AND
+-- ruling): a session is VALIDATED when ANY of these holds -
+--   (a) at least one non-host attendee checked in (QR/code/backup/member ID);
+--   (b) at least one non-host MEMBER review (visible or pending, not deleted);
+--       the host's own review never counts;
+--   (c) at least 10 distinct non-host joined/attended participants.
+-- Anti-farm: sessions shorter than 20 minutes cannot validate (expert spec).
+-- The v1 OR over (attendee, review-claim) missed the 10+ joins leg and
+-- required the review to come via an attendance claim; v2 counts any genuine
+-- non-host member review.
 -- Single aggregate definition for Home and /play (spec 036 A90, v2).
 SET lock_timeout = '8s';
 CREATE OR REPLACE FUNCTION public.count_validated_public_sessions(_qa_regex text)
@@ -20,22 +22,31 @@ AS $validated$
     -- Anti-farm: sessions under 20 minutes cannot validate.
     AND s.end_at >= s.start_at + interval '20 minutes'
     AND s.title !~ _qa_regex
-    -- (a) at least one genuine non-host check-in
-    AND EXISTS (
-      SELECT 1
-      FROM public.session_participants p
-      WHERE p.session_id = s.id AND p.user_id <> s.host_id
-        AND p.status::text = 'attended' AND p.attended_at IS NOT NULL
-    )
-    -- (b) at least one non-host member review (visible or pending)
-    AND EXISTS (
-      SELECT 1
-      FROM public.session_reviews r
-      WHERE r.session_id = s.id
-        AND r.reviewer_id IS DISTINCT FROM s.host_id
-        AND r.reviewer_kind = 'member'
-        AND r.status IN ('pending', 'visible')
-        AND r.deleted_at IS NULL
+    AND (
+      -- (a) at least one genuine non-host check-in
+      EXISTS (
+        SELECT 1
+        FROM public.session_participants p
+        WHERE p.session_id = s.id AND p.user_id <> s.host_id
+          AND p.status::text = 'attended' AND p.attended_at IS NOT NULL
+      )
+      -- (b) at least one non-host member review (host's own review never counts)
+      OR EXISTS (
+        SELECT 1
+        FROM public.session_reviews r
+        WHERE r.session_id = s.id
+          AND r.reviewer_id IS DISTINCT FROM s.host_id
+          AND r.reviewer_kind = 'member'
+          AND r.status IN ('pending', 'visible')
+          AND r.deleted_at IS NULL
+      )
+      -- (c) 10+ distinct non-host joins
+      OR (
+        SELECT count(DISTINCT p.user_id)
+        FROM public.session_participants p
+        WHERE p.session_id = s.id AND p.user_id <> s.host_id
+          AND p.status::text IN ('joined', 'attended')
+      ) >= 10
     );
 $validated$;
 REVOKE ALL ON FUNCTION public.count_validated_public_sessions(text)
@@ -43,4 +54,4 @@ REVOKE ALL ON FUNCTION public.count_validated_public_sessions(text)
 GRANT EXECUTE ON FUNCTION public.count_validated_public_sessions(text)
   TO service_role;
 COMMENT ON FUNCTION public.count_validated_public_sessions(text) IS
-  'Validated = ended, public, non-cancelled, >=20 min, >=1 non-host check-in AND >=1 non-host member review. Owner AND-rule 8 Dec 2026 (v2). Service-only aggregate for Home and /play.';
+  'Validated = ended, public, non-cancelled, >=20 min, AND any of: >=1 non-host check-in, >=1 non-host member review, >=10 distinct non-host joins. Owner OR-rule v2, 8 Dec 2026. Service-only aggregate for Home and /play.';

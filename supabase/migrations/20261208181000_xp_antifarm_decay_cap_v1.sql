@@ -64,6 +64,7 @@ BEGIN
    WHERE x.user_id = _user_id
      AND x.reason::text IN ('session_joined', 'session_attended', 'review_attendance')
      AND x.ref_type = 'session'
+     AND x.ref_id IS DISTINCT FROM _session_id
      AND x.created_at >= date_trunc('day', now());
   IF v_today >= v_cap THEN
     INSERT INTO public.attendance_anomaly_log (user_id, session_id, kind, metadata)
@@ -135,6 +136,7 @@ BEGIN
      WHERE x.user_id = NEW.user_id
        AND x.reason::text IN ('session_joined', 'session_attended', 'review_attendance')
        AND x.ref_type = 'session'
+       AND x.ref_id IS DISTINCT FROM NEW.session_id
        AND x.created_at >= date_trunc('day', now());
 
     IF (NEW.status = 'joined' OR NEW.status = 'attended')
