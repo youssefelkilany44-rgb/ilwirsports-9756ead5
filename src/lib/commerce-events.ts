@@ -1,4 +1,5 @@
 import { getAdsConsent } from "@/components/ads/AdSenseLoader";
+import { readStoredCommerceAttribution } from "@/lib/commerce-attribution";
 
 export type CommerceItemInput = {
   item_id: string;
@@ -162,7 +163,11 @@ function dispatchCommerceEvent(
   if (!payload) return false;
 
   const w = window as Window & { gtag?: Gtag; fbq?: Fbq; ttq?: Ttq };
-  const eventId = payload.transaction_id || undefined;
+  const eventId =
+    payload.transaction_id ||
+    (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
   let dispatched = false;
   try {
     if (allowGa4 && typeof w.gtag === "function") {
@@ -202,6 +207,35 @@ function dispatchCommerceEvent(
     }
   } catch {
     // Analytics must never break commerce UI.
+  }
+  // Server-side CAPI mirror for Meta/TikTok (deduped via the shared eventId).
+  // Only for Meta-mapped events and only under ads consent, same as fbq/ttq.
+  if (allowMeta) {
+    try {
+      const attr = readStoredCommerceAttribution();
+      void import("@/lib/commerce-capi-events.functions")
+        .then(({ dispatchServerFunnelEvent }) =>
+          dispatchServerFunnelEvent({
+            data: {
+              eventName: metaEventName,
+              eventId,
+              value: payload.value,
+              currency: payload.currency,
+              contentIds: payload.items.map((item) => item.item_id),
+              eventSourceUrl: window.location.href,
+              fbc: attr?.fbc ?? null,
+              fbp: attr?.fbp ?? null,
+              ttclid: attr?.ttclid ?? null,
+              ttp: attr?.ttp ?? null,
+            },
+          }),
+        )
+        .catch(() => {
+          // Server conversion dispatch must never break commerce UI.
+        });
+    } catch {
+      // Analytics must never break commerce UI.
+    }
   }
   return dispatched;
 }
