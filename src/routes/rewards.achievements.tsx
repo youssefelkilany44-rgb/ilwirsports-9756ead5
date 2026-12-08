@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Trophy, Lock, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
+import { ArrowLeft, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -19,7 +19,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { APP_ORIGIN } from "@/lib/routes";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
-import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { achievementArtForCode } from "@/components/profile/achievement-art";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
@@ -247,7 +247,6 @@ function AchievementTile({ a }: { a: any }) {
   const qc = useQueryClient();
   const pinFn = useServerFn(setBadgePin);
   const [busy, setBusy] = React.useState(false);
-  const Icon = a.unlocked ? Trophy : Lock;
   const mystery = a.is_hidden && !a.unlocked;
 
   async function togglePin() {
@@ -322,13 +321,13 @@ function AchievementTile({ a }: { a: any }) {
         <div className="pointer-events-none absolute inset-0 shimmer-bar opacity-40" />
       )}
       <div className="relative flex items-start gap-2">
-        <div
-          className={`grid h-8 w-8 place-items-center rounded-xl ${
-            a.unlocked ? "bg-gold/20 text-gold" : "bg-card text-mist"
-          }`}
-        >
-          {a.unlocked ? <DiamondIcon className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
-        </div>
+        <img
+          src={achievementArtForCode(a.code)}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className={`h-10 w-10 shrink-0 ${a.unlocked ? "" : "opacity-45 grayscale"}`}
+        />
         <div className="min-w-0">
           <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>
           <p className="line-clamp-2 text-[10px] leading-snug text-mist">{a.description}</p>

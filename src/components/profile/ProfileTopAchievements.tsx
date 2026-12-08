@@ -8,6 +8,7 @@ import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { achievementArtForCode } from "@/components/profile/achievement-art";
 
 /**
  * Profile section: top 3 most recently unlocked badges from the real
@@ -98,9 +99,13 @@ export function ProfileTopAchievements() {
             title={a.description}
           >
             <div className="flex flex-col items-start gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/20 text-gold">
-                <DiamondIcon className="h-4 w-4" />
-              </div>
+              {achievementArtForCode(a.code) ? (
+                <img src={achievementArtForCode(a.code)} alt="" aria-hidden draggable={false} className="h-10 w-10" />
+              ) : (
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/20 text-gold">
+                  <DiamondIcon className="h-4 w-4" />
+                </div>
+              )}
               <div className="min-w-0 w-full">
                 <p className="font-display text-[12px] font-bold leading-tight text-pearl [overflow-wrap:anywhere] hyphens-auto">{a.title}</p>
                 {a.tier && (
