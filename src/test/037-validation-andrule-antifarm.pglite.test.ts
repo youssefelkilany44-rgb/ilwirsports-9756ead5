@@ -16,6 +16,7 @@ const mig = (n: string) => readFileSync(join(root, "supabase/migrations", n), "u
 const validationSql = mig("20261208180000_validated_sessions_and_rule_v2.sql");
 const antifarmSql = mig("20261208181000_xp_antifarm_decay_cap_v1.sql");
 const reviewStopSql = mig("20261208182000_review_submitted_xp_stop_v1.sql");
+const hostXpSql = mig("20261208183000_host_xp_recurring_instances_v1.sql");
 const xpSql = mig("20260512084657_2b18b425-64d1-4dba-bef0-23168a40d0a9.sql");
 
 function extractFunction(source: string, name: string): string {
@@ -45,7 +46,7 @@ async function addSession(
   const start = new Date(end.getTime() - (opts.minutes ?? 60) * 60000);
   await db.query(
     `INSERT INTO public.sessions (id, host_id, status, visibility, title, start_at, end_at)
-     VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::timestamptz, $7::timestamptz)`,
+     VALUES ($1::uuid, $2::uuid, $3::public.session_status, $4, $5, $6::timestamptz, $7::timestamptz)`,
     [id, opts.host ?? HOST, opts.status ?? "scheduled", opts.visibility ?? "public", opts.title ?? "Friday Futsal", start.toISOString(), end.toISOString()],
   );
 }
@@ -92,8 +93,9 @@ beforeAll(async () => {
     CREATE ROLE authenticated;
     CREATE ROLE service_role;
     CREATE TYPE public.xp_reason AS ENUM ('session_joined','session_attended','session_hosted','mvp','prayer','streak_bonus','manual','review_submitted','review_attendance','boost_bonus');
+    CREATE TYPE public.session_status AS ENUM ('scheduled','live','completed','cancelled');
     CREATE TABLE public.sessions (
-      id uuid PRIMARY KEY, host_id uuid NOT NULL, status text NOT NULL DEFAULT 'scheduled',
+      id uuid PRIMARY KEY, host_id uuid NOT NULL, status public.session_status NOT NULL DEFAULT 'scheduled',
       visibility text NOT NULL DEFAULT 'public', title text NOT NULL DEFAULT '',
       start_at timestamptz, end_at timestamptz, parent_session_id uuid, fee_cents integer NOT NULL DEFAULT 0
     );
@@ -118,6 +120,11 @@ beforeAll(async () => {
   await db.exec(validationSql);
   await db.exec(antifarmSql);
   await db.exec(reviewStopSql);
+  await db.exec(hostXpSql);
+  await db.exec(`
+    CREATE TRIGGER trg_xp_on_session_hosted_first_join AFTER INSERT ON public.session_participants
+    FOR EACH ROW EXECUTE FUNCTION public.xp_on_session_hosted_first_join();
+  `);
   await db.exec(`
     CREATE TRIGGER trg_xp_participant AFTER INSERT OR UPDATE ON public.session_participants
     FOR EACH ROW EXECUTE FUNCTION public.xp_on_participant_change();
@@ -180,6 +187,31 @@ describe("xp anti-farm decay + daily cap", () => {
     await addParticipant("f3333333-3333-4333-8333-333333333333", P2, true);
     expect(await attendedXp("f3333333-3333-4333-8333-333333333333", P2)).toBe(0);
     expect(await anomalyKinds(P2)).toContain("daily_cap_block");
+  });
+});
+
+describe("host +80 on every session instance (owner ruling 8 Dec 2026)", () => {
+  it("recurring CHILD session pays host +80 once at 3 distinct non-host joins", async () => {
+    const CHILD = "77777777-7777-4777-8777-777777777777";
+    await addSession(CHILD);
+    await db.query(`UPDATE public.sessions SET parent_session_id = $1::uuid WHERE id = $2::uuid`, [S1, CHILD]);
+    await addParticipant(CHILD, "aaaa0000-0000-4000-8000-000000000001", false);
+    await addParticipant(CHILD, "aaaa0000-0000-4000-8000-000000000002", false);
+    await addParticipant(CHILD, "aaaa0000-0000-4000-8000-000000000003", false);
+    const { rows } = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM public.xp_events
+        WHERE user_id = $1::uuid AND reason = 'session_hosted' AND ref_id = $2::uuid AND amount = 80`,
+      [HOST, CHILD],
+    );
+    expect(rows[0].n).toBe(1);
+    // fourth join does not double-pay
+    await addParticipant(CHILD, "aaaa0000-0000-4000-8000-000000000004", false);
+    const { rows: again } = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM public.xp_events
+        WHERE user_id = $1::uuid AND reason = 'session_hosted' AND ref_id = $2::uuid`,
+      [HOST, CHILD],
+    );
+    expect(again[0].n).toBe(1);
   });
 });
 
