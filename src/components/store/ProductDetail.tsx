@@ -2122,7 +2122,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                     className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border-2 border-amber-400/70 bg-amber-400/10 px-3 text-sm font-bold text-amber-100 transition hover:bg-amber-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 disabled:opacity-50"
                   >
                     <Lock className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{t("store.pdp.buyNowExpress")}</span>
+                    <span className="truncate">{t("store.pdp.buyNow")}</span>
                   </button>
                 </div>
               )}

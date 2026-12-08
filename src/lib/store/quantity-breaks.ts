@@ -2,13 +2,14 @@
 // product.metadata.quantity_breaks.tiers and resolved against the product's
 // own variants, so the variant's price_cents stays the single price authority:
 // the price the block advertises is exactly what checkout charges, and savings
-// are always real (derived from the tier prices, never an invented was-price).
-export type QuantityBreakTierInput = { sku: string; qty: number; badge?: string };
+// are always real (derived from the tier prices); the struck was-price is display-only data from metadata.
+export type QuantityBreakTierInput = { sku: string; qty: number; badge?: string; compareAtCents?: number };
 
 export type ResolvedQuantityBreakTier = {
   sku: string;
   qty: number;
   badge?: string;
+  compareAtCents?: number;
   variantId: string;
   priceCents: number;
   eachCents: number;
@@ -22,7 +23,7 @@ export function readQuantityBreakTiers(metadata: unknown): QuantityBreakTierInpu
   const seenQty = new Set<number>();
   const out: QuantityBreakTierInput[] = [];
   for (const raw of tiers) {
-    const t = raw as { sku?: unknown; qty?: unknown; badge?: unknown } | null;
+    const t = raw as { sku?: unknown; qty?: unknown; badge?: unknown; compare_at_cents?: unknown } | null;
     if (typeof t?.sku !== "string" || !t.sku.trim()) return null;
     if (!Number.isSafeInteger(t?.qty) || (t.qty as number) < 1 || (t.qty as number) > 50) return null;
     if (seenQty.has(t.qty as number)) return null;
@@ -31,6 +32,10 @@ export function readQuantityBreakTiers(metadata: unknown): QuantityBreakTierInpu
       sku: t.sku.trim(),
       qty: t.qty as number,
       ...(typeof t.badge === "string" && t.badge.trim() ? { badge: t.badge.trim() } : {}),
+      // Display-only marketing was-price, set per tier in product metadata.
+      ...(Number.isSafeInteger(t.compare_at_cents) && (t.compare_at_cents as number) > 0
+        ? { compareAtCents: t.compare_at_cents as number }
+        : {}),
     });
   }
   return out.sort((a, b) => a.qty - b.qty);
@@ -58,6 +63,9 @@ export function resolveQuantityBreaks(
       priceCents,
       eachCents: Math.round(priceCents / tier.qty),
       saveCents: 0,
+      // Only a was-price above the real price is ever shown.
+      compareAtCents:
+        tier.compareAtCents && tier.compareAtCents > priceCents ? tier.compareAtCents : undefined,
     });
   }
   // Savings are measured against the single-piece tier (qty 1); without one,
