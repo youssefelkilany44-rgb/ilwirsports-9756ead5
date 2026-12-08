@@ -5,6 +5,8 @@ export type ProductCopySections = {
   specs: ProductSpec[];
   features: string[];
   hasStructuredContent: boolean;
+  /** True when `features` came from a "what's in the set" style bulleted list. */
+  featuresAreContents?: boolean;
 };
 
 const SPEC_LABELS = new Set([
@@ -25,6 +27,7 @@ const SPEC_LABELS = new Set([
 
 const SECTION_LABEL =
   /^(product information|product feature|product features|features|specifications?)\s*:?$/i;
+const BULLET = /^[-*•]\s+/;
 const NUMBERED_FEATURE = /^\s*\d+[.)]\s*/;
 
 function cleanLine(value: string): string {
@@ -45,13 +48,47 @@ export function parseProductCopy(value?: string | null): ProductCopySections {
   const raw = (value ?? "").replace(/\r/g, "").trim();
   if (!raw) return { summary: "", specs: [], features: [], hasStructuredContent: false };
 
-  const lines = raw.split(/\n+/).map(cleanLine).filter(Boolean);
+  // Drop supplier/staff placeholder lines (and the short heading right above
+  // one) so unfinished copy never reaches customers.
+  const rawLines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const kept: string[] = [];
+  for (const line of rawLines) {
+    if (/placeholder/i.test(line)) {
+      const prev = kept[kept.length - 1];
+      if (prev && prev.length <= 40 && !/[.!?]$/.test(prev) && !BULLET.test(prev)) kept.pop();
+      continue;
+    }
+    kept.push(line);
+  }
+  // A short heading directly followed by "- " bullets is a contents list.
+  const contents = new Set<number>();
+  let inContents = false;
+  kept.forEach((line, i) => {
+    const next = kept[i + 1];
+    const isHeading = !BULLET.test(line) && line.length <= 40 && !/[.!?]$/.test(line) && !!next && BULLET.test(next);
+    if (isHeading) {
+      inContents = true;
+      contents.add(-(i + 1));
+    } else if (inContents && BULLET.test(line)) {
+      contents.add(i);
+    } else {
+      inContents = false;
+    }
+  });
+  const lines = kept
+    .map((l, i) => ({ l: cleanLine(l), i }))
+    .filter(({ l, i }) => l && !contents.has(-(i + 1)));
+  const contentLines = new Set(lines.filter(({ i }) => contents.has(i)).map(({ l }) => l));
   const summary: string[] = [];
   const specs: ProductSpec[] = [];
   const features: string[] = [];
   let inFeatures = false;
 
-  for (const original of lines) {
+  for (const { l: original } of lines) {
+    if (contentLines.has(original)) {
+      features.push(original);
+      continue;
+    }
     if (SECTION_LABEL.test(original)) {
       inFeatures = /feature/i.test(original);
       continue;
@@ -94,5 +131,6 @@ export function parseProductCopy(value?: string | null): ProductCopySections {
     specs: uniqueSpecs.slice(0, 12),
     features: uniqueFeatures.slice(0, 8),
     hasStructuredContent,
+    featuresAreContents: contentLines.size > 0 && uniqueFeatures.length > 0 && features.every((f) => contentLines.has(f)),
   };
 }

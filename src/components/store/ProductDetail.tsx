@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, authoredProductBenefits, purchaseJourney } from "@/lib/store/merchandising-presentation";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { Moon, Flag, ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
 import { readPdpSections } from "@/lib/store/pdp-sections";
@@ -201,6 +201,14 @@ const DIGITAL_FAQS: ReadonlyArray<{ qKey: string; aKey: string }> = [
     aKey: "store.pdp.faq.digitalFormat.answer",
   },
 ];
+
+const PDP_PILLAR_ROW = [
+  { key: "iman", Icon: Moon },
+  { key: "leadership", Icon: Flag },
+  { key: "workrate", Icon: Flame },
+  { key: "ikhlas", Icon: Sparkle },
+  { key: "respect", Icon: HeartHandshake },
+] as const;
 
 // The canonical 5 ILWIR pillars — Brotherhood/Excellence are OFF-BRAND and must not appear.
 const DEFAULT_PILLARS: ReadonlyArray<{
@@ -2473,23 +2481,54 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           )}
 
           {productCopy.features.length > 0 && (
-            <div className="mt-6 border-t border-white/10 pt-5">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
-                <ListChecks className="h-4 w-4" /> {isDigitalDownload || kind === "power_up" || isExternalLink ? t("store.pdp.detailsThatMatter") : t("store.pdp.builtForMovement")}
+            <div className="mt-6 border-t border-white/10 pt-5" data-testid="pdp-contents">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl/75">
+                <ListChecks className="h-4 w-4" /> {productCopy.featuresAreContents ? t("store.pdp.whatsInSet") : isDigitalDownload || kind === "power_up" || isExternalLink ? t("store.pdp.detailsThatMatter") : t("store.pdp.builtForMovement")}
               </div>
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
-                {productCopy.features.map((feature) => (
-                  <li
-                    key={feature}
-                    className="flex min-w-0 items-start gap-3 text-sm leading-6 text-pearl/80"
-                  >
-                    <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />
-                    <span className="break-words">{feature}</span>
-                  </li>
-                ))}
+                {productCopy.features.map((feature) => {
+                  const cut = productCopy.featuresAreContents ? feature.indexOf(" - ") : -1;
+                  const head = cut > 0 ? feature.slice(0, cut) : feature;
+                  const tail = cut > 0 ? feature.slice(cut + 3) : "";
+                  return (
+                    <li key={feature} className="flex min-w-0 items-start gap-3 text-sm leading-6 text-pearl/85">
+                      <Check className="mt-1 h-4 w-4 shrink-0 text-pearl/70" />
+                      <span className="min-w-0 break-words">
+                        <span className="font-semibold text-pearl">{head}</span>
+                        {tail && <span className="block text-[13px] leading-5 text-pearl/70">{tail}</span>}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
+
+        </motion.section>
+      )}
+
+      {/* === Five pillars: its own slim section, outside Details === */}
+      {visiblePillars.length === 0 && !isDigitalDownload && kind !== "power_up" && !isExternalLink && (
+        <motion.section
+          {...reveal}
+          data-testid="pdp-pillars-row"
+          className="relative mx-4 mt-6 rounded-3xl border border-border bg-card/40 p-5 md:mx-10 md:p-6"
+        >
+          <p className="text-center text-[10px] font-bold uppercase tracking-[0.22em] text-pearl/75">
+            {t("store.pdp.builtOnPillars")}
+          </p>
+          <ul className="mt-4 grid grid-cols-5 gap-1.5 md:mx-auto md:max-w-xl">
+            {PDP_PILLAR_ROW.map(({ key, Icon }) => (
+              <li key={key} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+                <span className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-pearl/85">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <span className="w-full break-words text-[10px] font-medium leading-tight text-pearl/80 md:text-xs">
+                  {t(`store.pdp.pillar.${key}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </motion.section>
       )}
 
