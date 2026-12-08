@@ -17,6 +17,9 @@ export function QuantityBreaks({
 }) {
   const { t } = useI18n();
   const hasBadge = tiers.some((x) => !!x.badge);
+  // "Was" price = the single-piece price x quantity, the same baseline the
+  // Save line is computed from. Never an invented compare-at.
+  const unit = tiers.find((x) => x.qty === 1)?.priceCents ?? null;
   return (
     <div className="mb-5">
       <p className="text-[11px] uppercase tracking-[0.25em] text-mist">{t("store.qb.heading")}</p>
@@ -49,6 +52,14 @@ export function QuantityBreaks({
                 {tier.qty === 1 ? t("store.qb.qtyOne", { n: tier.qty }) : t("store.qb.qtyMany", { n: tier.qty })}
               </span>
               <span className="mt-1 block">
+                {unit != null && tier.qty > 1 && unit * tier.qty > tier.priceCents && (
+                  <span
+                    data-testid={`pdp-qb-was-${tier.qty}`}
+                    className="block whitespace-nowrap text-[11px] text-mist line-through decoration-mist/70"
+                  >
+                    {formatPrice(unit * tier.qty)}
+                  </span>
+                )}
                 <span className="block whitespace-nowrap font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold">
                   {formatPrice(tier.priceCents)}
                 </span>

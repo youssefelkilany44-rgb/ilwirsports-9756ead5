@@ -69,6 +69,7 @@ import { productSelectionAttention } from "@/lib/store-pdp-selection";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { BuyTrustStrip } from "./BuyTrustStrip";
+import { SUPPORTED_SHIPPING_COUNTRIES } from "@/lib/store-shipping";
 import { PublicFreeRewardOffer } from "./PublicFreeRewardOffer";
 import { TrustRow } from "./TrustRow";
 import { PillarGuaranteeCard } from "./PillarGuaranteeCard";
@@ -2103,6 +2104,28 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               the docked Buy bar sits (desktop renders it inside the inline CTA). */}
           {!isExternalLink && priceReady && (
             <div className="mt-6 lg:hidden" data-testid="pdp-buy-trust-strip-mobile">
+              {!isFreeLine && mode !== "sandbox" && isPurchasable && !isPreorder && !selectionAttention && !signInToBuy && !membershipRequired && (
+                <div data-testid="pdp-mobile-inline-cta" className="mb-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => addSelected(e.currentTarget)}
+                    disabled={!configuredPurchaseReady || addFlow.isPending}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full bg-amber-400 px-3 text-sm font-bold text-onyx shadow-[0_0_24px_rgba(212,175,55,0.3)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 disabled:opacity-50"
+                  >
+                    <ShoppingBag className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{t("store.pdp.addToCart")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => addSelected(e.currentTarget, { express: true })}
+                    disabled={!configuredPurchaseReady || addFlow.isPending}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border-2 border-amber-400/70 bg-amber-400/10 px-3 text-sm font-bold text-amber-100 transition hover:bg-amber-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 disabled:opacity-50"
+                  >
+                    <Lock className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{t("store.pdp.buyNowExpress")}</span>
+                  </button>
+                </div>
+              )}
               <BuyTrustStrip kind={kind} hideReturns={hideReturnsPromise} />
             </div>
           )}
@@ -3758,6 +3781,13 @@ function ShippingEstimate({ metadata }: { metadata?: unknown }) {
           </p>
         )}
       </div>
+      <p data-testid="pdp-ships-to" className="mt-1.5 text-[11px] text-pearl/80">
+        {t("store.shipping.shipsTo", {
+          countries: SUPPORTED_SHIPPING_COUNTRIES.filter((c) => c.region !== "INTL")
+            .map((c) => c.label)
+            .join(", "),
+        })}
+      </p>
       {customEstimate ? null : (
         <ul className="mt-2 space-y-1 text-[11px] text-pearl/80">
           <li className="flex items-center gap-2">
