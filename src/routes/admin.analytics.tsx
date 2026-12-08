@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UsersEngagementAnalytics } from "@/components/admin/UsersEngagementAnalytics";
+import { AdminVisitorActivity } from "@/components/admin/AdminVisitorActivity";
 import { MissionControlTelemetry } from "@/components/admin/MissionControlTelemetry";
 import {
   isAnalyticsDebugEnabled,
@@ -179,7 +180,7 @@ function AdminAnalyticsPage() {
   const [pendingInspect, setPendingInspect] = useState<string>("");
   // Keep the Users analytics tab usable even if the independent onboarding
   // telemetry query is slow or fails. Never unmount it on a sibling error.
-  const [analyticsTab, setAnalyticsTab] = useState<"onboarding" | "users">("onboarding");
+  const [analyticsTab, setAnalyticsTab] = useState<"onboarding" | "users" | "visitors">("onboarding");
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
   const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
   const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
@@ -288,10 +289,11 @@ function AdminAnalyticsPage() {
           Account completion comes from profiles; step analytics comes from browser events.
           A delayed or failed event read is not evidence that there are no registrations.
         </p>
-        <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users")}>
+        <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users" | "visitors")}>
           <TabsList aria-label="Analytics sections" className="h-auto min-h-11">
             <TabsTrigger value="onboarding" className="min-h-11">Onboarding</TabsTrigger>
             <TabsTrigger value="users" className="min-h-11">Users</TabsTrigger>
+          <TabsTrigger value="visitors" className="min-h-11">Visitors</TabsTrigger>
           </TabsList>
           <TabsContent value="onboarding">
             {err ? (
@@ -312,6 +314,9 @@ function AdminAnalyticsPage() {
           </TabsContent>
           <TabsContent value="users">
             <UsersEngagementAnalytics />
+          </TabsContent>
+          <TabsContent value="visitors">
+            <AdminVisitorActivity />
           </TabsContent>
         </Tabs>
       </div>
@@ -570,10 +575,11 @@ function AdminAnalyticsPage() {
         </span>
       </div>
 
-      <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users")}>
+      <Tabs value={analyticsTab} onValueChange={(value) => setAnalyticsTab(value as "onboarding" | "users" | "visitors")}>
         <TabsList aria-label="Analytics sections" className="h-auto min-h-11">
           <TabsTrigger value="onboarding" className="min-h-11">Onboarding</TabsTrigger>
           <TabsTrigger value="users" className="min-h-11">Users</TabsTrigger>
+          <TabsTrigger value="visitors" className="min-h-11">Visitors</TabsTrigger>
         </TabsList>
 
         <TabsContent value="onboarding" className="space-y-8">
@@ -778,6 +784,9 @@ function AdminAnalyticsPage() {
 
         <TabsContent value="users">
           <UsersEngagementAnalytics />
+        </TabsContent>
+        <TabsContent value="visitors">
+          <AdminVisitorActivity />
         </TabsContent>
       </Tabs>
     </div>
