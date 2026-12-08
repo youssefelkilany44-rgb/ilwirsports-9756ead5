@@ -118,6 +118,14 @@ async function runChecks(): Promise<Check[]> {
         sb.from("session_mvp_awards").select("id,session_id,user_id,category,awarded_by").limit(1),
     },
     {
+      name: "user_pillar_badges.core_cols",
+      expect: "col-exists",
+      surface: "Profile → Pillars row (earned pillar badges)",
+      hint: "user_pillar_badges must expose user_id + pillar + tier + earned_at. Missing table = migration 20261208190000 not applied; the Pillars row hides itself until it is.",
+      run: () =>
+        (sb as any).from("user_pillar_badges").select("user_id,pillar,tier,earned_at").limit(1),
+    },
+    {
       name: "session_mvp_votes.core_cols",
       expect: "col-exists",
       surface: "Session wrap-up → MVP voting",
