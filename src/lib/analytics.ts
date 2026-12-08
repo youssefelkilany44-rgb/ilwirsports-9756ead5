@@ -8,6 +8,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
+import { getVisitorId } from "@/lib/visitor-id";
 import { isWorshipContext } from "@/lib/worship-privacy";
 import { emitGa4SessionConversion } from "@/lib/ga4-session-conversions";
 
@@ -177,6 +178,7 @@ type PendingRow = {
   props: Record<string, unknown>;
   session_id: string;
   path: string | null;
+  visitor_id: string | null;
 };
 
 const FLUSH_INTERVAL_MS = 15_000;
@@ -232,6 +234,7 @@ function enqueuePersist(event: AnalyticsEvent) {
     props: event.props ?? {},
     session_id: getSessionId(),
     path,
+    visitor_id: getVisitorId(),
   });
   if (pending.length > MAX_PENDING) pending.splice(0, pending.length - MAX_PENDING);
   if (pending.length >= FLUSH_AT) void flushAnalytics();

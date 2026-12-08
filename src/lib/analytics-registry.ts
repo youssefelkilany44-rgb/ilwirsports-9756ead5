@@ -15,6 +15,7 @@
 type Tier = "free" | "plus" | "pro" | "elite" | string;
 
 export interface EventProps {
+  page_view: { path: string; referrer?: string | null; title?: string | null };
   upgrade_banner_impression: { source: string; current_tier: Tier };
   upgrade_banner_click: {
     source: string;
@@ -74,6 +75,7 @@ export type KnownEventName = keyof EventProps;
 export type EventSchema = { required: readonly string[] };
 
 export const ANALYTICS_EVENTS = {
+  page_view: { required: ["path"] },
   upgrade_banner_impression: { required: ["source", "current_tier"] },
   upgrade_banner_click: { required: ["source", "current_tier", "target_tier"] },
   club_limit_upsell_impression: { required: ["current_tier", "limit"] },
