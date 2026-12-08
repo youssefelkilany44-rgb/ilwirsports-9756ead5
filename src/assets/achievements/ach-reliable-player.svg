@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" width="88" height="88" role="img" aria-label="reliable-player achievement, earned">
+<defs>
+<radialGradient id="bg-reliable-player" cx="0.5" cy="0.32" r="0.85">
+<stop offset="0" stop-color="#151a1f"/><stop offset="0.6" stop-color="#0e1113"/><stop offset="1" stop-color="#080a0c"/>
+</radialGradient>
+<linearGradient id="steel-reliable-player" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#8b96a2"/><stop offset="0.45" stop-color="#dde4ec"/><stop offset="0.75" stop-color="#aab4bf"/><stop offset="1" stop-color="#707a86"/></linearGradient>
+<linearGradient id="accent-reliable-player" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#b08d46"/><stop offset="0.45" stop-color="#f0cd78"/><stop offset="0.75" stop-color="#d4af5e"/><stop offset="1" stop-color="#96762f"/></linearGradient>
+<linearGradient id="sheen-reliable-player" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="glow-reliable-player" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#1aa870" stop-opacity="0.34"/><stop offset="0.55" stop-color="#1aa870" stop-opacity="0.12"/><stop offset="1" stop-color="#1aa870" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<ellipse cx="44" cy="44" rx="42" ry="42" fill="url(#glow-reliable-player)"/>
+<path d="M44 7 L72.5 15.5 V41 C72.5 60.5 61 72.5 44 80.5 C27 72.5 15.5 60.5 15.5 41 V15.5 Z" fill="none" stroke="#1aa870" stroke-width="9" opacity="0.1"/><path d="M44 7 L72.5 15.5 V41 C72.5 60.5 61 72.5 44 80.5 C27 72.5 15.5 60.5 15.5 41 V15.5 Z" fill="none" stroke="#1aa870" stroke-width="6" opacity="0.16"/><path d="M44 7 L72.5 15.5 V41 C72.5 60.5 61 72.5 44 80.5 C27 72.5 15.5 60.5 15.5 41 V15.5 Z" fill="none" stroke="#1aa870" stroke-width="3.6" opacity="0.24"/>
+<path d="M44 7 L72.5 15.5 V41 C72.5 60.5 61 72.5 44 80.5 C27 72.5 15.5 60.5 15.5 41 V15.5 Z" fill="url(#bg-reliable-player)" stroke="url(#steel-reliable-player)" stroke-width="2.6"/>
+<path d="M44 12 L67.5 19.5 V41 C67.5 57.5 58 68 44 75 C30 68 20.5 57.5 20.5 41 V19.5 Z" fill="none" stroke="url(#steel-reliable-player)" stroke-width="0.8" opacity="0.5"/>
+<path d="M44 7 L72.5 15.5 V41 C72.5 60.5 61 72.5 44 80.5 C27 72.5 15.5 60.5 15.5 41 V15.5 Z" fill="url(#sheen-reliable-player)"/>
+<circle cx="44" cy="41.5" r="12.5" fill="none" stroke="url(#steel-reliable-player)" stroke-width="2.6"/>
+<path d="M38 41.8 L42.5 46.3 L50.5 36.8" fill="none" stroke="url(#steel-reliable-player)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

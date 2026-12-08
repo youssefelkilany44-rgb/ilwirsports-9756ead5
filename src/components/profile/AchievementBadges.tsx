@@ -18,6 +18,7 @@ import type { AthleteAchievement } from "@/lib/athlete-stats.functions";
 import { useI18n } from "@/lib/i18n";
 import { hapticSelection } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { achievementArt } from "./achievement-art";
 import {
   Sheet,
   SheetContent,
@@ -98,6 +99,7 @@ export function AchievementBadges({ items }: { items: AthleteAchievement[] }) {
           {visibleItems.map((a, i) => {
             const pct = achievementPercent(a);
             const Icon = getAchievementIcon(a);
+            const art = achievementArt(a.id);
             const radius = 26;
             const circumference = 2 * Math.PI * radius;
             const dashOffset = circumference - (pct / 100) * circumference;
@@ -150,6 +152,18 @@ export function AchievementBadges({ items }: { items: AthleteAchievement[] }) {
                   </svg>
 
                   {/* Sculpted medallion well */}
+                  {art ? (
+                    <img
+                      src={art}
+                      alt=""
+                      aria-hidden
+                      draggable={false}
+                      className={cn(
+                        "relative h-11 w-11 transition-transform group-hover:scale-105",
+                        !a.unlocked && "opacity-45 grayscale",
+                      )}
+                    />
+                  ) : (
                   <div
                     className={cn(
                       "relative grid h-12 w-12 place-items-center rounded-full border transition-transform group-hover:scale-105",
@@ -160,6 +174,7 @@ export function AchievementBadges({ items }: { items: AthleteAchievement[] }) {
                   >
                     <Icon className="h-5 w-5" aria-hidden />
                   </div>
+                  )}
 
                   {/* Subtle corner lock pip or fraction pill */}
                   {!a.unlocked && a.progress ? (
@@ -214,6 +229,7 @@ function AchievementDetailSheet({
   const { t } = useI18n();
   const pct = achievement ? achievementPercent(achievement) : 0;
   const Icon = achievement ? getAchievementIcon(achievement) : Trophy;
+  const detailArt = achievement ? achievementArt(achievement.id) : undefined;
 
   return (
     <Sheet open={!!achievement} onOpenChange={onOpenChange}>
@@ -225,6 +241,15 @@ function AchievementDetailSheet({
           <div className="mx-auto w-full max-w-md">
             <SheetHeader className="pr-8 text-left">
               <div className="flex items-center gap-3">
+                {detailArt ? (
+                  <img
+                    src={detailArt}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className={cn("h-16 w-16 shrink-0", !achievement.unlocked && "opacity-45 grayscale")}
+                  />
+                ) : (
                 <div
                   className={cn(
                     "grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2",
@@ -235,6 +260,7 @@ function AchievementDetailSheet({
                 >
                   <Icon className="h-6 w-6" aria-hidden />
                 </div>
+                )}
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                     {t("profile.achievement.tier", { tier: achievement.tier })}
