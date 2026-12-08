@@ -6,7 +6,7 @@ import { APP_ORIGIN } from "@/lib/routes";
 
 export const Route = createFileRoute("/littleegyptshop/product/$slug")({
   validateSearch: (search: Record<string, unknown>) => ({
-    preview: search.preview === "1" || search.preview === "true",
+    preview: search.preview === "1" || search.preview === "true" || search.preview === true || search.preview === 1,
   }),
   head: ({ params }) => ({
     meta: [
