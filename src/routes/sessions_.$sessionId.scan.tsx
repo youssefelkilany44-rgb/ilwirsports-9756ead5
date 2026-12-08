@@ -601,7 +601,8 @@ function ScannerPage() {
     }
     const isUrl = /^ilwir:\/\/attend\/[0-9a-f-]{36}\/[0-9a-f-]{36}/i.test(v);
     const isUuid = /^[0-9a-f-]{36}$/i.test(v);
-    if (!isUrl && !isUuid) {
+    const isMemberId = /^ILW-[0-9a-f]{8}$/i.test(v);
+    if (!isUrl && !isUuid && !isMemberId) {
       setPreview({
         state: "ready",
         result: {
