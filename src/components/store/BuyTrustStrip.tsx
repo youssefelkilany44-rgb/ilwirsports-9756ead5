@@ -56,6 +56,8 @@ export function BuyTrustStrip({
   const { t } = useI18n();
   if (kind === "external_link") return null;
   const items = buyTrustItems(kind, { hideReturns });
+  // Two marks (returns hidden) must fill the row: a fixed 3-col grid left an empty third cell.
+  const cols = items.length === 2 ? "grid-cols-2" : "grid-cols-3";
   return (
     <ul
       data-testid="pdp-buy-trust-strip"
@@ -63,8 +65,8 @@ export function BuyTrustStrip({
       aria-label={t("store.pdp.trustStrip.label")}
       className={
         compact
-          ? "mt-1 grid grid-cols-3 gap-1 text-[10px] leading-tight text-mist"
-          : "mb-3 grid grid-cols-3 gap-2 text-[11px] leading-tight text-pearl/80"
+          ? `mt-1 grid ${cols} gap-1 text-[10px] leading-tight text-mist`
+          : `mb-3 grid ${cols} gap-2 text-[11px] leading-tight text-pearl/80`
       }
     >
       {items.map(({ icon: Icon, key }, i) => (

@@ -1482,8 +1482,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       </div>
 
       {/* === Hero: viewer + gallery + buy box === */}
-      <section className="relative grid grid-cols-1 gap-10 px-4 pb-12 pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:px-10 lg:pt-12">
-        <div className="min-w-0">
+      <section className="relative grid grid-cols-1 gap-10 px-4 pb-6 pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:px-10 lg:pb-8 lg:pt-12">
+        <div className="min-w-0 lg:sticky lg:top-24">
           {/* Gallery shell stays mounted across media selection: choosing the
               video swaps the ACTIVE hero frame only (heroOverride) and must
               never unmount the still collection — otherwise the shopper loses
@@ -2231,7 +2231,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/10 px-6 py-2.5 text-sm font-semibold text-amber-100 hover:bg-amber-400/20"
                 >
                   <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
                 </button>
@@ -2793,13 +2793,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           // Owner request 2026-10-05: kind-aware trust icons directly above
           // Buy. Below 420px the ≤80px bar budget (T083) wins; the same strip
           // renders in the page flow above the buy area instead.
-          <div className="hidden min-[420px]:block">
+          <div className="hidden min-[420px]:block lg:hidden">
             <BuyTrustStrip kind={kind} compact hideReturns={hideReturnsPromise} />
           </div>
         )}
         {priceReady && !added && goodsSavedCents > 0 && (
           <p
-            className="mt-1 hidden px-1 text-center text-[11px] font-semibold text-amber-300 min-[420px]:block"
+            className="mt-1 hidden px-1 text-center text-[11px] font-semibold text-amber-300 min-[420px]:block lg:hidden"
             data-testid="pdp-applied-benefit"
             data-benefit={appliedBenefit?.source ?? "none"}
           >
@@ -2816,7 +2816,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </p>
         )}
         {!added && (
-          <p className="mt-1 hidden px-1 text-center text-[11px] leading-snug text-amber-200/80 min-[420px]:block">
+          <p className="mt-1 hidden px-1 text-center text-[11px] leading-snug text-amber-200/80 min-[420px]:block lg:hidden">
             {t(psych.lineKey)}
           </p>
         )}
@@ -2941,7 +2941,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}
-            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10 max-[419px]:hidden"
+            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/10 px-6 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-400/20 max-[419px]:hidden lg:hidden"
           >
             <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
           </button>
@@ -3747,15 +3747,18 @@ function ShippingEstimate({ metadata }: { metadata?: unknown }) {
       data-testid="pdp-shipping-estimate"
       className="mt-4 rounded-2xl border border-border/80 bg-card/50 p-3.5"
     >
-      <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
-        <Truck className="h-3.5 w-3.5 text-amber-400" />
-        <span>{t("store.shipping.title")}</span>
+      <div className={customEstimate ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-1" : undefined}>
+        <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
+          <Truck className="h-3.5 w-3.5 text-amber-400" />
+          <span>{t("store.shipping.title")}</span>
+        </div>
+        {customEstimate && (
+          <p className="text-[11px] text-pearl/80">
+            {t("store.shipping.customPrefix", { estimate: customEstimate })}
+          </p>
+        )}
       </div>
-      {customEstimate ? (
-        <p className="mt-2 text-[11px] text-pearl/80">
-          {t("store.shipping.customPrefix", { estimate: customEstimate })}
-        </p>
-      ) : (
+      {customEstimate ? null : (
         <ul className="mt-2 space-y-1 text-[11px] text-pearl/80">
           <li className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
