@@ -16,6 +16,7 @@ import { persist } from "zustand/middleware";
 import { parseLocale as parseRouteLocale } from "@/lib/locales";
 import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
 import { ZH_EXTENDED_OVERRIDES } from "@/lib/i18n-zh-overrides";
+import { ZH_PDP_OVERRIDES } from "@/lib/i18n-zh-pdp";
 
 export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr", "zh"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -7767,7 +7768,7 @@ const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
       ...RELEASE_021_MESSAGES[locale],
       ...STAFF_LENS_MESSAGES[locale],
       ...ADMIN_CONNECTOR_MESSAGES[locale],
-      ...(locale === "zh" ? { ...ZH_CORE_OVERRIDES, ...ZH_EXTENDED_OVERRIDES } : {}),
+      ...(locale === "zh" ? { ...ZH_CORE_OVERRIDES, ...ZH_EXTENDED_OVERRIDES, ...ZH_PDP_OVERRIDES } : {}),
     };
     return all;
   },

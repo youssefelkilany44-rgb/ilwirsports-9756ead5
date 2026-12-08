@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { factualProductBenefits, readableProductParagraphs, authoredProductPillars, authoredProductBenefits, purchaseJourney } from "@/lib/store/merchandising-presentation";
-import { Moon, Flag, ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { Footprints, Backpack, Ribbon, Moon, Flag, ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { registerProductWebMcpTools } from "@/lib/webmcp/store-product-tools";
 import { readPdpSections } from "@/lib/store/pdp-sections";
@@ -201,6 +201,17 @@ const DIGITAL_FAQS: ReadonlyArray<{ qKey: string; aKey: string }> = [
     aKey: "store.pdp.faq.digitalFormat.answer",
   },
 ];
+
+/** Icon for a contents-list item, by keyword; falls back to a check mark. */
+function contentsIconFor(label: string) {
+  const l = label.toLowerCase();
+  if (/sleeve/.test(l)) return Wind;
+  if (/guard|shield/.test(l)) return Shield;
+  if (/sock/.test(l)) return Footprints;
+  if (/tape|band|wrap/.test(l)) return Ribbon;
+  if (/bag|backpack|pouch/.test(l)) return Backpack;
+  return Check;
+}
 
 const PDP_PILLAR_ROW = [
   { key: "iman", Icon: Moon },
@@ -2492,7 +2503,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   const tail = cut > 0 ? feature.slice(cut + 3) : "";
                   return (
                     <li key={feature} className="flex min-w-0 items-start gap-3 text-sm leading-6 text-pearl/85">
-                      <Check className="mt-1 h-4 w-4 shrink-0 text-pearl/70" />
+                      {(() => {
+                        const ItemIcon = productCopy.featuresAreContents ? contentsIconFor(head) : Check;
+                        return productCopy.featuresAreContents ? (
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-pearl/85">
+                            <ItemIcon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <ItemIcon className="mt-1 h-4 w-4 shrink-0 text-pearl/70" />
+                        );
+                      })()}
                       <span className="min-w-0 break-words">
                         <span className="font-semibold text-pearl">{head}</span>
                         {tail && <span className="block text-[13px] leading-5 text-pearl/70">{tail}</span>}
