@@ -1,4 +1,5 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
+import { track } from "@/lib/analytics";
 import { lazy, Suspense, useEffect } from "react";
 import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -638,6 +639,15 @@ function RootComponent() {
       }
     }
     captureCommerceAttribution();
+  }, [pathname]);
+  // Visitor-level live analytics: one page_view per SPA navigation. track()
+  // itself refuses worship paths and buffers/persists with session+visitor ids.
+  useEffect(() => {
+    track("page_view", {
+      path: pathname,
+      referrer: typeof document !== "undefined" ? document.referrer || null : null,
+      title: typeof document !== "undefined" ? document.title || null : null,
+    });
   }, [pathname]);
   // A publisher toggle is applied without a hard page refresh. Changes
   // broadcast to other same-origin tabs, while public /play also polls every
