@@ -125,6 +125,26 @@ export function MapLibreDiscoveryMap({
             clearTimeout(loadWatchdog);
             loadWatchdog = null;
           }
+          // The route wraps the map in an opacity-0 -> 1 intro transition
+          // (T094 mapOpen preset). With a warm CDN the first painted frame
+          // lands while the container is still transparent, the compositor
+          // drops it, and MapLibre (render-on-demand) never paints again —
+          // the canvas stays black until a camera move or resize. Force
+          // repaints after the intro window so the settled frame always
+          // reaches the screen. triggerRepaint only requests a frame, so
+          // these are no-ops when the intro never dropped anything.
+          const repaint = () => {
+            try {
+              map.triggerRepaint();
+            } catch {
+              /* ignore repaint after unmount */
+            }
+          };
+          requestAnimationFrame(() => {
+            repaint();
+            setTimeout(repaint, 350);
+            setTimeout(repaint, 800);
+          });
         });
 
         // If CSP/worker/network blocks vector tiles from ever loading, fall back
