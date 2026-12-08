@@ -705,15 +705,22 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const m = data.payload.match(
-      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
+      /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?([^\s]*))?/i,
     );
     let scannedSessionId: string;
     let participantId: string;
     let format: "url" | "uuid";
+    let hasLiveCredential = false;
     if (m) {
       scannedSessionId = m[1];
       participantId = m[2];
       format = "url";
+      // Mirror runScan: the ?c=<challenge>&n=<nonce> query is the proof of
+      // possession. A pasted payload without it can preview but never mark.
+      const qs = m[3] ?? "";
+      hasLiveCredential =
+        /(?:^|&)c=[0-9a-f-]{36}(?:&|$)/i.test(qs) &&
+        /(?:^|&)n=[0-9a-f]{32,}(?:&|$)/i.test(qs);
     } else if (/^[0-9a-f-]{36}$/i.test(data.payload)) {
       scannedSessionId = data.session_id;
       participantId = data.payload;
@@ -797,6 +804,30 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
         ok: false as const,
         reason: "not_unlocked" as const,
         message: "Player still pending payment or waitlist approval.",
+        format,
+        participant: part,
+      };
+    }
+    // Honest preview: only a payload carrying the live challenge credential
+    // can actually mark attendance (runScan refuses anything else). Calling
+    // a bare UUID or credential-less URL "ready to mark" sets the host up
+    // for a guaranteed failure.
+    if (format === "uuid") {
+      return {
+        ok: false as const,
+        reason: "needs_qr" as const,
+        message:
+          "Player found — a pasted ID can't verify attendance. Scan their live QR or use host-attested check-in.",
+        format,
+        participant: part,
+      };
+    }
+    if (!hasLiveCredential) {
+      return {
+        ok: false as const,
+        reason: "needs_qr" as const,
+        message:
+          "This QR has no live verification credential — ask the player to refresh their attendance pass.",
         format,
         participant: part,
       };
