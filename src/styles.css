@@ -2160,3 +2160,262 @@ html.light .ilwir-crystal-subcard-done {
   .badge-unlock .sweep-wrap { display: none; }
 }
 @keyframes badge-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/*
+ * LITTLE EGYPT SHOP — scoped theme (route /littleegyptshop only).
+ * Navy (60) / ivory (30) / gold+garnet (10). Gold sheen is a transform-only
+ * shimmer, disabled under prefers-reduced-motion. Type is deliberately large
+ * for an older audience; tap targets >= 48px.
+ */
+.les {
+  --les-navy: #151a28;
+  --les-navy-card: #252a3d;
+  --les-ivory: #f4efe6;
+  --les-limestone: #d9cfbf;
+  --les-gold: #d79c46;
+  --les-champagne: #f2c56e;
+  --les-garnet: #a6192e;
+  min-height: 100dvh;
+  background: var(--les-navy);
+  color: var(--les-ivory);
+  font-size: 18px;
+  line-height: 1.55;
+  padding: 16px 16px 96px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.les-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 20px;
+}
+.les-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.les-eyebrow {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--les-gold);
+  letter-spacing: 0.02em;
+}
+.les-tagline {
+  margin: 0;
+  font-size: 14px;
+  color: var(--les-limestone);
+  font-style: italic;
+}
+.les-cartlink {
+  margin-left: auto;
+  color: var(--les-ivory);
+  border: 1px solid var(--les-gold);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.les-hero { padding: 8px 0 16px; }
+.les-title {
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 0 0 8px;
+  font-weight: 800;
+}
+.les-sub {
+  color: var(--les-limestone);
+  margin: 0 0 12px;
+}
+.les-sheen {
+  background: linear-gradient(
+    100deg,
+    var(--les-gold) 20%,
+    var(--les-champagne) 40%,
+    #fff2d9 50%,
+    var(--les-champagne) 60%,
+    var(--les-gold) 80%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: les-sheen-slide 6s linear infinite;
+}
+@keyframes les-sheen-slide {
+  from { background-position: 200% 0; }
+  to { background-position: 0% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .les-sheen { animation: none; background-position: 50% 0; }
+}
+.les-preview-note {
+  font-size: 14px;
+  color: var(--les-limestone);
+}
+.les-preview-badge {
+  display: inline-block;
+  background: var(--les-garnet);
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-right: 6px;
+}
+.les-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.les-filter-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--les-limestone);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 2px;
+}
+.les-chip {
+  border: 1px solid var(--les-gold);
+  background: transparent;
+  color: var(--les-ivory);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 16px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.les-chip.on {
+  background: var(--les-gold);
+  color: var(--les-navy);
+  font-weight: 700;
+}
+.les-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 8px;
+}
+.les-feed article,
+.les-card-body,
+.les-pdp {
+  min-width: 0;
+}
+.les-feed article {
+  background: var(--les-navy-card);
+  border: 1px solid rgba(215, 156, 70, 0.35);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.les-card-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  background: var(--les-navy-card);
+}
+.les-card-noimg { min-height: 200px; }
+.les-card-body { padding: 16px; }
+.les-card-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.les-price {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 4px 0 10px;
+}
+.les-price-ask {
+  display: inline-block;
+  color: var(--les-champagne);
+  font-weight: 700;
+  font-size: 17px;
+  margin: 4px 0 10px;
+}
+.les-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.les-cta {
+  display: inline-block;
+  background: var(--les-garnet);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  padding: 14px 22px;
+  font-size: 18px;
+  font-weight: 700;
+  min-height: 52px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+.les-cta-wa { background: #1f7a4d; }
+.les-details {
+  color: var(--les-ivory);
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: none;
+  border: none;
+  padding: 12px 4px;
+  cursor: pointer;
+}
+.les-empty { padding: 32px 0; text-align: center; }
+.les-empty h2 { font-size: 24px; margin: 0 0 8px; }
+.les-empty p { color: var(--les-limestone); margin: 0 0 16px; }
+.les-cartlist {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.les-cartline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--les-navy-card);
+  border: 1px solid rgba(215, 156, 70, 0.35);
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 17px;
+}
+.les-qty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.les-qty button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--les-gold);
+  background: transparent;
+  color: var(--les-ivory);
+  font-size: 22px;
+  cursor: pointer;
+}
+.les-clearbtn { margin-top: 12px; }
+.les-footer {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(215, 156, 70, 0.25);
+  color: var(--les-limestone);
+  font-size: 15px;
+  text-align: center;
+}
