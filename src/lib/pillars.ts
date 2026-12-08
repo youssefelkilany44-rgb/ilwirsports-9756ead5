@@ -12,7 +12,7 @@ export const PILLARS: { id: PillarId; label: string; enabled: boolean }[] = [
   { id: "iman", label: "Iman", enabled: true },
   { id: "leadership", label: "Leadership", enabled: true },
   { id: "workrate", label: "Workrate", enabled: true },
-  { id: "ikhlas", label: "Ikhlas", enabled: true },
+  { id: "ikhlas", label: "Ikhlas", enabled: false },
   { id: "respect", label: "Respect", enabled: true },
 ];
 

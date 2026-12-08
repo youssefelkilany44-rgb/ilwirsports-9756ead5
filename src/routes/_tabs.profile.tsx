@@ -110,6 +110,7 @@ import { ReputationRadarError } from "@/components/profile/ReputationRadarError"
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
+import { PillarBadgesRow } from "@/components/profile/PillarBadgesRow";
 import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
@@ -848,6 +849,7 @@ function ProfilePage() {
             playerName={profile?.display_name ?? profile?.username ?? "ILWIR Athlete"}
           />
           <AchievementBadges items={athleteStatsQ.data.achievements} />
+          <PillarBadgesRow />
           {user && profile ? (
             <ProfileCardExport
               userId={user.id}
