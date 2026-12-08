@@ -96,7 +96,7 @@ BEGIN
       (session_id, user_id, kind, scanner_id, decision, confidence, reasons)
     VALUES (
       _session_id, v_actor, 'self_rotating_code', v_actor, 'reject', 0,
-      jsonb_build_array('invalid_code'));
+      ARRAY['invalid_code']::text[]);
     RETURN jsonb_build_object(
       'decision', 'reject', 'confidence', 0,
       'reasons', jsonb_build_array('invalid_code'));

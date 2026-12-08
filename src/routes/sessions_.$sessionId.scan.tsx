@@ -385,7 +385,7 @@ function ScannerPage() {
     );
   }
 
-  async function handleDecoded(payload: string) {
+  async function handleDecoded(payload: string, source: "camera" | "manual" = "camera") {
     const now = Date.now();
     if (
       lastPayload.current &&
@@ -412,6 +412,7 @@ function ScannerPage() {
         data: {
           session_id: sessionId,
           payload,
+          source,
           scanner_geo: geo ? { lat: geo.lat, lng: geo.lng } : null,
         },
       });
@@ -523,7 +524,7 @@ function ScannerPage() {
     }
     setManualValue("");
     setPreview({ state: "idle" });
-    await handleDecoded(v);
+    await handleDecoded(v, "manual");
   }
 
   // Debounced auto-detect + lookup as the host pastes/types a payload.
@@ -934,7 +935,9 @@ function ManualPreview({ state, result }: { state: "loading" | "ready"; result?:
                       ? "Not on roster"
                       : reason === "invalid_qr"
                         ? "Invalid format"
-                        : "Unavailable"}
+                        : reason === "needs_qr"
+                          ? "Live QR required"
+                          : "Unavailable"}
         </p>
         <p className="truncate font-display text-sm font-bold text-pearl">
           {profile?.display_name ?? profile?.username ?? result.message ?? "—"}
