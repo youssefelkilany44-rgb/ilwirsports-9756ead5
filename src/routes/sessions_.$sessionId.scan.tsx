@@ -23,6 +23,8 @@ import {
   lookupParticipantForScan,
   checkinWithRotatingCode,
   getSessionCheckinCode,
+  hostCheckInWithPlayerCode,
+  hostUndoPlayerCodeCheckin,
 } from "@/lib/attendance.functions";
 import { AttendanceDecisionChip } from "@/components/sessions/QrAttendancePass";
 import { requestBestLocation, type GeoCoords } from "@/lib/attendance/presence";
@@ -76,12 +78,14 @@ export const Route = createFileRoute("/sessions_/$sessionId/scan")({
 
 type ScanReason =
   | "ok"
+  | "found"
   | "already"
   | "invalid_qr"
   | "wrong_session"
   | "not_host"
   | "not_found"
   | "not_unlocked"
+  | "rate_limited"
   | "session_cancelled"
   | "session_ended"
   | "permission_denied"
@@ -226,6 +230,20 @@ function reasonStyle(reason: ScanReason) {
         accent: "text-destructive",
         chipBg: "bg-destructive/15",
       };
+    case "found":
+      return {
+        icon: CheckCircle2,
+        ring: "border-emerald-core/40",
+        accent: "text-emerald-glow",
+        chipBg: "bg-emerald-core/20",
+      };
+    case "rate_limited":
+      return {
+        icon: Clock,
+        ring: "border-[var(--border-active-gold)]",
+        accent: "text-gold",
+        chipBg: "bg-gold/15",
+      };
     case "not_unlocked":
       return {
         icon: Clock,
@@ -306,6 +324,10 @@ function ScannerPage() {
   } | null>(null);
   const [backupCode, setBackupCode] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
+  const [playerCode, setPlayerCode] = useState("");
+  const [playerCodeBusy, setPlayerCodeBusy] = useState(false);
+  const [playerCodePreview, setPlayerCodePreview] = useState<any>(null);
+  const [playerCodeResult, setPlayerCodeResult] = useState<any>(null);
   const [backupResult, setBackupResult] = useState<{
     decision: string;
     confidence: number;
@@ -316,6 +338,8 @@ function ScannerPage() {
   const scan = useServerFn(scanAttendance);
   const lookup = useServerFn(lookupParticipantForScan);
   const submitBackup = useServerFn(checkinWithRotatingCode);
+  const submitPlayerCode = useServerFn(hostCheckInWithPlayerCode);
+  const undoPlayerCode = useServerFn(hostUndoPlayerCodeCheckin);
   const fetchHostCode = useServerFn(getSessionCheckinCode);
 
   // Prime the scanner's location once (best-of-3 ≤ 8 s). Denied/unavailable
@@ -513,6 +537,47 @@ function ScannerPage() {
     }
   }
 
+  // Player's 6-character check-in code (FR-G08): step 1 previews WHO the
+  // code belongs to; step 2 (Confirm) consumes it. Undo is available on the
+  // result while the server-side 15-minute window is open.
+  async function submitPlayerCodeFlow(e: React.FormEvent, confirm: boolean) {
+    e.preventDefault();
+    const code = playerCode.replace(/[^a-z0-9]/gi, "").toUpperCase();
+    if (code.length !== 6 || playerCodeBusy) return;
+    setPlayerCodeBusy(true);
+    try {
+      const r: any = await submitPlayerCode({
+        data: { session_id: sessionId, code, confirm },
+      });
+      if (!confirm && r?.found && r?.needs_confirm) {
+        setPlayerCodePreview(r);
+        setPlayerCodeResult(null);
+      } else {
+        setPlayerCodeResult(r);
+        setPlayerCodePreview(null);
+        if (r?.found && r?.changed) setPlayerCode("");
+      }
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not check that code.");
+    } finally {
+      setPlayerCodeBusy(false);
+    }
+  }
+
+  async function undoPlayerCodeFlow(participantId: string) {
+    setPlayerCodeBusy(true);
+    try {
+      await undoPlayerCode({ data: { participant_id: participantId } });
+      toast.success("Check-in undone.");
+      setPlayerCodeResult(null);
+      setPlayerCodePreview(null);
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not undo that check-in.");
+    } finally {
+      setPlayerCodeBusy(false);
+    }
+  }
+
   async function submitManual(e: React.FormEvent) {
     e.preventDefault();
     const v = manualValue.trim();
@@ -686,7 +751,7 @@ function ScannerPage() {
               className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Keyboard className="h-4 w-4" />
-              Manual
+              Find player
             </button>
           </div>
 
@@ -735,14 +800,13 @@ function ScannerPage() {
             </div>
           )}
 
-          {/* FR-G08 accessible fallback. The host reads out their rotating
-            6-character code; the player can type it into their pass. The
-            scanner mirrors the entry so a code can be checked from either
-            surface — the same server checks apply. */}
+          {/* Host self check-in (FR-G08): the host is often a player too.
+            Entering the session code here checks in the signed-in host only —
+            players check in via their own 6-letter code in the panel below. */}
           <div className="mt-4 rounded-2xl border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                <Keyboard className="h-3.5 w-3.5" /> Backup code
+                <Keyboard className="h-3.5 w-3.5" /> Your check-in code
               </p>
               {hostCode && (
                 <p
@@ -755,8 +819,7 @@ function ScannerPage() {
               )}
             </div>
             <p className="mt-1 text-[11px] text-mist">
-              If the camera isn't working, read out the code above. A player can also type their
-              6-character backup code here.
+              Can't scan your own QR? Enter your code here to check yourself in.
             </p>
             <form onSubmit={submitBackupCode} className="mt-2 flex gap-2">
               <input
@@ -772,14 +835,15 @@ function ScannerPage() {
                 inputMode="text"
                 autoComplete="one-time-code"
                 maxLength={6}
-                aria-label="6-character backup code"
+                dir="ltr"
+                aria-label="Your 6-character check-in code"
                 placeholder="ABC123"
-                className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 font-mono text-sm uppercase tracking-[0.3em] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+                className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-3 font-mono text-sm uppercase tracking-[0.3em] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none min-h-[44px]"
               />
               <button
                 type="submit"
                 disabled={backupBusy || backupCode.length !== 6}
-                className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
+                className="rounded-xl bg-gradient-emerald px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40 min-h-[44px]"
               >
                 {backupBusy ? "Checking…" : "Check"}
               </button>
@@ -795,6 +859,99 @@ function ScannerPage() {
             )}
           </div>
 
+          {/* FR-G08: the host types the 6-letter check-in code shown on the
+            player's pass. Two steps: the code names the player, Confirm
+            checks them in, Undo is offered while the window is open. */}
+          <div className="mt-4 rounded-2xl border border-border bg-card p-3">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              <Keyboard className="h-3.5 w-3.5" /> Check in with code
+            </p>
+            <p className="mt-1 text-[11px] text-mist">
+              Ask the player for the 6-letter code on their pass.
+            </p>
+            <form onSubmit={(e) => submitPlayerCodeFlow(e, false)} className="mt-2 flex gap-2">
+              <input
+                value={playerCode}
+                onChange={(e) => {
+                  setPlayerCode(
+                    e.target.value
+                      .replace(/[^a-z0-9]/gi, "")
+                      .toUpperCase()
+                      .slice(0, 6),
+                  );
+                  setPlayerCodePreview(null);
+                  setPlayerCodeResult(null);
+                }}
+                inputMode="text"
+                autoComplete="off"
+                maxLength={6}
+                dir="ltr"
+                aria-label="Player's 6-letter check-in code"
+                placeholder="ABC DEF"
+                className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-3 font-mono text-sm uppercase tracking-[0.3em] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none min-h-[44px]"
+              />
+              <button
+                type="submit"
+                disabled={playerCodeBusy || playerCode.length !== 6}
+                className="rounded-xl bg-gradient-emerald px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40 min-h-[44px]"
+              >
+                {playerCodeBusy && !playerCodePreview ? "Checking…" : "Look up"}
+              </button>
+            </form>
+            {playerCodePreview?.found && playerCodePreview?.needs_confirm && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-emerald-core/40 bg-black/30 p-2.5" data-testid="player-code-preview">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                    Player found
+                  </p>
+                  <p className="truncate font-display text-sm font-bold text-pearl">
+                    {playerCodePreview.player?.display_name ?? playerCodePreview.player?.username ?? "Player"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => submitPlayerCodeFlow(e, true)}
+                  disabled={playerCodeBusy}
+                  className="rounded-xl bg-gradient-emerald px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40 min-h-[44px]"
+                  data-testid="player-code-confirm"
+                >
+                  {playerCodeBusy ? "Checking…" : "Confirm"}
+                </button>
+              </div>
+            )}
+            {playerCodeResult && (
+              <div className="mt-3" data-testid="player-code-result">
+                {playerCodeResult.found && playerCodeResult.changed ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-core/40 bg-black/30 p-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                        Checked in
+                      </p>
+                      <p className="truncate font-display text-sm font-bold text-pearl">
+                        {playerCodeResult.player?.display_name ?? playerCodeResult.player?.username ?? "Player"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => undoPlayerCodeFlow(playerCodeResult.participant_id)}
+                      disabled={playerCodeBusy}
+                      className="rounded-xl border border-border bg-black/30 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 min-h-[44px]"
+                      data-testid="player-code-undo"
+                    >
+                      Undo
+                    </button>
+                  </div>
+                ) : (
+                  <AttendanceDecisionChip
+                    decision={playerCodeResult.decision}
+                    reasons={playerCodeResult.reasons}
+                    confidence={playerCodeResult.confidence}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
           <AnimatePresence initial={false}>
             {manualOpen && (
               <motion.form
@@ -805,22 +962,26 @@ function ScannerPage() {
                 className="mt-4 overflow-hidden rounded-2xl border border-border bg-card p-3"
               >
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                  Manual entry — paste participant ID or QR payload
+                  Find player (member ID)
+                </p>
+                <p className="mt-1 text-[11px] text-mist">
+                  Shows the name only. Does not check them in.
                 </p>
                 <div className="mt-2 flex gap-2">
                   <input
                     value={manualValue}
                     onChange={(e) => setManualValue(e.target.value)}
-                    placeholder="ilwir://attend/… or participant UUID"
-                    className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+                    aria-label="Player's member ID (starts with ILW-)"
+                    placeholder="ILW-XXXXXXXX"
+                    className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-3 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none min-h-[44px]"
                   />
                   <button
                     type="submit"
                     disabled={
                       preview.state === "loading" ||
-                      (preview.state === "ready" && preview.result?.ok === false)
+                      (preview.state === "ready" && preview.result?.reason !== "ok")
                     }
-                    className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
+                    className="rounded-xl bg-gradient-emerald px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40 min-h-[44px]"
                   >
                     Mark
                   </button>
@@ -916,28 +1077,40 @@ function ManualPreview({ state, result }: { state: "loading" | "ready"; result?:
   const positive = result.ok === true && reason === "ok";
   return (
     <div className={`mt-3 flex items-center gap-3 rounded-xl border bg-black/30 p-2.5 ${s.ring}`}>
-      <div className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}>
-        <Icon className="h-4 w-4" />
-      </div>
+      {profile?.avatar_url ? (
+        <img
+          src={profile.avatar_url}
+          alt=""
+          className="h-9 w-9 rounded-full object-cover"
+        />
+      ) : (
+        <div className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}>
+          <Icon className="h-4 w-4" />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <p className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}>
           {reason === "ok"
             ? "Ready to mark attended"
-            : reason === "already"
-              ? "Already attended"
-              : reason === "not_unlocked"
-                ? "Not unlocked"
-                : reason === "wrong_session"
-                  ? "Wrong session"
-                  : reason === "not_host"
-                    ? "Host only"
-                    : reason === "not_found"
-                      ? "Not on roster"
-                      : reason === "invalid_qr"
-                        ? "Invalid format"
-                        : reason === "needs_qr"
-                          ? "Live QR required"
-                          : "Unavailable"}
+            : reason === "found"
+              ? "Player found"
+              : reason === "already"
+                ? "Already attended"
+                : reason === "not_unlocked"
+                  ? "Not unlocked"
+                  : reason === "wrong_session"
+                    ? "Wrong session"
+                    : reason === "not_host"
+                      ? "Host only"
+                      : reason === "not_found"
+                        ? "Not on roster"
+                        : reason === "rate_limited"
+                          ? "Too many attempts"
+                          : reason === "invalid_qr"
+                            ? "Invalid format"
+                            : reason === "needs_qr"
+                              ? "Live QR required"
+                              : "Unavailable"}
         </p>
         <p className="truncate font-display text-sm font-bold text-pearl">
           {profile?.display_name ?? profile?.username ?? result.message ?? "—"}

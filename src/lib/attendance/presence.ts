@@ -321,6 +321,10 @@ const REASON_KEYS: Record<string, string> = {
   already_checked_in: "sqr.reason.alreadyCheckedIn",
   legacy_static_token: "sqr.reason.legacyStaticToken",
   legacy_self_review_pending: "sqr.reason.legacySelfReviewPending",
+  code_not_found: "sqr.reason.codeNotFound",
+  code_expired: "sqr.reason.codeExpired",
+  code_ambiguous: "sqr.reason.codeAmbiguous",
+  rate_limited: "sqr.reason.rateLimited",
 };
 
 /** Server `reasons[]` tokens → i18n keys; components render t(key). */
@@ -361,6 +365,7 @@ export function attendanceErrorCopy(message: string | null | undefined): string 
   if (m.includes("presence_rate_limited")) return "Too many location pings — one moment.";
   if (m.includes("challenge_rate_limited")) return "Too many code refreshes — one moment.";
   if (m.includes("invalid_code")) return "That code wasn't recognised.";
+  if (m.includes("nothing_to_undo")) return "Nothing to undo — the check-in window has passed or it wasn't yours.";
   if (m.includes("already_checked_in")) return "You're already checked in.";
   if (m.includes("session_not_found")) return "This session is no longer available.";
   if (m.includes("not_unlocked")) return "Your pass isn't unlocked yet.";
@@ -428,6 +433,40 @@ export async function checkinWithRotatingCodeCore(
   });
   if (error) throw new Error(attendanceErrorCopy(error.message));
   return data as { decision: AttendanceDecision; confidence: number; reasons: string[] };
+}
+
+export async function hostCheckInWithPlayerCodeCore(
+  supabase: any,
+  args: { session_id: string; code: string; confirm?: boolean },
+) {
+  const { data, error } = await supabase.rpc("host_check_in_with_player_code", {
+    _session_id: args.session_id,
+    _code: args.code,
+    _confirm: args.confirm ?? false,
+  });
+  if (error) throw new Error(attendanceErrorCopy(error.message));
+  return data as {
+    found: boolean;
+    changed?: boolean;
+    needs_confirm?: boolean;
+    participant_id?: string;
+    player?: { display_name?: string | null; username?: string | null; avatar_url?: string | null };
+    checked_in_at?: string | null;
+    decision: string;
+    confidence: number;
+    reasons: string[];
+  };
+}
+
+export async function hostUndoPlayerCodeCheckinCore(
+  supabase: any,
+  args: { participant_id: string },
+) {
+  const { data, error } = await supabase.rpc("host_undo_player_code_checkin", {
+    _participant_id: args.participant_id,
+  });
+  if (error) throw new Error(attendanceErrorCopy(error.message));
+  return data as { ok: boolean; participant_id: string };
 }
 
 export async function resolveAttendanceReviewCore(

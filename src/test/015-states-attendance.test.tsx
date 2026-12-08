@@ -45,7 +45,7 @@ describe("T085 scanner — decisions, backup code, anomaly gate, co-hosts", () =
   });
 
   it("accepts a typed 6-char backup code with a checking state", () => {
-    expect(SCAN).toContain('aria-label="6-character backup code"');
+    expect(SCAN).toContain('aria-label="Your 6-character check-in code"');
     expect(SCAN).toContain("Checking…");
   });
 

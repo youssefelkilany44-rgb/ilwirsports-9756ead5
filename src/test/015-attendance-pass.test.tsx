@@ -247,9 +247,9 @@ describe("T051 QrAttendancePass — aria-live + backup code", () => {
 
     const live = screen.getByTestId("pass-live");
     expect(live.getAttribute("aria-live")).toBe("polite");
-    await waitFor(() => expect(live.textContent ?? "").toMatch(/Backup code ABCDEF/));
+    await waitFor(() => expect(live.textContent ?? "").toMatch(/check-in code ABCDEF/i));
 
     const backup = screen.getByTestId("backup-code");
-    expect(backup.textContent ?? "").toContain(BACKUP);
+    expect((backup.textContent ?? "").replace(/\s+/g, "")).toContain(BACKUP);
   });
 });
