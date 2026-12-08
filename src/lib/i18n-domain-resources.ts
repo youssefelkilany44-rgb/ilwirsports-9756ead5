@@ -127,6 +127,7 @@ const DOMAIN_FILES = [
 
 const en = {
   ...arenaStandaloneCopy.en,
+  ...lesCopy.en,
   ...sessionsArenaCopy.en,
   ...sessionsAttendanceCopy.en,
   ...onboardingDataCopy.en,
