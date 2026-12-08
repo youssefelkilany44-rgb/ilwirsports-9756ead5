@@ -138,12 +138,12 @@ describe("route bars dock (no floating strip on nav-less routes)", () => {
 });
 
 describe("T083 PDP compact budget (additive, docking untouched)", () => {
-  it("PDP: sticky bar carries the title+price meta line inside the ≤80px budget", () => {
+  it("PDP: sticky bar is a single Add to cart line inside the ≤80px budget", () => {
     const pdp = read("src/components/store/ProductDetail.tsx");
+    // Muse review: the repeated name/price header is hidden; the price rides in the CTA.
     expect(pdp).toContain('data-testid="pdp-sticky-meta"');
-    expect(pdp).toContain('data-testid="pdp-sticky-title"');
-    // D-097: 2pt top padding (was 4pt) keeps the real height ≤80px at 375px.
-    expect(pdp).toContain("pt-0.5 min-[420px]:pt-2");
-    expect(pdp).toContain("mt-1 min-[420px]:mt-1.5 flex flex-wrap");
+    expect(pdp).toContain('className="hidden min-w-0 items-baseline');
+    expect(pdp).toContain('data-testid="pdp-sticky-price"');
+    expect(pdp).toContain("px-3 min-[360px]:px-4 pt-2 shadow-");
   });
 });

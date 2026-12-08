@@ -367,7 +367,7 @@ export function ProductPaymentChips({
   // checkout based on the informational selected_rails projection.
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
-    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 text-xs text-mist">Checking current payment options…</p>;
+    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">Checking current payment options…</p>;
   }
 
   if (isPowerUp && resolved.rails.includes("hitpay")) {
@@ -385,9 +385,9 @@ export function ProductPaymentChips({
   const displayed = checkoutReady ? resolved.rails : (resolved.selected_rails ?? resolved.rails);
   const selections = (
     [
-      ["hitpay", "HitPay (Card/FPX)", "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"],
-      ["duitnow", "DuitNow QR", "border-amber-500/20 bg-amber-500/10 text-amber-300"],
-      ["whatsapp", "WhatsApp Order", "border-sky-500/20 bg-sky-500/10 text-sky-300"],
+      ["hitpay", "HitPay (Card/FPX)", "border-border bg-transparent text-pearl/80"],
+      ["duitnow", "DuitNow QR", "border-border bg-transparent text-pearl/80"],
+      ["whatsapp", "WhatsApp Order", "border-border bg-transparent text-pearl/80"],
     ] as const
   ).filter(([rail]) => displayed.includes(rail));
 
@@ -2779,7 +2779,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
         data-docked="bottom"
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-0.5 min-[420px]:pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{
@@ -2795,7 +2795,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             The duplicate price is aria-hidden so screen readers hear it once. */}
         <div
           data-testid="pdp-sticky-meta"
-          className="flex min-w-0 items-baseline gap-1.5 text-[11px] leading-[16px]"
+          className="hidden min-w-0 items-baseline gap-1.5 text-[11px] leading-[16px]"
         >
           <span
             data-testid="pdp-sticky-title"
@@ -2850,7 +2850,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             T083: below 420px the bar compacts to meta + CTA only (the
             stepper, cart shortcut, trust rail and benefit/psych lines live
             on in the buy box) so the base bar fits the ≤80px budget. */}
-        <div className="mt-1 min-[420px]:mt-1.5 flex flex-wrap items-center gap-2">
+        <div className="mt-0 min-[420px]:mt-1.5 flex flex-wrap items-center gap-2">
           {isPurchasable && (
             <div className="hidden min-[420px]:inline-flex order-1 shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
               <button
@@ -3077,13 +3077,9 @@ export function RatingSummary({
   const { t } = useI18n();
   const count = reviews?.length ?? 0;
   const canLink = !!productSlug && source !== "preview";
-  if (count === 0) {
-    return (
-      <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-mist">
-         <Star className="h-3 w-3 text-amber-300" /> {t("store.product.beFirst")}
-      </p>
-    );
-  }
+  // Zero reviews: no empty rating near the price. The reviews section lower on
+  // the page carries the single "be the first" prompt.
+  if (count === 0) return null;
   const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
   const avg = sum / count;
   const inner = (

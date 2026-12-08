@@ -19,7 +19,7 @@ export function QuantityBreaks({
   const hasBadge = tiers.some((x) => !!x.badge);
   return (
     <div className="mb-5">
-      <p className="text-[11px] uppercase tracking-[0.25em] text-mist">{t("store.qb.heading")}</p>
+      <p className="text-[11px] uppercase tracking-[0.25em] text-pearl/70">{t("store.qb.heading")}</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {tiers.map((tier) => {
           const active = selectedVariantId === tier.variantId;
@@ -57,17 +57,17 @@ export function QuantityBreaks({
                     {formatPrice(tier.compareAtCents)}
                   </span>
                 ) : null}
-                <span className="block whitespace-nowrap font-display text-[12px] font-bold uppercase tracking-[0.06em] text-gold">
+                <span className="block whitespace-nowrap font-display text-[13px] font-bold uppercase tracking-[0.06em] text-pearl">
                   {formatPrice(tier.priceCents)}
                 </span>
                 {tier.qty > 1 && (
-                  <span className="block text-[11px] text-mist">
+                  <span className="block text-[11px] text-pearl/70">
                     {t("store.qb.each", { price: formatPrice(tier.eachCents) })}
                   </span>
                 )}
               </span>
               {tier.saveCents > 0 && (
-                <span className="mt-1 block text-[10px] font-medium text-emerald-300">
+                <span className="mt-1 block text-[11px] font-medium text-pearl/75">
                   {t("store.qb.save", { amount: formatPrice(tier.saveCents) })}
                 </span>
               )}

@@ -36,6 +36,17 @@ import {
 } from "@/hooks/use-pwa-install";
 
 const DISMISS_KEY = "ilwir-push-prompt-dismissed";
+const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function dismissedRecently(): boolean {
+  try {
+    if (sessionStorage.getItem(DISMISS_KEY) === "1") return true;
+    const at = Number(localStorage.getItem(DISMISS_KEY));
+    return Number.isFinite(at) && at > 0 && Date.now() - at < DISMISS_TTL_MS;
+  } catch {
+    return false;
+  }
+}
 
 export function PushPromptBanner() {
   const { user, loading: authLoading } = useAuth();
@@ -54,13 +65,13 @@ export function PushPromptBanner() {
       setVisible(false);
       return;
     }
-    if (sessionStorage.getItem(DISMISS_KEY) === "1") {
+    if (dismissedRecently()) {
       setVisible(false);
       return;
     }
 
     const evaluate = () => {
-      if (sessionStorage.getItem(DISMISS_KEY) === "1") {
+      if (dismissedRecently()) {
         setVisible(false);
         return;
       }
@@ -107,6 +118,7 @@ export function PushPromptBanner() {
   const dismiss = () => {
     try {
       sessionStorage.setItem(DISMISS_KEY, "1");
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {
       /* ignore */
     }
@@ -174,7 +186,7 @@ export function PushPromptBanner() {
             : status ?? t("notifications.banner.desc")}
         </p>
       </div>
-      <Button size="sm" onClick={handleAction} disabled={busy} className="shrink-0">
+      <Button size="sm" variant="outline" onClick={handleAction} disabled={busy} className="shrink-0 border-border bg-transparent text-pearl hover:bg-white/5">
         {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
         {isIosNotInstalled
           ? t("notifications.banner.iosInstallCta")
