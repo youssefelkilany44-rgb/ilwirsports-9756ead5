@@ -68,7 +68,7 @@ export function PillarBadgesRow() {
   const byPillar = new Map<PillarId, PillarProgress>(data.progress.map((p) => [p.pillar, p]));
 
   return (
-    <section data-testid="pillar-badges" className="mx-5 mt-4 rounded-2xl border border-gold/30 bg-card/85 p-4 backdrop-blur-md">
+    <section data-testid="pillar-badges" className="mt-4 rounded-2xl border border-gold/30 bg-card/85 p-4 backdrop-blur-md">
       <p className="mb-3 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold">Pillars</p>
       <div className="grid grid-cols-4 gap-2">
         {PILLARS_ENABLED.map((p) => {
@@ -104,7 +104,7 @@ export function PillarBadgesRow() {
                 )}
                 <PillarBadge pillar={p.id} tier={shown} earned={earned} size={52} animateUnlock={animate.has(`${p.id}:${shown}`)} />
               </span>
-              <span className={cn("w-full text-center text-[10px] font-semibold uppercase tracking-[0.06em] [overflow-wrap:anywhere]", earned ? "text-pearl" : "text-mist")}>
+              <span className={cn("w-full text-center text-[9px] font-semibold uppercase tracking-[0.02em] sm:text-[10px]", earned ? "text-pearl" : "text-mist")}>
                 {COPY[p.id].name}
               </span>
             </button>
