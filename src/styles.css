@@ -1306,6 +1306,14 @@ html:not(.light) .maplibregl-ctrl-icon {
 }
 
 /* Luxury dark basemap styling for OSM tiles across discovery and venue maps */
+/* The global img reset (max-width: 100%) clamps absolutely positioned Leaflet
+   tiles against a zero-width tile container, collapsing every tile to 0px wide
+   and leaving a blank map whenever the Leaflet fallback renders (discovery map
+   slow-load fallback and non-WebGL venue maps). Leaflet sizes tiles inline, so
+   opt tiles out of the reset. */
+.leaflet-tile {
+  max-width: none !important;
+}
 .ilwir-dark-map .leaflet-tile {
   /* OSM-first: preserve readable roads, labels and place colours; no dark inversion. */
   filter: saturate(0.96) contrast(1.04);
