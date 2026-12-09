@@ -23,6 +23,7 @@ import {
 import { createLesWhatsappOrder } from "@/lib/les/orders.server";
 import { startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { saveLesGuestOrder } from "@/lib/les/orders";
+import { readLesCountry } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesFooter } from "@/components/les/LesFooter";
@@ -59,7 +60,7 @@ function readForm(): FormState {
   if (typeof window === "undefined") return EMPTY_FORM;
   try {
     const raw = window.sessionStorage.getItem(FORM_KEY);
-    return raw ? { ...EMPTY_FORM, ...JSON.parse(raw) } : EMPTY_FORM;
+    return raw ? { ...EMPTY_FORM, ...JSON.parse(raw) } : { ...EMPTY_FORM, country: readLesCountry() };
   } catch {
     return EMPTY_FORM;
   }
@@ -375,6 +376,11 @@ export function LesCheckout({ rail }: { rail?: string }) {
             <button type="button" className="les-buynow les-placeorder" disabled={!canSubmit || submitting} onClick={placeHitpayOrder}>
               {t("les.pay.payNow").replace("{amount}", formatLesPrice(total, currency))}
             </button>
+          )}
+          {!canSubmit && cart.length > 0 && (
+            <p className="les-hint" role="status">
+              Add your name, phone and email, and the full delivery address, to place the order.
+            </p>
           )}
           {!rails.onlineAll && (
             <div className="les-paymethod les-paymethod-soon" aria-disabled="true">

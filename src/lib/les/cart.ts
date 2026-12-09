@@ -35,6 +35,25 @@ export type LesCartLine = {
 
 const KEY = "les_cart_v1";
 export const LES_GUEST_ORDERS_KEY = "les_guest_orders_v1";
+/** Delivery country picked on a product page, so the drawer and checkout agree. */
+export const LES_COUNTRY_KEY = "les_country";
+export function readLesCountry(): string {
+  if (typeof window === "undefined") return "MY";
+  try {
+    const v = window.localStorage.getItem(LES_COUNTRY_KEY);
+    return v && v.length <= 8 ? v : "MY";
+  } catch {
+    return "MY";
+  }
+}
+export function writeLesCountry(country: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (country) window.localStorage.setItem(LES_COUNTRY_KEY, country);
+  } catch {
+    /* storage full or blocked: the drawer falls back to MY */
+  }
+}
 
 export function readLesCart(): LesCartLine[] {
   if (typeof window === "undefined") return [];

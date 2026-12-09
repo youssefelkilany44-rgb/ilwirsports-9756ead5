@@ -143,7 +143,7 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
   );
 }
 
-export function LesOrders({ orderId, token }: { orderId?: string; token?: string }) {
+export function LesOrders({ orderId, token, status }: { orderId?: string; token?: string; status?: string }) {
   const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [ref, setRef] = useState("");
@@ -162,6 +162,11 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
 
   return (
     <div className="les">
+      {status === "canceled" || status === "cancelled" ? (
+        <p className="les-error les-returnbanner" role="alert">
+          Payment was cancelled, so this order is still unpaid. You can pay again below, or order on WhatsApp.
+        </p>
+      ) : null}
       <header className="les-header">
         <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
           <LesLogo className="les-logo" />

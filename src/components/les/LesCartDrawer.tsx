@@ -12,6 +12,7 @@ import {
   type LesProduct,
 } from "@/lib/les/catalog";
 import {
+  readLesCountry,
   clearLesCart,
   lesCartCount,
   lesCartRailSupport,
@@ -54,8 +55,12 @@ export function LesCartContents({
 
   const subtotal = lesCartSubtotal(cart);
   const currency = cart[0]?.currency ?? "MYR";
-  const progress = lesFreeShippingProgress(cart, rates, "MY");
-  const myFree = rates.some((r) => r.region === "MY" && r.rate_cents === 0);
+  // The delivery country chosen on the product page is the one that matters
+  // here: a Singapore order must not read "free delivery across Malaysia".
+  const cartCountry = readLesCountry();
+  const progress = lesFreeShippingProgress(cart, rates, cartCountry);
+  const countryFree = rates.some((r) => r.region === cartCountry && r.rate_cents === 0);
+  const countryRate = rates.find((r) => r.region === cartCountry);
   const rails = lesCartRailSupport(cart);
   const update = (lines: LesCartLine[]) => onChange(lines);
 
@@ -96,8 +101,12 @@ export function LesCartContents({
 
   return (
     <div className="les-cartbody">
-      {myFree ? (
-        <p className="les-freeship unlocked">{t("les.ship.freeMy")}</p>
+      {countryFree ? (
+        <p className="les-freeship unlocked">
+          {cartCountry === "MY"
+            ? t("les.ship.freeMy")
+            : `${countryRate?.label ?? cartCountry}: ${t("les.pdp.free")}`}
+        </p>
       ) : progress.freeAbove != null ? (
         <p className={progress.unlocked ? "les-freeship unlocked" : "les-freeship"}>
           {progress.unlocked
@@ -129,9 +138,9 @@ export function LesCartContents({
                   {l.qty > 1 && ` × ${l.qty} = ${formatLesPrice((l.unit_price_cents ?? 0) * l.qty, l.currency ?? currency)}`}
                 </p>
                 <div className="les-cartline-actions">
-                  <button type="button" aria-label={t("les.qty") + " -"} onClick={() => update(setLesCartQty(i, l.qty - 1))}>−</button>
+                  <button type="button" className="les-qtybtn" aria-label={t("les.qty") + " -"} onClick={() => update(setLesCartQty(i, l.qty - 1))}>−</button>
                   <span aria-live="polite">{l.qty}</span>
-                  <button type="button" aria-label={t("les.qty") + " +"} onClick={() => update(setLesCartQty(i, l.qty + 1))}>+</button>
+                  <button type="button" className="les-qtybtn" aria-label={t("les.qty") + " +"} onClick={() => update(setLesCartQty(i, l.qty + 1))}>+</button>
                   <button
                     type="button"
                     className="les-cartline-remove"
