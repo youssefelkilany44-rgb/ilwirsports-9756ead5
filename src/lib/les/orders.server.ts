@@ -47,7 +47,14 @@ export const createLesWhatsappOrder = createServerFn({ method: "POST" })
       _notes: data.notes,
       _lines: data.lines,
     });
-    if (error) throw new Error("Your order could not be placed. Please try WhatsApp instead.");
+    if (error) {
+      console.error("[LES] create order RPC failed:", error.message, error.details ?? "", error.hint ?? "");
+      // Known RPC raise codes are safe, actionable messages (no SQL internals).
+      const known = /^(guest_email_required|guest_token_required|order_lines_required|shipping_address_required|product_unavailable|whatsapp_rail_disabled|product_variant_missing)/;
+      const msg = typeof error.message === "string" ? error.message : "";
+      if (known.test(msg)) throw new Error(msg);
+      throw new Error("Your order could not be placed. Please try WhatsApp instead.");
+    }
     return result;
   });
 
