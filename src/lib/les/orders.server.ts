@@ -1,0 +1,95 @@
+// LES guest order server functions. All money math happens in the RPCs
+// (service_role); the client never sets prices. Rate-limited on the server.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const ContactSchema = z.object({
+  guest_email: z.string().email().max(200),
+  guest_token: z.string().uuid(),
+  shipping_name: z.string().max(120).default(""),
+  shipping_phone: z.string().max(40).default(""),
+  shipping_address: z.string().max(300).default(""),
+  shipping_city: z.string().max(120).default(""),
+  shipping_postcode: z.string().max(20).default(""),
+  shipping_country: z.string().max(8).default("MY"),
+  delivery_method: z.enum(["delivery", "pickup"]).default("delivery"),
+  notes: z.string().max(500).default(""),
+  lines: z
+    .array(
+      z.object({
+        product_id: z.string().uuid(),
+        variant_id: z.string().uuid().nullable().optional(),
+        quantity: z.number().int().min(1).max(99),
+        custom_label: z.string().max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+export const createLesWhatsappOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => ContactSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`les_order:${data.guest_email}`, { limit: 10, windowMs: 60_000 });
+    if (!rl.ok) throw new Error("Too many attempts. Please try again in a minute.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("les_create_whatsapp_order_v1", {
+      _guest_email: data.guest_email,
+      _guest_token: data.guest_token,
+      _shipping_name: data.shipping_name,
+      _shipping_phone: data.shipping_phone,
+      _shipping_address: data.shipping_address,
+      _shipping_city: data.shipping_city,
+      _shipping_postcode: data.shipping_postcode,
+      _shipping_country: data.shipping_country,
+      _delivery_method: data.delivery_method,
+      _notes: data.notes,
+      _lines: data.lines,
+    });
+    if (error) throw new Error("Your order could not be placed. Please try WhatsApp instead.");
+    return result;
+  });
+
+const LookupSchema = z.object({
+  order_ref: z.string().min(4).max(12),
+  contact: z.string().min(5).max(200),
+});
+
+export const lookupLesGuestOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => LookupSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`les_lookup:${data.contact}`, { limit: 5, windowMs: 60_000 });
+    if (!rl.ok) throw new Error("Too many attempts. Please try again in a minute.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("les_lookup_guest_order_v1", {
+      _order_ref: data.order_ref,
+      _contact: data.contact,
+    });
+    if (error) throw new Error("Lookup failed. Please try again.");
+    return result;
+  });
+
+const ReceiptSchema = z.object({
+  order_id: z.string().uuid(),
+  guest_token: z.string().uuid(),
+});
+
+export const getLesGuestOrderReceipt = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => ReceiptSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`les_receipt:${data.order_id}`, { limit: 30, windowMs: 60_000 });
+    if (!rl.ok) throw new Error("Too many attempts. Please try again in a minute.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .select("id, status, payment_method, subtotal_cents, shipping_cents, total_cents, currency, created_at, guest_expires_at, order_items(product_title, variant_label, unit_price_cents, quantity)")
+      .eq("id", data.order_id)
+      .eq("guest_token", data.guest_token)
+      .eq("store_slug", "littleegyptshop")
+      .maybeSingle();
+    if (error) throw new Error("Receipt lookup failed. Please try again.");
+    return order;
+  });
