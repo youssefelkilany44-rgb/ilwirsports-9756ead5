@@ -36,7 +36,9 @@ export function LesCart() {
           </Link>
         </div>
       </header>
-      <LesCartContents cart={cart} products={products} whatsappNumber={whatsappNumber} onChange={setCart} />
+      <div id="les-main">
+        <LesCartContents cart={cart} products={products} whatsappNumber={whatsappNumber} onChange={setCart} />
+      </div>
       <LesFooter />
     </div>
   );

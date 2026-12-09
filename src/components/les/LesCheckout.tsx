@@ -166,7 +166,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
             <LesLangSelect />
           </div>
         </header>
-        <section className="les-placed">
+        <section className="les-placed" id="les-main">
           <img src="/les/main-logo.webp" alt="" className="les-cartempty-crest" width="104" height="104" />
           <h1>{t("les.checkout.placed")}</h1>
           <p>
@@ -204,7 +204,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
       </header>
       <LesLangStrip />
 
-      <section className="les-checkout">
+      <section className="les-checkout" id="les-main">
         <h1>{t("les.checkout.title")}</h1>
         <p className="les-checkout-noaccount">{t("les.checkout.noAccount")}</p>
 

@@ -74,7 +74,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
             <LesLangSelect />
           </div>
         </header>
-        <section className="les-empty">
+        <section className="les-empty" id="les-main">
           <h2>{t("les.comingSoon")}</h2>
           <Link to="/littleegyptshop" className="les-details">{t("les.backToShop")}</Link>
         </section>
@@ -150,7 +150,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         <Link to="/littleegyptshop" className="les-back">← {t("les.pdp.backToCollection")}</Link>
       </nav>
 
-      <section className="les-pdp">
+      <section className="les-pdp" id="les-main">
         {gallery.length > 0 && (
           <div className="les-gallery">
             <button type="button" className="les-gallery-main" onClick={() => setLightbox(true)} aria-label={t("les.viewDetails")}>
