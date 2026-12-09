@@ -1,7 +1,7 @@
 // LES product detail: breadcrumb + back, gallery + lightbox, finish/size/
 // custom dimensions, live delivery quote, per-rail CTAs, WhatsApp concierge
 // box and trust panel.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
@@ -60,6 +60,17 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const [cartCount, setCartCount] = useState(() => lesCartCount(readLesCart()));
 
   useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightbox(false);
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowRight") stepLightbox(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox, gallery.length]);
+
+  useEffect(() => {
     if (product) track("product_view", { store_slug: LES_STORE_SLUG, product: product.slug });
   }, [product]);
 
@@ -86,6 +97,17 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const meta = lesMeta(product);
   const images = (Array.isArray(meta.images) ? meta.images.filter((u): u is string => typeof u === "string") : []);
   const gallery = images.length > 0 ? images : product.thumb_url ? [product.thumb_url] : [];
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const scrollToSlide = (i: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(gallery.length - 1, i));
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
+  const stepLightbox = (d: number) => {
+    setImgIndex((i) => (i + d + gallery.length) % gallery.length);
+  };
   const rails = lesRails(product);
   const variant = lesVariantFor(product, finish, size);
   const unitPrice = lesEffectiveUnitPrice(product, variant);
@@ -152,9 +174,9 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
 
       <section className="les-pdp" id="les-main">
         {gallery.length > 0 && (
-          <div className="les-gallery">
+          <div className="les-gallery les-gallery-desktop">
             <button type="button" className="les-gallery-main" onClick={() => setLightbox(true)} aria-label={t("les.viewDetails")}>
-              <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} className="les-pdp-img" />
+              <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} className="les-pdp-img" width={900} height={1125} fetchPriority="high" decoding="async" />
             </button>
             {gallery.length > 1 && (
               <div className="les-gallery-thumbs">
@@ -163,6 +185,68 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
                     <img src={src} alt="" />
                   </button>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {gallery.length > 0 && (
+          <div className="les-gallery-mobile">
+            <div
+              ref={carouselRef}
+              className="les-carousel les-pdp-carousel"
+              role="group"
+              aria-roledescription="carousel"
+              aria-label={product.title}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") { e.preventDefault(); scrollToSlide(imgIndex - 1); }
+                if (e.key === "ArrowRight") { e.preventDefault(); scrollToSlide(imgIndex + 1); }
+              }}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const i = Math.round(el.scrollLeft / el.clientWidth);
+                if (i !== imgIndex) setImgIndex(i);
+              }}
+            >
+              {gallery.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  className="les-carousel-slide les-pdp-slide"
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`Image ${i + 1} of ${gallery.length}`}
+                  onClick={() => setLightbox(true)}
+                >
+                  <img
+                    src={src}
+                    alt={i === 0 ? product.title : ""}
+                    className="les-pdp-img"
+                    width={900}
+                    height={1125}
+                    loading={i === 0 ? "eager" : "lazy"}
+                    fetchPriority={i === 0 ? "high" : "auto"}
+                    decoding="async"
+                    draggable={false}
+                  />
+                </button>
+              ))}
+            </div>
+            {gallery.length > 1 && (
+              <div className="les-pdp-carousel-meta">
+                <div className="les-carousel-dots" aria-hidden="true">
+                  {gallery.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      tabIndex={-1}
+                      className={i === imgIndex ? "les-carousel-dot on" : "les-carousel-dot"}
+                      onClick={() => scrollToSlide(i)}
+                    />
+                  ))}
+                </div>
+                <span className="les-carousel-counter">{imgIndex + 1} / {gallery.length}</span>
               </div>
             )}
           </div>
@@ -293,8 +377,27 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
       </section>
 
       {lightbox && gallery.length > 0 && (
-        <div className="les-lightbox" role="dialog" aria-modal="true" aria-label={product.title} onClick={() => setLightbox(false)}>
-          <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} />
+        <div
+          className="les-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={product.title}
+          onClick={() => setLightbox(false)}
+          onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            if (touchStartX.current == null) return;
+            const dx = e.changedTouches[0].clientX - touchStartX.current;
+            touchStartX.current = null;
+            if (Math.abs(dx) > 40) stepLightbox(dx < 0 ? 1 : -1);
+          }}
+        >
+          <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} onClick={(e) => e.stopPropagation()} />
+          {gallery.length > 1 && (
+            <>
+              <button type="button" className="les-imgnav les-imgnav-prev les-lightbox-nav" aria-label="Previous image" onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }}>‹</button>
+              <button type="button" className="les-imgnav les-imgnav-next les-lightbox-nav" aria-label="Next image" onClick={(e) => { e.stopPropagation(); stepLightbox(1); }}>›</button>
+            </>
+          )}
           <button type="button" className="les-lightbox-close" aria-label={t("les.common.close")} onClick={() => setLightbox(false)}>×</button>
         </div>
       )}
