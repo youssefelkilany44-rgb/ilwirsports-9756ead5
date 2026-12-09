@@ -90,8 +90,26 @@ export const lookupLesGuestOrder = createServerFn({ method: "POST" })
       _contact: data.contact,
     });
     if (error) throw new Error("Lookup failed. Please try again.");
-    // The RPC answers null when nothing matches; callers expect a list.
-    return result ?? [];
+    // The RPC answers one jsonb object (or null when nothing matches); the
+    // orders page renders a list, so normalise to a single-row array and give
+    // the row the field names the UI and the receipt path expect.
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row) return [];
+    return [
+      {
+        order_id: row.order_id,
+        guest_token: row.guest_token ?? null,
+        ref: row.order_ref ?? String(row.order_id ?? "").slice(0, 8).toUpperCase(),
+        status: row.status,
+        payment_method: row.payment_method ?? null,
+        subtotal_cents: row.subtotal_cents,
+        shipping_cents: row.shipping_cents,
+        total_cents: row.total_cents,
+        currency: row.currency,
+        created_at: row.created_at,
+        items: row.items ?? [],
+      },
+    ];
   });
 
 const ReceiptSchema = z.object({
