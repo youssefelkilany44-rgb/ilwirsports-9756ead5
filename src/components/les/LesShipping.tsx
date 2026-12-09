@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
+import { LesSand } from "./LesSand";
 import { fetchLesShippingRates } from "@/lib/les/catalog";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
@@ -33,7 +34,10 @@ export function LesShipping() {
       <LesLangStrip />
 
       <section className="les-shipping" id="les-main">
-        <h1>{t("les.shippingPage.title")}</h1>
+        <div className="les-pagehead">
+          <LesSand height={120} />
+          <h1>{t("les.shippingPage.title")}</h1>
+        </div>
         {rates.some((r) => r.region === "MY" && r.rate_cents === 0) && (
           <p className="les-shipping-myfree">{t("les.ship.freeMy")}</p>
         )}

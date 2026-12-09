@@ -2310,12 +2310,6 @@ html.light .ilwir-crystal-subcard-done {
 .les-pdp {
   min-width: 0;
 }
-.les-feed article {
-  background: var(--les-navy-card);
-  border: 1px solid rgba(215, 156, 70, 0.35);
-  border-radius: 20px;
-  overflow: hidden;
-}
 .les-card-img {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -3275,3 +3269,21 @@ body:has(.les) { background: #0b1730; }
 /* LES payment row (PDP) - only rails that are actually ON */
 .les-payrow { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13.5px; color: var(--les-text-2, #D9DEE8); }
 .les-payrow svg { flex: 0 0 auto; color: var(--les-gold, #D79C46); }
+
+/* LES batch E: gold desert-sand (Egyptian pyramid-desert mood) */
+.les-hero { position: relative; overflow: hidden; min-height: 280px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 20px 120px; }
+.les-hero > * { position: relative; z-index: 1; }
+.les-hero-title { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 34px; font-weight: 600; color: #F7EDD6; letter-spacing: 0.02em; }
+.les-hero-sub { margin: 8px 0 0; font-size: 15px; color: var(--les-text-2, #D9DEE8); letter-spacing: 0.08em; text-transform: uppercase; }
+.les-sand { position: absolute; inset: 0 0 auto 0; width: 100%; pointer-events: none; z-index: 0; }
+.les-dunes { position: absolute; inset: auto 0 0 0; height: 55%; pointer-events: none; z-index: 0; }
+.les-dune-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.les-dune-haze { position: absolute; inset: 0; background: linear-gradient(to top, rgba(215, 156, 70, 0.12), transparent 65%); }
+.les-dune-drift { animation: les-dune-drift 40s linear infinite; will-change: transform; }
+@keyframes les-dune-drift { from { transform: translateX(0); } to { transform: translateX(-120px); } }
+.les-pagehead { position: relative; overflow: hidden; min-height: 120px; display: flex; align-items: center; padding: 18px 20px; }
+.les-pagehead > h1 { position: relative; z-index: 1; margin: 0; }
+.les-sandburst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }
+@media (prefers-reduced-motion: reduce) {
+  .les-dune-drift { animation: none; }
+}

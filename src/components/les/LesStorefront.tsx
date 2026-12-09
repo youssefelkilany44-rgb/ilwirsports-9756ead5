@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
+import { LesSand, LesDunes, lesSandBurst } from "./LesSand";
 import {
   fetchLesProducts,
   fetchLesShippingRates,
@@ -84,7 +85,8 @@ function LesCard({
     el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
   };
 
-  const add = () => {
+  const add = (ev?: { currentTarget?: EventTarget | null }) => {
+    lesSandBurst((ev?.currentTarget as Element) ?? null);
     addToLesCart({
       slug: p.slug,
       title: p.title,
@@ -222,7 +224,7 @@ function LesCard({
 
         <div className="les-btnrow">
           {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
-            <button type="button" className="les-addcart" onClick={() => { if (hasOptions) { goPdp(); return; } add(); }}>
+            <button type="button" className="les-addcart" onClick={(e) => { if (hasOptions) { goPdp(); return; } add(e); }}>
               {justAdded ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           )}
@@ -337,6 +339,13 @@ export function LesStorefront({ preview }: { preview: boolean }) {
           </button>
         </div>
       </header>
+
+      <section className="les-hero" aria-label={t("les.eyebrow")}>
+        <LesSand height={280} />
+        <LesDunes />
+        <h1 className="les-hero-title">{t("les.eyebrow")}</h1>
+        <p className="les-hero-sub">{t("les.tagline")}</p>
+      </section>
 
       <LesLangStrip />
       <LesLangSuggest />
