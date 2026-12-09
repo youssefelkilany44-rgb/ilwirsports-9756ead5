@@ -56,7 +56,8 @@ describe("Spec036 A196/A197 — payment queue follows actual joined roster", () 
   it("does not invent a payment record, hides departed from decisions and preserves read-only history",()=>{
     expect(view).toContain('partitionSessionPaymentRows(allPaymentRows)');
     expect(view).toContain('playersWithoutPayment(normalizeJoinedPaymentPlayers(participants ?? []), allPaymentRows, sessionMeta?.host_id ?? null)');
-    expect(view).toContain('aria-label="Joined players without payment submission"');
+    // Copy lives in i18n now; the en string is "Joined players without payment submission".
+    expect(view).toContain('aria-label={t("sd.pay.table.noSubmission")}');
     expect(view).toContain('Not submitted');
     expect(view).toContain('data-testid="departed-payment-history"');
     expect(view).toContain('Preserved for audit only.');
