@@ -2772,6 +2772,132 @@ export const getMySessionAccessRequest = createServerFn({ method: "POST" })
     return row;
   });
 
+async function resolveSessionSeriesKey(supabase: any, id: string) {
+  const { data: row, error } = await supabase
+    .from("sessions")
+    .select("id, title, parent_session_id, recurrence_rule, status")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return null;
+  const r = row as any;
+  const key: string | null = r.parent_session_id ?? (r.recurrence_rule ? r.id : null);
+  return { row: r, key };
+}
+
+/** How many scheduled occurrences this session's weekly series still has. */
+export const getSessionSeriesInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const info = await resolveSessionSeriesKey(supabase, data.id);
+    if (!info) return { inSeries: false, seriesId: null, scheduledCount: 0, otherCount: 0 };
+    if (!info.key) return { inSeries: false, seriesId: null, scheduledCount: 1, otherCount: 0 };
+    const { data: rows, error } = await supabase
+      .from("sessions")
+      .select("id, status")
+      .or(`id.eq.${info.key},parent_session_id.eq.${info.key}`);
+    if (error) throw new Error(error.message);
+    const scheduled = ((rows ?? []) as Array<{ id: string; status: string }>).filter(
+      (r) => r.status === "scheduled",
+    );
+    return {
+      inSeries: true,
+      seriesId: info.key,
+      scheduledCount: scheduled.length,
+      otherCount: Math.max(0, scheduled.length - 1),
+    };
+  });
+
+/** Cancel every scheduled occurrence in the session's weekly series. */
+export const cancelSessionSeries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const info = await resolveSessionSeriesKey(supabase, data.id);
+    if (!info) {
+      const e: any = new Error("Session not found");
+      e.status = 404;
+      throw e;
+    }
+    const key = info.key;
+    let targets: Array<{ id: string; title: string | null }> = [];
+    if (!key) {
+      targets = [{ id: info.row.id, title: info.row.title ?? null }];
+    } else {
+      const { data: rows, error } = await supabase
+        .from("sessions")
+        .select("id, title, status")
+        .or(`id.eq.${key},parent_session_id.eq.${key}`);
+      if (error) throw new Error(error.message);
+      targets = ((rows ?? []) as Array<{ id: string; title: string | null; status: string }>)
+        .filter((r) => r.status === "scheduled")
+        .map((r) => ({ id: r.id, title: r.title ?? null }));
+      // The session being cancelled always comes first.
+      targets.sort((a, b) => (a.id === data.id ? -1 : b.id === data.id ? 1 : 0));
+    }
+
+    const cancelledIds: string[] = [];
+    for (const t of targets) {
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc("cancel_session_with_audit", {
+        _session_id: t.id,
+      });
+      if (rpcErr) {
+        const msg = rpcErr.message ?? "Cancel failed";
+        // If nothing has been cancelled yet, surface the real reason.
+        if (!cancelledIds.length) {
+          const e: any = new Error(msg);
+          if (/Only the host/i.test(msg)) e.status = 403;
+          else if (/Session not found/i.test(msg)) e.status = 404;
+          throw e;
+        }
+        console.warn("[cancelSessionSeries] partial cancel failed", msg);
+        break;
+      }
+      if ((rpcRes as any)?.changed === true) cancelledIds.push(t.id);
+      try {
+        const { data: parts } = await supabase
+          .from("session_participants")
+          .select("user_id")
+          .eq("session_id", t.id)
+          .in("status", ["joined", "attended", "waitlist"]);
+        const recipients: string[] = Array.from(
+          new Set(
+            ((parts ?? []) as Array<{ user_id: string }>)
+              .map((p) => p.user_id)
+              .filter((id): id is string => !!id && id !== userId),
+          ),
+        );
+        if (recipients.length) {
+          const { notifyUsers } = await import("@/lib/notify.server");
+          await notifyUsers({
+            userIds: recipients,
+            category: "sessions",
+            title: "Session cancelled",
+            body: `${t.title ?? "A session you joined"} was cancelled by the host.`,
+            url: `/sessions/${t.id}`,
+            source: "sessions.cancelSessionSeries",
+            event: "session_cancelled",
+            dedupeKey: `session_cancelled:${t.id}`,
+          });
+        }
+      } catch (e) {
+        console.warn("[cancelSessionSeries] notify failed", (e as Error).message);
+      }
+    }
+
+    try {
+      const { invalidateEdgeCache } = await import("@/lib/edge-cache");
+      invalidateEdgeCache(["sessions:public"]);
+    } catch {
+      /* cache invalidation is best-effort */
+    }
+
+    return { ok: true, cancelledCount: cancelledIds.length };
+  });
+
 export const cancelSessionAccessRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>

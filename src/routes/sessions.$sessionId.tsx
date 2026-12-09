@@ -67,6 +67,8 @@ import {
   getMySessionAccessRequest,
   getMySessionAccessState,
   getSessionDetail,
+  cancelSessionSeries,
+  getSessionSeriesInfo,
   joinSession,
   leaveSession,
   markSessionValidationCelebrationSeen,
@@ -380,6 +382,12 @@ function SessionDetailPageInner() {
   const [paymentChoiceOpen, setPaymentChoiceOpen] = useState(false);
   const [acting, setActing] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [seriesInfo, setSeriesInfo] = useState<{
+    inSeries: boolean;
+    scheduledCount: number;
+    otherCount: number;
+  } | null>(null);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -433,6 +441,8 @@ function SessionDetailPageInner() {
   const join = useServerFn(joinSession);
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
+  const seriesInfoFn = useServerFn(getSessionSeriesInfo);
+  const cancelSeriesFn = useServerFn(cancelSessionSeries);
   const markCelebrationSeen = useServerFn(markSessionValidationCelebrationSeen);
 
   useEffect(() => setMounted(true), []);
@@ -1573,8 +1583,37 @@ function SessionDetailPageInner() {
     }
   }
 
+  const showSeriesChoices = !!seriesInfo?.inSeries && (seriesInfo?.otherCount ?? 0) > 0;
+
+  async function openCancelConfirm() {
+    setSeriesInfo(null);
+    setCancelConfirmOpen(true);
+    try {
+      const info = await seriesInfoFn({ data: { id: sessionId } });
+      setSeriesInfo(info as any);
+    } catch (e) {
+      console.warn("[session-detail] series info failed", e);
+    }
+  }
+
+  async function doCancelSeries() {
+    setCancelConfirmOpen(false);
+    setActing(true);
+    try {
+      await cancelSeriesFn({ data: { id: sessionId } });
+      toast.success(t("sd.toast.cancelled"));
+      navigate({ to: "/sessions" });
+    } catch (e: any) {
+      console.error("[session-detail] cancel series failed", e);
+      const kind = friendlyError(e).kind;
+      toast.error(t(`sd.err.${kind}.title`), { description: t(`sd.err.${kind}.desc`) });
+    } finally {
+      setActing(false);
+    }
+  }
+
   async function doCancel() {
-    if (!confirm(t("sd.toast.cancelConfirm"))) return;
+    setCancelConfirmOpen(false);
     setActing(true);
     try {
       await cancelFn({ data: { id: sessionId } });
@@ -2780,6 +2819,53 @@ function SessionDetailPageInner() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("sd.cancel.title", { title: s.title })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("sd.cancel.body")}
+              {showSeriesChoices && (
+                <>
+                  <span className="mt-2 block">
+                    {t("sd.cancel.onlyOneNote", { count: String(seriesInfo!.otherCount) })}
+                  </span>
+                  <span className="mt-1 block">{t("sd.cancel.seriesNote")}</span>
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
+            <AlertDialogCancel disabled={acting}>{t("sd.cancel.keep")}</AlertDialogCancel>
+            {showSeriesChoices ? (
+              <>
+                <AlertDialogAction
+                  disabled={acting}
+                  onClick={() => void doCancel()}
+                  className="bg-white/10 text-foreground hover:bg-white/20"
+                >
+                  {t("sd.cancel.onlyOne")}
+                </AlertDialogAction>
+                <AlertDialogAction
+                  disabled={acting}
+                  onClick={() => void doCancelSeries()}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {t("sd.cancel.series", { count: String(seriesInfo!.scheduledCount) })}
+                </AlertDialogAction>
+              </>
+            ) : (
+              <AlertDialogAction
+                disabled={acting}
+                onClick={() => void doCancel()}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {t("sd.cancel.confirm")}
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <SessionDetailActionBar
         session={s}
         sessionId={sessionId}
@@ -2795,7 +2881,7 @@ function SessionDetailPageInner() {
         accessLoading={accessLoading}
         accessError={accessError}
         myReqStatus={myReqStatus}
-        onCancelSession={doCancel}
+        onCancelSession={() => void openCancelConfirm()}
         onLeave={() => setLeaveConfirmOpen(true)}
         onRequestAccess={doRequestAccess}
         onCancelRequest={doCancelRequest}
