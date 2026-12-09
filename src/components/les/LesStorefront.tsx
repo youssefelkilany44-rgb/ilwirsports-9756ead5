@@ -4,7 +4,7 @@
 // of gold-framed cards with finish swatches, size chips + custom WxH, and
 // per-rail CTAs. Prices and ratings stay hidden until real data exists
 // (LES truth rules).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
@@ -85,10 +85,12 @@ function LesCard({
   product: p,
   whatsappNumber,
   onAdded,
+  priority = false,
 }: {
   product: LesProduct;
   whatsappNumber: string;
   onAdded: () => void;
+  priority?: boolean;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -98,6 +100,7 @@ function LesCard({
   const [size, setSize] = useState<string | null>(null);
   const [custom, setCustom] = useState<LesCustomSize>({ width: "", height: "", unit: "cm", note: "" });
   const [justAdded, setJustAdded] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const finishes = lesFinishOptions(p);
   const sizes = lesSizeOptions(p);
@@ -107,6 +110,12 @@ function LesCard({
   const customActive = size === "custom";
   const finishImages = lesMeta(p).finish_images ?? {};
   const activeImage = (finish && finishImages[finish]) || images[Math.min(imgIndex, images.length - 1)];
+  const scrollToSlide = (i: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const next = (i + images.length) % images.length;
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
 
   const add = () => {
     addToLesCart({
@@ -132,32 +141,77 @@ function LesCard({
   return (
     <article className="les-card">
       <div className="les-card-imgwrap">
-        <Link to="/littleegyptshop/product/$slug" params={{ slug: p.slug }} aria-label={`${p.title} - ${t("les.viewDetails")}`}>
-          {activeImage ? (
-            <img src={activeImage} alt={p.title} loading="lazy" className="les-card-img" />
-          ) : (
-            <div className="les-card-img les-card-noimg" />
-          )}
-        </Link>
-        {images.length > 1 && (
+        {finish && finishImages[finish] ? (
+          <img src={finishImages[finish]} alt={p.title} loading="lazy" decoding="async" className="les-card-img" />
+        ) : images.length > 0 ? (
           <>
-            <button
-              type="button"
-              className="les-imgnav les-imgnav-prev"
-              aria-label="Previous image"
-              onClick={() => setImgIndex((i) => (i - 1 + images.length) % images.length)}
+            <div
+              ref={carouselRef}
+              className="les-carousel"
+              role="group"
+              aria-roledescription="carousel"
+              aria-label={p.title}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") { e.preventDefault(); scrollToSlide(imgIndex - 1); }
+                if (e.key === "ArrowRight") { e.preventDefault(); scrollToSlide(imgIndex + 1); }
+              }}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const i = Math.round(el.scrollLeft / el.clientWidth);
+                if (i !== imgIndex) setImgIndex(i);
+              }}
             >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="les-imgnav les-imgnav-next"
-              aria-label="Next image"
-              onClick={() => setImgIndex((i) => (i + 1) % images.length)}
-            >
-              ›
-            </button>
+              {images.map((src, i) => (
+                <div className="les-carousel-slide" key={src} role="group" aria-roledescription="slide" aria-label={`Image ${i + 1} of ${images.length}`}>
+                  <img
+                    src={src}
+                    alt={i === 0 ? p.title : ""}
+                    className="les-card-img"
+                    width={800}
+                    height={1000}
+                    loading={priority && i === 0 ? "eager" : "lazy"}
+                    fetchPriority={priority && i === 0 ? "high" : "auto"}
+                    decoding="async"
+                    draggable={false}
+                  />
+                </div>
+              ))}
+            </div>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="les-imgnav les-imgnav-prev"
+                  aria-label="Previous image"
+                  onClick={() => scrollToSlide(imgIndex - 1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="les-imgnav les-imgnav-next"
+                  aria-label="Next image"
+                  onClick={() => scrollToSlide(imgIndex + 1)}
+                >
+                  ›
+                </button>
+                <div className="les-carousel-dots" aria-hidden="true">
+                  {images.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      tabIndex={-1}
+                      className={i === imgIndex ? "les-carousel-dot on" : "les-carousel-dot"}
+                      onClick={() => scrollToSlide(i)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </>
+        ) : (
+          <div className="les-card-img les-card-noimg" />
         )}
       </div>
 
@@ -467,10 +521,11 @@ export function LesStorefront({ preview }: { preview: boolean }) {
 
       {visible.length > 0 && (
         <section className="les-feed" id="les-main">
-          {visible.map((p) => (
+          {visible.map((p, idx) => (
             <LesCard
               key={p.id}
               product={p}
+              priority={idx === 0}
               whatsappNumber={whatsappNumber}
               onAdded={() => {
                 setCartCount(lesCartCount(readLesCart()));
