@@ -92,11 +92,28 @@ export const getLesGuestOrderReceipt = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, status, payment_method, subtotal_cents, shipping_cents, total_cents, currency, created_at, guest_expires_at, order_items(product_title, variant_label, unit_price_cents, quantity)")
+      .select("id, status, payment_method, subtotal_cents, shipping_cents, total_cents, currency, created_at, guest_expires_at, shipping_name, shipping_city, order_items(id, product_title, variant_label, unit_price_cents, quantity)")
       .eq("id", data.order_id)
       .eq("guest_token", data.guest_token)
       .eq("store_slug", "littleegyptshop")
       .maybeSingle();
-    if (error) throw new Error("Receipt lookup failed. Please try again.");
-    return order;
+    if (error || !order) throw new Error("Receipt lookup failed. Please try again.");
+    // Shape matches the receipt UI: order header (with derived ref + payment
+    // label) plus its line items.
+    return {
+      order: {
+        id: order.id,
+        ref: order.id.slice(0, 8).toUpperCase(),
+        status: order.status,
+        payment_status: order.payment_method ?? "pending",
+        currency: order.currency,
+        subtotal_cents: order.subtotal_cents,
+        shipping_cents: order.shipping_cents,
+        total_cents: order.total_cents,
+        created_at: order.created_at,
+        shipping_name: order.shipping_name,
+        shipping_city: order.shipping_city,
+      },
+      items: order.order_items ?? [],
+    };
   });
