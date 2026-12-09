@@ -3103,3 +3103,7 @@ body:has(.les) { background: #0b1730; }
   padding: 4px 12px;
   white-space: nowrap;
 }
+
+/* LES free MY shipping notes (batch B) */
+.les-shipping-myfree { margin: 8px 0 4px; color: var(--les-gold, #d79c46); font-weight: 600; }
+.les-review-note { margin: 4px 0 0; font-size: 14px; color: var(--les-text-2, #D9DEE8); }

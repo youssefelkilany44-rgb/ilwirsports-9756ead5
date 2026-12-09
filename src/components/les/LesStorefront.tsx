@@ -495,7 +495,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
       <section className="les-truststrip" aria-label={t("les.pdp.trustTitle")}>
         <p>{t("les.pdp.trustShowroom")}</p>
         <p>{t("les.pdp.trustPackaging")}</p>
-        <p>{t("les.pdp.trustSupport")}</p>
+        <p>{t("les.pdp.trustDelivery")}</p>
         <Link to="/littleegyptshop/shipping" className="les-footer-link">{t("les.footer.shipping")}</Link>
       </section>
 
