@@ -25,10 +25,11 @@
   /* 30% metallic gold: frames, rules, prices, active states */
   --les-gold: #d79c46;
   --les-champagne: #f2c56e;
+  --les-red-metal: linear-gradient(160deg, #D8402F 0%, #B3261E 52%, #8E1B15 100%);
   --les-gold-grad: linear-gradient(135deg, #b37a2a 0%, #e9be6a 45%, #c58a35 100%);
   /* text */
   --les-text: #faf5ea;
-  --les-text-2: rgba(250, 245, 234, 0.82);
+  --les-text-2: #D9DEE8;
   --les-rule: rgba(215, 156, 70, 0.35);
   /* 10% brushed dark red: ONE primary action per screen */
   --les-red: #9e1322;

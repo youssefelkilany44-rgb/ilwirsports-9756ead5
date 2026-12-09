@@ -4,7 +4,7 @@
 // of gold-framed cards with finish swatches, size chips + custom WxH, and
 // per-rail CTAs. Prices and ratings stay hidden until real data exists
 // (LES truth rules).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
@@ -30,7 +30,6 @@ import {
   lesCartCount,
   readLesCart,
   type LesCartLine,
-  type LesCustomSize,
 } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { readLesGuestOrders } from "@/lib/les/orders";
@@ -44,11 +43,6 @@ export function formatLesPrice(cents: number, currency: string): string {
   return `${currency} ${(cents / 100).toFixed(2)}`;
 }
 
-const FINISH_SWATCH: Record<string, string> = {
-  gold: "#d79c46",
-  rose_gold: "#e7b2a4",
-  silver: "#c9ccd3",
-};
 
 function productImages(p: LesProduct): string[] {
   const meta = lesMeta(p);
@@ -57,70 +51,52 @@ function productImages(p: LesProduct): string[] {
   return p.thumb_url ? [p.thumb_url] : [];
 }
 
-function RailBadges({ product }: { product: LesProduct }) {
-  const { t } = useI18n();
-  const rails = lesRails(product);
-  if (rails.hitpay || rails.duitnow) {
-    return (
-      <p className="les-payline">
-        {rails.hitpay ? t("les.payLine") : "DuitNow QR"}
-        <span className="les-paybadges" aria-hidden="true">
-          {rails.hitpay && (
-            <>
-              <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#1a1f71"/><text x="18" y="15" textAnchor="middle" fontSize="9" fontStyle="italic" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">VISA</text></svg>
-              <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#f4f4f4"/><circle cx="15" cy="11" r="7" fill="#eb001b"/><circle cx="21" cy="11" r="7" fill="#f79e1b" fillOpacity="0.85"/></svg>
-            </>
-          )}
-          <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#ec008c"/><text x="18" y="14" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">DuitNow</text></svg>
-        </span>
-      </p>
-    );
-  }
-  // WhatsApp-only products already show a WhatsApp CTA on the card; no
-  // duplicate plain-text rail link (design-prototype correction).
-  return null;
-}
 
 function LesCard({
   product: p,
   whatsappNumber,
   onAdded,
+  priority = false,
 }: {
   product: LesProduct;
   whatsappNumber: string;
   onAdded: () => void;
+  priority?: boolean;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const images = productImages(p);
   const [imgIndex, setImgIndex] = useState(0);
-  const [finish, setFinish] = useState<string | null>(null);
-  const [size, setSize] = useState<string | null>(null);
-  const [custom, setCustom] = useState<LesCustomSize>({ width: "", height: "", unit: "cm", note: "" });
   const [justAdded, setJustAdded] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const swipeStart = useRef<number | null>(null);
 
   const finishes = lesFinishOptions(p);
   const sizes = lesSizeOptions(p);
   const rails = lesRails(p);
-  const variant = lesVariantFor(p, finish, size);
-  const unitPrice = lesEffectiveUnitPrice(p, variant);
-  const customActive = size === "custom";
-  const finishImages = lesMeta(p).finish_images ?? {};
-  const activeImage = (finish && finishImages[finish]) || images[Math.min(imgIndex, images.length - 1)];
+  const hasOptions = finishes.length > 0 || sizes.length > 0;
+  const unitPrice = lesEffectiveUnitPrice(p, lesVariantFor(p, null, null));
+  const goPdp = () => navigate({ to: "/littleegyptshop/product/$slug", params: { slug: p.slug } });
+  const scrollToSlide = (i: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const next = (i + images.length) % images.length;
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
 
   const add = () => {
     addToLesCart({
       slug: p.slug,
       title: p.title,
-      finish,
-      size,
+      finish: null,
+      size: null,
       qty: 1,
       product_id: p.id,
-      variant_id: variant?.id ?? null,
+      variant_id: null,
       unit_price_cents: unitPrice,
       currency: p.currency,
       thumb_url: p.thumb_url,
-      custom: customActive ? custom : null,
+      custom: null,
       rails,
     });
     track("cart_add", { store_slug: LES_STORE_SLUG, product: p.slug });
@@ -132,38 +108,83 @@ function LesCard({
   return (
     <article className="les-card">
       <div className="les-card-imgwrap">
-        <Link to="/littleegyptshop/product/$slug" params={{ slug: p.slug }} aria-label={`${p.title} - ${t("les.viewDetails")}`}>
-          {activeImage ? (
-            <img src={activeImage} alt={p.title} loading="lazy" className="les-card-img" />
-          ) : (
-            <div className="les-card-img les-card-noimg" />
-          )}
-        </Link>
-        {images.length > 1 && (
+        {images.length > 0 ? (
           <>
-            <button
-              type="button"
-              className="les-imgnav les-imgnav-prev"
-              aria-label="Previous image"
-              onClick={() => setImgIndex((i) => (i - 1 + images.length) % images.length)}
+            <div
+              ref={carouselRef}
+              className="les-carousel"
+              role="group"
+              aria-roledescription="carousel"
+              aria-label={p.title}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") { e.preventDefault(); scrollToSlide(imgIndex - 1); }
+                if (e.key === "ArrowRight") { e.preventDefault(); scrollToSlide(imgIndex + 1); }
+              }}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const i = Math.round(el.scrollLeft / el.clientWidth);
+                if (i !== imgIndex) setImgIndex(i);
+              }}
+              onPointerDown={(e) => { swipeStart.current = e.currentTarget.scrollLeft; }}
             >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="les-imgnav les-imgnav-next"
-              aria-label="Next image"
-              onClick={() => setImgIndex((i) => (i + 1) % images.length)}
-            >
-              ›
-            </button>
+              {images.map((src, i) => (
+                <div className="les-carousel-slide" key={src} role="group" aria-roledescription="slide" aria-label={`Image ${i + 1} of ${images.length}`}>
+                  <img
+                    src={src}
+                    alt={i === 0 ? p.title : ""}
+                    className="les-card-img"
+                    width={800}
+                    height={1000}
+                    loading={priority && i === 0 ? "eager" : "lazy"}
+                    fetchPriority={priority && i === 0 ? "high" : "auto"}
+                    decoding="async"
+                    draggable={false}
+                    onClick={() => {
+                      const el = carouselRef.current;
+                      if (el && swipeStart.current != null && Math.abs(el.scrollLeft - swipeStart.current) > 6) return;
+                      goPdp();
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="les-imgnav les-imgnav-prev"
+                  aria-label="Previous image"
+                  onClick={() => scrollToSlide(imgIndex - 1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="les-imgnav les-imgnav-next"
+                  aria-label="Next image"
+                  onClick={() => scrollToSlide(imgIndex + 1)}
+                >
+                  ›
+                </button>
+                <div className="les-carousel-dots" aria-hidden="true">
+                  {images.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      tabIndex={-1}
+                      className={i === imgIndex ? "les-carousel-dot on" : "les-carousel-dot"}
+                      onClick={() => scrollToSlide(i)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </>
+        ) : (
+          <div className="les-card-img les-card-noimg" />
         )}
       </div>
-
-      <Link to="/littleegyptshop/product/$slug" params={{ slug: p.slug }} className="les-viewdetails">
-        {t("les.viewDetails")} <span aria-hidden="true">→</span>
-      </Link>
 
       <div className="les-card-body">
         <h2 className="les-card-title">
@@ -182,73 +203,15 @@ function LesCard({
           </a>
         )}
 
-        {finishes.length > 0 && (
-          <div className="les-optrow" role="group" aria-label={t("les.finishLabel")}>
-            <span className="les-optlabel">{t("les.filter.finish")}:</span>
-            {finishes.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={finish === f ? "les-swatch on" : "les-swatch"}
-                style={{ background: FINISH_SWATCH[f] ?? "#ccc" }}
-                aria-label={t(`les.finish.${f}`)}
-                aria-pressed={finish === f}
-                onClick={() => setFinish(finish === f ? null : f)}
-              />
-            ))}
-            <span className="les-optvalue" aria-live="polite">{finish ? t(`les.finish.${finish}`) : ""}</span>
-          </div>
-        )}
 
-        {sizes.length > 0 && (
-          <div className="les-optrow" role="group" aria-label={t("les.sizeLabel")}>
-            <span className="les-optlabel">{t("les.filter.size")}:</span>
-            {sizes.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={size === s ? "les-sizechip on" : "les-sizechip"}
-                aria-pressed={size === s}
-                onClick={() => setSize(size === s ? null : s)}
-              >
-                {t(`les.size.${s}`)}
-              </button>
-            ))}
-          </div>
-        )}
 
-        {customActive && (
-          <div className="les-custom">
-            <p className="les-custom-title">{t("les.custom.title")}</p>
-            <div className="les-custom-grid">
-              <label>
-                <span>{t("les.custom.width")}</span>
-                <input inputMode="decimal" value={custom.width} onChange={(e) => setCustom({ ...custom, width: e.target.value })} />
-              </label>
-              <label>
-                <span>{t("les.custom.height")}</span>
-                <input inputMode="decimal" value={custom.height} onChange={(e) => setCustom({ ...custom, height: e.target.value })} />
-              </label>
-              <label>
-                <span>{t("les.custom.unit")}</span>
-                <select value={custom.unit} onChange={(e) => setCustom({ ...custom, unit: e.target.value === "ft" ? "ft" : "cm" })}>
-                  <option value="cm">cm</option>
-                  <option value="ft">ft</option>
-                </select>
-              </label>
-            </div>
-            <label className="les-custom-note">
-              <span>{t("les.custom.note")}</span>
-              <input value={custom.note} placeholder={t("les.custom.noteHint")} onChange={(e) => setCustom({ ...custom, note: e.target.value })} />
-            </label>
-          </div>
-        )}
 
         {(rails.hitpay || rails.duitnow) && lesHasPrice(p) && (
           <button
             type="button"
             className="les-buynow"
             onClick={() => {
+              if (hasOptions) { goPdp(); return; }
               add();
               navigate({ to: "/littleegyptshop/checkout" });
             }}
@@ -259,30 +222,12 @@ function LesCard({
 
         <div className="les-btnrow">
           {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
-            <button type="button" className="les-addcart" onClick={add}>
+            <button type="button" className="les-addcart" onClick={() => { if (hasOptions) { goPdp(); return; } add(); }}>
               {justAdded ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           )}
-          {rails.whatsapp && (
-            <a
-              className="les-wa"
-              href={lesWhatsAppLinkWithNumber(whatsappNumber, [
-                t("les.orderGreeting"),
-                `${p.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}`,
-              ])}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => track("store_whatsapp_click", { store_slug: LES_STORE_SLUG, product: p.slug })}
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
-                <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.7.3.2.5.1.7-.1l1-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.4 0 .1 0 .7-.2 1.3Z" />
-              </svg>
-              {t("les.whatsapp")}
-            </a>
-          )}
         </div>
 
-        <RailBadges product={p} />
       </div>
     </article>
   );
@@ -467,10 +412,11 @@ export function LesStorefront({ preview }: { preview: boolean }) {
 
       {visible.length > 0 && (
         <section className="les-feed" id="les-main">
-          {visible.map((p) => (
+          {visible.map((p, idx) => (
             <LesCard
               key={p.id}
               product={p}
+              priority={idx === 0}
               whatsappNumber={whatsappNumber}
               onAdded={() => {
                 setCartCount(lesCartCount(readLesCart()));
