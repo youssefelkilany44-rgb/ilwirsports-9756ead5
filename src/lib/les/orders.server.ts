@@ -82,7 +82,8 @@ export const lookupLesGuestOrder = createServerFn({ method: "POST" })
       _contact: data.contact,
     });
     if (error) throw new Error("Lookup failed. Please try again.");
-    return result;
+    // The RPC answers null when nothing matches; callers expect a list.
+    return result ?? [];
   });
 
 const ReceiptSchema = z.object({

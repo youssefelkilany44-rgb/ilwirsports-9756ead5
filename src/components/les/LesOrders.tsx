@@ -106,12 +106,12 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
     <section className="les-receipt">
       <p className="les-orderref" dir="ltr">#{data.order.ref}</p>
       <p className="les-orderstatus">
-        {data.order.payment_status !== "hitpay" && data.order.payment_status !== "failed" && (
+        {data.order.payment_status !== "hitpay" && data.order.payment_status !== "failed" ? (
           <>
             {t("les.orders.status")}: <strong>{lesStatusText(t, data.order.status)}</strong>
+            {" · "}
           </>
-        )}
-        {" · "}
+        ) : null}
         {t("les.orders.payment")}: <strong>{lesStatusText(t, data.order.payment_status)}</strong>
       </p>
       <p className="les-orderstatus">{new Date(data.order.created_at).toLocaleString()}</p>
@@ -230,10 +230,14 @@ export function LesOrders({ orderId, token, status }: { orderId?: string; token?
               <>
                 {results.isPending && <p>{t("les.orders.loading")}</p>}
                 {results.isError && <p className="les-error" role="alert">{t("les.orders.notFound")}</p>}
-                {results.data && (results.data as LesOrderLookupItem[]).length === 0 && <p>{t("les.orders.none")}</p>}
-                {results.data && (results.data as LesOrderLookupItem[]).length > 0 && (
+                {!results.isPending && !results.isError && (Array.isArray(results.data) ? results.data : []).length === 0 && (
+                  <p className="les-error" role="status">
+                    No order found for that reference and contact. Check the reference from your confirmation, or message us on WhatsApp.
+                  </p>
+                )}
+                {!results.isPending && !results.isError && (Array.isArray(results.data) ? results.data : []).length > 0 && (
                   <ul className="les-order-list">
-                    {(results.data as LesOrderLookupItem[]).map((o) => (
+                    {((Array.isArray(results.data) ? results.data : []) as LesOrderLookupItem[]).map((o) => (
                       <li key={o.order_id}>
                         <button type="button" className="les-order-row" onClick={() => setSelected({ order_id: o.order_id, guest_token: o.guest_token, ref: o.ref, created_at: o.created_at })}>
                           <span className="les-orderref" dir="ltr">#{o.ref}</span>

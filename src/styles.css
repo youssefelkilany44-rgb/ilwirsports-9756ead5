@@ -3297,3 +3297,7 @@ body:has(.les) { background: #0b1730; }
 .les-qtybtn { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--les-gold, #d79c46); background: transparent; color: var(--les-ivory, #f6efe0); font-size: 20px; line-height: 1; cursor: pointer; }
 .les-hint { margin: 8px 0 0; font-size: .9rem; color: rgba(255,255,255,.75); text-align: center; }
 .les-returnbanner { margin: 0 0 12px; }
+
+/* RTL: the drawer opens from the reading edge */
+[dir="rtl"] .les-drawer { right: auto; left: 0; border-left: none; border-right: 1px solid rgba(215,156,70,.4); box-shadow: 12px 0 40px rgba(0,0,0,.5); }
+[dir="rtl"] .les-freeship, [dir="rtl"] .les-cartline-title, [dir="rtl"] .les-orderstatus { text-align: right; }

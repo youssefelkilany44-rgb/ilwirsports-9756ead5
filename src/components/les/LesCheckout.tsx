@@ -68,6 +68,15 @@ function readForm(): FormState {
 
 /** Default payment method on the LES checkout. HitPay (online) is the default now
  * that the LES webhook branch is live; WhatsApp stays one tap away below it. */
+// A customer reading this on WhatsApp needs the country in words, not a code.
+const LES_COUNTRY_NAMES: Record<string, string> = {
+  MY: "Malaysia",
+  SG: "Singapore",
+  BN: "Brunei",
+  ID: "Indonesia",
+  TH: "Thailand",
+};
+
 const LES_DEFAULT_PAYMENT_METHOD: "whatsapp" | "online" = "online";
 
 export function LesCheckout({ rail }: { rail?: string }) {
@@ -209,7 +218,10 @@ export function LesCheckout({ rail }: { rail?: string }) {
       }),
       `${t("les.checkout.total")}: ${formatLesPrice(placed.total_cents, placed.currency)}`,
       form.name.trim() ? `${t("les.checkout.name")}: ${form.name.trim()}` : "",
-      form.country ? `Country: ${form.country}` : "",
+      form.country ? `Country: ${LES_COUNTRY_NAMES[form.country] ?? form.country}` : "",
+      form.delivery === "delivery" && form.address.trim()
+        ? `Address: ${[form.address.trim(), form.city.trim(), form.postcode.trim()].filter(Boolean).join(", ")}`
+        : "",
       form.delivery === "pickup" ? "Self-pickup at Nilai 3 showroom" : "",
       form.note.trim() ? `${t("les.checkout.note")}: ${form.note.trim()}` : "",
     ].filter(Boolean);
