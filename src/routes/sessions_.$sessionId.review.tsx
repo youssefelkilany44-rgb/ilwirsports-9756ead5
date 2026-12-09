@@ -47,6 +47,7 @@ import type {
 } from "@/components/reviews/SessionReviewForm";
 import { reviewWindowFor } from "@/lib/session-review/window";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { useSessionDocumentTitle } from "@/components/sessions/SessionPremiumTitle";
 import { sessionAliasKind } from "@/lib/session-premium-route-alias";
 
 export const Route = createFileRoute("/sessions_/$sessionId/review")({
@@ -449,6 +450,7 @@ export function SessionReviewRouteComponent({
 
   const session = (detailQ.data as any)?.session;
   const sessionTitle = String(session?.title ?? "Session");
+  useSessionDocumentTitle(session?.title ?? null, "Session Review");
   const reviewState = reviewStateQ.data;
   const recapQ = useQuery({
     queryKey: ["session-review-public-recap", sessionId],

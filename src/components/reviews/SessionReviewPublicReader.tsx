@@ -1,3 +1,4 @@
+import { SessionPremiumTitle } from "@/components/sessions/SessionPremiumTitle";
 /**
  * Spec 036 — public, editorial reading surface on the review deep link.
  * Draws ONLY on getRecapPublicData, which already enforces public visibility
@@ -64,12 +65,7 @@ export function SessionReviewPublicReader({
       <div className="pointer-events-none absolute -bottom-20 -left-20 h-56 w-56 rounded-full bg-emerald-glow/10 blur-3xl" aria-hidden="true" />
       <div className="relative space-y-6 p-5 sm:p-8">
         <header className="space-y-4">
-          <p className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-            <BookOpen className="h-4 w-4" aria-hidden /> The ILWIR matchday journal
-          </p>
-          <h2 className="font-display text-3xl font-bold leading-tight tracking-tight text-pearl sm:text-5xl">
-            {recap?.session.title || sessionTitle}
-          </h2>
+          <SessionPremiumTitle title={recap?.session.title || sessionTitle} />
           <div
             aria-hidden="true"
             className="relative h-24 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-r from-emerald-950/40 via-emerald-900/20 to-black/40 shadow-inner motion-safe:transition-transform motion-safe:duration-500 motion-safe:hover:[transform:perspective(680px)_rotateX(7deg)]"

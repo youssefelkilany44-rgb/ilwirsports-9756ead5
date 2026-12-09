@@ -1,3 +1,4 @@
+import { SessionPremiumTitle, useSessionDocumentTitle } from "@/components/sessions/SessionPremiumTitle";
 import { createFileRoute, notFound, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
@@ -579,6 +580,8 @@ function SessionDetailPageInner() {
     : null;
   const splitPaymentReady = !SPLIT_HALVES_RELEASE_ENABLED ||
     (!splitConfigLoading && !splitConfigError && (!splitConfig || !!mySplitBooking));
+
+  useSessionDocumentTitle(s?.title, "Session");
 
   // Prayer and mosque context belongs to this viewer and these session inputs.
   // Remount the existing consumers when a host edits the venue or timing.
@@ -1955,9 +1958,7 @@ function SessionDetailPageInner() {
               </span>
             )}
 
-            <h2 className="mt-3 font-display text-[26px] leading-tight font-bold tracking-tight text-pearl">
-              {s.title}
-            </h2>
+            <SessionPremiumTitle title={s.title} className="mt-3" />
             {(() => {
               const v = (s.visibility ?? "public") as string;
               const label =
