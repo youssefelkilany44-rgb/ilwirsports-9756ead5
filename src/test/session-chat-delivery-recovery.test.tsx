@@ -269,14 +269,14 @@ describe("session chat delivery recovery", () => {
     expect(payload?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i);
     expect(payload?.session_id).toBe(harness.sessionId);
     expect(payload?.user_id).toBe(harness.playerId);
-    await waitFor(() => expect(screen.queryByText("Sending")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("chats.status.sending")).not.toBeInTheDocument());
 
     const row = rowForInsert(payload!);
     harness.rowsById[String(payload!.id)] = row;
     await publishMessage(row);
 
-    expect(screen.queryByText("Sending")).not.toBeInTheDocument();
-    expect(screen.queryByText("Tap to retry")).not.toBeInTheDocument();
+    expect(screen.queryByText("chats.status.sending")).not.toBeInTheDocument();
+    expect(screen.queryByText("chats.status.tapRetry")).not.toBeInTheDocument();
     expect(renderedMessageIds(document.body)).toEqual([payload!.id]);
   });
 
@@ -286,7 +286,7 @@ describe("session chat delivery recovery", () => {
     );
     await mountChat();
     await sendText("I will retry this");
-    await waitFor(() => expect(screen.getByText("Tap to retry")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("chats.status.tapRetry")).toBeInTheDocument());
 
     const firstId = harness.insertCalls[0]?.payload.id;
     expect(firstId).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i);
@@ -296,8 +296,8 @@ describe("session chat delivery recovery", () => {
       Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Tap to retry" }));
-    await waitFor(() => expect(screen.queryByText("Tap to retry")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "chats.status.tapRetry" }));
+    await waitFor(() => expect(screen.queryByText("chats.status.tapRetry")).not.toBeInTheDocument());
 
     expect(harness.insertCalls).toHaveLength(2);
     expect(harness.insertCalls.map((call) => call.payload.id)).toEqual([firstId, firstId]);
@@ -309,7 +309,7 @@ describe("session chat delivery recovery", () => {
     harness.insertBehaviors.push(() => request.promise);
     await mountChat();
     await sendText("Network may have dropped");
-    expect(screen.getByText("Sending")).toBeInTheDocument();
+    expect(screen.getByText("chats.status.sending")).toBeInTheDocument();
 
     await act(async () => {
       request.reject(new TypeError("Failed to fetch"));
@@ -317,11 +317,11 @@ describe("session chat delivery recovery", () => {
     });
 
     await waitFor(
-      () => expect(screen.getByText(/Delivery not confirmed/i)).toBeInTheDocument(),
+      () => expect(screen.getByText("chats.status.deliveryUnknown")).toBeInTheDocument(),
       { timeout: 1_500 },
     );
-    expect(screen.queryByText("Sending")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry safely" })).toBeInTheDocument();
+    expect(screen.queryByText("chats.status.sending")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "chats.status.retrySafely" })).toBeInTheDocument();
   });
 
   it("recovers a hung insert after a late response without creating a second message", async () => {
@@ -339,7 +339,7 @@ describe("session chat delivery recovery", () => {
     expect(harness.insertCalls).toHaveLength(1);
     const firstId = harness.insertCalls[0]?.payload.id;
 
-    await waitFor(() => expect(screen.getByText(/Delivery not confirmed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("chats.status.deliveryUnknown")).toBeInTheDocument());
 
     const persisted = rowForInsert(harness.insertCalls[0].payload);
     harness.rowsById[String(firstId)] = persisted;
@@ -348,8 +348,8 @@ describe("session chat delivery recovery", () => {
       await request.promise;
     });
 
-    await waitFor(() => expect(screen.queryByText(/Delivery not confirmed/i)).not.toBeInTheDocument());
-    expect(screen.queryByText("Sending")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("chats.status.deliveryUnknown")).not.toBeInTheDocument());
+    expect(screen.queryByText("chats.status.sending")).not.toBeInTheDocument();
     expect(harness.insertCalls).toHaveLength(1);
     expect(renderedMessageIds(document.body)).toEqual([firstId]);
   });
@@ -373,6 +373,6 @@ describe("session chat delivery recovery", () => {
 
     expect(renderedMessageIds(container)).toEqual(ids);
     expect(screen.queryAllByText("Same text, two sends")).toHaveLength(2);
-    expect(screen.queryByText("Sending")).not.toBeInTheDocument();
+    expect(screen.queryByText("chats.status.sending")).not.toBeInTheDocument();
   });
 });

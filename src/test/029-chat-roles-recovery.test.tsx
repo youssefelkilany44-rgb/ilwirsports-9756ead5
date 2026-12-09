@@ -248,7 +248,7 @@ describe("029 chat roles and delivery recovery", () => {
     await mountChat();
     await sendText("Trying while the chat is closed");
 
-    await waitFor(() => expect(screen.getByText("Tap to retry")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("chats.status.tapRetry")).toBeInTheDocument());
     // The refusal is surfaced, not swallowed, and nothing claims delivery.
     expect(screen.queryByText("Sending")).not.toBeInTheDocument();
     expect(screen.queryByText(/Delivery not confirmed/i)).not.toBeInTheDocument();
@@ -259,10 +259,10 @@ describe("029 chat roles and delivery recovery", () => {
     expect(harness.insertCalls[0]?.payload.user_id).toBe(harness.playerId);
     expect(harness.insertCalls[0]?.payload.session_id).toBe(harness.sessionId);
 
-    fireEvent.click(screen.getByRole("button", { name: "Tap to retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "chats.status.tapRetry" }));
     await waitFor(() => expect(harness.insertCalls).toHaveLength(2));
     expect(harness.insertCalls[1]?.payload.id).toBe(firstId);
-    await waitFor(() => expect(screen.queryByText("Tap to retry")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("chats.status.tapRetry")).not.toBeInTheDocument());
   });
 
   it("does not turn a refused message into a success on a reconnect resync", async () => {
@@ -272,7 +272,7 @@ describe("029 chat roles and delivery recovery", () => {
     await mountChat();
     await sendText("Refused before the reconnect");
 
-    await waitFor(() => expect(screen.getByText("Tap to retry")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("chats.status.tapRetry")).toBeInTheDocument());
     const refusedId = harness.insertCalls[0]?.payload.id;
 
     // The server holds nothing for this message; the socket comes back.
@@ -282,7 +282,7 @@ describe("029 chat roles and delivery recovery", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText("Tap to retry")).toBeInTheDocument();
+    expect(screen.getByText("chats.status.tapRetry")).toBeInTheDocument();
     expect(screen.queryByText("Sending")).not.toBeInTheDocument();
     expect(screen.queryByText(/Delivery not confirmed/i)).not.toBeInTheDocument();
     const rendered = Array.from(document.querySelectorAll<HTMLElement>("[data-message-id]")).map(
