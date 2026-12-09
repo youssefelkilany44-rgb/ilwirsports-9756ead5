@@ -137,6 +137,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const orderLines = [
     t("les.orderGreeting"),
     `${product.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}${customText}${lesHasPrice(product) ? ` - ${formatLesPrice(unitPrice, product.currency)}` : ""}`,
+    `https://ilwirsports.app/littleegyptshop/product/${product.slug}`,
   ];
 
   const add = (ev?: { currentTarget?: EventTarget | null }) => {

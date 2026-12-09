@@ -2177,6 +2177,7 @@ html.light .ilwir-crystal-subcard-done {
   --les-gold: #d79c46;
   --les-champagne: #f2c56e;
   --les-garnet: #9e1322;
+  --les-wa: #0b6b38;
   min-height: 100dvh;
   background: var(--les-navy);
   color: var(--les-ivory);
@@ -2745,6 +2746,8 @@ html.light .ilwir-crystal-subcard-done {
 /* WhatsApp green aligned to the design prototype token. */
 .les-wa { background: var(--les-wa); }
 .les-wa:hover { background: #0d7d42; }
+.les-card-wa { width: 100%; margin-top: 10px; flex: none; }
+.les-wa svg { flex: none; }
 
 /* Senior-friendly base: never below 15px anywhere in LES, body >= 17px. */
 .les { font-size: 17px; }
