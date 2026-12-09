@@ -65,9 +65,9 @@ function readForm(): FormState {
   }
 }
 
-/** Default payment method on the LES checkout. WhatsApp stays the default until
- * HitPay goes live for the store; flipping that switch is this one line. */
-const LES_DEFAULT_PAYMENT_METHOD: "whatsapp" | "online" = "whatsapp";
+/** Default payment method on the LES checkout. HitPay (online) is the default now
+ * that the LES webhook branch is live; WhatsApp stays one tap away below it. */
+const LES_DEFAULT_PAYMENT_METHOD: "whatsapp" | "online" = "online";
 
 export function LesCheckout({ rail }: { rail?: string }) {
   const { t } = useI18n();
