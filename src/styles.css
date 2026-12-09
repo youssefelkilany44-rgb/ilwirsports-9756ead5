@@ -2648,3 +2648,95 @@ html.light .ilwir-crystal-subcard-done {
   line-height: 1.45;
   color: #d8d2c4;
 }
+
+/* ===== LES storefront v2 (step 2/3): drawer cart, PDP, checkout, orders ===== */
+.les-breadcrumb { padding: 12px 20px 0; }
+.les-back { color: var(--les-gold, #d79c46); text-decoration: none; font-size: 0.95rem; }
+.les-pdp { max-width: 560px; margin: 0 auto; padding: 8px 20px 48px; }
+.les-gallery { margin-bottom: 16px; }
+.les-gallery-main { display: block; width: 100%; border: 1px solid rgba(215,156,70,.45); border-radius: 12px; overflow: hidden; background: none; padding: 0; cursor: zoom-in; }
+.les-pdp-img { display: block; width: 100%; height: auto; }
+.les-gallery-thumbs { display: flex; gap: 8px; margin-top: 8px; }
+.les-gallery-thumb { width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 2px solid transparent; padding: 0; background: none; cursor: pointer; opacity: .7; }
+.les-gallery-thumb.on { border-color: var(--les-gold, #d79c46); opacity: 1; }
+.les-gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.les-lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(4,16,32,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+.les-lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.les-lightbox-close { position: absolute; top: 16px; right: 20px; font-size: 2rem; color: #fff; background: none; border: none; cursor: pointer; }
+.les-zoomhint { font-size: .8rem; color: rgba(255,255,255,.55); text-align: center; margin-top: 4px; }
+.les-optvalue { margin-left: auto; font-size: .85rem; color: rgba(255,255,255,.75); }
+.les-select { background: #0e2a4a; color: #fff; border: 1px solid rgba(215,156,70,.4); border-radius: 8px; padding: 10px 12px; font-size: 1rem; }
+.les-custom { border: 1px dashed rgba(215,156,70,.5); border-radius: 10px; padding: 14px; margin: 12px 0; }
+.les-custom-title { margin: 0 0 10px; color: var(--les-gold, #d79c46); font-weight: 600; }
+.les-custom-grid { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 10px; }
+.les-custom-grid label, .les-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: rgba(255,255,255,.75); }
+.les-custom-grid input, .les-custom-grid select, .les-custom-note input, .les-form input, .les-form select { background: #0e2a4a; color: #fff; border: 1px solid rgba(215,156,70,.35); border-radius: 8px; padding: 10px 12px; font-size: 1rem; }
+.les-custom-note { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: .85rem; color: rgba(255,255,255,.75); }
+.les-concierge { border: 1px solid rgba(215,156,70,.4); border-radius: 12px; padding: 16px; margin: 18px 0; background: rgba(215,156,70,.06); }
+.les-concierge-title { margin: 0 0 6px; color: var(--les-gold, #d79c46); font-weight: 700; }
+.les-concierge-body { margin: 0 0 12px; font-size: .9rem; color: rgba(255,255,255,.8); }
+.les-concierge-label { display: block; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: 6px; }
+.les-trust { margin: 18px 0; padding: 16px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.les-trust-title { margin: 0 0 8px; font-weight: 700; color: #fff; }
+.les-trust ul { margin: 0; padding-left: 18px; color: rgba(255,255,255,.8); font-size: .9rem; }
+.les-trust li { margin: 4px 0; }
+.les-card-sub { font-size: .8rem; color: rgba(255,255,255,.6); margin: 2px 0 0; }
+.les-quickadd { margin-top: 10px; }
+.les-quickadd-label { font-size: .78rem; color: rgba(255,255,255,.6); margin: 0 0 6px; }
+.les-quickadd-chip { background: rgba(215,156,70,.12); color: var(--les-gold, #d79c46); border: 1px solid rgba(215,156,70,.45); border-radius: 999px; padding: 8px 14px; margin: 0 6px 6px 0; font-size: .85rem; cursor: pointer; }
+.les-quickadd-chip:active { background: rgba(215,156,70,.28); }
+.les-drawer-overlay { position: fixed; inset: 0; z-index: 80; background: rgba(4,16,32,.6); }
+.les-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 81; width: min(420px, 94vw); background: #081c36; border-left: 1px solid rgba(215,156,70,.4); display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(0,0,0,.5); }
+.les-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid rgba(215,156,70,.25); color: #fff; font-weight: 700; }
+.les-cartbody { flex: 1; overflow-y: auto; padding: 12px 18px; }
+.les-cartlines { list-style: none; margin: 0; padding: 0; }
+.les-cartline { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.les-cartline-thumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(215,156,70,.35); flex-shrink: 0; }
+.les-cartline-info { flex: 1; min-width: 0; }
+.les-cartline-title { margin: 0; font-weight: 600; color: #fff; font-size: .95rem; }
+.les-cartline-variant { margin: 2px 0; font-size: .8rem; color: rgba(255,255,255,.65); }
+.les-cartline-price { margin: 2px 0; color: var(--les-gold, #d79c46); font-variant-numeric: tabular-nums; }
+.les-cartline-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.les-cartline-actions button { background: rgba(215,156,70,.12); color: var(--les-gold, #d79c46); border: 1px solid rgba(215,156,70,.4); border-radius: 6px; min-width: 32px; min-height: 32px; font-size: 1rem; cursor: pointer; }
+.les-cartline-remove { background: none !important; border: none !important; color: rgba(255,255,255,.5) !important; text-decoration: underline; font-size: .8rem !important; margin-left: auto; }
+.les-undo { display: block; margin: 10px auto; background: none; border: none; color: var(--les-gold, #d79c46); text-decoration: underline; cursor: pointer; }
+.les-freeship { margin: 12px 0; }
+.les-freeship-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.les-freeship-fill { height: 100%; background: var(--les-gold, #d79c46); transition: width .3s; }
+.les-freeship-text { font-size: .8rem; color: rgba(255,255,255,.75); margin: 6px 0 0; }
+.les-mixedrail { border: 1px solid rgba(215,156,70,.6); border-radius: 10px; padding: 12px; margin: 12px 0; background: rgba(215,156,70,.1); color: #fff; font-size: .9rem; }
+.les-mixedrail p { margin: 6px 0 0; color: rgba(255,255,255,.8); }
+.les-cartsubtotal { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid rgba(215,156,70,.25); color: #fff; font-size: 1.05rem; }
+.les-cartctas { display: flex; flex-direction: column; gap: 10px; padding: 0 18px 18px; }
+.les-cartempty { text-align: center; padding: 48px 24px; }
+.les-cartempty-crest { opacity: .85; margin-bottom: 12px; }
+.les-cartempty-wa { display: inline-block; margin-top: 14px; }
+.les-cartcheckout-wa { text-align: center; }
+.les-carticon { position: relative; }
+.les-ordersbadge { position: absolute; top: -6px; right: -10px; background: var(--les-gold, #d79c46); color: #081c36; border-radius: 999px; font-size: .68rem; font-weight: 700; padding: 1px 6px; }
+.les-orderslink { color: var(--les-gold, #d79c46); text-decoration: none; }
+.les-checkout { max-width: 560px; margin: 0 auto; padding: 8px 20px 48px; color: #fff; }
+.les-checkout-noaccount { color: rgba(255,255,255,.7); font-size: .9rem; margin-top: -6px; }
+.les-form { border: 1px solid rgba(215,156,70,.3); border-radius: 12px; padding: 16px; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.les-form legend { color: var(--les-gold, #d79c46); font-weight: 700; padding: 0 6px; }
+.les-review-lines { list-style: none; margin: 0; padding: 0; }
+.les-review-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .92rem; color: rgba(255,255,255,.85); }
+.les-review-total { display: flex; justify-content: space-between; margin: 6px 0 0; color: rgba(255,255,255,.8); }
+.les-review-grand { font-size: 1.1rem; color: #fff; font-weight: 700; border-top: 1px solid rgba(215,156,70,.4); padding-top: 8px; }
+.les-paymethod { display: block; width: 100%; text-align: left; background: #0e2a4a; color: #fff; border: 1px solid rgba(215,156,70,.35); border-radius: 10px; padding: 14px; margin-bottom: 10px; cursor: pointer; font-size: 1rem; }
+.les-paymethod.on { border-color: var(--les-gold, #d79c46); background: rgba(215,156,70,.14); }
+.les-placeorder { display: block; text-align: center; margin-top: 8px; }
+.les-placeorder:disabled { opacity: .5; cursor: not-allowed; }
+.les-error { color: #ff8a8a; }
+.les-placed { max-width: 520px; margin: 0 auto; padding: 40px 20px 48px; text-align: center; color: #fff; }
+.les-orderref { font-weight: 700; color: var(--les-gold, #d79c46); }
+.les-payline-wa { color: rgba(255,255,255,.8); font-size: .9rem; margin: 10px 0; }
+.les-orders { max-width: 560px; margin: 0 auto; padding: 8px 20px 48px; color: #fff; }
+.les-order-list { list-style: none; margin: 0 0 18px; padding: 0; }
+.les-order-row { display: flex; justify-content: space-between; align-items: center; width: 100%; background: #0e2a4a; border: 1px solid rgba(215,156,70,.3); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; color: #fff; cursor: pointer; text-align: left; }
+.les-orderdate, .les-orderstatus { font-size: .82rem; color: rgba(255,255,255,.65); }
+.les-receipt { margin: 12px 0 18px; }
+.les-realtime { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34d399; margin-left: 6px; }
+.les-settings { color: rgba(255,255,255,.6); font-size: .8rem; }
+.les-country { margin: 8px 0; }
+.les-buynow-link { display: block; text-align: center; text-decoration: none; }

@@ -1,29 +1,43 @@
-// LES product detail: big image, finish/size choices, WhatsApp + add-to-cart.
-import { useMemo, useState } from "react";
+// LES product detail: breadcrumb + back, gallery + lightbox, finish/size/
+// custom dimensions, live delivery quote, per-rail CTAs, WhatsApp concierge
+// box and trust panel.
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
+import { track } from "@/lib/analytics";
 import {
   fetchLesProducts,
   fetchLesShippingRates,
+  lesEffectiveUnitPrice,
   lesFinishOptions,
   lesHasPrice,
+  lesMeta,
+  lesRails,
   lesSizeOptions,
-  lesWhatsAppLink,
+  lesVariantFor,
   LES_PREVIEW_PRODUCTS,
+  LES_STORE_SLUG,
   type LesProduct,
 } from "@/lib/les/catalog";
-import { addToLesCart } from "@/lib/les/cart";
+import { addToLesCart, type LesCustomSize } from "@/lib/les/cart";
+import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
+import { formatLesPrice } from "@/components/les/LesStorefront";
 
-function formatPrice(cents: number, currency: string): string {
-  return `${currency} ${(cents / 100).toFixed(2)}`;
-}
+const FINISH_SWATCH: Record<string, string> = {
+  gold: "#d79c46",
+  rose_gold: "#e7b2a4",
+  silver: "#c9ccd3",
+};
 
 export function LesProductDetail({ slug, preview }: { slug: string; preview: boolean }) {
   const { t } = useI18n();
-  const live = useQuery({ queryKey: ["les-products"], queryFn: fetchLesProducts, staleTime: 60_000 });
-  const shipping = useQuery({ queryKey: ["les-shipping"], queryFn: fetchLesShippingRates, staleTime: 300_000 });
+  const navigate = useNavigate();
+  const live = useQuery({ queryKey: ["les-products"], queryFn: fetchLesProducts, staleTime: 10_000, refetchOnWindowFocus: true });
+  const shipping = useQuery({ queryKey: ["les-shipping"], queryFn: fetchLesShippingRates, staleTime: 60_000 });
+  const settings = useQuery({ queryKey: ["les-settings"], queryFn: fetchLesStoreSettings, staleTime: 60_000 });
+  const whatsappNumber = lesSettingsWhatsAppNumber(settings.data);
   const shippingRates = shipping.data ?? [];
   const liveProducts = live.data ?? null;
   const catalog: LesProduct[] =
@@ -34,17 +48,23 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const sizes = useMemo(() => (product ? lesSizeOptions(product) : []), [product]);
   const [finish, setFinish] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(null);
+  const [custom, setCustom] = useState<LesCustomSize>({ width: "", height: "", unit: "cm", note: "" });
+  const [imgIndex, setImgIndex] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
+  const [country, setCountry] = useState("MY");
   const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    if (product) track("product_view", { store_slug: LES_STORE_SLUG, product: product.slug });
+  }, [product]);
 
   if (!product) {
     return (
       <div className="les">
         <header className="les-header">
-          <LesLogo className="les-logo" />
-          <div>
-            <p className="les-eyebrow">{t("les.eyebrow")}</p>
-            <p className="les-tagline">{t("les.tagline")}</p>
-          </div>
+          <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
+            <LesLogo className="les-logo" />
+          </Link>
         </header>
         <section className="les-empty">
           <h2>{t("les.comingSoon")}</h2>
@@ -54,89 +74,205 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     );
   }
 
+  const meta = lesMeta(product);
+  const images = (Array.isArray(meta.images) ? meta.images.filter((u): u is string => typeof u === "string") : []);
+  const gallery = images.length > 0 ? images : product.thumb_url ? [product.thumb_url] : [];
+  const rails = lesRails(product);
+  const variant = lesVariantFor(product, finish, size);
+  const unitPrice = lesEffectiveUnitPrice(product, variant);
+  const rate = shippingRates.find((r) => r.region === country) ?? shippingRates.find((r) => r.region === "MY");
+  const shippingFee = rate
+    ? rate.free_above_cents != null && lesHasPrice(product) && unitPrice >= rate.free_above_cents
+      ? 0
+      : rate.rate_cents
+    : null;
+
+  const customText = size === "custom" && (custom.width || custom.height)
+    ? ` (${[custom.width, custom.height].filter(Boolean).join(" x ")} ${custom.unit}${custom.note ? `, ${custom.note}` : ""})`
+    : "";
+
   const orderLines = [
     t("les.orderGreeting"),
-    `${product.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}`,
+    `${product.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}${customText}${lesHasPrice(product) ? ` - ${formatLesPrice(unitPrice, product.currency)}` : ""}`,
   ];
+
+  const add = () => {
+    addToLesCart({
+      slug: product.slug,
+      title: product.title,
+      finish,
+      size,
+      qty: 1,
+      product_id: product.id,
+      variant_id: variant?.id ?? null,
+      unit_price_cents: unitPrice,
+      currency: product.currency,
+      thumb_url: product.thumb_url,
+      custom: size === "custom" ? custom : null,
+      rails,
+    });
+    track("cart_add", { store_slug: LES_STORE_SLUG, product: product.slug });
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1500);
+  };
 
   return (
     <div className="les">
       <header className="les-header">
-        <LesLogo className="les-logo" />
-        <div>
-          <p className="les-eyebrow">{t("les.eyebrow")}</p>
-          <p className="les-tagline">{t("les.tagline")}</p>
-        </div>
-        <Link to="/littleegyptshop/cart" className="les-cartlink" aria-label={t("les.cart")}>
+        <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
+          <LesLogo className="les-logo" />
+        </Link>
+        <Link to="/littleegyptshop" className="les-cartlink" aria-label={t("les.cart")}>
           {t("les.cart")}
         </Link>
       </header>
 
+      <nav className="les-breadcrumb" aria-label="Breadcrumb">
+        <Link to="/littleegyptshop" className="les-back">← {t("les.pdp.backToCollection")}</Link>
+      </nav>
+
       <section className="les-pdp">
-        {product.thumb_url && (
-          <img src={product.thumb_url} alt={product.title} className="les-pdp-img" />
+        {gallery.length > 0 && (
+          <div className="les-gallery">
+            <button type="button" className="les-gallery-main" onClick={() => setLightbox(true)} aria-label={t("les.viewDetails")}>
+              <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} className="les-pdp-img" />
+            </button>
+            {gallery.length > 1 && (
+              <div className="les-gallery-thumbs">
+                {gallery.map((src, i) => (
+                  <button key={src} type="button" className={i === imgIndex ? "les-gallery-thumb on" : "les-gallery-thumb"} onClick={() => setImgIndex(i)} aria-label={`Image ${i + 1}`}>
+                    <img src={src} alt="" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
+
         <h1 className="les-title les-sheen">{product.title}</h1>
         {lesHasPrice(product) ? (
-          <p className="les-price les-sheen">{formatPrice(product.price_cents, product.currency)}</p>
+          <p className="les-price les-sheen">{formatLesPrice(unitPrice, product.currency)}</p>
         ) : (
           <p className="les-price-ask">{t("les.priceOnRequest")}</p>
         )}
         {product.description && <p className="les-sub">{product.description}</p>}
 
-        {shippingRates.length > 0 && (
-          <div className="les-shipping">
-            <span className="les-filter-label">{t("les.shipping")}</span>
-            {shippingRates.map((r) => (
-              <p key={r.region} className="les-shipping-line">
-                {r.label ?? r.region}: {formatPrice(r.rate_cents, r.currency)}
-                {r.free_above_cents != null
-                  ? ` · ${t("les.freeOver")} ${formatPrice(r.free_above_cents, r.currency)}`
-                  : ""}
-              </p>
-            ))}
-          </div>
-        )}
-
         {finishes.length > 0 && (
-          <div className="les-filters">
-            <span className="les-filter-label">{t("les.chooseFinish")}</span>
+          <div className="les-optrow" role="group" aria-label={t("les.chooseFinish")}>
+            <span className="les-optlabel">{t("les.chooseFinish")}</span>
             {finishes.map((f) => (
-              <button key={f} type="button" className={finish === f ? "les-chip on" : "les-chip"} onClick={() => setFinish(finish === f ? null : f)}>
-                {t(`les.finish.${f}`)}
-              </button>
+              <button key={f} type="button" className={finish === f ? "les-swatch on" : "les-swatch"} style={{ background: FINISH_SWATCH[f] ?? "#ccc" }} aria-label={t(`les.finish.${f}`)} aria-pressed={finish === f} onClick={() => setFinish(finish === f ? null : f)} />
             ))}
+            <span className="les-optvalue" aria-live="polite">{finish ? t(`les.finish.${finish}`) : ""}</span>
           </div>
         )}
         {sizes.length > 0 && (
-          <div className="les-filters">
-            <span className="les-filter-label">{t("les.chooseSize")}</span>
+          <div className="les-optrow" role="group" aria-label={t("les.chooseSize")}>
+            <span className="les-optlabel">{t("les.chooseSize")}</span>
             {sizes.map((s) => (
-              <button key={s} type="button" className={size === s ? "les-chip on" : "les-chip"} onClick={() => setSize(size === s ? null : s)}>
+              <button key={s} type="button" className={size === s ? "les-sizechip on" : "les-sizechip"} aria-pressed={size === s} onClick={() => setSize(size === s ? null : s)}>
                 {t(`les.size.${s}`)}
               </button>
             ))}
           </div>
         )}
 
-        <div className="les-card-actions">
+        {size === "custom" && (
+          <div className="les-custom">
+            <p className="les-custom-title">{t("les.custom.title")}</p>
+            <div className="les-custom-grid">
+              <label>
+                <span>{t("les.custom.width")}</span>
+                <input inputMode="decimal" value={custom.width} onChange={(e) => setCustom({ ...custom, width: e.target.value })} />
+              </label>
+              <label>
+                <span>{t("les.custom.height")}</span>
+                <input inputMode="decimal" value={custom.height} onChange={(e) => setCustom({ ...custom, height: e.target.value })} />
+              </label>
+              <label>
+                <span>{t("les.custom.unit")}</span>
+                <select value={custom.unit} onChange={(e) => setCustom({ ...custom, unit: e.target.value === "ft" ? "ft" : "cm" })}>
+                  <option value="cm">cm</option>
+                  <option value="ft">ft</option>
+                </select>
+              </label>
+            </div>
+            <label className="les-custom-note">
+              <span>{t("les.custom.note")}</span>
+              <input value={custom.note} placeholder={t("les.custom.noteHint")} onChange={(e) => setCustom({ ...custom, note: e.target.value })} />
+            </label>
+          </div>
+        )}
+
+        {shippingRates.length > 0 && (
+          <div className="les-shipping">
+            <label className="les-filter-label" htmlFor="les-country">{t("les.pdp.country")}</label>
+            <select id="les-country" value={country} onChange={(e) => setCountry(e.target.value)} className="les-select">
+              {shippingRates.map((r) => (
+                <option key={r.region} value={r.region}>{r.label ?? r.region}</option>
+              ))}
+            </select>
+            {rate && (
+              <p className="les-shipping-line">
+                {t("les.pdp.deliveryQuote")}: {shippingFee === 0 ? t("les.pdp.free") : formatLesPrice(shippingFee ?? rate.rate_cents, rate.currency)}
+                {rate.free_above_cents != null ? ` · ${t("les.freeOver")} ${formatLesPrice(rate.free_above_cents, rate.currency)}` : ""}
+              </p>
+            )}
+          </div>
+        )}
+
+        {(rails.hitpay || rails.duitnow) && lesHasPrice(product) && (
           <button
             type="button"
-            className="les-cta"
+            className="les-buynow"
             onClick={() => {
-              addToLesCart({ slug: product.slug, title: product.title, finish, size, qty: 1 });
-              setAdded(true);
-              window.setTimeout(() => setAdded(false), 1500);
+              add();
+              navigate({ to: "/littleegyptshop/checkout" });
             }}
           >
-            {added ? t("les.addedToCart") : t("les.addToCart")}
+            {t("les.buyNow")} <span aria-hidden="true">→</span>
           </button>
-          <a className="les-cta les-cta-wa" href={lesWhatsAppLink(orderLines)} target="_blank" rel="noreferrer">
-            {t("les.cart.checkoutWhatsApp")}
+        )}
+
+        <div className="les-btnrow">
+          {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
+            <button type="button" className="les-addcart" onClick={add}>
+              {added ? t("les.addedToCart") : t("les.addToCart")}
+            </button>
+          )}
+          {rails.whatsapp && (
+            <a className="les-wa" href={lesWhatsAppLinkWithNumber(whatsappNumber, orderLines)} target="_blank" rel="noreferrer" onClick={() => track("store_whatsapp_click", { store_slug: LES_STORE_SLUG, product: product.slug })}>
+              {t("les.cart.checkoutWhatsApp")}
+            </a>
+          )}
+        </div>
+
+        <div className="les-concierge">
+          <p className="les-concierge-title">{t("les.pdp.conciergeTitle")}</p>
+          <p className="les-concierge-body">{t("les.pdp.conciergeBody")}</p>
+          <a className="les-wa" href={lesWhatsAppLinkWithNumber(whatsappNumber, [t("les.pdp.conciergeBody"), product.title])} target="_blank" rel="noreferrer" onClick={() => track("store_whatsapp_click", { store_slug: LES_STORE_SLUG, product: "concierge" })}>
+            {t("les.concierge")}
           </a>
         </div>
+
+        <div className="les-trust">
+          <p className="les-trust-title">{t("les.pdp.trustTitle")}</p>
+          <ul>
+            <li>{t("les.pdp.trustShowroom")}</li>
+            <li>{t("les.pdp.trustPackaging")}</li>
+            <li>{t("les.pdp.trustSupport")}</li>
+          </ul>
+        </div>
+
         <Link to="/littleegyptshop" className="les-details">{t("les.backToShop")}</Link>
       </section>
+
+      {lightbox && gallery.length > 0 && (
+        <div className="les-lightbox" role="dialog" aria-modal="true" aria-label={product.title} onClick={() => setLightbox(false)}>
+          <img src={gallery[Math.min(imgIndex, gallery.length - 1)]} alt={product.title} />
+          <button type="button" className="les-lightbox-close" aria-label={t("les.common.close")} onClick={() => setLightbox(false)}>×</button>
+        </div>
+      )}
 
       <footer className="les-footer">
         <p>{t("les.storeHours")}</p>

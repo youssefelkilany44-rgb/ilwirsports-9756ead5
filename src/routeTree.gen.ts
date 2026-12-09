@@ -233,6 +233,8 @@ import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
 import { Route as LittleegyptshopIndexRouteImport } from './routes/littleegyptshop.index'
 import { Route as LittleegyptshopCartRouteImport } from './routes/littleegyptshop.cart'
+import { Route as LittleegyptshopCheckoutRouteImport } from './routes/littleegyptshop.checkout'
+import { Route as LittleegyptshopOrdersRouteImport } from './routes/littleegyptshop.orders'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -1600,6 +1602,16 @@ const LittleegyptshopIndexRoute = LittleegyptshopIndexRouteImport.update({
 const LittleegyptshopCartRoute = LittleegyptshopCartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => LittleegyptshopRoute,
+} as any)
+const LittleegyptshopCheckoutRoute = LittleegyptshopCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => LittleegyptshopRoute,
+} as any)
+const LittleegyptshopOrdersRoute = LittleegyptshopOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => LittleegyptshopRoute,
 } as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
@@ -3012,6 +3024,8 @@ export interface FileRoutesByFullPath {
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
+  '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
+  '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3454,6 +3468,8 @@ export interface FileRoutesByTo {
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
+  '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
+  '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3901,6 +3917,8 @@ export interface FileRoutesById {
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
+  '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
+  '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -4350,6 +4368,8 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId'
     | '/leagues/new'
     | '/littleegyptshop/cart'
+    | '/littleegyptshop/checkout'
+    | '/littleegyptshop/orders'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -4792,6 +4812,8 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId'
     | '/leagues/new'
     | '/littleegyptshop/cart'
+    | '/littleegyptshop/checkout'
+    | '/littleegyptshop/orders'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -5238,6 +5260,8 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId'
     | '/leagues/new'
     | '/littleegyptshop/cart'
+    | '/littleegyptshop/checkout'
+    | '/littleegyptshop/orders'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -7284,6 +7308,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LittleegyptshopCartRouteImport
       parentRoute: typeof LittleegyptshopRoute
     }
+    '/littleegyptshop/checkout': {
+      id: '/littleegyptshop/checkout'
+      path: '/checkout'
+      fullPath: '/littleegyptshop/checkout'
+      preLoaderRoute: typeof LittleegyptshopCheckoutRouteImport
+      parentRoute: typeof LittleegyptshopRoute
+    }
+    '/littleegyptshop/orders': {
+      id: '/littleegyptshop/orders'
+      path: '/orders'
+      fullPath: '/littleegyptshop/orders'
+      preLoaderRoute: typeof LittleegyptshopOrdersRouteImport
+      parentRoute: typeof LittleegyptshopRoute
+    }
     '/membership/billing': {
       id: '/membership/billing'
       path: '/billing'
@@ -9323,12 +9361,16 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 
 interface LittleegyptshopRouteChildren {
   LittleegyptshopCartRoute: typeof LittleegyptshopCartRoute
+  LittleegyptshopCheckoutRoute: typeof LittleegyptshopCheckoutRoute
+  LittleegyptshopOrdersRoute: typeof LittleegyptshopOrdersRoute
   LittleegyptshopIndexRoute: typeof LittleegyptshopIndexRoute
   LittleegyptshopProductSlugRoute: typeof LittleegyptshopProductSlugRoute
 }
 
 const LittleegyptshopRouteChildren: LittleegyptshopRouteChildren = {
   LittleegyptshopCartRoute: LittleegyptshopCartRoute,
+  LittleegyptshopCheckoutRoute: LittleegyptshopCheckoutRoute,
+  LittleegyptshopOrdersRoute: LittleegyptshopOrdersRoute,
   LittleegyptshopIndexRoute: LittleegyptshopIndexRoute,
   LittleegyptshopProductSlugRoute: LittleegyptshopProductSlugRoute,
 }
@@ -9814,13 +9856,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
