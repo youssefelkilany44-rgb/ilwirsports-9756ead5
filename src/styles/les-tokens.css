@@ -25,6 +25,7 @@
   /* 30% metallic gold: frames, rules, prices, active states */
   --les-gold: #d79c46;
   --les-champagne: #f2c56e;
+  --les-red-metal: linear-gradient(160deg, #D8402F 0%, #B3261E 52%, #8E1B15 100%);
   --les-gold-grad: linear-gradient(135deg, #b37a2a 0%, #e9be6a 45%, #c58a35 100%);
   /* text */
   --les-text: #faf5ea;

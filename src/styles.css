@@ -2498,14 +2498,15 @@ html.light .ilwir-crystal-subcard-done {
 .les-chips .les-chip { flex: 0 0 auto; }
 
 .les-card {
-  background: var(--les-navy-card);
-  color: var(--les-ivory);
-  border-radius: 20px;
+  background: linear-gradient(165deg, #FDF9EE 0%, #F7EDd6 55%, #F1E2BE 100%);
+  color: #1C2742;
+  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid rgba(235, 189, 102, 0.48);
+  border: 1.5px solid #D79C46;
   box-shadow:
-    inset 0 0 0 1px rgba(245, 214, 138, 0.14),
-    0 10px 30px rgba(0, 0, 0, 0.35);
+    inset 0 0 26px rgba(215, 156, 70, 0.16),
+    inset 0 0 0 1px rgba(245, 214, 138, 0.35),
+    0 12px 32px rgba(0, 0, 0, 0.38);
 }
 .les-card-imgwrap {
   position: relative;
@@ -2536,10 +2537,12 @@ html.light .ilwir-crystal-subcard-done {
 .les-imgnav-prev { left: 10px; }
 .les-imgnav-next { right: 10px; }
 .les-card .les-card-body { padding: 16px 16px 14px; }
-.les-card .les-card-title { margin: 0 0 6px; font-size: 21px; font-weight: 700; color: #ffffff; }
+.les-card .les-card-title { margin: 0 0 6px; font-size: 21px; font-weight: 600; color: #16233F; font-family: "Cormorant Garamond", Georgia, serif; letter-spacing: 0.01em; }
 .les-card-titlelink { color: inherit; text-decoration: none; }
-.les-card .les-price { color: var(--les-champagne); font-variant-numeric: tabular-nums; }
-.les-card .les-price-ask { color: var(--les-champagne); }
+.les-card .les-price { color: #8A5A1A; font-weight: 700; font-variant-numeric: tabular-nums; }
+.les-card .les-price-ask { color: #8A5A1A; }
+.les-card .les-card-sub { color: #55617A; }
+.les-carousel .les-card-img { cursor: pointer; }
 .les-optrow {
   display: flex;
   align-items: center;
@@ -2572,10 +2575,11 @@ html.light .ilwir-crystal-subcard-done {
   display: block;
   width: 100%;
   margin-top: 14px;
-  background: linear-gradient(135deg, #6e0a16 0%, #9e1322 38%, #c42537 52%, #870e1c 76%, #590610 100%);
+  background: var(--les-red-metal, linear-gradient(160deg, #D8402F 0%, #B3261E 52%, #8E1B15 100%));
   color: #fff;
-  border: 1px solid rgba(255, 215, 220, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 220, 225, 0.3), 0 6px 18px rgba(89, 6, 16, 0.45);
+  border: 1px solid rgba(255, 224, 218, 0.4);
+  min-height: 60px;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 232, 0.35), 0 6px 18px rgba(89, 6, 16, 0.45);
   border-radius: 12px;
   padding: 15px 22px;
   font-size: 17px;
@@ -2592,9 +2596,11 @@ html.light .ilwir-crystal-subcard-done {
 }
 .les-addcart {
   flex: 1;
-  background: var(--les-navy-btn);
-  color: #fff7e6;
-  border: 1.5px solid var(--les-gold);
+  background: var(--les-red-metal, linear-gradient(160deg, #D8402F 0%, #B3261E 52%, #8E1B15 100%));
+  color: #fff;
+  border: 1px solid rgba(255, 224, 218, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 232, 0.35), 0 5px 14px rgba(89, 6, 16, 0.35);
+  min-height: 56px;
   border-radius: 12px;
   padding: 13px 10px;
   font-size: 15px;
@@ -3262,3 +3268,7 @@ body:has(.les) { background: #0b1730; }
 @media (max-width: 899px) {
   .les-stickybar { display: flex; }
 }
+
+/* LES payment row (PDP) - only rails that are actually ON */
+.les-payrow { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13.5px; color: var(--les-text-2, #D9DEE8); }
+.les-payrow svg { flex: 0 0 auto; color: var(--les-gold, #D79C46); }
