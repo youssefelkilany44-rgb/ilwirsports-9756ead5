@@ -7,6 +7,8 @@ import { useI18n } from "@/lib/i18n";
 import { lookupLesGuestOrder, getLesGuestOrderReceipt, type LesOrderLookupItem } from "@/lib/les/orders.server";
 import { readLesGuestOrders, type LesGuestOrderRef } from "@/lib/les/orders";
 import { LesLogo } from "@/components/les/LesLogo";
+import { LesFooter } from "@/components/les/LesFooter";
+import { LesLangSelect } from "@/components/les/LesLangSelect";
 import { formatLesPrice } from "@/components/les/LesStorefront";
 
 function money(cents: number, currency: string) {
@@ -83,7 +85,10 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
         <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
           <LesLogo className="les-logo" />
         </Link>
-        <Link to="/littleegyptshop" className="les-cartlink">{t("les.backToShop")}</Link>
+        <div className="les-headericons">
+          <LesLangSelect />
+          <Link to="/littleegyptshop" className="les-cartlink">{t("les.backToShop")}</Link>
+        </div>
       </header>
 
       <section className="les-orders">
@@ -115,11 +120,11 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
             <h2>{t("les.orders.lookup")}</h2>
             <div className="les-form">
               <label>
-                <span>{t("les.orders.email")}</span>
-                <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <span>{t("les.orders.contactLabel")}</span>
+                <input type="text" inputMode="text" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               <label>
-                <span>{t("les.orders.ref")}</span>
+                <span>{t("les.orders.refLabel")}</span>
                 <input value={ref} onChange={(e) => setRef(e.target.value)} dir="ltr" placeholder="LES-20261209-XXXX" />
               </label>
               <button
@@ -154,6 +159,7 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
           </>
         )}
       </section>
+      <LesFooter />
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { readLesCart, type LesCartLine } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesCartContents } from "@/components/les/LesCartDrawer";
+import { LesFooter } from "@/components/les/LesFooter";
+import { LesLangSelect } from "@/components/les/LesLangSelect";
 
 export function LesCart() {
   const { t } = useI18n();
@@ -27,11 +29,15 @@ export function LesCart() {
         <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
           <LesLogo className="les-logo" />
         </Link>
-        <Link to="/littleegyptshop" className="les-cartlink">
-          {t("les.backToShop")}
-        </Link>
+        <div className="les-headericons">
+          <LesLangSelect />
+          <Link to="/littleegyptshop" className="les-cartlink">
+            {t("les.backToShop")}
+          </Link>
+        </div>
       </header>
       <LesCartContents cart={cart} products={products} whatsappNumber={whatsappNumber} onChange={setCart} />
+      <LesFooter />
     </div>
   );
 }

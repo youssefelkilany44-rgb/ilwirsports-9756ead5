@@ -24,6 +24,8 @@ import { createLesWhatsappOrder } from "@/lib/les/orders.server";
 import { saveLesGuestOrder } from "@/lib/les/orders";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
+import { LesFooter } from "@/components/les/LesFooter";
+import { LesLangSelect, LesLangStrip } from "@/components/les/LesLangSelect";
 import { formatLesPrice } from "@/components/les/LesStorefront";
 
 const FORM_KEY = "les_checkout_form_v1";
@@ -160,6 +162,9 @@ export function LesCheckout({ rail }: { rail?: string }) {
           <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
             <LesLogo className="les-logo" />
           </Link>
+          <div className="les-headericons">
+            <LesLangSelect />
+          </div>
         </header>
         <section className="les-placed">
           <img src="/les/main-logo.webp" alt="" className="les-cartempty-crest" width="104" height="104" />
@@ -181,6 +186,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
             <Link to="/littleegyptshop" className="les-details">{t("les.checkout.continueShopping")}</Link>
           </div>
         </section>
+        <LesFooter />
       </div>
     );
   }
@@ -191,8 +197,12 @@ export function LesCheckout({ rail }: { rail?: string }) {
         <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
           <LesLogo className="les-logo" />
         </Link>
-        <Link to="/littleegyptshop" className="les-cartlink">{t("les.backToShop")}</Link>
+        <div className="les-headericons">
+          <LesLangSelect />
+          <Link to="/littleegyptshop" className="les-cartlink">{t("les.backToShop")}</Link>
+        </div>
       </header>
+      <LesLangStrip />
 
       <section className="les-checkout">
         <h1>{t("les.checkout.title")}</h1>
@@ -304,6 +314,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
           {error && <p className="les-error" role="alert">{error}</p>}
         </fieldset>
       </section>
+      <LesFooter />
     </div>
   );
 }
