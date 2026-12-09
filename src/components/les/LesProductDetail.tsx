@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
+import { lesSandBurst } from "./LesSand";
 import { track } from "@/lib/analytics";
 import {
   fetchLesProducts,
@@ -137,7 +138,8 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     `${product.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}${customText}${lesHasPrice(product) ? ` - ${formatLesPrice(unitPrice, product.currency)}` : ""}`,
   ];
 
-  const add = () => {
+  const add = (ev?: { currentTarget?: EventTarget | null }) => {
+    lesSandBurst((ev?.currentTarget as Element) ?? null);
     addToLesCart({
       slug: product.slug,
       title: product.title,
@@ -354,7 +356,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
 
         <div className="les-btnrow" ref={btnrowRef}>
           {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
-            <button type="button" className="les-addcart" onClick={add}>
+            <button type="button" className="les-addcart" onClick={(e) => add(e)}>
               {added ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           )}
@@ -385,7 +387,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         {showStickyCart && lesHasPrice(product) && (
           <div className="les-stickybar" role="region" aria-label={t("les.addToCart")}>
             <span className="les-stickybar-price">{formatLesPrice(unitPrice, product.currency)}</span>
-            <button type="button" className="les-addcart" onClick={add}>
+            <button type="button" className="les-addcart" onClick={(e) => add(e)}>
               {added ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           </div>

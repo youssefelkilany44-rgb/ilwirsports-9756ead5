@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
+import { LesSand } from "./LesSand";
 import { lookupLesGuestOrder, getLesGuestOrderReceipt, type LesOrderLookupItem } from "@/lib/les/orders.server";
 import { confirmLesHitpayPayment, startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { readLesGuestOrders, type LesGuestOrderRef } from "@/lib/les/orders";
@@ -141,7 +142,10 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
       </header>
 
       <section className="les-orders" id="les-main">
-        <h1>{t("les.orders.title")}</h1>
+        <div className="les-pagehead">
+          <LesSand height={120} />
+          <h1>{t("les.orders.title")}</h1>
+        </div>
 
         {selected ? (
           <>
