@@ -66,7 +66,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     const obs = new IntersectionObserver(([entry]) => setShowStickyCart(!entry.isIntersecting && entry.boundingClientRect.top < 0), { threshold: 0 });
     obs.observe(el);
     return () => obs.disconnect();
-  }, [product.id]);
+  }, [product?.id]);
 
   useEffect(() => {
     if (!lightbox) return;
