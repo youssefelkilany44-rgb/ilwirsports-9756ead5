@@ -112,6 +112,10 @@ const LEAD_LANGUAGES: Array<{ locale: Locale; short: string }> = [
   { locale: "en", short: "EN" },
   { locale: "ms", short: "BM" },
   { locale: "ar", short: "العربية" },
+  { locale: "id", short: "Indonesia" },
+  { locale: "tr", short: "Türkçe" },
+  { locale: "ur", short: "اردو" },
+  { locale: "fr", short: "Français" },
   { locale: "zh", short: "中文" },
 ];
 
@@ -127,6 +131,11 @@ export function LesLangStrip() {
           aria-pressed={l === locale}
           onClick={() => setLocale(l)}
         >
+          {l === locale && (
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m4.5 12.5 5 5 10-11" />
+            </svg>
+          )}
           {short}
         </button>
       ))}

@@ -140,6 +140,9 @@ export const lesCopy = {
     "les.notFound.title": "We could not find that page",
     "les.error.title": "Something went wrong. Your cart is safe.",
     "les.error.reload": "Reload",
+    "les.checkout.payDuitNow": "Pay with DuitNow QR",
+    "les.checkout.payHitPay": "Card / FPX / e-wallet (HitPay)",
+    "les.checkout.comingSoon": "Coming soon",
   },
   ms: {
     "les.eyebrow": "Little Egypt Shop",
@@ -280,6 +283,9 @@ export const lesCopy = {
     "les.notFound.title": "Kami tidak dapat menemui halaman itu",
     "les.error.title": "Ada masalah. Troli anda selamat.",
     "les.error.reload": "Muat semula",
+    "les.checkout.payDuitNow": "Bayar dengan DuitNow QR",
+    "les.checkout.payHitPay": "Kad / FPX / e-dompet (HitPay)",
+    "les.checkout.comingSoon": "Akan datang",
   },
   ar: {
     "les.eyebrow": "Little Egypt Shop",
@@ -420,6 +426,9 @@ export const lesCopy = {
     "les.notFound.title": "لم نتمكن من العثور على تلك الصفحة",
     "les.error.title": "حدث خطأ ما. سلتك بأمان.",
     "les.error.reload": "إعادة التحميل",
+    "les.checkout.payDuitNow": "الدفع عبر DuitNow QR",
+    "les.checkout.payHitPay": "بطاقة / FPX / محفظة إلكترونية (HitPay)",
+    "les.checkout.comingSoon": "قريباً",
   },
   id: {
     "les.eyebrow": "Little Egypt Shop",
@@ -560,6 +569,9 @@ export const lesCopy = {
     "les.notFound.title": "Kami tidak dapat menemukan halaman itu",
     "les.error.title": "Ada yang salah. Keranjang Anda aman.",
     "les.error.reload": "Muat ulang",
+    "les.checkout.payDuitNow": "Bayar dengan DuitNow QR",
+    "les.checkout.payHitPay": "Kartu / FPX / e-wallet (HitPay)",
+    "les.checkout.comingSoon": "Segera hadir",
   },
   tr: {
     "les.eyebrow": "Little Egypt Shop",
@@ -700,6 +712,9 @@ export const lesCopy = {
     "les.notFound.title": "Bu sayfayı bulamadık",
     "les.error.title": "Bir şeyler ters gitti. Sepetiniz güvende.",
     "les.error.reload": "Yeniden yükle",
+    "les.checkout.payDuitNow": "DuitNow QR ile öde",
+    "les.checkout.payHitPay": "Kart / FPX / e-cüzdan (HitPay)",
+    "les.checkout.comingSoon": "Çok yakında",
   },
   ur: {
     "les.eyebrow": "Little Egypt Shop",
@@ -840,6 +855,9 @@ export const lesCopy = {
     "les.notFound.title": "ہمیں وہ صفحہ نہیں ملا",
     "les.error.title": "کچھ غلط ہو گیا۔ آپ کی کارٹ محفوظ ہے۔",
     "les.error.reload": "دوبارہ لوڈ کریں",
+    "les.checkout.payDuitNow": "DuitNow QR سے ادائیگی",
+    "les.checkout.payHitPay": "کارڈ / FPX / ای والٹ (HitPay)",
+    "les.checkout.comingSoon": "جلد آ رہا ہے",
   },
   fr: {
     "les.eyebrow": "Little Egypt Shop",
@@ -980,6 +998,9 @@ export const lesCopy = {
     "les.notFound.title": "Nous n'avons pas trouvé cette page",
     "les.error.title": "Une erreur est survenue. Votre panier est en sécurité.",
     "les.error.reload": "Recharger",
+    "les.checkout.payDuitNow": "Payer avec DuitNow QR",
+    "les.checkout.payHitPay": "Carte / FPX / portefeuille (HitPay)",
+    "les.checkout.comingSoon": "Bientôt disponible",
   },
   zh: {
     "les.eyebrow": "Little Egypt Shop",
@@ -1120,5 +1141,8 @@ export const lesCopy = {
     "les.notFound.title": "我们找不到该页面",
     "les.error.title": "出错了。您的购物车安然无恙。",
     "les.error.reload": "重新加载",
+    "les.checkout.payDuitNow": "用 DuitNow QR 支付",
+    "les.checkout.payHitPay": "银行卡 / FPX / 电子钱包 (HitPay)",
+    "les.checkout.comingSoon": "即将推出",
   },
 };

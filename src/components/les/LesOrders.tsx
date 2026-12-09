@@ -15,6 +15,16 @@ function money(cents: number, currency: string) {
   return formatLesPrice(cents, currency);
 }
 
+// Map raw DB status/payment strings to translated labels (full BM/AR/etc.
+// switch: no English status leaks). Unknown values fall back to the raw text.
+function lesStatusText(t: (key: string) => string, status: string): string {
+  const s = (status || "").toLowerCase();
+  if (s === "pending" || s === "awaiting" || s === "awaiting_confirmation") return t("les.orders.awaiting");
+  if (s === "confirmed") return t("les.orders.confirmed");
+  if (s === "paid") return t("les.orders.paid");
+  return status;
+}
+
 function Receipt({ orderId, token }: { orderId: string; token: string }) {
   const { t } = useI18n();
   const receipt = useQuery({
@@ -37,9 +47,9 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
     <section className="les-receipt">
       <p className="les-orderref" dir="ltr">#{data.order.ref}</p>
       <p className="les-orderstatus">
-        {t("les.orders.status")}: <strong>{data.order.status}</strong>
+        {t("les.orders.status")}: <strong>{lesStatusText(t, data.order.status)}</strong>
         {" · "}
-        {t("les.orders.payment")}: <strong>{data.order.payment_status}</strong>
+        {t("les.orders.payment")}: <strong>{lesStatusText(t, data.order.payment_status)}</strong>
       </p>
       <p className="les-orderstatus">{new Date(data.order.created_at).toLocaleString()}</p>
       <ul className="les-review-lines">
@@ -148,7 +158,7 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
                       <li key={o.order_id}>
                         <button type="button" className="les-order-row" onClick={() => setSelected({ order_id: o.order_id, guest_token: o.guest_token, ref: o.ref, created_at: o.created_at })}>
                           <span className="les-orderref" dir="ltr">#{o.ref}</span>
-                          <span className="les-orderstatus">{o.status} · {money(o.total_cents, o.currency)}</span>
+                          <span className="les-orderstatus">{lesStatusText(t, o.status)} · {money(o.total_cents, o.currency)}</span>
                         </button>
                       </li>
                     ))}

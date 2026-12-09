@@ -3039,3 +3039,67 @@ body:has(.les) { background: #0b1730; }
   gap: 12px;
 }
 .les-notfound-crest { border-radius: 50%; }
+
+/* ---- LES page polish: view-details link, trust strip, coming-soon rails, 8-lang strip ---- */
+/* All-8 language strip: horizontal scroll with right fade. */
+.les-langstrip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
+}
+.les-langstrip::-webkit-scrollbar { display: none; }
+.les-langstrip-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 48px; }
+
+/* "View details" under the card image: 17px champagne + arrow, 48px tall. */
+.les-viewdetails {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  margin-top: 6px;
+  color: var(--les-champagne);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.les-viewdetails:hover { text-decoration: underline; }
+
+/* Trust strip + shipping link above the footer. */
+.les-truststrip {
+  margin: 28px 0 8px;
+  padding: 16px;
+  border: 1px solid var(--les-rule);
+  border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--les-surface);
+}
+.les-truststrip p { margin: 0; color: var(--les-text-2); }
+.les-truststrip .les-footer-link { align-self: flex-start; padding-left: 0; }
+
+/* Greyed coming-soon rails on checkout. */
+.les-paymethod-soon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px dashed var(--les-rule);
+  border-radius: 12px;
+  color: var(--les-text-2);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.les-soon {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--les-champagne);
+  border: 1px solid var(--les-rule);
+  border-radius: 999px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}

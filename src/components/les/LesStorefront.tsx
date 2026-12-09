@@ -138,7 +138,6 @@ function LesCard({
           ) : (
             <div className="les-card-img les-card-noimg" />
           )}
-          <span className="les-zoomhint">{t("les.viewDetails")}</span>
         </Link>
         {images.length > 1 && (
           <>
@@ -161,6 +160,10 @@ function LesCard({
           </>
         )}
       </div>
+
+      <Link to="/littleegyptshop/product/$slug" params={{ slug: p.slug }} className="les-viewdetails">
+        {t("les.viewDetails")} <span aria-hidden="true">→</span>
+      </Link>
 
       <div className="les-card-body">
         <h2 className="les-card-title">
@@ -488,6 +491,13 @@ export function LesStorefront({ preview }: { preview: boolean }) {
         whatsappNumber={whatsappNumber}
         products={products}
       />
+
+      <section className="les-truststrip" aria-label={t("les.pdp.trustTitle")}>
+        <p>{t("les.pdp.trustShowroom")}</p>
+        <p>{t("les.pdp.trustPackaging")}</p>
+        <p>{t("les.pdp.trustSupport")}</p>
+        <Link to="/littleegyptshop/shipping" className="les-footer-link">{t("les.footer.shipping")}</Link>
+      </section>
 
       <LesFooter />
     </div>
