@@ -21,6 +21,7 @@ import {
   type LesCartLine,
 } from "@/lib/les/cart";
 import { createLesWhatsappOrder } from "@/lib/les/orders.server";
+import { startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { saveLesGuestOrder } from "@/lib/les/orders";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
@@ -358,10 +359,6 @@ export function LesCheckout({ rail }: { rail?: string }) {
               {t("les.pay.payNow").replace("{amount}", formatLesPrice(total, currency))}
             </button>
           )}
-          <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
-            <span>{t("les.checkout.payDuitNow")}</span>
-            <span className="les-soon">{t("les.checkout.comingSoon")}</span>
-          </div>
           {!rails.onlineAll && (
             <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
               <span>{t("les.checkout.payHitPay")}</span>
