@@ -285,6 +285,9 @@ export function LesCheckout({ rail }: { rail?: string }) {
             <span>{t("les.checkout.shipping")}</span>
             <span>{shippingFee === 0 ? t("les.pdp.free") : formatLesPrice(shippingFee, currency)}</span>
           </p>
+          {form.delivery !== "pickup" && form.country === "MY" && rate && rate.rate_cents === 0 && (
+            <p className="les-review-note">{t("les.ship.freeMy")}</p>
+          )}
           <p className="les-review-total les-review-grand"><span>{t("les.checkout.total")}</span><span>{formatLesPrice(total, currency)}</span></p>
         </fieldset>
 

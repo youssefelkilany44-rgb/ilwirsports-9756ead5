@@ -55,6 +55,7 @@ export function LesCartContents({
   const subtotal = lesCartSubtotal(cart);
   const currency = cart[0]?.currency ?? "MYR";
   const progress = lesFreeShippingProgress(cart, rates, "MY");
+  const myFree = rates.some((r) => r.region === "MY" && r.rate_cents === 0);
   const rails = lesCartRailSupport(cart);
   const update = (lines: LesCartLine[]) => onChange(lines);
 
@@ -95,13 +96,15 @@ export function LesCartContents({
 
   return (
     <div className="les-cartbody">
-      {progress.freeAbove != null && (
+      {myFree ? (
+        <p className="les-freeship unlocked">{t("les.ship.freeMy")}</p>
+      ) : progress.freeAbove != null ? (
         <p className={progress.unlocked ? "les-freeship unlocked" : "les-freeship"}>
           {progress.unlocked
             ? t("les.cart.freeUnlocked")
             : t("les.cart.addMoreForFree").replace("{amount}", formatLesPrice((progress.remaining ?? 0), currency))}
         </p>
-      )}
+      ) : null}
       {rails.mixed && (
         <div className="les-mixedrail" role="alert">
           <strong>{t("les.cart.mixedRailTitle")}</strong>

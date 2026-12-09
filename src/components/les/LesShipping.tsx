@@ -34,6 +34,9 @@ export function LesShipping() {
 
       <section className="les-shipping" id="les-main">
         <h1>{t("les.shippingPage.title")}</h1>
+        {rates.some((r) => r.region === "MY" && r.rate_cents === 0) && (
+          <p className="les-shipping-myfree">{t("les.ship.freeMy")}</p>
+        )}
 
         {rates.length > 0 && (
           <table className="les-shipping-table">

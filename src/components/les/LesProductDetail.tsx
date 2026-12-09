@@ -233,8 +233,12 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
             </select>
             {rate && (
               <p className="les-shipping-line">
-                {t("les.pdp.deliveryQuote")}: {shippingFee === 0 ? t("les.pdp.free") : formatLesPrice(shippingFee ?? rate.rate_cents, rate.currency)}
-                {rate.free_above_cents != null ? ` · ${t("les.freeOver")} ${formatLesPrice(rate.free_above_cents, rate.currency)}` : ""}
+                {rate.region === "MY" && rate.rate_cents === 0
+                  ? t("les.ship.freeMy")
+                  : <>
+                      {t("les.pdp.deliveryQuote")}: {shippingFee === 0 ? t("les.pdp.free") : formatLesPrice(shippingFee ?? rate.rate_cents, rate.currency)}
+                      {rate.free_above_cents != null ? ` · ${t("les.freeOver")} ${formatLesPrice(rate.free_above_cents, rate.currency)}` : ""}
+                    </>}
               </p>
             )}
           </div>
@@ -281,7 +285,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           <ul>
             <li>{t("les.pdp.trustShowroom")}</li>
             <li>{t("les.pdp.trustPackaging")}</li>
-            <li>{t("les.pdp.trustSupport")}</li>
+            <li>{t("les.pdp.trustDelivery")}</li>
           </ul>
         </div>
 
