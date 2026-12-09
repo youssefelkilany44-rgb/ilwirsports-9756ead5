@@ -17,14 +17,23 @@ export const Route = createFileRoute("/littleegyptshop")({
  * globally, so the shop sets it for its own pages and puts it back on leave. */
 function LesDirectionSync() {
   const { locale } = useI18n();
+  const wanted = locale === "ar" || locale === "ur" ? "rtl" : "ltr";
   useEffect(() => {
     const root = document.documentElement;
-    const previous = root.getAttribute("dir") ?? "ltr";
-    root.setAttribute("dir", locale === "ar" || locale === "ur" ? "rtl" : "ltr");
+    root.setAttribute("dir", wanted);
+    // The shared i18n effect writes dir="ltr" for every locale, which lands
+    // after this one and left the LES page reading left-to-right in Arabic
+    // until a reload. LES owns its direction while it is mounted, so re-assert
+    // it whenever anything else rewrites the attribute.
+    const observer = new MutationObserver(() => {
+      if (root.getAttribute("dir") !== wanted) root.setAttribute("dir", wanted);
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["dir"] });
     return () => {
-      root.setAttribute("dir", previous);
+      observer.disconnect();
+      root.setAttribute("dir", "ltr");
     };
-  }, [locale]);
+  }, [wanted]);
   return null;
 }
 
