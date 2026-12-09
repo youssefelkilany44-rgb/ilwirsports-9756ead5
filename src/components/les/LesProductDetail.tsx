@@ -60,6 +60,23 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartCount, setCartCount] = useState(() => lesCartCount(readLesCart()));
 
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const btnrowRef = useRef<HTMLDivElement | null>(null);
+  const [showStickyCart, setShowStickyCart] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const meta = product ? lesMeta(product) : ({} as ReturnType<typeof lesMeta>);
+  const images = (Array.isArray(meta.images) ? meta.images.filter((u): u is string => typeof u === "string") : []);
+  const gallery = images.length > 0 ? images : product && product.thumb_url ? [product.thumb_url] : [];
+  const scrollToSlide = (i: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(gallery.length - 1, i));
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
+  const stepLightbox = (d: number) => {
+    setImgIndex((i) => (i + d + gallery.length) % gallery.length);
+  };
+
   useEffect(() => {
     const el = btnrowRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -103,22 +120,6 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     );
   }
 
-  const meta = lesMeta(product);
-  const images = (Array.isArray(meta.images) ? meta.images.filter((u): u is string => typeof u === "string") : []);
-  const gallery = images.length > 0 ? images : product.thumb_url ? [product.thumb_url] : [];
-  const carouselRef = useRef<HTMLDivElement | null>(null);
-  const btnrowRef = useRef<HTMLDivElement | null>(null);
-  const [showStickyCart, setShowStickyCart] = useState(false);
-  const touchStartX = useRef<number | null>(null);
-  const scrollToSlide = (i: number) => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const next = Math.max(0, Math.min(gallery.length - 1, i));
-    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
-  };
-  const stepLightbox = (d: number) => {
-    setImgIndex((i) => (i + d + gallery.length) % gallery.length);
-  };
   const rails = lesRails(product);
   const variant = lesVariantFor(product, finish, size);
   const unitPrice = lesEffectiveUnitPrice(product, variant);
