@@ -781,19 +781,57 @@ function AnalyticsPage() {
 
 function LesAnalyticsSection() {
   const fetchLes = useServerFn(getLesAnalytics);
+  const [lesRange, setLesRange] = useState<"24h" | "7d" | "30d" | "all">("30d");
+  const [lesMode, setLesMode] = useState<"live" | "sandbox">("live");
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["les-analytics"],
-    queryFn: () => fetchLes({}),
+    queryKey: ["les-analytics", lesRange, lesMode],
+    queryFn: () => fetchLes({ data: { range: lesRange, mode: lesMode } }),
     retry: false,
+    refetchInterval: 30_000,
   });
   const ranges = (data as any)?.ranges ?? {};
+  const active = (data as any)?.active ?? ranges[lesRange] ?? {};
+  const funnel = (data as any)?.funnel ?? {};
+  const railSplit = active?.rail_split ?? { hitpay: 0, whatsapp: 0, duitnow: 0, other: 0 };
+  const topDesigns: Array<{ title: string; units: number; revenue_cents: number }> = active?.top_designs ?? [];
   const fmt = (c: number) => `RM ${(c / 100).toFixed(2)}`;
   return (
-    <section className="mt-10 rounded-2xl border border-[#D79C46]/30 bg-card p-5">
-      <h2 className="font-display text-xl font-bold text-foreground">Little Egypt Shop</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Orders and product status for the LES storefront (store_slug littleegyptshop). ILWIR numbers above exclude LES.
-      </p>
+    <section className="mt-10 rounded-2xl border border-[#D79C46]/40 bg-card p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-foreground">Little Egypt Shop Analytics</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Dedicated telemetry, orders, and product metrics for Little Egypt Shop (store_slug = littleegyptshop). ILWIR numbers above strictly exclude LES.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-background/60 p-0.5 text-xs">
+            {(["24h", "7d", "30d", "all"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setLesRange(r)}
+                className={`rounded-md px-2.5 py-1 font-semibold uppercase ${lesRange === r ? "bg-[#D79C46]/25 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex rounded-lg border border-border bg-background/60 p-0.5 text-xs">
+            {(["live", "sandbox"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setLesMode(m)}
+                className={`rounded-md px-2.5 py-1 font-semibold capitalize ${lesMode === m ? "bg-emerald-500/20 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading LES analytics…</p>}
       {error && (
         <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
@@ -805,23 +843,76 @@ function LesAnalyticsSection() {
       )}
       {data && (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {(["24h", "7d", "30d", "all"] as const).map((r) => (
-              <div key={r} className="rounded-xl border border-border bg-background/60 p-4">
-                <p className="text-xs uppercase tracking-widest text-muted-foreground">
-                  {r === "24h" ? "Past 24 hours" : r === "7d" ? "Past 7 days" : r === "30d" ? "Past 30 days" : "All time"}
-                </p>
-                <p className="mt-1 font-display text-lg font-bold text-foreground">
-                  {fmt(ranges[r]?.revenue_cents ?? 0)}
-                </p>
-                <p className="text-xs text-muted-foreground">{ranges[r]?.order_count ?? 0} orders</p>
-              </div>
-            ))}
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="rounded-xl border border-[#D79C46]/30 bg-background/60 p-4">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">GMV ({lesRange})</p>
+              <p className="mt-1 font-display text-lg font-bold tabular-nums text-foreground">{fmt(active.revenue_cents ?? 0)}</p>
+              <p className="text-xs text-muted-foreground">{active.paid_count ?? 0} paid / {active.order_count ?? 0} orders</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">AOV</p>
+              <p className="mt-1 font-display text-lg font-bold tabular-nums text-foreground">{fmt(active.aov_cents ?? 0)}</p>
+              <p className="text-xs text-muted-foreground">Paid average</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">WhatsApp Orders</p>
+              <p className="mt-1 font-display text-lg font-bold tabular-nums text-foreground">{active.whatsapp_count ?? 0}</p>
+              <p className="text-xs text-muted-foreground">Direct concierge</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Custom-Size</p>
+              <p className="mt-1 font-display text-lg font-bold tabular-nums text-foreground">{active.custom_size_count ?? 0}</p>
+              <p className="text-xs text-muted-foreground">Bespoke W×H</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Rail Split</p>
+              <p className="mt-1 text-xs font-medium text-foreground">
+                HitPay: {railSplit.hitpay} · WA: {railSplit.whatsapp} · DuitNow: {railSplit.duitnow}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {(data as any).products_published}/{(data as any).products_total} published
+              </p>
+            </div>
           </div>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Products: {(data as any).products_total} total · {(data as any).products_published} published ·{" "}
-            {(data as any).products_draft} draft · {(data as any).products_catalog_visible} catalog-visible
-          </p>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Storefront Funnel ({lesRange})</h3>
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                {[
+                  ["Store Views", funnel.store_view ?? 0],
+                  ["Product Views", funnel.product_view ?? 0],
+                  ["Cart Adds", funnel.cart_add ?? 0],
+                  ["Checkout Starts", funnel.checkout_start ?? 0],
+                  ["WhatsApp Clicks", funnel.store_whatsapp_click ?? 0],
+                  ["Paid Orders", active.paid_count ?? 0],
+                ].map(([label, val]) => (
+                  <div key={String(label)} className="rounded-lg border border-border/60 p-2.5">
+                    <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 font-mono text-base font-bold tabular-nums text-foreground">{val}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Top LES Designs ({lesRange})</h3>
+              {topDesigns.length === 0 ? (
+                <p className="mt-3 text-xs text-muted-foreground">No LES orders recorded in this window yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-2 text-sm">
+                  {topDesigns.map((d) => (
+                    <li key={d.title} className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5 last:border-0">
+                      <span className="truncate font-medium text-foreground">{d.title}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                        {d.units} sold · {fmt(d.revenue_cents)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </>
       )}
     </section>

@@ -498,6 +498,7 @@ export const getMyOrders = createServerFn({ method: "GET" })
         "id, status, payment_mode, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("user_id", userId)
+      .eq("store_slug", "ilwir")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     // Drop the money snapshot here, once, so neither return path below can

@@ -186,16 +186,20 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   }
   if (!userId && !guestEmail) throw new Error("An email address is required.");
   const { data: variants, error: variantError } = await client.from("product_variants")
-    .select("id, size, color, products:product_id(title), product_packages:package_id(code, title, included_items, campaign_eligible)")
+    .select("id, size, color, products:product_id(title, store_slug), product_packages:package_id(code, title, included_items, campaign_eligible)")
     .in("id", [...new Set(quote.lines.map((line) => line.variant_id))]);
   if (variantError || variants?.length !== new Set(quote.lines.map((line) => line.variant_id)).size) {
     throw new Error("Order items could not be confirmed.");
   }
   const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
+  const orderStoreSlugs = new Set((variants as any[]).map((v) => (v?.products?.store_slug as string | undefined) ?? "ilwir"));
+  if (orderStoreSlugs.size > 1) throw new Error("CROSS_STORE_CART_NOT_ALLOWED");
+  const orderStoreSlug = [...orderStoreSlugs][0] ?? "ilwir";
   // The environment this order is created in (C2-05). Read once, so the stamp and the analytics agree.
   const { mode: orderPaymentMode } = await resolveHitpayCurrentMode();
   const orderSnapshot={
     user_id: userId, status: "pending", currency: quote.currency, payment_mode: orderPaymentMode,
+    store_slug: orderStoreSlug,
     shipping_name: input.shipping_name, shipping_phone: input.shipping_phone,
     shipping_address: physical ? input.shipping_address : null,
     shipping_city: physical ? input.shipping_city : null,
@@ -236,6 +240,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
     const { sanitizeCommerceAttribution } = await import("@/lib/commerce-attribution");
     const attr = sanitizeCommerceAttribution((input as any)?.attribution);
     const postPatch: Record<string, unknown> = {};
+    if (orderStoreSlug !== "ilwir") postPatch.store_slug = orderStoreSlug;
     if (attr) postPatch.attribution = attr;
     if (quote.base_currency) postPatch.base_currency = quote.base_currency;
     if (typeof quote.fx_rate_snapshot === "number" && Number.isFinite(quote.fx_rate_snapshot)) {

@@ -86,7 +86,8 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   // reconciliation looks the order up by it. Product names are best-effort —
   // a catalog read failure must never block a payment, so fall back to the
   // order number alone.
-  let purpose = `ILWIR order #${String(order.id).slice(0, 8).toUpperCase()}`;
+  const isLesOrder = order.store_slug === "littleegyptshop";
+  let purpose = `${isLesOrder ? "Little Egypt Shop" : "ILWIR"} order #${String(order.id).slice(0, 8).toUpperCase()}`;
   try {
     const productIds = [...new Set(
       (quote.lines ?? []).map((line) => line?.product_id).filter((id): id is string => typeof id === "string" && id.length > 0),
@@ -112,7 +113,7 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
       body: new URLSearchParams({
         amount: formatHitpayPaymentAmount(quote.grand_total_cents, quote.currency), currency: quote.currency,
         reference_number: order.id, redirect_url: redirectUrl,
-        name: order.shipping_name || "ILWIR Order",
+        name: order.shipping_name || (isLesOrder ? "Little Egypt Shop Customer" : "ILWIR Order"),
         email: email.trim().toLowerCase(), phone: order.shipping_phone || "",
         purpose,
         expiry_date: hitpayExpiryDate(order.reservation_expires_at),

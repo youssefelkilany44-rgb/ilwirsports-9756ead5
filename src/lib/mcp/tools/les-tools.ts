@@ -21,7 +21,7 @@ async function lesProduct(productId: string) {
   const sb = supabaseServiceRole();
   const { data, error } = await sb
     .from("products")
-    .select("id, slug, title, status, catalog_visible, store_slug")
+    .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, is_active, catalog_visible, preorder, archived_at, thumb_url, payment_rails, metadata, store_slug")
     .eq("id", productId)
     .maybeSingle();
   if (error) return { error: `Could not read product: ${error.message}` };
@@ -38,7 +38,7 @@ export const littleegyptshopListProductsTool = defineTool({
   name: "littleegyptshop_list_products",
   title: "LES: List products",
   description:
-    "Little Egypt Shop only. Lists LES products (drafts and published) with id, slug, title, price, currency, status and visibility. Read-only; never changes anything.",
+    "Little Egypt Shop only. Lists LES products (drafts and published) with id, slug, title, price, compare_at_price, currency, status, visibility, archived_at, payment_rails, metadata, and variants. Read-only; never changes anything.",
   inputSchema: {
     include_drafts: z.boolean().default(true),
     limit: z.number().int().min(1).max(200).default(100),
@@ -50,7 +50,7 @@ export const littleegyptshopListProductsTool = defineTool({
     const sb = supabaseServiceRole();
     let q = sb
       .from("products")
-      .select("id, slug, title, description, price_cents, currency, status, is_active, catalog_visible, product_kind, store_slug, thumb_url, created_at")
+      .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, is_active, catalog_visible, preorder, archived_at, product_kind, store_slug, thumb_url, payment_rails, metadata, created_at, product_variants(id, size, color, price_cents, stock, reserved)")
       .eq("store_slug" as never, LES)
       .order("created_at", { ascending: false })
       .limit(input.limit);
@@ -128,17 +128,28 @@ export const littleegyptshopUpdateProductTool = defineTool({
   name: "littleegyptshop_update_product",
   title: "LES: Update product",
   description:
-    "Little Egypt Shop only. Updates title, description, price_cents (MYR cents), currency, status (draft/published), catalog_visible, is_active and thumb_url on one LES product. Refuses ILWIR products. Publishing (status=published + catalog_visible=true) makes the product visible on the LES storefront.",
+    "Little Egypt Shop only. Updates title, slug, description, price_cents (MYR cents), compare_at_price_cents, currency, status (draft/published/archived — manages archived_at), catalog_visible, is_active, preorder, thumb_url, and LES metadata (subtitle, category, finish_options, size_options, custom_size_allowed, lead_time, dimensions_note). Optionally syncs product_variants when sync_variants=true. Refuses ILWIR products.",
   inputSchema: {
     product_id: z.string().uuid(),
     title: z.string().min(1).max(200).optional(),
+    slug: z.string().min(2).max(120).regex(/^[a-z0-9-]+$/).optional(),
     description: z.string().max(10000).nullable().optional(),
     price_cents: z.number().int().min(0).max(10000000).optional(),
+    compare_at_price_cents: z.number().int().min(0).max(10000000).nullable().optional(),
     currency: z.string().min(3).max(8).optional(),
     status: z.enum(["draft", "published", "archived"]).optional(),
     catalog_visible: z.boolean().optional(),
     is_active: z.boolean().optional(),
+    preorder: z.boolean().optional(),
     thumb_url: z.string().max(500).nullable().optional(),
+    subtitle: z.string().max(300).nullable().optional(),
+    category: z.string().max(120).nullable().optional(),
+    finish_options: z.array(z.string().max(40)).max(20).optional(),
+    size_options: z.array(z.string().max(40)).max(20).optional(),
+    custom_size_allowed: z.boolean().optional(),
+    lead_time: z.string().max(120).nullable().optional(),
+    dimensions_note: z.string().max(300).nullable().optional(),
+    sync_variants: z.boolean().default(false),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -148,13 +159,85 @@ export const littleegyptshopUpdateProductTool = defineTool({
     const guard = await lesProduct(input.product_id);
     if (guard.error) return errorResult(guard.error, "not_found");
     const patch: any = {};
-    for (const k of ["title", "description", "price_cents", "currency", "status", "catalog_visible", "is_active", "thumb_url"] as const) {
+    for (const k of ["title", "slug", "description", "price_cents", "compare_at_price_cents", "currency", "status", "catalog_visible", "is_active", "preorder", "thumb_url"] as const) {
       if ((input as any)[k] !== undefined) patch[k] = (input as any)[k];
     }
-    if (!Object.keys(patch).length) return errorResult("No fields to update.", "invalid_input");
-    const { data, error } = await sb.from("products").update(patch).eq("id", input.product_id).select("id, slug, title, status, catalog_visible, price_cents, currency").single();
+    if (input.status === "archived") {
+      patch.archived_at = new Date().toISOString();
+      if (patch.catalog_visible === undefined) patch.catalog_visible = false;
+      if (patch.is_active === undefined) patch.is_active = false;
+    } else if (input.status === "published" || input.status === "draft") {
+      patch.archived_at = null;
+    }
+    const metaKeys = ["subtitle", "category", "finish_options", "size_options", "custom_size_allowed", "lead_time", "dimensions_note"] as const;
+    const hasMetaChange = metaKeys.some((k) => (input as any)[k] !== undefined);
+    if (hasMetaChange) {
+      const existingMeta = (guard.product.metadata && typeof guard.product.metadata === "object") ? { ...guard.product.metadata } : {};
+      const existingLes = (existingMeta.les && typeof existingMeta.les === "object") ? { ...existingMeta.les } : {};
+      for (const k of metaKeys) {
+        if ((input as any)[k] !== undefined) existingLes[k] = (input as any)[k];
+      }
+      patch.metadata = { ...existingMeta, les: existingLes };
+    }
+    if (!Object.keys(patch).length && !input.sync_variants) return errorResult("No fields to update.", "invalid_input");
+    const { data, error } = Object.keys(patch).length
+      ? await sb.from("products").update(patch).eq("id", input.product_id).select("id, slug, title, status, catalog_visible, is_active, archived_at, price_cents, compare_at_price_cents, currency, payment_rails, metadata").single()
+      : { data: guard.product, error: null };
     if (error) return errorResult(error.message, "update_failed");
-    return jsonResult({ updated: true, product: data }, "result");
+
+    let syncedVariants = 0;
+    if (input.sync_variants) {
+      const lesMeta = ((data as any)?.metadata?.les ?? {}) as Record<string, any>;
+      const finishes: string[] = Array.isArray(lesMeta.finish_options) && lesMeta.finish_options.length ? lesMeta.finish_options : ["gold", "rose_gold", "silver"];
+      const sizes: string[] = Array.isArray(lesMeta.size_options) && lesMeta.size_options.length ? lesMeta.size_options : ["custom"];
+      const basePrice = Number((data as any)?.price_cents ?? 0);
+      const { data: existingVars } = await sb.from("product_variants").select("id, color, size").eq("product_id", input.product_id);
+      const existingMap = new Map((existingVars ?? []).map((v: any) => [`${v.color ?? ""}|${v.size ?? ""}`, v.id]));
+      for (const finish of finishes) {
+        for (const size of sizes) {
+          const key = `${finish}|${size}`;
+          const existingId = existingMap.get(key);
+          const row: any = { product_id: input.product_id, color: finish, size, price_cents: basePrice };
+          if (existingId) row.id = existingId;
+          else row.stock = 10;
+          const { error: vErr } = await sb.from("product_variants").upsert(row);
+          if (!vErr) syncedVariants += 1;
+        }
+      }
+    }
+    return jsonResult({ updated: true, product: data, synced_variants: syncedVariants }, "result");
+  },
+});
+
+export const littleegyptshopSetPaymentRailsTool = defineTool({
+  name: "littleegyptshop_set_payment_rails",
+  title: "LES: Set product payment rails",
+  description:
+    "Little Egypt Shop only. Preview or confirm per-product payment_rails (hitpay, whatsapp, duitnow) via the canonical admin_confirm_product_payment_rails_v1 authority path. Omit confirm_token to preview; supply confirm_token + revision + configuration_revision to confirm. Refuses ILWIR products.",
+  inputSchema: {
+    product_id: z.string().uuid(),
+    payment_rails: z.object({
+      hitpay: z.boolean(),
+      whatsapp: z.boolean(),
+      duitnow: z.boolean(),
+    }),
+    confirm_token: z.string().optional(),
+    revision: z.string().optional(),
+    configuration_revision: z.string().optional(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+    const guard = await lesProduct(input.product_id);
+    if (guard.error) return errorResult(guard.error, "not_found");
+    const { manageProductRails } = await import("@/lib/store/product-rail-management.server");
+    try {
+      const result = await manageProductRails(g.userId, input, "single");
+      return jsonResult(result, "result");
+    } catch (e: any) {
+      return errorResult(e?.message ?? "Could not update LES payment rails.", e?.code ?? "update_failed");
+    }
   },
 });
 
@@ -331,6 +414,59 @@ export const littleegyptshopAddOrderNoteTool = defineTool({
     });
     if (nErr) return errorResult(nErr.message, "update_failed");
     return jsonResult({ noted: true, result: data }, "result");
+  },
+});
+
+export const littleegyptshopUpdateOrderStatusTool = defineTool({
+  name: "littleegyptshop_update_order_status",
+  title: "LES: Update order status",
+  description:
+    "Little Egypt Shop only. Updates status (pending/paid/packed/shipped/delivered/completed/cancelled) and optional tracking_number on one LES order. Refuses ILWIR orders.",
+  inputSchema: {
+    order_id: z.string().uuid(),
+    status: z.enum(["pending", "paid", "packed", "shipped", "delivered", "completed", "cancelled"]),
+    tracking_number: z.string().max(120).nullable().optional(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+    const sb = supabaseServiceRole();
+    const { data: order, error } = await sb.from("orders").select("id, store_slug, status").eq("id", input.order_id).maybeSingle();
+    if (error) return errorResult(error.message, "read_failed");
+    if (!order || (order as any).store_slug !== LES) return errorResult("LES order not found.", "not_found");
+    const patch: Record<string, unknown> = { status: input.status };
+    if (input.tracking_number !== undefined) patch.tracking_number = input.tracking_number;
+    const { data: updated, error: uErr } = await sb
+      .from("orders")
+      .update(patch as never)
+      .eq("id", input.order_id)
+      .select("id, status, tracking_number, store_slug")
+      .single();
+    if (uErr) return errorResult(uErr.message, "update_failed");
+    return jsonResult({ updated: true, order: updated }, "result");
+  },
+});
+
+export const littleegyptshopDeleteShippingRateTool = defineTool({
+  name: "littleegyptshop_delete_shipping_rate",
+  title: "LES: Delete shipping rate",
+  description:
+    "Little Egypt Shop only. Deletes one region row from les_shipping_rates. Never touches ILWIR shipping_rates.",
+  inputSchema: {
+    region: z.enum(["MY", "SG", "ID", "TH", "BN", "INTL"]),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+    const sb = supabaseServiceRole();
+    const { error } = await sb
+      .from("les_shipping_rates" as never)
+      .delete()
+      .eq("region", input.region);
+    if (error) return errorResult(error.message, "delete_failed");
+    return jsonResult({ deleted: true, region: input.region }, "result");
   },
 });
 

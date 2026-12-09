@@ -162,6 +162,7 @@ function ProductsPage() {
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
   const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
+  const [storeFilter, setStoreFilter] = useState<"all" | "ilwir" | "littleegyptshop">("all");
   const [productSearch, setProductSearch] = useState("");
   const [productStatus, setProductStatus] = useState<MerchantProductStatus>("all");
   const [productKind, setProductKind] = useState("all");
@@ -327,8 +328,11 @@ function ProductsPage() {
   });
 
   const rawProducts = (data ?? []) as any[];
+  const storeScopedProducts = storeFilter === "all"
+    ? rawProducts
+    : rawProducts.filter((p) => (p.store_slug ?? "ilwir") === storeFilter);
   const filtered = sortMerchantProducts(filterMerchantProducts(
-    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts,
+    filter === "pending" ? storeScopedProducts.filter((p) => draftSet.has(p.id)) : storeScopedProducts,
     productSearch,
     productStatus,
     productKind,
@@ -518,6 +522,18 @@ function ProductsPage() {
             placeholder="Product name, slug or SKU"
             className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
           />
+        </label>
+        <label className="text-xs font-semibold text-muted-foreground">
+          Store
+          <select
+            value={storeFilter}
+            onChange={(event) => setStoreFilter(event.target.value as "all" | "ilwir" | "littleegyptshop")}
+            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-44"
+          >
+            <option value="all">All Stores</option>
+            <option value="ilwir">ILWIR Sports</option>
+            <option value="littleegyptshop">Little Egypt Shop</option>
+          </select>
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           Publication state
@@ -720,7 +736,14 @@ function ProductsPage() {
                           <div className="flex min-w-0 items-center gap-3">
                             <AdminProductThumbnail product={p} />
                             <span className="min-w-0">
-                              <span className="block break-words font-semibold text-foreground">{p.title}</span>
+                              <span className="flex flex-wrap items-center gap-1.5 break-words font-semibold text-foreground">
+                                {p.title}
+                                {p.store_slug === "littleegyptshop" && (
+                                  <span className="rounded-full border border-[#D79C46]/60 bg-[#0F1F3D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F2C56E]">
+                                    LES
+                                  </span>
+                                )}
+                              </span>
                               <span className="block break-all text-[11px] text-muted-foreground">{p.slug ?? "No slug"}</span>
                               {p.is_qa_fixture === true && (
                                 <span className="text-xs text-amber-200">Private QA fixture</span>
@@ -855,7 +878,14 @@ function ProductsPage() {
                           <ChevronRight className="h-4 w-4" />
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words font-display text-base text-foreground">{p.title}</span>
+                          <span className="flex flex-wrap items-center gap-1.5 break-words font-display text-base text-foreground">
+                            {p.title}
+                            {p.store_slug === "littleegyptshop" && (
+                              <span className="rounded-full border border-[#D79C46]/60 bg-[#0F1F3D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F2C56E]">
+                                LES
+                              </span>
+                            )}
+                          </span>
                           <span className="block text-xs text-muted-foreground">{String(p.product_kind ?? "Type unspecified")} · {p.slug}</span>
                           <span className="block text-xs text-muted-foreground">
                             {formatListedProductPrice(p.price_cents, p.currency)} ·{" "}

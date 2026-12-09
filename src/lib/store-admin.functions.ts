@@ -875,8 +875,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
 
     // Directional (client-side) events from analytics_events — views + cart_add only.
+    // Strictly exclude Little Egypt Shop (store_slug === "littleegyptshop") so ILWIR analytics never mix LES traffic.
     for (const ev of events ?? []) {
       const props: any = ev.props ?? {};
+      if (props.store_slug === "littleegyptshop") continue;
       const mode: "live" | "preview" = props.mode === "preview" ? "preview" : "live";
       if (buckets[ev.name]) {
         buckets[ev.name][mode] += 1;
@@ -948,6 +950,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     let sandboxOrdersQuery = supabaseAdmin
       .from("orders")
       .select("id, status, total_cents, currency, created_at, payment_mode")
+      .eq("store_slug" as never, "ilwir")
       .eq("payment_mode", "sandbox");
     if (range !== "all") {
       sandboxOrdersQuery = sandboxOrdersQuery.gte("created_at", currentSince.toISOString());
@@ -961,6 +964,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
             .select("id, status, total_cents, currency, created_at, payment_mode, guest_email, user_id", {
               count: "exact",
             })
+            .eq("store_slug" as never, "ilwir")
             .or("payment_mode.is.null,payment_mode.neq.sandbox");
           if (prevSince) {
             query = query.gte("created_at", prevSince.toISOString());
@@ -1127,7 +1131,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         // Admin live-stock alerts must never include archived/draft goods or
         // virtual stock placeholders. Filter the joined physical catalog
         // BEFORE limiting, otherwise the first 20 can hide valid alerts.
-        .select("sku, stock, products!inner(title, preorder, product_kind, status, is_active)", { count: "exact" })
+        .select("sku, stock, products!inner(title, preorder, product_kind, status, is_active, store_slug)", { count: "exact" })
+        .eq("products.store_slug" as never, "ilwir")
         .eq("products.product_kind", "physical")
         .eq("products.status", "published")
         .eq("products.is_active", true)

@@ -194,8 +194,9 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     await assertOrderRailAllowed(String(order.id), "hitpay");
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");
     const origin = resolveAppOrigin();
+    const redirectPath = (order as any).store_slug === "littleegyptshop" ? "/littleegyptshop/orders" : "/checkout/success";
     return startQuotedStorePayment(order, (order as any).guest_email ?? "",
-      `${origin}/checkout/success?order_id=${order.id}&token=${data.guest_token}`,data);
+      `${origin}${redirectPath}?order_id=${order.id}&token=${data.guest_token}`,data);
   });
 
 export const attachOrderAttribution = createServerFn({ method: "POST" })

@@ -141,10 +141,15 @@ export async function resolveCommerceQuote(
   const { data: variants, error: variantError } = previewCatalogue
     ? { data: previewCatalogue.variants, error: null }
     : await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package, metadata, collection_id)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, store_slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package, metadata, collection_id)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+  const distinctStoreSlugs = new Set(
+    (variants as any[]).map((v) => (v?.products?.store_slug as string | undefined) ?? "ilwir"),
+  );
+  if (distinctStoreSlugs.size > 1) throw new Error("CROSS_STORE_CART_NOT_ALLOWED");
+  const cartStoreSlug = [...distinctStoreSlugs][0] ?? "ilwir";
   let tier: CommerceQuoteInput["membership"]["tier"] = "free";
   let welcomeEligible = false;
   if (userId) {
@@ -333,7 +338,8 @@ export async function resolveCommerceQuote(
   const region = resolveShippingRegion(request.shipping_country ?? "MY");
   let shipping: CommerceQuoteInput["shipping"] = null;
   if (lines.some((line) => commerceLineRequiresShipping(line))) {
-    const { data: rate, error } = await client.from("shipping_rates")
+    const shippingTable = cartStoreSlug === "littleegyptshop" ? "les_shipping_rates" : "shipping_rates";
+    const { data: rate, error } = await (client as any).from(shippingTable)
       .select("region, rate_cents, free_above_cents, currency").eq("region", region).maybeSingle();
     requireRead(error, "shipping");
     shipping = rate;

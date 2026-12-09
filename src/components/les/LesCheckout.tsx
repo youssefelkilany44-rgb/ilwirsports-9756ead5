@@ -21,6 +21,7 @@ import {
   type LesCartLine,
 } from "@/lib/les/cart";
 import { createLesWhatsappOrder } from "@/lib/les/orders.server";
+import { createLesHitpayCheckout } from "@/lib/les/checkout.functions";
 import { saveLesGuestOrder } from "@/lib/les/orders";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
@@ -73,7 +74,10 @@ export function LesCheckout({ rail }: { rail?: string }) {
 
   const [cart] = useState<LesCartLine[]>(() => readLesCart());
   const [form, setForm] = useState<FormState>(() => readForm());
-  const [method, setMethod] = useState<"whatsapp" | "online">(rail === "whatsapp" ? "whatsapp" : "whatsapp");
+  const initialRails = lesCartRailSupport(cart);
+  const [method, setMethod] = useState<"whatsapp" | "online">(
+    rail === "online" && initialRails.onlineAll ? "online" : initialRails.whatsappAll ? "whatsapp" : "online",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ order_id: string; order_ref: string; total_cents: number; currency: string; guest_token: string } | null>(null);
@@ -108,6 +112,46 @@ export function LesCheckout({ rail }: { rail?: string }) {
     && form.phone.trim()
     && form.email.trim()
     && (form.delivery === "pickup" || (form.address.trim() && form.city.trim() && form.postcode.trim()));
+
+  const placeOnlineOrder = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const missingVariant = cart.some((l) => !l.variant_id);
+      if (missingVariant) {
+        throw new Error("Please select a finish and size for each item before paying online, or order via WhatsApp.");
+      }
+      const result = await createLesHitpayCheckout({
+        data: {
+          guest_email: form.email.trim(),
+          request_id: crypto.randomUUID(),
+          shipping_name: form.name.trim(),
+          shipping_phone: form.phone.trim(),
+          shipping_address: form.delivery === "pickup" ? "" : form.address.trim(),
+          shipping_city: form.delivery === "pickup" ? "" : form.city.trim(),
+          shipping_postcode: form.delivery === "pickup" ? "" : form.postcode.trim(),
+          shipping_country: form.country,
+          delivery_method: form.delivery,
+          notes: form.note.trim(),
+          lines: cart.map((l) => ({
+            variant_id: l.variant_id!,
+            quantity: l.qty,
+          })),
+        },
+      });
+      saveLesGuestOrder({
+        order_id: result.order_id,
+        guest_token: result.guest_token,
+        ref: result.order_ref,
+        created_at: new Date().toISOString(),
+      });
+      clearLesCart();
+      window.location.assign(result.url);
+    } catch (e) {
+      setError((e as Error).message || t("les.orders.notFound"));
+      setSubmitting(false);
+    }
+  };
 
   const placeWhatsAppOrder = async () => {
     setSubmitting(true);
@@ -294,6 +338,11 @@ export function LesCheckout({ rail }: { rail?: string }) {
           {rails.whatsappAll && (
             <button type="button" className={method === "whatsapp" ? "les-paymethod on" : "les-paymethod"} onClick={() => setMethod("whatsapp")}>
               {t("les.checkout.payWhatsApp")}
+            </button>
+          )}
+          {method === "online" && rails.onlineAll && (
+            <button type="button" className="les-buy les-placeorder" disabled={!canSubmit || submitting} onClick={placeOnlineOrder}>
+              {submitting ? "…" : t("les.checkout.payOnline")}
             </button>
           )}
           {method === "whatsapp" && rails.whatsappAll && (

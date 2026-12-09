@@ -3634,39 +3634,148 @@ export const deleteLesShippingRate = createServerFn({ method: "POST" })
 // Compact Little Egypt Shop analytics (orders + product counts) for the
 // admin Store > Analytics page. Read-only, staff-only.
 
-export const getLesAnalytics = createServerFn({ method: "GET" })
+export const getLesAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        range: z.enum(["24h", "7d", "30d", "all"]).optional().default("30d"),
+        mode: z.enum(["live", "sandbox"]).optional().default("live"),
+      })
+      .optional()
+      .default({ range: "30d", mode: "live" })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const selectedRange = data?.range ?? "30d";
+    const selectedMode = data?.mode ?? "live";
     const ranges = { "24h": 1, "7d": 7, "30d": 30, all: 0 } as const;
-    const out: Record<string, any> = {};
-    for (const [label, days] of Object.entries(ranges)) {
-      let q = supabaseAdmin
-        .from("orders")
-        .select("id, status, total_cents, created_at")
-        .eq("store_slug" as never, "littleegyptshop")
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (days > 0) q = q.gte("created_at", new Date(Date.now() - days * 86400_000).toISOString());
-      const { data: orders, error } = await q;
-      if (error) throw new Error(error.message);
-      const paidStatuses = new Set(["paid", "fulfilled", "shipped", "delivered", "completed"]);
+    const paidStatuses = new Set(["paid", "fulfilled", "shipped", "delivered", "completed"]);
+
+    let allOrdersQ = supabaseAdmin
+      .from("orders")
+      .select("id, status, total_cents, created_at, payment_method, payment_mode, notes, order_items(product_title, variant_label, quantity, unit_price_cents)")
+      .eq("store_slug" as never, "littleegyptshop")
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    if (selectedMode === "sandbox") {
+      allOrdersQ = allOrdersQ.eq("payment_mode", "sandbox");
+    } else {
+      allOrdersQ = allOrdersQ.or("payment_mode.is.null,payment_mode.neq.sandbox");
+    }
+    const { data: allOrders, error: ordersErr } = await allOrdersQ;
+    if (ordersErr) throw new Error(ordersErr.message);
+
+    const summarize = (list: any[]) => {
       const statusBreakdown: Record<string, number> = {};
       let revenue = 0;
-      for (const o of orders ?? []) {
-        statusBreakdown[(o as any).status] = (statusBreakdown[(o as any).status] ?? 0) + 1;
-        if (paidStatuses.has((o as any).status)) revenue += (o as any).total_cents ?? 0;
+      let paidCount = 0;
+      let whatsappCount = 0;
+      let customSizeCount = 0;
+      const railSplit = { hitpay: 0, whatsapp: 0, duitnow: 0, other: 0 };
+      const designTotals = new Map<string, { units: number; revenue_cents: number }>();
+
+      for (const o of list) {
+        const st = String(o.status ?? "unknown");
+        statusBreakdown[st] = (statusBreakdown[st] ?? 0) + 1;
+        const isPaid = paidStatuses.has(st);
+        if (isPaid) {
+          paidCount += 1;
+          revenue += Number(o.total_cents ?? 0);
+        }
+        const pm = String(o.payment_method ?? "").toLowerCase();
+        if (pm === "whatsapp") {
+          whatsappCount += 1;
+          railSplit.whatsapp += 1;
+        } else if (pm === "duitnow" || pm === "duitnow_qr") {
+          railSplit.duitnow += 1;
+        } else if (pm === "hitpay" || pm === "card" || pm === "fpx") {
+          railSplit.hitpay += 1;
+        } else {
+          railSplit.other += 1;
+        }
+        const items: any[] = Array.isArray(o.order_items) ? o.order_items : [];
+        let hasCustom = false;
+        for (const it of items) {
+          const label = String(it.variant_label ?? "");
+          if (/custom|×|\bx\b/i.test(label) && /\b(cm|ft)\b/i.test(label)) hasCustom = true;
+          const title = String(it.product_title ?? "Design");
+          const cur = designTotals.get(title) ?? { units: 0, revenue_cents: 0 };
+          cur.units += Number(it.quantity ?? 1);
+          if (isPaid) cur.revenue_cents += Number(it.quantity ?? 1) * Number(it.unit_price_cents ?? 0);
+          designTotals.set(title, cur);
+        }
+        if (hasCustom) customSizeCount += 1;
       }
-      out[label] = { order_count: (orders ?? []).length, revenue_cents: revenue, status_breakdown: statusBreakdown };
+
+      const topDesigns = [...designTotals.entries()]
+        .map(([title, v]) => ({ title, ...v }))
+        .sort((a, b) => b.revenue_cents - a.revenue_cents || b.units - a.units)
+        .slice(0, 8);
+
+      return {
+        order_count: list.length,
+        paid_count: paidCount,
+        whatsapp_count: whatsappCount,
+        custom_size_count: customSizeCount,
+        revenue_cents: revenue,
+        aov_cents: paidCount > 0 ? Math.round(revenue / paidCount) : 0,
+        status_breakdown: statusBreakdown,
+        rail_split: railSplit,
+        top_designs: topDesigns,
+      };
+    };
+
+    const nowMs = Date.now();
+    const out: Record<string, any> = {};
+    for (const [label, days] of Object.entries(ranges)) {
+      const filtered = days > 0
+        ? (allOrders ?? []).filter((o: any) => nowMs - Date.parse(o.created_at) <= days * 86400_000)
+        : (allOrders ?? []);
+      out[label] = summarize(filtered);
     }
+
+    const selectedDays = ranges[selectedRange];
+    const funnelEvents = [
+      "store_view",
+      "product_view",
+      "cart_add",
+      "checkout_start",
+      "store_whatsapp_click",
+      "payment_success",
+    ] as const;
+    const funnel: Record<string, number> = Object.fromEntries(funnelEvents.map((e) => [e, 0]));
+    try {
+      let evQ = supabaseAdmin
+        .from("analytics_events")
+        .select("name, props, created_at")
+        .in("name", [...funnelEvents])
+        .limit(5000);
+      if (selectedDays > 0) evQ = evQ.gte("created_at", new Date(nowMs - selectedDays * 86400_000).toISOString());
+      const { data: evRows } = await evQ;
+      for (const ev of evRows ?? []) {
+        const props: any = (ev as any).props ?? {};
+        if (props.store_slug !== "littleegyptshop") continue;
+        if (ev.name in funnel) funnel[ev.name] += 1;
+      }
+    } catch {
+      // Non-fatal: keep zeroed funnel if analytics_events is unavailable
+    }
+
     const { data: products, error: pErr } = await supabaseAdmin
       .from("products")
       .select("id, status, catalog_visible")
       .eq("store_slug" as never, "littleegyptshop");
     if (pErr) throw new Error(pErr.message);
+
     return {
+      range: selectedRange,
+      mode: selectedMode,
       ranges: out,
+      active: out[selectedRange],
+      funnel,
       products_total: (products ?? []).length,
       products_published: (products ?? []).filter((p: any) => p.status === "published").length,
       products_draft: (products ?? []).filter((p: any) => p.status === "draft").length,
