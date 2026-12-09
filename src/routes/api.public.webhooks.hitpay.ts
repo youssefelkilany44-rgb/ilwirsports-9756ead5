@@ -507,6 +507,131 @@ async function replayPaidStoreMessages(
   await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType, true);
 }
 
+/* ---------------------------------------------------------------------------
+ * LES (Little Egypt Shop) branch - additive, LES-only.
+ *
+ * LES orders live in the shared `orders` table under store_slug
+ * "littleegyptshop", keep their own ledger in les_payment_attempts, and use
+ * the orders.id UUID as the HitPay reference_number. The ILWIR flow below was
+ * built around ILWIR references, so a LES charge reached it and fell through
+ * without marking anything paid. This recognises a LES order, marks it paid
+ * once (amount and currency checked against the order), records the attempt,
+ * and returns early. Every ILWIR branch below runs unchanged for anything that
+ * is not a LES order, and the polling confirm stays as the backstop.
+ * ------------------------------------------------------------------------- */
+const LES_STORE_SLUG = "littleegyptshop";
+const LES_PAID_STATUSES = new Set(["completed", "succeeded", "success", "paid"]);
+const LES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function handleLesHitpayEvent(args: {
+  orderId: string | null;
+  payload: Record<string, string>;
+  eventType: string | null;
+  providerRef: string | null;
+}): Promise<Response | null> {
+  const { orderId, payload, eventType, providerRef } = args;
+  if (!orderId || !LES_UUID_RE.test(orderId)) return null;
+
+  const { data: order } = await supabaseAdmin
+    .from("orders")
+    .select("id, store_slug, payment_method, total_cents, currency")
+    .eq("id", orderId)
+    .eq("store_slug", LES_STORE_SLUG)
+    .maybeSingle();
+  // Not a LES order: hand the delivery back to the ILWIR flow untouched.
+  if (!order) return null;
+
+  const lesOrder = order as {
+    id: string;
+    payment_method: string | null;
+    total_cents: number | null;
+    currency: string | null;
+  };
+  const status = String(payload.status ?? eventType ?? "").toLowerCase().trim();
+
+  if (!LES_PAID_STATUSES.has(status)) {
+    await logEvent({
+      event_type: eventType,
+      order_id: lesOrder.id,
+      payment_id: providerRef,
+      signature_valid: true,
+      http_status: 200,
+      payload: { les: true, status: payload.status ?? null },
+      error: null,
+    });
+    return new Response("ok", { status: 200 });
+  }
+
+  // A paid delivery must match the order's own total, in the order's currency.
+  const paidCents = parseMajorUnitsToCents(payload.amount ?? null);
+  const paidCurrency = String(payload.currency ?? "").toUpperCase();
+  if (
+    paidCents === null ||
+    paidCents !== lesOrder.total_cents ||
+    paidCurrency !== String(lesOrder.currency ?? "").toUpperCase()
+  ) {
+    await logEvent({
+      event_type: eventType,
+      order_id: lesOrder.id,
+      payment_id: providerRef,
+      signature_valid: true,
+      http_status: 200,
+      payload: {
+        les: true,
+        status: payload.status ?? null,
+        amount: payload.amount ?? null,
+        currency: payload.currency ?? null,
+        expected_cents: lesOrder.total_cents,
+      },
+      error: "les_amount_mismatch_parked",
+    });
+    return new Response("ok", { status: 200 });
+  }
+
+  const { error: orderError } = await supabaseAdmin
+    .from("orders")
+    .update({ payment_method: "paid" })
+    .eq("id", lesOrder.id)
+    .eq("store_slug", LES_STORE_SLUG)
+    .neq("payment_method", "paid");
+  if (orderError) {
+    await logEvent({
+      event_type: eventType,
+      order_id: lesOrder.id,
+      payment_id: providerRef,
+      signature_valid: true,
+      http_status: 500,
+      payload: { les: true },
+      error: `les_order_update_failed:${orderError.message}`,
+    });
+    return new Response("LES order update failed", { status: 500 });
+  }
+
+  if (providerRef && LES_UUID_RE.test(providerRef)) {
+    await supabaseAdmin
+      .from("les_payment_attempts")
+      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .eq("order_id", lesOrder.id)
+      .eq("provider_ref", providerRef);
+  }
+
+  await logEvent({
+    event_type: eventType,
+    order_id: lesOrder.id,
+    payment_id: providerRef,
+    signature_valid: true,
+    http_status: 200,
+    payload: {
+      les: true,
+      status: payload.status ?? null,
+      amount: payload.amount ?? null,
+      currency: payload.currency ?? null,
+    },
+    error: null,
+  });
+  return new Response("ok", { status: 200 });
+}
+
 export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
@@ -690,6 +815,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           });
           return new Response("Invalid signature", { status: 401 });
         }
+
+        // LES store: a separate store in the shared orders table with its own
+        // attempt ledger. Handled here, before any ILWIR branch, and returns
+        // early. Null means "not a LES order" and the ILWIR flow runs as before.
+        const lesWebhookResponse = await handleLesHitpayEvent({
+          orderId,
+          payload,
+          eventType,
+          providerRef,
+        });
+        if (lesWebhookResponse) return lesWebhookResponse;
 
         // Membership charge authority is independent of Store payment-request
         // dedupe. A recurrent delivery without binding is still membership
