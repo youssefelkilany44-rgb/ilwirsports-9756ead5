@@ -2690,7 +2690,8 @@ html.light .ilwir-crystal-subcard-done {
 .les-drawer-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(4,16,32,.6); }
 .les-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 201; width: min(420px, 94vw); background: #081c36; border-left: 1px solid rgba(215,156,70,.4); display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(0,0,0,.5); }
 .les-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid rgba(215,156,70,.25); color: #fff; font-weight: 700; }
-.les-cartbody { flex: 1; overflow-y: auto; padding: 12px 18px; }
+/* leave room for the sticky CTAs so the last cart line is never covered */
+.les-cartbody { flex: 1; overflow-y: auto; padding: 12px 18px 116px; }
 .les-cartlines { list-style: none; margin: 0; padding: 0; }
 .les-cartline { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .les-cartline-thumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(215,156,70,.35); flex-shrink: 0; }

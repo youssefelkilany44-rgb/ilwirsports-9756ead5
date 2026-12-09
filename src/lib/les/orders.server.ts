@@ -35,7 +35,15 @@ const ContactSchema = z.object({
 });
 
 export const createLesWhatsappOrder = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => ContactSchema.parse(input))
+  // Throw the code, not the Zod payload: the framework serializes whatever we
+  // throw, and a raw issue array must never reach a customer screen.
+  .inputValidator((input: unknown) => {
+    const parsed = ContactSchema.safeParse(input);
+    if (parsed.success) return parsed.data;
+    const codes = parsed.error.issues.map((i) => i.message);
+    if (codes.includes("custom_size_required")) throw new Error("custom_size_required");
+    throw new Error("invalid_order_details");
+  })
   .handler(async ({ data }) => {
     const { checkRateLimit } = await import("@/lib/rate-limit.server");
     const rl = checkRateLimit(`les_order:${data.guest_email}`, { limit: 10, windowMs: 60_000 });

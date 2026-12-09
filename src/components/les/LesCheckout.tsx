@@ -68,6 +68,19 @@ function readForm(): FormState {
 
 /** Default payment method on the LES checkout. HitPay (online) is the default now
  * that the LES webhook branch is live; WhatsApp stays one tap away below it. */
+/** Never show a customer a serialized validator payload: known codes become
+ * sentences, anything that still looks like JSON falls back to plain words. */
+function lesFriendlyError(raw: string, fallback: string): string {
+  const m = (raw || "").toLowerCase();
+  if (m.includes("custom_size_required")) return "Choose a width and height before placing the order.";
+  if (m.includes("guest_email_required")) return "Add an email address so we can send your confirmation.";
+  if (m.includes("order_lines_required")) return "Your bag is empty.";
+  if (m.includes("shipping_address_required")) return "Add your delivery address.";
+  if (m.includes("product_unavailable")) return "One of these pieces is no longer available. Please refresh your bag.";
+  if (/[[{]/.test(raw)) return fallback;
+  return raw || fallback;
+}
+
 // A customer reading this on WhatsApp needs the country in words, not a code.
 const LES_COUNTRY_NAMES: Record<string, string> = {
   MY: "Malaysia",
@@ -122,7 +135,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
 
   const canSubmit = cart.length > 0
     && form.name.trim()
-    && form.phone.trim()
+    && form.phone.replace(/\D/g, "").length >= 7
     && form.email.trim()
     && (form.delivery === "pickup" || (form.address.trim() && form.city.trim() && form.postcode.trim()));
 
@@ -158,7 +171,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
       track("store_whatsapp_click", { store_slug: LES_STORE_SLUG, product: "checkout" });
       setPlaced(result);
     } catch (e) {
-      setError((e as Error).message || t("les.orders.notFound"));
+      setError(lesFriendlyError((e as Error).message, t("les.orders.notFound")));
     } finally {
       setSubmitting(false);
     }
@@ -197,7 +210,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
       track("checkout_payment_start", { store_slug: LES_STORE_SLUG, method: "hitpay" });
       window.location.assign(payment.url);
     } catch (e) {
-      setError((e as Error).message || t("les.orders.notFound"));
+      setError(lesFriendlyError((e as Error).message, t("les.orders.notFound")));
       setSubmitting(false);
     }
   };
@@ -281,15 +294,15 @@ export function LesCheckout({ rail }: { rail?: string }) {
           <legend>{t("les.checkout.contact")}</legend>
           <label>
             <span>{t("les.checkout.name")}</span>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
+            <input value={form.name} aria-invalid={!form.name.trim()} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
           </label>
           <label>
             <span>{t("les.checkout.phone")}</span>
-            <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" inputMode="tel" placeholder="+60" />
+            <input value={form.phone} aria-invalid={form.phone.replace(/\D/g, "").length < 7} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" inputMode="tel" placeholder="+60" />
           </label>
           <label>
             <span>{t("les.checkout.email")}</span>
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" inputMode="email" />
+            <input type="email" value={form.email} aria-invalid={!form.email.includes("@")} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" inputMode="email" />
           </label>
           <div className="les-optrow" role="group" aria-label={t("les.checkout.deliveryMethod")}>
             <button type="button" className={form.delivery === "delivery" ? "les-sizechip on" : "les-sizechip"} onClick={() => setForm({ ...form, delivery: "delivery" })}>
