@@ -3204,3 +3204,61 @@ body:has(.les) { background: #0b1730; }
   .les-carousel { scroll-behavior: auto; }
   .les-imgnav { transition: none; }
 }
+
+/* LES luxury pass (batch D) */
+/* D1: full-bleed navy page on desktop (no pale gutters), content column 1200px */
+.les {
+  box-shadow: 0 0 0 100vmax var(--les-navy);
+  clip-path: inset(0 -100vmax);
+}
+@media (min-width: 1024px) {
+  .les { max-width: 1200px; margin: 0 auto; }
+  .les-feed {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .les-pdp {
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .les-pdp .les-gallery-desktop { position: sticky; top: 96px; }
+  .les-pdp .les-buyblock { position: sticky; top: 96px; }
+}
+/* D3: card title 24px, price 22px gold */
+.les-card-title { font-size: 24px; line-height: 1.25; }
+.les-price { font-size: 22px; color: var(--les-gold); font-weight: 700; }
+/* D9: cart drawer steppers + remove hit targets 48px */
+.les-qty button { width: 48px; height: 48px; }
+.les-cartline-remove { min-height: 48px; padding: 8px 0; }
+/* D11: 200ms ease motion on drawer, carousel, buttons */
+.les-drawer, .les-buynow, .les-wa, .les-paymethod, .les-sizechip, .les-finishchip {
+  transition: transform .2s ease, opacity .2s ease, background-color .2s ease, border-color .2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .les-drawer, .les-buynow, .les-wa, .les-paymethod, .les-sizechip, .les-finishchip { transition: none; }
+}
+
+/* D5: mobile sticky add-to-cart bar */
+.les-stickybar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--les-navy-card, #15294f);
+  border-top: 1px solid rgba(215, 156, 70, .45);
+}
+.les-stickybar-price { font-size: 20px; font-weight: 700; color: var(--les-gold, #d79c46); }
+.les-stickybar .les-addcart { flex: 1; max-width: 320px; }
+@media (max-width: 899px) {
+  .les-stickybar { display: flex; }
+}

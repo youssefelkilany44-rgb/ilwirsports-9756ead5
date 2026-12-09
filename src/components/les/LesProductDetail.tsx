@@ -60,6 +60,14 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const [cartCount, setCartCount] = useState(() => lesCartCount(readLesCart()));
 
   useEffect(() => {
+    const el = btnrowRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(([entry]) => setShowStickyCart(!entry.isIntersecting && entry.boundingClientRect.top < 0), { threshold: 0 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [product.id]);
+
+  useEffect(() => {
     if (!lightbox) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setLightbox(false);
@@ -98,6 +106,8 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const images = (Array.isArray(meta.images) ? meta.images.filter((u): u is string => typeof u === "string") : []);
   const gallery = images.length > 0 ? images : product.thumb_url ? [product.thumb_url] : [];
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const btnrowRef = useRef<HTMLDivElement | null>(null);
+  const [showStickyCart, setShowStickyCart] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const scrollToSlide = (i: number) => {
     const el = carouselRef.current;
@@ -252,6 +262,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           </div>
         )}
 
+        <div className="les-buyblock">
         <h1 className="les-title les-sheen">{product.title}</h1>
         {lesHasPrice(product) ? (
           <p className="les-price les-sheen">{formatLesPrice(unitPrice, product.currency)}</p>
@@ -341,7 +352,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           </button>
         )}
 
-        <div className="les-btnrow">
+        <div className="les-btnrow" ref={btnrowRef}>
           {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
             <button type="button" className="les-addcart" onClick={add}>
               {added ? t("les.addedToCart") : t("les.addToCart")}
@@ -364,6 +375,15 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           </a>
         </div>
 
+        {showStickyCart && lesHasPrice(product) && (
+          <div className="les-stickybar" role="region" aria-label={t("les.addToCart")}>
+            <span className="les-stickybar-price">{formatLesPrice(unitPrice, product.currency)}</span>
+            <button type="button" className="les-addcart" onClick={add}>
+              {added ? t("les.addedToCart") : t("les.addToCart")}
+            </button>
+          </div>
+        )}
+
         <div className="les-trust">
           <p className="les-trust-title">{t("les.pdp.trustTitle")}</p>
           <ul>
@@ -371,6 +391,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
             <li>{t("les.pdp.trustPackaging")}</li>
             <li>{t("les.pdp.trustDelivery")}</li>
           </ul>
+        </div>
         </div>
 
         <Link to="/littleegyptshop" className="les-details">{t("les.backToShop")}</Link>
