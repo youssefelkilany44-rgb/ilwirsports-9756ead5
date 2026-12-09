@@ -65,6 +65,10 @@ function readForm(): FormState {
   }
 }
 
+/** Default payment method on the LES checkout. WhatsApp stays the default until
+ * HitPay goes live for the store; flipping that switch is this one line. */
+const LES_DEFAULT_PAYMENT_METHOD: "whatsapp" | "online" = "whatsapp";
+
 export function LesCheckout({ rail }: { rail?: string }) {
   const { t } = useI18n();
   const live = useQuery({ queryKey: ["les-products"], queryFn: fetchLesProducts, staleTime: 10_000 });
@@ -76,7 +80,7 @@ export function LesCheckout({ rail }: { rail?: string }) {
 
   const [cart] = useState<LesCartLine[]>(() => readLesCart());
   const [form, setForm] = useState<FormState>(() => readForm());
-  const [method, setMethod] = useState<"whatsapp" | "online">(rail === "whatsapp" ? "whatsapp" : "whatsapp");
+  const [method, setMethod] = useState<"whatsapp" | "online">(LES_DEFAULT_PAYMENT_METHOD);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ order_id: string; order_ref: string; total_cents: number; currency: string; guest_token: string } | null>(null);
