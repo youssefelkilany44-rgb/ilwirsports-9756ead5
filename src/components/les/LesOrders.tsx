@@ -19,6 +19,32 @@ function money(cents: number, currency: string) {
 
 // Map raw DB status/payment strings to translated labels (full BM/AR/etc.
 // switch: no English status leaks). Unknown values fall back to the raw text.
+// Raw stored values ("rose_gold", "whatsapp") are data, not copy: show them as
+// words a customer reads.
+function lesHumanLabel(value: string): string {
+  const raw = (value || "").trim();
+  if (!raw) return "";
+  const known: Record<string, string> = {
+    rose_gold: "Rose gold",
+    gold: "Gold",
+    silver: "Silver",
+    whatsapp: "WhatsApp",
+    hitpay: "HitPay",
+    custom: "Custom size",
+    paid: "Paid",
+    failed: "Payment failed",
+  };
+  return raw
+    .split("/")
+    .map((part) => {
+      const p = part.trim();
+      if (!p) return "";
+      return known[p.toLowerCase()] ?? p.replace(/_/g, " ");
+    })
+    .filter(Boolean)
+    .join(" / ");
+}
+
 function lesStatusText(t: (key: string) => string, status: string): string {
   const s = (status || "").toLowerCase();
   if (s === "pending" || s === "awaiting" || s === "awaiting_confirmation") return t("les.orders.awaiting");
@@ -26,6 +52,7 @@ function lesStatusText(t: (key: string) => string, status: string): string {
   if (s === "paid") return t("les.orders.paid");
   if (s === "hitpay") return t("les.pay.status.awaiting");
   if (s === "failed") return t("les.pay.status.failed");
+  if (s === "whatsapp") return "WhatsApp";
   return status;
 }
 
@@ -79,7 +106,11 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
     <section className="les-receipt">
       <p className="les-orderref" dir="ltr">#{data.order.ref}</p>
       <p className="les-orderstatus">
-        {t("les.orders.status")}: <strong>{lesStatusText(t, data.order.status)}</strong>
+        {data.order.payment_status !== "hitpay" && data.order.payment_status !== "failed" && (
+          <>
+            {t("les.orders.status")}: <strong>{lesStatusText(t, data.order.status)}</strong>
+          </>
+        )}
         {" · "}
         {t("les.orders.payment")}: <strong>{lesStatusText(t, data.order.payment_status)}</strong>
       </p>
@@ -97,8 +128,8 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
           <li key={it.id}>
             <span>
               {it.product_title}
-              {it.variant_label ? ` · ${it.variant_label}` : ""}
-              {it.custom_label ? ` · ${it.custom_label}` : ""}
+              {it.variant_label ? ` · ${lesHumanLabel(it.variant_label)}` : ""}
+              {it.custom_label ? ` · ${lesHumanLabel(it.custom_label)}` : ""}
               {` × ${it.quantity}`}
             </span>
             <span>{money(it.unit_price_cents * it.quantity, data.order.currency)}</span>

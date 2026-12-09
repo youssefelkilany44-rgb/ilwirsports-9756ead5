@@ -2722,6 +2722,8 @@ html.light .ilwir-crystal-subcard-done {
 .les-form { border: 1px solid rgba(215,156,70,.3); border-radius: 12px; padding: 16px; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
 .les-form legend { color: var(--les-gold, #d79c46); font-weight: 700; padding: 0 6px; }
 .les-review-lines { list-style: none; margin: 0; padding: 0; }
+/* A price is one token: never break "MYR 700.00" across lines at 390px. */
+.les-review-lines li > span:last-child { white-space: nowrap; }
 .les-review-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .92rem; color: rgba(255,255,255,.85); }
 .les-review-total { display: flex; justify-content: space-between; margin: 6px 0 0; color: rgba(255,255,255,.8); }
 .les-review-grand { font-size: 1.1rem; color: #fff; font-weight: 700; border-top: 1px solid rgba(215,156,70,.4); padding-top: 8px; }
