@@ -1,10 +1,11 @@
 // LES guest order lookup: token route (from checkout confirmation) or
 // email + order ref. Lists saved guest orders and shows receipt detail.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { lookupLesGuestOrder, getLesGuestOrderReceipt, type LesOrderLookupItem } from "@/lib/les/orders.server";
+import { confirmLesHitpayPayment, startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { readLesGuestOrders, type LesGuestOrderRef } from "@/lib/les/orders";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesFooter } from "@/components/les/LesFooter";
@@ -22,6 +23,8 @@ function lesStatusText(t: (key: string) => string, status: string): string {
   if (s === "pending" || s === "awaiting" || s === "awaiting_confirmation") return t("les.orders.awaiting");
   if (s === "confirmed") return t("les.orders.confirmed");
   if (s === "paid") return t("les.orders.paid");
+  if (s === "hitpay") return t("les.pay.status.awaiting");
+  if (s === "failed") return t("les.pay.status.failed");
   return status;
 }
 
@@ -35,6 +38,34 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
     }>,
     staleTime: 30_000,
   });
+
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payBusy, setPayBusy] = useState(false);
+
+  // Returning from the HitPay hosted page lands here; confirm against the
+  // HitPay API (never the redirect alone) and refresh the receipt.
+  useEffect(() => {
+    const ps = receipt.data?.order?.payment_status;
+    if (ps !== "hitpay" && ps !== "failed") return;
+    let cancelled = false;
+    confirmLesHitpayPayment({ data: { order_id: orderId, guest_token: token } })
+      .then(() => { if (!cancelled) receipt.refetch(); })
+      .catch(() => { /* status stays as shown */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receipt.data?.order?.payment_status, orderId, token]);
+
+  const payAgain = async () => {
+    setPayBusy(true);
+    setPayError(null);
+    try {
+      const payment = await startLesHitpayCheckout({ data: { order_id: orderId, guest_token: token } }) as { url: string };
+      window.location.assign(payment.url);
+    } catch (e) {
+      setPayError((e as Error).message);
+      setPayBusy(false);
+    }
+  };
 
   if (receipt.isPending) return <p>{t("les.orders.loading")}</p>;
   if (receipt.isError) return <p className="les-error" role="alert">{t("les.orders.notFound")}</p>;
@@ -52,6 +83,14 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
         {t("les.orders.payment")}: <strong>{lesStatusText(t, data.order.payment_status)}</strong>
       </p>
       <p className="les-orderstatus">{new Date(data.order.created_at).toLocaleString()}</p>
+      {(data.order.payment_status === "hitpay" || data.order.payment_status === "failed") && (
+        <>
+          <button type="button" className="les-buynow les-payagain" disabled={payBusy} onClick={payAgain}>
+            {t("les.pay.payAgain")}
+          </button>
+          {payError && <p className="les-error" role="alert">{payError}</p>}
+        </>
+      )}
       <ul className="les-review-lines">
         {data.items.map((it) => (
           <li key={it.id}>
