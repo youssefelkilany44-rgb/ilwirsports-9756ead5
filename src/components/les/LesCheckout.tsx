@@ -311,6 +311,18 @@ export function LesCheckout({ rail }: { rail?: string }) {
               {t("les.checkout.placeOrder")}
             </button>
           )}
+          {!rails.onlineAll && (
+            <>
+              <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
+                <span>{t("les.checkout.payDuitNow")}</span>
+                <span className="les-soon">{t("les.checkout.comingSoon")}</span>
+              </div>
+              <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
+                <span>{t("les.checkout.payHitPay")}</span>
+                <span className="les-soon">{t("les.checkout.comingSoon")}</span>
+              </div>
+            </>
+          )}
           {error && <p className="les-error" role="alert">{error}</p>}
         </fieldset>
       </section>
