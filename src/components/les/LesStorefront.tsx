@@ -165,9 +165,9 @@ function LesCard({
         <p className="les-payline">
           {t("les.payLine")}
           <span className="les-paybadges" aria-hidden="true">
-            <svg viewBox="0 0 36 22" width="30" height="18"><rect width="36" height="22" rx="4" fill="#1a1f71"/><text x="18" y="15" textAnchor="middle" fontSize="9" fontStyle="italic" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">VISA</text></svg>
-            <svg viewBox="0 0 36 22" width="30" height="18"><rect width="36" height="22" rx="4" fill="#f4f4f4"/><circle cx="15" cy="11" r="7" fill="#eb001b"/><circle cx="21" cy="11" r="7" fill="#f79e1b" fillOpacity="0.85"/></svg>
-            <svg viewBox="0 0 36 22" width="30" height="18"><rect width="36" height="22" rx="4" fill="#ec008c"/><text x="18" y="14" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">DuitNow</text></svg>
+            <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#1a1f71"/><text x="18" y="15" textAnchor="middle" fontSize="9" fontStyle="italic" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">VISA</text></svg>
+            <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#f4f4f4"/><circle cx="15" cy="11" r="7" fill="#eb001b"/><circle cx="21" cy="11" r="7" fill="#f79e1b" fillOpacity="0.85"/></svg>
+            <svg viewBox="0 0 36 22" width="40" height="24"><rect width="36" height="22" rx="4" fill="#ec008c"/><text x="18" y="14" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">DuitNow</text></svg>
           </span>
         </p>
       </div>
