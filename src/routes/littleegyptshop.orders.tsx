@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
-import { CartBoundaryFallback } from "@/components/store/CartBoundaryFallback";
 import { LesOrders } from "@/components/les/LesOrders";
 
 export const Route = createFileRoute("/littleegyptshop/orders")({
@@ -15,7 +14,17 @@ export const Route = createFileRoute("/littleegyptshop/orders")({
 function LesOrdersRoute() {
   const { order_id, token } = Route.useSearch();
   return (
-    <QueryErrorBoundary fallback={(reset, error) => <CartBoundaryFallback reset={reset} error={error} />}>
+    <QueryErrorBoundary
+      fallback={(reset) => (
+        <div className="les">
+          <section className="les-orders" id="les-main" role="alert">
+            <h1>We could not load your orders</h1>
+            <p className="les-error">Something went wrong on our side. Your orders are safe. Please try again.</p>
+            <button type="button" className="les-addcart" onClick={reset}>Try again</button>
+          </section>
+        </div>
+      )}
+    >
       <LesOrders orderId={order_id} token={token} />
     </QueryErrorBoundary>
   );

@@ -549,6 +549,33 @@ async function handleLesHitpayEvent(args: {
   };
   const status = String(payload.status ?? eventType ?? "").toLowerCase().trim();
 
+  // A failed delivery is recorded, not just logged, matching the dedicated
+  // LES webhook route: the order reads failed and the attempt stops being
+  // "creating" so the orders page can offer Pay again.
+  if (status === "failed") {
+    await supabaseAdmin
+      .from("orders")
+      .update({ payment_method: "failed" })
+      .eq("id", lesOrder.id)
+      .eq("store_slug", LES_STORE_SLUG)
+      .eq("payment_method", "hitpay");
+    await supabaseAdmin
+      .from("les_payment_attempts")
+      .update({ status: "failed", updated_at: new Date().toISOString() })
+      .eq("order_id", lesOrder.id)
+      .eq("status", "creating");
+    await logEvent({
+      event_type: eventType,
+      order_id: lesOrder.id,
+      payment_id: providerRef,
+      signature_valid: true,
+      http_status: 200,
+      payload: { les: true, status: payload.status ?? null },
+      error: "les_payment_failed",
+    });
+    return new Response("ok", { status: 200 });
+  }
+
   if (!LES_PAID_STATUSES.has(status)) {
     await logEvent({
       event_type: eventType,

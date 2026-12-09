@@ -20,7 +20,14 @@ const ContactSchema = z.object({
         product_id: z.string().uuid(),
         variant_id: z.string().uuid().nullable().optional(),
         quantity: z.number().int().min(1).max(99),
-        custom_label: z.string().max(200).optional(),
+        // A custom line must carry real measurements; " / cm" is not an order.
+        custom_label: z
+          .string()
+          .max(200)
+          .optional()
+          .refine((v) => v === undefined || v.trim() === "" || /\d+\s*x\s*\d+/.test(v), {
+            message: "custom_size_required",
+          }),
       }),
     )
     .min(1)
