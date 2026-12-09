@@ -91,7 +91,7 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
         </div>
       </header>
 
-      <section className="les-orders">
+      <section className="les-orders" id="les-main">
         <h1>{t("les.orders.title")}</h1>
 
         {selected ? (

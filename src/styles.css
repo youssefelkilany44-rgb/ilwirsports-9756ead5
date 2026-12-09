@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/les-tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -2741,12 +2742,6 @@ html.light .ilwir-crystal-subcard-done {
 .les-country { margin: 8px 0; }
 .les-buynow-link { display: block; text-align: center; text-decoration: none; }
 
-/* ---- LES batch 1: senior language, footer, shipping, skeleton (design-prototype) ---- */
-.les {
-  --les-wa: #0b6b38;
-  --les-text-2: rgba(250, 245, 234, 0.82);
-}
-
 /* WhatsApp green aligned to the design prototype token. */
 .les-wa { background: var(--les-wa); }
 .les-wa:hover { background: #0d7d42; }
@@ -2943,3 +2938,104 @@ html.light .ilwir-crystal-subcard-done {
 
 /* Secondary text uses the prototype token for contrast. */
 .les-tagline, .les-cartsubtotal, .les-settings { color: var(--les-text-2); }
+
+/* ---- LES shell: sticky header, skip link, offline banner, focus, full-bleed ---- */
+/* Full-bleed navy canvas (no pale page edges on desktop). */
+body:has(.les) { background: #0b1730; }
+
+/* Sticky header: navy 94% + 1px gold rule, 64px mobile / 80px desktop. */
+.les-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: 64px;
+  background: rgba(11, 23, 48, 0.94);
+  border-bottom: 1px solid var(--les-rule);
+  backdrop-filter: blur(6px);
+  margin: -16px -16px 0;
+  padding: 8px 16px 12px;
+}
+@media (min-width: 1024px) {
+  .les-header { min-height: 80px; }
+}
+
+/* Skip link: first in DOM, visible on focus. */
+.les-skiplink {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  background: var(--les-gold);
+  color: #0b1730;
+  font-weight: 700;
+  padding: 12px 18px;
+  border-radius: 0 0 10px 10px;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.les-skiplink:focus-visible { top: 0; }
+
+/* Offline banner (S0 X state). */
+.les-offline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--les-surface);
+  border: 1px solid var(--les-warn);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 10px 0;
+  color: var(--les-text);
+}
+.les-offline-retry {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--les-gold);
+  background: transparent;
+  color: var(--les-champagne);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Visible keyboard focus everywhere in LES. */
+.les a:focus-visible, .les button:focus-visible, .les input:focus-visible,
+.les select:focus-visible, .les textarea:focus-visible, .les [tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--les-focus);
+  border-radius: 6px;
+}
+
+/* Display serif: product names, section titles, page H1. */
+.les h1, .les h2, .les-cardtitle, .les-pdp-title {
+  font-family: var(--les-font-display);
+  font-weight: 600;
+}
+
+/* Language button shows globe + native name of the current language. */
+.les-langbtn-native { font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+@media (max-width: 480px) {
+  .les-langbtn-native { display: none; }
+}
+
+/* Header WhatsApp help: icon only on <=380px, icon + label above. */
+@media (max-width: 380px) {
+  .les-hdr-chat .les-concierge-label { display: none; }
+}
+.les-hdr-chat .les-concierge-label { white-space: nowrap; }
+
+/* Desktop shell: wider canvas (page polish adds 2-up feeds later). */
+@media (min-width: 1024px) {
+  .les { max-width: 1080px; }
+}
+
+/* LES-owned 404 + error boundary. */
+.les-notfound, .les-errorbound {
+  text-align: center;
+  padding: 48px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.les-notfound-crest { border-radius: 50%; }

@@ -32,7 +32,7 @@ export function LesShipping() {
       </header>
       <LesLangStrip />
 
-      <section className="les-shipping">
+      <section className="les-shipping" id="les-main">
         <h1>{t("les.shippingPage.title")}</h1>
 
         {rates.length > 0 && (

@@ -62,7 +62,14 @@ export function LesLangSelect({ variant = "icon" }: { variant?: "icon" | "link" 
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        {variant === "icon" ? <LesGlobeIcon /> : t("les.lang.title")}
+        {variant === "icon" ? (
+          <>
+            <LesGlobeIcon />
+            <span className="les-langbtn-native">{LOCALE_META[locale].native}</span>
+          </>
+        ) : (
+          t("les.lang.title")
+        )}
       </button>
       {open && (
         <div className="les-langsheet-overlay" onClick={() => setOpen(false)}>

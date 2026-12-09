@@ -1,0 +1,52 @@
+/* Little Egypt Shop design tokens (Design Prototype Team spec, 2026-12-09).
+   Editorial Monocle: deep navy canvas, metallic gold, brushed dark red,
+   warm ivory text. Contrast measured against WCAG AA/AAA in the spec. */
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/les/fonts/cormorant-garamond-600-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/les/fonts/cormorant-garamond-600-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+.les {
+  /* 60% royal navy canvas + surfaces */
+  --les-bg: #0b1730;
+  --les-surface: #13284f;
+  --les-surface-2: #1b3463;
+  /* 30% metallic gold: frames, rules, prices, active states */
+  --les-gold: #d79c46;
+  --les-champagne: #f2c56e;
+  --les-gold-grad: linear-gradient(135deg, #b37a2a 0%, #e9be6a 45%, #c58a35 100%);
+  /* text */
+  --les-text: #faf5ea;
+  --les-text-2: rgba(250, 245, 234, 0.82);
+  --les-rule: rgba(215, 156, 70, 0.35);
+  /* 10% brushed dark red: ONE primary action per screen */
+  --les-red: #9e1322;
+  --les-red-grad: linear-gradient(135deg, #6e0a16 0%, #9e1322 40%, #b3182b 55%, #870e1c 80%, #590610 100%);
+  /* WhatsApp action: darker than brand green so white text passes */
+  --les-wa: #0b6b38;
+  /* status */
+  --les-ok: #3fb97a;
+  --les-warn: #f2c56e;
+  --les-err: #ff9aa2;
+  /* visible keyboard focus */
+  --les-focus: 0 0 0 3px #0b1730, 0 0 0 6px #f2c56e;
+  /* space (8pt) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  /* shape + depth */
+  --r-sm: 10px; --r-md: 14px; --r-lg: 20px;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 16px 48px rgba(0, 0, 0, 0.45);
+  /* display serif for product names, section titles, page H1 */
+  --les-font-display: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif;
+}

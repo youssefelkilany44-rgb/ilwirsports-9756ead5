@@ -441,7 +441,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
       )}
 
       {products.length === 0 && live.isLoading && (
-        <section className="les-feed" aria-busy="true" aria-label={t("les.orders.loading")}>
+        <section className="les-feed" id="les-main" aria-busy="true" aria-label={t("les.orders.loading")}>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="les-skel-card">
               <div className="les-skel-img" />
@@ -453,7 +453,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
       )}
 
       {products.length === 0 && !live.isLoading && (
-        <section className="les-empty">
+        <section className="les-empty" id="les-main">
           <h2>{t("les.comingSoon")}</h2>
           <p>{t("les.comingSoonHint")}</p>
           <a className="les-cta" href={lesWhatsAppLink([t("les.orderGreeting")])} target="_blank" rel="noreferrer">
@@ -463,7 +463,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
       )}
 
       {visible.length > 0 && (
-        <section className="les-feed">
+        <section className="les-feed" id="les-main">
           {visible.map((p) => (
             <LesCard
               key={p.id}

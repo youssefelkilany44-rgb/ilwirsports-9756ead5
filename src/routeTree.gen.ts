@@ -232,6 +232,7 @@ import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
 import { Route as LittleegyptshopIndexRouteImport } from './routes/littleegyptshop.index'
+import { Route as LittleegyptshopSplatRouteImport } from './routes/littleegyptshop.$'
 import { Route as LittleegyptshopCartRouteImport } from './routes/littleegyptshop.cart'
 import { Route as LittleegyptshopCheckoutRouteImport } from './routes/littleegyptshop.checkout'
 import { Route as LittleegyptshopOrdersRouteImport } from './routes/littleegyptshop.orders'
@@ -1598,6 +1599,11 @@ const LeaguesNewRoute = LeaguesNewRouteImport.update({
 const LittleegyptshopIndexRoute = LittleegyptshopIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LittleegyptshopRoute,
+} as any)
+const LittleegyptshopSplatRoute = LittleegyptshopSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => LittleegyptshopRoute,
 } as any)
 const LittleegyptshopCartRoute = LittleegyptshopCartRouteImport.update({
@@ -3029,6 +3035,7 @@ export interface FileRoutesByFullPath {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/$': typeof LittleegyptshopSplatRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
@@ -3474,6 +3481,7 @@ export interface FileRoutesByTo {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/$': typeof LittleegyptshopSplatRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
@@ -3924,6 +3932,7 @@ export interface FileRoutesById {
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/leagues/new': typeof LeaguesNewRoute
+  '/littleegyptshop/$': typeof LittleegyptshopSplatRoute
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
@@ -4376,6 +4385,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/$'
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
@@ -4821,6 +4831,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/$'
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
@@ -5270,6 +5281,7 @@ export interface FileRouteTypes {
     | '/join/$slug'
     | '/leagues/$leagueId'
     | '/leagues/new'
+    | '/littleegyptshop/$'
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
@@ -7311,6 +7323,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/littleegyptshop/'
       preLoaderRoute: typeof LittleegyptshopIndexRouteImport
+      parentRoute: typeof LittleegyptshopRoute
+    }
+    '/littleegyptshop/$': {
+      id: '/littleegyptshop/$'
+      path: '/$'
+      fullPath: '/littleegyptshop/$'
+      preLoaderRoute: typeof LittleegyptshopSplatRouteImport
       parentRoute: typeof LittleegyptshopRoute
     }
     '/littleegyptshop/cart': {
@@ -9379,6 +9398,7 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 )
 
 interface LittleegyptshopRouteChildren {
+  LittleegyptshopSplatRoute: typeof LittleegyptshopSplatRoute
   LittleegyptshopCartRoute: typeof LittleegyptshopCartRoute
   LittleegyptshopCheckoutRoute: typeof LittleegyptshopCheckoutRoute
   LittleegyptshopOrdersRoute: typeof LittleegyptshopOrdersRoute
@@ -9388,6 +9408,7 @@ interface LittleegyptshopRouteChildren {
 }
 
 const LittleegyptshopRouteChildren: LittleegyptshopRouteChildren = {
+  LittleegyptshopSplatRoute: LittleegyptshopSplatRoute,
   LittleegyptshopCartRoute: LittleegyptshopCartRoute,
   LittleegyptshopCheckoutRoute: LittleegyptshopCheckoutRoute,
   LittleegyptshopOrdersRoute: LittleegyptshopOrdersRoute,
