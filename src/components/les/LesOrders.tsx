@@ -129,8 +129,13 @@ function Receipt({ orderId, token }: { orderId: string; token: string }) {
             <span>
               {it.product_title}
               {it.variant_label ? ` · ${lesHumanLabel(it.variant_label)}` : ""}
-              {it.custom_label ? ` · ${lesHumanLabel(it.custom_label)}` : ""}
-              {` × ${it.quantity}`}
+              {it.custom_label ? (
+                <>
+                  {" · "}
+                  <bdi dir="ltr">{lesHumanLabel(it.custom_label)}</bdi>
+                </>
+              ) : null}
+              <bdi dir="ltr">{` × ${it.quantity}`}</bdi>
             </span>
             <span>{money(it.unit_price_cents * it.quantity, data.order.currency)}</span>
           </li>

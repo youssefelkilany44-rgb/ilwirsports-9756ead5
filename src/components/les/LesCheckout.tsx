@@ -133,6 +133,18 @@ export function LesCheckout({ rail }: { rail?: string }) {
       : 0;
   const total = subtotal + shippingFee;
 
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const fieldErr: Record<"name" | "phone" | "email", string> = {
+    name: form.name.trim() ? "" : "Enter your full name.",
+    phone: form.phone.replace(/\D/g, "").length >= 7 ? "" : "Enter a phone number with at least 7 digits, for example +60 12 345 6789.",
+    email: form.email.includes("@") ? "" : "Enter an email address we can send your confirmation to.",
+  };
+  const showErr = (k: "name" | "phone" | "email") => {
+    if (!fieldErr[k]) return false;
+    const typed = k === "name" ? form.name.length > 0 : k === "phone" ? form.phone.length > 0 : form.email.length > 0;
+    return Boolean(touched[k]) || typed;
+  };
+
   const canSubmit = cart.length > 0
     && form.name.trim()
     && form.phone.replace(/\D/g, "").length >= 7
@@ -294,15 +306,43 @@ export function LesCheckout({ rail }: { rail?: string }) {
           <legend>{t("les.checkout.contact")}</legend>
           <label>
             <span>{t("les.checkout.name")}</span>
-            <input value={form.name} aria-invalid={!form.name.trim()} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
+            <input
+              value={form.name}
+              aria-invalid={!form.name.trim()}
+              aria-describedby={showErr("name") ? "les-name-err" : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              autoComplete="name"
+            />
+            {showErr("name") && <span className="les-fielderr" id="les-name-err">{fieldErr.name}</span>}
           </label>
           <label>
             <span>{t("les.checkout.phone")}</span>
-            <input value={form.phone} aria-invalid={form.phone.replace(/\D/g, "").length < 7} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" inputMode="tel" placeholder="+60" />
+            <input
+              value={form.phone}
+              aria-invalid={form.phone.replace(/\D/g, "").length < 7}
+              aria-describedby={showErr("phone") ? "les-phone-err" : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="+60"
+            />
+            {showErr("phone") && <span className="les-fielderr" id="les-phone-err">{fieldErr.phone}</span>}
           </label>
           <label>
             <span>{t("les.checkout.email")}</span>
-            <input type="email" value={form.email} aria-invalid={!form.email.includes("@")} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" inputMode="email" />
+            <input
+              type="email"
+              value={form.email}
+              aria-invalid={!form.email.includes("@")}
+              aria-describedby={showErr("email") ? "les-email-err" : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              autoComplete="email"
+              inputMode="email"
+            />
+            {showErr("email") && <span className="les-fielderr" id="les-email-err">{fieldErr.email}</span>}
           </label>
           <div className="les-optrow" role="group" aria-label={t("les.checkout.deliveryMethod")}>
             <button type="button" className={form.delivery === "delivery" ? "les-sizechip on" : "les-sizechip"} onClick={() => setForm({ ...form, delivery: "delivery" })}>

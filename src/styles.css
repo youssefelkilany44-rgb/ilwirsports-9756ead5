@@ -3295,7 +3295,9 @@ body:has(.les) { background: #0b1730; }
 }
 
 /* P3: drawer stepper hit targets (measured 32px live), hint, cancel banner */
+.les .les-cartline-actions button.les-qtybtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 .les-qtybtn { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--les-gold, #d79c46); background: transparent; color: var(--les-ivory, #f6efe0); font-size: 20px; line-height: 1; cursor: pointer; }
+.les-fielderr { display: block; margin-top: 6px; font-size: .9rem; color: #ffb4a8; }
 .les-hint { margin: 8px 0 0; font-size: .9rem; color: rgba(255,255,255,.75); text-align: center; }
 .les-returnbanner { margin: 0 0 12px; }
 

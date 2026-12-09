@@ -129,13 +129,21 @@ export function LesCartContents({
               <div className="les-cartline-info">
                 <p className="les-cartline-title">{l.title}</p>
                 <p className="les-cartline-variant">
-                  {[l.finish ? t(`les.finish.${l.finish}`) : null, l.size ? t(`les.size.${l.size}`) : null, lineCustom]
+                  {[l.finish ? t(`les.finish.${l.finish}`) : null, l.size ? t(`les.size.${l.size}`) : null]
                     .filter(Boolean)
                     .join(" · ")}
+                  {lineCustom ? (
+                    <>
+                      {" · "}
+                      <bdi dir="ltr">{lineCustom}</bdi>
+                    </>
+                  ) : null}
                 </p>
                 <p className="les-cartline-price">
-                  {formatLesPrice(l.unit_price_cents ?? 0, l.currency ?? currency)}
-                  {l.qty > 1 && ` × ${l.qty} = ${formatLesPrice((l.unit_price_cents ?? 0) * l.qty, l.currency ?? currency)}`}
+                  <bdi dir="ltr">
+                    {formatLesPrice(l.unit_price_cents ?? 0, l.currency ?? currency)}
+                    {l.qty > 1 && ` × ${l.qty} = ${formatLesPrice((l.unit_price_cents ?? 0) * l.qty, l.currency ?? currency)}`}
+                  </bdi>
                 </p>
                 <div className="les-cartline-actions">
                   <button type="button" className="les-qtybtn" aria-label={t("les.qty") + " -"} onClick={() => update(setLesCartQty(i, l.qty - 1))}>−</button>
