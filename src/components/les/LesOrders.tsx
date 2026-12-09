@@ -116,15 +116,15 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
   const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [ref, setRef] = useState("");
-  const [lookup, setLookup] = useState<{ email: string; ref: string } | null>(null);
+  const [lookup, setLookup] = useState<{ contact: string; ref: string } | null>(null);
   const [selected, setSelected] = useState<LesGuestOrderRef | null>(
     orderId && token ? { order_id: orderId, guest_token: token, ref: "", created_at: "" } : null,
   );
   const saved = readLesGuestOrders();
 
   const results = useQuery({
-    queryKey: ["les-order-lookup", lookup?.email, lookup?.ref],
-    queryFn: () => lookupLesGuestOrder({ data: { email: lookup!.email, order_ref: lookup!.ref } }) as Promise<LesOrderLookupItem[]>,
+    queryKey: ["les-order-lookup", lookup?.contact, lookup?.ref],
+    queryFn: () => lookupLesGuestOrder({ data: { contact: lookup!.contact, order_ref: lookup!.ref } }) as Promise<LesOrderLookupItem[]>,
     enabled: lookup !== null,
     staleTime: 30_000,
   });
@@ -178,13 +178,13 @@ export function LesOrders({ orderId, token }: { orderId?: string; token?: string
               </label>
               <label>
                 <span>{t("les.orders.refLabel")}</span>
-                <input value={ref} onChange={(e) => setRef(e.target.value)} dir="ltr" placeholder="LES-20261209-XXXX" />
+                <input value={ref} onChange={(e) => setRef(e.target.value)} dir="ltr" placeholder="DA26785B" />
               </label>
               <button
                 type="button"
                 className="les-addcart"
                 disabled={!email.trim() || !ref.trim()}
-                onClick={() => setLookup({ email: email.trim(), ref: ref.trim() })}
+                onClick={() => setLookup({ contact: email.trim(), ref: ref.trim() })}
               >
                 {t("les.orders.lookup")}
               </button>

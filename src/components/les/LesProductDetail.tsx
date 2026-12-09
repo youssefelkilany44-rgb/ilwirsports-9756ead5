@@ -134,6 +134,10 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     ? ` (${[custom.width, custom.height].filter(Boolean).join(" x ")} ${custom.unit}${custom.note ? `, ${custom.note}` : ""})`
     : "";
 
+  // A made-to-order piece cannot be ordered without both dimensions: an empty
+  // pair used to reach the order as "custom / cm" with no measurements at all.
+  const customIncomplete = size === "custom" && (!custom.width.trim() || !custom.height.trim());
+
   const orderLines = [
     t("les.orderGreeting"),
     `${product.title}${finish ? ` - ${t(`les.finish.${finish}`)}` : ""}${size ? ` - ${t(`les.size.${size}`)}` : ""}${customText}${lesHasPrice(product) ? ` - ${formatLesPrice(unitPrice, product.currency)}` : ""}`,
@@ -141,6 +145,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   ];
 
   const add = (ev?: { currentTarget?: EventTarget | null }) => {
+    if (customIncomplete) return;
     lesSandBurst((ev?.currentTarget as Element) ?? null);
     addToLesCart({
       slug: product.slug,
@@ -315,6 +320,11 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
                 </select>
               </label>
             </div>
+            {customIncomplete && (
+              <p className="les-error" role="alert">
+                Enter {t("les.custom.width")} and {t("les.custom.height")} to continue.
+              </p>
+            )}
             <label className="les-custom-note">
               <span>{t("les.custom.note")}</span>
               <input value={custom.note} placeholder={t("les.custom.noteHint")} onChange={(e) => setCustom({ ...custom, note: e.target.value })} />
@@ -347,7 +357,9 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           <button
             type="button"
             className="les-buynow"
+            disabled={customIncomplete}
             onClick={() => {
+              if (customIncomplete) return;
               add();
               navigate({ to: "/littleegyptshop/checkout" });
             }}
@@ -358,7 +370,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
 
         <div className="les-btnrow" ref={btnrowRef}>
           {(rails.whatsapp || rails.hitpay || rails.duitnow) && (
-            <button type="button" className="les-addcart" onClick={(e) => add(e)}>
+            <button type="button" className="les-addcart" disabled={customIncomplete} onClick={(e) => add(e)}>
               {added ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           )}
@@ -383,7 +395,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         {showStickyCart && lesHasPrice(product) && (
           <div className="les-stickybar" role="region" aria-label={t("les.addToCart")}>
             <span className="les-stickybar-price">{formatLesPrice(unitPrice, product.currency)}</span>
-            <button type="button" className="les-addcart" onClick={(e) => add(e)}>
+            <button type="button" className="les-addcart" disabled={customIncomplete} onClick={(e) => add(e)}>
               {added ? t("les.addedToCart") : t("les.addToCart")}
             </button>
           </div>

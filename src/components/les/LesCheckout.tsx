@@ -196,9 +196,22 @@ export function LesCheckout({ rail }: { rail?: string }) {
     const waLines = [
       t("les.orderGreeting"),
       `${t("les.checkout.orderRef")} #${placed.order_ref}`,
-      ...cart.map((l) => `- ${l.title}${l.finish ? ` (${t(`les.finish.${l.finish}`)})` : ""} x${l.qty}`),
+      ...cart.map((l) => {
+        const custom = l.custom && (l.custom.width || l.custom.height)
+          ? `${l.custom.width} x ${l.custom.height} ${l.custom.unit}${l.custom.note ? `, ${l.custom.note}` : ""}`
+          : null;
+        const size = l.size === "custom" ? (custom ?? t("les.size.custom")) : l.size ? t(`les.size.${l.size}`) : null;
+        const line = `- ${l.title}${l.finish ? ` (${t(`les.finish.${l.finish}`)})` : ""}${size ? ` / ${size}` : ""} x${l.qty}`;
+        return l.unit_price_cents
+          ? `${line} - ${formatLesPrice(l.unit_price_cents * l.qty, placed.currency)}`
+          : line;
+      }),
       `${t("les.checkout.total")}: ${formatLesPrice(placed.total_cents, placed.currency)}`,
-    ];
+      form.name.trim() ? `${t("les.checkout.name")}: ${form.name.trim()}` : "",
+      form.country ? `Country: ${form.country}` : "",
+      form.delivery === "pickup" ? "Self-pickup at Nilai 3 showroom" : "",
+      form.note.trim() ? `${t("les.checkout.note")}: ${form.note.trim()}` : "",
+    ].filter(Boolean);
     return (
       <div className="les">
         <header className="les-header">
