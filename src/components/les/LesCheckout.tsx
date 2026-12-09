@@ -149,6 +149,44 @@ export function LesCheckout({ rail }: { rail?: string }) {
     }
   };
 
+  const placeHitpayOrder = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const guest_token = crypto.randomUUID();
+      const result = await createLesWhatsappOrder({
+        data: {
+          guest_email: form.email.trim(),
+          guest_token,
+          shipping_name: form.name.trim(),
+          shipping_phone: form.phone.trim(),
+          shipping_address: form.delivery === "pickup" ? "" : form.address.trim(),
+          shipping_city: form.delivery === "pickup" ? "" : form.city.trim(),
+          shipping_postcode: form.delivery === "pickup" ? "" : form.postcode.trim(),
+          shipping_country: form.country,
+          delivery_method: form.delivery,
+          notes: form.note.trim(),
+          lines: cart.map((l) => ({
+            product_id: l.product_id ?? "",
+            variant_id: l.variant_id ?? null,
+            quantity: l.qty,
+            custom_label: l.custom
+              ? `${[l.custom.width, l.custom.height].filter(Boolean).join(" x ")} ${l.custom.unit}${l.custom.note ? `, ${l.custom.note}` : ""}`
+              : undefined,
+          })),
+        },
+      }) as { order_id: string; order_ref: string; guest_token: string };
+      saveLesGuestOrder({ order_id: result.order_id, guest_token: result.guest_token, ref: result.order_ref, created_at: new Date().toISOString() });
+      const payment = await startLesHitpayCheckout({ data: { order_id: result.order_id, guest_token: result.guest_token } }) as { url: string };
+      clearLesCart();
+      track("checkout_payment_start", { store_slug: LES_STORE_SLUG, method: "hitpay" });
+      window.location.assign(payment.url);
+    } catch (e) {
+      setError((e as Error).message || t("les.orders.notFound"));
+      setSubmitting(false);
+    }
+  };
+
   if (placed) {
     const waLines = [
       t("les.orderGreeting"),
@@ -301,7 +339,8 @@ export function LesCheckout({ rail }: { rail?: string }) {
           )}
           {rails.onlineAll && (
             <button type="button" className={method === "online" ? "les-paymethod on" : "les-paymethod"} onClick={() => setMethod("online")}>
-              {t("les.checkout.payOnline")}
+              <span>{t("les.pay.hitpay")}</span>
+              <span className="les-payhint">{t("les.pay.hitpayHint")}</span>
             </button>
           )}
           {rails.whatsappAll && (
@@ -314,17 +353,20 @@ export function LesCheckout({ rail }: { rail?: string }) {
               {t("les.checkout.placeOrder")}
             </button>
           )}
+          {method === "online" && rails.onlineAll && (
+            <button type="button" className="les-buynow les-placeorder" disabled={!canSubmit || submitting} onClick={placeHitpayOrder}>
+              {t("les.pay.payNow").replace("{amount}", formatLesPrice(total, currency))}
+            </button>
+          )}
+          <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
+            <span>{t("les.checkout.payDuitNow")}</span>
+            <span className="les-soon">{t("les.checkout.comingSoon")}</span>
+          </div>
           {!rails.onlineAll && (
-            <>
-              <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
-                <span>{t("les.checkout.payDuitNow")}</span>
-                <span className="les-soon">{t("les.checkout.comingSoon")}</span>
-              </div>
-              <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
-                <span>{t("les.checkout.payHitPay")}</span>
-                <span className="les-soon">{t("les.checkout.comingSoon")}</span>
-              </div>
-            </>
+            <div className="les-paymethod les-paymethod-soon" aria-disabled="true">
+              <span>{t("les.checkout.payHitPay")}</span>
+              <span className="les-soon">{t("les.checkout.comingSoon")}</span>
+            </div>
           )}
           {error && <p className="les-error" role="alert">{error}</p>}
         </fieldset>

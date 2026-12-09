@@ -3107,3 +3107,7 @@ body:has(.les) { background: #0b1730; }
 /* LES free MY shipping notes (batch B) */
 .les-shipping-myfree { margin: 8px 0 4px; color: var(--les-gold, #d79c46); font-weight: 600; }
 .les-review-note { margin: 4px 0 0; font-size: 14px; color: var(--les-text-2, #D9DEE8); }
+
+/* LES HitPay rail */
+.les-payhint { display: block; font-size: 13px; color: var(--les-text-2, #D9DEE8); font-weight: 400; }
+.les-payagain { margin: 12px 0; width: 100%; }
