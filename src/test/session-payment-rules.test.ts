@@ -183,8 +183,12 @@ describe("the QR reaches the player", () => {
 
   it("stores the per-head fee, not the whole bill", () => {
     const src = readFileSync("src/routes/sessions.new.tsx", "utf8");
-    const call = src.slice(src.indexOf("fee_cents: perHeadCents"));
-    expect(call.slice(0, 120)).toContain("form.fee_mode");
+    // The wizard routes the fee through wizardFeeCents, which delegates to
+    // perHeadCents with the fee mode — the whole bill never reaches the server.
+    const call = src.slice(src.indexOf("fee_cents: wizardFeeCents"));
+    expect(call.slice(0, 120)).toContain("wizardFeeCents(form");
+    const fn = src.slice(src.indexOf("function wizardFeeCents"));
+    expect(fn).toContain("perHeadCents(form.fee_mode");
     // The raw entered amount must not be what reaches the server any more.
     expect(src).not.toContain('fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents)');
   });

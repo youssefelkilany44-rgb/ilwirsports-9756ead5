@@ -45,8 +45,9 @@ describe("A102 one host QR, selected amount and receipts", () => {
     expect(stage).toContain('data-testid="split-halves-qr-amount"');
     expect(stage).toContain('src={url}');
     expect(stage).toContain('data-testid="split-halves-qr-amount"');
-    expect(stage).toContain("PAY EXACT AMOUNT");
-    expect(stage).toContain('aria-label="Save DuitNow QR image"');
+    // Copy lives in i18n now; the en strings are "PAY EXACT AMOUNT" / "Save DuitNow QR image".
+    expect(stage).toContain('tx("cps.payExact")');
+    expect(stage).toContain('aria-label={tx("cps.saveQrAria")}');
     expect(stage).not.toContain('className="mb-3 rounded-xl bg-emerald-950 px-3 py-3"');
     expect(stage).toContain("splitHalvesPackageLabel = null");
     expect(ocr).toContain("resolveSessionPaymentExpectedCents");
