@@ -20,9 +20,12 @@ import {
   LES_STORE_SLUG,
   type LesProduct,
 } from "@/lib/les/catalog";
-import { addToLesCart, type LesCustomSize } from "@/lib/les/cart";
+import { addToLesCart, lesCartCount, readLesCart, type LesCustomSize } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
+import { LesCartDrawer } from "@/components/les/LesCartDrawer";
+import { LesFooter } from "@/components/les/LesFooter";
+import { LesLangSelect } from "@/components/les/LesLangSelect";
 import { formatLesPrice } from "@/components/les/LesStorefront";
 
 const FINISH_SWATCH: Record<string, string> = {
@@ -53,6 +56,8 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const [lightbox, setLightbox] = useState(false);
   const [country, setCountry] = useState("MY");
   const [added, setAdded] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(() => lesCartCount(readLesCart()));
 
   useEffect(() => {
     if (product) track("product_view", { store_slug: LES_STORE_SLUG, product: product.slug });
@@ -65,11 +70,15 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
             <LesLogo className="les-logo" />
           </Link>
+          <div className="les-headericons">
+            <LesLangSelect />
+          </div>
         </header>
         <section className="les-empty">
           <h2>{t("les.comingSoon")}</h2>
           <Link to="/littleegyptshop" className="les-details">{t("les.backToShop")}</Link>
         </section>
+        <LesFooter />
       </div>
     );
   }
@@ -114,6 +123,8 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
     track("cart_add", { store_slug: LES_STORE_SLUG, product: product.slug });
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
+    setCartCount(lesCartCount(readLesCart()));
+    setDrawerOpen(true);
   };
 
   return (
@@ -122,9 +133,17 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         <Link to="/littleegyptshop" aria-label={t("les.eyebrow")}>
           <LesLogo className="les-logo" />
         </Link>
-        <Link to="/littleegyptshop" className="les-cartlink" aria-label={t("les.cart")}>
-          {t("les.cart")}
-        </Link>
+        <div className="les-headericons">
+          <LesLangSelect />
+          <button type="button" className="les-iconbtn les-carticon" aria-label={t("les.cart")} onClick={() => setDrawerOpen(true)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="9" cy="20" r="1.5" />
+              <circle cx="17" cy="20" r="1.5" />
+              <path d="M3 3h2l2.4 12.4a1 1 0 0 0 1 .6h8.9a1 1 0 0 0 1-.8L20 8H6" />
+            </svg>
+            {cartCount > 0 && <span className="les-cartbadge">{cartCount}</span>}
+          </button>
+        </div>
       </header>
 
       <nav className="les-breadcrumb" aria-label="Breadcrumb">
@@ -247,6 +266,8 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           )}
         </div>
 
+        {added && <p className="les-toast" role="status">{t("les.addedToCart")}</p>}
+
         <div className="les-concierge">
           <p className="les-concierge-title">{t("les.pdp.conciergeTitle")}</p>
           <p className="les-concierge-body">{t("les.pdp.conciergeBody")}</p>
@@ -274,10 +295,17 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         </div>
       )}
 
-      <footer className="les-footer">
-        <p>{t("les.storeHours")}</p>
-        <p>{t("les.visitUs")}</p>
-      </footer>
+      <LesCartDrawer
+        open={drawerOpen}
+        onClose={() => {
+          setDrawerOpen(false);
+          setCartCount(lesCartCount(readLesCart()));
+        }}
+        whatsappNumber={whatsappNumber}
+        products={catalog}
+      />
+
+      <LesFooter />
     </div>
   );
 }

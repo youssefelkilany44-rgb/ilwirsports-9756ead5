@@ -9,6 +9,7 @@ export const Route = createFileRoute("/littleegyptshop/")({
     preview: search.preview === "1" || search.preview === "true" || search.preview === true || search.preview === 1,
   }),
   head: () => ({
+    links: [{ rel: "preload", as: "image", href: "/les/wide-logo.webp" }],
     meta: [
       { title: "Little Egypt Shop — Islamic Wall Art in Nilai 3" },
       { name: "description", content: "A touch of luxury for your home: beautiful Islamic wall art. Send us a photo of your wall on WhatsApp and we help you choose." },

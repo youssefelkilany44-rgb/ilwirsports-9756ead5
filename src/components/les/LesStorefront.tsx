@@ -37,6 +37,8 @@ import { readLesGuestOrders } from "@/lib/les/orders";
 import { useLesRealtime } from "@/lib/les/use-les-realtime";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesCartDrawer } from "@/components/les/LesCartDrawer";
+import { LesFooter } from "@/components/les/LesFooter";
+import { LesLangSelect, LesLangStrip, LesLangSuggest } from "@/components/les/LesLangSelect";
 
 export function formatLesPrice(cents: number, currency: string): string {
   return `${currency} ${(cents / 100).toFixed(2)}`;
@@ -55,7 +57,7 @@ function productImages(p: LesProduct): string[] {
   return p.thumb_url ? [p.thumb_url] : [];
 }
 
-function RailBadges({ product, whatsappNumber, title }: { product: LesProduct; whatsappNumber: string; title: string }) {
+function RailBadges({ product }: { product: LesProduct }) {
   const { t } = useI18n();
   const rails = lesRails(product);
   if (rails.hitpay || rails.duitnow) {
@@ -74,13 +76,9 @@ function RailBadges({ product, whatsappNumber, title }: { product: LesProduct; w
       </p>
     );
   }
-  return (
-    <p className="les-payline">
-      <a className="les-payline-wa" href={lesWhatsAppLinkWithNumber(whatsappNumber, [t("les.orderGreeting"), title])} target="_blank" rel="noreferrer">
-        WhatsApp
-      </a>
-    </p>
-  );
+  // WhatsApp-only products already show a WhatsApp CTA on the card; no
+  // duplicate plain-text rail link (design-prototype correction).
+  return null;
 }
 
 function LesCard({
@@ -281,7 +279,7 @@ function LesCard({
           )}
         </div>
 
-        <RailBadges product={p} whatsappNumber={whatsappNumber} title={p.title} />
+        <RailBadges product={p} />
       </div>
     </article>
   );
@@ -348,6 +346,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
           <p className="les-tagline">{t("les.tagline")}</p>
         </div>
         <div className="les-headericons">
+          <LesLangSelect />
           <button
             type="button"
             className="les-iconbtn"
@@ -361,7 +360,7 @@ export function LesStorefront({ preview }: { preview: boolean }) {
             </svg>
           </button>
           <a
-            className="les-iconbtn les-concierge"
+            className="les-hdr-chat"
             href={lesWhatsAppLinkWithNumber(whatsappNumber, [t("les.pdp.conciergeBody")])}
             target="_blank"
             rel="noreferrer"
@@ -390,6 +389,9 @@ export function LesStorefront({ preview }: { preview: boolean }) {
           </button>
         </div>
       </header>
+
+      <LesLangStrip />
+      <LesLangSuggest />
 
       {searchOpen && (
         <div className="les-searchrow">
@@ -438,6 +440,18 @@ export function LesStorefront({ preview }: { preview: boolean }) {
         </p>
       )}
 
+      {products.length === 0 && live.isLoading && (
+        <section className="les-feed" aria-busy="true" aria-label={t("les.orders.loading")}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="les-skel-card">
+              <div className="les-skel-img" />
+              <div className="les-skel-line" />
+              <div className="les-skel-line short" />
+            </div>
+          ))}
+        </section>
+      )}
+
       {products.length === 0 && !live.isLoading && (
         <section className="les-empty">
           <h2>{t("les.comingSoon")}</h2>
@@ -474,6 +488,8 @@ export function LesStorefront({ preview }: { preview: boolean }) {
         whatsappNumber={whatsappNumber}
         products={products}
       />
+
+      <LesFooter />
     </div>
   );
 }

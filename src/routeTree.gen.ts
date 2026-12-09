@@ -235,6 +235,7 @@ import { Route as LittleegyptshopIndexRouteImport } from './routes/littleegyptsh
 import { Route as LittleegyptshopCartRouteImport } from './routes/littleegyptshop.cart'
 import { Route as LittleegyptshopCheckoutRouteImport } from './routes/littleegyptshop.checkout'
 import { Route as LittleegyptshopOrdersRouteImport } from './routes/littleegyptshop.orders'
+import { Route as LittleegyptshopShippingRouteImport } from './routes/littleegyptshop.shipping'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -1612,6 +1613,11 @@ const LittleegyptshopCheckoutRoute = LittleegyptshopCheckoutRouteImport.update({
 const LittleegyptshopOrdersRoute = LittleegyptshopOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => LittleegyptshopRoute,
+} as any)
+const LittleegyptshopShippingRoute = LittleegyptshopShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
   getParentRoute: () => LittleegyptshopRoute,
 } as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
@@ -3026,6 +3032,7 @@ export interface FileRoutesByFullPath {
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
+  '/littleegyptshop/shipping': typeof LittleegyptshopShippingRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3470,6 +3477,7 @@ export interface FileRoutesByTo {
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
+  '/littleegyptshop/shipping': typeof LittleegyptshopShippingRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -3919,6 +3927,7 @@ export interface FileRoutesById {
   '/littleegyptshop/cart': typeof LittleegyptshopCartRoute
   '/littleegyptshop/checkout': typeof LittleegyptshopCheckoutRoute
   '/littleegyptshop/orders': typeof LittleegyptshopOrdersRoute
+  '/littleegyptshop/shipping': typeof LittleegyptshopShippingRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -4370,6 +4379,7 @@ export interface FileRouteTypes {
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
+    | '/littleegyptshop/shipping'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -4814,6 +4824,7 @@ export interface FileRouteTypes {
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
+    | '/littleegyptshop/shipping'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -5262,6 +5273,7 @@ export interface FileRouteTypes {
     | '/littleegyptshop/cart'
     | '/littleegyptshop/checkout'
     | '/littleegyptshop/orders'
+    | '/littleegyptshop/shipping'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -7322,6 +7334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LittleegyptshopOrdersRouteImport
       parentRoute: typeof LittleegyptshopRoute
     }
+    '/littleegyptshop/shipping': {
+      id: '/littleegyptshop/shipping'
+      path: '/shipping'
+      fullPath: '/littleegyptshop/shipping'
+      preLoaderRoute: typeof LittleegyptshopShippingRouteImport
+      parentRoute: typeof LittleegyptshopRoute
+    }
     '/membership/billing': {
       id: '/membership/billing'
       path: '/billing'
@@ -9363,6 +9382,7 @@ interface LittleegyptshopRouteChildren {
   LittleegyptshopCartRoute: typeof LittleegyptshopCartRoute
   LittleegyptshopCheckoutRoute: typeof LittleegyptshopCheckoutRoute
   LittleegyptshopOrdersRoute: typeof LittleegyptshopOrdersRoute
+  LittleegyptshopShippingRoute: typeof LittleegyptshopShippingRoute
   LittleegyptshopIndexRoute: typeof LittleegyptshopIndexRoute
   LittleegyptshopProductSlugRoute: typeof LittleegyptshopProductSlugRoute
 }
@@ -9371,6 +9391,7 @@ const LittleegyptshopRouteChildren: LittleegyptshopRouteChildren = {
   LittleegyptshopCartRoute: LittleegyptshopCartRoute,
   LittleegyptshopCheckoutRoute: LittleegyptshopCheckoutRoute,
   LittleegyptshopOrdersRoute: LittleegyptshopOrdersRoute,
+  LittleegyptshopShippingRoute: LittleegyptshopShippingRoute,
   LittleegyptshopIndexRoute: LittleegyptshopIndexRoute,
   LittleegyptshopProductSlugRoute: LittleegyptshopProductSlugRoute,
 }
