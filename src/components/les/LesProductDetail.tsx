@@ -369,12 +369,6 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
           )}
         </div>
 
-        {rails.hitpay && (
-          <p className="les-payrow">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 9.5h19"/></svg>
-            {t("les.payLine")}
-          </p>
-        )}
 
         {added && <p className="les-toast" role="status">{t("les.addedToCart")}</p>}
 
