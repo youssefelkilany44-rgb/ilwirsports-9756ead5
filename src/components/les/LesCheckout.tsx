@@ -23,6 +23,7 @@ import {
 import { createLesWhatsappOrder } from "@/lib/les/orders.server";
 import { startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { saveLesGuestOrder } from "@/lib/les/orders";
+import { readLesCountry } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesFooter } from "@/components/les/LesFooter";
@@ -59,7 +60,7 @@ function readForm(): FormState {
   if (typeof window === "undefined") return EMPTY_FORM;
   try {
     const raw = window.sessionStorage.getItem(FORM_KEY);
-    return raw ? { ...EMPTY_FORM, ...JSON.parse(raw) } : EMPTY_FORM;
+    return raw ? { ...EMPTY_FORM, ...JSON.parse(raw) } : { ...EMPTY_FORM, country: readLesCountry() };
   } catch {
     return EMPTY_FORM;
   }
@@ -67,6 +68,15 @@ function readForm(): FormState {
 
 /** Default payment method on the LES checkout. HitPay (online) is the default now
  * that the LES webhook branch is live; WhatsApp stays one tap away below it. */
+// A customer reading this on WhatsApp needs the country in words, not a code.
+const LES_COUNTRY_NAMES: Record<string, string> = {
+  MY: "Malaysia",
+  SG: "Singapore",
+  BN: "Brunei",
+  ID: "Indonesia",
+  TH: "Thailand",
+};
+
 const LES_DEFAULT_PAYMENT_METHOD: "whatsapp" | "online" = "online";
 
 export function LesCheckout({ rail }: { rail?: string }) {
@@ -208,7 +218,10 @@ export function LesCheckout({ rail }: { rail?: string }) {
       }),
       `${t("les.checkout.total")}: ${formatLesPrice(placed.total_cents, placed.currency)}`,
       form.name.trim() ? `${t("les.checkout.name")}: ${form.name.trim()}` : "",
-      form.country ? `Country: ${form.country}` : "",
+      form.country ? `Country: ${LES_COUNTRY_NAMES[form.country] ?? form.country}` : "",
+      form.delivery === "delivery" && form.address.trim()
+        ? `Address: ${[form.address.trim(), form.city.trim(), form.postcode.trim()].filter(Boolean).join(", ")}`
+        : "",
       form.delivery === "pickup" ? "Self-pickup at Nilai 3 showroom" : "",
       form.note.trim() ? `${t("les.checkout.note")}: ${form.note.trim()}` : "",
     ].filter(Boolean);
@@ -375,6 +388,11 @@ export function LesCheckout({ rail }: { rail?: string }) {
             <button type="button" className="les-buynow les-placeorder" disabled={!canSubmit || submitting} onClick={placeHitpayOrder}>
               {t("les.pay.payNow").replace("{amount}", formatLesPrice(total, currency))}
             </button>
+          )}
+          {!canSubmit && cart.length > 0 && (
+            <p className="les-hint" role="status">
+              Add your name, phone and email, and the full delivery address, to place the order.
+            </p>
           )}
           {!rails.onlineAll && (
             <div className="les-paymethod les-paymethod-soon" aria-disabled="true">

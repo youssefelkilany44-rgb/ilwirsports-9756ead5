@@ -21,7 +21,7 @@ import {
   LES_STORE_SLUG,
   type LesProduct,
 } from "@/lib/les/catalog";
-import { addToLesCart, lesCartCount, readLesCart, type LesCustomSize } from "@/lib/les/cart";
+import { addToLesCart, lesCartCount, readLesCart, readLesCountry, writeLesCountry, type LesCustomSize } from "@/lib/les/cart";
 import { fetchLesStoreSettings, lesSettingsWhatsAppNumber, lesWhatsAppLinkWithNumber } from "@/lib/les/settings";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesCartDrawer } from "@/components/les/LesCartDrawer";
@@ -55,7 +55,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
   const [custom, setCustom] = useState<LesCustomSize>({ width: "", height: "", unit: "cm", note: "" });
   const [imgIndex, setImgIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
-  const [country, setCountry] = useState("MY");
+  const [country, setCountry] = useState(() => readLesCountry());
   const [added, setAdded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartCount, setCartCount] = useState(() => lesCartCount(readLesCart()));
@@ -335,7 +335,7 @@ export function LesProductDetail({ slug, preview }: { slug: string; preview: boo
         {shippingRates.length > 0 && (
           <div className="les-shipping">
             <label className="les-filter-label" htmlFor="les-country">{t("les.pdp.country")}</label>
-            <select id="les-country" value={country} onChange={(e) => setCountry(e.target.value)} className="les-select">
+            <select id="les-country" value={country} onChange={(e) => { setCountry(e.target.value); writeLesCountry(e.target.value); }} className="les-select">
               {shippingRates.map((r) => (
                 <option key={r.region} value={r.region}>{r.label ?? r.region}</option>
               ))}

@@ -6,13 +6,14 @@ export const Route = createFileRoute("/littleegyptshop/orders")({
   validateSearch: (search: Record<string, unknown>) => ({
     order_id: typeof search.order_id === "string" ? search.order_id : undefined,
     token: typeof search.token === "string" ? search.token : undefined,
+    status: typeof search.status === "string" ? search.status : undefined,
   }),
   head: () => ({ meta: [{ title: "My Orders — Little Egypt Shop" }] }),
   component: LesOrdersRoute,
 });
 
 function LesOrdersRoute() {
-  const { order_id, token } = Route.useSearch();
+  const { order_id, token, status } = Route.useSearch();
   return (
     <QueryErrorBoundary
       fallback={(reset) => (
@@ -25,7 +26,7 @@ function LesOrdersRoute() {
         </div>
       )}
     >
-      <LesOrders orderId={order_id} token={token} />
+      <LesOrders orderId={order_id} token={token} status={status} />
     </QueryErrorBoundary>
   );
 }
