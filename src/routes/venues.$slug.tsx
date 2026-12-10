@@ -8,6 +8,7 @@ import {
   type VenueProfileSession,
 } from "@/lib/venues.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { isSubstantialVenue } from "@/lib/seo-public.functions";
 import { venueSummaryParagraph, venueSummarySentences } from "@/lib/venue-summary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
@@ -81,13 +82,18 @@ export const Route = createFileRoute("/venues/$slug")({
         }
       : null;
 
-    const hasUpcoming = (result?.upcoming?.length ?? 0) > 0;
+    const substantial = isSubstantialVenue({
+      address: venue?.address,
+      lat: venue?.lat,
+      lng: venue?.lng,
+      sessionsCount: result?.signals?.session_count ?? result?.upcoming?.length ?? 0,
+    });
 
     return {
       meta: [
         { title },
         { name: "description", content: description },
-        { name: "robots", content: venue && hasUpcoming ? "index,follow" : "noindex,follow" },
+        { name: "robots", content: venue && substantial ? "index,follow" : "noindex,follow" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },
