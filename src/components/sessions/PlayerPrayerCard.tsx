@@ -441,6 +441,14 @@ export function PlayerPrayerCard({
             >
               <span className="font-semibold">{prayer!.label}</span> {t("pp.atWord")}{" "}
               <span className="tabular-nums">{timeLabel}</span>
+              {prayer!.authority?.kind === "calculated" ? (
+                <span
+                  data-testid="prayer-estimated-chip"
+                  className="ml-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200"
+                >
+                  {t("pp.estimatedChip")}
+                </span>
+              ) : null}
               {tzLabel ? (
                 <span className="ml-1 text-[10px] text-indigo-700 dark:text-indigo-100/70">{tzLabel}</span>
               ) : null}
@@ -456,8 +464,13 @@ export function PlayerPrayerCard({
             </p>
           ) : prayer?.reason === "no_venue" ? (
             <p className="text-indigo-900/80 dark:text-mist">{t("pp.noVenue")}</p>
-          ) : (
+          ) : prayer?.reason === "no_window" ? (
             <p className="text-indigo-900/80 dark:text-mist">{t("pp.noPrayer")}</p>
+          ) : (
+            /* Every other state — an unavailable source, a missing timezone, a
+               response with no reason at all — is a state where the app could
+               not check. It must never be narrated as a finding. */
+            <p className="text-indigo-900/80 dark:text-mist">{t("pp.prayerCannotCheck")}</p>
           )}
         </div>
       </section>

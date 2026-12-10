@@ -355,7 +355,7 @@ export interface VenuePrayerContext {
     minutes_gap: number;
   } | null;
   venue_name: string | null;
-  reason?: "no_venue" | "no_coords" | "unavailable" | null;
+  reason?: "no_venue" | "no_coords" | "unavailable" | "no_tz" | "no_window" | null;
   /** True only after the caller's current session visibility was verified. */
   access_verified?: boolean;
   /** Provider authority and approximate coordinate-to-zone mapping are separate facts. */
@@ -728,11 +728,16 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         : {}),
     };
     if (!preferred) {
+      // A missing timezone means the wall-clock was interpreted in UTC, so the
+      // prayer window was matched against the wrong times. That is a state we
+      // could not check, never an empty result we can report as a finding.
+      const noTz = !(source.timezone ?? null);
       return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
+        reason: noTz ? "no_tz" : "no_window",
         display_prayer: displayPrayer,
         venue_name: venueName,
         minutes_before_kickoff: null,
