@@ -141,7 +141,7 @@ export function SessionQuickStrip({
     gcTime: 2 * 60 * 60 * 1000,
     retry: 1,
   });
-  const { data: mosque } = useQuery({
+  const { data: mosque, isPending: mosquePending } = useQuery({
     queryKey: ["venue-nearest-mosque", sessionId, viewerId ?? "guest", lat, lng],
     enabled: hasCoords && accessVerified && !isPastSession,
     queryFn: () => fetchMosque({ data: { lat: lat!, lng: lng! } }),
@@ -151,6 +151,15 @@ export function SessionQuickStrip({
     retry: 0,
   });
   const mosqueHit = accessVerified && isNamedMosque(mosque) ? mosque : null;
+  // Silence is not an answer. When the lookup ran and found nothing, or could not
+  // run at all, the card said nothing about a surau and a player read that as
+  // "there is one nearby". Name the miss instead of dropping the row.
+  const mosqueMissReason: "none" | "unavailable" | null =
+    accessVerified && !mosquePending && mosque && mosque.found === false
+      ? mosque.reason === "unavailable"
+        ? "unavailable"
+        : "none"
+      : null;
   const mosqueDirections = mosqueHit
     ? buildVenueDirectionsUrl({
         latitude: mosqueHit.lat,
@@ -349,6 +358,20 @@ export function SessionQuickStrip({
               <span className="shrink-0 text-[12px] text-mist">≈{mosqueWalk} min walk</span>
             ) : null}
           </a>
+        )}
+
+        {mosqueMissReason && (
+          <p
+            className="mt-2 flex min-h-11 items-center gap-2 rounded-2xl border border-border bg-background/40 px-3 py-2 text-[13px] text-mist"
+            data-testid="quick-strip-mosque-none"
+          >
+            <MapPin className="h-4 w-4 shrink-0 text-mist" aria-hidden />
+            <span className="min-w-0 flex-1 break-words">
+              {mosqueMissReason === "unavailable"
+                ? t("sd.strip.surauUnavailable")
+                : t("sd.strip.surauNone", { km: 3 })}
+            </span>
+          </p>
         )}
 
         {showDirections && (
