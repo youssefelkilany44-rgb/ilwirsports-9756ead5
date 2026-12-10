@@ -464,6 +464,7 @@ export type Database = {
           props: NonNullable<Json>
           session_id: string | null
           user_id: string | null
+          visitor_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -474,6 +475,7 @@ export type Database = {
           props?: NonNullable<Json>
           session_id?: string | null
           user_id?: string | null
+          visitor_id?: string | null
         }
         Update: {
           created_at?: string
@@ -483,6 +485,7 @@ export type Database = {
           props?: NonNullable<Json>
           session_id?: string | null
           user_id?: string | null
+          visitor_id?: string | null
         }
         Relationships: []
       }
@@ -883,6 +886,13 @@ export type Database = {
             foreignKeyName: "articles_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -942,6 +952,34 @@ export type Database = {
           session_id?: string | null
           severity?: number
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      attendance_anomaly_log: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          metadata: NonNullable<Json>
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: string
+          metadata?: NonNullable<Json>
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: string
+          metadata?: NonNullable<Json>
+          session_id?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2569,6 +2607,13 @@ export type Database = {
             foreignKeyName: "commerce_free_reward_grants_source_product_id_fkey"
             columns: ["source_product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commerce_free_reward_grants_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -2626,6 +2671,13 @@ export type Database = {
           updated_by?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "commerce_free_reward_policies_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "commerce_free_reward_policies_source_product_id_fkey"
             columns: ["source_product_id"]
@@ -4199,6 +4251,13 @@ export type Database = {
             foreignKeyName: "free_claims_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -5666,6 +5725,90 @@ export type Database = {
           },
         ]
       }
+      les_payment_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          mode: string
+          order_id: string
+          provider_ref: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          mode: string
+          order_id: string
+          provider_ref?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mode?: string
+          order_id?: string
+          provider_ref?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      les_shipping_rates: {
+        Row: {
+          created_at: string
+          currency: string
+          free_above_cents: number | null
+          id: string
+          label: string | null
+          rate_cents: number
+          region: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          label?: string | null
+          rate_cents?: number
+          region: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          free_above_cents?: number | null
+          id?: string
+          label?: string | null
+          rate_cents?: number
+          region?: string
+        }
+        Relationships: []
+      }
+      les_store_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json | null
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json | null
+        }
+        Relationships: []
+      }
       marketing_email_consent: {
         Row: {
           opted_in: boolean
@@ -7048,6 +7191,7 @@ export type Database = {
           organizer_user_id: string | null
           packed_at: string | null
           paid_at: string | null
+          payment_method: string | null
           payment_mode: string | null
           production_locked_at: string | null
           production_locked_by: string | null
@@ -7072,6 +7216,7 @@ export type Database = {
           signup_discount_pct: number | null
           status: Database["public"]["Enums"]["order_status"]
           stock_restored: boolean
+          store_slug: string
           subtotal_cents: number
           total_cents: number
           tracking_number: string | null
@@ -7110,6 +7255,7 @@ export type Database = {
           organizer_user_id?: string | null
           packed_at?: string | null
           paid_at?: string | null
+          payment_method?: string | null
           payment_mode?: string | null
           production_locked_at?: string | null
           production_locked_by?: string | null
@@ -7134,6 +7280,7 @@ export type Database = {
           signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           stock_restored?: boolean
+          store_slug?: string
           subtotal_cents?: number
           total_cents?: number
           tracking_number?: string | null
@@ -7171,6 +7318,7 @@ export type Database = {
           organizer_user_id?: string | null
           packed_at?: string | null
           paid_at?: string | null
+          payment_method?: string | null
           payment_mode?: string | null
           production_locked_at?: string | null
           production_locked_by?: string | null
@@ -7195,6 +7343,7 @@ export type Database = {
           signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           stock_restored?: boolean
+          store_slug?: string
           subtotal_cents?: number
           total_cents?: number
           tracking_number?: string | null
@@ -8413,6 +8562,13 @@ export type Database = {
             foreignKeyName: "product_ai_drafts_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_ai_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -8495,6 +8651,13 @@ export type Database = {
           version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "product_digital_assets_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_digital_assets_product_id_fkey"
             columns: ["product_id"]
@@ -8614,6 +8777,13 @@ export type Database = {
             foreignKeyName: "product_entitlements_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_entitlements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -8653,6 +8823,13 @@ export type Database = {
           version_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_images_product_id_fkey"
             columns: ["product_id"]
@@ -8710,6 +8887,13 @@ export type Database = {
             columns: ["entitlement_id"]
             isOneToOne: false
             referencedRelation: "product_entitlements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_license_codes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -8782,6 +8966,13 @@ export type Database = {
             foreignKeyName: "product_packages_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -8818,6 +9009,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "product_seo_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_seo_drafts_product_id_fkey"
             columns: ["product_id"]
@@ -8926,6 +9124,13 @@ export type Database = {
             foreignKeyName: "product_variants_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -8965,6 +9170,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "product_xp_rules_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_xp_rules_product_id_fkey"
             columns: ["product_id"]
@@ -9021,6 +9233,7 @@ export type Database = {
           sort: number
           spin_frames: Json | null
           status: Database["public"]["Enums"]["store_entity_status"]
+          store_slug: string
           thumb_url: string | null
           title: string
           unlock_level: number | null
@@ -9075,6 +9288,7 @@ export type Database = {
           sort?: number
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
+          store_slug?: string
           thumb_url?: string | null
           title: string
           unlock_level?: number | null
@@ -9128,6 +9342,7 @@ export type Database = {
           sort?: number
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
+          store_slug?: string
           thumb_url?: string | null
           title?: string
           unlock_level?: number | null
@@ -9161,6 +9376,13 @@ export type Database = {
             foreignKeyName: "products_draft_of_fkey"
             columns: ["draft_of"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_draft_of_fkey"
+            columns: ["draft_of"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -9169,6 +9391,13 @@ export type Database = {
             columns: ["draft_of"]
             isOneToOne: false
             referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -10308,6 +10537,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -13539,6 +13775,13 @@ export type Database = {
             foreignKeyName: "store_best_sellers_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_best_sellers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -14157,6 +14400,13 @@ export type Database = {
             foreignKeyName: "store_gwp_offers_gift_product_id_fkey"
             columns: ["gift_product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_offers_gift_product_id_fkey"
+            columns: ["gift_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -14306,6 +14556,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "store_import_jobs_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_import_jobs_draft_id_fkey"
             columns: ["draft_id"]
@@ -15125,6 +15382,13 @@ export type Database = {
             foreignKeyName: "store_product_input_drafts_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_input_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -15255,6 +15519,13 @@ export type Database = {
             foreignKeyName: "store_product_media_slots_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -15348,6 +15619,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "store_review_change_hints_v1_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_review_change_hints_v1_product_id_fkey"
             columns: ["product_id"]
@@ -15719,6 +15997,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "store_volume_tiers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_volume_tiers_product_id_fkey"
             columns: ["product_id"]
@@ -16680,6 +16965,34 @@ export type Database = {
         }
         Relationships: []
       }
+      user_pillar_badges: {
+        Row: {
+          earned_at: string
+          pillar: string
+          revoked_at: string | null
+          snapshot: NonNullable<Json>
+          tier: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          earned_at?: string
+          pillar: string
+          revoked_at?: string | null
+          snapshot?: NonNullable<Json>
+          tier: string
+          user_id: string
+        }
+        Update: {
+          earned_at?: string
+          pillar?: string
+          revoked_at?: string | null
+          snapshot?: NonNullable<Json>
+          tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_presence: {
         Row: {
           last_seen_at: string
@@ -17492,6 +17805,13 @@ export type Database = {
             foreignKeyName: "wishlist_alert_log_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_alert_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -17654,6 +17974,25 @@ export type Database = {
           },
         ]
       }
+      xp_antifarm_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: []
+      }
       xp_boosts: {
         Row: {
           created_at: string
@@ -17814,6 +18153,206 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      les_public_products: {
+        Row: {
+          billing_model: string | null
+          catalog_visible: boolean | null
+          club_id: string | null
+          collection_id: string | null
+          compare_at_price_cents: number | null
+          created_at: string | null
+          currency: string | null
+          customer_input_schema: Json | null
+          delivery_method: string | null
+          description: string | null
+          download_limit: number | null
+          drop_at: string | null
+          early_access_until: string | null
+          external_url: string | null
+          faq: Json | null
+          free_claim_limit: number | null
+          fulfillment_type: string | null
+          id: string | null
+          inventory_policy: string | null
+          is_active: boolean | null
+          metadata: Json | null
+          payment_policy: string | null
+          payment_rails: Json | null
+          pillars: Json | null
+          preorder: boolean | null
+          price_cents: number | null
+          primary_media: string | null
+          product_kind: string | null
+          publish_at: string | null
+          requires_package: boolean | null
+          slug: string | null
+          sort: number | null
+          spin_frames: Json | null
+          status: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url: string | null
+          title: string | null
+          unlock_level: number | null
+          updated_at: string | null
+          upsell_product_id: string | null
+          variants: Json | null
+          video_aspect: number | null
+          video_height: number | null
+          video_poster_url: string | null
+          video_url: string | null
+          video_width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          billing_model?: string | null
+          catalog_visible?: boolean | null
+          club_id?: string | null
+          collection_id?: string | null
+          compare_at_price_cents?: number | null
+          created_at?: string | null
+          currency?: string | null
+          customer_input_schema?: Json | null
+          delivery_method?: string | null
+          description?: string | null
+          download_limit?: number | null
+          drop_at?: string | null
+          early_access_until?: string | null
+          external_url?: string | null
+          faq?: Json | null
+          free_claim_limit?: number | null
+          fulfillment_type?: string | null
+          id?: string | null
+          inventory_policy?: string | null
+          is_active?: boolean | null
+          metadata?: never
+          payment_policy?: string | null
+          payment_rails?: Json | null
+          pillars?: Json | null
+          preorder?: boolean | null
+          price_cents?: number | null
+          primary_media?: string | null
+          product_kind?: string | null
+          publish_at?: string | null
+          requires_package?: boolean | null
+          slug?: string | null
+          sort?: number | null
+          spin_frames?: Json | null
+          status?: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url?: string | null
+          title?: string | null
+          unlock_level?: number | null
+          updated_at?: string | null
+          upsell_product_id?: string | null
+          variants?: never
+          video_aspect?: number | null
+          video_height?: number | null
+          video_poster_url?: string | null
+          video_url?: string | null
+          video_width?: number | null
+        }
+        Update: {
+          billing_model?: string | null
+          catalog_visible?: boolean | null
+          club_id?: string | null
+          collection_id?: string | null
+          compare_at_price_cents?: number | null
+          created_at?: string | null
+          currency?: string | null
+          customer_input_schema?: Json | null
+          delivery_method?: string | null
+          description?: string | null
+          download_limit?: number | null
+          drop_at?: string | null
+          early_access_until?: string | null
+          external_url?: string | null
+          faq?: Json | null
+          free_claim_limit?: number | null
+          fulfillment_type?: string | null
+          id?: string | null
+          inventory_policy?: string | null
+          is_active?: boolean | null
+          metadata?: never
+          payment_policy?: string | null
+          payment_rails?: Json | null
+          pillars?: Json | null
+          preorder?: boolean | null
+          price_cents?: number | null
+          primary_media?: string | null
+          product_kind?: string | null
+          publish_at?: string | null
+          requires_package?: boolean | null
+          slug?: string | null
+          sort?: number | null
+          spin_frames?: Json | null
+          status?: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url?: string | null
+          title?: string | null
+          unlock_level?: number | null
+          updated_at?: string | null
+          upsell_product_id?: string | null
+          variants?: never
+          video_aspect?: number | null
+          video_height?: number | null
+          video_poster_url?: string | null
+          video_url?: string | null
+          video_width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_collection_fk"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "store_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      les_public_store_settings: {
+        Row: {
+          key: string | null
+          updated_at: string | null
+          value: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          key?: string | null
+          updated_at?: string | null
+          value?: Json | null
+        }
+        Update: {
+          key?: string | null
+          updated_at?: string | null
+          value?: Json | null
+        }
+        Relationships: []
       }
       organizer_earnings: {
         Row: {
@@ -18006,6 +18545,13 @@ export type Database = {
             foreignKeyName: "product_images_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -18051,6 +18597,13 @@ export type Database = {
             columns: ["gallery_image_id"]
             isOneToOne: false
             referencedRelation: "store_public_product_images"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_product_media_slots_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -18116,6 +18669,13 @@ export type Database = {
           title?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_packages_product_id_fkey"
             columns: ["product_id"]
@@ -18189,6 +18749,13 @@ export type Database = {
             columns: ["package_id"]
             isOneToOne: false
             referencedRelation: "store_public_product_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -18357,6 +18924,13 @@ export type Database = {
             columns: ["collection_id"]
             isOneToOne: false
             referencedRelation: "store_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "les_public_products"
             referencedColumns: ["id"]
           },
           {
@@ -18758,6 +19332,7 @@ export type Database = {
               organizer_user_id: string | null
               packed_at: string | null
               paid_at: string | null
+              payment_method: string | null
               payment_mode: string | null
               production_locked_at: string | null
               production_locked_by: string | null
@@ -18782,6 +19357,7 @@ export type Database = {
               signup_discount_pct: number | null
               status: Database["public"]["Enums"]["order_status"]
               stock_restored: boolean
+              store_slug: string
               subtotal_cents: number
               total_cents: number
               tracking_number: string | null
@@ -18828,6 +19404,7 @@ export type Database = {
               organizer_user_id: string | null
               packed_at: string | null
               paid_at: string | null
+              payment_method: string | null
               payment_mode: string | null
               production_locked_at: string | null
               production_locked_by: string | null
@@ -18852,6 +19429,7 @@ export type Database = {
               signup_discount_pct: number | null
               status: Database["public"]["Enums"]["order_status"]
               stock_restored: boolean
+              store_slug: string
               subtotal_cents: number
               total_cents: number
               tracking_number: string | null
@@ -19042,6 +19620,10 @@ export type Database = {
       award_golden_session_tier_bonus: {
         Args: { _base?: number; _session_id: string; _user_id: string }
         Returns: undefined
+      }
+      award_session_attendance_xp: {
+        Args: { _base_amount: number; _session_id: string; _user_id: string }
+        Returns: number
       }
       award_session_mvp: {
         Args: {
@@ -20267,6 +20849,10 @@ export type Database = {
       }
       hitpay_runtime_credentials: { Args: { p_mode: string }; Returns: Json }
       hitpay_runtime_mode: { Args: Record<PropertyKey, never>; Returns: string }
+      host_check_in_with_player_code: {
+        Args: { _code: string; _confirm?: boolean; _session_id: string }
+        Returns: Json
+      }
       host_confirm_venue_payment: {
         Args: { _session_id: string; _user_id: string }
         Returns: Json
@@ -20337,6 +20923,10 @@ export type Database = {
       }
       host_set_session_whatsapp_link: {
         Args: { p_session_id: string; p_url: string }
+        Returns: Json
+      }
+      host_undo_player_code_checkin: {
+        Args: { _participant_id: string }
         Returns: Json
       }
       host_unlock_chat: {
@@ -20490,6 +21080,26 @@ export type Database = {
           p_replace_played: boolean
           p_season_id: string
         }
+        Returns: Json
+      }
+      les_create_whatsapp_order_v1: {
+        Args: {
+          _delivery_method: string
+          _guest_email: string
+          _guest_token: string
+          _lines: Json
+          _notes: string
+          _shipping_address: string
+          _shipping_city: string
+          _shipping_country: string
+          _shipping_name: string
+          _shipping_phone: string
+          _shipping_postcode: string
+        }
+        Returns: Json
+      }
+      les_lookup_guest_order_v1: {
+        Args: { _contact: string; _order_ref: string }
         Returns: Json
       }
       list_league_fixture_media_staff: {
@@ -21953,6 +22563,12 @@ export type Database = {
         Returns: Json
       }
       user_membership_tier: { Args: { _uid: string }; Returns: string }
+      user_validated_session_days: {
+        Args: { _user: string }
+        Returns: {
+          day: string
+        }[]
+      }
       validate_split_halves_tiers: {
         Args: { p_halves_count: number; p_tiers: Json }
         Returns: boolean
