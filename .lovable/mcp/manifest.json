@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sdk_version": "0.20.1",
+  "sdk_version": "0.20.0",
   "path": "/mcp",
   "auth": {
     "type": "oauth",
@@ -15384,6 +15384,631 @@
           "required": [
             "url",
             "request_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_list_products",
+        "title": "LES: List products",
+        "description": "Little Egypt Shop only. Lists LES products (drafts and published) with id, slug, title, price, currency, status and visibility. Read-only; never changes anything.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "include_drafts": {
+              "type": "boolean",
+              "default": true
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_get_product",
+        "title": "LES: Get product detail",
+        "description": "Little Egypt Shop only. Returns one LES product with its variants (size/finish/stock/price) and images. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_create_product",
+        "title": "LES: Create product draft",
+        "description": "Little Egypt Shop only. Creates a new LES product as a DRAFT (status=draft, catalog_visible=false, is_active=false) so nothing goes live until explicitly published. Supply slug, title, optional description, price_cents in MYR cents, currency, finish/size options in metadata. Never sets a price on its own: price_cents comes from you.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120,
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "price_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000,
+              "default": 0
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 8,
+              "default": "MYR"
+            },
+            "thumb_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "finish_options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "size_options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "slug",
+            "title"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_update_product",
+        "title": "LES: Update product",
+        "description": "Little Egypt Shop only. Updates title, description, price_cents (MYR cents), currency, status (draft/published), catalog_visible, is_active and thumb_url on one LES product. Refuses ILWIR products. Publishing (status=published + catalog_visible=true) makes the product visible on the LES storefront.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "price_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 8
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "published",
+                "archived"
+              ]
+            },
+            "catalog_visible": {
+              "type": "boolean"
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "thumb_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_set_variants",
+        "title": "LES: Set product variants",
+        "description": "Little Egypt Shop only. Adds or updates variants (finish via color, size, price_cents, stock) on one LES product. Provide id to update an existing variant; omit id to insert a new one. Refuses ILWIR products.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "variants": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "size": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "price_cents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "stock": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "price_cents"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 50
+            }
+          },
+          "required": [
+            "product_id",
+            "variants"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_adjust_inventory",
+        "title": "LES: Adjust variant stock",
+        "description": "Little Egypt Shop only. Sets or adjusts stock on one variant of one LES product. mode=set replaces the count; mode=delta adds (negative subtracts, never below zero). Refuses ILWIR products.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "variant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "set",
+                "delta"
+              ],
+              "default": "set"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "variant_id",
+            "value"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_attach_image",
+        "title": "LES: Attach product image",
+        "description": "Little Egypt Shop only. Attaches an image URL to one LES product at a position (0 = first). Refuses ILWIR products.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "position": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 0
+            }
+          },
+          "required": [
+            "product_id",
+            "url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_list_orders",
+        "title": "LES: List orders",
+        "description": "Little Egypt Shop only. Lists LES orders (newest first) with id, status, total, currency, customer name/email and time. Optional status filter and day range. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_get_order",
+        "title": "LES: Get order detail",
+        "description": "Little Egypt Shop only. Returns one LES order with its items. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_add_order_note",
+        "title": "LES: Add order note",
+        "description": "Little Egypt Shop only. Adds an internal note to one LES order via the same audited append_merchant_order_note_v1 RPC ILWIR uses. operation_id makes retries safe. No email or notification is sent.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "operation_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 120
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "is_internal": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "required": [
+            "order_id",
+            "operation_id",
+            "body"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_list_shipping_rates",
+        "title": "LES: List shipping rates",
+        "description": "Little Egypt Shop only. Lists LES shipping rates (MY, SG, BN, TH, ID, INTL) in MYR cents with free-shipping thresholds. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_upsert_shipping_rate",
+        "title": "LES: Set shipping rate",
+        "description": "Little Egypt Shop only. Sets one LES shipping region rate (MYR cents; free_above_cents null = no threshold). Existing other regions and ILWIR rates are never changed. rate_cents=0 with free_above_cents=null means FREE delivery for that region.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "region": {
+              "type": "string",
+              "enum": [
+                "MY",
+                "SG",
+                "ID",
+                "TH",
+                "BN",
+                "INTL"
+              ]
+            },
+            "rate_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000
+            },
+            "free_above_cents": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "region",
+            "rate_cents",
+            "free_above_cents"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_get_analytics",
+        "title": "LES: Store analytics",
+        "description": "Little Egypt Shop only. Range analytics for the LES store: order count, revenue (MYR cents, paid statuses only), status breakdown, and product counts (published/draft). Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "range": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "all"
+              ],
+              "default": "30d"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_get_settings",
+        "title": "LES: Get store settings",
+        "description": "Little Egypt Shop only. Returns all LES store settings (announcement text, pickup terms, WhatsApp number override, etc.) as key/value JSON. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "littleegyptshop_update_setting",
+        "title": "LES: Set store setting",
+        "description": "Little Egypt Shop only. Sets one LES store setting key (announcement, pickup_terms, whatsapp_number, etc.) to a JSON value. Used for LES page content the owner wants editable. Never touches ILWIR settings or payment rails.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[a-z0-9_]+$"
+            },
+            "value": {}
+          },
+          "required": [
+            "key"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
