@@ -24,6 +24,28 @@ import { SportHubBody } from "@/components/seo/SportHubBody";
 import { LatestGuidesRail } from "@/components/seo/LatestGuidesRail";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
+/**
+ * Hand-written meta descriptions for the city hubs that are live today.
+ * Kept next to the route so a new city hub without an entry is obvious in
+ * review rather than silently falling back to a generated line.
+ */
+const WRITTEN_CITY_DESCRIPTIONS: Record<string, string> = {
+  "futsal/kuala-lumpur":
+    "Futsal in Kuala Lumpur: courts and venues across the city, the clubs that play here, and guides for anyone putting a game together.",
+  "football/kuala-lumpur":
+    "Football in Kuala Lumpur: the clubs we list in the city, the pitches they play on, and guides to getting a game going.",
+  "football/wangsa-maju":
+    "Football in Wangsa Maju: the local club, the pitches in the neighbourhood, and guides for players in this part of Kuala Lumpur.",
+  "basketball/kuala-lumpur":
+    "Basketball in Kuala Lumpur: courts around the city, the clubs and communities that play there, and guides for finding a run.",
+  "badminton/petaling-jaya":
+    "Badminton in Petaling Jaya: halls and courts across PJ, the clubs that play there, and guides to getting court time.",
+  "pickleball/kuala-lumpur":
+    "Pickleball in Kuala Lumpur: where the courts are, who plays there, and guides for anyone picking up the sport in the city.",
+  "badminton/kuala-lumpur":
+    "Badminton in Kuala Lumpur: the halls we list across KL, the clubs playing here, and guides to booking a court.",
+};
+
 export const Route = createFileRoute("/sports/$sport/$city")({
   loader: async ({ params }) => {
     // Timeout → undefined → retryable error (never a hung request, and never a
@@ -56,7 +78,15 @@ export const Route = createFileRoute("/sports/$sport/$city")({
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/sports/${params.sport}/${params.city}`;
     const title = `${loaderData.sport.name} in ${loaderData.city.name} | ${APP_BRAND}`;
-    const description = `${loaderData.recentSessions.length} upcoming ${loaderData.sport.name.toLowerCase()} sessions, ${loaderData.topClubs.length} clubs and local guides in ${loaderData.city.name}.`;
+    // Written, per page. The generated line this replaced read
+    // "0 upcoming futsal sessions, 0 clubs and local guides in Kuala Lumpur" -
+    // a template with counts in it, which is the first thing a reviewer reads
+    // and the clearest doorway-page signal on the site. These describe what the
+    // page actually carries and claim no inventory. No numbers, because numbers
+    // here go stale the moment a session is cancelled.
+    const description =
+      WRITTEN_CITY_DESCRIPTIONS[`${params.sport}/${params.city}`] ??
+      `${loaderData.sport.name} in ${loaderData.city.name}: clubs, venues and guides for players in the city.`;
     const eventScripts = loaderData.recentSessions.slice(0, 10).map((s: any) =>
       jsonLdScript(
         buildSportsEventJsonLd({
@@ -229,3 +259,4 @@ function SportCityHub() {
     </div>
   );
 }
+

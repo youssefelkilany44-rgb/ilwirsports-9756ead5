@@ -54,14 +54,25 @@ export const Route = createFileRoute("/sports/$sport")({
     );
     return { ...data, rails, content, moreArticles };
   },
-  head: ({ loaderData, params }) => {
+  head: ({ loaderData, params, matches }) => {
     // The root head owns the sport-only canonical conditional on the active
     // leaf. This avoids a conflicting parent canonical on city subroutes.
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/sports/${params.sport}`;
     const title = `${loaderData.sport.name} Sessions, Clubs & Articles | ${APP_BRAND}`;
     const description = `Find ${loaderData.sport.name} sessions, clubs and guides on ILWIR. ${loaderData.cities.length} cities · ${loaderData.recentSessions.length} upcoming sessions.`;
-    const scripts = [
+    // This head belongs to the parent route, and TanStack merges parent head
+    // scripts into every child. On /sports/<sport>/<city> that shipped the
+    // sport-hub BreadcrumbList and FAQPage on top of the city ones, so each city
+    // page served two of each (@id .../sports/futsal#faq beside the city's own).
+    // Gate them on the leaf actually being the hub.
+    const leafRouteId = String(
+      (matches as Array<{ routeId?: string }> | undefined)?.[
+        ((matches as Array<unknown> | undefined)?.length ?? 0) - 1
+      ]?.routeId ?? "",
+    );
+    const isHubLeaf = leafRouteId === "/sports/$sport";
+    const scripts: any[] = isHubLeaf ? [
       jsonLdScript(
         buildSportsOrganizationJsonLd({
           url,
@@ -76,8 +87,8 @@ export const Route = createFileRoute("/sports/$sport")({
           { name: loaderData.sport.name, url },
         ]),
       ),
-    ];
-    if (loaderData.content?.faqs?.length) {
+    ] : [];
+    if (isHubLeaf && loaderData.content?.faqs?.length) {
       scripts.push(
         jsonLdScript(
           buildFaqJsonLd(
@@ -223,3 +234,4 @@ function SportHubPage() {
     </div>
   );
 }
+

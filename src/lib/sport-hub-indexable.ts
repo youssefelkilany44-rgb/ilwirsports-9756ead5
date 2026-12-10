@@ -1,23 +1,27 @@
 /**
  * Indexability decision for sport×city hubs.
  *
- * A city hub is only worth indexing when it carries content that is genuinely
- * SPECIFIC to that city — real upcoming sessions, real clubs, or an article
- * scoped to the city. City-less ("national") articles legitimately render on
- * the page for readers, but they leak into EVERY city hub, so if they are the
- * only thing backing the page then `/sports/<sport>/<cityA>` and
- * `/sports/<sport>/<cityB>` are near-duplicate thin pages. Those must be
- * `noindex, follow` so crawlers never treat them as thin/duplicate content,
- * while still following the outbound links.
+ * A city hub is worth indexing only when it carries inventory a reader can act
+ * on today: a real upcoming session, or a real club. City-scoped articles used
+ * to count here as well, and that kept hubs like /sports/futsal/kuala-lumpur
+ * indexable while the page opened with "0 upcoming futsal sessions, 0 clubs and
+ * local guides in Kuala Lumpur" — a reviewer reads the empty page first, so an
+ * article further down cannot carry the URL on its own. Articles still render
+ * for readers; they no longer decide the index status.
+ *
+ * City-less ("national") articles were never evidence of uniqueness: they
+ * render on every city hub for that sport, which is exactly the near-duplicate
+ * thin-page pattern we are keeping out of the index.
  *
  * Pure + framework-free so it can be unit-tested and reused by the sitemap.
  */
 export function isCityHubIndexable(counts: {
   sessions: number;
   clubs: number;
-  cityScopedArticles: number;
+  /** Kept for callers that still pass it; no longer affects the decision. */
+  cityScopedArticles?: number;
 }): boolean {
-  return counts.sessions > 0 || counts.clubs > 0 || counts.cityScopedArticles > 0;
+  return counts.sessions > 0 || counts.clubs > 0;
 }
 
 /** The robots meta value for a non-indexable (thin/duplicate) hub. */
