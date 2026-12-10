@@ -299,8 +299,16 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
     const sessions = sessionsRes.data;
     const clubs = clubsRes.data;
     const articles = articlesRes.data;
-    const map = new Map<string, { lastmod: string; cityName: string | null }>();
-    const add = (sportSlug: string | null, city: string | null, updated_at: string) => {
+    const map = new Map<
+      string,
+      { lastmod: string; cityName: string | null; sessions: number; clubs: number }
+    >();
+    const add = (
+      sportSlug: string | null,
+      city: string | null,
+      updated_at: string,
+      kind: "session" | "club" | "article",
+    ) => {
       if (!sportSlug) return;
       const sport = getSport(sportSlug);
       if (!sport) return;
@@ -309,27 +317,44 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
       const key = `${sport.slug}|${slug ?? ""}`;
       const prev = map.get(key);
       const lm = updated_at?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
-      if (!prev || lm > prev.lastmod) map.set(key, { lastmod: lm, cityName: city });
+      const next = prev ?? { lastmod: lm, cityName: city, sessions: 0, clubs: 0 };
+      if (kind === "session") next.sessions += 1;
+      if (kind === "club") next.clubs += 1;
+      if (!prev || lm > prev.lastmod) next.lastmod = lm;
+      map.set(key, next);
     };
     for (const s of sessions ?? []) {
       const name = (s as any).sports?.name?.toLowerCase?.().replace(/\s+/g, "-");
-      add(name, s.city, s.updated_at);
-      add(name, null, s.updated_at);
+      add(name, s.city, s.updated_at, "session");
+      add(name, null, s.updated_at, "session");
     }
     // Reuse the city head quality rule; one-member seeded directory records
     // must never be evidence to promote an indexable sport/city sitemap URL.
     for (const c of (clubs ?? []).filter((club) => isSubstantialClub(club))) {
       const name = (c as any).sports?.name?.toLowerCase?.().replace(/\s+/g, "-");
-      add(name, (c.city ?? c.region) as string | null, c.updated_at);
-      add(name, null, c.updated_at);
+      add(name, (c.city ?? c.region) as string | null, c.updated_at, "club");
+      add(name, null, c.updated_at, "club");
     }
     for (const a of articles ?? []) {
-      add(a.sport_slug, a.city, a.updated_at);
-      add(a.sport_slug, null, a.updated_at);
+      add(a.sport_slug, a.city, a.updated_at, "article");
+      add(a.sport_slug, null, a.updated_at, "article");
     }
-    return Array.from(map.entries()).map(([key, v]) => {
-      const [sport, citySlugVal] = key.split("|");
-      return { sport, city: citySlugVal || null, cityName: v.cityName, lastmod: v.lastmod };
-    });
+    // A city URL only survives when the city has inventory a reader can act on,
+    // which is the same rule the city page uses for its robots tag
+    // (isCityHubIndexable). Articles used to promote city URLs here, so five
+    // "0 upcoming sessions, 0 clubs" pages stayed in this sitemap while their
+    // pages told crawlers not to index them. Sport-only hubs are unaffected.
+    return Array.from(map.entries())
+      .filter(([key]) => {
+        const citySlugVal = key.split("|")[1];
+        if (!citySlugVal) return true;
+        const v = map.get(key);
+        return !!v && (v.sessions > 0 || v.clubs > 0);
+      })
+      .map(([key, v]) => {
+        const [sport, citySlugVal] = key.split("|");
+        return { sport, city: citySlugVal || null, cityName: v.cityName, lastmod: v.lastmod };
+      });
   },
 );
+
