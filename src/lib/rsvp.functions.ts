@@ -14,6 +14,7 @@ import type { PrayerName } from "@/lib/prayer-times.functions";
 import type { JakimZone, PrayerMethod } from "@/lib/prayer-reference";
 import { isValidCoord } from "@/lib/qibla";
 import { selectSessionWindowPrayer, type SessionPrayerRelation } from "@/lib/prayer-next";
+import { PRAYER_WINDOW_BEFORE_MS } from "@/lib/prayer-window";
 
 const SetRsvpInput = z.object({
   session_id: z.string().uuid(),
@@ -646,7 +647,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     };
 
     const kickoff = start.getTime();
-    const sixHoursMs = 6 * 60 * 60_000;
+    const sixHoursMs = PRAYER_WINDOW_BEFORE_MS;
     const LABELS_R: Record<PrayerName, string> = {
       fajr: "Fajr",
       dhuhr: "Dhuhr",
@@ -761,3 +762,4 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       ...provenance,
     });
   });
+

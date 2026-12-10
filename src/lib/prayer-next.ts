@@ -8,6 +8,8 @@
  * (mirror of the server `zonedToUtcMs` in `src/lib/rsvp.functions.ts`).
  */
 
+import { PRAYER_WINDOW_AFTER_MS, PRAYER_WINDOW_BEFORE_MS } from "@/lib/prayer-window";
+
 export const PRAYER_ORDER = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
 export type PrayerName = (typeof PRAYER_ORDER)[number];
 
@@ -223,7 +225,7 @@ export function selectSessionWindowPrayer<T extends { dt: number }>(
     };
   }
   const before = valid
-    .filter((c) => c.dt < kickoffMs && kickoffMs - c.dt <= 6 * 3_600_000)
+    .filter((c) => c.dt < kickoffMs && kickoffMs - c.dt <= PRAYER_WINDOW_BEFORE_MS)
     .sort((a, b) => b.dt - a.dt)[0];
   if (before) {
     return {
@@ -233,7 +235,7 @@ export function selectSessionWindowPrayer<T extends { dt: number }>(
     };
   }
   const after = valid
-    .filter((c) => c.dt > end && c.dt - end <= 2 * 3_600_000)
+    .filter((c) => c.dt > end && c.dt - end <= PRAYER_WINDOW_AFTER_MS)
     .sort((a, b) => a.dt - b.dt)[0];
   if (after) {
     return {
@@ -244,3 +246,4 @@ export function selectSessionWindowPrayer<T extends { dt: number }>(
   }
   return null;
 }
+

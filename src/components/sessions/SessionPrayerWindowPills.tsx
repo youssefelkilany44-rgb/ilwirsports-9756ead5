@@ -7,6 +7,7 @@ import { isValidCoord } from "@/lib/qibla";
 import { to12h } from "@/lib/prayer-next";
 import { isValidIanaTimezone } from "@/lib/timezone";
 import { useI18n } from "@/lib/i18n";
+import { sessionPrayerWindow } from "@/lib/prayer-window";
 
 type PrayerPill = { key: string; label: string; time: string; at: number };
 type WindowState = {
@@ -196,8 +197,7 @@ export function SessionPrayerWindowPills({
         return;
       }
 
-      const windowStart = startMs - 30 * 60_000;
-      const windowEnd = endMs + 30 * 60_000;
+      const { start: windowStart, end: windowEnd } = sessionPrayerWindow(startMs, endMs);
       if (windowEnd - windowStart > 8 * 24 * 60 * 60_000) {
         throw new Error("Prayer window exceeds supported session duration");
       }
@@ -294,7 +294,7 @@ export function SessionPrayerWindowPills({
           <time dateTime={new Date(prayer.at).toISOString()}>{to12h(prayer.time)}</time>
         </span>
       )) : (
-        <span className="text-[10px] text-mist">{visible.message ?? "No prayer times fall within the session window (±30 min)."}</span>
+        <span className="text-[10px] text-mist">{visible.message ?? "No prayer times fall near this session."}</span>
       )}
       <span className="sr-only">
         Canonical prayer timings from {visible.source ?? "the prayer-time service"}{visible.estimated ? ", estimated" : ""}.
@@ -302,3 +302,4 @@ export function SessionPrayerWindowPills({
     </div>
   );
 }
+
