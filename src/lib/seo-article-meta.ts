@@ -34,6 +34,8 @@ export interface SeoArticleInput {
 
 const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
+const LEGACY_NOINDEX = new Set(["/blog/sports-near-me-malaysia", "/blog/sports-community-malaysia", "/blog/padel-malaysia-2026-guide", "/blog/women-sports-malaysia", "/blog/how-to-host-your-first-sports-session", "/blog/badminton-petaling-jaya-courts", "/blog/bangsar-running-routes", "/blog/best-futsal-courts-kuala-lumpur", "/blog/pj-badminton-hall-reviews", "/blog/padel-subang-where-to-play", "/blog/kl-padel-court-guide", "/blog/subang-futsal-playbook", "/blog/sunway-pickleball-scene", "/blog/halal-sports-nutrition-malaysia", "/blog/match-day-prayer-scheduling", "/blog/futsal-tactics-5-a-side-guide"]);
+
 export function buildSeoArticleHead(input: SeoArticleInput) {
   const url = `${APP_ORIGIN}${input.path}`;
   const modified = input.dateModified ?? input.datePublished;
@@ -49,6 +51,7 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
       { title: input.title },
       { name: "description", content: input.description },
       { name: "keywords", content: input.keywords },
+      ...(LEGACY_NOINDEX.has(input.path) ? [{ name: "robots", content: "noindex, follow" }] : []),
       // OpenGraph
       { property: "og:title", content: input.title },
       { property: "og:description", content: input.description },

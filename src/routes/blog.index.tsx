@@ -325,7 +325,7 @@ function BlogIndex() {
         </div>
         {counts && counts.total > 0 && (
           <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-mono text-xs text-emerald-glow">
-            {counts.total} {counts.total === 1 ? "published guide" : "published guides"}
+            {catalogItems.length} {catalogItems.length === 1 ? "published guide" : "published guides"}
           </span>
         )}
       </header>
