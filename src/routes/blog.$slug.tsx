@@ -7,6 +7,7 @@ import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-route
 import { resolvePublicArticleAlias } from "@/lib/article-slug-alias.functions";
 import { safeArticleSlug } from "@/lib/article-slug-alias";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
+import { clampMetaDescription } from "@/lib/article-seo-text";
 import { renderMd, withoutRepeatedArticleTitle } from "@/lib/article-markdown";
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
@@ -104,7 +105,14 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/blog/${params.slug}`;
     const title = `${loaderData.title} | ${APP_BRAND}`;
-    const description = loaderData.excerpt ?? loaderData.title;
+    // Search snippets are cut around 160 characters. The generator already
+    // writes a 135-165 character meta_description for every article; the route
+    // was ignoring it and shipping the raw excerpt (204 characters on the
+    // article main checked), which truncates mid-sentence in a result. Use the
+    // field, and only trim the excerpt when there is no meta_description.
+    const description = clampMetaDescription(
+      (loaderData.meta_description ?? "").trim() || (loaderData.excerpt ?? "").trim(),
+    ) || loaderData.title;
     const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
     const robots = loaderData.is_unenriched_product_article === true
       || loaderData.is_session_article_noindex === true

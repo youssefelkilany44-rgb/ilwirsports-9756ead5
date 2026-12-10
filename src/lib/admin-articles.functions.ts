@@ -11,7 +11,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { displayArticleAuthor } from "@/lib/article-author-identity";
-import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
+import { excludesNonIndexableSessionArticles, isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
+import { isQaOrTestArticle } from "@/lib/article-seo-text";
 import { getPublicArticleProductLink } from "@/lib/article-product-cta";
 import {
   articleKind,
@@ -1175,8 +1176,12 @@ export const getRelatedArticles = createServerFn({ method: "GET" })
     const base = () =>
       supabaseAdmin
         .from("articles")
-        .select("slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at")
+        .select("slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at, metadata")
         .neq("slug", data.slug)
+        // A session article that is not indexable is a stub the sitemap already
+        // refuses; recommending it under every other article is the same defect
+        // wearing a different hat.
+        .or(excludesNonIndexableSessionArticles)
         .in("status", ["published", "scheduled"])
         .lte("published_at", nowIso)
         .order("published_at", { ascending: false })
@@ -1209,7 +1214,15 @@ export const getRelatedArticles = createServerFn({ method: "GET" })
         const slug = String(row.slug ?? "");
         if (!slug || seen.has(slug)) continue;
         seen.add(slug);
-        related.push(row as (typeof related)[number]);
+        // Fixtures are real rows on real URLs, but they are not reading
+        // recommendations: the related block under every article was linking to
+        // "QA Team Sheet Series Test", "QA join check" and
+        // "test-friday-night-futsal".
+        const meta = (row.metadata ?? null) as Record<string, unknown> | null;
+        if (meta && (meta.qa === true || meta.qa_fixture === true)) continue;
+        if (isQaOrTestArticle(slug, String(row.title ?? ""))) continue;
+        const { metadata: _metadata, ...publicRow } = row as Record<string, unknown> & { metadata?: unknown };
+        related.push(publicRow as (typeof related)[number]);
       }
     };
 
