@@ -1,0 +1,22 @@
+name: seo-thin-pages-test
+
+# Temporary: runs the affected tests against the seo-thin-pages branch on
+# demand. Deleted once that change is merged. Never on push, never on a schedule.
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: seo-thin-pages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - name: Run the affected tests
+        run: npx vitest run src/test/sport-hub-indexable.test.ts src/test/crawler-health-diagnostic.test.ts src/test/036-r195-gsc-canonical-city-sitemap.test.ts
