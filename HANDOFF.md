@@ -8602,3 +8602,7 @@ R132 PR #255 merged; publication requested. R133 records verified HitPay method 
 
 ## R135 membership (29 Nov 2026 MYT)
 R133 exact public fingerprint verified. R135-01 is 26th annotation; target membership V2 objects absent; exact R34 candidate structural rollback rehearsal succeeded, no persistent database changes. See specs/028-unified-commerce-sessions-release/evidence/r135-membership-readiness-20261129.md. Current-plan/preview/status truth source change; targeted tests and release gate required. Keep checkout paused until actor-scoped Sandbox authority and historic reconciliation are verified.
+
+## 2026-12-10 — targeted post-create venue linking
+- Added caller-scoped, best-effort venue linking after successful atomic session creation: active venues only, inclusive ±0.001 lat/lng box, exactly one candidate; no update for missing coordinates, supplied venue id, zero matches, or ambiguity. Lookup/update errors are warned and cannot reject creation. RPC, schema, form and existing rows unchanged.
+- Verification: session-create-venue-link and session-core-contract suites 21/21 passed; disposable session-core verifier 39 assertions passed. Live creation/deployment not verified.

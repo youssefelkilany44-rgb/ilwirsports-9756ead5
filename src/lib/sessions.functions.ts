@@ -470,6 +470,33 @@ export const createSessionCore = createServerOnlyFn(async (supabase: any, userId
     if (error) throw new Error(error.message);
     if (!row?.id) throw new Error("Session creation failed before host seating completed");
 
+    // Best-effort linking after the atomic create; ambiguous venues are never guessed.
+    if ((data as SessionCreateData & { venue_id?: string | null }).venue_id == null &&
+        typeof data.lat === "number" && typeof data.lng === "number") {
+      try {
+        const delta = 0.001;
+        const { data: venues, error: venueError } = await supabase
+          .from("venues")
+          .select("id")
+          .eq("is_active", true)
+          .gte("lat", data.lat - delta)
+          .lte("lat", data.lat + delta)
+          .gte("lng", data.lng - delta)
+          .lte("lng", data.lng + delta)
+          .limit(2);
+        if (venueError) throw new Error(venueError.message);
+        if (venues?.length === 1 && venues[0]?.id) {
+          const { error: linkError } = await supabase
+            .from("sessions")
+            .update({ venue_id: venues[0].id })
+            .eq("id", row.id);
+          if (linkError) throw new Error(linkError.message);
+        }
+      } catch (venueLinkError) {
+        console.warn("[createSession] venue linking skipped", (venueLinkError as Error).message);
+      }
+    }
+
     // Spec 018 FR-018-08 (D-139/D-217): guarantee a public slug at creation
     // time using the same helper as the lazy backfill, so a created session
     // (and the MCP share link) never falls back to the raw UUID. The insert
