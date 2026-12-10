@@ -1,0 +1,43 @@
+name: Prayer card states (harness)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Capture the three card states
+        run: |
+          npm run dev > /tmp/dev.log 2>&1 &
+          PORT=""
+          for i in $(seq 1 60); do
+            PORT=$(grep -oE "localhost:[0-9]+" /tmp/dev.log | head -1 | cut -d: -f2)
+            [ -n "$PORT" ] && break
+            sleep 2
+          done
+          if [ -z "$PORT" ]; then
+            for p in 8080 5173 3000; do
+              code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:$p/" || true)
+              if [ -n "$code" ] && [ "$code" != "000" ]; then PORT=$p; break; fi
+            done
+          fi
+          if [ -z "$PORT" ]; then echo "dev server never reported a port"; cat /tmp/dev.log; exit 1; fi
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "http://localhost:$PORT/dev/prayer-states?state=official" || true)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          BASE="http://localhost:$PORT" OUT="$GITHUB_WORKSPACE/prayer-shots" node scripts/prayer-states-harness.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prayer-card-states
+          path: prayer-shots/*.png
