@@ -23,6 +23,7 @@ export function VenueMeta({
   showSocial = true,
   className,
   badgeClassName,
+  sessionCountLabel,
 }: {
   venue_badge?: VenueBadgeKind | unknown;
   venue_social?: VenueSocial | unknown;
@@ -35,6 +36,7 @@ export function VenueMeta({
   fallback?: "placeholder" | "none";
   className?: string;
   badgeClassName?: string;
+  sessionCountLabel?: string | undefined;
 }) {
   const { badge, social } = normalizeVenueMeta({ venue_badge, venue_social });
   const hasAny = !!badge || !!social;
@@ -54,7 +56,7 @@ export function VenueMeta({
           className={badgeClassName}
         />
       ) : null}
-      {showSocial && social ? <VenueSocialProof social={social} size={size} /> : null}
+      {showSocial && social ? <VenueSocialProof social={social} size={size} sessionCountLabel={sessionCountLabel} /> : null}
     </span>
   );
 }

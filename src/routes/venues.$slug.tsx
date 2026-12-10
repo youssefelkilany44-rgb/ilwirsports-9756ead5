@@ -46,7 +46,7 @@ export const Route = createFileRoute("/venues/$slug")({
           state: venue.state,
           sports: (venue as any).sports ?? ((venue as any).primary_sport ? [(venue as any).primary_sport] : []),
           address: venue.address,
-          sessionCount: result?.signals?.session_count ?? result?.upcoming?.length ?? 0,
+          sessionCount: result?.upcoming?.length ?? 0,
         })
       : "";
     const description =
@@ -202,7 +202,7 @@ function VenueProfilePage() {
     state: venue.state,
     sports: (venue as any).sports ?? ((venue as any).primary_sport ? [(venue as any).primary_sport] : []),
     address: venue.address,
-    sessionCount: signals?.session_count ?? upcoming.length,
+    sessionCount: upcoming.length,
   });
   const badge = classifyVenueBadge({
     popularity_score: venue.popularity_score,
@@ -238,6 +238,7 @@ function VenueProfilePage() {
         </div>
         <VenueMeta
           venue_badge={badge}
+          sessionCountLabel={signals ? `${signals.session_count} total session${signals.session_count === 1 ? "" : "s"}` : undefined}
           venue_social={
             signals
               ? {

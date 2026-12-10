@@ -21,10 +21,12 @@ export function VenueSocialProof({
   social,
   className,
   size = "sm",
+  sessionCountLabel,
 }: {
   social: VenueSocial;
   className?: string;
   size?: "sm" | "md";
+  sessionCountLabel?: string | undefined;
 }) {
   const { t } = useI18n();
   if (!social) return null;
@@ -48,7 +50,7 @@ export function VenueSocialProof({
       {sessions > 0 && (
         <span className="inline-flex items-center gap-1">
           <Activity className={cn(icon, "text-emerald-core")} />
-          {t(sessions === 1 ? "sessions.venue.oneSession" : "sessions.venue.manySessions", {
+          {sessionCountLabel ?? t(sessions === 1 ? "sessions.venue.oneSession" : "sessions.venue.manySessions", {
             count: sessions,
           })}
         </span>
