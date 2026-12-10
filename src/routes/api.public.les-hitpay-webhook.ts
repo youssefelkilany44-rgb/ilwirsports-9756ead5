@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/les-hitpay-webhook")({
         const payload: Record<string, string> = {};
         params.forEach((v, k) => { payload[k] = v; });
 
-        if (!salts.some((salt) => verifyHmac(payload, salt))) {
+        if (!salts.some((salt) => verifyHmac(payload, salt.value))) {
           return new Response("Invalid signature", { status: 401 });
         }
 

@@ -1,6 +1,6 @@
 import type { VenuePrayerContext } from "@/lib/rsvp.functions";
 
-type TranslateFn = (key: string, params?: Record<string, unknown>) => string;
+type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
 
 /** Never confuse an official source with certainty about the selected zone. */
 export function describePrayerProvenance(context: VenuePrayerContext, t: TranslateFn): string {

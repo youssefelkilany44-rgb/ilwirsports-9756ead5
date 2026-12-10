@@ -27,7 +27,7 @@ import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, translate, getInitialLocale } from "@/lib/i18n";
 
 type SessionLite = {
   id: string;
@@ -481,7 +481,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
               }`}
             >
               <Mi className="h-3 w-3" />
-              {M.label}
+              {t(M.labelKey)}
               {m === autoMood && !active && (
                 <span className="ml-0.5 rounded-full bg-gold/20 px-1 text-[8px] text-gold">
                   AUTO
@@ -505,7 +505,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
         {/* Mood ribbon */}
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full border border-gold/50 bg-black/60 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.22em] text-gold backdrop-blur-sm">
           <Icon className="h-3 w-3" />
-          {meta.tone}
+          {t(meta.toneKey)}
         </div>
       </div>
 
@@ -525,7 +525,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
           )}
         </p>
         <p className="mt-0.5 text-sm font-semibold text-pearl">
-          {captionQ.data?.line ?? meta.subline}
+          {captionQ.data?.line ?? t(meta.sublineKey)}
         </p>
       </div>
 
@@ -690,7 +690,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.fillStyle = "#050707";
   g.font = "900 22px 'Space Grotesk', sans-serif";
   g.textAlign = "center";
-  g.fillText(meta.label, ribbonX + ribbonW / 2, ribbonY + 36);
+  g.fillText(translate(getInitialLocale(), meta.labelKey), ribbonX + ribbonW / 2, ribbonY + 36);
 
   // 4. Sport emoji watermark
   g.textAlign = "left";
@@ -755,7 +755,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   );
   g.fillStyle = "rgba(255,255,255,0.55)";
   g.font = "600 22px 'Space Grotesk', sans-serif";
-  g.fillText(meta.tone, nameX, avY + 138);
+  g.fillText(translate(getInitialLocale(), meta.toneKey), nameX, avY + 138);
 
   // 6. Headline (mood-specific big statement)
   const headlineY = pad + 640;

@@ -5,13 +5,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { LesSand } from "./LesSand";
-import { lookupLesGuestOrder, getLesGuestOrderReceipt, type LesOrderLookupItem } from "@/lib/les/orders.server";
+import { lookupLesGuestOrder, getLesGuestOrderReceipt } from "@/lib/les/orders.server";
 import { confirmLesHitpayPayment, startLesHitpayCheckout } from "@/lib/les/les-hitpay.functions";
 import { readLesGuestOrders, type LesGuestOrderRef } from "@/lib/les/orders";
 import { LesLogo } from "@/components/les/LesLogo";
 import { LesFooter } from "@/components/les/LesFooter";
 import { LesLangSelect } from "@/components/les/LesLangSelect";
 import { formatLesPrice } from "@/components/les/LesStorefront";
+
+type LesOrderLookupItem = Awaited<ReturnType<typeof lookupLesGuestOrder>>[number];
 
 function money(cents: number, currency: string) {
   return formatLesPrice(cents, currency);
@@ -244,7 +246,10 @@ export function LesOrders({ orderId, token, status }: { orderId?: string; token?
                   <ul className="les-order-list">
                     {((Array.isArray(results.data) ? results.data : []) as LesOrderLookupItem[]).map((o) => (
                       <li key={o.order_id}>
-                        <button type="button" className="les-order-row" onClick={() => setSelected({ order_id: o.order_id, guest_token: o.guest_token, ref: o.ref, created_at: o.created_at })}>
+                        <button type="button" className="les-order-row" disabled={!o.guest_token} onClick={() => {
+                          if (!o.guest_token) return;
+                          setSelected({ order_id: o.order_id, guest_token: o.guest_token, ref: o.ref, created_at: o.created_at });
+                        }}>
                           <span className="les-orderref" dir="ltr">#{o.ref}</span>
                           <span className="les-orderstatus">{lesStatusText(t, o.status)} · {money(o.total_cents, o.currency)}</span>
                         </button>

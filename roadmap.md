@@ -1,5 +1,10 @@
 # Commerce + Competition Release Convergence
 
+## Preview typecheck corrections (2026-12-10)
+- [x] Correct optional shop search inputs, lookup types, stale share metadata, missing squad helper, and remaining type mismatches.
+- [x] Run focused regressions and confirm preview typecheck output; 116 tests and 39 session-contract assertions passed, build OK.
+- [ ] Verify rendered shop navigation — blocked by localhost page-load timeout; no publishing or database changes.
+
 ## Spec036 R164 (source only)
 - [x] Seven targeted source repairs and 70 regression tests; no live writes or release.
 - [ ] R164 owner target media/signed-in/301 acceptance — blocked on matching target dataset and separate owner release.

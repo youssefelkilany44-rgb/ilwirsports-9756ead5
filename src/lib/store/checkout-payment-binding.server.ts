@@ -1,7 +1,7 @@
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {readCheckoutPaymentBinding,hasCheckoutPaymentBinding,type CheckoutPaymentBinding} from "./checkout-payment-binding";
 type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
-const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+const rpc=(supabaseAdmin as unknown as {rpc:Rpc}).rpc.bind(supabaseAdmin);
 export async function syncCheckoutPaymentBinding(orderId:string,actor:string|null,guestToken:string|null){
  const {data,error}=await rpc("sync_store_checkout_live_mode_v1",{p_order_id:orderId,p_actor:actor,p_guest_token:guestToken});
  if(error||!data||typeof data!=="object"||!("order_id" in data)||data.order_id!==orderId)throw Error("checkout_payment_binding_unavailable");

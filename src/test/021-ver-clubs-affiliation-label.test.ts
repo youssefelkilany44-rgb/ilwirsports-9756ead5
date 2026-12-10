@@ -8,6 +8,7 @@
 // team is officially affiliated with it. The club's verified flag is not read, and the label has no authority behind it.
 import { describe, expect, it } from "vitest";
 import { createTeamWizardSteps } from "@/components/clubs/team-wizard-steps";
+import { translate } from "@/lib/i18n";
 
 function affiliationTree(region: string | null) {
   const steps = createTeamWizardSteps({
@@ -17,6 +18,7 @@ function affiliationTree(region: string | null) {
     userTier: "free" as any,
     currentUserId: "00000000-0000-4000-8000-0000000000a1",
     currentUserName: "Captain",
+    t: (key, values) => translate("en", key, values),
   });
   const step = steps.find((s) => s.title === "Club Affiliation");
   if (!step) throw new Error("Club Affiliation step not found");

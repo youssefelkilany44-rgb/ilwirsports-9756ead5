@@ -550,7 +550,7 @@ function SuccessPage() {
         tone="emerald"
         eyebrow={t("rc.yourOrder")}
         title={t("rc.signInToView")}
-        subtitle={t("rc.signInToViewSub", { ref })}
+        subtitle={t("rc.signInToViewSub", { ref: ref ?? "" })}
       >
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="receipt-needs-sign-in">
           <PremiumButton
@@ -612,9 +612,9 @@ function SuccessPage() {
       : isPaid
       ? // Phase E: a download has nothing "on its way", and neither has a
         // Power-Up. Name the real destination.
-        `${isFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref })}. ${isSandboxPayment ? t("rc.sandboxDone") : t(paidFulfilmentClauseKey(quoteLines, "library"))}`
+        `${isFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref: ref ?? "" })}. ${isSandboxPayment ? t("rc.sandboxDone") : t(paidFulfilmentClauseKey(quoteLines, "library"))}`
       : isFailed
-        ? t("rc.subtitle.failed", { ref })
+        ? t("rc.subtitle.failed", { ref: ref ?? "" })
         : hasPaymentAttempt
           ? t("rc.subtitle.confirming")
           : t("order.awaitingPayment.body");
@@ -847,9 +847,9 @@ function GuestReceiptView({
   const guestStatusLine = !o
     ? null
     : isGuestPaid
-      ? `${isGuestFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref: ref_ })}. ${guestPaidClause}`
+      ? `${isGuestFreeOrder ? t("rc.noPayment") : t("rc.paymentConfirmed")} · ${t("rc.reference", { ref: ref_ ?? "" })}. ${guestPaidClause}`
       : isGuestFailed
-        ? t("rc.subtitle.failed", { ref: ref_ })
+        ? t("rc.subtitle.failed", { ref: ref_ ?? "" })
         : guestHasAttempt
           ? t("rc.subtitle.confirmingGuest")
           : t("order.awaitingPayment.body");

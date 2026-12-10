@@ -2444,6 +2444,7 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
 function PhoneStep({
+  value,
   onChange,
   compact = false,
 }: {

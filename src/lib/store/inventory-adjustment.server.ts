@@ -18,13 +18,12 @@ import {
 
 const TOOL = "store_adjust_inventory";
 const ACTION = "store.inventory.adjusted.v1";
+type InventoryRpc = (
+  name: string,
+  args: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 const rpc = (name: string, args: Record<string, unknown>) =>
-  (
-    supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-      name: string,
-      args: Record<string, unknown>,
-    ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
-  )(name, args);
+  (supabaseAdmin as unknown as {rpc:InventoryRpc}).rpc.bind(supabaseAdmin)(name, args);
 const messages: Record<string, [string, string]> = {
   INVENTORY_FORBIDDEN: ["forbidden", "Staff access required."],
   INVENTORY_NOT_FOUND: ["not_found", "Variant or product no longer exists."],

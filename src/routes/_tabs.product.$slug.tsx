@@ -327,7 +327,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
           href: seo.image_url,
           imageSrcSet: heroSrcSet,
           imageSizes: "(max-width: 767px) 100vw, 50vw",
-          fetchPriority: "high",
+          fetchPriority: "high" as const,
         }]
       : [];
 

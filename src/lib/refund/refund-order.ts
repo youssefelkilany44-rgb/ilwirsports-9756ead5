@@ -31,7 +31,7 @@ export async function resolveOrderRefundMode(
   if (error) throw new Error(`REFUND_ORDER_LOOKUP_FAILED: ${error.message}`);
   if (!order) throw new Error(`REFUND_ORDER_NOT_FOUND: no order "${orderId}".`);
   const mode = orderPaymentMode(order as { payment_mode?: string | null });
-  if (mode === "unknown") {
+  if (mode !== "sandbox" && mode !== "live") {
     throw new Error(
       `REFUND_MODE_UNKNOWN: order "${orderId}" has no recorded payment environment. Refund it through the provider dashboard and record it manually rather than guessing sandbox or live.`,
     );

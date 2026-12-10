@@ -30,10 +30,11 @@ export type FeatureFlagWrite = z.infer<typeof FlagPatch>;
 
 async function assertAdmin(userId: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type RoleRpc = (
     name: string,
     args: Record<string, unknown>,
   ) => PromiseLike<{ data: boolean | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:RoleRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) throw new Error(`Role check failed: ${error.message}`);
   if (data !== true) throw new Error("Admin access required");

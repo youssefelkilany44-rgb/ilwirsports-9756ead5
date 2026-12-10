@@ -655,7 +655,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
     if(readError||!order||order.user_id!==userId)throw Error("Order not found");
     if(order.commerce_quote!=null)throw Error("CHECKOUT_CLIENT_UPDATE_REQUIRED: Refresh Store checkout to recover your original order.");
     type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
-    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const rpc=(supabaseAdmin as unknown as {rpc:Rpc}).rpc.bind(supabaseAdmin);
     const lookup=async(allow:boolean)=>{
       const {data:raw,error}=await rpc("submit_competition_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_allow_create:allow});
       if(error||!raw||typeof raw!=="object")throw Error("Receipt confirmation unavailable. Check Orders before retrying.");
@@ -708,7 +708,7 @@ export const submitStoreDuitNowProof = createServerFn({ method: "POST" })
     const {quote_hash,...contents}=q;
     if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
     type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
-    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const rpc=(supabaseAdmin as unknown as {rpc:Rpc}).rpc.bind(supabaseAdmin);
     const lookup=async(allow:boolean)=>{const bound=hasCheckoutPaymentBinding(data);if(allow&&bound&&order.payment_mode!==data.expected_mode)throw Error("checkout_payment_binding_changed");const {data:raw,error}=await rpc(bound?"claim_store_manual_payment_v2":"submit_store_duitnow_proof_v1",{p_order_id:order.id,p_actor:userId,p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow,...(bound?{p_guest_token:null,p_rail:"duitnow",p_mode:data.expected_mode,p_revision:data.payment_revision}:{})});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
     let receipt=await lookup(false);
     const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
@@ -785,7 +785,7 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
     const {quote_hash,...contents}=q;
     if((await hashCommerceQuote(contents)).quote_hash!==quote_hash||q.grand_total_cents!==order.total_cents||q.currency!==order.currency)throw new Error("Order quote unavailable");
     type Rpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
-    const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+    const rpc=(supabaseAdmin as unknown as {rpc:Rpc}).rpc.bind(supabaseAdmin);
     const lookup=async(allow:boolean)=>{const bound=hasCheckoutPaymentBinding(data);if(allow&&bound&&order.payment_mode!==data.expected_mode)throw Error("checkout_payment_binding_changed");const {data:raw,error}=await rpc(bound?"claim_store_manual_payment_v2":"claim_store_manual_payment_v1",{p_order_id:order.id,p_actor:null,p_guest_token:data.guest_token,p_rail:"duitnow",p_path:data.receipt_path,p_quote_hash:quote_hash,p_allow_create:allow,...(bound?{p_mode:data.expected_mode,p_revision:data.payment_revision}:{})});if(error||!raw||typeof raw!=="object")throw new Error("Receipt confirmation unavailable. Check Orders before retrying.");return raw as Record<string,unknown>;};
     let receipt=await lookup(false);
     const {assertManualProofReadOnly,verifyManualProofReceipt}=await import("@/lib/store/checkout-client-evidence");
@@ -912,7 +912,7 @@ export const submitWhatsAppOrderClaim = createServerFn({ method: "POST" })
     type ServiceRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{
       data: unknown; error: { code?: string; message: string } | null;
     }>;
-    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
+    const rpc = (supabaseAdmin as unknown as {rpc:ServiceRpc}).rpc.bind(supabaseAdmin);
     const { data: claim, error: claimError } = domain==="store"
       ? await rpc(hasCheckoutPaymentBinding(data)?"claim_store_manual_payment_v2":"claim_store_manual_payment_v1",{
           p_order_id:order.id,p_actor:isGuest?null:callerUserId,p_guest_token:isGuest?data.guest_token??null:null,

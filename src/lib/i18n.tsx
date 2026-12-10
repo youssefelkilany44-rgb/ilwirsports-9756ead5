@@ -11,6 +11,7 @@
  * Coverage in this pass: EN, MS, AR, ID, TR, UR, FR.
  */
 import * as React from "react";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { create, useStore as zustandUseStore } from "zustand";
 import { persist } from "zustand/middleware";
 import { parseLocale as parseRouteLocale } from "@/lib/locales";
@@ -64,11 +65,13 @@ export function resolveInitialLocaleFromCookieHeader(
 }
 
 /**
- * Server-side cookie header accessor. Kept behind a dynamic import so the
- * client bundle never pulls `@tanstack/react-start/server`. Returns `null`
+ * Server-side cookie header accessor. The isomorphic server branch keeps
+ * `@tanstack/react-start/server` out of the client bundle. Returns `null`
  * outside a request scope (including every browser call site).
  */
-function readServerCookieHeader(): string | null {
+const readServerCookieHeader = createIsomorphicFn()
+  .client(() => null)
+  .server((): string | null => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require("@tanstack/react-start/server") as {
@@ -79,7 +82,7 @@ function readServerCookieHeader(): string | null {
   } catch {
     return null;
   }
-}
+  });
 
 /**
  * Resolve the locale to seed the store with, for the current environment.
@@ -92,10 +95,8 @@ function readServerCookieHeader(): string | null {
  *   - otherwise → `document.cookie` (browser),
  *   - otherwise → "en".
  *
- * This uses a plain `typeof document` guard instead of `createIsomorphicFn` to
- * avoid requiring every test mock of `@tanstack/react-start` to export the
- * isomorphic builder. The `require("@tanstack/react-start/server")` inside
- * `readServerCookieHeader` is already lazy, so there is no client-bundle leak.
+ * Browser cookie resolution stays synchronous; server request access is
+ * compiled only into the server branch of `readServerCookieHeader`.
  */
 export function getInitialLocale(): Locale {
   // Browser path — preferred when document is available (client, jsdom tests).

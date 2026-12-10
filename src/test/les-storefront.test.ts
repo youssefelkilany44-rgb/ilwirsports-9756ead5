@@ -60,7 +60,7 @@ describe("les cart", () => {
     let cart = readLesCart();
     expect(cart).toHaveLength(1);
     expect(lesCartCount(cart)).toBe(3);
-    cart = setLesCartQty("les-set-01", "gold", "custom", 0);
+    cart = setLesCartQty(0, 0);
     expect(cart).toHaveLength(0);
   });
 

@@ -13,7 +13,8 @@ const TRUSTED_HOST = "ilwirsports.app";
 export function sanitizePushUrl(input: unknown): string | null {
   if (typeof input !== "string") return null;
   const value = input.trim();
-  if (isSafeInternalPath(value)) return value;
+  const internalPath: boolean = isSafeInternalPath(value);
+  if (internalPath) return value;
   if (value.length === 0 || value.length > 2048 || /\s/.test(value) || value.includes("\\")) {
     return null;
   }

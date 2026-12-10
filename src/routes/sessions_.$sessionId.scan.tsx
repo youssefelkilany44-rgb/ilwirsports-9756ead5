@@ -81,6 +81,7 @@ type ScanReason =
   | "found"
   | "already"
   | "invalid_qr"
+  | "needs_qr"
   | "wrong_session"
   | "not_host"
   | "not_found"

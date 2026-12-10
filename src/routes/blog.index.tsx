@@ -207,7 +207,7 @@ export const Route = createFileRoute("/blog/")({
       return null;
     }
   },
-  head: ({ loaderData, matches }: { loaderData: JournalOverview | null; matches?: unknown }) => {
+  head: ({ loaderData, matches }: { loaderData?: JournalOverview | null; matches?: unknown }) => {
     const catalog = buildJournalCatalog(loaderData);
     const social = socialForRoute(brandingFromMatches(matches), "global");
     return {

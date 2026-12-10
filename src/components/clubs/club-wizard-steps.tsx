@@ -34,7 +34,7 @@ export function createClubWizardSteps({
 }: {
   sports: Array<{ id: string; name: string; slug: string }>;
   isNameTaken?: (name: string) => Promise<boolean>;
-  t: (key: string, params?: Record<string, unknown>) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }): WizardStep<ClubDraft>[] {
   return [
     // ── Step 1: Purpose ───────────────────────────────────────────────

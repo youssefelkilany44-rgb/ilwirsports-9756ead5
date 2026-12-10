@@ -75,6 +75,7 @@ export async function fetchRewardShowcase(limit = 3): Promise<RewardShowcase> {
     }
     const featured: RewardShowcaseItem[] = [];
     for (const p of photoCandidates) {
+      if (typeof p.id !== "string") continue;
       const img = firstByProduct.get(p.id);
       if (!img) continue;
       featured.push({

@@ -7,6 +7,7 @@
  * - product-generic framing with a "Popular right now" rail.
  */
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
 import { render } from "@react-email/components";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -38,7 +39,7 @@ describe("R2 product-review-request email", () => {
 
   it("renders five star links that preselect the rating via the deep link", async () => {
     const t = TEMPLATES["product-review-request"];
-    const html = await render(t.component(data) as any);
+    const html = await render(createElement(t.component, data));
     for (const n of [1, 2, 3, 4, 5]) {
       expect(html).toContain(`rating=${n}`);
     }
@@ -50,7 +51,7 @@ describe("R2 product-review-request email", () => {
   it("is product-generic and carries the reward code plus the popular rail", async () => {
     const t = TEMPLATES["product-review-request"];
     expect((t.subject as any)(data)).toBe("How was your ILWIR order? (+10 XP)");
-    const html = await render(t.component(data) as any);
+    const html = await render(createElement(t.component, data));
     expect(html).toContain("How was your order?");
     expect(html).toContain("ILWIR-ABC234");
     expect(html).toMatch(/10(<!--\s*-->)?%/);
@@ -62,7 +63,7 @@ describe("R2 product-review-request email", () => {
   it("hides the reward block and rail when the recipient has neither", async () => {
     const t = TEMPLATES["product-review-request"];
     const html = await render(
-      t.component({ ...data, reward: null, topProducts: [] }) as any,
+      createElement(t.component, { ...data, reward: null, topProducts: [] }),
     );
     expect(html).not.toContain("reward is still waiting");
     expect(html).not.toContain("Popular right now");
@@ -70,7 +71,7 @@ describe("R2 product-review-request email", () => {
 
   it("uses no in-email form and no AMP - a GET link never creates a review", async () => {
     const t = TEMPLATES["product-review-request"];
-    const html = await render(t.component(data) as any);
+    const html = await render(createElement(t.component, data));
     expect(html).not.toMatch(/<form/i);
     expect(html).not.toMatch(/amp-form|amp4email|⚡/i);
     // Review creation is POST-only through the server function.

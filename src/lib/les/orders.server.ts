@@ -2,6 +2,7 @@
 // (service_role); the client never sets prices. Rate-limited on the server.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 
 const ContactSchema = z.object({
   guest_email: z.string().email().max(200),
@@ -93,7 +94,19 @@ export const lookupLesGuestOrder = createServerFn({ method: "POST" })
     // The RPC answers one jsonb object (or null when nothing matches); the
     // orders page renders a list, so normalise to a single-row array and give
     // the row the field names the UI and the receipt path expect.
-    const row = Array.isArray(result) ? result[0] : result;
+    const row = (Array.isArray(result) ? result[0] : result) as {
+      order_id: string;
+      guest_token?: string | null;
+      order_ref?: string;
+      status: string;
+      payment_method?: string | null;
+      subtotal_cents: number;
+      shipping_cents: number;
+      total_cents: number;
+      currency: string;
+      created_at: string;
+      items?: Json[];
+    } | null | undefined;
     if (!row) return [];
     return [
       {

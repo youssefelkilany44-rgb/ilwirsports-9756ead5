@@ -68,7 +68,7 @@ export function createTeamWizardSteps({
   userTier: MembershipTier;
   currentUserId: string;
   currentUserName: string;
-  t: (key: string, params?: Record<string, unknown>) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }): WizardStep<TeamDraft>[] {
   return [
     // ── Step 1: Season Selection (T128 / FR-119c) ─────────────────────

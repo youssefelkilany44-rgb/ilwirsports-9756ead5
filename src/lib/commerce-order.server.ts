@@ -56,7 +56,7 @@ export async function readCheckoutCreation(binding:RecoveryBinding):Promise<Chec
  if(binding.p_request_hash!==null)return unavailable;
  try{
   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const rpc=(supabaseAdmin as unknown as {rpc:CreationRpc}).rpc.bind(supabaseAdmin);
   const {data,error}=await rpc("recover_store_checkout_creation_v1",binding);
   if(error)return unavailable;
   return parseCheckoutRecovery(data,binding);
@@ -70,7 +70,7 @@ export async function readCheckoutJourney(binding:RecoveryBinding,creationSecret
  if(binding.p_request_hash!==null)return unavailable;
  try{
   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const rpc=(supabaseAdmin as unknown as {rpc:CreationRpc}).rpc.bind(supabaseAdmin);
   const {data,error}=await rpc("recover_store_checkout_journey_v1",binding);
   if(error||!data||typeof data!=="object"||Array.isArray(data)||Object.keys(data).sort().join(",")!=="body_text,disposition,proof")return unavailable;
   const row=data as Record<string,unknown>;
@@ -106,7 +106,7 @@ function rejectTerminal(raw:unknown,binding:CreationBinding){
 export async function recoverQuotedOrder(binding:CreationBinding,request:Record<string,unknown>):Promise<SavedOrder|null>{
   verifyCreationRequest(binding,request);
   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-  const rpc=supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as CreationRpc;
+  const rpc=(supabaseAdmin as unknown as {rpc:CreationRpc}).rpc.bind(supabaseAdmin);
   const {data,error}=await rpc("recover_store_checkout_creation_v1",binding);
   if(error)throw new Error("Checkout recovery unavailable. Do not start another checkout.");
   if(data===null)return null;
@@ -221,7 +221,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
         package_snapshot: variant.product_packages ?? null,
       };
     });
-  const rpc=client.rpc.bind(client) as unknown as CreationRpc;
+  const rpc=(client as unknown as {rpc:CreationRpc}).rpc.bind(client);
   const {data:raw,error}=await rpc("create_store_checkout_once_v2",{
     ...binding,p_request_text:requestText,p_order:orderSnapshot,p_items:itemSnapshots,p_quote:quote,
     p_cart:cartSnapshot?.id??null,p_cart_items:cartSnapshot?.items??[],

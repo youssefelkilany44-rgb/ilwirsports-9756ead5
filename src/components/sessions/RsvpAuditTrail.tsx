@@ -14,7 +14,7 @@ import { ChevronDown, Download, History, Loader2 } from "lucide-react";
 import { getRsvpAuditTrail, type RsvpAuditEntry } from "@/lib/session-attendance.functions";
 import { useI18n } from "@/lib/i18n";
 
-type TFn = (key: string, params?: Record<string, unknown>) => string;
+type TFn = (key: string, params?: Record<string, string | number>) => string;
 
 function relTime(iso: string, t: TFn): string {
   const ts = new Date(iso).getTime();

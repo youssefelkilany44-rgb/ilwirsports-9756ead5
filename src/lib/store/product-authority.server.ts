@@ -161,9 +161,10 @@ export async function confirmMutation(
     }
     throw new Error("stale_preview");
   }
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type MutationRpc = (
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:MutationRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("confirm_store_product_mutation", {
     // A stamp is a server-clock value (archived_at) applied at confirm. It is outside the diff hash, so the preview
     // binds the decision and the timestamp is the moment of the change.
@@ -225,9 +226,10 @@ export async function confirmDelete(input: { productId: string; diffHash: string
     if (!current) return { mode: "applied" as const, outcome: "not_found" as const, changed: false, audit_id: null };
     throw new Error("stale_preview");
   }
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type DeleteRpc = (
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { outcome: string; changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:DeleteRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("confirm_store_product_delete", {
     p_product_id: input.productId, p_actor: ctx.userId, p_tool: DELETE_TOOL, p_before: current.before, p_key: key,
   });
@@ -512,9 +514,10 @@ export async function confirmVariants(request: VariantsRequest & { diffHash: str
     }
     throw new Error("stale_preview");
   }
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type VariantRpc = (
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:VariantRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("confirm_store_variant_set", {
     p_product_id: request.productId, p_actor: ctx.userId, p_tool: VARIANTS_TOOL, p_before: before,
     p_variants: normalizeVariantInput(resolveVariantPackageIds(request.variants, before)),
@@ -1130,9 +1133,10 @@ export async function confirmProductImages(
     throw new Error("stale_preview");
   }
   const extra = input.materialize ? await input.materialize() : {};
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type ImageRpc = (
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:ImageRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("confirm_store_product_images", {
     p_product_id: input.productId,
     p_actor: ctx.userId,
@@ -1257,9 +1261,10 @@ export async function confirmVariantPackages(
     }
     throw new Error("stale_preview");
   }
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  type PackageRpc = (
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as {rpc:PackageRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("confirm_store_variant_packages", {
     p_product_id: input.productId,
     p_actor: ctx.userId,

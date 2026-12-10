@@ -33,10 +33,19 @@ vi.mock("@/lib/refund/adapters", () => ({
 }));
 vi.mock("@/lib/payment-audit.server", () => ({ logPaymentAudit: async () => {} }));
 
-import { executeRefundOrder, hitpayApiRefundsEnabled } from "@/lib/refund/refund-order";
+import { executeRefundOrder, hitpayApiRefundsEnabled, resolveOrderRefundMode } from "@/lib/refund/refund-order";
 import { executeRecordDashboardRefund, dashboardRefundKey, DASHBOARD_REFUND_NOTE } from "@/lib/refund/dashboard-refund";
 
 const adminCtx = () => ({ supabase: { rpc: vi.fn().mockResolvedValue({ data: true, error: null }) }, userId: "admin" });
+
+it("refuses provider refund mode resolution for a free order", async () => {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: async () => ({ data: { payment_mode: "free" }, error: null }),
+  };
+  await expect(resolveOrderRefundMode({ from: () => query }, ORDER)).rejects.toThrow("REFUND_MODE_UNKNOWN");
+});
 
 describe("HitPay API refund rail is off by default", () => {
   const prev = process.env.HITPAY_API_REFUNDS_ENABLED;

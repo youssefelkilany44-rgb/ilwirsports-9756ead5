@@ -8606,3 +8606,8 @@ R133 exact public fingerprint verified. R135-01 is 26th annotation; target membe
 ## 2026-12-10 — targeted post-create venue linking
 - Added caller-scoped, best-effort venue linking after successful atomic session creation: active venues only, inclusive ±0.001 lat/lng box, exactly one candidate; no update for missing coordinates, supplied venue id, zero matches, or ambiguity. Lookup/update errors are warned and cannot reject creation. RPC, schema, form and existing rows unchanged.
 - Verification: session-create-venue-link and session-core-contract suites 21/21 passed; disposable session-core verifier 39 assertions passed. Live creation/deployment not verified.
+
+## 2026-12-10 — owner-requested preview typecheck repair
+- Corrected optional shop search inputs, lookup JSON types and nullable guest access, translator signatures, stale share metadata keys, onboarding phone prop, scanner reason type, typed RPC binding depth, and outdated test API calls. Restored the original squad helper from the parent of its deletion commit rather than creating a replacement algorithm.
+- Kept request-cookie access inside the locale module's isomorphic server branch to satisfy client import protection. Provider refund mode resolution rejects non-provider free/unknown modes; added a focused free-order refusal regression. No SQL, secrets, payment activation, security finding changes or publish.
+- Evidence: preview log 2026-12-10T11:58:09Z reports build OK; 116 focused tests passed across 14 files; session-core disposable verifier passed 39 assertions. Browser navigation to localhost shop timed out, so rendered/live journeys remain unverified.

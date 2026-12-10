@@ -71,7 +71,7 @@ export async function fulfilOrderCompetitionEntitlement(
   type ServiceRpc = (name: string, args: Record<string, unknown>) => PromiseLike<{
     data: unknown; error: { code?: string; message: string } | null;
   }>;
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as ServiceRpc;
+  const rpc = (supabaseAdmin as unknown as {rpc:ServiceRpc}).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("fulfil_paid_competition_order", {
     _order_id: paidOrderId,
     _actor_id: actorId ?? null,

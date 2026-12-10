@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { LesOrders } from "@/components/les/LesOrders";
 
 export const Route = createFileRoute("/littleegyptshop/orders")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: SearchSchemaInput & { order_id?: unknown; token?: unknown; status?: unknown }) => ({
     order_id: typeof search.order_id === "string" ? search.order_id : undefined,
     token: typeof search.token === "string" ? search.token : undefined,
     status: typeof search.status === "string" ? search.status : undefined,
