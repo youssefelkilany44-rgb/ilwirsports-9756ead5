@@ -1503,6 +1503,8 @@ export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
       .from("sessions")
       .select("id,title,start_at,end_at,capacity,sport_id,sports(slug)")
       .eq("venue_id", venue.id)
+      // Upcoming means upcoming: a cancelled session is not a future game.
+      .neq("status", "cancelled")
       .gte("start_at", nowIso)
       .order("start_at", { ascending: true })
       .limit(12);

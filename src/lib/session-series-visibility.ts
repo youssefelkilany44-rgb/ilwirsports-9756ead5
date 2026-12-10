@@ -30,10 +30,11 @@ export function nextSessionSeriesBoundary<T extends SeriesSession>(
 }
 
 /**
- * Reduce a session list without mutating it. A recurring parent and all its
- * children share parent_session_id (the parent uses its own id). Pick the
- * earliest non-cancelled occurrence whose end is strictly in the future.
- * Non-series sessions preserve original ordering and remain unaffected.
+ * Reduce a session list without mutating it. Cancelled sessions are dropped
+ * first, series or not. Then a recurring parent and all its children share
+ * parent_session_id (the parent uses its own id): pick the earliest remaining
+ * occurrence whose end is strictly in the future. Non-series sessions preserve
+ * original ordering and remain unaffected.
  *
  * For SSR, pass null to leave the server-rendered list stable; the server
  * discovery endpoint also applies this rule with its request-time clock.
@@ -42,11 +43,17 @@ export function singleVisibleSeriesOccurrence<T extends SeriesSession>(
   rows: readonly T[],
   nowMs: number | null,
 ): T[] {
-  if (nowMs === null) return [...rows];
+  // A cancelled session will not happen, so it is never the next occurrence of
+  // anything - series or not. Drop it before any reduction: the old filter only
+  // applied the status rule to rows that carried a series key, so a cancelled
+  // standalone session sailed through every list that used this reducer.
+  // History reads its own completed/archived buckets and is unaffected.
+  const live = rows.filter((row) => row.status !== "cancelled");
+  if (nowMs === null) return live;
   const winners = new Map<string, T>();
-  for (const row of rows) {
+  for (const row of live) {
     const key = row.parent_session_id ?? (row.recurrence_rule ? row.id : null);
-    if (!key || row.status === "cancelled") continue;
+    if (!key) continue;
     const end = Date.parse(row.end_at ?? "");
     const start = Date.parse(row.start_at);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= nowMs) continue;
@@ -56,7 +63,7 @@ export function singleVisibleSeriesOccurrence<T extends SeriesSession>(
       winners.set(key, row);
     }
   }
-  return rows.filter((row) => {
+  return live.filter((row) => {
     const key = row.parent_session_id ?? (row.recurrence_rule ? row.id : null);
     return !key || winners.get(key)?.id === row.id;
   });

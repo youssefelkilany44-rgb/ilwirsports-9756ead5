@@ -677,6 +677,8 @@ export const getClubDetail = createServerFn({ method: "GET" })
         .from("sessions")
         .select("id, title, start_at, venue_name, capacity")
         .eq("club_id", clubUuid)
+        // Upcoming means upcoming: a cancelled session is not a future game.
+        .neq("status", "cancelled")
         .gte("start_at", new Date().toISOString())
         .order("start_at", { ascending: true })
         .limit(10),
