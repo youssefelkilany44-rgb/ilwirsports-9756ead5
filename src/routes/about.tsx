@@ -68,8 +68,11 @@ function AboutPage() {
         <h2 id="about-operator" className="font-display text-2xl font-bold">
           {t("about.operator.h")}
         </h2>
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
+          {t("about.operator.identity")}
+        </p>
         {/* OWNER REVIEW: "reviews what the site publishes" is the owner's own editorial claim (suggested bio, 2026-10-24). Confirm it before launch. */}
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">{t("about.operator.body")}</p>
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">{t("about.operator.biography")}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
             to="/authors/$slug"

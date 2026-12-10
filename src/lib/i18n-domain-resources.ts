@@ -63,6 +63,82 @@ import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 // object with an `en` block and a block per translated locale. The English base is the union of the `en`
 // blocks; each non-English dictionary is `{ ...en, ...overrides }`, so English is the base and translations
 // override it. i18n-domain-files-structure.test.ts fails if one locale defines a key in two domain files.
+// Owner-confirmed trust-page copy is kept here to limit this update to the requested files.
+const trustPagesCopy = {
+  en: {
+    "contact.company.h": "Company details",
+    "contact.company.operator": "ILWIR Sports is operated by KILANY (M) SDN BHD.",
+    "contact.company.addressLabel": "Registered address",
+    "contact.company.response": "We answer support email within two business days, usually sooner.",
+    "about.operator.identity": "ILWIR Sports was founded by Yusuf Hatem. It is operated by KILANY (M) SDN BHD.",
+    "about.operator.biography": "Yusuf Hatem is a BEM-registered Graduate Engineer in mechatronics based in Kuala Lumpur. He reviews what the site publishes.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  ms: {
+    "contact.company.h": "Maklumat syarikat",
+    "contact.company.operator": "ILWIR Sports dikendalikan oleh KILANY (M) SDN BHD.",
+    "contact.company.addressLabel": "Alamat berdaftar",
+    "contact.company.response": "Kami membalas e-mel sokongan dalam masa dua hari bekerja, biasanya lebih awal.",
+    "about.operator.identity": "ILWIR Sports diasaskan oleh Yusuf Hatem. Ia dikendalikan oleh KILANY (M) SDN BHD.",
+    "about.operator.biography": "Yusuf Hatem ialah Jurutera Siswazah berdaftar BEM dalam bidang mekatronik yang berpangkalan di Kuala Lumpur. Beliau menyemak apa yang diterbitkan oleh laman ini.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  ar: {
+    "contact.company.h": "بيانات الشركة",
+    "contact.company.operator": "تدير ILWIR Sports شركة KILANY (M) SDN BHD.",
+    "contact.company.addressLabel": "العنوان المسجّل",
+    "contact.company.response": "نردّ على رسائل الدعم خلال يومَي عمل، وعادةً قبل ذلك.",
+    "about.operator.identity": "أسّس يوسف حاتم ILWIR Sports. وتديرها شركة KILANY (M) SDN BHD.",
+    "about.operator.biography": "يوسف حاتم مهندس خريج مسجّل لدى BEM في الميكاترونكس ومقيم في كوالالمبور. وهو يراجع ما ينشره الموقع.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  id: {
+    "contact.company.h": "Informasi perusahaan",
+    "contact.company.operator": "ILWIR Sports dioperasikan oleh KILANY (M) SDN BHD.",
+    "contact.company.addressLabel": "Alamat terdaftar",
+    "contact.company.response": "Kami menjawab email dukungan dalam dua hari kerja, biasanya lebih cepat.",
+    "about.operator.identity": "ILWIR Sports didirikan oleh Yusuf Hatem. Platform ini dioperasikan oleh KILANY (M) SDN BHD.",
+    "about.operator.biography": "Yusuf Hatem adalah Insinyur Lulusan terdaftar BEM di bidang mekatronika yang berbasis di Kuala Lumpur. Ia meninjau apa yang diterbitkan situs ini.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  tr: {
+    "contact.company.h": "Şirket bilgileri",
+    "contact.company.operator": "ILWIR Sports, KILANY (M) SDN BHD tarafından işletilmektedir.",
+    "contact.company.addressLabel": "Kayıtlı adres",
+    "contact.company.response": "Destek e-postalarına iki iş günü içinde, genellikle daha erken yanıt veririz.",
+    "about.operator.identity": "ILWIR Sports, Yusuf Hatem tarafından kuruldu. KILANY (M) SDN BHD tarafından işletilmektedir.",
+    "about.operator.biography": "Yusuf Hatem, Kuala Lumpur'da yaşayan, BEM kayıtlı mekatronik Lisans Mühendisidir. Sitenin yayımladıklarını o inceler.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  ur: {
+    "contact.company.h": "کمپنی کی تفصیلات",
+    "contact.company.operator": "ILWIR Sports کو KILANY (M) SDN BHD چلاتی ہے۔",
+    "contact.company.addressLabel": "رجسٹرڈ پتہ",
+    "contact.company.response": "ہم سپورٹ ای میل کا جواب دو کاروباری دنوں کے اندر دیتے ہیں، عموماً اس سے پہلے۔",
+    "about.operator.identity": "ILWIR Sports کی بنیاد یوسف حاتم نے رکھی۔ اسے KILANY (M) SDN BHD چلاتی ہے۔",
+    "about.operator.biography": "یوسف حاتم کوالالمپور میں مقیم، BEM میں رجسٹرڈ میکاٹرونکس گریجویٹ انجینئر ہیں۔ سائٹ جو کچھ شائع کرتی ہے اس کا جائزہ وہی لیتے ہیں۔",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  fr: {
+    "contact.company.h": "Informations sur la société",
+    "contact.company.operator": "ILWIR Sports est exploité par KILANY (M) SDN BHD.",
+    "contact.company.addressLabel": "Adresse du siège social",
+    "contact.company.response": "Nous répondons aux e-mails d’assistance sous deux jours ouvrés, généralement plus tôt.",
+    "about.operator.identity": "ILWIR Sports a été fondé par Yusuf Hatem. Il est exploité par KILANY (M) SDN BHD.",
+    "about.operator.biography": "Yusuf Hatem est ingénieur diplômé en mécatronique inscrit au BEM et basé à Kuala Lumpur. Il relit ce que publie le site.",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+  zh: {
+    "contact.company.h": "公司信息",
+    "contact.company.operator": "ILWIR Sports 由 KILANY (M) SDN BHD 运营。",
+    "contact.company.addressLabel": "注册地址",
+    "contact.company.response": "我们会在两个工作日内回复支持邮件，通常会更快。",
+    "about.operator.identity": "ILWIR Sports 由 Yusuf Hatem 创办，由 KILANY (M) SDN BHD 运营。",
+    "about.operator.biography": "Yusuf Hatem 是常驻吉隆坡、在 BEM 注册的机电一体化毕业工程师，负责审核网站发布的内容。",
+    "contact.company.address": "No. 15, Jalan Mamanda 7/1, Off Jalan Ampang, 68000 Ampang, Selangor, Malaysia",
+  },
+} as const;
+
 const DOMAIN_FILES = [
   arenaStandaloneCopy,
   lesCopy,
@@ -185,6 +261,7 @@ const en = {
   ...storeKitConfigCopy.en,
   ...tabsProfileCopy.en,
   ...tabsShellCopy.en,
+  ...trustPagesCopy.en,
 } as const;
 
 export type DomainTranslationKey = keyof typeof en;
@@ -196,6 +273,7 @@ function localeOverrides(locale: Exclude<Locale, "en">): Partial<DomainDictionar
     const block = (domain as Record<string, Partial<DomainDictionary> | undefined>)[locale];
     if (block) Object.assign(out, block);
   }
+  Object.assign(out, trustPagesCopy[locale]);
   return out;
 }
 

@@ -33,7 +33,6 @@ function ContactPage() {
         <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">{t("contact.h1")}</h1>
         <p className="mt-5 max-w-2xl text-base leading-7 text-mist">{t("contact.intro")}</p>
 
-        {/* OWNER REVIEW: no reply-time promise is published. Add the typical reply time here only once the owner confirms it, and confirm the support mailbox is monitored. */}
         <div className="mt-10 border-y border-border/60 py-8">
           <div className="flex items-start gap-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow">
@@ -51,6 +50,18 @@ function ContactPage() {
             </div>
           </div>
         </div>
+
+        <section className="mt-8 text-sm leading-6 text-mist" aria-labelledby="contact-company">
+          <h2 id="contact-company" className="font-display text-xl font-bold text-pearl">
+            {t("contact.company.h")}
+          </h2>
+          <p className="mt-4">{t("contact.company.operator")}</p>
+          <dl className="mt-4">
+            <dt className="font-semibold text-pearl">{t("contact.company.addressLabel")}</dt>
+            <dd className="mt-1">{t("contact.company.address")}</dd>
+          </dl>
+          <p className="mt-4">{t("contact.company.response")}</p>
+        </section>
 
         <div className="mt-8 flex items-start gap-3 text-sm leading-6 text-mist">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
