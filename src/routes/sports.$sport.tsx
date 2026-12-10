@@ -137,6 +137,26 @@ function SportHubPage() {
       <p className="mt-2 max-w-2xl text-muted-foreground">
         Current listings show {d.recentSessions.length} upcoming public {d.sport.name.toLowerCase()} session{d.recentSessions.length === 1 ? "" : "s"} and {d.topClubs.length} public club{d.topClubs.length === 1 ? "" : "s"}.
       </p>
+      {sport === "futsal" && (
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          If the rules are your first question, our <Link to="/blog/$slug" params={{ slug: "futsal-5-a-side-rules-malaysia-2026" }} className="underline">guide to 5-a-side futsal rules in Malaysia</Link> covers the laws a social game actually enforces, and <Link to="/blog/$slug" params={{ slug: "futsal-goalkeeper-basics-for-social-games" }} className="underline">futsal goalkeeper basics</Link> explains what the position asks of a new player. Booking a court for the first time? Read the <Link to="/blog/$slug" params={{ slug: "futsal-venue-questions-before-confirming" }} className="underline">questions to ask before confirming a futsal venue</Link> before you pay a deposit.
+        </p>
+      )}
+      {sport === "football" && (
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          Hosting for the first time? The <Link to="/blog/$slug" params={{ slug: "11v11-social-football-host-checklist-malaysia" }} className="underline">11-a-side social football host checklist</Link> covers what a host has to arrange before kickoff, and captains who want fewer arguments in the group chat can follow our <Link to="/blog/$slug" params={{ slug: "football-captain-matchday-communication-plan" }} className="underline">matchday communication plan</Link>. On the pitch, <Link to="/blog/$slug" params={{ slug: "football-boots-artificial-grass-ag-tf-fg-malaysia" }} className="underline">football boots for artificial grass</Link> explains AG, TF and FG so you buy the right sole for a Malaysian turf pitch.
+        </p>
+      )}
+      {sport === "badminton" && (
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          If this is your first session, our checklist of <Link to="/blog/$slug" params={{ slug: "badminton-first-social-match-equipment-checklist" }} className="underline">what to bring to a first social badminton match</Link> covers the kit people most often forget.
+        </p>
+      )}
+      {sport === "pickleball" && (
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          Choosing between formats is the usual first question, so our comparison of <Link to="/blog/$slug" params={{ slug: "pickleball-beginner-session-format-comparison" }} className="underline">beginner pickleball session formats</Link> explains which one suits a first game.
+        </p>
+      )}
 
       {d.cities.length > 0 && (
         <section className="mt-10">
