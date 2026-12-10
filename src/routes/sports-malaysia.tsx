@@ -37,6 +37,11 @@ export const Route = createFileRoute("/sports-malaysia")({
     <SportLanding
       sport="Sports"
       region="Malaysia"
+      introParagraph={
+        <>
+          Before you commit to a session, the <a href="/blog/sports-session-rsvp-waitlist-no-show-guide" className="underline">RSVP, waitlist and no-show guide</a> sets out a host policy that stays fair to everyone who signed up, and <a href="/blog/post-match-reviews-attendance-xp-ilwir-guide" className="underline">post-match reviews and attendance XP</a> explains how ILWIR validates a game afterwards. Playing padel after work? Our <a href="/blog/padel-after-work-game-scheduling-guide" className="underline">after-work padel scheduling guide</a> covers booking and timing.
+        </>
+      }
       hero={{
         eyebrow: "SUKAN · MALAYSIA",
         title: "Every sport. Every week. Across Malaysia.",

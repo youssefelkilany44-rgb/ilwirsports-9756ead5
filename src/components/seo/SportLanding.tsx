@@ -7,6 +7,7 @@
  * indexable content and a clean conversion path into the app.
  */
 
+import type { ReactNode } from "react";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
 import { staticGuidesForSport } from "@/lib/static-guides";
@@ -34,6 +35,7 @@ export interface SportLandingProps {
     title: string;
     subtitle: string;
   };
+  introParagraph?: ReactNode;
   highlights: { title: string; body: string }[];
   faqs: { q: string; a: string }[];
   cities: string[];
@@ -59,6 +61,7 @@ export function SportLanding(props: SportLandingProps) {
     sport,
     region,
     hero,
+    introParagraph,
     highlights,
     faqs,
     cities,
@@ -87,6 +90,9 @@ export function SportLanding(props: SportLandingProps) {
           {hero.title}
         </h1>
         <p className="mt-4 max-w-xl text-sm text-mist md:text-base">{hero.subtitle}</p>
+        {introParagraph && (
+          <p className="mt-4 max-w-xl text-sm text-mist md:text-base">{introParagraph}</p>
+        )}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <a

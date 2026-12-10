@@ -37,6 +37,11 @@ export const Route = createFileRoute("/muslim-sports-app")({
     <SportLanding
       sport="Sports"
       region="Muslim Community"
+      introParagraph={
+        <>
+          For families memorising together, <a href="/blog/25-quranic-duas-kids-free-pdf-guide" className="underline">25 Quranic duas for kids</a> is available as a structured free PDF.
+        </>
+      }
       hero={{
         eyebrow: "IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT",
         title: "Play sports. Keep your deen.",
