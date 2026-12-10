@@ -195,12 +195,13 @@ describe("T064 › defect 2 — share link (slug) stability", () => {
 
 describe("T064 › defect 3 — /sessions hydration (#418)", () => {
   it("GoldenWeekTeaser renders SSR-stable markup before mount; shimmer only after", async () => {
-    const ssr = renderToString(<LocaleStoreProvider initial="en"><GoldenWeekTeaser sessions={[]} /></LocaleStoreProvider>);
+    const goldenFixture = [{ id: "golden-1", title: "Golden One", is_golden: true }];
+    const ssr = renderToString(<LocaleStoreProvider initial="en"><GoldenWeekTeaser sessions={goldenFixture} /></LocaleStoreProvider>);
     // No motion-preference-dependent output server-side (the #418 source).
     expect(ssr).not.toContain("ilwir-shimmer-sweep");
     expect(ssr).toContain("Golden Week");
 
-    const { container } = renderInLocale(<GoldenWeekTeaser sessions={[]} />, "en");
+    const { container } = renderInLocale(<GoldenWeekTeaser sessions={goldenFixture} />, "en");
     // First client render (pre-effect) is gated the same way…
     await flush();
     // …and the shimmer appears only after mount, when motion is allowed.
@@ -238,9 +239,9 @@ describe("T064 › defect 3 — /sessions hydration (#418)", () => {
 });
 
 describe("T064 › defect 4 — exactly one empty state", () => {
-  it("GoldenWeekTeaser carries its own empty block (the duplicate to suppress)", () => {
+  it("GoldenWeekTeaser renders nothing at all when there are no picks", () => {
     const { container } = renderInLocale(<GoldenWeekTeaser sessions={[]} />, "en");
-    expect(container.textContent).toMatch(/check back/i);
+    expect(container.textContent).toBe("");
   });
 
   it("the page only mounts the teaser when there are sessions", () => {

@@ -37,6 +37,13 @@ export function GoldenWeekTeaser({
     () => (sessions ?? []).filter((s) => s && s.is_golden === true).slice(0, 6),
     [sessions],
   );
+  // No golden picks in the list the caller handed us means no card at all. The
+  // old empty block sat above the only real session, apologised for having
+  // nothing, and on a 390px screen truncated its own heading to "GOLDEN W..."
+  // and its subtitle to "Real weekly pic..." beside the NO PICKS SHOWN chip.
+  // An absent card says the same thing without the damage.
+
+  if (golden.length === 0) return null;
 
   return (
     <section aria-labelledby="golden-week-title" className={cn("px-4 pt-3 sm:px-5", className)}>
