@@ -210,7 +210,66 @@ async function tryAladhan(
  * Throws only when AlAdhan itself fails (calling handlers surface this as
  * "prayer service unreachable").
  */
+/**
+ * Pin the resolved answer per venue and local date.
+ *
+ * The authority chain is not deterministic between calls: when e-Solat answers
+ * we serve the official times, and when it does not we serve AlAdhan's
+ * calculation, which differs by a minute on Isha and by twelve on Fajr. Two
+ * loads of the same session therefore used to disagree.
+ *
+ * The first SUCCESSFUL resolution for a venue-day is pinned and served to
+ * every later load. Failures are never pinned, so a transient outage cannot
+ * make a venue permanently unanswerable.
+ */
+const PINNED_TTL_MS = 12 * 60 * 60_000;
+const pinned = new Map<string, { at: number; value: CanonicalPrayerResult }>();
+
+function pinKey(lat: number, lng: number, dateKey: string): string {
+  // The authority identity is part of the key on purpose. Two venues ~110m
+  // apart share a 3dp coordinate key, and at an authority boundary (the
+  // Singapore/Malaysia causeway, a Diyanet district edge) they can belong to
+  // different sources. Keying on the resolved authority as well means a
+  // shared coordinate key can never hand one venue's official answer to a
+  // venue whose authority is different.
+  const plan = resolvePrayerAuthorityPlan(lat, lng);
+  const authority = plan.attempts.length
+    ? plan.attempts.map((a) => (a.kind === "jakim" ? `jakim:${a.zone.code}` : a.kind)).join("+")
+    : `calc:${plan.fallback.id}`;
+  return `${lat.toFixed(3)},${lng.toFixed(3)},${dateKey},${authority}`;
+}
+
+/** Test seam: clear the pin between cases. */
+export function clearPinnedPrayerTimings(): void {
+  pinned.clear();
+}
+
 export async function composeCanonicalTimings(input: {
+  lat: number;
+  lng: number;
+  at?: Date | string | null;
+  signal?: AbortSignal;
+}): Promise<CanonicalPrayerResult> {
+  const rawRef = input.at ? new Date(input.at) : new Date();
+  const ref = Number.isNaN(rawRef.getTime()) ? new Date() : rawRef;
+  const pinDateKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ref);
+  const key = pinKey(input.lat, input.lng, pinDateKey);
+  const hitPin = pinned.get(key);
+  if (hitPin && Date.now() - hitPin.at < PINNED_TTL_MS) return hitPin.value;
+
+  const value = await composeCanonicalTimingsUnpinned(input);
+  // Pin only a real answer. A throw, or a result with no timings, must never
+  // become the pinned state for this venue-day.
+  if (value && value.timings) pinned.set(key, { at: Date.now(), value });
+  return value;
+}
+
+async function composeCanonicalTimingsUnpinned(input: {
   lat: number;
   lng: number;
   at?: Date | string | null;
