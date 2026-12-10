@@ -11,7 +11,10 @@ describe("Spec036 R195: GSC nested canonical and city sitemap recovery", () => {
     expect(isSubstantialClub(stub)).toBe(false);
     expect(isCityHubIndexable({ sessions: 0, clubs: Number(isSubstantialClub(stub)), cityScopedArticles: 0 })).toBe(false);
     expect(isCityHubIndexable({ sessions: 1, clubs: 0, cityScopedArticles: 0 })).toBe(true);
-    expect(isCityHubIndexable({ sessions: 0, clubs: 0, cityScopedArticles: 1 })).toBe(true);
+    // Changed December 2026: a city-scoped article no longer makes a city hub
+    // indexable on its own. Pages that open with "0 upcoming sessions, 0 clubs"
+    // read as doorway pages to a reviewer regardless of the article below.
+    expect(isCityHubIndexable({ sessions: 0, clubs: 0, cityScopedArticles: 1 })).toBe(false);
     expect(isCityHubIndexable({ sessions: 0, clubs: 1, cityScopedArticles: 0 })).toBe(true);
   });
   it("uses the shared first-party club gate in city head and sports sitemap", () => {
@@ -33,3 +36,4 @@ describe("Spec036 R195: GSC nested canonical and city sitemap recovery", () => {
     expect(child).toContain('links: [{ rel: "canonical", href: url }]');
   });
 });
+
