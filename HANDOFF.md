@@ -1,3 +1,9 @@
+## 2026-12-10 MYT - Article table container fit
+
+- Updated only `.ilwir-reading-table` layout rules in src/styles.css: fixed 100%-wide tables with wrapping cells and sticky headers on desktop, with a 34rem table minimum only below 30rem so the existing wrapper scrolls on narrow screens. No article content or renderer changes.
+- The shared rule applies to both renderMd surfaces checked: src/routes/blog.$slug.tsx and src/components/reviews/SessionReviewPublicReader.tsx; neither overrides the table layout. 16 focused renderer tests passed. Chromium layout check: 898px table inside 898px desktop wrapper with no clipping/page overflow; 375px viewport uses a 544px table inside a 333px scrolling wrapper without page overflow. Preview build OK; local app URL timed out.
+
+
 ## 2026-12-10 MYT - Article body GFM tables
 
 - `renderMd` in src/lib/article-markdown.ts (used by /blog/$slug and the public session review reader) now renders GFM tables: header, alignment row, body rows, inside a horizontally scrolling `.ilwir-reading-table` wrapper styled in src/styles.css. No stored body text changed.

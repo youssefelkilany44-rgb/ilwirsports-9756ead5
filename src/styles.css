@@ -2068,9 +2068,12 @@ html.light .ilwir-crystal-subcard-done {
   .ilwir-reading-content > hr { margin-block: 3rem; border: 0; border-top: 1px solid color-mix(in oklab, var(--gold) 25%, transparent); }
   .ilwir-reading-content code { overflow-wrap: anywhere; border-radius: 0.3rem; padding: 0.1rem 0.35rem; background: var(--card); font-size: 0.88em; }
   .ilwir-reading-content > .ilwir-reading-table { max-inline-size: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 0.75rem; }
-  .ilwir-reading-table table { inline-size: 100%; min-inline-size: max-content; border-collapse: collapse; font-size: 0.92em; line-height: 1.55; }
-  .ilwir-reading-table :is(th, td) { max-inline-size: 22rem; padding: 0.7rem 0.9rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--border); }
-  .ilwir-reading-table th { background: var(--card); color: var(--foreground); font-weight: 700; }
+  .ilwir-reading-table table { inline-size: 100%; max-inline-size: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.92em; line-height: 1.55; }
+  .ilwir-reading-table :is(th, td) { min-inline-size: 0; max-inline-size: 22rem; overflow-wrap: anywhere; padding: 0.7rem 0.9rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--border); }
+  .ilwir-reading-table th { position: sticky; z-index: 1; inset-block-start: 0; background: var(--card); color: var(--foreground); font-weight: 700; }
+  @media (max-width: 30rem) {
+    .ilwir-reading-table table { min-inline-size: 34rem; }
+  }
   .ilwir-reading-table tbody tr:last-child td { border-block-end: 0; }
   .ilwir-reading-table:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
   .ilwir-reading-content img { max-width: 100%; height: auto; border-radius: 0.85rem; }
