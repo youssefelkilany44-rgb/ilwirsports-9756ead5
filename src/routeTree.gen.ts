@@ -333,7 +333,6 @@ import { Route as AdminSupportThreadIdRouteImport } from './routes/admin.support
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
-import { Route as ApiPublicLesHitpayWebhookRouteImport } from './routes/api.public.les-hitpay-webhook'
 import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
 import { Route as ApiPublicMarketingUnsubscribeRouteImport } from './routes/api.public.marketing-unsubscribe'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
@@ -2120,12 +2119,6 @@ const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
   path: '/api/public/firebase-config',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicLesHitpayWebhookRoute =
-  ApiPublicLesHitpayWebhookRouteImport.update({
-    id: '/api/public/les-hitpay-webhook',
-    path: '/api/public/les-hitpay-webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
   id: '/api/public/log-error',
   path: '/api/public/log-error',
@@ -3146,7 +3139,6 @@ export interface FileRoutesByFullPath {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
-  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -3592,7 +3584,6 @@ export interface FileRoutesByTo {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
-  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -4046,7 +4037,6 @@ export interface FileRoutesById {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
-  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -4499,7 +4489,6 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
-    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -4945,7 +4934,6 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
-    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -5398,7 +5386,6 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
-    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -5680,7 +5667,6 @@ export interface RootRouteChildren {
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
-  ApiPublicLesHitpayWebhookRoute: typeof ApiPublicLesHitpayWebhookRoute
   ApiPublicLogErrorRoute: typeof ApiPublicLogErrorRoute
   ApiPublicMarketingUnsubscribeRoute: typeof ApiPublicMarketingUnsubscribeRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
@@ -8046,13 +8032,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/les-hitpay-webhook': {
-      id: '/api/public/les-hitpay-webhook'
-      path: '/api/public/les-hitpay-webhook'
-      fullPath: '/api/public/les-hitpay-webhook'
-      preLoaderRoute: typeof ApiPublicLesHitpayWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/log-error': {
       id: '/api/public/log-error'
       path: '/api/public/log-error'
@@ -9811,7 +9790,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
-  ApiPublicLesHitpayWebhookRoute: ApiPublicLesHitpayWebhookRoute,
   ApiPublicLogErrorRoute: ApiPublicLogErrorRoute,
   ApiPublicMarketingUnsubscribeRoute: ApiPublicMarketingUnsubscribeRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
@@ -9920,13 +9898,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
