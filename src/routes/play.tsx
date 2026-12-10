@@ -171,7 +171,7 @@ export const Route = createFileRoute("/play")({
   loader: () => getPublishedBranding().catch(() => FALLBACK_PUBLIC_BRANDING),
   head: ({ loaderData }) => ({
     meta: [
-      { title: "ILWIR SPORTS — Faith-First Sports App Malaysia | Free" },
+      { title: "ILWIR SPORTS — Faith-First Sports App Malaysia" },
       {
         name: "description",
         content:

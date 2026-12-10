@@ -7,6 +7,7 @@
  * must describe what the product actually does — never invented claims.
  */
 import { buildBreadcrumbJsonLd, buildFaqJsonLd, jsonLdScript, type FaqItem } from "@/lib/seo-jsonld";
+import type { SocialImage } from "@/lib/public-branding";
 
 const ORIGIN = "https://ilwirsports.app";
 const OG_IMAGE = `${ORIGIN}/og-default.jpg?v=3`;
@@ -18,11 +19,18 @@ export interface HubHeadInput {
   description: string;
   ogDescription?: string;
   faq?: FaqItem[];
+  /** Published site-wide social image. Defaults to the static file when absent. */
+  ogImage?: SocialImage;
 }
 
 export function buildHubHead(input: HubHeadInput) {
   const url = `${ORIGIN}${input.path}`;
   const og = input.ogDescription ?? input.description;
+  const image = input.ogImage;
+  const imageUrl = image?.url ?? OG_IMAGE;
+  const imageType = image?.type ?? "image/jpeg";
+  const imageWidth = String(image?.width ?? 1200);
+  const imageHeight = String(image?.height ?? 630);
   const scripts = [
     jsonLdScript(
       buildBreadcrumbJsonLd([
@@ -43,11 +51,15 @@ export function buildHubHead(input: HubHeadInput) {
       { property: "og:url", content: url },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_MY" },
-      { property: "og:image", content: OG_IMAGE },
+      { property: "og:image", content: imageUrl },
+      { property: "og:image:secure_url", content: imageUrl },
+      { property: "og:image:type", content: imageType },
+      { property: "og:image:width", content: imageWidth },
+      { property: "og:image:height", content: imageHeight },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: input.title },
       { name: "twitter:description", content: og },
-      { name: "twitter:image", content: OG_IMAGE },
+      { name: "twitter:image", content: imageUrl },
     ],
     links: [{ rel: "canonical", href: url }],
     scripts,

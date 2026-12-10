@@ -159,6 +159,18 @@ export function versionedSocialShareUrl(route: "global" | "play", image: SocialI
   return url.toString();
 }
 
+/** The root route owns the published branding loader, so a leaf route's head
+ * reads it back from the router matches instead of loading it again. Falls back
+ * to the static default when the root loader data is absent (tests, failed load). */
+export function brandingFromMatches(matches: unknown): PublishedBranding {
+  const list = Array.isArray(matches) ? matches : [];
+  for (const m of list) {
+    const b = (m as { loaderData?: { branding?: PublishedBranding } } | null)?.loaderData?.branding;
+    if (b?.social) return b;
+  }
+  return FALLBACK_PUBLIC_BRANDING;
+}
+
 export function socialForRoute(branding: PublishedBranding, route: "global" | "play") {
   const prefix = route === "play" ? "play" : "global";
   return (

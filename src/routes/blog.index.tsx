@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { brandingFromMatches, socialForRoute } from "@/lib/public-branding";
 import { BackButton } from "@/components/navigation/BackButton";
 import {
   getJournalOverview,
@@ -185,7 +186,6 @@ export function buildJournalCatalog(
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
 const BLOG_DESC =
   "Practical football, futsal, badminton, padel and pickleball guides, verified match stories, and social sports resources in Malaysia.";
-const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({
   validateSearch: (search: Record<string, unknown>): { sport?: string } => {
@@ -207,8 +207,9 @@ export const Route = createFileRoute("/blog/")({
       return null;
     }
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, matches }: { loaderData: JournalOverview | null; matches?: unknown }) => {
     const catalog = buildJournalCatalog(loaderData);
+    const social = socialForRoute(brandingFromMatches(matches), "global");
     return {
       meta: [
         { title: BLOG_TITLE },
@@ -220,16 +221,17 @@ export const Route = createFileRoute("/blog/")({
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: APP_BRAND },
         { property: "og:locale", content: "en_MY" },
-        { property: "og:image", content: BLOG_OG_IMAGE },
-        { property: "og:image:secure_url", content: BLOG_OG_IMAGE },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
+        { property: "og:image", content: social.url },
+        { property: "og:image:secure_url", content: social.url },
+        { property: "og:image:type", content: social.type },
+        { property: "og:image:width", content: String(social.width) },
+        { property: "og:image:height", content: String(social.height) },
         { property: "og:image:alt", content: BLOG_TITLE },
         // Twitter
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: BLOG_TITLE },
         { name: "twitter:description", content: BLOG_DESC },
-        { name: "twitter:image", content: BLOG_OG_IMAGE },
+        { name: "twitter:image", content: social.url },
       ],
       links: [{ rel: "canonical", href: `${APP_ORIGIN}/blog` }],
       scripts: [
@@ -251,7 +253,7 @@ export const Route = createFileRoute("/blog/")({
                   url: APP_ORIGIN,
                   logo: {
                     "@type": "ImageObject",
-                    url: BLOG_OG_IMAGE,
+                    url: social.url,
                   },
                 },
                 blogPost: catalog.map((p) => ({
@@ -260,7 +262,7 @@ export const Route = createFileRoute("/blog/")({
                   headline: p.title,
                   description: p.excerpt,
                   ...(p.date ? { datePublished: p.date, dateModified: p.date } : {}),
-                  image: [BLOG_OG_IMAGE],
+                  image: [social.url],
                   inLanguage: "en-MY",
                   author: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
                   publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
