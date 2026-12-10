@@ -2785,7 +2785,19 @@ async function resolveSessionSeriesKey(supabase: any, id: string) {
   return { row: r, key };
 }
 
-/** How many scheduled occurrences this session's weekly series still has. */
+/**
+ * How many scheduled occurrences this session's weekly series still has.
+ *
+ * Product note (do not read a single-occurrence series as a bug): on the free
+ * hosting tier a recurring series only ever holds ONE scheduled occurrence —
+ * the wizard's own copy says "Free recurring series auto-schedule 1 game at a
+ * time after each game ends", and `create_session_series` therefore returns no
+ * additional rows. For a free host the cancel dialog correctly shows the plain
+ * single-session confirm, because there is nothing else in the series to
+ * cancel. The two-choice dialog ("this session only" vs "all N sessions")
+ * appears once a series really does hold two or more scheduled occurrences,
+ * which in practice means a paid (ILWIR+) series or a legacy auto-created one.
+ */
 export const getSessionSeriesInfo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
