@@ -47,7 +47,27 @@ const MOSQUE = {
 };
 
 function response(elements: unknown[] = []) {
-  return { ok: true, status: 200, json: async () => ({ elements }) };
+  const body = JSON.stringify({ elements });
+  return { ok: true, status: 200, text: async () => body, json: async () => ({ elements }) };
+}
+
+/** Overpass answers 200 with an HTML error page when its own DB is down. */
+function htmlErrorResponse() {
+  const body =
+    '<html><body><p><strong>Error</strong>: runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base</p></body></html>';
+  return { ok: true, status: 200, text: async () => body, json: async () => { throw new SyntaxError("Unexpected token <"); } };
+}
+
+async function loadNearestMosque() {
+  vi.resetModules();
+  const { getNearestMosque } = await import("@/lib/nearest-mosque.functions");
+  return getNearestMosque as any;
+}
+
+async function loadParse() {
+  vi.resetModules();
+  const { parseOverpassBody } = await import("@/lib/nearest-mosque.functions");
+  return parseOverpassBody;
 }
 
 async function loadListNearbyMosques() {
@@ -120,9 +140,41 @@ describe("Overpass mirror race", () => {
     await vi.runAllTimersAsync();
     const result = await pending;
 
-    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    // Two fast mirrors, then the remaining three raced together.
+    expect(mocks.fetch).toHaveBeenCalledTimes(5);
     expect(result.mosques).toHaveLength(1);
     expect(result.reason).toBeUndefined();
+  });
+
+  it("treats a 200 with an HTML error page as a dead mirror and rotates at once", async () => {
+    // This is what overpass.kumi.systems and overpass.private.coffee served on
+    // 2026-12-10: HTTP 200 and an Overpass internal error page. It used to burn
+    // the mirror's whole ceiling before failing on res.json().
+    mocks.fetch.mockImplementation((url: string) => {
+      if (url.includes("private.coffee")) return Promise.resolve(response([MOSQUE]));
+      return Promise.resolve(htmlErrorResponse());
+    });
+
+    const listNearbyMosques = await loadListNearbyMosques();
+    const pending = listNearbyMosques({ data: QUERY });
+    await vi.runAllTimersAsync();
+    const result = await pending;
+
+    expect(result.mosques).toHaveLength(1);
+    expect(result.mosques[0]).toMatchObject({ name: "Masjid Test" });
+    // Two fast mirrors plus the three backups: a bad body costs no extra window.
+    expect(mocks.fetch).toHaveBeenCalledTimes(5);
+  });
+
+  it("reports which mirrors failed and why when every one of them is down", async () => {
+    mocks.fetch.mockImplementation(() => Promise.resolve(htmlErrorResponse()));
+
+    const listNearbyMosques = await loadListNearbyMosques();
+    const pending = listNearbyMosques({ data: QUERY });
+    await vi.runAllTimersAsync();
+    const result = await pending;
+
+    expect(result).toMatchObject({ mosques: [], reason: "unavailable" });
   });
 
   it("bounds a hung mirror instead of waiting forever", async () => {
@@ -142,8 +194,58 @@ describe("Overpass mirror race", () => {
     const result = await pending;
 
     expect(result).toMatchObject({ mosques: [], reason: "unavailable" });
-    // Two raced mirrors plus the final one; nothing was persisted.
-    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    // Two raced mirrors, then the remaining three; nothing was persisted.
+    expect(mocks.fetch).toHaveBeenCalledTimes(5);
     expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseOverpassBody", () => {
+  it("accepts a real Overpass payload", async () => {
+    const parse = await loadParse();
+    expect(parse('{"elements":[{"type":"node","id":1}]}')).toMatchObject({ ok: true });
+  });
+
+  it("rejects the HTML error page Overpass serves with HTTP 200", async () => {
+    const parse = await loadParse();
+    const html =
+      '<?xml version="1.0"?><html><body><p><strong>Error</strong>: runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base</p></body></html>';
+    expect(parse(html)).toEqual({ ok: false, reason: "bad_body" });
+  });
+
+  it("rejects JSON that carries only a remark", async () => {
+    const parse = await loadParse();
+    expect(parse('{"remark":"runtime error: Query timed out"}')).toEqual({ ok: false, reason: "bad_body" });
+  });
+});
+
+describe("getNearestMosque provenance", () => {
+  it("names the mirror that answered", async () => {
+    mocks.fetch.mockImplementation((url: string) => {
+      if (url.includes("kumi")) return Promise.resolve(response([MOSQUE]));
+      return new Promise(() => {});
+    });
+
+    const getNearestMosque = await loadNearestMosque();
+    const pending = getNearestMosque({ data: { lat: 3.139, lng: 101.6869 } });
+    await vi.runAllTimersAsync();
+    const result = await pending;
+
+    expect(result).toMatchObject({ found: true, mirror: "overpass.kumi.systems" });
+  });
+
+  it("lists every dead mirror with its reason when the directory is unreachable", async () => {
+    mocks.fetch.mockImplementation(() => Promise.resolve(htmlErrorResponse()));
+
+    const getNearestMosque = await loadNearestMosque();
+    const pending = getNearestMosque({ data: { lat: 3.139, lng: 101.6869 } });
+    await vi.runAllTimersAsync();
+    const result = await pending;
+
+    expect(result.found).toBe(false);
+    expect(result.reason).toBe("unavailable");
+    expect(result.mirror_failures).toHaveLength(5);
+    expect(result.mirror_failures.every((f: any) => f.reason === "bad_body")).toBe(true);
+    expect(result.mirror_failures.map((f: any) => f.host)).toContain("overpass.kumi.systems");
   });
 });

@@ -33,9 +33,13 @@ const UNAVAILABLE_TTL_MS = 60 * 1000;
 const EMPTY_RESULT_TTL_MS = 60 * 1000;
 
 function response(elements: unknown[] = []) {
+  const body = JSON.stringify({ elements });
   return {
     ok: true,
     status: 200,
+    // The lookup reads the body as text first: a 200 with an HTML error page
+    // must fail fast instead of burning the mirror's whole ceiling.
+    text: async () => body,
     json: async () => ({ elements }),
   };
 }

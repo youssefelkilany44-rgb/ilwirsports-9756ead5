@@ -19,7 +19,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Moon, RefreshCw } from "lucide-react";
 import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
-import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque.functions";
+import {
+  getNearestMosque,
+  type NearestMosqueResult,
+  type OverpassMirrorFailure,
+} from "@/lib/nearest-mosque.functions";
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 import { isValidCoord } from "@/lib/qibla";
@@ -105,6 +109,26 @@ function Skeleton({ className = "" }: { className?: string }) {
       className={`animate-pulse motion-reduce:animate-none rounded bg-indigo-200/10 ${className}`}
     />
   );
+}
+
+/**
+ * A dead mirror is a fact worth printing: "timed out" and "returned an error
+ * page" send a player to a different mirror, one generic sentence sends them
+ * nowhere.
+ */
+function mirrorReasonKey(
+  reason: OverpassMirrorFailure["reason"],
+): "pp.mirrorTimeout" | "pp.mirrorHttp" | "pp.mirrorBadBody" | "pp.mirrorNetwork" {
+  switch (reason) {
+    case "timeout":
+      return "pp.mirrorTimeout";
+    case "http_error":
+      return "pp.mirrorHttp";
+    case "bad_body":
+      return "pp.mirrorBadBody";
+    default:
+      return "pp.mirrorNetwork";
+  }
 }
 
 export function PlayerPrayerCard({
@@ -464,6 +488,16 @@ export function PlayerPrayerCard({
             ) : mosqueError ? (
               <div className="mt-1 flex flex-wrap items-center gap-2 text-indigo-900/80 dark:text-mist">
                 <span>{t("pp.mosqueDown")}</span>
+                {mosque && mosque.found === false && (mosque.mirror_failures?.length ?? 0) > 0 ? (
+                  <span
+                    className="text-[10px] text-indigo-700/80 dark:text-indigo-200/70"
+                    data-testid="nearest-mosque-reasons"
+                  >
+                    {mosque.mirror_failures!
+                      .map((failure) => `${failure.host} ${t(mirrorReasonKey(failure.reason))}`)
+                      .join(" · ")}
+                  </span>
+                ) : null}
                 {!embedded && (<button
                   type="button"
                   onClick={retryMosque}
@@ -505,6 +539,14 @@ export function PlayerPrayerCard({
                   <div className="text-[11px] text-indigo-800/80 break-words dark:text-indigo-100/70">{mosque.address}</div>
                 ) : null}
               </a>
+              {mosque.mirror ? (
+                <div
+                  className="text-[10px] text-indigo-800/70 dark:text-indigo-200/60"
+                  data-testid="nearest-mosque-mirror"
+                >
+                  {t("pp.mosqueVia", { host: mosque.mirror })}
+                </div>
+              ) : null}
               {buildVenueDirectionsUrl({
                 latitude: mosque.lat,
                 longitude: mosque.lng,

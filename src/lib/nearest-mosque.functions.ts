@@ -34,12 +34,16 @@ export type NearestMosqueHit = {
   overpass_latency_ms?: number | null;
   /** An expired verified OSM result reused during an outage; NOT live. */
   stale_since?: string;
+  /** Overpass instance that answered, e.g. overpass.kumi.systems. */
+  mirror?: string | null;
 };
 export type NearestMosqueMiss = {
   found: false;
   reason: "no_results" | "unavailable";
   cache_source?: "memory" | "db" | "overpass";
   overpass_latency_ms?: number | null;
+  /** One entry per mirror that failed, so the card can say what actually went wrong. */
+  mirror_failures?: OverpassMirrorFailure[];
 };
 export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 
@@ -64,7 +68,65 @@ const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  // Independent instances. The public Overpass network degrades per instance,
+  // and on 2026-12-10 two of the three originals were serving an internal
+  // database error page while the first hung past its ceiling.
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.osm.ch/api/interpreter",
 ] as const;
+
+/** Why one mirror was given up on. Shown on the card, so it must be exact. */
+export type OverpassMirrorFailure = {
+  host: string;
+  reason: "timeout" | "http_error" | "bad_body" | "network";
+};
+
+export type OverpassBody = { elements?: OverpassElement[]; remark?: string };
+
+function mirrorHost(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return endpoint;
+  }
+}
+
+class MirrorError extends Error {
+  readonly host: string;
+  readonly reason: OverpassMirrorFailure["reason"];
+  constructor(host: string, reason: OverpassMirrorFailure["reason"]) {
+    super(`${host}:${reason}`);
+    this.name = "MirrorError";
+    this.host = host;
+    this.reason = reason;
+  }
+}
+
+/**
+ * Overpass answers HTTP 200 with an HTML error page when its own database is
+ * unavailable ("runtime error: open64: ... /opt/osm/db//osm3s_osm_base"), and
+ * sometimes with JSON carrying only a `remark`. `res.ok` is true for both, so
+ * the old code spent the mirror's whole timeout window and then failed on
+ * `res.json()`. A body we cannot read is a dead mirror: fail fast and rotate.
+ */
+export function parseOverpassBody(
+  text: string,
+): { ok: true; body: OverpassBody } | { ok: false; reason: "bad_body" } {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed.startsWith("{")) return { ok: false, reason: "bad_body" };
+  let body: unknown;
+  try {
+    body = JSON.parse(trimmed);
+  } catch {
+    return { ok: false, reason: "bad_body" };
+  }
+  if (!body || typeof body !== "object") return { ok: false, reason: "bad_body" };
+  const candidate = body as OverpassBody;
+  if (typeof candidate.remark === "string" && !Array.isArray(candidate.elements)) {
+    return { ok: false, reason: "bad_body" };
+  }
+  return { ok: true, body: candidate };
+}
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
 // --- Worker-safe request spacing for Overpass ------------------------------
@@ -93,50 +155,64 @@ async function fetchOverpass(
   query: string,
   userAgent: string,
   signal: AbortSignal,
-): Promise<{ elements?: OverpassElement[] }> {
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      "user-agent": userAgent,
-    },
-    body: `data=${encodeURIComponent(query)}`,
-    signal,
-  });
-  if (!res.ok) throw new Error(`overpass ${res.status}`);
-  return (await res.json()) as { elements?: OverpassElement[] };
+): Promise<OverpassBody> {
+  const host = mirrorHost(endpoint);
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        "user-agent": userAgent,
+      },
+      body: `data=${encodeURIComponent(query)}`,
+      signal,
+    });
+  } catch (error) {
+    const aborted = (error as { name?: string } | null)?.name === "AbortError";
+    throw new MirrorError(host, aborted ? "timeout" : "network");
+  }
+  if (!res.ok) throw new MirrorError(host, "http_error");
+  const text = await res.text();
+  const parsed = parseOverpassBody(text);
+  if (!parsed.ok) throw new MirrorError(host, parsed.reason);
+  return parsed.body;
 }
 
 /**
- * Settle on the first success and abort the losers.
+ * Race a group of mirrors, first readable body wins, losers aborted.
  *
  * A sequential mirror walk is a latency trap: one mirror took 35.5 s to answer
  * 500, so the "fallback" cost the visitor more than the failure it was hiding.
  * Every racer carries its own abort timer so a hung mirror cannot hold the
  * whole lookup open.
  */
-async function firstSuccess<T>(
-  tasks: Array<(signal: AbortSignal) => Promise<T>>,
-  timeoutMs: number,
-): Promise<T> {
-  const controllers = tasks.map(() => new AbortController());
-  const timers = controllers.map((controller) => setTimeout(() => controller.abort(), timeoutMs));
+async function raceGroup(
+  endpoints: readonly string[],
+  query: string,
+  userAgent: string,
+  failures: OverpassMirrorFailure[],
+): Promise<{ body: OverpassBody; mirror: string }> {
+  const controllers = endpoints.map(() => new AbortController());
+  const timers = controllers.map((controller) => setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS));
   try {
-    return await new Promise<T>((resolve, reject) => {
-      let failures = 0;
-      let lastError: unknown;
-      tasks.forEach((task, index) => {
-        task(controllers[index]!.signal).then(
-          (value) => {
-            controllers.forEach((c, i) => {
-              if (i !== index) c.abort();
+    return await new Promise<{ body: OverpassBody; mirror: string }>((resolve, reject) => {
+      let remaining = endpoints.length;
+      endpoints.forEach((endpoint, index) => {
+        fetchOverpass(endpoint, query, userAgent, controllers[index]!.signal).then(
+          (body) => {
+            controllers.forEach((controller, i) => {
+              if (i !== index) controller.abort();
             });
-            resolve(value);
+            resolve({ body, mirror: mirrorHost(endpoint) });
           },
           (error) => {
-            lastError = error;
-            failures += 1;
-            if (failures === tasks.length) reject(lastError);
+            failures.push({
+              host: error instanceof MirrorError ? error.host : mirrorHost(endpoint),
+              reason: error instanceof MirrorError ? error.reason : "network",
+            });
+            remaining -= 1;
+            if (remaining === 0) reject(new Error("all_mirrors_failed"));
           },
         );
       });
@@ -148,33 +224,31 @@ async function firstSuccess<T>(
 
 /**
  * Ask the two fastest mirrors at once, each with its own 6 s ceiling. Only if
- * both fail do we spend a second window on the last mirror. Worst case is
+ * both fail do we spend a second window on the rest. Worst case is
  * 6 s + 2 s + 6 s instead of three sequential 8 s waits plus backoff.
  */
 async function raceOverpass(
   query: string,
   userAgent: string,
-): Promise<{ elements?: OverpassElement[] }> {
-  const [primary, secondary, tertiary] = OVERPASS_ENDPOINTS;
+): Promise<{ body: OverpassBody; mirror: string; failures: OverpassMirrorFailure[] }> {
+  const failures: OverpassMirrorFailure[] = [];
+  const [primary, secondary, ...rest] = OVERPASS_ENDPOINTS;
   try {
-    return await firstSuccess(
-      [
-        (signal) => fetchOverpass(primary, query, userAgent, signal),
-        (signal) => fetchOverpass(secondary, query, userAgent, signal),
-      ],
-      OVERPASS_TIMEOUT_MS,
-    );
+    const hit = await raceGroup([primary, secondary], query, userAgent, failures);
+    return { ...hit, failures };
   } catch {
-    // Both fast mirrors are down or throttled — give the last one a window.
+    // Both fast mirrors are down, throttled, or answering with an error page.
   }
-  await delay(OVERPASS_GAP_MS);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
-  try {
-    return await fetchOverpass(tertiary, query, userAgent, controller.signal);
-  } finally {
-    clearTimeout(timer);
+  if (rest.length) {
+    await delay(OVERPASS_GAP_MS);
+    try {
+      const hit = await raceGroup(rest, query, userAgent, failures);
+      return { ...hit, failures };
+    } catch {
+      // Every mirror refused or served an unreadable body; report all of them.
+    }
   }
+  throw Object.assign(new Error("overpass_unavailable"), { mirrorFailures: failures });
 }
 
 function cacheKey(lat: number, lng: number, radiusM: number): string {
@@ -321,14 +395,25 @@ async function runLookup(
   // 3. Overpass fetch (includes masjids, suraus, musallas & mall prayer rooms)
   const query = buildPrayerSpaceOverpassQuery(radius, data.lat, data.lng);
 
-  let json: { elements?: OverpassElement[] } | null = null;
+  let json: OverpassBody | null = null;
+  let mirror: string | null = null;
+  let mirrorFailures: OverpassMirrorFailure[] = [];
   const startedAt = Date.now();
   let latencyMs = 0;
   try {
-    json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"));
+    const raced = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque lookup)"));
+    json = raced.body;
+    mirror = raced.mirror;
     latencyMs = Date.now() - startedAt;
   } catch (error) {
     latencyMs = Date.now() - startedAt;
+    // Keep one entry per mirror, in the order they were tried.
+    const seenHosts = new Set<string>();
+    for (const failure of ((error as { mirrorFailures?: OverpassMirrorFailure[] })?.mirrorFailures ?? [])) {
+      if (seenHosts.has(failure.host)) continue;
+      seenHosts.add(failure.host);
+      mirrorFailures.push(failure);
+    }
     if (lastGood) {
       // Show the original OSM identity and timestamp, never as a live lookup.
       // A previous confirmed cache entry is more useful than an invented pin.
@@ -346,6 +431,7 @@ async function runLookup(
       reason: "unavailable",
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
+      ...(mirrorFailures.length ? { mirror_failures: mirrorFailures } : {}),
     };
     // Failures are NOT persisted. A 60s in-memory TTL absorbs a blip; writing a
     // failure to the shared table would make every Retry serve the same failure.
@@ -386,6 +472,7 @@ async function runLookup(
     ...base,
     cache_source: "overpass",
     overpass_latency_ms: latencyMs,
+    ...(base.found ? { mirror } : {}),
   };
   const ttl = value.found ? HIT_TTL_MS : MISS_TTL_MS;
   cache.set(key, { at: now, ttl, value });
@@ -562,9 +649,10 @@ async function runList(
 
   const startedAt = Date.now();
   let latencyMs = 0;
-  let json: { elements?: OverpassElement[] } | null = null;
+  let json: OverpassBody | null = null;
   try {
-    json = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque list)"));
+    const raced = await scheduleOverpass(() => raceOverpass(query, "ilwir-sports/1.0 (mosque list)"));
+    json = raced.body;
     latencyMs = Date.now() - startedAt;
   } catch (error) {
     latencyMs = Date.now() - startedAt;
