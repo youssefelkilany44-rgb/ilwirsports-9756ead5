@@ -51,6 +51,28 @@ const bulletRe = /^\s{0,3}[-*+]\s+(.+)$/;
 const orderedRe = /^\s{0,3}\d+[.)]\s+(.+)$/;
 const quoteRe = /^\s{0,3}>\s?(.*)$/;
 const dividerRe = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const tableDelimiterRe = /^\s{0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/** Split one GFM table row into trimmed cells; `\\|` is a literal pipe. */
+function tableCells(row: string): string[] {
+  let text = row.trim();
+  if (text.startsWith("|")) text = text.slice(1);
+  if (text.endsWith("|") && !text.endsWith("\\|")) text = text.slice(0, -1);
+  return text.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+}
+
+type TableAlign = "left" | "center" | "right" | null;
+
+/** GFM table: header row, delimiter row, body rows. Cells go through inlineMd, so HTML stays escaped. */
+function renderTable(header: string[], aligns: TableAlign[], rows: string[][]): string {
+  const attr = (i: number) => (aligns[i] ? ` style="text-align:${aligns[i]}"` : "");
+  const head = header.map((cell, i) => `<th scope="col"${attr(i)}>${inlineMd(cell)}</th>`).join("");
+  const body = rows
+    .map((cells) => `<tr>${header.map((_h, i) => `<td${attr(i)}>${inlineMd(cells[i] ?? "")}</td>`).join("")}</tr>`)
+    .join("");
+  // The wrapper scrolls horizontally so a wide table never widens the page.
+  return `<div class="ilwir-reading-table" role="region" aria-label="Table" tabindex="0"><table><thead><tr>${head}</tr></thead>${body ? `<tbody>${body}</tbody>` : ""}</table></div>`;
+}
 
 /** Render headings, paragraphs, semantic lists and quotations without raw HTML. */
 export function renderMd(md: string, options: { documentHasTitleH1?: boolean } = {}): string {
@@ -78,9 +100,32 @@ export function renderMd(md: string, options: { documentHasTitleH1?: boolean } =
   };
   const flushAll = () => { flushParagraph(); flushList(); flushQuote(); };
 
-  for (const raw of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index];
     const line = raw.trim();
     if (!line) { flushAll(); continue; }
+    const delimiter = lines[index + 1];
+    if (line.includes("|") && delimiter !== undefined && delimiter.includes("-") && tableDelimiterRe.test(delimiter)) {
+      const header = tableCells(line);
+      const marks = tableCells(delimiter);
+      // GFM: the delimiter row must have exactly as many cells as the header.
+      if (header.length === marks.length && (header.length > 1 || line.startsWith("|"))) {
+        flushAll();
+        const aligns = marks.map((mark): TableAlign =>
+          mark.startsWith(":") && mark.endsWith(":") ? "center" : mark.endsWith(":") ? "right" : mark.startsWith(":") ? "left" : null);
+        const rows: string[][] = [];
+        index += 2;
+        while (index < lines.length) {
+          const next = lines[index];
+          if (!next.trim() || !next.includes("|") || headingRe.test(next) || quoteRe.test(next)) break;
+          rows.push(tableCells(next));
+          index += 1;
+        }
+        index -= 1;
+        out.push(renderTable(header, aligns, rows));
+        continue;
+      }
+    }
     const heading = raw.match(headingRe);
     if (heading) {
       flushAll();

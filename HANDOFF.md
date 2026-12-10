@@ -1,3 +1,9 @@
+## 2026-12-10 MYT - Article body GFM tables
+
+- `renderMd` in src/lib/article-markdown.ts (used by /blog/$slug and the public session review reader) now renders GFM tables: header, alignment row, body rows, inside a horizontally scrolling `.ilwir-reading-table` wrapper styled in src/styles.css. No stored body text changed.
+- src/test/article-markdown-tables.test.ts 3/3; existing article renderer suites pass (16 tests total). Both reported stored bodies rendered read-only through the new code: 2 tables each, no leftover pipe paragraphs. Preview build OK. Browser and live-domain rendering not verified.
+
+
 ## 2026-12-05 MYT - Duas page a11y, hero perf, post-claim share
 
 - Branch fix/duas-page-a11y-perf-share. Claim dialog: focus-in, Tab trap, Escape, focus return (src/lib/dialog-a11y.ts, claim dialog only). Hero: Supabase render srcset + head preload. Gallery slides carry alt. Footer reserves the sticky buy bar height so policy links are not covered. New ShareClaimCard (WhatsApp) on the free receipt, member and guest. Focused tests: src/test/duas-page-a11y-share.test.tsx. No migrations, no production mutations from code. Merge and publish remain separate gates.
