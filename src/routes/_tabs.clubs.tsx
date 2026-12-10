@@ -31,12 +31,14 @@ import {
   type ClubCardData,
   type ClubTab,
 } from "@/lib/club-directory";
+import { brandingFromMatches, socialForRoute } from "@/lib/public-branding";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   // Spec 016 FR-016-30/31: full hub head + Breadcrumb + FAQPage (AEO).
-  head: () =>
+  head: ({ matches }: { matches?: unknown }) =>
     buildHubHead({
       path: "/clubs",
+      ogImage: socialForRoute(brandingFromMatches(matches), "global"),
       name: "Clubs",
       title: "Sports clubs & communities — ILWIR",
       description:
