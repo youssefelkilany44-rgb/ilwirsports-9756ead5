@@ -1,7 +1,7 @@
 name: prayer-window-test
 
-# Temporary: runs one test file on demand. Deleted once the prayer window
-# change is merged. Never on push, never on a schedule.
+# Temporary: runs one test file against the prayer-window branch on demand.
+# Deleted once that change is merged. Never on push, never on a schedule.
 on:
   workflow_dispatch:
 
@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: prayer-window
       - uses: actions/setup-node@v4
         with:
           node-version: 20
