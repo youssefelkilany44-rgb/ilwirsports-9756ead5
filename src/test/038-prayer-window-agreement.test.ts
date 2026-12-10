@@ -60,7 +60,9 @@ describe("session prayer window", () => {
     const strip = pills.filter((p) => p.key === "isha");
     expect(strip).toHaveLength(1);
 
-    const card = selectSessionWindowPrayer(pills, KICKOFF, END);
+    // The card selector works on {dt} candidates; the strip hands back {at}.
+    const candidates = pills.map((p) => ({ key: p.key, at: p.at, dt: p.at }));
+    const card = selectSessionWindowPrayer(candidates, KICKOFF, END);
     expect(card).not.toBeNull();
     expect(card?.relation).toBe("before");
     expect(card?.minutesGap).toBe(39);
@@ -68,7 +70,7 @@ describe("session prayer window", () => {
     // The assertion that would have caught the original bug: both surfaces
     // answer with the same prayer, not merely with some prayer.
     expect(card?.candidate.key).toBe(strip[0].key);
-    expect(card?.candidate.at).toBe(strip[0].at);
+    expect(card?.candidate.dt).toBe(strip[0].at);
   });
 
   it("includes a prayer 100 minutes before kickoff", () => {
