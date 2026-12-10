@@ -33,6 +33,7 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, LOW_STOCK_THRESHOLD, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
+import { resolveQuantityBreaks } from "@/lib/store/quantity-breaks";
 import { kindDisplayLabel } from "@/lib/store/merchandising-presentation";
 import { categoryOf, getStorefrontFilterOptions, matchesStorefrontFilter, normalizeStorefrontFilterId, STOREFRONT_FILTER_GROUPS } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
@@ -1146,6 +1147,32 @@ export function StorefrontProductCard({
   const purchasableVariants = variants.filter((variant) =>
     isVariantPurchasable(variant, { preorder: p.preorder }),
   );
+  // A card must never advertise a lower number than the pack the product page
+  // opens on. The 5-in-1 set is MYR 39 for one set in the grid but the page
+  // opens on the "Most popular" 2-set pack at MYR 69, which reads as bait. When
+  // the page's opening pack costs more than the cheapest purchasable package,
+  // the card price becomes that floor and is labelled "From". Products whose
+  // page opens on their cheapest package (ILWIR Obsidian Energy at MYR 35) are
+  // untouched.
+  const cardQuantityBreaks = resolveQuantityBreaks(p.metadata, variants, p.price_cents ?? 0);
+  const cardBadgeVariantId = cardQuantityBreaks?.find((tier) => tier.badge)?.variantId;
+  const cardOpeningVariant =
+    (cardBadgeVariantId ? variants.find((variant) => variant.id === cardBadgeVariantId) : undefined) ??
+    variants[0];
+  const cardOpeningCents = cardOpeningVariant?.price_cents ?? p.price_cents ?? 0;
+  const cardCheapestPackageCents = purchasableVariants.reduce<number | null>(
+    (min, variant) =>
+      typeof variant.price_cents === "number"
+        ? min === null
+          ? variant.price_cents
+          : Math.min(min, variant.price_cents)
+        : min,
+    null,
+  );
+  const cardFromCents =
+    cardCheapestPackageCents !== null && cardOpeningCents > cardCheapestPackageCents
+      ? cardCheapestPackageCents
+      : null;
   // Prefer honest server-computed badges; fall back to legacy "Limited"
   // metadata only when badges are absent (backwards compat). Filter by
   // admin-enabled types so toggling off hides the badge immediately.
@@ -1251,7 +1278,19 @@ export function StorefrontProductCard({
               {kindLabel}
             </p>
           )}
-          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined} />
+          <div className="flex flex-wrap items-baseline gap-1">
+            {cardFromCents !== null && (
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist">
+                {t("store.card.from")}
+              </span>
+            )}
+            <MemberPrice
+              priceCents={cardFromCents ?? p.price_cents}
+              currency={p.currency}
+              compact
+              freeLabel={p.billing_model === "free" ? t("store.price.free") : undefined}
+            />
+          </div>
           {hasSale && (
             <p className="mt-0.5 text-[10px] text-mist line-through">
               {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
