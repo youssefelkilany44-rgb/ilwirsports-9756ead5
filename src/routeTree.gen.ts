@@ -222,6 +222,7 @@ import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
 import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
+import { Route as DevPrayerStatesRouteImport } from './routes/dev.prayer-states'
 import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
@@ -333,6 +334,7 @@ import { Route as AdminSupportThreadIdRouteImport } from './routes/admin.support
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
+import { Route as ApiPublicLesHitpayWebhookRouteImport } from './routes/api.public.les-hitpay-webhook'
 import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
 import { Route as ApiPublicMarketingUnsubscribeRouteImport } from './routes/api.public.marketing-unsubscribe'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
@@ -1551,6 +1553,11 @@ const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
   path: '/dev/permission-denied',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevPrayerStatesRoute = DevPrayerStatesRouteImport.update({
+  id: '/dev/prayer-states',
+  path: '/dev/prayer-states',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevProofTilesRoute = DevProofTilesRouteImport.update({
   id: '/dev/proof-tiles',
   path: '/dev/proof-tiles',
@@ -2119,6 +2126,12 @@ const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
   path: '/api/public/firebase-config',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLesHitpayWebhookRoute =
+  ApiPublicLesHitpayWebhookRouteImport.update({
+    id: '/api/public/les-hitpay-webhook',
+    path: '/api/public/les-hitpay-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
   id: '/api/public/log-error',
   path: '/api/public/log-error',
@@ -3027,6 +3040,7 @@ export interface FileRoutesByFullPath {
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/prayer-states': typeof DevPrayerStatesRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -3139,6 +3153,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -3473,6 +3488,7 @@ export interface FileRoutesByTo {
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/prayer-states': typeof DevPrayerStatesRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -3584,6 +3600,7 @@ export interface FileRoutesByTo {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -3924,6 +3941,7 @@ export interface FileRoutesById {
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/prayer-states': typeof DevPrayerStatesRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -4037,6 +4055,7 @@ export interface FileRoutesById {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/les-hitpay-webhook': typeof ApiPublicLesHitpayWebhookRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
@@ -4377,6 +4396,7 @@ export interface FileRouteTypes {
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
+    | '/dev/prayer-states'
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
@@ -4489,6 +4509,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -4823,6 +4844,7 @@ export interface FileRouteTypes {
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
+    | '/dev/prayer-states'
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
@@ -4934,6 +4956,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -5273,6 +5296,7 @@ export interface FileRouteTypes {
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
+    | '/dev/prayer-states'
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
@@ -5386,6 +5410,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/les-hitpay-webhook'
     | '/api/public/log-error'
     | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
@@ -5630,6 +5655,7 @@ export interface RootRouteChildren {
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
   DevArenaTargetSetRoute: typeof DevArenaTargetSetRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
+  DevPrayerStatesRoute: typeof DevPrayerStatesRoute
   DevProofTilesRoute: typeof DevProofTilesRoute
   DevZoneVerifierRoute: typeof DevZoneVerifierRoute
   DmUserIdRoute: typeof DmUserIdRoute
@@ -5667,6 +5693,7 @@ export interface RootRouteChildren {
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
+  ApiPublicLesHitpayWebhookRoute: typeof ApiPublicLesHitpayWebhookRoute
   ApiPublicLogErrorRoute: typeof ApiPublicLogErrorRoute
   ApiPublicMarketingUnsubscribeRoute: typeof ApiPublicMarketingUnsubscribeRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
@@ -7255,6 +7282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevPermissionDeniedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dev/prayer-states': {
+      id: '/dev/prayer-states'
+      path: '/dev/prayer-states'
+      fullPath: '/dev/prayer-states'
+      preLoaderRoute: typeof DevPrayerStatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/proof-tiles': {
       id: '/dev/proof-tiles'
       path: '/dev/proof-tiles'
@@ -8030,6 +8064,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/firebase-config'
       fullPath: '/api/public/firebase-config'
       preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/les-hitpay-webhook': {
+      id: '/api/public/les-hitpay-webhook'
+      path: '/api/public/les-hitpay-webhook'
+      fullPath: '/api/public/les-hitpay-webhook'
+      preLoaderRoute: typeof ApiPublicLesHitpayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/log-error': {
@@ -9753,6 +9794,7 @@ const rootRouteChildren: RootRouteChildren = {
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
   DevArenaTargetSetRoute: DevArenaTargetSetRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
+  DevPrayerStatesRoute: DevPrayerStatesRoute,
   DevProofTilesRoute: DevProofTilesRoute,
   DevZoneVerifierRoute: DevZoneVerifierRoute,
   DmUserIdRoute: DmUserIdRoute,
@@ -9790,6 +9832,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
+  ApiPublicLesHitpayWebhookRoute: ApiPublicLesHitpayWebhookRoute,
   ApiPublicLogErrorRoute: ApiPublicLogErrorRoute,
   ApiPublicMarketingUnsubscribeRoute: ApiPublicMarketingUnsubscribeRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
