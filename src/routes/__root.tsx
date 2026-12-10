@@ -53,7 +53,7 @@ import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { I18nDirEffect, LocaleStoreProvider, useI18n } from "@/lib/i18n";
+import { I18nDirEffect, LocaleStoreProvider, loadLocaleDict, useI18n } from "@/lib/i18n";
 import { resolveRequestLocale } from "@/lib/locale-resolution";
 import { getRootDocumentAttributesFromCookieHeader } from "@/lib/root-document-attrs";
 import { createIsomorphicFn } from "@tanstack/react-start";
@@ -403,11 +403,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   loader: async () => {
     const locale = getRequestLocale();
     const adCountry = getTrustedAdCountry();
+    // The active dictionary is resolved here so it exists before the first
+    // render on both sides: the server renders with it, and the client hydrates
+    // with the same strings instead of flashing English. English lives in the
+    // entry chunk, so only the other seven locales are carried in the payload.
+    const localeDict =
+      locale.requestLocale.locale === "en"
+        ? undefined
+        : await loadLocaleDict(locale.requestLocale.locale).catch(() => undefined);
     // The standalone Arena must never depend on a server round-trip during
     // offline reload. Its game, voice and goals use local persisted state.
     if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/arena" &&
       navigator.onLine === false) {
-      return { ...locale, adCountry: null, branding: FALLBACK_PUBLIC_BRANDING, adNetwork: DEFAULT_AD_PROVIDER_SETTINGS };
+      return {
+        ...locale,
+        localeDict,
+        adCountry: null,
+        branding: FALLBACK_PUBLIC_BRANDING,
+        adNetwork: DEFAULT_AD_PROVIDER_SETTINGS,
+      };
     }
     // Both requests are independent public settings reads. Awaiting them in
     // series added a full extra backend round trip to the SSR TTFB of every
@@ -419,6 +433,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ]);
     return {
       ...locale,
+      localeDict,
       adCountry,
       branding,
       adNetwork,
@@ -616,7 +631,12 @@ function RootDocumentShell({ children }: { children: import("react").ReactNode }
 }
 
 function RootComponent() {
-  const { requestLocale, adCountry = null, adNetwork = DEFAULT_AD_PROVIDER_SETTINGS } = Route.useLoaderData();
+  const {
+    requestLocale,
+    localeDict,
+    adCountry = null,
+    adNetwork = DEFAULT_AD_PROVIDER_SETTINGS,
+  } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -993,7 +1013,7 @@ function RootComponent() {
   return (
     <AdRegionContext.Provider value={adCountry}>
     <AdProviderContext.Provider value={adNetwork}>
-    <LocaleStoreProvider initial={requestLocale.locale}>
+    <LocaleStoreProvider initial={requestLocale.locale} dict={localeDict}>
     <QueryClientProvider client={queryClient}>
       {/* One place, app-wide: honour the OS "reduce motion" preference for
           every framer-motion animation that doesn't check it itself. */}
