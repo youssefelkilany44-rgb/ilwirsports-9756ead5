@@ -19,14 +19,18 @@ import { countryForLegacyCitySlug } from "@/lib/seo-i18n";
 const DEAD_URL_SPORTS: ReadonlySet<string> = new Set([...SUPPORTED_SPORT_SLUGS, "cricket", "rugby"]);
 
 /** Sports that have a /sports/{sport} hub. The redirect is still verified live before it is sent. */
+// Verified against the live site on 12 Dec 2026, not against a list: these are
+// the /sports/{sport} hubs that answer 200. "running" and "volleyball" were in
+// this set and 404, so a retired sport-city URL was redirected into a dead page
+// instead of 410. "padel" answers 200 and was missing, so its retired city URLs
+// 410'd instead of redirecting to a hub that exists.
 export const HUB_SPORTS: ReadonlySet<string> = new Set([
   "football",
   "futsal",
   "basketball",
   "badminton",
   "pickleball",
-  "running",
-  "volleyball",
+  "padel",
 ]);
 
 const LOCALE_SEGMENT = /^[a-z]{2}-[a-z]{2}$/i;
