@@ -11,7 +11,9 @@ const white = `[${SPACE}]*`;
 // mid-string ("Evening [qa] football") is a real session, not a QA row. The same
 // rule runs against products, articles, clubs, leagues and tournaments, so a
 // substring match here would archive real catalogue rows.
-export const SESSION_QA_POSTGRES_PATTERN = `^${white}\\[[qQ][aA]\\]|${boundary}[qQ][aA]-|${boundary}[pP][rR][oO][bB][eE]${endBoundary}|^${white}[kK][lL][kK][lL][kK][kK]${white}$|^${white}[kK][lL][lL]+${white}$`;
+// The final branch matches "QA Team Sheet Series Test", not "QATAR Cup" or
+// "Qatar League": QA must be followed immediately by a non-word character or end of string.
+export const SESSION_QA_POSTGRES_PATTERN = `^${white}\\[[qQ][aA]\\]|${boundary}[qQ][aA]-|${boundary}[pP][rR][oO][bB][eE]${endBoundary}|^${white}[kK][lL][kK][lL][kK][kK]${white}$|^${white}[kK][lL][lL]+${white}$|^${white}[qQ][aA]${endBoundary}`;
 export const SESSION_QA_TITLE_PATTERN = new RegExp(SESSION_QA_POSTGRES_PATTERN);
 
 export function isQaSessionTitle(title: unknown): boolean {
