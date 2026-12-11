@@ -68,7 +68,7 @@ export function SessionAccessRequestsSection({ sessionId }: { sessionId: string 
   const [range, setRange] = useState<RangeKey>("30");
   const rangeDays = RANGE_OPTIONS.find((r) => r.key === range)?.days ?? null;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["session-access-requests", sessionId],
     queryFn: async () => {
       try {
@@ -301,6 +301,18 @@ export function SessionAccessRequestsSection({ sessionId }: { sessionId: string 
       {isLoading ? (
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-mist">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
+      ) : error ? (
+        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
+          <p className="font-semibold">Couldn't load access requests.</p>
+          <p className="mt-1 text-xs opacity-80">{String((error as Error)?.message ?? "Unknown error")}</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-3 rounded-full border border-white/20 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em]"
+          >
+            Try again
+          </button>
         </div>
       ) : reqs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-3 text-[12px] text-mist">

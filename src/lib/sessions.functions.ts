@@ -2964,48 +2964,42 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
     });
     if ("error" in auth) return [];
     const { supabase, userId } = auth;
+
     const { data: sess, error: sessError } = await supabase
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
       .maybeSingle();
-    if (sessError || !sess) {
-      console.error(
-        JSON.stringify({
-          fn: "listSessionAccessRequests",
-          level: "error",
-          msg: "session lookup failed",
-          sessionId: data.session_id,
-          userId,
-          code: (sessError as any)?.code,
-          message: sessError?.message,
-        }),
-      );
-      return [];
+    if (sessError) {
+      throw new Error(`listSessionAccessRequests: session lookup failed — ${sessError.message}`);
     }
+    if (!sess) return [];
     if (sess.host_id !== userId) return [];
+
     const { data: rows, error } = await supabase
       .from("session_access_requests")
-      .select(
-        "id, user_id, status, message, created_at, decided_at, profiles:user_id(display_name, avatar_url, username)",
-      )
+      .select("id, user_id, status, message, created_at, decided_at")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) {
-      console.error(
-        JSON.stringify({
-          fn: "listSessionAccessRequests",
-          level: "error",
-          msg: "query failed",
-          sessionId: data.session_id,
-          userId,
-          code: (error as any).code,
-          message: error.message,
-        }),
-      );
-      return [];
+      throw new Error(`listSessionAccessRequests: request query failed — ${error.message}`);
     }
-    return rows ?? [];
+    if (!rows || rows.length === 0) return [];
+
+    const ids = Array.from(new Set(rows.map((r: any) => r.user_id)));
+    const { data: profs, error: profErr } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, username")
+      .in("id", ids);
+    if (profErr) {
+      throw new Error(`listSessionAccessRequests: profile lookup failed — ${profErr.message}`);
+    }
+    const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
+
+    return rows.map((r: any) => ({
+      ...r,
+      profiles: byId.get(r.user_id) ?? null,
+    }));
   });
 
 /** Conversion metrics for a Request Approval session. Host-only.
