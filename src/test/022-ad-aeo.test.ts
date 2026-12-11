@@ -199,6 +199,36 @@ afterEach(() => {
 });
 
 describe("Spec 022 AD T109 answer-first content", () => {
+  it.each(["#", "##", "###", "####", "#####", "######"])("uses the body FAQ instead of generated FAQs for a %s heading, preserving FAQPage", (level) => {
+    const article = {
+      title: "A grounded futsal guide",
+      body_md: `${level} Frequently Asked Questions\n\n### Where can we play?\n\nAt the public venue.`,
+      related: [],
+      rails: null,
+      faq: [{ question: "Where can we play?", answer: "At the public venue." }],
+    };
+    state.routeData = article;
+    const BlogArticle = BlogArticleRoute.options.component as React.ComponentType;
+    render(React.createElement(BlogArticle));
+    expect(screen.getAllByRole("heading", { name: /^frequently asked questions$/i })).toHaveLength(1);
+    expect(screen.getAllByText("Where can we play?")).toHaveLength(1);
+    expect(screen.getAllByText("At the public venue.")).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Frequently asked questions" })).not.toBeInTheDocument();
+    expect(blogArticleHead(article).find((node) => node["@type"] === "FAQPage")?.mainEntity).toEqual([
+      { "@type": "Question", name: "Where can we play?", acceptedAnswer: { "@type": "Answer", text: "At the public venue." } },
+    ]);
+  });
+
+  it.each(["Frequently asked questions", "## Frequently asked questions about venues", "<!--\n## Frequently asked questions\n-->"])("keeps generated FAQs when the body has no matching rendered heading: %s", (body) => {
+    state.routeData = {
+      title: "A grounded futsal guide", body_md: body, related: [], rails: null,
+      faq: [{ question: "Where can we play?", answer: "At the public venue." }],
+    };
+    const BlogArticle = BlogArticleRoute.options.component as React.ComponentType;
+    render(React.createElement(BlogArticle));
+    expect(screen.getByRole("region", { name: "Frequently asked questions" })).toHaveTextContent("Where can we play?");
+  });
+
   it("presents each guide intro as an answer-first summary", () => {
     render(
       React.createElement(BlogPost, {

@@ -324,6 +324,9 @@ function ArticleSocialBlock({ articleId }: { articleId: string }) {
 
 function BlogArticle() {
   const a = Route.useLoaderData();
+  const bodyHtml = renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title), { documentHasTitleH1: true });
+  const bodyHasFaqHeading = Array.from(bodyHtml.matchAll(/<h[1-6]>(.*?)<\/h[1-6]>/g))
+    .some((heading) => /^frequently asked questions$/i.test((heading[1] ?? "").replace(/<[^>]*>/g, "").trim()));
   const visibleFaqs = normalizeArticleFaqs((a as any).faq);
   const byline = linkedArticleAuthor(a.author_byline);
 
@@ -399,10 +402,10 @@ function BlogArticle() {
       {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} />}
       <div
         className="ilwir-reading-content mx-auto mt-12"
-        dangerouslySetInnerHTML={{ __html: renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title), { documentHasTitleH1: true }) }}
+        dangerouslySetInnerHTML={{ __html: bodyHtml }}
       />
       {a.product_link && <ArticleProductBridge product={a.product_link} articleSlug={a.slug} compact />}
-      {visibleFaqs.length > 0 && (
+      {!bodyHasFaqHeading && visibleFaqs.length > 0 && (
         <section aria-label="Frequently asked questions" className="mx-auto mt-14 max-w-[66ch]">
           <p className="text-[11px] font-bold uppercase tracking-[0.20em] text-gold">Helpful details</p>
           <h2 className="mt-2 font-display text-2xl font-bold leading-snug text-pearl sm:text-3xl">
