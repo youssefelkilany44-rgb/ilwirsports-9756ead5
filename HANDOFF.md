@@ -1,3 +1,11 @@
+## 2026-12-11 MYT - Editorial decline receipts and tolerant JSON parse
+
+- Migration drizzle/migrations/0011_article_agent_runs_allow_decline_kind.sql (applied live, verified via pg_constraint) adds 'decline' to article_agent_runs_kind_check; slot 1..10 and UNIQUE (run_day, kind, slot) unchanged. Mirror: supabase/migrations/20261211020000_mirror_drizzle_article_agent_runs_allow_decline_kind.sql.
+- src/lib/article-editorial-autopilot.server.ts: every pre-claim return (disabled, dry_run, gateway_missing, no_new_topic, source_unavailable, provider_unavailable, daily_budget_full) upserts one row per Malaysia date (kind 'decline', slot 1, status 'skipped', detail 'editorial_declined:<state>', claimed_at = finished_at = now) via recordEditorialDecline; best-effort with console.error; never touches hub/product/review/hero rows. The backoff read and today's hub count filter kind = 'hub', so they do not see decline rows.
+- src/lib/article-editorial-gateway-response.ts: after the fence unwrap, a failed JSON.parse falls back to the first balanced JSON object; all error names and guards kept. Worker retries the provider ONCE on editorial_response_invalid_json with a stricter format instruction inside the same claimed slot; a failed retry records the existing failure detail and finishes failed. Worst-case lane time is now two 75 s provider calls.
+- Tests: src/test/editorial-decline-receipt-and-json-retry.test.ts 20/20. R209 commentary assertion updated for the tolerant parse; R217 source_unavailable string updated. Pre-existing stale failures left untouched: R209/R225 prompt-size strings (1200-1450, max_tokens 8000, 65 s), R217 topic count 52 vs 28, two 036-home-agent-pulse cases. No live tick was run; the first decline row will appear on the next scheduled tick after publish.
+
+
 ## 2026-12-10 MYT - Article table container fit
 
 - Updated only `.ilwir-reading-table` layout rules in src/styles.css: fixed 100%-wide tables with wrapping cells and sticky headers on desktop, with a 34rem table minimum only below 30rem so the existing wrapper scrolls on narrow screens. No article content or renderer changes.

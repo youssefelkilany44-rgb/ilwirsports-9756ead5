@@ -62,7 +62,7 @@ describe("Spec036 R217 verifiable information gain and bounded provider output",
     const claim = worker.indexOf('claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit)');
     expect(evidence).toBeGreaterThan(0);
     expect(claim).toBeGreaterThan(evidence);
-    expect(worker).toContain('empty("source_unavailable")');
+    expect(worker).toContain('decline("source_unavailable"');
     expect(worker).toContain('information_gain: "verified_public_session_count_by_city"');
     expect(worker).toContain("public_sessions_snapshot: {");
     expect(worker).toContain("cities: evidence.cities.map(({ city, count }) => ({ city, count }))");

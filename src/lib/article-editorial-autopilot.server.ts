@@ -39,6 +39,37 @@ export type EditorialPublishingResult = {
 const empty = (state: EditorialPublishingResult["state"]): EditorialPublishingResult =>
   ({ state, slug: null, readiness: null, blockers: [], sitemap: "not_requested", attempted: false });
 
+/** States that stop the editorial lane BEFORE any paid AI slot is claimed. */
+export type EditorialDeclineState = "disabled" | "dry_run" | "gateway_missing" | "no_new_topic"
+  | "source_unavailable" | "provider_unavailable" | "daily_budget_full";
+
+/**
+ * Durable receipt for an early decline: one row per Malaysia date under
+ * kind 'decline', slot 1, refreshed on every decline so its timestamp shows
+ * the most recent stop. It never reads or writes the hub, product, review or
+ * hero rows, so it cannot consume AI budget. Best-effort: a ledger failure is
+ * logged and never changes the tick's outcome.
+ */
+export async function recordEditorialDecline(db: Db, state: EditorialDeclineState): Promise<void> {
+  console.error("[article-editorial] declined before claim", state);
+  try {
+    const now = new Date().toISOString();
+    const { error } = await db.from("article_agent_runs" as never)
+      .upsert({
+        run_day: malaysiaDate(), kind: "decline", slot: 1, status: "skipped",
+        detail: "editorial_declined:" + state, claimed_at: now, finished_at: now,
+      } as never, { onConflict: "run_day,kind,slot" });
+    if (error) console.error("[article-editorial] decline receipt not written", error.code ?? "unknown");
+  } catch (error) {
+    console.error("[article-editorial] decline receipt not written", error instanceof Error ? error.name : "unknown");
+  }
+}
+
+/** Appended to the single retry after an unparseable reply. Format only. */
+export const EDITORIAL_STRICT_JSON_RETRY_INSTRUCTION =
+  "IMPORTANT FORMAT CORRECTION: your previous reply was not valid JSON. Reply with a single compact JSON object only. " +
+  "Escape every newline (as \\n) and every double quote (as \\\") inside string values. No commentary, no Markdown code fences, nothing before or after the object.";
+
 export function editorialDailyLimit(value: string | undefined): number {
   if (value === undefined) return 5;
   if (!/^[0-9]+$/.test(value.trim())) return 0; // invalid config fails closed
@@ -84,12 +115,16 @@ export async function runEditorialPublishingTick(
   searchSignals?: SearchSignals,
 ): Promise<EditorialPublishingResult> {
   const dailyLimit = editorialDailyLimit(env.ILWIR_AGENT_EDITORIAL_DAILY_LIMIT);
-  if (dailyLimit <= 0) return empty("disabled");
-  if (env.ILWIR_AGENT_DRY_RUN === "1") return empty("dry_run");
+  const decline = async (state: EditorialDeclineState, blockers: string[] = []): Promise<EditorialPublishingResult> => {
+    await recordEditorialDecline(db, state);
+    return { ...empty(state), blockers };
+  };
+  if (dailyLimit <= 0) return decline("disabled");
+  if (env.ILWIR_AGENT_DRY_RUN === "1") return decline("dry_run");
   const lovableKey = env.LOVABLE_API_KEY?.trim();
   const directGeminiKey = env.GEMINI_API_KEY?.trim();
   const preferDirectGemini = env.ILWIR_ARTICLE_USE_DIRECT_GEMINI === "1" && Boolean(directGeminiKey);
-  if (!lovableKey && !directGeminiKey) return empty("gateway_missing");
+  if (!lovableKey && !directGeminiKey) return decline("gateway_missing");
   // Read all title/slug identities, INCLUDING manual content and drafts.
   // Never adopt, rewrite, change authorship or auto-publish any existing row.
   const { data: existing, error: listError } = await db.from("articles")
@@ -107,14 +142,14 @@ export async function runEditorialPublishingTick(
     ?? (autocompleteTopicsEnabled(env)
       ? pickAutocompleteEditorialTopic(inventory, await loadAutocompleteMemoryRows(db as never))
       : null);
-  if (!candidate) return empty("no_new_topic");
+  if (!candidate) return decline("no_new_topic");
 
   // R217: cite a genuine, timestamped public sessions inventory rather than
   // filling a large article with unverified city or venue claims. Preflight
   // BEFORE claiming a paid AI slot; unavailable data cannot be invented.
   const evidence = await readEditorialPublicSessionEvidence(db, candidate.sport);
   if (!evidence) {
-    return { ...empty("source_unavailable"), blockers: ["editorial_public_session_evidence_unavailable"] };
+    return decline("source_unavailable", ["editorial_public_session_evidence_unavailable"]);
   }
 
   // No paid retry storm: two consecutive recent provider failures pause only
@@ -127,16 +162,16 @@ export async function runEditorialPublishingTick(
     .gte("claimed_at", new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString())
     .order("claimed_at", { ascending: false }).limit(8);
   if (recentProviderError) {
-    return { ...empty("provider_unavailable"), blockers: ["editorial_provider_health_unavailable"] };
+    return decline("provider_unavailable", ["editorial_provider_health_unavailable"]);
   }
   if (editorialProviderShouldPause((recentProviderRuns ?? []) as Array<{
     status: string | null; detail: string | null; claimed_at: string | null;
   }>)) {
-    return { ...empty("provider_unavailable"), blockers: ["editorial_provider_recent_failure_backoff"] };
+    return decline("provider_unavailable", ["editorial_provider_recent_failure_backoff"]);
   }
 
   const claim = await claimDailyArticleSlot(db, "hub", malaysiaDate(), dailyLimit);
-  if (!claim) return empty("daily_budget_full");
+  if (!claim) return decline("daily_budget_full");
   const result: EditorialPublishingResult = { ...empty("failed"), slug: candidate.slug, attempted: true };
   const finish = async (status: "completed" | "skipped" | "failed", detail: string) => {
     const { error } = await db.from("article_agent_runs" as never)
@@ -152,7 +187,9 @@ export async function runEditorialPublishingTick(
       : "https://ai.gateway.lovable.dev/v1/chat/completions";
     const apiKey = useDirectGemini ? directGeminiKey! : lovableKey!;
     const model = useDirectGemini ? "gemini-2.5-flash" : "google/gemini-2.5-flash";
-    const response = await providerFetch(endpoint, {
+    // One request shape for the first call and the single format-only retry.
+    // Both run inside the slot claimed above: no second budget claim.
+    const requestGuide = async (formatCorrection?: string) => await providerFetch(endpoint, {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -162,11 +199,12 @@ export async function runEditorialPublishingTick(
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: instructions.system },
-          { role: "user", content: instructions.user },
+          { role: "user", content: formatCorrection ? instructions.user + "\n\n" + formatCorrection : instructions.user },
         ],
       }),
       signal: AbortSignal.timeout(75_000),
     });
+    let response = await requestGuide();
     if (!response.ok) {
       result.state = "provider_unavailable";
       result.blockers = ["editorial_gateway_http_" + String(response.status)];
@@ -175,10 +213,24 @@ export async function runEditorialPublishingTick(
     }
     // Validate provider finish reason, framing and schema before touching CMS.
     // A truncated JSON response must NEVER become an agent-owned draft.
-    const payload: unknown = await response.json();
+    let payload: unknown = await response.json();
     let generated: GeneratedGuide;
     try {
-      generated = parseEditorialGatewayCompletion(payload);
+      try {
+        generated = parseEditorialGatewayCompletion(payload);
+      } catch (firstError) {
+        if (!(firstError instanceof Error) || firstError.message !== "editorial_response_invalid_json") throw firstError;
+        // Retry ONCE with a stricter format instruction, same claimed slot.
+        response = await requestGuide(EDITORIAL_STRICT_JSON_RETRY_INSTRUCTION);
+        if (!response.ok) {
+          result.state = "provider_unavailable";
+          result.blockers = ["editorial_gateway_http_" + String(response.status)];
+          await finish("failed", result.blockers[0]);
+          return result;
+        }
+        payload = await response.json();
+        generated = parseEditorialGatewayCompletion(payload);
+      }
     } catch (error) {
       const code = error instanceof Error ? error.message : "editorial_response_empty";
       // Non-PII, categorical evidence only. Never persist prompt/model text,

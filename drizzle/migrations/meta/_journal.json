@@ -78,6 +78,13 @@
       "when": 1796140908440,
       "tag": "0010_harden_membership_admin_and_share_referral",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796954685650,
+      "tag": "0011_article_agent_runs_allow_decline_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,34 @@ function record(v: unknown): v is JsonMap {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+/**
+ * First '{' and its matching '}', respecting quoted strings and escapes.
+ * Returns null when no complete object exists (for example a cut-off reply).
+ */
+export function firstBalancedJsonObject(text: string): string | null {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
 /** Keep error receipts categorical: never log AI body, raw GSC query or prompt. */
 export function parseEditorialGatewayCompletion(payload: unknown): GeneratedGuide {
   if (!record(payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
@@ -42,7 +70,16 @@ export function parseEditorialGatewayCompletion(payload: unknown): GeneratedGuid
   if (fence) contents = fence[1].trim();
   let output: unknown;
   try { output = JSON.parse(contents); }
-  catch { throw new Error("editorial_response_invalid_json"); }
+  catch {
+    // Tolerant second attempt: parse ONLY the first complete, balanced JSON
+    // object in the reply (stray commentary before or after it is dropped).
+    // Nothing is repaired or completed: an unbalanced or unparseable object
+    // still fails, and every schema guard below still applies.
+    const balanced = firstBalancedJsonObject(contents);
+    if (balanced === null) throw new Error("editorial_response_invalid_json");
+    try { output = JSON.parse(balanced); }
+    catch { throw new Error("editorial_response_invalid_json"); }
+  }
   if (!record(output)
     || typeof output.body_md !== "string"
     || typeof output.excerpt !== "string"

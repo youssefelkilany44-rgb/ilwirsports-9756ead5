@@ -48,7 +48,9 @@ describe("Spec036 R209 safe structured editorial generation",()=>{
   });
   it("unwraps only a complete JSON code-fence, not a fragment or explanation",()=>{
     expect(parseEditorialGatewayCompletion(completion("\uFEFF```json\n"+JSON.stringify(ready)+"\n```"))).toEqual(ready);
-    expect(()=>parseEditorialGatewayCompletion(completion("Explanation: "+JSON.stringify(ready)))).toThrow("editorial_response_invalid_json");
+    // Owner change 2026-12-11: commentary around one complete object is tolerated; a fragment is still rejected.
+    expect(parseEditorialGatewayCompletion(completion("Explanation: "+JSON.stringify(ready)))).toEqual(ready);
+    expect(()=>parseEditorialGatewayCompletion(completion("Explanation: "+JSON.stringify(ready).slice(0,-1)))).toThrow("editorial_response_invalid_json");
   });
   it("rejects provider truncation *before* trying to parse potentially valid partial content",()=>{
     expect(()=>parseEditorialGatewayCompletion(completion(JSON.stringify(ready),"length"))).toThrow("editorial_output_truncated");
