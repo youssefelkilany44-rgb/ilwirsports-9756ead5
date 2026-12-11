@@ -71,12 +71,8 @@ export function SessionAccessRequestsSection({ sessionId }: { sessionId: string 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["session-access-requests", sessionId],
     queryFn: async () => {
-      try {
-        const result = await listFn({ data: { session_id: sessionId } });
-        return Array.isArray(result) ? result : [];
-      } catch {
-        return [];
-      }
+      const result = await listFn({ data: { session_id: sessionId } });
+      return Array.isArray(result) ? result : [];
     },
   });
 
