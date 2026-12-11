@@ -706,9 +706,9 @@ function UniversalSearchResults({
               </Avatar>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-[14px] font-semibold text-pearl">{c.name}</p>
+                  <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-pearl">{c.name}</p>
                   {c.is_member && (
-                    <span className="rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gold)]">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gold)]">
                       {t("chats.results.member")}
                     </span>
                   )}
@@ -737,9 +737,9 @@ function UniversalSearchResults({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-[14px] font-semibold text-pearl">{s.title}</p>
+                  <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-pearl">{s.title}</p>
                   {s.is_participant && (
-                    <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
                       {t("chats.results.joined")}
                     </span>
                   )}
