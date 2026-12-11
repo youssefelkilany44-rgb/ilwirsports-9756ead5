@@ -75,6 +75,7 @@ import { splitQrPreflightFeedback } from "@/lib/sessions/split-halves-qr-feedbac
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
 import { track } from "@/lib/analytics";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { classifyCreateRefusal, createRefusalText, type CreateRefusal } from "@/lib/session-create-refusal";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import {
@@ -260,7 +261,9 @@ const DEFINITE_CREATE_REFUSAL_RE =
   /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|SPLIT_HALVES_QR_UNTRUSTED:|SPLIT_HALVES_QR_UNREADABLE:|SPLIT_HALVES_QR_NOT_REUSABLE:|SPLIT_HALVES_QR_STORAGE_UNAVAILABLE:|SPLIT_HALVES_QR_SERVER_UNAVAILABLE:|SPLIT_HALVES_QR_IMAGE_TOO_LARGE:|SPLIT_HALVES_ATTESTATION_INPUT_INVALID|SPLIT_HALVES_ATTESTATION_UNAVAILABLE|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
 function isDefiniteCreateRefusal(message: string) {
-  return DEFINITE_CREATE_REFUSAL_RE.test(message.trim());
+  // The classifier adds refusals raised before any commit that the pattern
+  // above predates (input validation, expired sign-in, missing payment QR).
+  return DEFINITE_CREATE_REFUSAL_RE.test(message.trim()) || classifyCreateRefusal(message) !== null;
 }
 
 type CreateOutcome = "idle" | "submitting" | "delayed" | "unknown" | "succeeded";
@@ -354,6 +357,9 @@ function NewSessionEditor() {
   // the completion scene open without claiming success, and neither ever
   // triggers a second create.
   const [createOutcome, setCreateOutcome] = useState<CreateOutcome>("idle");
+  // A server refusal stays on screen beside the Create button until the host
+  // dismisses it or tries again; a toast alone can be missed.
+  const [createRefusal, setCreateRefusal] = useState<{ refusal: CreateRefusal; text: string } | null>(null);
   const recoveryTimerRef = useRef<number | null>(null);
   // Once the row exists, a still-pending draft debounce must not rewrite the
   // draft we just cleared on the way to the session page.
@@ -656,6 +662,9 @@ function NewSessionEditor() {
 
   useEffect(() => () => clearRecoveryTimer(), []);
 
+  const openMembership = () => navigate({ to: "/membership" as never });
+  const openSignIn = () => navigate({ to: "/login", search: { redirect: "/sessions/new" } as never });
+
   async function submit() {
     const createForm = canonicalizeLineupCapacity(form);
     const requestedFormation = createForm.lineup?.enabled
@@ -719,6 +728,7 @@ function NewSessionEditor() {
     }
     const createAttemptedAt = new Date().toISOString();
     setSubmitting(true);
+    setCreateRefusal(null);
     // A previous attempt must never leak its real id into this attempt's scene.
     setLiveSessionId(null);
     createSucceededRef.current = false;
@@ -1006,18 +1016,19 @@ function NewSessionEditor() {
       }
       setCreateOutcome("idle");
       setCompletion(null);
-      if (msg.startsWith("MEMBERSHIP_REQUIRED:")) {
-        const human = msg.split(":").slice(2).join(":") || t("sessions.create.upgrade.required");
-        toast.error(human, {
-          action: { label: t("sessions.create.upgrade.cta"), onClick: () => navigate({ to: "/membership" as never }) },
-        });
-      } else if (msg.startsWith("SPLIT_HALVES_QR_")) {
-        toast.error(splitQrPreflightFeedback(msg.split(":")[0]).message);
-      } else if (msg.startsWith("SPLIT_HALVES_ATTESTATION_")) {
-        toast.error(t("sessions.create.err.paymentVerify"));
-      } else {
-        toast.error(msg);
-      }
+      // Every definite refusal is shown in plain language at the Create button.
+      // Raw server codes are never rendered.
+      const refusal: CreateRefusal = classifyCreateRefusal(msg) ?? { code: "UNMAPPED_REFUSAL" };
+      const text = createRefusalText(refusal, t);
+      setCreateRefusal({ refusal, text });
+      toast.error(
+        text,
+        refusal.action === "membership"
+          ? { action: { label: t("sessions.create.refusal.membershipCta"), onClick: openMembership } }
+          : refusal.action === "sign_in"
+            ? { action: { label: t("sessions.create.refusal.signInCta"), onClick: openSignIn } }
+            : undefined,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -1434,7 +1445,43 @@ function NewSessionEditor() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <StickyActionBar data-create-session-next-bar>
+      <StickyActionBar data-create-session-next-bar innerClassName="flex-wrap">
+        {createRefusal && (
+          <div
+            role="alert"
+            data-testid="session-create-refusal"
+            data-refusal-code={createRefusal.refusal.code}
+            className="basis-full rounded-2xl border border-[var(--banner-warning-border)] bg-[var(--banner-warning-bg)] p-3 text-[var(--banner-warning-fg)]"
+          >
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+                  <AlertTriangle aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t("sessions.create.refusal.title")}</span>
+                </p>
+                <p className="mt-1 text-sm leading-snug">{createRefusal.text}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateRefusal(null)}
+                className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs font-semibold underline underline-offset-2"
+              >
+                {t("sessions.create.refusal.dismiss")}
+              </button>
+            </div>
+            {createRefusal.refusal.action && (
+              <button
+                type="button"
+                onClick={createRefusal.refusal.action === "membership" ? openMembership : openSignIn}
+                className="mt-2 inline-flex min-h-11 items-center rounded-full border border-current px-4 text-sm font-semibold"
+              >
+                {createRefusal.refusal.action === "membership"
+                  ? t("sessions.create.refusal.membershipCta")
+                  : t("sessions.create.refusal.signInCta")}
+              </button>
+            )}
+          </div>
+        )}
         {step > 0 && (
           <PremiumButton variant="ghost" size="lg" onClick={back} className="flex-1">
             <ArrowLeft className="h-4 w-4" /> {t("sessions.create.nav.back")}

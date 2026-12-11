@@ -87,6 +87,15 @@ vi.mock("@tanstack/react-start", () => {
     useServerFn: (fn: unknown) => fn,
     createMiddleware: () => chain,
     createServerFn: () => chain,
+    createServerOnlyFn: (fn: unknown) => fn,
+    // i18n reads the request cookie through an isomorphic accessor; in the
+    // test harness it is always the browser branch (null).
+    createIsomorphicFn: () => {
+      const iso: any = () => null;
+      iso.client = () => iso;
+      iso.server = () => iso;
+      return iso;
+    },
   };
 });
 
@@ -514,6 +523,12 @@ describe("027 US1 unknown and refused outcomes", () => {
     expect(screen.queryByTestId("completion-pending")).toBeNull();
     expect(sessionDestinations()).toHaveLength(0);
     expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    // The refusal is written beside the Create button in plain language.
+    const refusal = await screen.findByTestId("session-create-refusal");
+    expect(refusal.getAttribute("role")).toBe("alert");
+    expect(refusal.textContent).toMatch(/free plan includes 2 active sessions/i);
+    expect(refusal.textContent).toMatch(/ILWIR\+/);
+    expect(refusal.textContent).not.toMatch(/MEMBERSHIP_REQUIRED|host\.unlimited/);
     // Editable again: the create control is not left in a loading state.
     expect(createButton()).toBeTruthy();
   });
