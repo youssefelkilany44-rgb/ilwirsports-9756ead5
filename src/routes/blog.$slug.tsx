@@ -47,10 +47,11 @@ export function buildArticleTitleTag(baseTitle: string): string {
   if (withBrand.length <= ARTICLE_TITLE_TAG_MAX) return withBrand;
   if (base.length <= ARTICLE_TITLE_TAG_MAX) return base;
 
-  const cut = base.slice(0, ARTICLE_TITLE_TAG_MAX);
-  if (/\s/.test(base.charAt(ARTICLE_TITLE_TAG_MAX))) return cut.trimEnd();
-  const lastWordBoundary = cut.lastIndexOf(" ");
-  return (lastWordBoundary >= 0 ? cut.slice(0, lastWordBoundary) : cut).trimEnd();
+  for (const sep of [": ", " | ", " - ", ". "]) {
+    const at = base.lastIndexOf(sep, ARTICLE_TITLE_TAG_MAX);
+    if (at >= 35) return base.slice(0, at).trimEnd();
+  }
+  return base;
 }
 
 function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: string }> {
