@@ -326,7 +326,7 @@ function BlogArticle() {
   const a = Route.useLoaderData();
   const bodyHtml = renderMd(withoutRepeatedArticleTitle(a.body_md ?? "", a.title), { documentHasTitleH1: true });
   const bodyHasFaqHeading = Array.from(bodyHtml.matchAll(/<h[1-6]>(.*?)<\/h[1-6]>/g))
-    .some((heading) => /^frequently asked questions$/i.test((heading[1] ?? "").replace(/<[^>]*>/g, "").trim()));
+    .some((heading) => /^frequently asked questions\b/i.test((heading[1] ?? "").replace(/<[^>]*>/g, "").trim()));
   const visibleFaqs = normalizeArticleFaqs((a as any).faq);
   const byline = linkedArticleAuthor(a.author_byline);
 

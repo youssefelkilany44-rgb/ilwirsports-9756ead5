@@ -219,7 +219,43 @@ describe("Spec 022 AD T109 answer-first content", () => {
     ]);
   });
 
-  it.each(["Frequently asked questions", "## Frequently asked questions about venues", "<!--\n## Frequently asked questions\n-->"])("keeps generated FAQs when the body has no matching rendered heading: %s", (body) => {
+  it.each(["(FAQ)", "about venues", "— useful answers"])("uses the body FAQ with suffix %s, preserving FAQPage", (suffix) => {
+    const article = {
+      title: "A grounded futsal guide",
+      body_md: `## fReQuEnTlY AsKeD QuEsTiOnS ${suffix}\n\n### Where can we play?\n\nAt the public venue.`,
+      related: [], rails: null,
+      faq: [{ question: "Where can we play?", answer: "At the public venue." }],
+    };
+    state.routeData = article;
+    const BlogArticle = BlogArticleRoute.options.component as React.ComponentType;
+    render(React.createElement(BlogArticle));
+    expect(screen.getAllByRole("heading", { name: /^frequently asked questions\b/i })).toHaveLength(1);
+    expect(screen.getAllByText("Where can we play?")).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Frequently asked questions" })).not.toBeInTheDocument();
+    expect(blogArticleHead(article).find((node) => node["@type"] === "FAQPage")?.mainEntity).toEqual([
+      { "@type": "Question", name: "Where can we play?", acceptedAnswer: { "@type": "Answer", text: "At the public venue." } },
+    ]);
+  });
+
+  it.each([
+    ["pickleball-partner-communication-kitchen-line-basics", "Frequently Asked Questions"],
+    ["pickleball-organizing-weekly-community-ladder", "Frequently Asked Questions"],
+    ["badminton-mixed-gender-family-friendly-session-guide", "Frequently Asked Questions"],
+    ["futsal-split-halves-format-balanced-teams-guide", "Frequently Asked Questions (FAQ)"],
+    ["football-pre-match-warmup-structure-social-teams", "Frequently Asked Questions"],
+    ["futsal-choosing-modest-breathable-match-kit-guide", "Frequently Asked Questions"],
+  ])("renders one FAQ heading for the verified published heading on %s", (slug, heading) => {
+    state.routeData = {
+      slug, title: "A grounded sports guide", body_md: `## ${heading}\n\nA body answer.`,
+      related: [], rails: null, faq: [{ question: "A generated question?", answer: "A generated answer." }],
+    };
+    const BlogArticle = BlogArticleRoute.options.component as React.ComponentType;
+    render(React.createElement(BlogArticle));
+    expect(screen.getAllByRole("heading", { name: /^frequently asked questions\b/i })).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Frequently asked questions" })).not.toBeInTheDocument();
+  });
+
+  it.each(["Frequently asked questions", "## Other frequently asked questions", "<!--\n## Frequently asked questions\n-->"])("keeps generated FAQs when the body has no matching rendered heading: %s", (body) => {
     state.routeData = {
       title: "A grounded futsal guide", body_md: body, related: [], rails: null,
       faq: [{ question: "Where can we play?", answer: "At the public venue." }],
