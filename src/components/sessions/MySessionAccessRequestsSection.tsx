@@ -321,12 +321,12 @@ function AccessRequestsVirtualList({
                     <Link
                       to="/sessions/$sessionId"
                       params={{ sessionId: r.session_id }}
-                      className="truncate text-sm font-semibold text-pearl hover:text-emerald-glow"
+                      className="min-w-0 flex-1 truncate text-sm font-semibold text-pearl hover:text-emerald-glow"
                     >
                       {r.sessions?.title ?? "Session"}
                     </Link>
                     {isCurrent && (
-                      <span className="rounded-full bg-emerald-core/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-core/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
                         This one
                       </span>
                     )}

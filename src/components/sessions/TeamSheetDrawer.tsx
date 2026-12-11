@@ -182,7 +182,7 @@ export function TeamSheetDrawer({
                   <ul className="mt-3 space-y-2">
                     {team.players.map((p) => (
                       <li key={p.userId} className="flex items-center justify-between py-1 text-xs">
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           <span className="truncate font-semibold text-pearl">{p.displayName}</span>
                           {p.isCaptain && (
                             <span
@@ -200,7 +200,7 @@ export function TeamSheetDrawer({
                           )}
                         </div>
                         {p.slotKey && p.slotKey !== "SUB" && (
-                          <span className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
+                          <span className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
                             {p.slotKey}
                           </span>
                         )}
