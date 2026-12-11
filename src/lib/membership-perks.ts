@@ -158,7 +158,7 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */
-export const FREE_LIMITS = { hostActiveMax: 2, historyDays: 30, clubsMax: 1 } as const;
+export const FREE_LIMITS = { hostActiveMax: 3, historyDays: 30, clubsMax: 1 } as const;
 
 /** Pure check — no I/O. Use everywhere for gating. */
 export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {

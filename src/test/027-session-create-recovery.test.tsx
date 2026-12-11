@@ -510,7 +510,7 @@ describe("027 US1 unknown and refused outcomes", () => {
 
   it("returns a definite refusal to editable failure instead of recovery", async () => {
     createSpy.mockRejectedValue(
-      new Error("MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have 2 active sessions."),
+      new Error("MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have 3 active sessions."),
     );
     seedDraft(futsalForm());
     await renderWizard();
@@ -526,7 +526,7 @@ describe("027 US1 unknown and refused outcomes", () => {
     // The refusal is written beside the Create button in plain language.
     const refusal = await screen.findByTestId("session-create-refusal");
     expect(refusal.getAttribute("role")).toBe("alert");
-    expect(refusal.textContent).toMatch(/free plan includes 2 active sessions/i);
+    expect(refusal.textContent).toMatch(/free plan includes 3 active sessions/i);
     expect(refusal.textContent).toMatch(/ILWIR\+/);
     expect(refusal.textContent).not.toMatch(/MEMBERSHIP_REQUIRED|host\.unlimited/);
     // Editable again: the create control is not left in a loading state.

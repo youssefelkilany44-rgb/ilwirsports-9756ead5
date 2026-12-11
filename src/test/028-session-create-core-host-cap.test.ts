@@ -36,7 +36,7 @@ vi.mock("@/lib/membership.functions", () => ({
   },
 }));
 vi.mock("@/lib/membership-perks", () => ({
-  FREE_LIMITS: { hostActiveMax: 2 },
+  FREE_LIMITS: { hostActiveMax: 3 },
   hasPerk: (tier: string, perk: string) => tier === "elite" && perk === "host.unlimited",
 }));
 vi.mock("@/lib/session-recurrence", () => ({

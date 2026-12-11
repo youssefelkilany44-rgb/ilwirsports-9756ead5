@@ -1,8 +1,8 @@
 /**
  * MEM-5 + R163 — Luxury Host Quota & ILWIR+ Upgrade Card.
  *
- * Visible for Free hosts at 0/2, 1/2, and 2/2+ active sessions across /sessions/new,
- * /sessions/mine, and /profile. Clearly explains the 2-active-slot rolling cap and
+ * Visible for Free hosts at 0/3, 1/3, and 3/3+ active sessions across /sessions/new,
+ * /sessions/mine, and /profile. Clearly explains the 3-active-slot rolling cap and
  * 1-by-1 background recurring rollover while preserving dual-theme Light/Dark contrast.
  */
 import { Link } from "@tanstack/react-router";
@@ -37,7 +37,7 @@ export function HostLimitNudge({ compact = false }: { compact?: boolean }) {
   if (!data || data.unlimited) return null;
 
   const active = Number(data.active ?? 0);
-  const max = Number(data.max ?? 2);
+  const max = Number(data.max ?? 3);
   const pct = Math.min(100, Math.round((active / Math.max(1, max)) * 100));
   const overQuota = active > max;
 
