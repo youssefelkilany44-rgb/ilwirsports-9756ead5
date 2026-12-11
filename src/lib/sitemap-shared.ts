@@ -97,6 +97,7 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/football-johor", changefreq: "weekly", priority: "0.9" },
   { path: "/badminton-petaling-jaya", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
+  { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.9" },
   // /host is NOT here on purpose. It is a client-side <Navigate> stub to
   // /sessions/new, an authenticated route — it renders 324 characters of nav
@@ -111,13 +112,28 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/clubs", changefreq: "weekly", priority: "0.8" },
   { path: "/deen", changefreq: "weekly", priority: "0.7" },
   { path: "/store", changefreq: "daily", priority: "0.9" },
+  { path: "/shipping-returns", changefreq: "monthly", priority: "0.5" },
   { path: "/guidelines", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
 ];
 
 export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
-  // These pages are served noindex, follow, so they are not submitted here.
-  // Re-add an entry only if that changes.
   { path: "/blog", changefreq: "weekly", priority: "0.8" },
+  { path: "/blog/best-futsal-courts-kuala-lumpur", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/padel-malaysia-2026-guide", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/how-to-host-your-first-sports-session", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/badminton-petaling-jaya-courts", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/padel-subang-where-to-play", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sports-community-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/women-sports-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sports-near-me-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/subang-futsal-playbook", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/kl-padel-court-guide", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/pj-badminton-hall-reviews", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sunway-pickleball-scene", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/bangsar-running-routes", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/halal-sports-nutrition-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/match-day-prayer-scheduling", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/futsal-tactics-5-a-side-guide", changefreq: "monthly", priority: "0.85" },
 ];
