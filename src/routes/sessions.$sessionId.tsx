@@ -185,44 +185,42 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 installManageSessionHydrationProbe("route:sessions.$sessionId");
 
+// Only a public-visibility verdict crosses the server boundary, never row data.
+const sessionIsPublic = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
+  .handler(async ({ data }): Promise<boolean | null> => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row, error } = await supabaseAdmin
+        .from("sessions")
+        .select("visibility")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (error) return null;
+      return row?.visibility === "public";
+    } catch {
+      return null;
+    }
+  });
+
 /**
- * Viewer-access probe (D-340). Returns a boolean for a UUID — never any row
- * data — so it reveals nothing beyond what the 404/200 status already does.
+ * Existence probe (D-340). Returns a boolean for a UUID, never row data.
+ * Caller identity and visibility do not affect existence.
  * `null` means the read failed and the caller must not 404.
  */
 const sessionIdExists = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
   .handler(async ({ data }): Promise<boolean | null> => {
     try {
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const auth = getRequest()?.headers.get("authorization") ?? "";
-      // Privileged reads stay server-side and expose only the access verdict.
+      // Privileged reads stay server-side and expose only existence.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row, error } = await supabaseAdmin
         .from("sessions")
-        .select("id, visibility, host_id")
+        .select("id")
         .eq("id", data.id)
         .maybeSingle();
       if (error) return null;
-      if (row === null) return auth ? false : null;
-      if (row.visibility !== "private") return true;
-
-      const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim();
-      if (!token) return false;
-      const { data: caller, error: authError } = await supabaseAdmin.auth.getUser(token);
-      if (authError) return null;
-      const viewerId = caller.user?.id;
-      if (!viewerId) return false;
-      if (viewerId === row.host_id) return true;
-
-      const { data: participant, error: participantError } = await supabaseAdmin
-        .from("session_participants")
-        .select("session_id")
-        .eq("session_id", data.id)
-        .eq("user_id", viewerId)
-        .maybeSingle();
-      if (participantError) return null;
-      return participant !== null;
+      return row !== null;
     } catch {
       // Failed probes remain inconclusive, never a definitive denial/404.
       return null;
@@ -327,16 +325,24 @@ export const Route = createFileRoute("/sessions/$sessionId")({
     // D-340: an id with no session row answers HTTP 404. Only a definitive
     // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
     // database never 404s a live session.
-    const exists = await withDeadline(
-      sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
-      SSR_LOADER_DEADLINE_MS,
-      null,
-      "sessions.$sessionId exists",
-    );
+    const [exists, isPublic] = await Promise.all([
+      withDeadline(
+        sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "sessions.$sessionId exists",
+      ),
+      withDeadline(
+        sessionIsPublic({ data: { id: params.sessionId } }).catch(() => null),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "sessions.$sessionId public",
+      ),
+    ]);
     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
-    return null;
+    return { noindex: isPublic !== true };
   },
-  head: ({ params }) => {
+  head: ({ params, loaderData }) => {
     // Self-referencing canonical (D-339): the private session detail had none,
     // so the URL was ambiguous to crawlers. The public, indexable surface is
     // /session/<slug>; this authenticated view is a noindex app surface.
@@ -344,7 +350,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
     return {
       meta: [
         { title: "Session — ILWIR" },
-        { name: "robots", content: "noindex,follow" },
+        { name: "robots", content: loaderData?.noindex ? "noindex, nofollow" : "noindex,follow" },
         { property: "og:url", content: canonical },
       ],
       links: [{ rel: "canonical", href: canonical }],
