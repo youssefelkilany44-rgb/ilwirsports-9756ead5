@@ -142,7 +142,7 @@ import { SportHubBody } from "@/components/seo/SportHubBody";
 import { Route as SportCityRoute } from "@/routes/sports.$sport.$city";
 import { Route as SportRoute } from "@/routes/sports.$sport";
 import { Route as LocaleCityRoute } from "@/routes/$locale.$sportCity";
-import { Route as BlogArticleRoute } from "@/routes/blog.$slug";
+import { buildArticleTitleTag, Route as BlogArticleRoute } from "@/routes/blog.$slug";
 import { Route as LlmsRoute } from "@/routes/llms[.]txt";
 import { buildOrganizationNode, ORG_SAME_AS } from "@/lib/seo-jsonld";
 import { buildCitySeoFaqs } from "@/lib/city-seo-content";
@@ -160,6 +160,30 @@ const blogArticleHead = (article: Record<string, unknown>) => {
     .map((script) => JSON.parse(script.children ?? "{}"))
     .flatMap((payload) => payload["@graph"] ?? [payload]);
 };
+
+describe("dynamic article title tags", () => {
+  it("keeps the brand suffix when the complete title fits within 60 characters", () => {
+    expect(buildArticleTitleTag("A".repeat(45))).toBe(`${"A".repeat(45)} | ILWIR SPORTS`);
+    expect(buildArticleTitleTag("A".repeat(45))).toHaveLength(60);
+  });
+
+  it("drops the suffix when only the base title fits", () => {
+    const base = "Pickup Basketball Dispute Resolution & House Rules Guide";
+    expect(buildArticleTitleTag(base)).toBe(base);
+    expect(buildArticleTitleTag(base)).toHaveLength(56);
+  });
+
+  it("truncates long base titles at a word boundary without an ellipsis", () => {
+    expect(buildArticleTitleTag("Two Badminton Courts, Twelve Players: Balanced Queue Strategy")).toBe(
+      "Two Badminton Courts, Twelve Players: Balanced Queue",
+    );
+    expect(buildArticleTitleTag("Fair Self-Officiating and Dispute Resolution in Pickup Basketball")).toBe(
+      "Fair Self-Officiating and Dispute Resolution in Pickup",
+    );
+    expect(buildArticleTitleTag("Two Badminton Courts, Twelve Players: Balanced Queue Strategy")).toHaveLength(52);
+    expect(buildArticleTitleTag("Fair Self-Officiating and Dispute Resolution in Pickup Basketball")).toHaveLength(54);
+  });
+});
 
 afterEach(() => {
   cleanup();

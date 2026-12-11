@@ -8627,3 +8627,7 @@ R133 exact public fingerprint verified. R135-01 is 26th annotation; target membe
 ## 2026-12-10 — venue page count vocabulary
 - Venue About and its matching description now count the rendered upcoming list only. The total chip is explicitly labelled total via an optional label override; other surfaces keep their existing labels. Hosted already uses the exact past-session count and is unchanged.
 - No layout, other page copy, sitemap, robots, checkout, prayer, schema or security-panel changes. Three focused suites: 27 passed, 4 existing skips; preview reports build OK at 12:03:34Z. Localhost returned no response within 10 seconds, so browser/live verification is not established; no publish.
+
+## 2026-12-11 — dynamic article title-tag limit
+- `blog.$slug` now keeps the brand suffix only when the complete title tag is at most 60 characters, otherwise uses the existing base title alone, and truncates longer bases at the last word boundary without an ellipsis. Stored titles, `seo_title`, visible headings, social metadata and other page types are unchanged.
+- The two named article outputs are 52 and 54 characters. Three new title-rule tests passed; the broader focused run had 27 passes and two unrelated pre-existing failures (the old Quick answer region assertion and llms.txt public sport hubs assertion). Preview build OK at 00:42:17Z. Both localhost article requests timed out after 30 seconds, so served HTML and live deployment remain unverified; no database changes or publish.

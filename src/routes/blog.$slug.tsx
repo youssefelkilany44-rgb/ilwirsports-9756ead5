@@ -39,6 +39,20 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useSignInSearch } from "@/components/auth/SignInToContinue";
 
+const ARTICLE_TITLE_TAG_MAX = 60;
+
+export function buildArticleTitleTag(baseTitle: string): string {
+  const base = baseTitle.trim();
+  const withBrand = `${base} | ${APP_BRAND}`;
+  if (withBrand.length <= ARTICLE_TITLE_TAG_MAX) return withBrand;
+  if (base.length <= ARTICLE_TITLE_TAG_MAX) return base;
+
+  const cut = base.slice(0, ARTICLE_TITLE_TAG_MAX);
+  if (/\s/.test(base.charAt(ARTICLE_TITLE_TAG_MAX))) return cut.trimEnd();
+  const lastWordBoundary = cut.lastIndexOf(" ");
+  return (lastWordBoundary >= 0 ? cut.slice(0, lastWordBoundary) : cut).trimEnd();
+}
+
 function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: string }> {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -104,7 +118,7 @@ export const Route = createFileRoute("/blog/$slug")({
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/blog/${params.slug}`;
-    const title = `${loaderData.title} | ${APP_BRAND}`;
+    const title = buildArticleTitleTag(loaderData.title);
     // Search snippets are cut around 160 characters. The generator already
     // writes a 135-165 character meta_description for every article; the route
     // was ignoring it and shipping the raw excerpt (204 characters on the
