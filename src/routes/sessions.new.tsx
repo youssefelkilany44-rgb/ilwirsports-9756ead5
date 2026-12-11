@@ -260,6 +260,14 @@ export const SESSION_CREATE_RECOVERY_MS = 8000;
 const DEFINITE_CREATE_REFUSAL_RE =
   /^(MEMBERSHIP_REQUIRED:|MEMBERSHIP_RESOLUTION_FAILED:|HOST_CAP_BUSY_RETRY(?:$|[\s:])|HOST_CAP_READ_COMMITTED_REQUIRED(?:$|[\s:])|SPLIT_HALVES_NOT_RELEASED:|SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED:|SPLIT_HALVES_HOSTING_DISABLED:|SPLIT_HALVES_PRICE_MISMATCH:|SPLIT_HALVES_SERIES_PENDING:|SPLIT_HALVES_QR_UNTRUSTED:|SPLIT_HALVES_QR_UNREADABLE:|SPLIT_HALVES_QR_NOT_REUSABLE:|SPLIT_HALVES_QR_STORAGE_UNAVAILABLE:|SPLIT_HALVES_QR_SERVER_UNAVAILABLE:|SPLIT_HALVES_QR_IMAGE_TOO_LARGE:|SPLIT_HALVES_ATTESTATION_INPUT_INVALID|SPLIT_HALVES_ATTESTATION_UNAVAILABLE|Invalid sport settings:|A club challenge needs BOTH|A club cannot challenge itself\.|Only an owner or admin|Unknown club in challenge fixture\.|Membership resolution failed:|Session capacity is unavailable$)/;
 
+function normalizeCreateErrorMessage(message: unknown, fallback: string): string {
+  if (typeof message === "string") return message;
+  if (typeof message === "object" && message !== null && "s" in message && typeof message.s === "string") {
+    return message.s;
+  }
+  return fallback;
+}
+
 function isDefiniteCreateRefusal(message: string) {
   // The classifier adds refusals raised before any commit that the pattern
   // above predates (input validation, expired sign-in, missing payment QR).
@@ -970,7 +978,7 @@ function NewSessionEditor() {
       clearRecoveryTimer();
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
-      const msg = String(e?.message ?? t("sessions.create.err.createFailed"));
+      const msg = normalizeCreateErrorMessage(e?.message, t("sessions.create.err.createFailed"));
       if (!isDefiniteCreateRefusal(msg)) {
         // Read-only reconciliation may find an already-committed session after
         // a response was lost. Never re-run create; never trust title alone.
