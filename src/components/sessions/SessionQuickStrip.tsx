@@ -19,6 +19,7 @@ import { CloudSun, Clock, Leaf, MapPin, MoonStar, Navigation } from "lucide-reac
 import { getVenuePrayerContext } from "@/lib/rsvp.functions";
 import {
   getNearestMosque,
+  NEAREST_MOSQUE_RADIUS_M,
   type NearestMosqueHit,
   type NearestMosqueResult,
 } from "@/lib/nearest-mosque.functions";
@@ -141,10 +142,10 @@ export function SessionQuickStrip({
     gcTime: 2 * 60 * 60 * 1000,
     retry: 1,
   });
-  const { data: mosque, isPending: mosquePending } = useQuery({
+  const { data: mosque, isPending: mosquePending, isError: mosqueError } = useQuery({
     queryKey: ["venue-nearest-mosque", sessionId, viewerId ?? "guest", lat, lng],
     enabled: hasCoords && accessVerified && !isPastSession,
-    queryFn: () => fetchMosque({ data: { lat: lat!, lng: lng! } }),
+    queryFn: () => fetchMosque({ data: { lat: lat as number, lng: lng as number, radius_m: NEAREST_MOSQUE_RADIUS_M } }),
     // A failed Overpass lookup must clear quickly (server miss TTL: 60s).
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
@@ -159,7 +160,9 @@ export function SessionQuickStrip({
       ? mosque.reason === "unavailable"
         ? "unavailable"
         : "none"
-      : null;
+      : accessVerified && !mosquePending && mosqueError
+        ? "unavailable"
+        : null;
   const mosqueDirections = mosqueHit
     ? buildVenueDirectionsUrl({
         latitude: mosqueHit.lat,
@@ -369,7 +372,7 @@ export function SessionQuickStrip({
             <span className="min-w-0 flex-1 break-words">
               {mosqueMissReason === "unavailable"
                 ? t("sd.strip.surauUnavailable")
-                : t("sd.strip.surauNone", { km: 3 })}
+                : t("sd.strip.surauNone", { km: NEAREST_MOSQUE_RADIUS_M / 1000 })}
             </span>
           </p>
         )}

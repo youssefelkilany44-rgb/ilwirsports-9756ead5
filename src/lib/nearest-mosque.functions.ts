@@ -53,6 +53,9 @@ export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 //     restarts and is shared across worker instances. Mosques rarely
 //     move, so hits are cached for 30 days; misses / failures use a
 //     shorter TTL so a transient Overpass outage clears quickly.
+/** Radius used when a caller does not ask for one, and the number the card prints. */
+export const NEAREST_MOSQUE_RADIUS_M = 3000;
+
 const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MISS_TTL_MS = 60 * 1000; // 60 seconds — a genuine "nothing here"
 // A failed lookup is not evidence that no mosque exists. Cache outages briefly
@@ -328,7 +331,7 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }): Promise<NearestMosqueResult> => {
-    const radius = data.radius_m ?? 3000;
+    const radius = data.radius_m ?? NEAREST_MOSQUE_RADIUS_M;
     const key = cacheKey(data.lat, data.lng, radius);
     const now = Date.now();
 
@@ -581,7 +584,7 @@ export const listNearbyMosques = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }): Promise<NearbyMosquesResult> => {
-    const radius = data.radius_m ?? 3000;
+    const radius = data.radius_m ?? NEAREST_MOSQUE_RADIUS_M;
     const limit = data.limit ?? 12;
     const key = `list:${cacheKey(data.lat, data.lng, radius)}:${limit}`;
     const now = Date.now();
