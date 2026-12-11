@@ -119,10 +119,10 @@ export const LOCALE_META: Record<
 > = {
   en: { label: "English", native: "English", dir: "ltr", flag: "🇬🇧" },
   ms: { label: "Malay", native: "Bahasa Melayu", dir: "ltr", flag: "🇲🇾" },
-  ar: { label: "Arabic", native: "العربية", dir: "rtl", flag: "🇸🇦" },
+  ar: { label: "Arabic", native: "العربية", dir: "ltr", flag: "🇸🇦" },
   id: { label: "Indonesian", native: "Bahasa Indonesia", dir: "ltr", flag: "🇮🇩" },
   tr: { label: "Turkish", native: "Türkçe", dir: "ltr", flag: "🇹🇷" },
-  ur: { label: "Urdu", native: "اردو", dir: "rtl", flag: "🇵🇰" },
+  ur: { label: "Urdu", native: "اردو", dir: "ltr", flag: "🇵🇰" },
   fr: { label: "French", native: "Français", dir: "ltr", flag: "🇫🇷" },
   zh: { label: "Chinese (Simplified)", native: "中文（简体）", dir: "ltr", flag: "🇨🇳" },
 };
