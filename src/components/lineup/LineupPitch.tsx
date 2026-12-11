@@ -178,7 +178,13 @@ export function LineupPitch({
     ),
   ];
 
-  const slotStyle = (x: number, y: number) => ({ left: `${x}%`, top: `${y}%` });
+  // Slots in the bottom band grow upward instead of downward: a centred column
+  // at y>82% pushes the name and position label past the pitch's clipped edge.
+  const slotStyle = (x: number, y: number) => ({
+    left: `${x}%`,
+    top: `${y}%`,
+    transform: `translate(-50%, ${y > 82 ? "-100%" : "-50%"})`,
+  });
   const interactiveMine = !!onMineTap;
 
   return (
@@ -262,7 +268,7 @@ export function LineupPitch({
                 data-pitch-slot={slot.key}
                 data-state="filled"
                 data-mine={mineHere ? "true" : undefined}
-                className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+                className="absolute flex w-20 flex-col items-center gap-1"
                 style={slotStyle(slot.x, slot.y)}
               >
                 <div className="relative inline-flex shrink-0 items-center justify-center">
@@ -297,7 +303,7 @@ export function LineupPitch({
                     <span
                       data-split-halves-badge
                       title={`Playing ${halvesBadges[spot.userId] === "FULL" ? "the full match" : halvesBadges[spot.userId]}`}
-                      className="pointer-events-none absolute -left-2 -top-2 z-30 rounded-full border border-emerald-300/50 bg-[#072a22] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-100 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+                      className="pointer-events-none absolute left-0 top-0 z-30 rounded-tl-[16px] rounded-br-[10px] border border-emerald-300/60 bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-50 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
                     >
                       {halvesBadges[spot.userId]}
                     </span>
@@ -314,10 +320,10 @@ export function LineupPitch({
                     </span>
                   )}
                 </div>
-                <span className="max-w-full truncate rounded-full bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                <span className="max-w-full truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
                   {name}
                 </span>
-                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/20 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
+                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/30 bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
                   {shortLabel}
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
@@ -333,7 +339,7 @@ export function LineupPitch({
               data-state="open"
               data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
-              className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+              className="absolute flex w-20 flex-col items-center gap-1"
               style={slotStyle(slot.x, slot.y)}
             >
               {pickable ? (
