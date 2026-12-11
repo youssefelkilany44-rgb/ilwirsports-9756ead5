@@ -41,7 +41,7 @@ export const FACETS: readonly Facet[] = [
   { key: "weather-backup", test: /\b(rain plan|wet weather|weather backup|backup plan|rainy day)\b/i,
     label: "Wet-Weather Backup Planning", angle: "Show a worked hypothetical rain-call decision timeline with communication examples and a fallback checklist. Avoid fabricated local venue supply." },
   { key: "kit", test: /\b(shoe|shoes|boots?|kit|kits|jersey|jerseys|apparel|gear|equipment|socks|grips?)\b/i,
-    label: "Kit and Equipment Choices for Social Players", angle: "Compare kit and footwear choices with a practical checklist; no prices, no brand performance claims, no injury or medical promises." },
+    label: "Kit and Equipment Choices", angle: "Compare kit and footwear choices with a practical checklist; no prices, no brand performance claims, no injury or medical promises." },
   { key: "hosting", test: /\b(host|hosts|hosting|organi[sz]er|run a session|running a session|session plan)\b/i,
     label: "Hosting a Recurring Social Session", angle: "A worked hypothetical hosting routine with a reusable checklist; no invented venue supply or attendance." },
   { key: "attendance", test: /\b(no.?shows?|waitlists?|rsvp|attendance|drop.?outs?|late arrivals?|running late)\b/i,
