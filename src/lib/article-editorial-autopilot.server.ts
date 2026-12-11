@@ -92,9 +92,9 @@ export function editorialPrompt(topic: EditorialTopic): { system: string; user: 
       "Write 2,000–3,000 original, genuinely useful words with substantive depth — NEVER pad or repeat paragraphs. Open with a 40–60 word answer-first summary paragraph that directly answers the reader's core question for AI Overviews and search snippets (GEO/AEO).",
       "Do not make claims about real venues, prices, attendance, safety outcomes, regulations, individual people, opening times or club services absent from the sources.",
       "The linked ILWIR discovery pages are NOT medical guidance, official FIFA/BWF laws or verified court measurements. Do not prescribe exact hydration quantities, injury outcomes, mandatory governing-body rules, or real pitch/goal dimensions without those primary sources.",
-      "Present example layouts as one workable option a host can actually run (\"here is a rotation that works for twelve players\"). Do not label the guide own advice as hypothetical; only flag figures a reader could mistake for a real booking or a verified measurement. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
-      "For hypothetical game plans, identify exact figures as illustrative examples, not a real match or verified booking.",
-      "Use 8–10 distinct, substantive ## sections, at least ONE Markdown comparison or decision table (| Column | ... |), a worked illustrative example, a practical checklist, and 5–7 helpful FAQ entries.",
+      "Present example layouts as one workable option a host can actually run (\"here is a rotation that works for twelve players\"). Do not label the guide's own advice as hypothetical; only flag figures a reader could mistake for a real booking or a verified measurement. If the guide needs unverified exact facts to make sense, return an empty body and let the quality gate stop publication.",
+      "For game plans, present exact figures as planning options a host can run rather than measurements of a specific real booking, and say so once in plain words (for example: 'check the markings with your venue'). Never call the guide's own advice hypothetical, illustrative, or not a real record.",
+      "Use 8–10 distinct, substantive ## sections, at least ONE Markdown comparison or decision table (| Column | ... |), a worked example, a practical checklist, and 5–7 helpful FAQ entries.",
       "Avoid AI-slop filler phrases ('in today's fast-paced world', 'delve into', 'game-changer', 'unlock the power of', 'in conclusion, it is clear'), repetitive claims and artificial author experiences.",
       "Include markdown links with EXACT relative hrefs [Find sessions](/sessions) and [Browse clubs](/clubs).",
       "If a verified sport/city hub is present in the source pack, link it exactly once with a descriptive label.",
@@ -279,13 +279,18 @@ export async function runEditorialPublishingTick(
       information_gain: "verified_public_session_count_by_city",
       generated_at: new Date().toISOString(),
     };
-    const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources. It is not a firsthand court inspection or player testimonial.*";
+    const editorialNote = "\n\n---\n\n*Editorial method: This ILWIR Editorial guide was prepared with AI assistance using the linked public ILWIR resources.*";
     if (!generated || typeof generated.body_md !== "string") throw new Error("Invalid generated article");
     // QA diagnosis 2026-12-09: store real line breaks, not literal "\\n"
     // sequences, so the saved prose renders as paragraphs and the readiness
     // gate scores the article as it will actually render.
     const generatedBody = generated.body_md.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
-    const enrichedBody = generatedBody + editorialNote + "\n\n" + editorialSnapshotMarkdown(evidence);
+    // A zero-count snapshot says only "this platform is empty"; a stale count ages
+    // into a false statement. Publish the block only when there is something to show.
+    const sessionSnapshot = evidence.publicUpcoming > 0
+      ? "\n\n" + editorialSnapshotMarkdown(evidence)
+      : "";
+    const enrichedBody = generatedBody + editorialNote + sessionSnapshot;
     const heroUrl = "https://ilwirsports.app/og/cards/" + candidate.sport + ".png";
     // Always save as an agent-owned draft first; never mutate a manually owned
     // row or attempt to bypass the CMS readiness gate.
