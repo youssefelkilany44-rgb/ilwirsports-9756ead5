@@ -139,15 +139,6 @@ export function HostMvpPicker({
     },
   });
 
-  if (!isReady) {
-    return (
-      <div className="rounded-3xl border border-border bg-card/60 p-5 text-center text-sm text-mist">
-        <Crown className="mx-auto mb-2 h-6 w-6 text-gold" />
-        MVP selection unlocks once the session is complete.
-      </div>
-    );
-  }
-
   const awards = awardsQ.data?.awards ?? [];
   const currentAward = awards.find((a: any) => a.category === category);
   const candidates = suggestionsQ.data?.candidates ?? [];
@@ -165,6 +156,17 @@ export function HostMvpPicker({
       logView({ data: { session_id: sessionId, candidate_ids: ids } }).catch(() => {});
     }
   }, [candidates, logView, sessionId]);
+
+
+  if (!isReady) {
+    return (
+      <div className="rounded-3xl border border-border bg-card/60 p-5 text-center text-sm text-mist">
+        <Crown className="mx-auto mb-2 h-6 w-6 text-gold" />
+        MVP selection unlocks once the session is complete.
+      </div>
+    );
+  }
+
 
   return (
     <section className="relative space-y-4">
