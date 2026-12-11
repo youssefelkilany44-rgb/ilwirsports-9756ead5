@@ -1,3 +1,9 @@
+## 2026-12-11 MYT - Editorial facets and decline visibility
+
+- Appended the eight owner-requested catalogue facets in src/lib/article-editorial-gsc-queue.ts: 11 -> 19, with original order and selection safeguards unchanged. EDITORIAL_FACET_KEYS derives the logging list from FACETS.
+- src/lib/article-editorial-autopilot.server.ts now adds ;facets=<count>:<comma-separated keys> to each early decline receipt and truncates the complete detail to 299 characters. No database, prompt, daily-limit or publication-gate changes.
+- Focused tests: 51/51 passed across 036-r196-gsc-editorial-queue, editorial-decline-receipt-and-json-retry, and r57-editorial-successor. Diff check clean; preview build OK. No live tick/provider call or publication performed.
+
 ## 2026-12-11 MYT - Editorial decline receipts and tolerant JSON parse
 
 - Migration drizzle/migrations/0011_article_agent_runs_allow_decline_kind.sql (applied live, verified via pg_constraint) adds 'decline' to article_agent_runs_kind_check; slot 1..10 and UNIQUE (run_day, kind, slot) unchanged. Mirror: supabase/migrations/20261211020000_mirror_drizzle_article_agent_runs_allow_decline_kind.sql.

@@ -16,7 +16,7 @@ import { submitArticleSitemap, type SearchSignals } from "@/lib/article-autopilo
 import {
   autocompleteTopicsEnabled, loadAutocompleteMemoryRows, pickAutocompleteEditorialTopic,
 } from "@/lib/article-editorial-autocomplete-policy";
-import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
+import { EDITORIAL_FACET_KEYS, pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { parseEditorialGatewayCompletion, editorialGatewayFailureDiagnostics } from "@/lib/article-editorial-gateway-response";
 import { editorialProviderShouldPause } from "@/lib/article-editorial-provider-backoff";
 import { readEditorialPublicSessionEvidence } from "@/lib/article-editorial-snapshot.server";
@@ -57,7 +57,8 @@ export async function recordEditorialDecline(db: Db, state: EditorialDeclineStat
     const { error } = await db.from("article_agent_runs" as never)
       .upsert({
         run_day: malaysiaDate(), kind: "decline", slot: 1, status: "skipped",
-        detail: "editorial_declined:" + state, claimed_at: now, finished_at: now,
+        detail: ("editorial_declined:" + state + ";facets=" + EDITORIAL_FACET_KEYS.length + ":" + EDITORIAL_FACET_KEYS.join(",")).slice(0, 299),
+        claimed_at: now, finished_at: now,
       } as never, { onConflict: "run_day,kind,slot" });
     if (error) console.error("[article-editorial] decline receipt not written", error.code ?? "unknown");
   } catch (error) {

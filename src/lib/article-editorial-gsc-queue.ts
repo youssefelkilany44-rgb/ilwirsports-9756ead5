@@ -40,7 +40,25 @@ export const FACETS: readonly Facet[] = [
     label: "Welcoming New Players", angle: "Give original example welcome messages, pairing decisions and a practical first-night integration checklist. Never claim an actual interaction occurred." },
   { key: "weather-backup", test: /\b(rain plan|wet weather|weather backup|backup plan|rainy day)\b/i,
     label: "Wet-Weather Backup Planning", angle: "Show a worked hypothetical rain-call decision timeline with communication examples and a fallback checklist. Avoid fabricated local venue supply." },
+  { key: "kit", test: /\b(shoe|shoes|boots?|kit|kits|jersey|jerseys|apparel|gear|equipment|socks|grips?)\b/i,
+    label: "Kit and Equipment Choices for Social Players", angle: "Compare kit and footwear choices with a practical checklist; no prices, no brand performance claims, no injury or medical promises." },
+  { key: "hosting", test: /\b(host|hosts|hosting|organi[sz]er|run a session|running a session|session plan)\b/i,
+    label: "Hosting a Recurring Social Session", angle: "A worked hypothetical hosting routine with a reusable checklist; no invented venue supply or attendance." },
+  { key: "attendance", test: /\b(no.?shows?|waitlists?|rsvp|attendance|drop.?outs?|late arrivals?|running late)\b/i,
+    label: "Attendance, Waitlists and No-Shows", angle: "A worked hypothetical attendance policy with reserve ordering and a host checklist; no claims about real bookings." },
+  { key: "skill-levels", test: /\b(skill level|skill levels|mixed ability|beginner vs|intermediate|advanced|ability level|self.?rating)\b/i,
+    label: "Matching Players by Skill Level", angle: "A hypothetical skill-matching worked example and a simple self-rating checklist; never claim real player ratings or league data." },
+  { key: "officiating", test: /\b(referee|refereeing|officiating|umpire|self.?officiat\w*|disputes?|fouls?|calls?)\b/i,
+    label: "Self-Officiating and Dispute Handling", angle: "Original hypothetical dispute scenarios, a decision ladder and a fair-play checklist; never claim official rules or governing-body law." },
+  { key: "training", test: /\b(training|drills?|practice|practise|improving|progression|skill practice)\b/i,
+    label: "Practice Drills and Progression", angle: "A hypothetical, equipment-light drill progression with timing and a checklist; no medical, injury-prevention or performance claims." },
+  { key: "post-match", test: /\b(post.?match|review|recap|mvp|feedback|debrief)\b/i,
+    label: "Post-Match Review and Feedback", angle: "A worked hypothetical debrief structure with example prompts and a checklist; no fabricated testimonials." },
+  { key: "away-day", test: /\b(away (game|day)|travel|outstation|tournament day|road trip)\b/i,
+    label: "Away-Day Logistics", angle: "A hypothetical away-day timeline with a packing and confirmation checklist; no invented venues, prices or transport schedules." },
 ] as const;
+
+export const EDITORIAL_FACET_KEYS: readonly string[] = FACETS.map((facet) => facet.key);
 
 export const FORBIDDEN = /\b(near me|nearby|best|top rated|open now|book(?:ing)?|tickets?|prices?|fees?|costs?|cheapest|discount|buy|shop|sale|official|laws?|rules?|injury|hydration|nutrition|medical|court|courts|pitches?|venues?|addresses?|directions?)\b/i;
 

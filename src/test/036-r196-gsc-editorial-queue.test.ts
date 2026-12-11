@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
+import { EDITORIAL_FACET_KEYS, pickGscEditorialTopic } from "@/lib/article-editorial-gsc-queue";
 import { EDITORIAL_TOPICS } from "@/lib/article-editorial-autopilot-policy";
 const signal = (query: string, impressions = 30, ctr = 0.04) =>
   ({ query, impressions, ctr, clicks: 1, position: 9 });
@@ -66,6 +66,30 @@ describe("Spec036 R196: genuine GSC evidence, no automated doorway content", () 
 });
 
 describe("more title templates: widened facet bank stays bounded and safe", () => {
+  it("appends eight catalogue facets after the original eleven", () => {
+    expect(EDITORIAL_FACET_KEYS).toEqual([
+      "rotation", "communication", "preparation", "organization", "roles", "etiquette",
+      "warmup", "scorekeeping", "team-balance", "new-players", "weather-backup",
+      "kit", "hosting", "attendance", "skill-levels", "officiating", "training", "post-match", "away-day",
+    ]);
+    expect(EDITORIAL_FACET_KEYS).toHaveLength(19);
+  });
+  it.each([
+    ["futsal shoes", "kit"], ["football hosting", "hosting"],
+    ["badminton no-shows", "attendance"], ["pickleball mixed ability", "skill-levels"],
+    ["basketball self-officiating", "officiating"], ["padel drills", "training"],
+    ["futsal post-match recap", "post-match"], ["football away day travel", "away-day"],
+  ])("maps %s to the appended %s facet with a verified pack", (query, key) => {
+    const topic = pickGscEditorialTopic([signal(query)], []);
+    expect(topic?.slug).toBe(`${query.split(" ")[0]}-social-${key}-worked-guide`);
+    expect(topic?.links).toEqual(EDITORIAL_TOPICS.find(t => t.sport === query.split(" ")[0])?.links);
+  });
+  it("preserves old-facet precedence and forbidden-intent rejection", () => {
+    expect(pickGscEditorialTopic([signal("futsal rotation kit hosting")], [])?.slug)
+      .toBe("futsal-social-rotation-worked-guide");
+    expect(pickGscEditorialTopic([signal("football shoes prices")], [])).toBeNull();
+    expect(pickGscEditorialTopic([signal("padel official officiating rules")], [])).toBeNull();
+  });
   it.each([
     ["futsal warm up guide", "warmup", "Futsal: Gentle Warm-Up and Cool-Down Routine for Community Players"],
     ["badminton keeping score for social games", "scorekeeping", "Badminton: Simple Social Scorekeeping for Community Players"],

@@ -1,5 +1,10 @@
 # Commerce + Competition Release Convergence
 
+## Editorial facet expansion (2026-12-11)
+- [x] Append eight requested facets after the existing eleven and export their keys.
+- [x] Include facet count and keys in decline details, bounded below 300 characters.
+- [x] Run focused editorial regressions and inspect the final diff; 51 tests passed and preview build OK. No live tick or publication performed.
+
 ## Preview typecheck corrections (2026-12-10)
 - [x] Correct optional shop search inputs, lookup types, stale share metadata, missing squad helper, and remaining type mismatches.
 - [x] Run focused regressions and confirm preview typecheck output; 116 tests and 39 session-contract assertions passed, build OK.

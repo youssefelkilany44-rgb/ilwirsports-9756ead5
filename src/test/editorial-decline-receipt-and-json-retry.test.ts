@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { EDITORIAL_FACET_KEYS } from "@/lib/article-editorial-gsc-queue";
 import {
   firstBalancedJsonObject, parseEditorialGatewayCompletion,
 } from "@/lib/article-editorial-gateway-response";
@@ -88,8 +89,9 @@ describe("editorial lane: every early decline writes one receipt", () => {
     expect(table).toBe("article_agent_runs");
     expect(row).toMatchObject({
       run_day: malaysiaDate(), kind: "decline", slot: 1, status: "skipped",
-      detail: "editorial_declined:" + state,
+      detail: ("editorial_declined:" + state + ";facets=19:" + EDITORIAL_FACET_KEYS.join(",")).slice(0, 299),
     });
+    expect(String(row["detail"]).length).toBeLessThan(300);
     expect(typeof row["claimed_at"]).toBe("string");
     expect(row["finished_at"]).toBe(row["claimed_at"]);
     expect(options).toEqual({ onConflict: "run_day,kind,slot" });
@@ -113,7 +115,10 @@ describe("editorial lane: every early decline writes one receipt", () => {
     } };
     const out = await runEditorialPublishingTick(wrapped as never, env, vi.fn() as never);
     expect(out.state).toBe("no_new_topic");
-    expect(calls.upserts[0]?.row).toMatchObject({ kind: "decline", slot: 1, detail: "editorial_declined:no_new_topic" });
+    expect(calls.upserts[0]?.row).toMatchObject({
+      kind: "decline", slot: 1,
+      detail: ("editorial_declined:no_new_topic;facets=19:" + EDITORIAL_FACET_KEYS.join(",")).slice(0, 299),
+    });
   });
   it.each(["error", "throws", "absent"] as const)("a ledger failure (%s) never changes the tick outcome", async (mode) => {
     const { runEditorialPublishingTick } = await load();
