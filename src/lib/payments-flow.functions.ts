@@ -136,7 +136,7 @@ export const createSamplePayment = createServerFn({ method: "POST" })
     const method = data.method ?? "venue";
     const targetUser = data.participant_id ?? userId;
     const isUpload = method === "upload";
-    const { data: row, error } = await supabase
+    const { data: row, error } = await supabaseAdmin
       .from("participant_payments")
       .insert({
         session_id: data.session_id,
@@ -170,7 +170,7 @@ export const clearDemoPayments = createServerFn({ method: "POST" })
     if (sessErr) throw new Error(sessErr.message);
     if (!sess) throw new Error("Session not found");
     if (sess.host_id !== userId) throw new Error("Not the host");
-    const { data: removed, error } = await supabase
+    const { data: removed, error } = await supabaseAdmin
       .from("participant_payments")
       .delete()
       .eq("session_id", data.session_id)
