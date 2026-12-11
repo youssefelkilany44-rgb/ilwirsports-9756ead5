@@ -12,6 +12,7 @@ export const Route = createFileRoute("/elite")({
   head: () => ({
     meta: [
       { title: `Elite — ${APP_BRAND}` },
+      { name: "robots", content: "noindex, follow" },
       {
         name: "description",
         content: "ILWIR Elite — a premium, invite-only tier for serious players.",

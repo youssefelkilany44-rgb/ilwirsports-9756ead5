@@ -108,7 +108,7 @@ export const Route = createFileRoute("/sports/$sport/$city")({
         // articles (no city-specific sessions/clubs/articles) is a near-
         // duplicate of every other city for this sport — tell crawlers not to
         // index it, but still follow its links.
-        ...((loaderData as any).indexable === false
+        ...((params.sport === "football" && ["kuala-lumpur", "wangsa-maju"].includes(params.city)) || (loaderData as any).indexable === false
           ? [{ name: "robots", content: "noindex, follow" }]
           : []),
         { property: "og:title", content: title },
