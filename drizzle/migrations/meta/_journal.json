@@ -92,6 +92,13 @@
       "when": 1796973635820,
       "tag": "0012_free_host_session_cap_three",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796977681700,
+      "tag": "0013_restrict_participant_payment_writes",
+      "breakpoints": true
     }
   ]
 }
