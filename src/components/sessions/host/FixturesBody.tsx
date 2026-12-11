@@ -165,29 +165,6 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     }
   }
 
-  const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
-  if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
-    return (
-      <PremiumCard className="p-5 text-center">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> Fixtures
-        </p>
-        <h2 className="mt-1 font-display text-lg text-pearl">Not for solo sports</h2>
-        <p className="mt-2 text-sm text-mist">
-          Fixtures don't apply to {effectiveSportSlug}. Track personal times instead.
-        </p>
-      </PremiumCard>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <div className="grid place-items-center py-16 text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
-  }
-
   const fixture = (data as any)?.fixture ?? null;
 
   // For the empty state, show host who has joined so they know exactly who
@@ -214,6 +191,29 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
       }));
     },
   });
+
+  const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
+  if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
+    return (
+      <PremiumCard className="p-5 text-center">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> Fixtures
+        </p>
+        <h2 className="mt-1 font-display text-lg text-pearl">Not for solo sports</h2>
+        <p className="mt-2 text-sm text-mist">
+          Fixtures don't apply to {effectiveSportSlug}. Track personal times instead.
+        </p>
+      </PremiumCard>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="grid place-items-center py-16 text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
 
   if (!fixture) {
     const list = (joined ?? []) as { id: string; first: string }[];
