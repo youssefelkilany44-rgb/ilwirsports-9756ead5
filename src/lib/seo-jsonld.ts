@@ -13,9 +13,7 @@ export const ORG_LEGAL_NAME = "KILANY (M) SDN BHD";
 export const ORG_SAME_AS = [
   "https://www.instagram.com/ilwirsports",
   "https://www.facebook.com/ilwirsports",
-  "https://tiktok.com/@ilwirsports",
   "https://youtube.com/@ilwirsports",
-  "https://x.com/ilwirsports",
   "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3",
 ] as const;
 
