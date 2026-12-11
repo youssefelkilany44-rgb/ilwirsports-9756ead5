@@ -40,7 +40,22 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "account_classifications_classified_by_fkey"
+            columns: ["classified_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "account_classifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       achievements: {
         Row: {
@@ -403,7 +418,15 @@ export type Database = {
           updated_at?: string
           voice?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "admin_test_calls_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       ai_call_config: {
         Row: {
@@ -434,7 +457,15 @@ export type Database = {
           updated_by?: string | null
           voice?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ai_call_config_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       ai_coach_snapshots: {
         Row: {
@@ -669,7 +700,15 @@ export type Database = {
           user_id?: string
           window_start?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "article_comment_rate_limits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       article_comment_reports: {
         Row: {
@@ -701,6 +740,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "article_comments"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_comment_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -750,6 +796,20 @@ export type Database = {
             referencedRelation: "articles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "article_comments_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "article_comments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       article_product_event_receipts: {
@@ -798,6 +858,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "articles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1091,6 +1158,13 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "attendance_presence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       attendance_proofs: {
@@ -1166,6 +1240,13 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "attendance_proofs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       attendance_qr_challenges: {
@@ -1221,6 +1302,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_qr_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1772,6 +1860,13 @@ export type Database = {
             referencedRelation: "club_chat_channels"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "club_chat_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       club_chat_moderation_logs: {
@@ -1805,11 +1900,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "club_chat_moderation_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "club_chat_moderation_logs_club_id_fkey"
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_chat_moderation_logs_target_id_fkey"
+            columns: ["target_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1849,6 +1958,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "club_chat_messages"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_chat_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "club_chat_reports_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1973,6 +2096,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "club_join_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "club_join_requests_profiles_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
@@ -1985,6 +2115,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_join_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2015,6 +2152,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_member_mutes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2540,6 +2684,13 @@ export type Database = {
             referencedRelation: "sports"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "clubs_suspended_by_fkey"
+            columns: ["suspended_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       commerce_free_reward_grants: {
@@ -2623,6 +2774,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "store_public_products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commerce_free_reward_grants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2732,6 +2890,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commerce_welcome_claims_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -3340,7 +3505,15 @@ export type Database = {
           user_agent?: string | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fcm_sw_failures_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       fcm_tokens: {
         Row: {
@@ -3509,6 +3682,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "flex_club_representation_requests_club_approved_by_fkey"
+            columns: ["club_approved_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "flex_club_representation_requests_club_id_fkey"
             columns: ["club_id"]
             isOneToOne: false
@@ -3521,6 +3701,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "flex_players"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_club_representation_requests_organizer_approved_by_fkey"
+            columns: ["organizer_approved_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_club_representation_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -3554,6 +3748,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "flex_matches"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_feed_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -4557,6 +4758,126 @@ export type Database = {
         }
         Relationships: []
       }
+      health_alerts: {
+        Row: {
+          detail: NonNullable<Json>
+          first_seen_at: string
+          id: string
+          kind: string
+          last_seen_at: string
+          occurrences: number
+          ref_key: string
+          resolved_at: string | null
+          severity: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: NonNullable<Json>
+          first_seen_at?: string
+          id?: string
+          kind: string
+          last_seen_at?: string
+          occurrences?: number
+          ref_key: string
+          resolved_at?: string | null
+          severity?: string
+          title: string
+        }
+        Update: {
+          detail?: NonNullable<Json>
+          first_seen_at?: string
+          id?: string
+          kind?: string
+          last_seen_at?: string
+          occurrences?: number
+          ref_key?: string
+          resolved_at?: string | null
+          severity?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      health_bundle_log: {
+        Row: {
+          bundle_hash: string
+          first_seen_at: string
+          last_seen_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bundle_hash: string
+          first_seen_at?: string
+          last_seen_at?: string
+        }
+        Update: {
+          bundle_hash?: string
+          first_seen_at?: string
+          last_seen_at?: string
+        }
+        Relationships: []
+      }
+      health_daily: {
+        Row: {
+          auth_failures: number | null
+          bundle_hash: string | null
+          captured_at: string
+          day: string
+          errors_by_source: NonNullable<Json>
+          errors_total: number
+          http_status: number | null
+          orders: number
+          payment_attempts: number
+          payments: number
+          sessions_cancelled: number
+          sessions_created: number
+          signins_total: number | null
+          signups_completed_onboarding: number
+          signups_stalled: number
+          signups_total: number
+          site_up: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_failures?: number | null
+          bundle_hash?: string | null
+          captured_at?: string
+          day: string
+          errors_by_source?: NonNullable<Json>
+          errors_total?: number
+          http_status?: number | null
+          orders?: number
+          payment_attempts?: number
+          payments?: number
+          sessions_cancelled?: number
+          sessions_created?: number
+          signins_total?: number | null
+          signups_completed_onboarding?: number
+          signups_stalled?: number
+          signups_total?: number
+          site_up?: boolean | null
+        }
+        Update: {
+          auth_failures?: number | null
+          bundle_hash?: string | null
+          captured_at?: string
+          day?: string
+          errors_by_source?: NonNullable<Json>
+          errors_total?: number
+          http_status?: number | null
+          orders?: number
+          payment_attempts?: number
+          payments?: number
+          sessions_cancelled?: number
+          sessions_created?: number
+          signins_total?: number | null
+          signups_completed_onboarding?: number
+          signups_stalled?: number
+          signups_total?: number
+          site_up?: boolean | null
+        }
+        Relationships: []
+      }
       hitpay_secret_meta: {
         Row: {
           last4: string | null
@@ -4750,7 +5071,15 @@ export type Database = {
           user_id?: string
           venue_name?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "host_session_templates_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       invite_short_codes: {
         Row: {
@@ -4874,6 +5203,13 @@ export type Database = {
             referencedRelation: "league_seasons"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "league_conduct_acceptances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       league_divisions: {
@@ -4955,6 +5291,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_fixture_media_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_fixture_media_fixture_id_fkey"
             columns: ["fixture_id"]
             isOneToOne: false
@@ -5003,6 +5346,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "league_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixture_squads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5109,6 +5459,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_fixtures_away_sheet_confirmed_by_fkey"
+            columns: ["away_sheet_confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_fixtures_away_team_id_fkey"
             columns: ["away_team_id"]
             isOneToOne: false
@@ -5116,11 +5473,32 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "league_fixtures_home_sheet_confirmed_by_fkey"
+            columns: ["home_sheet_confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_fixtures_home_team_id_fkey"
             columns: ["home_team_id"]
             isOneToOne: false
             referencedRelation: "league_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_postpone_decided_by_fkey"
+            columns: ["postpone_decided_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_postpone_requested_by_fkey"
+            columns: ["postpone_requested_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "league_fixtures_season_id_fkey"
@@ -5135,6 +5513,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_sheet_disputed_by_fkey"
+            columns: ["sheet_disputed_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_sheet_submitted_by_fkey"
+            columns: ["sheet_submitted_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5175,6 +5567,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_match_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_match_events_fixture_id_fkey"
             columns: ["fixture_id"]
             isOneToOne: false
@@ -5187,6 +5586,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "league_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_match_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5218,11 +5624,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_mvp_votes_candidate_user_id_fkey"
+            columns: ["candidate_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_mvp_votes_fixture_id_fkey"
             columns: ["fixture_id"]
             isOneToOne: false
             referencedRelation: "league_fixtures"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_mvp_votes_voter_id_fkey"
+            columns: ["voter_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5279,6 +5699,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "league_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_season_celebrations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5379,11 +5806,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_staff_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_staff_grants_league_id_fkey"
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_staff_grants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5526,11 +5967,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "league_team_players_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "league_team_players_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "league_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_team_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5594,6 +6049,20 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "league_teams_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "league_teams_captain_user_id_fkey"
+            columns: ["captain_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "league_teams_club_id_fkey"
             columns: ["club_id"]
@@ -5694,6 +6163,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leagues_organizer_id_fkey"
+            columns: ["organizer_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "leagues_organizer_user_id_fkey"
@@ -5832,7 +6308,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "marketing_email_consent_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       marketing_email_deliveries: {
         Row: {
@@ -5863,7 +6347,15 @@ export type Database = {
           status?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "marketing_email_deliveries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       mcp_confirm_token_uses: {
         Row: {
@@ -6038,7 +6530,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "membership_billing_intents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       membership_cancel_operations_v2: {
         Row: {
@@ -6284,7 +6784,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "memberships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       mvp_audit_log: {
         Row: {
@@ -7138,6 +7646,13 @@ export type Database = {
           order_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "order_notes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "order_notes_order_id_fkey"
             columns: ["order_id"]
@@ -8118,7 +8633,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "personal_motivation_cache_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       personal_motivation_errors: {
         Row: {
@@ -8558,6 +9081,13 @@ export type Database = {
           snapshot?: NonNullable<Json>
         }
         Relationships: [
+          {
+            foreignKeyName: "product_ai_drafts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "product_ai_drafts_product_id_fkey"
             columns: ["product_id"]
@@ -9029,6 +9559,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "store_public_products"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_seo_drafts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -9564,6 +10101,13 @@ export type Database = {
           verified_trigger?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_id_auth_users_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "profiles_verified_by_fkey"
             columns: ["verified_by"]
@@ -10168,6 +10712,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "qualifier_rules_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "qualifier_rules_season_id_fkey"
             columns: ["season_id"]
             isOneToOne: true
@@ -10236,7 +10787,22 @@ export type Database = {
           referrer_id?: string
           referrer_rewarded?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "referral_events_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "referral_events_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       referral_milestone_grants: {
         Row: {
@@ -10519,6 +11085,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "reviews_admin_reply_by_fkey"
+            columns: ["admin_reply_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "reviews_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
@@ -10586,6 +11159,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "reviews"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_helpful_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -10773,7 +11353,15 @@ export type Database = {
           id?: string
           notes?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "seo_finding_approvals_approver_id_fkey"
+            columns: ["approver_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       seo_index_inspections: {
         Row: {
@@ -11003,6 +11591,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_attendance_claims_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -11553,6 +12148,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_fixtures_generated_by_fkey"
+            columns: ["generated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_fixtures_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
@@ -11617,6 +12219,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "session_game_log_mvp_user_id_fkey"
+            columns: ["mvp_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_game_log_right_team_id_fkey"
             columns: ["right_team_id"]
             isOneToOne: false
@@ -11679,11 +12288,32 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_goals_assist_user_id_fkey"
+            columns: ["assist_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "session_goals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_goals_game_log_id_fkey"
             columns: ["game_log_id"]
             isOneToOne: false
             referencedRelation: "session_game_log"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_goals_scorer_user_id_fkey"
+            columns: ["scorer_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "session_goals_session_id_fkey"
@@ -11765,11 +12395,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_host_whatsapp_consents_host_user_id_fkey"
+            columns: ["host_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_host_whatsapp_consents_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_host_whatsapp_consents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -11801,11 +12445,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_host_whatsapp_contact_audit_actor_host_id_fkey"
+            columns: ["actor_host_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_host_whatsapp_contact_audit_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_host_whatsapp_contact_audit_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -11982,6 +12640,13 @@ export type Database = {
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "session_lineup_spots_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       session_match_state: {
@@ -12070,6 +12735,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_match_state_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -12176,11 +12848,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_mvp_votes_nominee_user_id_fkey"
+            columns: ["nominee_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_mvp_votes_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_mvp_votes_voter_user_id_fkey"
+            columns: ["voter_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -12265,6 +12951,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_participant_sides_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -12607,6 +13300,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_review_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_review_reports_review_id_fkey"
             columns: ["review_id"]
             isOneToOne: false
@@ -12691,6 +13391,27 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_reviews_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "session_reviews_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "session_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_reviews_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
@@ -12724,11 +13445,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_scorekeepers_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_scorekeepers_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_scorekeepers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -12926,6 +13661,13 @@ export type Database = {
             referencedRelation: "session_teams"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "session_team_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       session_team_switch_requests: {
@@ -12974,6 +13716,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_team_switch_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_team_switch_requests_fixture_id_fkey"
             columns: ["fixture_id"]
             isOneToOne: false
@@ -12986,6 +13735,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "session_teams"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_switch_requests_requester_user_id_fkey"
+            columns: ["requester_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "session_team_switch_requests_session_id_fkey"
@@ -13034,6 +13790,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "session_teams_captain_user_id_fkey"
+            columns: ["captain_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "session_teams_fixture_id_fkey"
             columns: ["fixture_id"]
             isOneToOne: false
@@ -13067,6 +13830,13 @@ export type Database = {
           session_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "session_validation_celebrations_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
           {
             foreignKeyName: "session_validation_celebrations_session_id_fkey"
             columns: ["session_id"]
@@ -13326,6 +14096,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_mvp_user_id_fkey"
+            columns: ["mvp_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "sessions_parent_session_id_fkey"
@@ -13745,6 +14522,13 @@ export type Database = {
             referencedRelation: "store_promo_banners"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "store_banner_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       store_best_sellers: {
@@ -14075,7 +14859,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "store_customer_change_hints_v1_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       store_deployment: {
         Row: {
@@ -15045,6 +15837,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_offer_evaluations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -16324,6 +17123,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tournament_matches_disputed_by_fkey"
+            columns: ["disputed_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "tournament_matches_home_club_fkey"
             columns: ["home_club"]
             isOneToOne: false
@@ -16343,6 +17149,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tournament_matches"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournament_matches_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "tournament_matches_session_id_fkey"
@@ -16917,7 +17730,15 @@ export type Database = {
           platform?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_devices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       user_favorite_venues: {
         Row: {
@@ -16991,7 +17812,15 @@ export type Database = {
           tier?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_pillar_badges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       user_presence: {
         Row: {
@@ -17142,7 +17971,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_streaks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       user_suspensions: {
         Row: {
@@ -17655,7 +18492,15 @@ export type Database = {
           template?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_message_log_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       whatsapp_preferences: {
         Row: {
@@ -17674,7 +18519,15 @@ export type Database = {
           opted_in_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       wishlist_alert_events: {
         Row: {
@@ -17889,7 +18742,15 @@ export type Database = {
           result?: string
           template_name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "wishlist_alert_preview_audit_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       wishlists: {
         Row: {
@@ -18047,6 +18908,13 @@ export type Database = {
             referencedRelation: "store_sandbox_welcome_blocking_orders_v1"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "xp_boosts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       xp_events: {
@@ -18115,7 +18983,15 @@ export type Database = {
           user_id: string | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_id_auth_users_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       fcm_registration_failure_metrics: {
         Row: {
@@ -18476,6 +19352,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      stalled_signups: {
+        Row: {
+          display_name: string | null
+          email: string | null
+          has_no_profile: boolean | null
+          onboarded: boolean | null
+          phone: string | null
+          signed_up_at: string | null
+          signup_day: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       store_omni_events_v1: {
         Row: {
@@ -20820,6 +21710,43 @@ export type Database = {
       has_session_invite: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
+      }
+      health_check_error_tripwire: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      health_daily_capture: {
+        Args: { p_bundle_hash?: string; p_day?: string; p_http_status?: number }
+        Returns: {
+          auth_failures: number | null
+          bundle_hash: string | null
+          captured_at: string
+          day: string
+          errors_by_source: NonNullable<Json>
+          errors_total: number
+          http_status: number | null
+          orders: number
+          payment_attempts: number
+          payments: number
+          sessions_cancelled: number
+          sessions_created: number
+          signins_total: number | null
+          signups_completed_onboarding: number
+          signups_stalled: number
+          signups_total: number
+          site_up: boolean | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "health_daily"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      health_uptime_probe: { Args: Record<PropertyKey, never>; Returns: number }
+      health_uptime_record: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       hitpay_admin_set_mode: {
         Args: { p_actor: string; p_live_check?: string; p_mode: string }
