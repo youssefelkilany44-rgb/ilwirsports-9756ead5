@@ -186,34 +186,47 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 installManageSessionHydrationProbe("route:sessions.$sessionId");
 
 /**
- * Existence-only probe (D-340). Returns a boolean for a UUID — never any row
+ * Viewer-access probe (D-340). Returns a boolean for a UUID — never any row
  * data — so it reveals nothing beyond what the 404/200 status already does.
  * `null` means the read failed and the caller must not 404.
  */
 const sessionIdExists = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).strict().parse(d))
   .handler(async ({ data }): Promise<boolean | null> => {
-    // RLS-scoped read only: private sessions the caller cannot see report
-    // as absent, so this probe never confirms their existence.
-    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-    const key =
-      process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) return null;
-    const { createClient } = await import("@supabase/supabase-js");
-    const { getRequest } = await import("@tanstack/react-start/server");
-    const auth = getRequest()?.headers.get("authorization") ?? "";
-    const client = createClient(url, key, {
-      global: { headers: auth ? { Authorization: auth } : {} },
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data: row, error } = await client
-      .from("sessions")
-      .select("id")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (error) return null;
-    if (row !== null) return true;
-    return auth ? false : null;
+    try {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      // Privileged reads stay server-side and expose only the access verdict.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row, error } = await supabaseAdmin
+        .from("sessions")
+        .select("id, visibility, host_id")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (error) return null;
+      if (row === null) return auth ? false : null;
+      if (row.visibility !== "private") return true;
+
+      const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim();
+      if (!token) return false;
+      const { data: caller, error: authError } = await supabaseAdmin.auth.getUser(token);
+      if (authError) return null;
+      const viewerId = caller.user?.id;
+      if (!viewerId) return false;
+      if (viewerId === row.host_id) return true;
+
+      const { data: participant, error: participantError } = await supabaseAdmin
+        .from("session_participants")
+        .select("session_id")
+        .eq("session_id", data.id)
+        .eq("user_id", viewerId)
+        .maybeSingle();
+      if (participantError) return null;
+      return participant !== null;
+    } catch {
+      // Failed probes remain inconclusive, never a definitive denial/404.
+      return null;
+    }
   });
 
 function SessionSectionBoundary({
