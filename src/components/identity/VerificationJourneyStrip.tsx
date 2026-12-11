@@ -200,10 +200,10 @@ export function VerificationJourneyStrip() {
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2]">
+        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2] [.light_&]:text-[#0B5C7D]">
           {t(step.last ? "vj.eyebrowLast" : "vj.eyebrow", { n: step.step })}
           {alreadyVisited && (
-            <span className="rounded-full bg-[#1DA1F2]/15 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-[#1DA1F2]">
+            <span className="rounded-full bg-[#1DA1F2]/15 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-[#1DA1F2] [.light_&]:text-[#0B5C7D]">
               {t("vj.done")}
             </span>
           )}
