@@ -255,7 +255,7 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     push({
       id: "nearby_5",
       title: "Within 5 km",
-      subtitle: `${near5.length} sessions close to you`,
+      subtitle: `${near5.length} ${near5.length === 1 ? "session" : "sessions"} close to you`,
       tone: "live",
       sessions: near5,
     });
