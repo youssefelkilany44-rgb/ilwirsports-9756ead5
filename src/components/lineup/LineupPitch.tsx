@@ -299,15 +299,6 @@ export function LineupPitch({
                   ) : (
                     mineBadge
                   )}
-                  {!anonymous && halvesBadges?.[spot.userId] && (
-                    <span
-                      data-split-halves-badge
-                      title={`Playing ${halvesBadges[spot.userId] === "FULL" ? "the full match" : halvesBadges[spot.userId]}`}
-                      className="pointer-events-none absolute left-0 top-0 z-30 rounded-tl-[16px] rounded-br-[10px] border border-emerald-300/60 bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-50 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
-                    >
-                      {halvesBadges[spot.userId]}
-                    </span>
-                  )}
                   {spot.tick && (
                     <span
                       data-lineup-tick
@@ -323,8 +314,19 @@ export function LineupPitch({
                 <span className="max-w-full truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
                   {name}
                 </span>
-                <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/30 bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
-                  {shortLabel}
+                <span className="flex max-w-full flex-wrap items-center justify-center gap-1">
+                  {!anonymous && halvesBadges?.[spot.userId] && (
+                    <span
+                      data-split-halves-badge
+                      title={`Playing ${halvesBadges[spot.userId] === "FULL" ? "the full match" : halvesBadges[spot.userId]}`}
+                      className="pointer-events-none shrink-0 rounded-full border border-emerald-300/60 bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-50 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+                    >
+                      {halvesBadges[spot.userId]}
+                    </span>
+                  )}
+                  <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/30 bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
+                    {shortLabel}
+                  </span>
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
               </div>
