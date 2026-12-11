@@ -34,14 +34,14 @@ export function LocationBenefitCard({
 
   const [dismissed, setDismissed] = React.useState(false);
   React.useEffect(() => {
-    if (variant === "inline" && typeof localStorage !== "undefined") {
+    if (typeof localStorage !== "undefined") {
       setDismissed(localStorage.getItem(DISMISS_KEY) === "1");
     }
   }, [variant]);
 
   // Hide once granted (or we're actively locating from a granted state).
   if (status === "granted") return null;
-  if (variant === "inline" && dismissed) return null;
+  if (dismissed) return null;
 
   const denied = status === "denied" || status === "unavailable";
 
