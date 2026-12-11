@@ -2978,7 +2978,7 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
 
     const { data: rows, error } = await supabase
       .from("session_access_requests")
-      .select("id, user_id, statuss, message, created_at, decided_at")
+      .select("id, user_id, status, message, created_at, decided_at")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) {
