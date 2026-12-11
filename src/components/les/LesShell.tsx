@@ -14,17 +14,21 @@ export function LesSkipLink() {
 
 export function LesOfflineBanner() {
   const { t } = useI18n();
-  const [offline, setOffline] = useState(() => (typeof navigator !== "undefined" ? !navigator.onLine : false));
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     const goOffline = () => setOffline(true);
     const goOnline = () => setOffline(false);
     window.addEventListener("offline", goOffline);
     window.addEventListener("online", goOnline);
-    return () => {
-      window.removeEventListener("offline", goOffline);
-      window.removeEventListener("online", goOnline);
+    const probe = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine) { if (alive) setOffline(false); return; }
+      try { await fetch(`/favicon.ico?probe=${Date.now()}`, { method: "HEAD", cache: "no-store" }); if (alive) setOffline(false); }
+      catch { if (alive) setOffline(true); }
     };
+    void probe();
+    return () => { alive = false; window.removeEventListener("offline", goOffline); window.removeEventListener("online", goOnline); };
   }, []);
 
   if (!offline) return null;
