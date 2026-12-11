@@ -173,15 +173,26 @@ describe("dynamic article title tags", () => {
     expect(buildArticleTitleTag(base)).toHaveLength(56);
   });
 
-  it("truncates long base titles at a word boundary without an ellipsis", () => {
+  it("cuts at an eligible phrase boundary or keeps the complete base title", () => {
     expect(buildArticleTitleTag("Two Badminton Courts, Twelve Players: Balanced Queue Strategy")).toBe(
-      "Two Badminton Courts, Twelve Players: Balanced Queue",
+      "Two Badminton Courts, Twelve Players",
     );
     expect(buildArticleTitleTag("Fair Self-Officiating and Dispute Resolution in Pickup Basketball")).toBe(
-      "Fair Self-Officiating and Dispute Resolution in Pickup",
+      "Fair Self-Officiating and Dispute Resolution in Pickup Basketball",
     );
-    expect(buildArticleTitleTag("Two Badminton Courts, Twelve Players: Balanced Queue Strategy")).toHaveLength(52);
-    expect(buildArticleTitleTag("Fair Self-Officiating and Dispute Resolution in Pickup Basketball")).toHaveLength(54);
+    expect(buildArticleTitleTag("Two Badminton Courts, Twelve Players: Balanced Queue Strategy")).toHaveLength(36);
+    expect(buildArticleTitleTag("Fair Self-Officiating and Dispute Resolution in Pickup Basketball")).toHaveLength(65);
+  });
+
+  it.each([": ", " | ", " - ", ". "])("cuts only at an eligible %s phrase boundary", (separator) => {
+    const phrase = "Community Futsal Hosting and Team Balance";
+    expect(buildArticleTitleTag(`${phrase}${separator}A Complete Guide for Community Players`)).toBe(phrase);
+  });
+
+  it("does not return a long title cut mid-phrase", () => {
+    const base = "Futsal Shoes vs Football Boots: Which Outsole Do You Need for Your Next Match?";
+    expect(buildArticleTitleTag(base)).toBe(base);
+    expect(buildArticleTitleTag(base)).not.toBe("Futsal Shoes vs Football Boots: Which Outsole Do You");
   });
 });
 
