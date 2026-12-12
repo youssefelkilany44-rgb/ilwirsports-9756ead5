@@ -152,7 +152,8 @@ type State = {
   lastMarked: { id: PlayId; at: number } | null;
   start: (tier: Exclude<MembershipTier, "free">, membershipKey?: string | null) => void;
   mark: (id: PlayId) => boolean;
-  dismiss: () => void;
+  /** uid is the pill's resolved user id, so the opt-out is written even before the store catches up. */
+  dismiss: (uid?: string | null) => void;
   reset: () => void;
   sync: () => boolean;
   syncWithMembership: (
@@ -224,12 +225,18 @@ export const usePlaybookStore = create<State>()(
         set({ done, completed: allDone, completedUsers, lastMarked: { id, at: Date.now() } });
         return true;
       },
-      dismiss: () => set((s) => ({
-        dismissed: true,
-        // Clicking X is a one-time reminder opt-out for this browser/user,
-        // NOT fabricated proof that every membership walkthrough was done.
-        hiddenUsers: s.userId ? { ...s.hiddenUsers, [s.userId]: true } : s.hiddenUsers,
-      })),
+      dismiss: (uid) => set((s) => {
+        // Clicking X is a reminder opt-out for this player, NOT fabricated proof
+        // that every membership walkthrough was done. Key it to the player the
+        // pill resolved, not to whatever the store had at that instant: an
+        // unkeyed dismissal used to be cleared by the next membership sync, which
+        // is why the pill kept coming back.
+        const key = uid ?? s.userId;
+        return {
+          dismissed: true,
+          hiddenUsers: key ? { ...s.hiddenUsers, [key]: true } : s.hiddenUsers,
+        };
+      }),
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();

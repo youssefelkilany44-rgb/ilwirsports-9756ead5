@@ -20,9 +20,36 @@ export interface StickyActionBarProps extends React.HTMLAttributes<HTMLDivElemen
 
 export const StickyActionBar = React.forwardRef<HTMLDivElement, StickyActionBarProps>(
   ({ className, innerClassName, children, ...rest }, ref) => {
+    const barRef = React.useRef<HTMLDivElement | null>(null);
+
+    // Publish the bar's real height as --sticky-action-bar-h while it is mounted.
+    // Floating overlays (the playbook pill, the Ask pill, the FAB) add that var to
+    // their bottom offset, so they lift above the primary CTA instead of covering
+    // it. The height is content-driven - the join bar grows when its price line
+    // appears - so it is measured, never guessed, and republished on resize.
+    React.useEffect(() => {
+      const el = barRef.current;
+      if (!el || typeof window === "undefined") return;
+      const root = document.documentElement;
+      const publish = () => {
+        root.style.setProperty("--sticky-action-bar-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+      };
+      publish();
+      const ro = new ResizeObserver(publish);
+      ro.observe(el);
+      return () => {
+        ro.disconnect();
+        root.style.removeProperty("--sticky-action-bar-h");
+      };
+    }, []);
+
     return (
       <div
-        ref={ref}
+        ref={(node) => {
+          barRef.current = node;
+          if (typeof ref === "function") ref(node);
+          else if (ref) (ref as { current: HTMLDivElement | null }).current = node;
+        }}
         data-sticky-action-bar
         className={cn(
           "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 px-4 pt-3 backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]",

@@ -139,7 +139,13 @@
        z-30 = sticky page action bars
        z-45 = floating helper pills (Ask, mini FAB) — sit above content but under modals
        z-[120] = sheets / modal overlays */
-  --floating-safe-bottom: calc(var(--bottom-nav-h) + 0.75rem + var(--kb-inset, 0px));
+  /* Floating pills also clear any sticky action bar on the route. The bar
+     publishes its own measured height as --sticky-action-bar-h (0 when none
+     is mounted), so a pill can never sit on top of a primary CTA. */
+  --sticky-action-bar-h: 0px;
+  --floating-safe-bottom: calc(
+    var(--bottom-nav-h) + 0.75rem + var(--kb-inset, 0px) + var(--sticky-action-bar-h, 0px)
+  );
   --floating-safe-right: max(env(safe-area-inset-right, 0px), 1rem);
 
   /* On-screen keyboard height in CSS px. Updated at runtime by

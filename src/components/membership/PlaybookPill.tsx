@@ -128,7 +128,7 @@ export function PlaybookPill() {
         <button
           type="button"
           aria-label="Hide Playbook reminders on this device"
-          onClick={dismiss}
+          onClick={() => dismiss(uid)}
           className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mist hover:text-pearl"
         >
           <X className="h-3 w-3" />
