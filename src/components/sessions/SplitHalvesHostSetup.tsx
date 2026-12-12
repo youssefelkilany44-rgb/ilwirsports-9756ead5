@@ -2,6 +2,7 @@
  * Spec036 A102 — controlled optional host setup for Football/Futsal.
  * Mounted only when staff policy permits hosting, OFF per new session.
  */
+import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import {
   initialSplitHalvesDraft,
@@ -22,6 +23,11 @@ type Props = {
 };
 
 export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = false, priceLocked = false }: Props) {
+  // F44: the price fields are plain numbers while you type and currency on blur.
+  // A controlled input whose value is always "6.00" swallowed the second digit of
+  // "10", so a host typing 10 got RM1.00. The draft text below is the field's own
+  // state; the parsed cents still drive the config on every keystroke.
+  const [priceDraft, setPriceDraft] = useState<Record<number, string>>({});
   if (!splitHalvesAllowedSport(sportName)) return null;
   const config = value ? splitHalvesConfigSchema.parse(value) : null;
   const enabled = config !== null;
@@ -156,19 +162,32 @@ export function SplitHalvesHostSetup({ sportName, value, onChange, disabled = fa
                     <label className="flex min-w-0 items-center gap-2 text-xs text-mist">
                       <span>RM</span>
                       <input
-                        type="number"
-                        min="0"
-                        max="1000"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
                         disabled={disabled || priceLocked}
                         aria-label={`Price for ${isFull ? "full match" : `${halves} halves`}, MYR`}
                         className="premium-input min-w-0 w-full"
-                        value={(tier.price_cents / 100).toFixed(2)}
+                        value={priceDraft[halves] ?? (tier.price_cents / 100).toFixed(2)}
                         onChange={(e) => {
-                          const n = Number(e.target.value);
+                          const raw = e.target.value;
+                          setPriceDraft((draft) => ({ ...draft, [halves]: raw }));
+                          if (raw.trim() === "") return;
+                          const n = Number(raw);
+                          if (!Number.isFinite(n) || n < 0) return;
                           const cents = Math.round(n * 100);
-                          if (!Number.isFinite(n) || n < 0 || cents > 100_000) return;
+                          if (cents > 100_000) return;
                           changeTier(halves, cents);
+                        }}
+                        onBlur={() => {
+                          const raw = priceDraft[halves];
+                          if (raw === undefined) return;
+                          const n = Number(raw);
+                          const cents = Number.isFinite(n) && n >= 0
+                            ? Math.min(100_000, Math.round(n * 100))
+                            : 0;
+                          changeTier(halves, cents);
+                          setPriceDraft((draft) => ({ ...draft, [halves]: (cents / 100).toFixed(2) }));
                         }}
                       />
                     </label>
