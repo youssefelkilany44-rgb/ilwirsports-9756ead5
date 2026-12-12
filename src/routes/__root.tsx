@@ -1175,6 +1175,7 @@ function SiteFooterLinks({ hasBottomNav }: { hasBottomNav: boolean }) {
     { label: t("footer.discoverSessions"), href: "/discover" },
     { label: t("footer.allClubs"), href: "/clubs" },
     { label: t("footer.allTournaments"), href: "/tournaments" },
+    { label: t("footer.play"), href: "/play" },
     { label: t("footer.sportsGuides"), href: "/blog" },
     { label: t("footer.askSetup"), href: "/connect" },
     { label: t("footer.about"), href: "/about" },
