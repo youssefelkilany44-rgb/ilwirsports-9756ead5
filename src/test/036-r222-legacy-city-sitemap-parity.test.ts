@@ -7,7 +7,9 @@ const mock=vi.hoisted(()=>({
   throws:false,
 }));
 vi.mock("@tanstack/react-router",()=>({createFileRoute:()=>((config:unknown)=>config)}));
-vi.mock("@/lib/seo-public.functions",()=>({
+vi.mock("@/lib/seo-public.functions",async(importOriginal)=>({
+  // Editorial city pages list hreflang alternates, which need the real slug parser.
+  ...(await importOriginal<typeof import("@/lib/seo-public.functions")>()),
   getCitySeoData:async({data}:{data:{sportSlug:string;citySlug:string}})=>{
     if(mock.throws)throw new Error("source unavailable");
     const key=data.sportSlug+"-"+data.citySlug;

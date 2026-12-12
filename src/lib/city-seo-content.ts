@@ -1,4 +1,12 @@
 import { buildSeoLandingHead } from "@/lib/seo-landing-meta";
+import { cityPageForPath } from "@/content/city-pages";
+import { hasCityEditorialBody } from "@/lib/city-editorial-gate";
+
+export {
+  CITY_EDITORIAL_MIN_WORDS,
+  stripMarkupWordCount,
+  cityEditorialWordCount,
+} from "@/lib/city-editorial-gate";
 
 export interface CitySessionSummary {
   count: number;
@@ -58,7 +66,14 @@ export function buildCitySeoFaqs(sport: string, city: string, summary: CitySessi
   return faqs;
 }
 
-export function hasCitySeoContent(data?: CitySeoContentLike | null) {
+/**
+ * `path` is optional: only callers that know the exact un-prefixed page path
+ * pass it. A path passes on editorial alone only when its entry's
+ * markdown-stripped body reaches CITY_EDITORIAL_MIN_WORDS; the entry merely
+ * existing, or a stub body, does not pass.
+ */
+export function hasCitySeoContent(data?: CitySeoContentLike | null, path?: string | null) {
+  if (hasCityEditorialBody(path)) return true;
   return Boolean(
     data &&
     ((data.summary?.count ?? 0) > 0 ||
@@ -116,7 +131,11 @@ export function buildDataDrivenCityLandingHead(input: {
   const head = buildSeoLandingHead({
     path: input.path,
     title: input.title,
-    description: describePublicCitySessions(input.sport, input.city, input.data?.summary),
+    // An editorial entry describes the page itself; the session-derived
+    // sentence stays for every path without one.
+    description:
+      cityPageForPath(input.path)?.meta_description ??
+      describePublicCitySessions(input.sport, input.city, input.data?.summary),
     sport: input.sport,
     region: input.city,
     faqs: buildCitySeoFaqs(
@@ -125,5 +144,5 @@ export function buildDataDrivenCityLandingHead(input: {
       input.data?.summary ?? { count: 0, priceRanges: [] },
     ),
   });
-  return noindexEmptyCityPage(head, hasCitySeoContent(input.data));
+  return noindexEmptyCityPage(head, hasCitySeoContent(input.data, input.path));
 }

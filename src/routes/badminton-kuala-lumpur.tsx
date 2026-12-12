@@ -24,6 +24,7 @@ function BadmintonKualaLumpurPage() {
   const data = Route.useLoaderData();
   return (
     <LiveSportCityLanding
+      path={PATH}
       sport={SPORT}
       city={CITY}
       eyebrow="BADMINTON · KUALA LUMPUR"

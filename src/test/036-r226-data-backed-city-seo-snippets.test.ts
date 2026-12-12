@@ -9,8 +9,9 @@ const description = (head:ReturnType<typeof buildDataDrivenCityLandingHead>)=>
   (head.meta as Array<{name?:string;content?:string}>).find(x=>x.name==="description")?.content;
 const robots = (head:ReturnType<typeof buildDataDrivenCityLandingHead>)=>
   (head.meta as Array<{name?:string;content?:string}>).find(x=>x.name==="robots")?.content;
+// A city page with no editorial entry, so the session-derived rules apply.
 const base = {
-  path:"/futsal-kuala-lumpur",title:"Futsal in Kuala Lumpur | ILWIR SPORTS",
+  path:"/padel-subang",title:"Futsal in Kuala Lumpur | ILWIR SPORTS",
   sport:"Futsal",city:"Kuala Lumpur",
 };
 const source=(name:string)=>readFileSync("src/routes/"+name+".tsx","utf8");
@@ -62,7 +63,7 @@ describe("Spec036 R226 source-backed city snippets across all legacy city pages"
    });
    expect(robots(populated)).toBeUndefined();
    expect(description(populated)).toBe(desc);
-   expect(populated.links).toContainEqual({rel:"canonical",href:"https://ilwirsports.app/futsal-kuala-lumpur"});
+   expect(populated.links).toContainEqual({rel:"canonical",href:"https://ilwirsports.app/padel-subang"});
  });
  it("removes all seven stale hard-coded claims without changing route identity or live data source",()=>{
    const routes=["futsal-kuala-lumpur","badminton-kuala-lumpur",

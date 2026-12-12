@@ -41,6 +41,8 @@ export interface SportLandingProps {
   cities: string[];
   cityData?: { summary: CitySessionSummary; sessions: PublicSessionLite[] };
   editorialGuides?: CityEditorialLink[];
+  /** Sanitised HTML from renderMd; rendered below the live sections, above the FAQ. */
+  editorialBodyHtml?: string;
   primaryCta?: { label: string; to: string };
   secondaryCta?: { label: string; to: string };
 }
@@ -67,6 +69,7 @@ export function SportLanding(props: SportLandingProps) {
     cities,
     cityData,
     editorialGuides: dbGuides = [],
+    editorialBodyHtml,
     primaryCta = { label: "Find a session", to: "/discover" },
     secondaryCta = { label: "Host one", to: "/host" },
   } = props;
@@ -180,6 +183,14 @@ export function SportLanding(props: SportLandingProps) {
               ))}
             </ul>
           </section>
+        )}
+
+        {editorialBodyHtml && (
+          <section
+            data-city-editorial-body
+            className="ilwir-reading-content mt-14"
+            dangerouslySetInnerHTML={{ __html: editorialBodyHtml }}
+          />
         )}
 
         {faqs.length > 0 && (

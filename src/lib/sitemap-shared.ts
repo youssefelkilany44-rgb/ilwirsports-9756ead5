@@ -12,6 +12,8 @@ export interface SitemapEntry {
   lastmod?: string;
   changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
   priority?: string;
+  /** hreflang alternates for this URL, from buildHreflangAlternates. */
+  alternates?: { hrefLang: string; href: string }[];
 }
 
 /**
@@ -32,6 +34,9 @@ export function renderUrlset(entries: SitemapEntry[]): Response {
       e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : null,
       e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
       e.priority ? `    <priority>${e.priority}</priority>` : null,
+      ...(e.alternates ?? []).map(
+        (a) => `    <xhtml:link rel="alternate" hreflang="${a.hrefLang}" href="${a.href}"/>`,
+      ),
       `  </url>`,
     ]
       .filter(Boolean)
@@ -40,7 +45,9 @@ export function renderUrlset(entries: SitemapEntry[]): Response {
 
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+    entries.some((e) => (e.alternates?.length ?? 0) > 0)
+      ? `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`
+      : `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     ...urls,
     `</urlset>`,
   ].join("\n");

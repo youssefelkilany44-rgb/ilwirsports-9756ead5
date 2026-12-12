@@ -70,11 +70,12 @@ describe("T103 city landing data", () => {
     expect(faqs[1]?.a).toContain("MYR");
     expect(buildCitySeoFaqs("Futsal", "Kuala Lumpur", { count: 0, priceRanges: [] })).toEqual([]);
 
+    // A path with no editorial entry: only live content can make it indexable.
     const emptyHead = buildDataDrivenCityLandingHead({
-      path: "/futsal-kuala-lumpur",
-      title: "Futsal in Kuala Lumpur | ILWIR SPORTS",
-      sport: "Futsal",
-      city: "Kuala Lumpur",
+      path: "/football-johor",
+      title: "Football in Johor | ILWIR SPORTS",
+      sport: "Football",
+      city: "Johor",
       data: { summary: { count: 0, priceRanges: [] }, sessions: [] },
     });
     expect(emptyHead.meta).toContainEqual({ name: "robots", content: "noindex, follow" });

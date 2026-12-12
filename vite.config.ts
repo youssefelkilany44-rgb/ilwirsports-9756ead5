@@ -9,6 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import type { ConfigEnv, Plugin, PluginOption, UserConfig } from "vite";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { cityEditorialBuildReport } from "./src/lib/city-editorial-gate";
 
 function createWindowsSafeMcpPlugin(): Plugin {
   const plugin = mcpPlugin();
@@ -113,6 +114,9 @@ function removeDuplicateSourceInjector(plugins: PluginOption[]): PluginOption[] 
 
 export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
   if (env.command === "build") {
+    // City landing pages: print each measured editorial word count beside the
+    // indexing threshold, so the margin is readable in the build log.
+    for (const line of cityEditorialBuildReport()) console.log(line);
     // Build hosts may call vite directly (bypassing npm's prebuild hook).
     // STD-09: the SHA check is a hard failure only where a SHA is guaranteed
     // (CI, or an explicit REQUIRE_BUILD_SHA opt-in). Lovable's builder may have
