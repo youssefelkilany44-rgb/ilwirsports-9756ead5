@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -27,8 +27,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Runner memory
-        run: free -m && nproc
+      - name: Add 12 GB swap
+        run: |
+          sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -m
 
       - name: Install
         run: npm ci
@@ -36,15 +41,14 @@ jobs:
       - name: Build for Node
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=7168
+          NODE_OPTIONS: --max-old-space-size=14336
           CI: "true"
         run: npm run build
 
       - name: Inspect output
         run: |
-          ls -la | head -40
-          ls -la .output 2>/dev/null | head -40
-          ls -la .output/server 2>/dev/null | head -40
+          ls -la .output 2>/dev/null | head -30
+          ls -la .output/server 2>/dev/null | head -30
           du -sh .output 2>/dev/null || true
 
       - name: Upload artifact
