@@ -24,6 +24,8 @@ type Props = {
   /** Hide the corner close button. */
   hideClose?: boolean;
   className?: string;
+  /** Pinned below the scrolling body, so a commit control is always on screen. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -36,6 +38,7 @@ export function PremiumSheet({
   dismissOnBackdrop = true,
   hideClose,
   className,
+  footer,
   children,
 }: Props) {
   const accent =
@@ -164,6 +167,15 @@ export function PremiumSheet({
             >
               {children}
             </div>
+
+            {footer ? (
+              <div
+                className="relative -mx-6 shrink-0 px-6 pt-3"
+                style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.25rem)" }}
+              >
+                {footer}
+              </div>
+            ) : null}
           </motion.div>
         </motion.div>
       )}

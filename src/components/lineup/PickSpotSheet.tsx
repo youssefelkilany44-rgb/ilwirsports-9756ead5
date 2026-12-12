@@ -42,6 +42,10 @@ export type PickSpotSheetProps = {
   splitHalvesConfig?: SplitHalvesConfig | null;
   /** Preselected spot (for example, a "+" tapped on the pitch). */
   initial?: PickSpot | null;
+  /** Team tab to reopen on, so a pick made before the sheet closed comes back on the same tab. */
+  initialTeamIndex?: number | null;
+  /** Reports every pick and tab change so the page can hold the selection across close/reopen. */
+  onSelectionChange?: (selection: { pick: PickSpot | null; teamIndex: number }) => void;
   /** Paid join: the page runs the existing join path. A waitlisted player is not ready to claim or pay. */
   onJoinPaid: (halvesSelected?: number) => Promise<PaidJoinOutcome>;
   /** The current confirm must continue in an inline profile sheet without losing the chosen slot. */
@@ -78,6 +82,8 @@ export function PickSpotSheet({
   isSessionFull,
   splitHalvesConfig = null,
   initial = null,
+  initialTeamIndex = null,
+  onSelectionChange,
   onJoinPaid,
   onProfileRequired,
   onJoinWaitlist,
@@ -101,10 +107,11 @@ export function PickSpotSheet({
     setWaitlistRecovery(null);
   }, [sessionId]);
 
-  // Each time the sheet opens, start from the preselected spot (or the first team).
+  // Each time the sheet opens, resume the pick the page is holding: the same spot
+  // and the same team tab, so closing the sheet never costs the player the pick.
   useEffect(() => {
     if (!open) return;
-    setActiveTeam(initial?.teamIndex ?? leastFilledTeam(view));
+    setActiveTeam(initial?.teamIndex ?? initialTeamIndex ?? leastFilledTeam(view));
     setPick(initial ?? null);
     setError(null);
     setJoinedPaid(false);
@@ -255,6 +262,32 @@ export function PickSpotSheet({
     }
   }
 
+  // The commit controls live in the sheet's pinned footer: the pitch is tall
+  // enough to push them past the fold on a phone, and a pick with no reachable
+  // Confirm reads as "there is no way to commit this".
+  const waitlistBranch = mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery);
+  const footer = waitlistBranch ? null : (
+    <div className="grid gap-2">
+      <PremiumButton
+        variant="primary"
+        size="lg"
+        loading={busy}
+        disabled={!pick || busy || (!!splitHalvesConfig && mode === "join" && halvesChoice == null)}
+        onClick={() => void confirm()}
+        className="w-full uppercase tracking-[0.22em]"
+      >
+        {busy ? t("sessions.lineup.spot.confirming") : t("sessions.lineup.spot.confirm")}
+      </PremiumButton>
+      <button
+        type="button"
+        onClick={() => onOpenChange(false)}
+        className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
+      >
+        {t("sessions.lineup.spot.close")}
+      </button>
+    </div>
+  );
+
   return (
     <PremiumSheet
       open={open}
@@ -262,9 +295,10 @@ export function PickSpotSheet({
       eyebrow={t("sessions.lineup.heading")}
       title={t("sessions.lineup.pickYourSpot")}
       tone="emerald"
+      footer={footer}
     >
       <div className="space-y-4">
-        {mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery) ? (
+        {waitlistBranch ? (
           <div className="space-y-3">
             {splitHalvesConfig && (
               <SplitHalvesPlayerPicker config={splitHalvesConfig} value={halvesChoice} onChange={setHalvesChoice} disabled={busy} />
@@ -300,7 +334,9 @@ export function PickSpotSheet({
               active={activeTeam}
               onChange={(teamIndex) => {
                 setActiveTeam(teamIndex);
-                if (pick && pick.teamIndex !== teamIndex) setPick(null);
+                const nextPick = pick && pick.teamIndex !== teamIndex ? null : pick;
+                if (nextPick !== pick) setPick(nextPick);
+                onSelectionChange?.({ pick: nextPick, teamIndex });
               }}
             />
 
@@ -313,8 +349,10 @@ export function PickSpotSheet({
               format={view.format}
               selected={pick}
               onPick={(teamIndex, slot) => {
-                setPick({ teamIndex, slot });
+                const nextPick = { teamIndex, slot };
+                setPick(nextPick);
                 setError(null);
+                onSelectionChange?.({ pick: nextPick, teamIndex });
               }}
             />
 
@@ -337,25 +375,6 @@ export function PickSpotSheet({
               </p>
             )}
 
-            <div className="grid gap-2">
-              <PremiumButton
-                variant="primary"
-                size="lg"
-                loading={busy}
-                disabled={!pick || busy || (!!splitHalvesConfig && mode === "join" && halvesChoice == null)}
-                onClick={() => void confirm()}
-                className="w-full uppercase tracking-[0.22em]"
-              >
-                {busy ? t("sessions.lineup.spot.confirming") : t("sessions.lineup.spot.confirm")}
-              </PremiumButton>
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
-              >
-                {t("sessions.lineup.spot.close")}
-              </button>
-            </div>
           </>
         )}
       </div>

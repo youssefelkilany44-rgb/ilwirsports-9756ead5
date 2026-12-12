@@ -13,12 +13,15 @@ export function DuaBeforeLeavingModal({
   open,
   onClose,
   onConfirm,
+  onSkip,
   loading,
   mode = "leave",
 }: {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  /** "Not now" means skip the dua, not abandon the join: continue the intent. */
+  onSkip?: () => void;
   loading?: boolean;
   mode?: "leave" | "join";
 }) {
@@ -55,7 +58,7 @@ export function DuaBeforeLeavingModal({
         {loading ? "Joining…" : "Ameen, Let's Play"}
       </PremiumButton>
       <button
-        onClick={onClose}
+        onClick={onSkip ?? onClose}
         className="mt-2 w-full rounded-full py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-pearl"
       >
         Not now

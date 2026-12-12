@@ -422,6 +422,9 @@ function SessionDetailPageInner() {
   const [pickOpen, setPickOpen] = useState(false);
   const [pickMode, setPickMode] = useState<"join" | "claim">("join");
   const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
+  // F42: the sheet's pick lives here, not in the sheet, so closing it never
+  // clears the chosen spot and reopening lands on the same team tab.
+  const [joinPickDraft, setJoinPickDraft] = useState<{ pick: PickSpot | null; teamIndex: number } | null>(null);
   const [pendingJoinPick, setPendingJoinPick] = useState<PickSpot | null>(null);
   const pendingProfileJoinPickRef = useRef<PickSpot | null>(null);
   const pendingSplitHalvesChoiceRef = useRef<number | null>(null);
@@ -1274,7 +1277,7 @@ function SessionDetailPageInner() {
   // "claim" comes from a joined player who has no spot yet.
   function openPicker(mode: "join" | "claim", initial: PickSpot | null = null) {
     setPickMode(mode);
-    setPickInitial(initial);
+    setPickInitial(initial ?? (mode === "join" ? (joinPickDraft?.pick ?? null) : null));
     setPickOpen(true);
   }
 
@@ -1419,6 +1422,7 @@ function SessionDetailPageInner() {
 
   async function onPickerDone(result: PickSpotDone) {
     setPickOpen(false);
+    setJoinPickDraft(null);
     await qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
     qc.invalidateQueries({ queryKey: ["session", sessionId] });
     if (result.free) {
@@ -1747,10 +1751,13 @@ function SessionDetailPageInner() {
     const initial = pendingJoinPick;
     setPendingJoinPick(null);
     setShowDua(false);
-    if (lineupEnabled && lineupJoinEligible) {
+    if (lineupEnabled && lineupJoinEligible && memberLineup) {
       openPicker("join", initial);
       return;
     }
+    // F42: without a member lineup the picker cannot render, and returning here
+    // would make Join a silent no-op. The join RPC takes no position, so the
+    // player joins and appears in the unplaced list.
     await doJoin();
   }
 
@@ -2750,6 +2757,7 @@ function SessionDetailPageInner() {
           setShowDua(false);
         }}
         onConfirm={confirmJoinIntent}
+        onSkip={() => void confirmJoinIntent()}
         loading={acting}
         mode="join"
       />
@@ -2765,6 +2773,8 @@ function SessionDetailPageInner() {
           isSessionFull={sessionIsFull}
           splitHalvesConfig={splitConfig}
           initial={pickInitial}
+          initialTeamIndex={pickMode === "join" ? (joinPickDraft?.teamIndex ?? null) : null}
+          onSelectionChange={setJoinPickDraft}
           onJoinPaid={joinPaidFromPicker}
           onProfileRequired={requestProfileForSpot}
           onJoinWaitlist={joinWaitlistFromPicker}
