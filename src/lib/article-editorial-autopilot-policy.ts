@@ -94,6 +94,40 @@ export const EDITORIAL_TOPICS: readonly EditorialTopic[] = [
   topic("futsal-split-halves-format-balanced-teams-guide", "Using Split-Halves Team Balancing to Keep Social Matches Competitive", "futsal", "How halftime swaps prevent lopsided scorelines, preserve friendships, and keep every player engaged from kickoff to final whistle."),
   topic("football-welcoming-newcomers-into-established-club", "How Community Football Clubs Welcome First-Time Players", "football", "Pre-match introductions, buddy pairing, clear position briefs, and post-game check-ins that turn one-off guests into regulars."),
   topic("padel-equipment-sharing-and-grip-care-beginners", "What to Bring and Share at Your First Community Padel Game", "padel", "Packing checklist, overgrip maintenance, ball freshness norms, and polite borrowed-racket etiquette for social newcomers."),
+  // R236: the bank above was fully consumed by 11 Dec 2026, and every hub tick
+  // after that declined with no_new_topic for a full day because neither demand
+  // source could produce a usable intent. These are new, distinct reader
+  // questions inside the same reviewed source packs. The same quality gate,
+  // de-duplication and "no invented venue, price, rule or result" constraints
+  // apply to every one of them; none is a city doorway page or a quota filler.
+  topic("futsal-hosting-first-social-tournament-bracket", "Running Your First Social Futsal Tournament: Bracket and Timing Plan", "futsal", "A worked single-evening tournament plan: entry list, group split, bracket, rest gaps and a host checklist; no claimed real registrations, prize promises or venue details."),
+  topic("futsal-agreeing-house-rules-before-kickoff", "Agreeing Futsal House Rules Before Kick-Off", "futsal", "A pre-match agreement script covering kick-ins, corners, substitutions, contact and disputes, presented as house rules a group chooses for itself, never as official laws."),
+  topic("futsal-rolling-substitutions-fair-clock", "Rolling Substitutions in Social Futsal: A Fair Rotation Clock", "futsal", "An illustrative rotation clock with rest equity and late-arrival handling; no invented match regulations or claimed real rosters."),
+  topic("futsal-self-officiating-without-a-referee", "Self-Officiating a Social Futsal Game Without a Referee", "futsal", "Original dispute scenarios, a short decision ladder and a fair-play checklist; never claim official rules or that a real incident occurred."),
+  topic("futsal-women-only-session-hosting-checklist", "Hosting a Women-Only Social Futsal Session: A Practical Checklist", "futsal", "A host checklist for privacy, first-timer welcome, pacing and communication; no claims about real venues, prices or participation numbers."),
+  topic("futsal-simple-league-table-across-weeks", "Tracking a Simple League Table Across Weekly Futsal Sessions", "futsal", "A worked table with points, goal difference, tie-breaks and a published-standings routine; illustrative only, no real results."),
+  topic("futsal-trial-night-for-new-players", "Running a Trial Night to Test New Futsal Players Fairly", "futsal", "A structured trial format, fair observation criteria and clear follow-up messages; no fabricated testimonials or real player ratings."),
+  topic("futsal-communicating-a-venue-change", "Communicating a Futsal Venue or Time Change to the Group", "futsal", "A decision tree for changing a confirmed session, with message templates and a responsibility checklist; no invented refund or cancellation terms."),
+  topic("futsal-warm-up-with-one-ball", "A Ten-Minute Futsal Warm-Up with One Ball", "futsal", "An equipment-light arrival-to-kickoff routine with timing and late-arrival integration; no medical or injury-prevention promises."),
+  topic("futsal-indoor-court-shoe-grip-guide", "Indoor Court Shoes for Social Futsal: Grip, Fit and Rotation", "futsal", "Compare grip and fit considerations and a packing checklist; no brand performance claims, prices or injury guarantees."),
+  topic("football-eleven-a-side-positions-for-newcomers", "11v11 Positions Explained for Players New to Football", "football", "Explain each role in plain language with a worked example of a newcomer's first match; no claims about a specific real team, coach or selection."),
+  topic("football-agreeing-restarts-in-casual-games", "Agreeing Restarts and Throw-Ins in Casual Football", "football", "A practical agreement on restarts, dropped balls and quick frees presented as group house rules, not official law."),
+  topic("football-what-to-confirm-before-paying-a-pitch-deposit", "What to Confirm Before Paying a Football Pitch Deposit", "football", "A verification checklist of questions for the venue and the group; never state real prices, availability or refund policies."),
+  topic("football-getting-eleven-players-to-the-pitch-on-time", "Getting Eleven Players to the Same Pitch on Time", "football", "An arrival timeline, confirmation routine and late-player decision tree; no invented transport times or venue details."),
+  topic("football-casual-side-captain-weekly-admin", "The Weekly Admin Routine for a Casual Football Side", "football", "A repeatable weekly checklist from confirmation to wrap-up with example messages; no claimed real attendance or results."),
+  topic("football-five-a-side-vs-futsal-differences", "Five-a-Side Football and Futsal: What Actually Changes", "football", "Compare surface, ball, substitution rhythm and pacing with a decision table for casual groups; avoid unsupported rule, price or injury claims."),
+  topic("football-sharing-goalkeeping-in-casual-games", "Sharing Goalkeeping Duties in Casual Football", "football", "A fair, opt-in keeper rotation with rest and confidence-building notes; no claims about official regulations or real players."),
+  topic("football-tournament-day-logistics-checklist", "Tournament Day Logistics for a Community Football Group", "football", "A timeline, packing list and role assignment for a one-day community event; no invented venue supply, prices or registration numbers."),
+  topic("football-offside-house-rules-for-casual-games", "Offside in Casual Football: House Rules That Keep the Game Flowing", "football", "Explain common casual offside conventions and a way to agree one before kick-off, clearly marked as group house rules rather than official law."),
+  topic("badminton-choosing-a-weekly-slot-people-attend", "Choosing a Weekly Badminton Slot People Actually Attend", "badminton", "A decision routine for picking and testing a weekly slot with example polling messages; no invented court availability or prices.", "Petaling Jaya"),
+  topic("badminton-doubles-positioning-for-new-players", "Basic Doubles Positioning for New Badminton Players", "badminton", "Explain side-by-side and front-back positioning with an illustrative rotation drill; no claims about official coaching certification.", "Petaling Jaya"),
+  topic("badminton-hosting-a-first-club-ladder-night", "Hosting a First Badminton Ladder Night for Your Group", "badminton", "A worked ladder format for one court evening with fair pairings and a simple standings sheet; illustrative only, no real results.", "Petaling Jaya"),
+  topic("padel-hosting-a-first-social-night-for-eight", "Hosting a First Padel Social Night for Eight Players", "padel", "A worked eight-player format with court time, pairings and a host checklist; no fabricated court locations or availability."),
+  topic("padel-agreeing-rules-with-new-partners", "Agreeing Rules and Serve Calls with New Padel Partners", "padel", "A short pre-game agreement on serves, walls and close calls, presented as group convention rather than official law."),
+  topic("pickleball-first-session-hosting-checklist", "Hosting Your First Pickleball Session: A Checklist", "pickleball", "An equipment, court and welcome checklist with a worked two-hour plan; no claims about real facilities, prices or participation."),
+  topic("pickleball-scoring-explained-for-beginners", "Pickleball Scoring Explained for Absolute Beginners", "pickleball", "Walk through a scoring example step by step with a simple tracking sheet; mark any rule detail players must confirm locally."),
+  topic("basketball-hosting-a-first-3v3-tournament", "Hosting a First 3v3 Basketball Tournament", "basketball", "A worked bracket and timing plan for one afternoon with roles and a host checklist; no invented registrations or prize commitments."),
+  topic("basketball-winners-stay-rotation-format", "Winners-Stay Rotation: Running Fair Pickup Basketball Games", "basketball", "A worked rotation with rest equity and dispute handling, presented as an option a group chooses; no official rule claims."),
 ];
 
 const COMMON = new Set(["a", "an", "and", "for", "the", "to", "of", "how", "in", "with", "on", "your", "social", "game", "games", "guide", "malaysia"]);
@@ -243,3 +277,4 @@ export function editorialGuideGate(topicData: EditorialTopic, draft: GeneratedGu
   }
   return [...new Set(problems)];
 }
+

@@ -21,7 +21,11 @@ export type AutocompleteMemoryRow = {
   checked_at?: string | null;
 };
 
-export const AUTOCOMPLETE_MEMORY_LIMIT = 20;
+// R236: was 20. The harvest stores every suggestion it hears, and the newest
+// twenty are almost always plain "sport + place" head terms that no facet can
+// use, so a usable row older than those twenty was invisible. Read deeper and
+// let the facet filter do the discarding instead of the row count.
+export const AUTOCOMPLETE_MEMORY_LIMIT = 80;
 export const AUTOCOMPLETE_MAX_AGE_DAYS = 7;
 
 export function autocompleteTopicsEnabled(env: Record<string, string | undefined>): boolean {
@@ -86,3 +90,4 @@ export async function loadAutocompleteMemoryRows(
   if (error) return [];
   return (data ?? []) as AutocompleteMemoryRow[];
 }
+

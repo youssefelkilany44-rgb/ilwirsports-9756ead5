@@ -38,6 +38,17 @@ export const SEED_MATRIX: readonly string[] = [
   ...SEED_SPORTS.map((sport) => `how to organize ${sport}`),
   ...SEED_SPORTS.map((sport) => `${sport} for beginners`),
   ...SEED_SPORTS.map((sport) => `${sport} kit`),
+  // Facet-shaped prefixes (R236). The editorial lane can only turn an observed
+  // suggestion into a topic when the phrase names one of its fixed facets, and
+  // the plain "sport + place" seeds above never do. These prefixes ask
+  // Autocomplete for the phrasings the facet templates actually answer, so real
+  // demand can refill the queue instead of the curated bank running dry.
+  ...SEED_SPORTS.flatMap((sport) => [
+    `${sport} rotation`,
+    `${sport} substitutions`,
+    `${sport} warm up`,
+    `${sport} referee`,
+  ]),
 ];
 
 export type HarvestMarket = { gl: string; hl: string };
@@ -98,3 +109,4 @@ export function planHarvest(
   }
   return out;
 }
+

@@ -53,6 +53,27 @@ export async function claimDailyArticleSlot(
       if (prior.error) throw new Error("Unspent AI slot could not be safely reclaimed");
       if (prior.data) return { id: (prior.data as { id: string }).id, slot };
     }
+    if (error?.code === "23505") {
+      // R236: a worker killed mid-generation (platform timeout, a deploy, a
+      // provider hang) leaves its claim open with no finish and no detail.
+      // Nothing else ever closes that row, so it silently eats one of the day's
+      // slots for good; production carried a hub claim from 11 Dec 02:45 that
+      // never finished. Reclaim ONLY an untouched claim old enough that no live
+      // process can still be holding it, and record why, so the lost attempt
+      // stays visible instead of looking like a normal run.
+      const stalled = await db.from("article_agent_runs" as never)
+        .update({
+          status: "claimed", claimed_at: new Date().toISOString(),
+          finished_at: null, detail: "reclaimed_after_stall",
+        } as never)
+        .eq("run_day", day).eq("kind", kind).eq("slot", slot).eq("status", "claimed")
+        .is("finished_at", null).is("detail", null)
+        .lt("claimed_at", new Date(Date.now() - 60 * 60_000).toISOString())
+        .select("id").maybeSingle();
+      if (stalled.error) throw new Error("Stalled AI slot could not be safely reclaimed");
+      if (stalled.data) return { id: (stalled.data as { id: string }).id, slot };
+    }
   }
   return null;
 }
+

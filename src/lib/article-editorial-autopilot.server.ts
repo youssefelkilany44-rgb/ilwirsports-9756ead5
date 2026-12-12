@@ -43,6 +43,32 @@ const empty = (state: EditorialPublishingResult["state"]): EditorialPublishingRe
 export type EditorialDeclineState = "disabled" | "dry_run" | "gateway_missing" | "no_new_topic"
   | "source_unavailable" | "provider_unavailable" | "daily_budget_full";
 
+const TOPIC_EXHAUSTION_ALERT = "article_topic_exhausted";
+
+/**
+ * R236: raise one warning per Malaysia day when the lane has no unused topic.
+ * Best-effort: an alert failure never changes the tick's outcome.
+ */
+async function raiseTopicExhaustionAlert(db: Db): Promise<void> {
+  try {
+    const { data: existing, error: readError } = await db.from("admin_email_alerts" as never)
+      .select("id").eq("alert_type", TOPIC_EXHAUSTION_ALERT)
+      .gte("created_at", malaysiaDate() + "T00:00:00+08:00").limit(1);
+    if (readError || (existing && (existing as unknown[]).length)) return;
+    const { error } = await db.from("admin_email_alerts" as never).insert({
+      alert_type: TOPIC_EXHAUSTION_ALERT,
+      severity: "warning",
+      message: "The article agent has no unused editorial topic left, so it cannot publish anything until the inventory is replenished. The curated bank and both demand sources returned nothing.",
+      failure_count: 1,
+      window_minutes: 1440,
+      sample: { day: malaysiaDate(), facets: EDITORIAL_FACET_KEYS.length },
+    } as never);
+    if (error) console.error("[article-editorial] exhaustion alert not written", error.code ?? "unknown");
+  } catch (error) {
+    console.error("[article-editorial] exhaustion alert not written", error instanceof Error ? error.name : "unknown");
+  }
+}
+
 /**
  * Durable receipt for an early decline: one row per Malaysia date under
  * kind 'decline', slot 1, refreshed on every decline so its timestamp shows
@@ -64,6 +90,10 @@ export async function recordEditorialDecline(db: Db, state: EditorialDeclineStat
   } catch (error) {
     console.error("[article-editorial] decline receipt not written", error instanceof Error ? error.name : "unknown");
   }
+  // A decline is otherwise a row nobody reads. An exhausted topic bank stops
+  // publication completely, which is what ran silently from 11 Dec to 12 Dec
+  // 2026 until someone counted the blog by hand.
+  if (state === "no_new_topic") await raiseTopicExhaustionAlert(db);
 }
 
 /** Appended to the single retry after an unparseable reply. Format only. */
@@ -374,3 +404,4 @@ export async function runEditorialPublishingTick(
     return result;
   }
 }
+
