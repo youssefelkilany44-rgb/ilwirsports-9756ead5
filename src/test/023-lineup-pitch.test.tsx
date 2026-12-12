@@ -124,15 +124,46 @@ describe("T13 — LineupPitch geometry and slots", () => {
     expect(approved.closest('[data-pitch-slot]')?.querySelector('button[title^="Move"]')).toBeTruthy();
   });
 
-  it("marks a full SUB bench disabled in pick mode", () => {
+  it("renders no bench section at zero SUB capacity", () => {
+    const { container } = render(
+      <LineupPitch view={lineup({ positionLimits: { SUB: 0 } })} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={() => {}} />,
+    );
+    expect(container.querySelector("[data-lineup-bench]")).toBeNull();
+    expect(container.querySelectorAll("[data-bench-slot]")).toHaveLength(0);
+    expect(screen.queryByText(/^Bench(?:\s|$)/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps a full SUB bench with its count only in the header", () => {
     const view = lineup({
       positionLimits: { SUB: 2 },
       spots: [...lineup().spots, SUB("Hafiz"), SUB("Zul")],
     });
-    render(
+    const { container } = render(
       <LineupPitch view={view} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={() => {}} />,
     );
-    expect(screen.getByRole("button", { name: /bench full/i })).toBeDisabled();
+    const bench = container.querySelector("[data-lineup-bench]");
+    expect(bench).not.toBeNull();
+    if (!bench) throw new Error("Expected a bench section for SUB capacity 2");
+    const header = within(bench as HTMLElement).getByText(/^Bench \(2\/2\)$/i);
+    expect(header.tagName).toBe("P");
+    expect(container.textContent?.match(/\(2\/2\)/g)).toHaveLength(1);
+    expect(bench.querySelectorAll('[data-bench-slot][data-state="filled"]')).toHaveLength(2);
+    expect(bench.querySelectorAll('[data-bench-slot][data-state="open"]')).toHaveLength(0);
+    expect(screen.queryByText(/bench full/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps available SUB slots with their count only in the header", () => {
+    const { container } = render(
+      <LineupPitch view={lineup({ positionLimits: { SUB: 4 }, spots: [...lineup().spots, SUB("Hafiz"), SUB("Zul")] })} teamIndex={0} mode="pick" canPick {...FUTSAL} onPick={() => {}} />,
+    );
+    const bench = container.querySelector("[data-lineup-bench]");
+    expect(bench).not.toBeNull();
+    if (!bench) throw new Error("Expected a bench section for SUB capacity 4");
+    const header = within(bench as HTMLElement).getByText(/^Bench \(2\/4\)$/i);
+    expect(header.tagName).toBe("P");
+    expect(container.textContent?.match(/\(2\/4\)/g)).toHaveLength(1);
+    expect(bench.querySelectorAll('[data-bench-slot][data-state="filled"]')).toHaveLength(2);
+    expect(bench.querySelectorAll('button[data-bench-slot][data-state="open"]')).toHaveLength(2);
   });
 
   it("resolves futsal geometry from the spot keys when sport is absent", () => {
