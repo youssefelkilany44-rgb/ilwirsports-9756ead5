@@ -197,6 +197,14 @@ export function CinematicPaymentStage({
   }, [paymentRowId, ocrStatus, status, flags, sessionId]);
 
   function pickFile(f: File | null) {
+    // PATCH-21 — clear the previous attempt before validating the new one. The
+    // refusal used to be written into state that was only ever cleared further
+    // down this handler, behind an early return, so a refused file poisoned the
+    // panel and the next valid file could never be submitted.
+    setUploadError(null);
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(null);
+    setFile(null);
     if (!f) return;
     const reason = describeImageRejection(f);
     if (reason) {
@@ -204,7 +212,6 @@ export function CinematicPaymentStage({
       toast.error(reason);
       return;
     }
-    setUploadError(null);
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
