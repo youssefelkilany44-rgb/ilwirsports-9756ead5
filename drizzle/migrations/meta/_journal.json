@@ -99,6 +99,13 @@
       "when": 1796977681700,
       "tag": "0013_restrict_participant_payment_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797061623285,
+      "tag": "0014_reconcile_prior_active_membership_checkout",
+      "breakpoints": true
     }
   ]
 }
