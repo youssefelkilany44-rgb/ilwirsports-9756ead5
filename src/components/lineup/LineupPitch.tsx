@@ -494,7 +494,7 @@ export function LineupPitch({
               ) : (
                 <span
                   style={{ width: BADGE, height: BADGE }}
-                  className="grid place-items-center rounded-full border-2 border-dashed border-[rgba(255,255,255,0.35)] bg-[rgba(0,0,0,0.30)] text-[10px] font-medium text-[#e2e8f0]"
+                  className="grid place-items-center rounded-full border-2 border-dashed border-[rgba(255,255,255,0.45)] bg-[rgba(0,0,0,0.30)] text-[10px] font-medium text-[#e2e8f0]"
                 >
                   {t("sessions.lineup.open")}
                 </span>
