@@ -441,23 +441,14 @@ export function LineupPitch({
         <p className="mt-3 text-center text-xs text-mist">{t("sessions.lineup.empty")}</p>
       )}
 
-      <div className="mt-4" data-lineup-bench>
+      {benchCap !== null && benchCap > 0 && (
+        <div className="mt-4" data-lineup-bench>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
             {t("sessions.lineup.bench")}
             {benchCap !== null ? ` (${bench.length}/${benchCap})` : ""}
           </p>
-          {interactiveMine && mine?.teamIndex === teamIndex && mine.slot !== "SUB" && (
-            benchFull ? (
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                className="min-h-11 min-w-11 rounded-full border border-white/10 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {`Bench full (${bench.length}/${benchCap})`}
-              </button>
-            ) : (
+          {interactiveMine && mine?.teamIndex === teamIndex && mine.slot !== "SUB" && !benchFull && (
               <button
                 type="button"
                 aria-label="Move to bench"
@@ -466,7 +457,6 @@ export function LineupPitch({
               >
                 Move to bench
               </button>
-            )
           )}
         </div>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -513,21 +503,6 @@ export function LineupPitch({
               </div>
             );
           })}
-          {benchFull && pickable && (
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="min-h-11 rounded-2xl border border-white/10 px-3 text-[11px] text-mist disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {`Bench full (${bench.length}/${benchCap})`}
-            </button>
-          )}
-          {benchFull && !pickable && (
-            <span className="min-h-11 px-2 py-2 text-[11px] text-mist">
-              {`Bench full (${bench.length}/${benchCap})`}
-            </span>
-          )}
           {!benchFull &&
             Array.from({ length: benchOpen }, (_, i) =>
               pickable ? (
@@ -561,6 +536,7 @@ export function LineupPitch({
             )}
         </div>
       </div>
+      )}
 
       <ul aria-label={`${t("sessions.lineup.listLabel")}, ${teamName}`} className="sr-only">
         {listItems.map((text, i) => (
