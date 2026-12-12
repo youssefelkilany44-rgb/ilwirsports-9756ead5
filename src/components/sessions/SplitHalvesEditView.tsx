@@ -32,6 +32,11 @@ export function SplitHalvesEditView({
   const [draft,setDraft] = useState<SplitHalvesConfig | null>(null);
   const [baseline,setBaseline] = useState<SplitHalvesConfig | null>(null);
   const [saving,setSaving] = useState(false);
+  // PATCH-23: removing the payment QR is refused while paid packages exist, so
+  // the destructive decision needs a home next to the thing being destroyed.
+  // This is that home: one explicit action, its consequences spelled out, and a
+  // second press to confirm.
+  const [confirmClear,setConfirmClear] = useState(false);
   // F43: a refused save must say why and stay on screen. The generic toast read
   // as an acknowledgement while nothing was written.
   const [saveError,setSaveError] = useState<string | null>(null);
@@ -108,6 +113,38 @@ export function SplitHalvesEditView({
     }
   }
 
+  async function clearPackages() {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await saveSettings({data:{session_id:sessionId,config:null}});
+      await Promise.all([
+        qc.invalidateQueries({queryKey:["host-split-halves-settings",sessionId]}),
+        qc.invalidateQueries({queryKey:["session-split-halves-card-prices",sessionId]}),
+        qc.invalidateQueries({queryKey:["session-split-halves-badges",sessionId]}),
+        qc.invalidateQueries({queryKey:["session-split-config",sessionId]}),
+        qc.invalidateQueries({queryKey:["session",sessionId]}),
+        qc.invalidateQueries({queryKey:["session-manage-extras",sessionId]}),
+        qc.invalidateQueries({queryKey:["sessions"]}),
+      ]);
+      setDraft(null);
+      setBaseline(null);
+      setConfirmClear(false);
+      toast.success("Packages cleared. This session is now free.");
+      onDone();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      const message = /LOCKED|STARTED|SERIES_PENDING/i.test(reason)
+        ? "Packages cannot be cleared after a player joins or pays, after kickoff, or in an unsupported recurring series. Nothing was changed."
+        : `The packages were not cleared (${reason}). Nothing was changed.`;
+      setSaveError(message);
+      toast.error("Could not clear packages",{ description: message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-4" data-split-halves-editor>
       <p className="rounded-xl border border-white/10 bg-card/60 p-3 text-xs leading-relaxed text-mist">{explain}</p>
@@ -122,6 +159,45 @@ export function SplitHalvesEditView({
         <p role="alert" data-split-halves-save-error className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
           {saveError}
         </p>
+      )}
+      {draft && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-relaxed">
+          {confirmClear ? (
+            <>
+              <p className="text-pearl">
+                All packages will be removed, the session becomes free, and anyone who joins will not
+                be charged.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void clearPackages()}
+                  className="min-h-11 rounded-xl bg-destructive px-4 font-semibold text-white disabled:opacity-60"
+                >
+                  {saving ? "Clearing…" : "Yes, clear packages and make this session free"}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmClear(false)}
+                  className="min-h-11 rounded-xl border border-white/15 px-4 text-pearl disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={saving || !canEditPrices}
+              onClick={() => setConfirmClear(true)}
+              className="min-h-11 rounded-xl border border-destructive/40 px-4 font-semibold text-destructive disabled:opacity-50"
+            >
+              Clear packages and make this session free
+            </button>
+          )}
+        </div>
       )}
       <div className="sticky bottom-0 rounded-xl border-t border-emerald-core/25 bg-background/95 p-3">
         <PremiumButton

@@ -123,6 +123,34 @@ export async function saveHostedSplitHalvesForActor(
       { ...editArgs, p_attestation_id: attestationId } as never,
     );
     if (error) throw new Error(error.message);
+    // PATCH-23: a host who clears their packages should be able to see what
+    // happened afterwards. The session becomes free, the fee goes to zero and
+    // the payment QR becomes removable - and until now nothing recorded any of
+    // it, so the host had to guess. One plain-language row, with the amounts,
+    // and the panel's existing "latest update" line can render it.
+    if (config === null && state.config) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const prev = state.config;
+        const tiersLabel = [...prev.tiers]
+          .sort((a, b) => a.halves - b.halves)
+          .map((t) => `${t.halves === prev.halves_count ? "FULL" : `${t.halves}H`} RM${(t.price_cents / 100).toFixed(2)}`)
+          .join(", ");
+        await supabaseAdmin.from("session_change_log").insert({
+          session_id: data.session_id,
+          actor_id: userId,
+          field: "split_halves",
+          prev_value: tiersLabel,
+          new_value: null,
+          summary: `Packages cleared (${tiersLabel}). This session is now free, and players who join will not be charged.`,
+          priority: "high",
+        });
+      } catch (logError) {
+        // The packages are cleared either way; a missing audit row must not
+        // turn a completed action into a failure the host has to retry.
+        console.error("[split-halves] change log write failed", logError);
+      }
+    }
     return {enabled:result === true};
 }
 
