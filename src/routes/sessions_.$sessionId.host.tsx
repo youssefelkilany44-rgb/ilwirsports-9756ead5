@@ -989,6 +989,26 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
   const payByUser = new Map<string, any>();
   ((data.payments as any[]) ?? []).forEach((p) => payByUser.set(p.user_id, p));
 
+  // PATCH-20 — user_id → pay-as-you-play booking: what the player bought and the
+  // amount they were quoted for it. Absent on standard sessions, which is why
+  // packageState returns null rather than a label.
+  const splitHalvesCount = Number((data as any).splitHalvesCount ?? 0);
+  const bookingByUser = new Map<string, { halves: number; cents: number }>();
+  (((data as any).splitBookings as any[]) ?? []).forEach((b) =>
+    bookingByUser.set(String(b.user_id), {
+      halves: Number(b.halves_selected ?? 0),
+      cents: Number(b.amount_cents_snapshot ?? 0),
+    }),
+  );
+
+  function packageState(userId: string): { label: string; amount: string } | null {
+    const b = bookingByUser.get(String(userId));
+    if (!b || !splitHalvesCount) return null;
+    const label = b.halves >= splitHalvesCount ? "FULL" : `${b.halves}H`;
+    const amount = `RM ${(b.cents / 100).toFixed(2)}`;
+    return { label, amount };
+  }
+
   // Free-session detector — a session with no fee has nothing to pay, so
   // we MUST NOT render any "Unpaid" chip for it (was incorrectly defaulting
   // every joined player to red "Unpaid").
@@ -1267,6 +1287,7 @@ function People({ data, sessionId }: { data: any; sessionId: string }) {
                   session={data.session}
                   isFreeSession={isFreeSession}
                   paymentState={paymentState}
+                  packageState={packageState}
                   reviewClaimed={reviewClaimed.has(String(p.user_id))}
                 />
               ))}
@@ -1325,12 +1346,14 @@ function ParticipantRow({
   session,
   isFreeSession,
   paymentState,
+  packageState,
   reviewClaimed = false,
 }: {
   p: any;
   session: any;
   isFreeSession: boolean;
   reviewClaimed?: boolean;
+  packageState: (userId: string) => { label: string; amount: string } | null;
   paymentState: (userId: string) => {
     label: string;
     tone: "emerald" | "gold" | "rose" | "neutral";
@@ -1347,6 +1370,7 @@ function ParticipantRow({
   const tier = asDisplayTier(p.profiles?.display_tier);
   const variant = getVerifiedVariant(p.profiles ?? null);
   const pay = paymentState(p.user_id);
+  const pkg = packageState(p.user_id);
 
   // CHANGE 3 — attendance + payment chips per session type.
   // A host override marks status='attended' WITHOUT the canonical attended_at
@@ -1425,6 +1449,14 @@ function ParticipantRow({
               className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${paymentChipClass}`}
             >
               {pay.label}
+            </span>
+          )}
+          {pkg && (
+            <span
+              data-roster-package
+              className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl ring-1 ring-white/15"
+            >
+              {pkg.label} · {pkg.amount}
             </span>
           )}
         </div>

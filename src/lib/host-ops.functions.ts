@@ -38,6 +38,22 @@ export const getHostDashboard = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
+    // PATCH-20: pay-as-you-play bookings. The roster query never read this table,
+    // which is why the console could only ever say "no payment row". Empty for any
+    // session that is not pay-as-you-play, so standard sessions pay nothing extra.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const splitAdmin = supabaseAdmin as any;
+    const [splitBookingsRes, splitConfigRes] = await Promise.all([
+      splitAdmin
+        .from("session_split_halves_bookings")
+        .select("user_id, halves_selected, amount_cents_snapshot, selected_at")
+        .eq("session_id", data.session_id),
+      splitAdmin
+        .from("session_split_halves")
+        .select("halves_count")
+        .eq("session_id", data.session_id)
+        .maybeSingle(),
+    ]);
 
     const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes, hostProfRes, noShowAuditRes] =
       await Promise.all([
@@ -158,6 +174,8 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       grouped,
       paymentSummary,
       payments,
+      splitBookings: splitBookingsRes.data ?? [],
+      splitHalvesCount: Number(splitConfigRes.data?.halves_count ?? 0),
       attendanceRate,
       noShowCount,
       recentScans: rawScans.map((r: any) => ({
