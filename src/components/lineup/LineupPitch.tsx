@@ -67,6 +67,30 @@ const SLOT_BLOCK = 106;
 /** Vertical room a row needs before the next one starts, gap included. */
 const ROW_PITCH = 132;
 
+/** The narrowest plate that still holds the longest single word at 11px (58px) plus padding. */
+const MIN_FULL_NAME_PLATE = 62;
+
+/** Centre-to-centre distance between the closest two slots in a row, in px. */
+export function rowMinGapPx(xs: readonly number[], fieldWidth: number): number {
+  const sorted = [...xs].sort((a, b) => a - b);
+  let min = 100;
+  for (let i = 1; i < sorted.length; i += 1) min = Math.min(min, sorted[i] - sorted[i - 1]);
+  return (min / 100) * fieldWidth;
+}
+
+/**
+ * A team sheet names a player by surname when the row is tight. Five players
+ * across a 320px phone leave 55px per plate, which cannot hold "Muhammad" on one
+ * line; the surname can, and a sheet is written that way anyway. Rows with room
+ * keep the full name.
+ */
+export function sheetNameForRow(full: string, xs: readonly number[], fieldWidth: number): string {
+  const plate = Math.max(56, Math.min(132, rowMinGapPx(xs, fieldWidth) - 4));
+  if (plate >= MIN_FULL_NAME_PLATE) return full;
+  const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : (full ?? "");
+}
+
 /** Display-only abbreviations; the RPC and existing lineup rows keep their stable slot keys. */
 export function lineupPitchAbbreviation(sport: string | null | undefined, slotKey: string, full: string): string {
   // The session API can send either "futsal" or "Futsal" (sometimes the
@@ -243,7 +267,10 @@ export function LineupPitch({
           const i = centres.indexOf(centre);
           const leftGap = i > 0 ? centre - centres[i - 1] : (centre - pitch.left) * 2;
           const rightGap = i < centres.length - 1 ? centres[i + 1] - centre : (pitch.right - centre) * 2;
-          card.style.width = `${Math.max(56, Math.min(132, Math.min(leftGap, rightGap) - 8))}px`;
+          // 4px of air between two plates, not 8: the badges keep 16px between
+          // them, and the 4px buys the longest single word (58px at 11px DM Sans)
+          // the room to stay whole instead of breaking mid-word.
+          card.style.width = `${Math.max(56, Math.min(132, Math.min(leftGap, rightGap) - 4))}px`;
         });
       });
     };
@@ -256,7 +283,7 @@ export function LineupPitch({
   const interactiveMine = !!onMineTap;
 
   return (
-    <div className="-mx-2" data-lineup-pitch data-team={teamIndex}>
+    <div className="-mx-3" data-lineup-pitch data-team={teamIndex}>
       <div
         data-pitch-field
         className="relative mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/10 shadow-[inset_0_0_70px_rgba(0,0,0,0.75),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
@@ -417,7 +444,7 @@ export function LineupPitch({
                 <span
                   data-pitch-pill
                   title={name}
-                  className="w-full px-0.5 text-center text-[11px] font-semibold leading-[1.15] text-[#ffffff] [overflow-wrap:break-word] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]"
+                  className="w-full text-center text-[11px] font-semibold leading-[1.15] text-[#ffffff] [overflow-wrap:break-word] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]"
                   style={{
                     display: "-webkit-box",
                     WebkitLineClamp: 2,
@@ -425,7 +452,7 @@ export function LineupPitch({
                     overflow: "hidden",
                   }}
                 >
-                  {name}
+                  {sheetNameForRow(name, rowSlots.map((s) => s.x), widthForMath)}
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
               </div>
