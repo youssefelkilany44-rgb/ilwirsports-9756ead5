@@ -48,6 +48,7 @@ export async function issueSplitHalvesAttestation(
     ? (await assertOwnedStaticDuitNowQr(
       request.paymentQrUrl,
       request.actorUserId,
+      request.sessionId,
     )).sha256
     : null;
   // PostgreSQL owns ID generation and expiry (now() + 2min), not the client.
