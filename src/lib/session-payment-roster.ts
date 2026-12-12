@@ -39,6 +39,10 @@ export function playersWithoutPayment<
 export type JoinedPaymentPlayer = {
   user_id: string;
   profiles: { display_name?: string | null; username?: string | null } | null;
+  /** PATCH-22: pay-as-you-play snapshot, when the player bought a package. */
+  halves_selected?: number | null;
+  amount_cents_snapshot?: number | null;
+  halves_count?: number | null;
 };
 
 /**
@@ -61,7 +65,21 @@ export function normalizeJoinedPaymentPlayers(rows: readonly unknown[]): JoinedP
         display_name: typeof profile.display_name === "string" ? profile.display_name : null,
         username: typeof profile.username === "string" ? profile.username : null,
       } : null,
+      halves_selected: typeof row.halves_selected === "number" ? row.halves_selected : null,
+      amount_cents_snapshot:
+        typeof row.amount_cents_snapshot === "number" ? row.amount_cents_snapshot : null,
+      halves_count: typeof row.halves_count === "number" ? row.halves_count : null,
     });
   }
   return players;
+}
+
+/**
+ * PATCH-22: the one label rule for a pay-as-you-play package.
+ * `RM` is deliberate - it is what the player was shown when they chose, and what
+ * the host roster already renders, so the console and the roster read the same.
+ */
+export function packageLabel(halves: number, halvesCount: number, cents: number): string {
+  const tag = halves >= halvesCount ? "FULL" : `${halves}H`;
+  return `${tag} · RM ${(cents / 100).toFixed(2)}`;
 }

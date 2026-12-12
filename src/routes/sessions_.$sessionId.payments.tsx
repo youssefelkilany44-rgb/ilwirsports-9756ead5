@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { createRealtimeInvalidator } from "@/lib/realtime-invalidation";
-import { normalizeJoinedPaymentPlayers, partitionSessionPaymentRows, playersWithoutPayment } from "@/lib/session-payment-roster";
+import { normalizeJoinedPaymentPlayers, packageLabel, partitionSessionPaymentRows, playersWithoutPayment } from "@/lib/session-payment-roster";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
@@ -791,6 +791,19 @@ function PaymentsConsole() {
                         {playerName.slice(0, 1).toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-pearl">{playerName}</span>
+                      {player.halves_selected != null && player.halves_count != null && (
+                        <span
+                          data-testid="joined-awaiting-package"
+                          className="shrink-0 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-bold text-emerald-glow"
+                          title={`Expected payment: RM ${(((player.amount_cents_snapshot ?? 0)) / 100).toFixed(2)}`}
+                        >
+                          {packageLabel(
+                            player.halves_selected,
+                            player.halves_count,
+                            player.amount_cents_snapshot ?? 0,
+                          )}
+                        </span>
+                      )}
                       <span className="shrink-0 rounded-full border border-border px-2 py-1 text-[11px] text-mist">
                         Not submitted
                       </span>
@@ -1132,10 +1145,10 @@ function PaymentRow({
               <span
                 data-testid="split-halves-payment-badge"
                 className="shrink-0 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-bold text-emerald-glow"
-                title={`Expected payment: ${currency} ${((row.expected_amount_cents ?? 0) / 100).toFixed(2)}`}
+                title={`Expected payment: RM ${((row.expected_amount_cents ?? 0) / 100).toFixed(2)}`}
               >
                 {row.halves_selected === row.halves_count ? "FULL" : `${row.halves_selected}H`}
-                {" · "}{currency} {((row.expected_amount_cents ?? 0) / 100).toFixed(2)}
+                {" · "}RM {((row.expected_amount_cents ?? 0) / 100).toFixed(2)}
               </span>
             )}
             {isModerated && (

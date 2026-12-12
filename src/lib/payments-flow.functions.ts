@@ -204,11 +204,40 @@ export const listJoinedParticipants = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const userIds = (rows ?? []).map((r: any) => r.user_id).filter(Boolean);
     if (userIds.length === 0) return [];
+    // PATCH-22: the console has to answer "what does this player owe" for players
+    // who have submitted nothing, and those rows carry no payment record at all.
+    // Read the pay-as-you-play booking snapshot here so the awaiting-payment row
+    // can show the package and the amount the player was quoted.
+    const [bookingsRes, cfgRes] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("session_split_halves_bookings")
+        .select("user_id, halves_selected, amount_cents_snapshot")
+        .eq("session_id", data.session_id),
+      (supabaseAdmin as any)
+        .from("session_split_halves")
+        .select("halves_count")
+        .eq("session_id", data.session_id)
+        .maybeSingle(),
+    ]);
+    const halvesCount = Number((cfgRes as any)?.data?.halves_count ?? 0);
+    const bookingByUser = new Map<string, { halves: number; cents: number }>();
+    for (const b of (((bookingsRes as any)?.data ?? []) as any[])) {
+      bookingByUser.set(String(b.user_id), {
+        halves: Number(b.halves_selected ?? 0),
+        cents: Number(b.amount_cents_snapshot ?? 0),
+      });
+    }
     const byId = await fetchProfilesByIds(supabase, userIds);
-    const merged = userIds.map((uid: string) => ({
-      user_id: uid,
-      profiles: byId.get(uid) ?? null,
-    }));
+    const merged = userIds.map((uid: string) => {
+      const booking = bookingByUser.get(uid);
+      return {
+        user_id: uid,
+        profiles: byId.get(uid) ?? null,
+        halves_selected: booking?.halves ?? null,
+        amount_cents_snapshot: booking?.cents ?? null,
+        halves_count: halvesCount || null,
+      };
+    });
     return sortByProfileCompleteness(merged);
   });
 
