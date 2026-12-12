@@ -357,7 +357,7 @@ export function LineupPitch({
                       data-tick-status={pendingTick ? "pending" : "confirmed"}
                       title={spot.tick.label}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-emerald-300"}`}
+                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-[#fcd34d] motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-[#6ee7b7]"}`}
                     >
                       {pendingTick
                         ? <Clock3 className="h-4 w-4" strokeWidth={3} />
@@ -367,12 +367,12 @@ export function LineupPitch({
                 </div>
                 <span
                   data-pitch-pill
-                  className="flex w-max max-w-full items-center justify-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                  className="flex w-max max-w-full items-center justify-center gap-1 rounded-full bg-[rgba(0,0,0,0.70)] px-1.5 py-0.5 text-[11px] font-semibold text-[#ffffff]"
                 >
                   <span
                     title={slot.label}
                     aria-label={`${slot.label} · ${shortLabel}`}
-                    className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300"
+                    className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-[#cbd5e1]"
                   >
                     {shortLabel}
                   </span>
@@ -381,7 +381,7 @@ export function LineupPitch({
                     <span
                       data-split-halves-badge
                       title={`Playing ${halvesBadges?.[spot.userId] === "FULL" ? "the full match" : halvesBadges?.[spot.userId]}`}
-                      className="pointer-events-none shrink-0 rounded-full border border-emerald-300/60 bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-50 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+                      className="pointer-events-none shrink-0 rounded-full border border-[rgba(110,231,183,0.6)] bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-[#ecfdf5] shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
                     >
                       {halvesBadges?.[spot.userId]}
                     </span>
@@ -411,20 +411,20 @@ export function LineupPitch({
                   aria-pressed={selectedHere}
                   style={{ width: BADGE, height: BADGE }}
                   className={selectedHere
-                    ? "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-solid border-emerald-400 bg-emerald-500/30 text-xl font-bold text-emerald-200 shadow-[0_0_0_3px_rgba(52,211,153,0.18),0_0_24px_rgba(16,185,129,0.35)] motion-safe:animate-[pulse_1.5s_ease-in-out_1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                    : "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-white/45 bg-black/30 text-xl text-white motion-safe:transition-colors motion-safe:active:scale-95 hover:border-amber-300 hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"}
+                    ? "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-solid border-[#34d399] bg-[rgba(16,185,129,0.30)] text-xl font-bold text-[#a7f3d0] shadow-[0_0_0_3px_rgba(52,211,153,0.18),0_0_24px_rgba(16,185,129,0.35)] motion-safe:animate-[pulse_1.5s_ease-in-out_1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]"
+                    : "grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-[rgba(255,255,255,0.45)] bg-[rgba(0,0,0,0.30)] text-xl text-[#ffffff] motion-safe:transition-colors motion-safe:active:scale-95 hover:border-[#fcd34d] hover:text-[#fcd34d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcd34d]"}
                 >
                   <span aria-hidden="true">{selectedHere ? "✓" : "+"}</span>
                 </button>
               ) : (
                 <span
                   style={{ width: BADGE, height: BADGE }}
-                  className="grid place-items-center rounded-full border-2 border-dashed border-white/35 bg-black/30 text-[10px] font-medium text-slate-200"
+                  className="grid place-items-center rounded-full border-2 border-dashed border-[rgba(255,255,255,0.35)] bg-[rgba(0,0,0,0.30)] text-[10px] font-medium text-[#e2e8f0]"
                 >
                   {t("sessions.lineup.open")}
                 </span>
               )}
-              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-emerald-400/60 bg-emerald-950/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-200 motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-white/20 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200"}>
+              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-[rgba(52,211,153,0.6)] bg-[rgba(2,44,34,0.8)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#a7f3d0] motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-[rgba(255,255,255,0.20)] bg-[rgba(0,0,0,0.55)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e2e8f0]"}>
                 {shortLabel}
               </span>
             </div>
