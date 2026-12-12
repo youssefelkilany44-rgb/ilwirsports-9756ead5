@@ -13,7 +13,7 @@
  * `anonymous` replaces every player name with "Taken" and draws no photo or tier (guest preview).
  * Guests never get pick buttons (`canPick`).
  */
-import { useId } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   FORMATIONS,
   formationsFor,
@@ -178,14 +178,54 @@ export function LineupPitch({
     ),
   ];
 
-  // Bottom-band slots anchor to the bottom edge and stack upward (label above
-  // the avatar). Growing upward from a centred box collides with the band above
-  // it whenever the pitch is shorter than ~700px, which every phone pitch is.
-  const slotStyle = (x: number, y: number) =>
-    y > 82
-      ? { left: `${x}%`, bottom: "0%", transform: "translate(-50%, 0)" }
-      : { left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" };
-  const slotStack = (y: number) => (y > 82 ? "flex-col-reverse" : "flex-col");
+  // T1/T2: rows are spaced by the cards themselves. Raw y decides row order only.
+  const rowsByY = useMemo(() => {
+    const byY = new Map<number, typeof slots>();
+    for (const slot of slots) {
+      const key = Math.round(slot.y);
+      byY.set(key, [...(byY.get(key) ?? []), slot]);
+    }
+    return [...byY.entries()].sort((a, b) => a[0] - b[0]);
+  }, [slots]);
+
+  const rowsRef = useRef<HTMLDivElement | null>(null);
+  const [cardH, setCardH] = useState(0);
+  useEffect(() => {
+    const layer = rowsRef.current;
+    if (!layer) return;
+    const measure = () => {
+      let tallest = 0;
+      layer.querySelectorAll<HTMLElement>("[data-pitch-slot]").forEach((el) => {
+        tallest = Math.max(tallest, el.getBoundingClientRect().height);
+      });
+      if (tallest > 0) setCardH((prev) => (Math.abs(prev - tallest) > 1 ? tallest : prev));
+
+      // 2c: the pill may run wider than the circle. Cap it at the measured gap to its
+      // nearest neighbour on the same row, so a full name fits and nothing touches.
+      const pitch = layer.getBoundingClientRect();
+      layer.querySelectorAll<HTMLElement>("[data-pitch-row]").forEach((row) => {
+        const cards = [...row.querySelectorAll<HTMLElement>("[data-pitch-slot]")];
+        const centres = cards
+          .map((c) => { const r = c.getBoundingClientRect(); return r.left + r.width / 2; })
+          .sort((a, b) => a - b);
+        cards.forEach((card) => {
+          const r = card.getBoundingClientRect();
+          const centre = r.left + r.width / 2;
+          const i = centres.indexOf(centre);
+          const leftGap = i > 0 ? centre - centres[i - 1] : (centre - pitch.left) * 2;
+          const rightGap = i < centres.length - 1 ? centres[i + 1] - centre : (pitch.right - centre) * 2;
+          const pill = card.querySelector<HTMLElement>("[data-pitch-pill]");
+          if (pill) pill.style.maxWidth = `${Math.max(56, Math.min(leftGap, rightGap) - 8)}px`;
+          card.style.width = `${Math.max(56, Math.min(96, Math.min(leftGap, rightGap) - 4))}px`;
+        });
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(layer);
+    layer.querySelectorAll("[data-pitch-slot]").forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [slots, halvesBadges, anonymous]);
   const interactiveMine = !!onMineTap;
 
   return (
@@ -223,7 +263,15 @@ export function LineupPitch({
           </g>
         </svg>
 
-        {slots.map((slot) => {
+        <div
+          ref={rowsRef}
+          data-pitch-rows
+          className="absolute inset-0 flex flex-col justify-between"
+          style={{ paddingTop: cardH / 2, paddingBottom: cardH / 2 }}
+        >
+          {rowsByY.map(([y, rowSlots]) => (
+            <div key={y} data-pitch-row={y} className="relative h-0">
+              {rowSlots.map((slot) => {
           const spot = bySlot.get(slot.key);
           const mineHere = isMine(slot.key);
           if (spot) {
@@ -269,8 +317,8 @@ export function LineupPitch({
                 data-pitch-slot={slot.key}
                 data-state="filled"
                 data-mine={mineHere ? "true" : undefined}
-                className={`absolute flex w-20 items-center gap-1 ${slotStack(slot.y)}`}
-                style={slotStyle(slot.x, slot.y)}
+                className="absolute flex w-24 flex-col items-center gap-1"
+                style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
               >
                 <div className="relative inline-flex shrink-0 items-center justify-center">
                   {/* The host taps the portrait itself. A floating MOVE chip obscures
@@ -312,10 +360,18 @@ export function LineupPitch({
                     </span>
                   )}
                 </div>
-                <span className="max-w-full truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                  {name}
-                </span>
-                <span className="flex max-w-full flex-wrap items-center justify-center gap-1">
+                <span
+                  data-pitch-pill
+                  className="flex w-max max-w-full items-center justify-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                >
+                  <span
+                    title={slot.label}
+                    aria-label={`${slot.label} · ${shortLabel}`}
+                    className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300"
+                  >
+                    {shortLabel}
+                  </span>
+                  <span className="min-w-0 truncate">{name}</span>
                   {!anonymous && halvesBadges?.[spot.userId] && (
                     <span
                       data-split-halves-badge
@@ -325,9 +381,6 @@ export function LineupPitch({
                       {halvesBadges[spot.userId]}
                     </span>
                   )}
-                  <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className="rounded-full border border-white/30 bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-100 motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300">
-                    {shortLabel}
-                  </span>
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
               </div>
@@ -342,8 +395,8 @@ export function LineupPitch({
               data-state="open"
               data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
-              className={`absolute flex w-20 items-center gap-1 ${slotStack(slot.y)}`}
-              style={slotStyle(slot.x, slot.y)}
+              className="absolute flex w-24 flex-col items-center gap-1"
+              style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
             >
               {pickable ? (
                 <button
@@ -371,7 +424,10 @@ export function LineupPitch({
               </span>
             </div>
           );
-        })}
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       <p className="mt-2 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.22em] text-mist">
