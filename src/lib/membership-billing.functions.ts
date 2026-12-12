@@ -264,7 +264,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     sub=verifiedProviderSubscription(matches[0],expected);
   }
   const {data:resolved,error:re}=await db.rpc("resolve_membership_checkout_slot_v2",{p_user_id:userId,p_intent_id:id,p_token:c.lease_token,p_mode:mode,p_subscription_id:sub.id,p_checkout_url:sub.url});
-  if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id)throw Error("membership_resolve_unverified");
+  if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id)throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
   return ready();
  });
 
