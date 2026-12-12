@@ -178,6 +178,8 @@ export function LineupPitch({
     ),
   ];
 
+  const slotStack = (y: number) => (y > 82 ? "flex-col-reverse" : "flex-col");
+
   // T1/T2: rows are spaced by the cards themselves. Raw y decides row order only.
   const rowsByY = useMemo(() => {
     const byY = new Map<number, typeof slots>();
@@ -317,7 +319,7 @@ export function LineupPitch({
                 data-pitch-slot={slot.key}
                 data-state="filled"
                 data-mine={mineHere ? "true" : undefined}
-                className="absolute flex w-24 flex-col items-center gap-1"
+                className={`absolute flex w-24 items-center gap-1 ${slotStack(slot.y)}`}
                 style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
               >
                 <div className="relative inline-flex shrink-0 items-center justify-center">
@@ -395,7 +397,7 @@ export function LineupPitch({
               data-state="open"
               data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
-              className="absolute flex w-24 flex-col items-center gap-1"
+              className={`absolute flex w-24 items-center gap-1 ${slotStack(slot.y)}`}
               style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
             >
               {pickable ? (
