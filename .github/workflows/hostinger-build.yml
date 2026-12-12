@@ -1,8 +1,5 @@
 name: Build for Hostinger (Node)
 
-# Builds the app for a Node runtime, then publishes the built output to the
-# "hostinger-deploy" branch so Hostinger can pull it with Build command "None".
-
 on:
   push:
     branches: [hostinger-build]
@@ -27,12 +24,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Add 12 GB swap
+      - name: Add swap
         run: |
-          sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo rm -f /swapfile2
+          sudo fallocate -l 12G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=12288
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
           free -m
 
       - name: Install
