@@ -2453,6 +2453,11 @@ function AccessView({
     if (/^Pick a club/i.test(raw)) return raw;
     if (/^Sign in required/i.test(raw)) return raw;
     if (/^Could not sign upload/i.test(raw)) return raw;
+    // PATCH-23: removing the QR while paid packages exist is refused by the
+    // server. The host needs the reason and the way forward, not a generic
+    // sentence, and it has to render at the control that was pressed.
+    if (/SPLIT_HALVES_QR_REMOVE_BLOCKED_BY_PACKAGES/.test(raw))
+      return t("manage.access.errQrRemoveBlockedByPackages");
     // Anything else — hide raw DB/server text behind friendly copy.
     return friendlyError(e).description;
   }
@@ -2537,7 +2542,12 @@ function AccessView({
     } catch (e: any) {
       const msg = humanizeError(e);
       setQrError(msg);
-      toast.error(msg);
+      // PATCH-23: the blocked-removal refusal is already rendered where the
+      // remove control sits; a toast on top of it would say the same thing
+      // twice and pull the host's eye away from the packages they must clear.
+      if (!/SPLIT_HALVES_QR_REMOVE_BLOCKED_BY_PACKAGES/.test(String(e?.message ?? e ?? ""))) {
+        toast.error(msg);
+      }
     } finally {
       setQrBusy(false);
     }

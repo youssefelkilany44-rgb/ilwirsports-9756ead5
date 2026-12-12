@@ -212,6 +212,8 @@ export const sessionManageSheetCopy = {
     "manage.format.teamFallback": "Team",
     "manage.access.errClub": "You don't have permission to post to that club (owner or admin required).",
     "manage.access.errQr": "Payment QR upload was rejected. Only images uploaded here are accepted.",
+    "manage.access.errQrRemoveBlockedByPackages":
+      "This session has paid packages. Remove them first, or the session will become free and your players will join at no charge.",
     "manage.access.errPerm": "You don't have permission to perform this action.",
     "manage.access.errFileType": "Unsupported file type ({type}). Use PNG, JPG, HEIC, or WebP.",
     "manage.access.unknownType": "unknown",

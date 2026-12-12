@@ -1260,6 +1260,26 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
       .maybeSingle();
     const prev = (cur ?? {}) as any;
 
+    // PATCH-23: a session with paid packages must not lose its payment QR.
+    // Removing the QR used to clear the split-halves row and zero fee_cents on
+    // the server, which left the host with a free session, players joining at
+    // no charge, and no message anywhere. Refuse the removal outright while any
+    // package tier is priced: the host clears the packages deliberately, as its
+    // own action with its own warning, and only then is the QR removable.
+    // One destructive action at a time, each one the host said yes to.
+    if (data.payment_qr_url === null && (prev.payment_qr_url ?? null) !== null) {
+      const { data: splitRow } = await supabaseAdmin
+        .from("session_split_halves" as never)
+        .select("tiers_cents")
+        .eq("session_id", data.session_id)
+        .maybeSingle();
+      const tiers = ((splitRow as any)?.tiers_cents ?? null) as Record<string, unknown> | null;
+      const hasPaidTier = !!tiers && Object.values(tiers).some((v) => Number(v) > 0);
+      if (hasPaidTier) {
+        throw new Error("SPLIT_HALVES_QR_REMOVE_BLOCKED_BY_PACKAGES");
+      }
+    }
+
     // Fee and QR are one setting, not two. A host who clears the QR on a paid
     // session, or raises the fee on a QR-less one, arrives at the same broken
     // state from opposite directions — so the edit is checked MERGED over what
