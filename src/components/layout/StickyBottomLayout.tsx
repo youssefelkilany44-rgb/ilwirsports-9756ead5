@@ -70,36 +70,9 @@ export const StickyBottomLayout = React.forwardRef<HTMLDivElement, StickyBottomL
     ref,
   ) => {
     const offset = bottomOffset ?? "calc(var(--action-bar-offset) + var(--kb-inset, 0px))";
-    const barRef = React.useRef<HTMLDivElement | null>(null);
-
-    // Publish the bar's real height as --sticky-action-bar-h while it is mounted,
-    // exactly as StickyActionBar does. Floating overlays (the playbook pill, the
-    // Ask pill, the FAB) add that var to their bottom offset, so they lift above
-    // the primary CTA instead of covering it. Measured, not guessed: this bar's
-    // height changes with its content, and it is the one the session page mounts.
-    React.useEffect(() => {
-      const el = barRef.current;
-      if (!el || typeof window === "undefined") return;
-      const root = document.documentElement;
-      const publish = () => {
-        root.style.setProperty("--sticky-action-bar-h", `${Math.round(el.getBoundingClientRect().height)}px`);
-      };
-      publish();
-      const ro = new ResizeObserver(publish);
-      ro.observe(el);
-      return () => {
-        ro.disconnect();
-        root.style.removeProperty("--sticky-action-bar-h");
-      };
-    }, []);
-
     return (
       <div
-        ref={(node) => {
-          barRef.current = node;
-          if (typeof ref === "function") ref(node);
-          else if (ref) (ref as { current: HTMLDivElement | null }).current = node;
-        }}
+        ref={ref}
         data-sticky-bottom-layout={variant}
         className={cn(
           "fixed inset-x-0 transition-[bottom] duration-300 ease-[var(--ease-spring)]",
