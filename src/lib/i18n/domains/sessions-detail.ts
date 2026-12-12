@@ -90,7 +90,8 @@ export const sessionsDetailCopy = {
     "sd.team.captainInbox": "Captain inbox",
     "sd.team.switchAria": "Request team switch",
     "sd.teamSheet.loadError": "We could not load team sheets. Please try again.",
-    "sd.teamSheet.empty": "No team sheets are available for this session.",
+    "sd.teamSheet.empty":
+      "Team sheets aren't open for this session yet. Once players are in their positions, the sheet appears here. If you're the host, turn team sheets on in Manage session.",
     "sd.teamSheet.captainTitle": "Team Captain",
     "sd.mood.joined.label": "I JOINED",
     "sd.mood.joined.tone": "Identity · Squad",

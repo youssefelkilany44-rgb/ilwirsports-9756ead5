@@ -14,6 +14,7 @@
  * Guests never get pick buttons (`canPick`).
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, Clock3 } from "lucide-react";
 import {
   FORMATIONS,
   formationsFor,
@@ -356,9 +357,11 @@ export function LineupPitch({
                       data-tick-status={pendingTick ? "pending" : "confirmed"}
                       title={spot.tick.label}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center text-base font-bold leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-emerald-300"}`}
+                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-amber-300 motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-emerald-300"}`}
                     >
-                      {spot.tick.symbol}
+                      {pendingTick
+                        ? <Clock3 className="h-4 w-4" strokeWidth={3} />
+                        : <Check className="h-4 w-4" strokeWidth={3.5} />}
                     </span>
                   )}
                 </div>
@@ -374,13 +377,13 @@ export function LineupPitch({
                     {shortLabel}
                   </span>
                   <span className="min-w-0 truncate">{name}</span>
-                  {!anonymous && halvesBadges?.[spot.userId] && (
+                  {!anonymous && (halvesBadges?.[spot.userId] ?? "").trim() !== "" && (
                     <span
                       data-split-halves-badge
-                      title={`Playing ${halvesBadges[spot.userId] === "FULL" ? "the full match" : halvesBadges[spot.userId]}`}
+                      title={`Playing ${halvesBadges?.[spot.userId] === "FULL" ? "the full match" : halvesBadges?.[spot.userId]}`}
                       className="pointer-events-none shrink-0 rounded-full border border-emerald-300/60 bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-emerald-50 shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
                     >
-                      {halvesBadges[spot.userId]}
+                      {halvesBadges?.[spot.userId]}
                     </span>
                   )}
                 </span>
