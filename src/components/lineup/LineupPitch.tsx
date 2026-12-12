@@ -178,13 +178,14 @@ export function LineupPitch({
     ),
   ];
 
-  // Slots in the bottom band grow upward instead of downward: a centred column
-  // at y>82% pushes the name and position label past the pitch's clipped edge.
-  const slotStyle = (x: number, y: number) => ({
-    left: `${x}%`,
-    top: `${y}%`,
-    transform: `translate(-50%, ${y > 82 ? "-100%" : "-50%"})`,
-  });
+  // Bottom-band slots anchor to the bottom edge and stack upward (label above
+  // the avatar). Growing upward from a centred box collides with the band above
+  // it whenever the pitch is shorter than ~700px, which every phone pitch is.
+  const slotStyle = (x: number, y: number) =>
+    y > 82
+      ? { left: `${x}%`, bottom: "0%", transform: "translate(-50%, 0)" }
+      : { left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" };
+  const slotStack = (y: number) => (y > 82 ? "flex-col-reverse" : "flex-col");
   const interactiveMine = !!onMineTap;
 
   return (
@@ -268,7 +269,7 @@ export function LineupPitch({
                 data-pitch-slot={slot.key}
                 data-state="filled"
                 data-mine={mineHere ? "true" : undefined}
-                className="absolute flex w-20 flex-col items-center gap-1"
+                className={`absolute flex w-20 items-center gap-1 ${slotStack(slot.y)}`}
                 style={slotStyle(slot.x, slot.y)}
               >
                 <div className="relative inline-flex shrink-0 items-center justify-center">
@@ -341,7 +342,7 @@ export function LineupPitch({
               data-state="open"
               data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
-              className="absolute flex w-20 flex-col items-center gap-1"
+              className={`absolute flex w-20 items-center gap-1 ${slotStack(slot.y)}`}
               style={slotStyle(slot.x, slot.y)}
             >
               {pickable ? (
