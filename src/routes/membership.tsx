@@ -418,7 +418,16 @@ function MembershipLanding() {
                   ? "Your previous plan cancellation is still finishing. Please wait a moment and check Billing."
                   : /rail_not_allowed|hitpay_not_configured/.test(rawMsg)
                     ? t("membership.err.checkoutUnavailable")
-                    : null;
+                    // PATCH-24: a trial member pressing "Become ILWIR+" is
+                    // refused with switch_required, because the resolver will not
+                    // start a second subscription over an active trial. The app
+                    // used to answer that with "payments are temporarily
+                    // unavailable", which is false: payments work, this account
+                    // state needs a plan switch. Say the true thing and send them
+                    // to Billing.
+                    : /switch_required/.test(rawMsg)
+                      ? "You're on a free trial of ILWIR+. Moving to a paid plan switches your subscription, and that switch isn't available here yet. Open Billing to manage your plan."
+                      : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
         // R162: Nothing was created server-side or at HitPay — call dismissMembershipAttempt
@@ -429,7 +438,18 @@ function MembershipLanding() {
       } else {
         try { persistMembershipAttempt(window.sessionStorage,retained); } catch { setRecoveryUnavailable(true); }
       }
-      setCheckoutErrorMessage(friendly);
+      // PATCH-24: never answer an unrecognised server code with a generic
+      // sentence. If the server gave a reason, the person sees the code, and the
+      // log keeps the whole thing so the next unknown code is diagnosable from
+      // the error log instead of a screen recording. Anything that reaches the
+      // client as a code deserves a branch here, and the branch belongs next to
+      // the copy it renders.
+      const message =
+        friendly ??
+        (rawMsg
+          ? `Something went wrong starting checkout. Nothing was charged. Reference: ${rawMsg.slice(0, 120)}`
+          : null);
+      setCheckoutErrorMessage(message);
       setCheckoutError(retained);
     } finally {
       if (activeRequest.current === controller && !redirecting) {
