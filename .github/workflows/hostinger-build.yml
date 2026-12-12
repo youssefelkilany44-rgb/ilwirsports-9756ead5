@@ -27,13 +27,16 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Runner memory
+        run: free -m && nproc
+
       - name: Install
         run: npm ci
 
       - name: Build for Node
         env:
           NITRO_PRESET: node-server
-          NODE_OPTIONS: --max-old-space-size=12288
+          NODE_OPTIONS: --max-old-space-size=7168
           CI: "true"
         run: npm run build
 
