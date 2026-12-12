@@ -127,7 +127,7 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
   const currentCountry = ctx.country ? getCountry(ctx.country) : null;
   const trendingSports: RailLink[] = SPORTS.filter((s) => s.slug !== currentSport?.slug)
     .slice(0, 8)
-    .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }));
+    .map((s) => ({ href: `/discover?sport=${s.slug}`, label: s.name }));
   // /country/{code} only answers 200 when the country has real content (getCountryHub).
   // A static fallback cannot prove that, so it links no country rather than a dead one.
   const popularCountries: RailLink[] = [];
@@ -143,7 +143,7 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
   const relatedSports: RailLink[] = currentSport
     ? SPORTS.filter((s) => s.category === currentSport.category && s.slug !== currentSport.slug)
         .slice(0, 6)
-        .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
+        .map((s) => ({ href: `/discover?sport=${s.slug}`, label: s.name }))
     : [];
   // /sports/{sport}/{country-code} is not a route at all (only /sports/{sport}/{city}
   // exists), and the served city hubs are content-gated. No blind links from the fallback.
@@ -159,6 +159,28 @@ export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRails
     recentlyPublished: [],
     aroundTheWorld,
   };
+}
+
+async function servedSportHubSlugs(): Promise<Set<string> | null> {
+  const [sessionsRes, clubsRes, articlesRes] = await Promise.all([
+    supabaseAdmin.from("sessions").select("sports!inner(slug)")
+      .eq("visibility", "public").eq("status", "scheduled")
+      .gte("start_at", new Date().toISOString()).limit(500),
+    supabaseAdmin.from("clubs").select("sports!inner(slug)")
+      .eq("is_public", true).limit(500),
+    supabaseAdmin.from("articles").select("sport_slug")
+      .eq("status", "published").limit(500),
+  ]);
+  if (sessionsRes.error || clubsRes.error || articlesRes.error) return null;
+  const set = new Set<string>();
+  const take = (v: any) => {
+    const slug = Array.isArray(v) ? v[0]?.slug : v?.slug;
+    if (slug) set.add(slug);
+  };
+  for (const row of (sessionsRes.data ?? []) as any[]) take(row.sports);
+  for (const row of (clubsRes.data ?? []) as any[]) take(row.sports);
+  for (const row of (articlesRes.data ?? []) as any[]) if (row.sport_slug) set.add(row.sport_slug);
+  return set;
 }
 
 export const getDiscoveryRails = createServerFn({ method: "GET" })
@@ -224,6 +246,8 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       return fallback;
     }
 
+    const servedHubs = await servedSportHubSlugs();
+
     const clubs = (clubsRes.data ?? []).filter((c: any) => c.id !== ctx.excludeClubId);
     const sessions = (sessionsRes.data ?? []).filter((s: any) => s.id !== ctx.excludeSessionId);
     const articles = (articlesRes.data ?? []).filter((a: any) => a.slug !== ctx.excludeArticleSlug);
@@ -251,6 +275,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
           sportLatest.get(s.slug) ?? null,
         ),
       }))
+      .filter(({ s }) => !servedHubs || servedHubs.has(s.slug))
       .sort((a, b) => b.score - a.score)
       .slice(0, 8)
       .map(({ s }) => ({
@@ -262,6 +287,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
     // Related sports — same category as current sport.
     const relatedSports: RailLink[] = currentSport
       ? SPORTS.filter((s) => s.category === currentSport.category && s.slug !== currentSport.slug)
+          .filter((s) => !servedHubs || servedHubs.has(s.slug))
           .slice(0, 6)
           .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
       : [];
