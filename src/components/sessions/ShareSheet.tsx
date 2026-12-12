@@ -9,6 +9,7 @@ import { ensureSessionShareInvite } from "@/lib/sessions.functions";
 import { buildIcs, downloadIcs } from "@/lib/ics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { tap, transitions } from "@/lib/motion";
+import { mapServerLockError } from "@/lib/session-lock-copy";
 import { RotateCw } from "lucide-react";
 
 import {
@@ -334,6 +335,9 @@ export function ShareSheet({
     queryKey: inviteQueryKey,
     queryFn: () => ensureInvite({ data: { session_id: session.id } }),
     staleTime: 60 * 60 * 1000,
+    retry: false,
+    throwOnError: false,
+    meta: { errorHandledLocally: true, errorToastHandledLocally: true },
   });
 
   // Auto-refresh when the cached invite token expires while the sheet is
@@ -527,6 +531,16 @@ export function ShareSheet({
           /invite/<TOKEN> URL and mints a fresh one — instant kill switch
           for a leaked or stale link. */}
       {isHost && isGated && (
+        <>
+      {inviteQ.isError && (
+        <p
+          role="status"
+          className="mt-2 rounded-2xl border border-[var(--banner-warning-border)] bg-[var(--banner-warning-bg)] px-3 py-2 text-xs text-[var(--banner-warning-fg)]"
+        >
+          {mapServerLockError(inviteQ.error, "shareInvite") ??
+            "The invite link is unavailable for this session."}
+        </p>
+      )}
         <button
           type="button"
           onClick={() => rotateMut.mutate()}
@@ -537,6 +551,7 @@ export function ShareSheet({
           <RotateCw className={`h-3 w-3 ${rotateMut.isPending ? "animate-spin" : ""}`} />
           {rotateMut.isPending ? "Rotating…" : "Rotate invite link"}
         </button>
+        </>
       )}
 
       <SharePreviewDialog
