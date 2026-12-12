@@ -32,6 +32,9 @@ export function SplitHalvesEditView({
   const [draft,setDraft] = useState<SplitHalvesConfig | null>(null);
   const [baseline,setBaseline] = useState<SplitHalvesConfig | null>(null);
   const [saving,setSaving] = useState(false);
+  // F43: a refused save must say why and stay on screen. The generic toast read
+  // as an acknowledgement while nothing was written.
+  const [saveError,setSaveError] = useState<string | null>(null);
   useEffect(() => {
     if (settings.data) {
       setDraft(settings.data.config);
@@ -67,6 +70,7 @@ export function SplitHalvesEditView({
   async function save() {
     if (!dirty || saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await saveSettings({data:{session_id:sessionId,config:draft}});
       await Promise.all([
@@ -86,13 +90,19 @@ export function SplitHalvesEditView({
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       const locked = /LOCKED|STARTED|SERIES_PENDING/i.test(reason);
-      toast.error("Could not save Split-Halves",{
-        description: locked
-          ? "Package settings cannot change after a player joins or pays, after kickoff, or in an unsupported recurring series."
-          : /QR|DUITNOW/i.test(reason)
-            ? "Upload a reusable static DuitNow QR in the session's Payment QR settings first."
-            : "Please review the settings and retry. Your current booking is unchanged.",
-      });
+      // Paid packages are written through a QR attestation: the server decodes
+      // the session's own static DuitNow QR and binds the proof to the prices.
+      // With no QR it refuses with ATTESTATION_INPUT_INVALID, which the old
+      // message filter did not recognise, so the panel showed a generic
+      // "review and retry" that read like a save.
+      const needsQr = /ATTESTATION|QR|DUITNOW/i.test(reason);
+      const message = locked
+        ? "Package settings cannot change after a player joins or pays, after kickoff, or in an unsupported recurring series. Nothing was saved."
+        : needsQr
+          ? "Paid packages need a static DuitNow QR on this session. Add one in the session's Payment QR settings, then save again. Nothing was saved."
+          : `The settings were not saved (${reason}). Your current booking is unchanged.`;
+      setSaveError(message);
+      toast.error("Could not save Split-Halves",{ description: message });
     } finally {
       setSaving(false);
     }
@@ -108,6 +118,11 @@ export function SplitHalvesEditView({
         disabled={settings.data.started}
         priceLocked={!canEditPrices}
       />
+      {saveError && (
+        <p role="alert" data-split-halves-save-error className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
+          {saveError}
+        </p>
+      )}
       <div className="sticky bottom-0 rounded-xl border-t border-emerald-core/25 bg-background/95 p-3">
         <PremiumButton
           size="lg" variant="primary" className="w-full"
