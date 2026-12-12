@@ -61,6 +61,12 @@ const FIELD_BACKGROUND =
 /** The badge size in px. Matches the 56px brief and the AvatarTier size. */
 const BADGE = 56;
 
+/** One slot block: meta row (position + package), the badge, then up to two name lines. */
+const SLOT_BLOCK = 106;
+
+/** Vertical room a row needs before the next one starts, gap included. */
+const ROW_PITCH = 132;
+
 /** Display-only abbreviations; the RPC and existing lineup rows keep their stable slot keys. */
 export function lineupPitchAbbreviation(sport: string | null | undefined, slotKey: string, full: string): string {
   // The session API can send either "futsal" or "Futsal" (sometimes the
@@ -179,20 +185,35 @@ export function LineupPitch({
     ),
   ];
 
-  const slotStack = (y: number) => (y > 82 ? "flex-col-reverse" : "flex-col");
+  // Package label for a spot, or "" when the session has no fee tiers / is a guest view.
+  const halvesOf = (s: LineupSpot) => (anonymous ? "" : (halvesBadges?.[s.userId] ?? "").trim());
 
-  // T1/T2: rows are spaced by the cards themselves. Raw y decides row order only.
-  const rowsByY = useMemo(() => {
-    const byY = new Map<number, typeof slots>();
-    for (const slot of slots) {
-      const key = Math.round(slot.y);
-      byY.set(key, [...(byY.get(key) ?? []), slot]);
+  // T1/T2: rows are spaced by the blocks themselves. Raw y decides row order only.
+  // Rows cluster by proximity (8% of the pitch), not by exact y, so a back four
+  // drawn at y 74/76 paints as one line instead of two staggered ones.
+  const rows = useMemo(() => {
+    const groups: { y: number; slots: FormationSlot[] }[] = [];
+    for (const slot of [...slots].sort((a, b) => a.y - b.y)) {
+      const last = groups[groups.length - 1];
+      if (last && Math.abs(slot.y - last.y) <= 8) {
+        last.slots.push(slot);
+        last.y = (last.y * (last.slots.length - 1) + slot.y) / last.slots.length;
+      } else {
+        groups.push({ y: slot.y, slots: [slot] });
+      }
     }
-    return [...byY.entries()].sort((a, b) => a[0] - b[0]);
+    return groups;
   }, [slots]);
 
+  // The sheet grows with the format: never shorter than the 3/4 field, always
+  // tall enough for one block per row. Width is measured, height follows.
+  const [fieldWidth, setFieldWidth] = useState(0);
+  const widthForMath = fieldWidth > 0 ? fieldWidth : 360;
+  const fieldHeight = Math.max(Math.round((widthForMath * 4) / 3), rows.length * ROW_PITCH);
+  const vbH = Math.max(133, Math.round((100 * fieldHeight) / widthForMath));
+
   const rowsRef = useRef<HTMLDivElement | null>(null);
-  const [cardH, setCardH] = useState(0);
+  const [cardH, setCardH] = useState(SLOT_BLOCK);
   useEffect(() => {
     const layer = rowsRef.current;
     if (!layer) return;
@@ -203,23 +224,26 @@ export function LineupPitch({
       });
       if (tallest > 0) setCardH((prev) => (Math.abs(prev - tallest) > 1 ? tallest : prev));
 
-      // 2c: the pill may run wider than the circle. Cap it at the measured gap to its
-      // nearest neighbour on the same row, so a full name fits and nothing touches.
+      // 2c: every slot is one block centred on its x. The block takes half the
+      // measured gap to its nearest neighbour on the same row, less 8px of air, so
+      // two players can never share pixels and a full name gets the widest plate
+      // that still fits. Centres come from the slot's own x, so setting a width
+      // cannot feed back into the next measurement.
       const pitch = layer.getBoundingClientRect();
+      if (pitch.width > 0) {
+        setFieldWidth((prev) => (Math.abs(prev - pitch.width) > 1 ? pitch.width : prev));
+      }
       layer.querySelectorAll<HTMLElement>("[data-pitch-row]").forEach((row) => {
         const cards = [...row.querySelectorAll<HTMLElement>("[data-pitch-slot]")];
         const centres = cards
-          .map((c) => { const r = c.getBoundingClientRect(); return r.left + r.width / 2; })
+          .map((c) => pitch.left + ((Number(c.dataset.x) || 0) / 100) * pitch.width)
           .sort((a, b) => a - b);
         cards.forEach((card) => {
-          const r = card.getBoundingClientRect();
-          const centre = r.left + r.width / 2;
+          const centre = pitch.left + ((Number(card.dataset.x) || 0) / 100) * pitch.width;
           const i = centres.indexOf(centre);
           const leftGap = i > 0 ? centre - centres[i - 1] : (centre - pitch.left) * 2;
           const rightGap = i < centres.length - 1 ? centres[i + 1] - centre : (pitch.right - centre) * 2;
-          const pill = card.querySelector<HTMLElement>("[data-pitch-pill]");
-          if (pill) pill.style.maxWidth = `${Math.max(56, Math.min(leftGap, rightGap) - 8)}px`;
-          card.style.width = `${Math.max(56, Math.min(96, Math.min(leftGap, rightGap) - 4))}px`;
+          card.style.width = `${Math.max(56, Math.min(132, Math.min(leftGap, rightGap) - 8))}px`;
         });
       });
     };
@@ -232,11 +256,17 @@ export function LineupPitch({
   const interactiveMine = !!onMineTap;
 
   return (
-    <div className="w-full" data-lineup-pitch data-team={teamIndex}>
+    <div className="-mx-2" data-lineup-pitch data-team={teamIndex}>
       <div
         data-pitch-field
-        className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 shadow-[inset_0_0_70px_rgba(0,0,0,0.75),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
-        style={{ backgroundColor: "#0e1014", backgroundImage: FIELD_BACKGROUND }}
+        className="relative mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/10 shadow-[inset_0_0_70px_rgba(0,0,0,0.75),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
+        style={{
+          backgroundColor: "#0e1014",
+          backgroundImage: FIELD_BACKGROUND,
+          height: fieldHeight,
+          // Hard stop against the viewport: the sheet may run into the page padding, never past the screen.
+          maxWidth: "min(28rem, calc(100vw - 1rem))",
+        }}
         aria-hidden={mode === "view" && !interactiveMine && !onHostTap ? true : undefined}
       >
         {/*
@@ -246,23 +276,23 @@ export function LineupPitch({
           line as body copy (and so a future theme can't recolour the field).
         */}
         <svg
-          viewBox="0 0 100 133"
+          viewBox={`0 0 100 ${vbH}`}
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
           aria-hidden="true"
         >
           <defs>
-            <pattern id={turfId} width="100" height="22.16" patternUnits="userSpaceOnUse">
-              <rect width="100" height="11.08" fill="rgba(255,255,255,0.03)" />
+            <pattern id={turfId} width="100" height={vbH / 6} patternUnits="userSpaceOnUse">
+              <rect width="100" height={vbH / 12} fill="rgba(255,255,255,0.03)" />
             </pattern>
           </defs>
-          <rect x="0" y="0" width="100" height="133" fill={`url(#${turfId})`} />
+          <rect x="0" y="0" width="100" height={vbH} fill={`url(#${turfId})`} />
           <g fill="none" stroke="oklch(0.97 0.005 90 / 0.2)" strokeWidth="0.6" vectorEffect="non-scaling-stroke">
-            <rect x="2" y="2" width="96" height="129" />
-            <line x1="2" y1="66.5" x2="98" y2="66.5" />
-            <circle cx="50" cy="66.5" r="12" />
-            <rect x="30" y="2" width="40" height="16" />
-            <rect x="30" y="115" width="40" height="16" />
+            <rect x="2" y="2" width="96" height={vbH - 4} />
+            <line x1="2" y1={vbH / 2} x2="98" y2={vbH / 2} />
+            <circle cx="50" cy={vbH / 2} r={Math.min(12, vbH * 0.09)} />
+            <rect x="30" y="2" width="40" height={vbH * 0.12} />
+            <rect x="30" y={vbH - 2 - vbH * 0.12} width="40" height={vbH * 0.12} />
           </g>
         </svg>
 
@@ -272,7 +302,7 @@ export function LineupPitch({
           className="absolute inset-0 flex flex-col justify-between"
           style={{ paddingTop: cardH / 2, paddingBottom: cardH / 2 }}
         >
-          {rowsByY.map(([y, rowSlots]) => (
+          {rows.map(({ y, slots: rowSlots }) => (
             <div key={y} data-pitch-row={y} className="relative h-0">
               {rowSlots.map((slot) => {
           const spot = bySlot.get(slot.key);
@@ -320,9 +350,28 @@ export function LineupPitch({
                 data-pitch-slot={slot.key}
                 data-state="filled"
                 data-mine={mineHere ? "true" : undefined}
-                className={`absolute flex w-24 items-center gap-1 ${slotStack(slot.y)}`}
-                style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
+                data-x={slot.x}
+                className="absolute flex flex-col items-center gap-1"
+                style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)", width: 96 }}
               >
+                <div className="flex w-full items-center justify-center">
+                  <span
+                    title={halvesOf(spot) !== "" ? `${slot.label} · playing ${halvesOf(spot)}` : slot.label}
+                    aria-label={`${slot.label} · ${shortLabel}`}
+                    className="flex max-w-full items-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-white/25 bg-[rgba(0,0,0,0.62)] px-1.5 py-[1px] text-[9px] font-bold uppercase leading-none tracking-[0.14em] text-[#e2e8f0]"
+                  >
+                    <span className="truncate">{shortLabel}</span>
+                    {halvesOf(spot) !== "" && (
+                      <span
+                        data-split-halves-badge
+                        title={`Playing ${halvesOf(spot) === "FULL" ? "the full match" : halvesOf(spot)}`}
+                        className="shrink-0 font-black tracking-wide text-[#6ee7b7]"
+                      >
+                        {halvesOf(spot)}
+                      </span>
+                    )}
+                  </span>
+                </div>
                 <div className="relative inline-flex shrink-0 items-center justify-center">
                   {/* The host taps the portrait itself. A floating MOVE chip obscures
                       the avatar and can cover the GK/name at the pitch edge. */}
@@ -357,7 +406,7 @@ export function LineupPitch({
                       data-tick-status={pendingTick ? "pending" : "confirmed"}
                       title={spot.tick.label}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -right-1 -top-2 z-30 grid h-5 min-w-5 place-items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${pendingTick ? "text-[#fcd34d] motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-[#6ee7b7]"}`}
+                      className={`pointer-events-none absolute -right-0.5 -top-0.5 z-30 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#0b0d10] ring-1 ring-black/80 ${pendingTick ? "text-[#fcd34d] motion-safe:animate-[bounce_2.2s_ease-in-out_infinite]" : "text-[#6ee7b7]"}`}
                     >
                       {pendingTick
                         ? <Clock3 className="h-4 w-4" strokeWidth={3} />
@@ -367,25 +416,16 @@ export function LineupPitch({
                 </div>
                 <span
                   data-pitch-pill
-                  className="flex w-max max-w-full items-center justify-center gap-1 rounded-full bg-[rgba(0,0,0,0.70)] px-1.5 py-0.5 text-[11px] font-semibold text-[#ffffff]"
+                  title={name}
+                  className="w-full px-0.5 text-center text-[11px] font-semibold leading-[1.15] text-[#ffffff] [overflow-wrap:break-word] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]"
+                  style={{
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
                 >
-                  <span
-                    title={slot.label}
-                    aria-label={`${slot.label} · ${shortLabel}`}
-                    className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-[#cbd5e1]"
-                  >
-                    {shortLabel}
-                  </span>
-                  <span className="min-w-0 truncate">{name}</span>
-                  {!anonymous && (halvesBadges?.[spot.userId] ?? "").trim() !== "" && (
-                    <span
-                      data-split-halves-badge
-                      title={`Playing ${halvesBadges?.[spot.userId] === "FULL" ? "the full match" : halvesBadges?.[spot.userId]}`}
-                      className="pointer-events-none shrink-0 rounded-full border border-[rgba(110,231,183,0.6)] bg-[#06231c] px-1.5 py-1 text-[9px] font-black leading-none tracking-wide text-[#ecfdf5] shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
-                    >
-                      {halvesBadges?.[spot.userId]}
-                    </span>
-                  )}
+                  {name}
                 </span>
                 {/* Host interaction is part of the 56px photo; no overlay hides faces. */}
               </div>
@@ -400,9 +440,17 @@ export function LineupPitch({
               data-state="open"
               data-selected={selectedHere ? "true" : undefined}
               data-mine={mineHere ? "true" : undefined}
-              className={`absolute flex w-24 items-center gap-1 ${slotStack(slot.y)}`}
-              style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)" }}
+              data-x={slot.x}
+              className="absolute flex flex-col items-center gap-1"
+              style={{ left: `${slot.x}%`, top: "50%", transform: "translate(-50%, -50%)", width: 96 }}
             >
+              <span
+                title={slot.label}
+                aria-label={`${slot.label} · ${shortLabel}`}
+                className={selectedHere ? "rounded-full border border-[rgba(52,211,153,0.6)] bg-[rgba(2,44,34,0.8)] px-1.5 py-[1px] text-[9px] font-bold uppercase leading-none tracking-[0.14em] text-[#a7f3d0] motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-white/20 bg-[rgba(0,0,0,0.55)] px-1.5 py-[1px] text-[9px] font-semibold uppercase leading-none tracking-[0.14em] text-[#e2e8f0]"}
+              >
+                {shortLabel}
+              </span>
               {pickable ? (
                 <button
                   type="button"
@@ -424,9 +472,6 @@ export function LineupPitch({
                   {t("sessions.lineup.open")}
                 </span>
               )}
-              <span title={slot.label} aria-label={`${slot.label} · ${shortLabel}`} className={selectedHere ? "rounded-full border border-[rgba(52,211,153,0.6)] bg-[rgba(2,44,34,0.8)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#a7f3d0] motion-safe:animate-[pulse_1.5s_ease-in-out_1]" : "rounded-full border border-[rgba(255,255,255,0.20)] bg-[rgba(0,0,0,0.55)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e2e8f0]"}>
-                {shortLabel}
-              </span>
             </div>
           );
               })}
