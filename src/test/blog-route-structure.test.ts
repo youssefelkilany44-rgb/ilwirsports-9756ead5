@@ -70,10 +70,12 @@ describe("blog route structure (SSR matching contract)", () => {
     expect(tree).toContain(`id: '/blog/$slug'`);
   });
 
-  it("sitemap-blog feed covers every legacy guide linked from the index", () => {
-    // Slugs live in the shared STATIC_BLOG_ENTRIES catalog, not inline in the
-    // route file.
+  it("sitemap-blog feed submits /blog only, never the noindexed legacy guides", () => {
+    // Packet 2G (2026-12-14): the legacy guides are still routed and still
+    // linked from the index, but each serves `noindex, follow`, so submitting
+    // them was the sitemap contradicting the page. /blog itself stays.
     const shared = read("src/lib/sitemap-shared.ts");
+    expect(shared).toContain(`{ path: "/blog",`);
     const slugs = [
       "best-futsal-courts-kuala-lumpur",
       "padel-malaysia-2026-guide",
@@ -82,7 +84,7 @@ describe("blog route structure (SSR matching contract)", () => {
       "padel-subang-where-to-play",
     ];
     for (const slug of slugs) {
-      expect(shared).toContain(`/blog/${slug}`);
+      expect(shared).not.toContain(`path: "/blog/${slug}"`);
     }
   });
 });

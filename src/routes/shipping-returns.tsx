@@ -22,7 +22,6 @@ export const Route = createFileRoute("/shipping-returns")({
   head: () => ({
     meta: [
       { title: "Shipping & Returns — ILWIR SPORTS" },
-      { name: "robots", content: "noindex, follow" },
       {
         name: "description",
         content:

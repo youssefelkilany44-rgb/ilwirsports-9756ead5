@@ -53,8 +53,13 @@ describe("blog index + sitemap registration", () => {
     it(`${slug} is listed on the blog index`, () => {
       expect(index).toContain(`slug: "${slug}"`);
     });
-    it(`${slug} is in STATIC_BLOG_ENTRIES for the sitemap`, () => {
-      expect(sitemap).toContain(`path: "/blog/${slug}"`);
+    // Packet 2G (2026-12-14): every one of these legacy guides serves
+    // `noindex, follow` from its own head, so a sitemap entry for it is two
+    // signals disagreeing. The routes stay and stay linked; they are no longer
+    // submitted. The rule is "a sitemap never submits a noindex URL", which is
+    // also what site-checks.py asserts against the deployed site.
+    it(`${slug} is NOT in STATIC_BLOG_ENTRIES because the page serves noindex`, () => {
+      expect(sitemap).not.toContain(`path: "/blog/${slug}"`);
     });
   }
 });

@@ -104,7 +104,10 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/football-johor", changefreq: "weekly", priority: "0.9" },
   { path: "/badminton-petaling-jaya", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
-  { path: "/elite", changefreq: "weekly", priority: "0.9" },
+  // /elite is NOT here on purpose. It is a 106-word invite-only teaser that
+  // ships `noindex, follow` in its own head (measured on the deployed site,
+  // 2026-12-14). Submitting a URL we tell Google to drop is the contradiction
+  // this sitemap is meant to avoid; the route still works when linked.
   { path: "/discover", changefreq: "daily", priority: "0.9" },
   // /host is NOT here on purpose. It is a client-side <Navigate> stub to
   // /sessions/new, an authenticated route — it renders 324 characters of nav
@@ -126,21 +129,10 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
 ];
 
 export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
+  // Packet 2G (2026-12-14): the 16 legacy hand-written blog routes that used to
+  // sit here all serve `noindex, follow` from their own head. A sitemap entry
+  // for a noindex URL is two signals disagreeing, and Google follows the
+  // stronger one. The URLs still work and stay linked; they are just no longer
+  // submitted. /blog itself is indexable and stays.
   { path: "/blog", changefreq: "weekly", priority: "0.8" },
-  { path: "/blog/best-futsal-courts-kuala-lumpur", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/padel-malaysia-2026-guide", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/how-to-host-your-first-sports-session", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/badminton-petaling-jaya-courts", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/padel-subang-where-to-play", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/sports-community-malaysia", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/women-sports-malaysia", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/sports-near-me-malaysia", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/subang-futsal-playbook", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/kl-padel-court-guide", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/pj-badminton-hall-reviews", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/sunway-pickleball-scene", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/bangsar-running-routes", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/halal-sports-nutrition-malaysia", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/match-day-prayer-scheduling", changefreq: "monthly", priority: "0.85" },
-  { path: "/blog/futsal-tactics-5-a-side-guide", changefreq: "monthly", priority: "0.85" },
 ];

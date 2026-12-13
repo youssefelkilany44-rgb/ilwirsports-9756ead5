@@ -36,8 +36,11 @@ describe("four-page robots exceptions", () => {
   it("noindexes /elite", () => {
     expect(routeHead("src/routes/elite.tsx")().meta.find((entry: { name?: string }) => entry.name === "robots")?.content).toBe("noindex, follow");
   });
-  it("noindexes /shipping-returns", () => {
-    expect(routeHead("src/routes/shipping-returns.tsx")().meta.find((entry: { name?: string }) => entry.name === "robots")?.content).toBe("noindex, follow");
+  // 2026-12-14: /shipping-returns became indexable. It is a policy page a buyer
+  // needs, and it is the only page that states the delivery window and the
+  // 14-day returns route. The sitemap was right and the noindex was wrong.
+  it("does not noindex /shipping-returns", () => {
+    expect(routeHead("src/routes/shipping-returns.tsx")().meta.find((entry: { name?: string }) => entry.name === "robots")?.content).toBeUndefined();
   });
   it("does not noindex other football cities or other sports in these cities", () => {
     expect(cityRobots("football", "petaling-jaya")).toBeUndefined();
