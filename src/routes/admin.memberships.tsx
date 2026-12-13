@@ -228,6 +228,10 @@ function AdminMembershipsRoute() {
   });
 
   const k = (kpi.data as any) ?? {};
+  // A failed KPI read used to blank every tile into "Unavailable", which reads as a
+  // dead panel rather than a failed read. Say it failed, keep whatever last loaded,
+  // and give the reader a retry.
+  const kpiStale = kpi.isError && !!kpi.data;
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -245,21 +249,40 @@ function AdminMembershipsRoute() {
       </header>
 
       {/* KPI strip */}
+      {kpi.isError ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+          <span>
+            {kpiStale
+              ? "Could not refresh the membership figures. These are the last values that loaded."
+              : "Could not load the membership figures, so there are no numbers to show."}
+          </span>
+          <button
+            type="button"
+            onClick={() => kpi.refetch()}
+            className="font-bold underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-7">
         {[
           ["Live revenue", k.live_revenue_amount ?? "—"],
-          ["Sandbox", k.sandbox_members ?? "Unavailable"],
-          ["Grants", k.grant_members ?? "Unavailable"],
-          ["Blocked accounts", k.reconciliation_blocked_accounts ?? "Unavailable"],
-          ["Past due", k.past_due ?? "Unavailable"],
-          ["Pending", k.pending_intents ?? "Unavailable"],
-          ["Churn 30d", k.cancelled_30d ?? "Unavailable"],
+          ["Sandbox", k.sandbox_members ?? "—"],
+          ["Grants", k.grant_members ?? "—"],
+          ["Blocked accounts", k.reconciliation_blocked_accounts ?? "—"],
+          ["Past due", k.past_due ?? "—"],
+          ["Pending", k.pending_intents ?? "—"],
+          ["Churn 30d", k.cancelled_30d ?? "—"],
         ].map(([label, value]) => (
-          <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">
+          <div
+            key={label as string}
+            className="flex flex-col rounded-2xl border border-white/10 bg-white/5 p-3"
+          >
+            <div className="min-h-[2.4em] text-[10px] font-bold uppercase leading-[1.2] tracking-[0.18em] text-mist">
               {label as string}
             </div>
-            <div className="mt-1 font-display text-xl font-bold">{value as any}</div>
+            <div className="mt-auto pt-1 font-display text-xl font-bold">{value as any}</div>
           </div>
         ))}
         <p className="col-span-2 text-[11px] text-mist md:col-span-7">
