@@ -2038,6 +2038,56 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       let participants: any[] = parts ?? [];
 
+      // Host console: what each player bought and what they paid. Host-only on purpose -
+      // session detail is readable by every participant, and RLS filters rows, not columns,
+      // so the check has to be in code, exactly as the payment QR block below does.
+      // Read-only: `payments` is read here and never written, and the join path is untouched.
+      if (viewerId && viewerId === (session as any).host_id && participants.length > 0) {
+        const playerIds = participants
+          .map((p: any) => p.user_id)
+          .filter((id: any): id is string => typeof id === "string" && id.length > 0);
+        if (playerIds.length > 0) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const [bookingsRes, halvesRes, paidRes] = await Promise.all([
+            supabaseAdmin
+              .from("session_split_halves_bookings")
+              .select("user_id, halves_selected")
+              .eq("session_id", data.id)
+              .in("user_id", playerIds),
+            supabaseAdmin
+              .from("session_split_halves")
+              .select("halves_count")
+              .eq("session_id", data.id)
+              .maybeSingle(),
+            supabaseAdmin
+              .from("payments")
+              .select("user_id, amount_cents, currency, status")
+              .eq("session_id", data.id)
+              .in("user_id", playerIds)
+              .in("status", ["succeeded", "pending_review"]),
+          ]);
+          const halvesCount = Number((halvesRes as any)?.data?.halves_count ?? 0) || null;
+          const packageByUser = new Map<string, number>(
+            (((bookingsRes as any)?.data ?? []) as any[]).map((b) => [
+              String(b.user_id),
+              Number(b.halves_selected ?? 0),
+            ]),
+          );
+          const paidByUser = new Map<string, { amount_cents: number; currency: string }>(
+            (((paidRes as any)?.data ?? []) as any[]).map((r) => [
+              String(r.user_id),
+              { amount_cents: Number(r.amount_cents ?? 0), currency: String(r.currency ?? "MYR") },
+            ]),
+          );
+          participants = participants.map((p: any) => ({
+            ...p,
+            package_halves: packageByUser.get(String(p.user_id)) ?? null,
+            halves_count: halvesCount,
+            payment: paidByUser.get(String(p.user_id)) ?? null,
+          }));
+        }
+      }
+
       // STD-01: the host's receiving QR encodes bank/phone identity. Never
       // include it in the public/caller-scoped projection: RLS only filters
       // rows, so a column grant would let outsiders bypass this check via the

@@ -590,6 +590,37 @@ export function ParticipantsSection({
                 {p.profiles?.display_name ?? t("sd.lineup.playerFallback")}
                 {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}
               </span>
+              {/* Host-only: what this player bought and what they paid. The server attaches
+                  these to the participant only for the host (see getSessionDetail), so a
+                  player never receives another player's package or amount. Additive: when
+                  neither is present the pill renders exactly as before. */}
+              {isHost && (p.package_halves != null || p.payment != null) && (
+                <span
+                  title={
+                    p.payment
+                      ? "Package chosen at join and the payment recorded against it"
+                      : "Package chosen at join. No payment recorded yet."
+                  }
+                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                    p.payment
+                      ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-300"
+                      : "border-gold/40 bg-gold/10 text-gold"
+                  }`}
+                >
+                  {[
+                    p.package_halves != null
+                      ? p.halves_count && p.package_halves === p.halves_count
+                        ? "FULL"
+                        : `${p.package_halves}H`
+                      : null,
+                    p.payment
+                      ? `${p.payment.currency} ${(p.payment.amount_cents / 100).toFixed(2)}`
+                      : "unpaid",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
               {p.status === "waitlist" && (
                 <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
                   {t("sd.rsvp.waitChip")}
