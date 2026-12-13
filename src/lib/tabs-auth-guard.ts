@@ -25,6 +25,36 @@ export function isPublicTabPath(pathname: string): boolean {
 }
 
 /**
+ * Commerce browse surfaces: the paths where a signed-in account whose profile
+ * is not complete must still be able to look at a product and start buying it.
+ *
+ * A reel, a bio link or a referral signup lands someone straight on a product,
+ * and a six-step identity flow in front of that is a closed door. These paths
+ * are therefore exempt from the onboarding redirect in the tabs layout, which
+ * shows an onboarding invitation on them instead.
+ *
+ * A new commerce route under the tabs layout belongs here.
+ */
+export function isCommerceBrowsePath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return (
+    path === "/store" ||
+    path.startsWith("/store/") ||
+    path.startsWith("/product/") ||
+    path === "/collection" ||
+    path.startsWith("/collection/") ||
+    path === "/collections" ||
+    path.startsWith("/collections/") ||
+    path === "/cart" ||
+    path.startsWith("/cart/") ||
+    path === "/checkout" ||
+    path.startsWith("/checkout/") ||
+    path === "/littleegyptshop" ||
+    path.startsWith("/littleegyptshop/")
+  );
+}
+
+/**
  * T172 / D05 / S-U03: Pure auth guard logic for tab routes.
  * Covers:
  * 1. Synchronous user fast-path (zero latency)
