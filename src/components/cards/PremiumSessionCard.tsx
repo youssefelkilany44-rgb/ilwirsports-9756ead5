@@ -891,7 +891,11 @@ function PremiumSessionCardImpl({
         </div>
 
         {/* Unified chip strip — single source of truth. */}
-        <div className="mt-2.5">
+        {/* F68b: the strip was capped at 8 chips and wrapped, so a busy card grew to four rows
+            ending in a "+1 MORE" pill that only revealed what the card already had room to
+            state. One nowrap row that scrolls sideways keeps every chip one swipe away and the
+            card a fixed height. max={0} so nothing is held back behind the overflow pill. */}
+        <div className="mt-2.5 -mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SessionChips
             session={s}
             input={{
@@ -904,7 +908,8 @@ function PremiumSessionCardImpl({
               tags: [...(s.tags ?? []), ...(minGamesLabel ? [minGamesLabel] : [])],
             }}
             hideGroups={cardFeeMode !== "flat" ? ["payment"] : undefined}
-            max={8}
+            max={0}
+            className="flex-nowrap"
             density="default"
           />
           {cardFeeMode === "checking" && (
