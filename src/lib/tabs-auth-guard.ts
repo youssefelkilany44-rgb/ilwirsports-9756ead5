@@ -55,6 +55,22 @@ export function isCommerceBrowsePath(pathname: string): boolean {
 }
 
 /**
+ * Browse-without-onboarding surfaces: the paths a signed-in account whose
+ * profile is not complete can still look at. They are exempt from the
+ * onboarding redirect in the tabs layout, which shows an onboarding
+ * invitation on them instead of a gate.
+ *
+ * Commerce belongs here because a reel, a bio link or a referral signup lands
+ * someone straight on a product. Sessions belong here for the same reason:
+ * /play is the doorway that sends visitors to the session list, and a doorway
+ * whose button drops a visitor into a six-step profile flow is a closed door.
+ */
+export function isBrowseWithoutOnboardingPath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return isCommerceBrowsePath(path) || path === "/sessions" || path.startsWith("/sessions/");
+}
+
+/**
  * T172 / D05 / S-U03: Pure auth guard logic for tab routes.
  * Covers:
  * 1. Synchronous user fast-path (zero latency)
