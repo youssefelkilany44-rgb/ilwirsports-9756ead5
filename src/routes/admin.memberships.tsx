@@ -173,8 +173,15 @@ function AdminMembershipsRoute() {
     mutationFn: (vars: TimedGrant) => grantFn({ data: vars }),
     onSuccess: (result) => {
       toast.success(`Non-renewing membership ends ${fmtDate(result.expires_at)}`);
+      // Grant, extend and end all change the same two things: the membership row and the
+      // gift ledger behind the panel below. End already refreshed the ledger; grant and
+      // extend did not, so a grant left the panel saying "No active gifts or trials" and a
+      // top-up left the gift row showing the old end date next to a membership row showing
+      // the new one. Keep the three paths invalidating the same keys or they will drift
+      // apart again.
       qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
       qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-grants"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Grant failed"),
   });
@@ -543,9 +550,18 @@ function AdminMembershipsRoute() {
                   </td>
                   <td className="px-3 py-2 text-mist">{fmtDate(r.period_end)}</td>
                   <td className="px-3 py-2 text-mist">{r.provider}</td>
-                  <td className="px-3 py-2">{r.cancel_at_period_end ? "off" : "on"}</td>
+                  {/* A gift never renews: the gift path writes cancel_at_period_end false and
+                      no provider agreement exists to charge. Reading the flag alone made a
+                      non-renewing gift display "on" with a Cancel control that would have set a
+                      flag on something that can never renew, so the provider decides first and
+                      the flag only decides for the providers that actually bill. */}
+                  <td className="px-3 py-2 text-mist">
+                    {r.provider === "gift" ? "—" : r.cancel_at_period_end ? "off" : "on"}
+                  </td>
                   <td className="px-3 py-2 text-right">
-                    {!r.cancel_at_period_end && (r.effective_status ?? r.status) === "active" ? (
+                    {r.provider !== "gift" &&
+                    !r.cancel_at_period_end &&
+                    (r.effective_status ?? r.status) === "active" ? (
                       <button
                         className="rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/5"
                         title="Stops future charges. Member keeps features until period_end."
