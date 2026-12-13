@@ -1017,7 +1017,7 @@ function PremiumSessionCardImpl({
                         ? t("sessions.card.reconnect")
                         : t("sessions.card.refresh")
                   }
-                  className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist hover:bg-muted hover:text-pearl"
+                  className="tap-44 ml-1 grid h-5 w-5 place-items-center rounded-full text-mist hover:bg-muted hover:text-pearl"
                 >
                   <RefreshCw
                     className={cn("h-2.5 w-2.5", subStatus === "joining" && "animate-spin")}
