@@ -1,17 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
-import { CartBoundaryFallback } from "@/components/store/CartBoundaryFallback";
-import { LesCart } from "@/components/les/LesCart";
+/**
+ * Little Egypt Shop is closed on ILWIR Sports: the shop runs on its own system
+ * at littleegyptshop.my and the owner asked for this path to be gone, with no
+ * redirect. The route stays only so the router tree keeps a matching entry;
+ * it throws notFound, which renders the app's own 404.
+ */
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/littleegyptshop/cart")({
-  head: () => ({ meta: [{ title: "Cart — Little Egypt Shop" }] }),
-  component: LesCartRoute,
+  beforeLoad: () => {
+    throw notFound();
+  },
 });
-
-function LesCartRoute() {
-  return (
-    <QueryErrorBoundary fallback={(reset, error) => <CartBoundaryFallback reset={reset} error={error} />}>
-      <LesCart />
-    </QueryErrorBoundary>
-  );
-}
