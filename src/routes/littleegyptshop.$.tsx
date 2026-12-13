@@ -1,13 +1,9 @@
-/**
- * Little Egypt Shop is closed on ILWIR Sports: the shop runs on its own system
- * at littleegyptshop.my and the owner asked for this path to be gone, with no
- * redirect. The route stays only so the router tree keeps a matching entry;
- * it throws notFound, which renders the app's own 404.
- */
-import { createFileRoute, notFound } from "@tanstack/react-router";
+// Catch-all for unmatched /littleegyptshop/* paths: the LES-owned 404
+// (crest + "We could not find that page" + Back to shop + WhatsApp),
+// replacing the ILWIR "Find a session" fallback.
+import { createFileRoute } from "@tanstack/react-router";
+import { LesNotFound } from "@/components/les/LesNotFound";
 
 export const Route = createFileRoute("/littleegyptshop/$")({
-  beforeLoad: () => {
-    throw notFound();
-  },
+  component: LesNotFound,
 });

@@ -920,6 +920,9 @@ function RootComponent() {
   // onboarding chip and Ask pill must never float over admin controls or a
   // sticky buy bar.
   const isStoreSurface = pathname.startsWith("/store") || pathname.startsWith("/product");
+  // LES is a standalone shopfront (owner decision 2026-12-09): no ILWIR
+  // chrome at all on /littleegyptshop and its product/cart children.
+  const isLesSurface = pathname.startsWith("/littleegyptshop");
   const isCommerceSurface = isCommercePurchaseSurface(pathname);
   const isAdminSurface = pathname.startsWith("/admin");
 
@@ -944,7 +947,9 @@ function RootComponent() {
     /^\/clubs\/[^/]+\/(?:room|chat)$/.test(pathname) ||
     /^\/dm\/[^/]+$/.test(pathname) ||
     // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav, no ads.
-    isArena;
+    isArena ||
+    // Little Egypt Shop owns its whole page: no ILWIR bottom nav.
+    isLesSurface;
 
   // Ads are suppressed everywhere the bottom nav is hidden, explicitly on
   // every Arena surface, and strictly on worship surfaces (FR-013 / SC-007).
@@ -966,7 +971,7 @@ function RootComponent() {
     pathname.startsWith("/product") ||
     pathname.startsWith("/auth");
   const hideAdSlot =
-    pathname === "/play" || hideBottomNav || isArena || isStoreSurface ||
+    pathname === "/play" || hideBottomNav || isArena || isStoreSurface || isLesSurface ||
     isWorshipSurface(pathname) || isTransactionalOrPrivate;
   // The root footer can only serve a real ID after network approval; a
   // selected admin toggle without an approved slot must never make a fake box.
@@ -1097,12 +1102,12 @@ function RootComponent() {
                     )}
                   </>
                 )}
-                {!isChatSurface(pathname) && (isCommerceSurface ? <CommerceSupportFooter hasBottomNav={!hideBottomNav} /> : <SiteFooterLinks hasBottomNav={!hideBottomNav} />)}
+                {!isChatSurface(pathname) && !isLesSurface && (isCommerceSurface ? <CommerceSupportFooter hasBottomNav={!hideBottomNav} /> : <SiteFooterLinks hasBottomNav={!hideBottomNav} />)}
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
             {!hideBottomNav && <BottomNav />}
             <Toaster theme={toasterTheme} position="top-center" richColors />
-            {!isStoreSurface && !isCommerceSurface && !isAdminSurface && !isChatSurface(pathname) && <PlaybookPill />}
+            {!isStoreSurface && !isCommerceSurface && !isAdminSurface && !isLesSurface && !isChatSurface(pathname) && <PlaybookPill />}
             <PlaybookCelebrationBridge />
             <NetworkStatusIndicator />
             <AnalyticsDebugOverlay />
