@@ -734,6 +734,51 @@ export const getSessionJoinedCount = createServerFn({ method: "POST" })
     return { count };
   });
 
+/**
+ * F69 - "do I already have this slot?" for the create wizard.
+ *
+ * The list showed the same game twice (a171963c free, fe6222ee paid, same host, same venue, same
+ * start minute) with the roster split across the two cards. The wizard had no way to notice.
+ *
+ * Scoped to the caller's own sessions: another host at the same venue and time is another game, not
+ * a duplicate. Cancelled rows are ignored - they are not on the list, so they cannot be duplicated.
+ * Never throws for a caller-facing reason: the client treats any failure as "no conflict".
+ */
+export const findSameSlotSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { venue_id: string; start_at: string; exclude_id?: string | null }) =>
+    z
+      .object({
+        venue_id: z.string().uuid(),
+        start_at: z.string().min(10),
+        exclude_id: z.string().uuid().optional().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    // A minute either side rather than an exact instant: the wizard's picker and the stored row can
+    // differ by a few seconds and an exact match would miss the very duplicate this is looking for.
+    const startMs = new Date(data.start_at).getTime();
+    if (!Number.isFinite(startMs)) return { session: null };
+    const from = new Date(startMs - 60_000).toISOString();
+    const to = new Date(startMs + 60_000).toISOString();
+    let q = supabase
+      .from("sessions")
+      .select("id,title,start_at,venue_name,status")
+      .eq("host_id", userId)
+      .eq("venue_id", data.venue_id)
+      .gte("start_at", from)
+      .lte("start_at", to)
+      .neq("status", "cancelled")
+      .order("start_at", { ascending: true })
+      .limit(1);
+    if (data.exclude_id) q = q.neq("id", data.exclude_id);
+    const { data: rows, error } = await q;
+    if (error) return { session: null };
+    return { session: ((rows ?? [])[0] as any) ?? null };
+  });
+
 export const cancelSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))

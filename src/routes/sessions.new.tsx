@@ -57,7 +57,13 @@ import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { authBoot } from "@/lib/auth-boot";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { createSession, checkSessionCreateCommit, preflightSplitCreateQr, getSessionJoinedCount } from "@/lib/sessions.functions";
+import {
+  createSession,
+  checkSessionCreateCommit,
+  preflightSplitCreateQr,
+  getSessionJoinedCount,
+  findSameSlotSession,
+} from "@/lib/sessions.functions";
 import { reportClientError } from "@/lib/error-reporter";
 import { getHostedSessionReuseTemplate } from "@/lib/sessions-reuse.functions";
 import {
@@ -372,6 +378,9 @@ function NewSessionEditor() {
   // Once the row exists, a still-pending draft debounce must not rewrite the
   // draft we just cleared on the way to the session page.
   const createSucceededRef = useRef(false);
+  // F69 - set only by "Create anyway" on the same-slot warning, so a second submit in the same
+  // mount does not warn again. Reset on unmount with the rest of the wizard state.
+  const sameSlotAcknowledgedRef = useRef(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [reuseStatus, setReuseStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [reuseOriginalQr, setReuseOriginalQr] = useState<string | null>(null);
@@ -600,6 +609,7 @@ function NewSessionEditor() {
   const create = useServerFn(createSession);
   const checkCommittedCreate = useServerFn(checkSessionCreateCommit);
   const checkSplitQr = useServerFn(preflightSplitCreateQr);
+  const checkSameSlot = useServerFn(findSameSlotSession);
   const saveLineup = useServerFn(saveSessionLineupSettings);
   const saveLink = useServerFn(setSessionWhatsappLink);
 
@@ -734,6 +744,51 @@ function NewSessionEditor() {
     if (Object.keys(settingsErrors).length) {
       return toast.error(Object.values(settingsErrors)[0]!);
     }
+
+    // F69 - the same slot twice is how the list ends up showing one game on two cards with the roster
+    // split between them. Warn, name the session it collides with, and let the host decide: two courts
+    // at one venue at one time is a real booking and only the host knows which case this is.
+    if (!sameSlotAcknowledgedRef.current && form.venue_id) {
+      let clash: { id: string; title: string; start_at: string; venue_name?: string | null } | null =
+        null;
+      try {
+        const res = await checkSameSlot({
+          data: { venue_id: form.venue_id, start_at: createForm.start_at },
+        });
+        clash = (res?.session ?? null) as any;
+      } catch {
+        // A courtesy check must never be the reason a host cannot create a session.
+        clash = null;
+      }
+      if (clash) {
+        const when = new Date(clash.start_at).toLocaleString(undefined, {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        const where = (clash.venue_name || form.venue_name || "").split(",")[0];
+        toast.warning("You already have a session at this venue and time", {
+          description: [clash.title, when, where].filter(Boolean).join(" · "),
+          duration: 15000,
+          action: {
+            label: "Create anyway",
+            onClick: () => {
+              sameSlotAcknowledgedRef.current = true;
+              onSubmit();
+            },
+          },
+          cancel: {
+            label: "Open it",
+            onClick: () =>
+              navigate({ to: "/sessions/$sessionId", params: { sessionId: clash!.id } }),
+          },
+        });
+        return;
+      }
+    }
+
     const createAttemptedAt = new Date().toISOString();
     setSubmitting(true);
     setCreateRefusal(null);
