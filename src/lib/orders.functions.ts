@@ -816,7 +816,30 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
         if (!scannerUnavailable) {
           receipt=await lookup(false);
           assertManualProofReadOnly(receipt,expected);
-          if(receipt.state==="absent")return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+          if(receipt.state==="absent"){
+            // NIL uuid: a guest refusal happens before any identity-bearing action exists, so there
+            // is no human identity to attribute this to. NIL means exactly that - never "we did not
+            // look". Never the order id: it would insert cleanly (no FK) and read as a real admin.
+            // Same meaning as admin-articles' pre-auth rejection.
+            const { recordAdminAuditWithResult } = await import("@/lib/admin-audit.server");
+            const audit = await recordAdminAuditWithResult({
+              actorId: "00000000-0000-0000-0000-000000000000",
+              actorEmail: null,
+              action: "store.receipt_rejected_preclaim",
+              resourceType: "orders",
+              resourceId: order.id,
+              metadata: { reason: preparedScan.reason },
+            });
+            if (!audit.ok) {
+              // Loud, and still non-blocking: the refusal is correct whether or not the row lands.
+              console.error("[submitGuestStoreDuitNowProof] refusal audit insert failed", {
+                order_id: order.id,
+                reason: preparedScan.reason,
+                error: audit.error,
+              });
+            }
+            return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+          }
         } else {
           receipt=await lookup(true);
         }
