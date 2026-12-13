@@ -11,6 +11,7 @@ import {
   type JournalOverview,
 } from "@/lib/journal.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { getSport } from "@/lib/seo-taxonomy";
 import {
   parseJournalSport, inferStaticJournalSport, filterJournalBySport,
 } from "@/lib/journal-sport-filter";
@@ -398,7 +399,10 @@ function BlogIndex() {
                   By sport
                 </h2>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {counts.sports.map((sport) => (
+                  {/* Only link sports that have a hub route. Article rows carry
+                      free-text sport slugs (one cluster is "guide"), and
+                      /sports/guide is a 404 - site-checks, 14 Dec 2026. */}
+                  {counts.sports.filter((sport) => Boolean(getSport(sport.slug))).map((sport) => (
                     <li key={sport.slug}>
                       <Link
                         to="/sports/$sport"
