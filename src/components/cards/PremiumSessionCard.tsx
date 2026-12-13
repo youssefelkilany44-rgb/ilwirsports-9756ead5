@@ -795,7 +795,14 @@ function PremiumSessionCardImpl({
 
         {/* Sport · Venue · Host row */}
         <div className="mt-2.5 space-y-1 text-[11px] text-mist">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+          {/* F68: this was a fixed three-column grid. The distance pill's width is fixed by its
+              text, so at 320 the venue column was left with about 50px: the address truncated to
+              "Setia Alam..." and the venue badge (FEATURED / TRENDING), which cannot shrink,
+              overflowed the cell and painted over the distance pill (64px of overlap at 320, 17px
+              of it vertical). A wrapping row lets the pill drop to its own line when the venue
+              needs the room, so the address stays readable and nothing overlaps. At 1400 the row
+              still holds all three on one line. */}
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className="shrink-0 font-semibold text-pearl/80"
               title={s.sports?.name ? sportDisplayName(t, s.sports.name) : t("sessions.card.sport")}
@@ -803,7 +810,7 @@ function PremiumSessionCardImpl({
               {s.sports?.name ? sportDisplayName(t, s.sports.name) : t("sessions.card.sport")}
             </span>
             <span
-              className="inline-flex min-w-0 items-start gap-1 min-h-[1.25rem]"
+              className="inline-flex min-w-0 flex-1 basis-36 flex-wrap items-start gap-1 min-h-[1.25rem]"
               aria-label={t("sessions.card.locationAria", {
                 venue: venueName,
                 secondary: secondaryLocation ? `, ${secondaryLocation}` : "",
@@ -835,7 +842,7 @@ function PremiumSessionCardImpl({
               search={{ focus: s.id, mode: "discover" } as any}
               onClick={(e) => e.stopPropagation()}
               data-testid="card-distance"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
               style={{
                 background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
                 color: "var(--card-glow-ink, var(--card-glow))",
@@ -1041,22 +1048,11 @@ function PremiumSessionCardImpl({
                 )}
               </motion.span>
             )}
-            <span
-              className="text-[10px] font-bold uppercase tracking-[0.2em]"
-              style={{
-                color: full
-                  ? "oklch(0.85 0.15 22)"
-                  : almostFull
-                    ? "var(--gold)"
-                    : "var(--card-glow)",
-              }}
-            >
-              {showSpotsOpen
-                ? t("sessions.card.spotsOpen")
-                : full
-                  ? t("sessions.card.waitlistOpen")
-                  : t("sessions.card.left", { count: remaining })}
-            </span>
+            {/* F68: the slots-left count used to repeat here, beside "1 / 14 joined", while the
+                header pill at the top of the same card already states it. It was the only thing on
+                the card the floating Ask button ever covered, and it duplicated a number stated
+                twice already. Removed rather than moved: the header pill is the glance value and
+                the joined count plus the progress bar are the detail. */}
           </div>
           {liveCount !== null && <div className="h-1.5 overflow-hidden rounded-full bg-muted" data-testid="capacity-progress">
             <motion.div
