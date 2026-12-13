@@ -26,6 +26,9 @@ const MEMBERSHIP_UNAVAILABLE = {
   period_end: null as string | null,
   provider: null as string | null,
   provider_ref: null as string | null,
+  // Which record produced the tier: the memberships table or the provider
+  // ledger. Callers use it to say where a plan comes from.
+  tier_source: null as string | null,
   is_trial: false,
   trial_used: false,
   ok: false as const,
@@ -78,6 +81,47 @@ export async function resolveActiveMembershipTier(
   }
 }
 
+const PROVIDER_TIER_RANK: Record<string, number> = { elite: 4, pro: 3, plus: 2, free: 1 };
+
+/**
+ * The provider ledger is the record of what HitPay is actually billing. It is
+ * service-role only, so it is read here, on the server, for the verified caller.
+ *
+ * `get_active_membership_tier` reads the memberships table alone, so a member
+ * whose entitlement exists only in this ledger (a webhook that never landed, a
+ * memberships row that lapsed while the provider kept billing) reads as Free on
+ * their own billing page. This is the second source that stops that.
+ */
+async function readActiveProviderSubscription(
+  userId: string,
+): Promise<{ tier: MembershipTier; recurring_billing_id: string | null } | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data, error } = await db
+      .from("membership_provider_subscriptions")
+      .select("tier,status,recurring_billing_id")
+      .eq("user_id", userId)
+      .eq("status", "active");
+    if (error || !Array.isArray(data)) return null;
+    const rows = (data as Array<{ tier?: unknown; recurring_billing_id?: unknown }>)
+      .filter(
+        (row): row is { tier: MembershipTier; recurring_billing_id?: unknown } =>
+          typeof row.tier === "string" && MEMBERSHIP_TIERS.has(row.tier as MembershipTier),
+      )
+      .sort((a, b) => (PROVIDER_TIER_RANK[b.tier] ?? 0) - (PROVIDER_TIER_RANK[a.tier] ?? 0));
+    const best = rows[0];
+    if (!best) return null;
+    return {
+      tier: best.tier,
+      recurring_billing_id:
+        typeof best.recurring_billing_id === "string" ? best.recurring_billing_id : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const getMyMembership = createServerFn({ method: "GET" }).handler(async () => {
   try {
     const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -102,7 +146,7 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
       _user_id: userId,
     });
     if (tierErr) throw tierErr;
-    const tier = normalizeTier(tierData);
+    let tier = normalizeTier(tierData);
     if (!tier) return MEMBERSHIP_UNAVAILABLE;
     // Also resolve which row that effective tier comes from so the
     // Playbook can key its progress to a specific membership cycle.
@@ -117,15 +161,30 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
     let period_end: string | null = null;
     let provider: string | null = null;
     let provider_ref: string | null = null;
+    let tier_source: "memberships" | "provider" = "memberships";
+    if (tier === "free") {
+      const ledger = await readActiveProviderSubscription(userId);
+      if (ledger) {
+        tier = ledger.tier;
+        tier_source = "provider";
+        provider = "hitpay";
+        provider_ref = ledger.recurring_billing_id;
+        status = "active";
+      }
+    }
     const { data: trialRows } = await supabase
       .from("memberships")
       .select("id")
       .eq("user_id", userId)
       .in("provider", ["manual", "gift"])
-      .eq("provider_ref", "trial")
+      // Referral rewards are granted through grant_membership_days with
+      // provider_ref "referral" — the same 7-day ILWIR+ trial, a different
+      // reference. A trial the app does not recognise is a trial it cannot
+      // offer to convert, so both count here.
+      .in("provider_ref", ["trial", "referral"])
       .limit(1);
     const trial_used = Array.isArray(trialRows) && trialRows.length > 0;
-    if (tier !== "free") {
+    if (tier !== "free" && tier_source === "memberships") {
       const { data: row } = await supabase
         .from("memberships")
         .select("id,period_start,status,period_end,provider,provider_ref")
@@ -145,9 +204,9 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
     const is_trial =
       tier === "plus" &&
       (provider === "manual" || provider === "gift") &&
-      provider_ref === "trial" &&
+      (provider_ref === "trial" || provider_ref === "referral") &&
       status === "active";
-    return { tier, membership_id, period_start, status, period_end, provider, provider_ref, is_trial, trial_used, ok: true as const };
+    return { tier, membership_id, period_start, status, period_end, provider, provider_ref, tier_source, is_trial, trial_used, ok: true as const };
   } catch (error) {
     console.warn("[membership] getMyMembership could not resolve membership", {
       message: error instanceof Error ? error.message : String(error),
