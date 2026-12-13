@@ -146,6 +146,13 @@ export function SessionDetailActionBar({
           // returned data. Loading/error/no-data must never present as
           // "Invite required".
           const gate = resolveSessionAccessGate({
+            // T085b - the access probe is viewer-scoped. A visitor who has
+            // never signed in has no access state to confirm, so the CTA must
+            // not wait on it or report it as unknown.
+            // `!accessLoading` keeps a signed-in viewer whose probe is still
+            // running on the CHECKING path: only a visitor with no user and
+            // no probe in flight is genuinely signed out.
+            signedOut: !meId && !accessLoading,
             isLoading: accessLoading,
             isError: accessError,
             hasData: accessState != null,

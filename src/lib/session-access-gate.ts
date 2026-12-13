@@ -55,6 +55,12 @@ export type SessionAccessGate =
   | "UNKNOWN";
 
 export type SessionAccessGateInput = {
+  /**
+   * Nobody is signed in, so there is no viewer for the access probe to be
+   * about. The probe is viewer-scoped: with no viewer it cannot return
+   * anything meaningful, and its absence is not evidence about access.
+   */
+  signedOut?: boolean;
   /** The access-state query is fetching. */
   isLoading: boolean;
   /** The access-state query settled with an error. */
@@ -73,6 +79,7 @@ export type SessionAccessGateInput = {
  * Resolve how the join CTA should treat the viewer's access.
  *
  * Ordering is the invariant, not an implementation detail:
+ *   0. no viewer at all - nothing to probe, so never UNKNOWN
  *   1. real data wins — it is the only thing allowed to deny
  *   2. a settled failure is UNKNOWN
  *   3. an in-flight probe is CHECKING
@@ -82,6 +89,11 @@ export type SessionAccessGateInput = {
  * the server, which rejects the join attempt authoritatively.
  */
 export function resolveSessionAccessGate(input: SessionAccessGateInput): SessionAccessGate {
+  // A signed-out visitor has no access state to be unsure about. Rendering
+  // UNKNOWN for them put "we couldn't confirm your access" above the join
+  // button on a public session, which reads as a broken page and is a
+  // statement about a probe that was never asked to run.
+  if (input.signedOut) return input.inviteRequired ? "INVITE_REQUIRED" : "ALLOWED";
   if (input.hasData) return input.inviteRequired ? "INVITE_REQUIRED" : "ALLOWED";
   if (input.isError) return "UNKNOWN";
   if (input.isLoading) return "CHECKING";
