@@ -263,6 +263,10 @@ function MembershipLanding() {
   // D-176: the lower-tier "Manage" CTA starts a paid downgrade AND cancels the
   // live subscription — it must be confirmed first.
   const [confirmDowngrade, setConfirmDowngrade] = useState<MembershipAttempt | null>(null);
+  // PATCH-29b: a member on an active trial who presses a paid plan is not
+  // upgrading later, they are starting billing today and ending the trial.
+  // Say that once, before anything leaves the site.
+  const [confirmTrial, setConfirmTrial] = useState<MembershipAttempt | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const { user } = useAuthReady();
   const navigate = useNavigate();
@@ -569,6 +573,40 @@ function MembershipLanding() {
           </div>
         </section>
       )}
+      {/* PATCH-29b: trial members start paying the moment they press a paid
+          plan. Confirm before the redirect, and name the plan they are moving
+          to, so nobody learns it from their bank. */}
+      <AlertDialog
+        open={confirmTrial !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmTrial(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start billing today?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your ILWIR+ free trial is active. Moving to
+              {` ${confirmTrial ? TIER_LABEL[confirmTrial.tier] : "ILWIR+"} `}
+              starts billing today and ends the trial. The trial days you have left are not added to
+              the new plan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep my trial</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!!busy || !!checkoutError || recoveryUnavailable || !hitpayAvailable}
+              onClick={() => {
+                const target = confirmTrial;
+                setConfirmTrial(null);
+                if (target) void subscribe(target.tier, target.cycle, false, target);
+              }}
+            >
+              Start billing
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* D-176: a downgrade cancels the live plan — confirm before charging. */}
       <AlertDialog
         open={confirmDowngrade !== null}
@@ -877,7 +915,17 @@ function MembershipLanding() {
                     </ul>
 
                     <Button
-                      onClick={() => (isLower ? setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle)) : subscribe(tier))}
+                      onClick={() => {
+                        if (isLower) {
+                          setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle));
+                          return;
+                        }
+                        if (isTrial) {
+                          setConfirmTrial(captureMembershipAttempt(authBoot.getState(), tier, cycle));
+                          return;
+                        }
+                        subscribe(tier);
+                      }}
                       disabled={isCurrent || !!busy || Boolean(checkoutError?.intentId) || recoveryUnavailable || !hitpayAvailable || paymentPresentation!=="ready"}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",
