@@ -24,6 +24,7 @@ import {
   getCachedInstallPrompt,
   clearCachedInstallPrompt,
 } from "@/hooks/use-pwa-install";
+import { PlaySessionsSection } from "@/components/play/PlaySessionsSection";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 
 import { getPlayPageStats, getPlayPageConfig } from "@/lib/play-page.functions";
@@ -672,6 +673,9 @@ function PlayPage() {
           }}
         />
       </header>
+
+      {/* SECTION 1.5 - THE GAMES. Reels and captions all land here; the games come before the brochure. */}
+      <PlaySessionsSection />
 
       {/* SECTION 2 — HERO */}
       <section
