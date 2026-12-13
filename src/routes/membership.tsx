@@ -265,8 +265,11 @@ function MembershipLanding() {
   const [confirmDowngrade, setConfirmDowngrade] = useState<MembershipAttempt | null>(null);
   // PATCH-29b: a member on an active trial who presses a paid plan is not
   // upgrading later, they are starting billing today and ending the trial.
-  // Say that once, before anything leaves the site.
-  const [confirmTrial, setConfirmTrial] = useState<MembershipAttempt | null>(null);
+  // Say that once, before anything leaves the site. The target carries the
+  // tier and cycle itself, so a null capture (invalid actor revision) can
+  // never turn the press into a dead click: the dialog still opens and the
+  // checkout still runs with the cycle the person actually chose.
+  const [confirmTrial, setConfirmTrial] = useState<{ tier: PaidTier; cycle: Cycle; attempt: MembershipAttempt | null } | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const { user } = useAuthReady();
   const navigate = useNavigate();
@@ -599,7 +602,7 @@ function MembershipLanding() {
               onClick={() => {
                 const target = confirmTrial;
                 setConfirmTrial(null);
-                if (target) void subscribe(target.tier, target.cycle, false, target);
+                if (target) void subscribe(target.tier, target.cycle, false, target.attempt ?? undefined);
               }}
             >
               Start billing
@@ -921,7 +924,11 @@ function MembershipLanding() {
                           return;
                         }
                         if (isTrial) {
-                          setConfirmTrial(captureMembershipAttempt(authBoot.getState(), tier, cycle));
+                          setConfirmTrial({
+                            tier,
+                            cycle,
+                            attempt: captureMembershipAttempt(authBoot.getState(), tier, cycle),
+                          });
                           return;
                         }
                         subscribe(tier);
