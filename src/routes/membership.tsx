@@ -262,7 +262,11 @@ function MembershipLanding() {
   }, []);
   // D-176: the lower-tier "Manage" CTA starts a paid downgrade AND cancels the
   // live subscription — it must be confirmed first.
-  const [confirmDowngrade, setConfirmDowngrade] = useState<MembershipAttempt | null>(null);
+  // D-176: the lower-tier "Manage" CTA starts a paid downgrade AND cancels the
+  // live subscription — it must be confirmed first. The target carries tier and
+  // cycle so a null attempt capture cannot turn this into a silent no-op on the
+  // path that cancels a live plan.
+  const [confirmDowngrade, setConfirmDowngrade] = useState<{ tier: PaidTier; cycle: Cycle; attempt: MembershipAttempt | null } | null>(null);
   // PATCH-29b: a member on an active trial who presses a paid plan is not
   // upgrading later, they are starting billing today and ending the trial.
   // Say that once, before anything leaves the site. The target carries the
@@ -638,7 +642,7 @@ function MembershipLanding() {
               onClick={() => {
                 const target = confirmDowngrade;
                 setConfirmDowngrade(null);
-                if (target) void subscribe(target.tier, target.cycle, false, target);
+                if (target) void subscribe(target.tier, target.cycle, false, target.attempt ?? undefined);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -920,7 +924,11 @@ function MembershipLanding() {
                     <Button
                       onClick={() => {
                         if (isLower) {
-                          setConfirmDowngrade(captureMembershipAttempt(authBoot.getState(), tier, cycle));
+                          setConfirmDowngrade({
+                            tier,
+                            cycle,
+                            attempt: captureMembershipAttempt(authBoot.getState(), tier, cycle),
+                          });
                           return;
                         }
                         if (isTrial) {
