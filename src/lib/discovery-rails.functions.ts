@@ -360,13 +360,18 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       .map((c) => ({ c, score: scoreWeighted(c.count, maxCity, c.latest) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 10)
-      .map(({ c }) => {
+      .map(({ c }): RailLink | null => {
         const sportForLink = currentSport?.slug ?? c.sport ?? "football";
         const countryForLink = c.country ?? currentCountry?.code ?? "my";
-        const href =
-          sportCityPath(sportForLink, c.name, countryForLink) ?? `/sports/${sportForLink}`;
+        // No fallback to /sports/<slug>: when sportCityPath cannot resolve the
+        // pair it is because the sport is unknown (an article row with
+        // sport_slug "guide" produced /sports/guide on /discover), and that
+        // fallback is a guaranteed 404. Drop the entry instead.
+        const href = sportCityPath(sportForLink, c.name, countryForLink);
+        if (!href) return null;
         return { href, label: c.name };
       })
+      .filter((l): l is RailLink => l !== null)
       .filter((l) => keepServedLink(l, SPORTS.map((s) => s.slug)));
 
     const trendingClubs: RailLink[] = selectTrendingClubs(clubs, 6).map((c: any) => ({
