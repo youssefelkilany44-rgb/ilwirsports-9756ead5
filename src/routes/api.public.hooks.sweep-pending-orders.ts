@@ -136,10 +136,34 @@ async function handler({ request }: { request: Request }) {
   }
   for (const row of hookRows ?? []) {
     const r = row as any;
-    const status = Number(r.http_status ?? 0);
     const topic = String(r.event_type ?? "").toLowerCase();
-    if (status >= 200 && status < 300 && TERMINAL_SUCCESS_EVENTS.includes(topic)) {
-      protectedIds.add(r.order_id);
+    if (!TERMINAL_SUCCESS_EVENTS.includes(topic)) continue;
+
+    // The signature is what makes this claim trustworthy. http_status records how
+    // OUR handler did, and the dangerous case is a verified payment our side failed
+    // to finish - so a non-2xx here is a reason to protect the order, not to sweep it.
+    protectedIds.add(r.order_id);
+
+    const status = Number(r.http_status ?? 0);
+    if (!(status >= 200 && status < 300)) {
+      console.error("[sweep-pending-orders] protected an order with a verified terminal webhook we did not complete", {
+        order_id: r.order_id,
+        event_type: r.event_type,
+        http_status: r.http_status,
+      });
+      try {
+        const { notifyAdmins } = await import("@/lib/notify-admins.server");
+        await notifyAdmins({
+          title: "A paid order needs a human",
+          body: "A verified payment webhook completed but our side did not. The order is protected from the sweeper.",
+          url: "/admin/orders",
+          dedupeKey: `sweep_protected:${r.order_id}`,
+          event: "order_needs_review",
+          source: "sweep-pending-orders",
+        });
+      } catch {
+        // The protection above already happened; the alert is best-effort.
+      }
     }
   }
 
