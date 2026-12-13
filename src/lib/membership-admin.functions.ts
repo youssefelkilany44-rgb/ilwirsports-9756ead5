@@ -317,6 +317,15 @@ export const adminGrantTimedMembership = createServerFn({ method: "POST" })
       metadata: { tier: data.tier, duration: data.quantity, unit: data.unit,
         kind: data.kind, request_id: data.request_id, note: data.note ?? null },
     });
+    // R191: the member is told. Never the staff note.
+    const { sendMembershipGiftNotice } = await import("./membership-emails.server");
+    await sendMembershipGiftNotice({
+      userId: data.user_id,
+      tier: data.tier,
+      kind: data.kind,
+      expiresAt,
+      grantedBy: userId,
+    });
     return { ok: true, expires_at: expiresAt };
   });
 
@@ -598,4 +607,100 @@ export const getMyMembershipDetail = createServerFn({ method: "GET" })
         (r.payment_mode === mode || r.payment_mode == null || r.provider !== "hitpay"),
     );
     return matching ?? null;
+  });
+
+// ───────── R191: gifted memberships ─────────
+
+export const adminListMembershipGrants = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { include_ended?: boolean; limit?: number; offset?: number } | undefined) =>
+    parseOrFriendly(
+      "adminListMembershipGrants",
+      z.object({
+        include_ended: z.boolean().optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
+      }),
+      d ?? {},
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase.rpc("admin_list_membership_grants" as never, {
+      p_include_ended: data.include_ended ?? false,
+      p_limit: data.limit ?? 100,
+      p_offset: data.offset ?? 0,
+    } as never);
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as Array<{
+      grant_id: string;
+      user_id: string;
+      username: string | null;
+      display_name: string | null;
+      tier: string;
+      kind: string;
+      gifter_username: string | null;
+      gifter_display_name: string | null;
+      granted_at: string;
+      starts_at: string;
+      expires_at: string;
+      revoked_at: string | null;
+      revoke_reason: string | null;
+      note_internal: string | null;
+      is_active: boolean;
+    }>;
+  });
+
+export const adminEndGift = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; reason?: string }) =>
+    parseOrFriendly(
+      "adminEndGift",
+      z.object({
+        user_id: z.string().uuid(),
+        tier: TIER,
+        reason: z.string().max(500).optional(),
+      }),
+      d,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
+    const { data: result, error } = await supabase.rpc("admin_end_gift_v2" as never, {
+      p_user_id: data.user_id,
+      p_tier: data.tier,
+      p_reason: data.reason ?? "Ended by admin",
+    } as never);
+    if (error) throw new Error(error.message);
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: "membership.gift_end",
+      targetTable: "membership_grants",
+      targetId: (result as any)?.grant_id ?? data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, reason: data.reason ?? "Ended by admin" },
+    });
+    return (result as any) ?? { ok: true };
+  });
+
+export const getMyMembershipGift = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase } = context as any;
+    const { data, error } = await supabase.rpc("my_membership_gift" as never);
+    if (error) throw new Error(error.message);
+    const row = Array.isArray(data) ? data[0] : data;
+    return (row ?? null) as {
+      tier: string;
+      kind: string;
+      gifter_display: string | null;
+      starts_at: string;
+      expires_at: string;
+      revoked_at: string | null;
+    } | null;
   });

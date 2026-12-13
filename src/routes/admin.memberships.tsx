@@ -14,6 +14,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
+  adminEndGift,
+  adminListMembershipGrants,
   adminListMemberships,
   adminListPendingIntents,
   adminMembershipKpis,
@@ -51,12 +53,16 @@ function AdminMembershipsRoute() {
   const [tier, setTier] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   const [q, setQ] = useState<string>("");
+  const [showEnded, setShowEnded] = useState(false);
+  const [ending, setEnding] = useState<string | null>(null);
 
   const listFn = useServerFn(adminListMemberships);
   const intentsFn = useServerFn(adminListPendingIntents);
   const kpiFn = useServerFn(adminMembershipKpis);
   const grantFn = useServerFn(adminGrantTimedMembership);
   const revokeFn = useServerFn(adminRevokeMembership);
+  const grantsFn = useServerFn(adminListMembershipGrants);
+  const endGiftFn = useServerFn(adminEndGift);
   const resetFn = useServerFn(adminResetTestMembership);
   const providerListFn = useServerFn(adminListProviderSubscriptions);
   const providerCancelFn = useServerFn(adminCancelProviderSubscription);
@@ -115,12 +121,32 @@ function AdminMembershipsRoute() {
     throwOnError: false,
   });
 
+  const grants = useQuery({
+    queryKey: ["admin-mem-grants", showEnded],
+    queryFn: () => grantsFn({ data: { include_ended: showEnded } }),
+    throwOnError: false,
+  });
+
+  const endGift = useMutation({
+    mutationFn: (vars: { user_id: string; tier: "plus" | "pro" | "elite"; reason?: string }) =>
+      endGiftFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Gift ended");
+      setEnding(null);
+      qc.invalidateQueries({ queryKey: ["admin-mem-grants"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not end the gift"),
+  });
+
   // R173: Live Supabase Realtime updates for memberships & billing intents
   useEffect(() => {
     const invalidate = () => {
       void qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
       void qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
       void qc.invalidateQueries({ queryKey: ["admin-mem-intents"] });
+      void qc.invalidateQueries({ queryKey: ["admin-mem-grants"] });
     };
     return createSafeChannel(
       "admin:memberships",
@@ -130,6 +156,11 @@ function AdminMembershipsRoute() {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "membership_billing_intents" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "membership_grants" },
             invalidate,
           ),
       (st) => {
@@ -216,10 +247,10 @@ function AdminMembershipsRoute() {
       {/* KPI strip */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-7">
         {[
-          ["MRR", "Not reconciled"],
-          ["Plus", k.active_plus ?? "Unavailable"],
-          ["Pro", k.active_pro ?? "Unavailable"],
-          ["Elite", k.active_elite ?? "Unavailable"],
+          ["Live revenue", k.live_revenue_amount ?? "—"],
+          ["Sandbox", k.sandbox_members ?? "Unavailable"],
+          ["Grants", k.grant_members ?? "Unavailable"],
+          ["Unreconciled", k.unreconciled_members ?? "Unavailable"],
           ["Past due", k.past_due ?? "Unavailable"],
           ["Pending", k.pending_intents ?? "Unavailable"],
           ["Churn 30d", k.cancelled_30d ?? "Unavailable"],
@@ -231,6 +262,12 @@ function AdminMembershipsRoute() {
             <div className="mt-1 font-display text-xl font-bold">{value as any}</div>
           </div>
         ))}
+        <p className="col-span-2 text-[11px] text-mist md:col-span-7">
+          Live revenue is the sum of reconciled live HitPay receipts — money actually collected, not
+          a projection. Zero means nobody has paid yet. Sandbox members are test/demo and never
+          revenue. Grants are manual and gifted memberships with no HitPay payment. Unreconciled is
+          anything that fits none of the three and needs a human.
+        </p>
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -249,6 +286,102 @@ function AdminMembershipsRoute() {
           ) : <p className="mt-3 text-sm text-mist">No committed live V2 receipts in this period.</p>
         ) : <p className="mt-3 text-sm text-mist">Charge receipt evidence unavailable.</p>}
       </section>
+
+      {/* R191: gifts and trials — every one has a giver, an expiry and a revoke */}
+      <section className="rounded-2xl border border-gold/30 bg-gold/5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-gold">
+              Gifts and trials
+            </h2>
+            <p className="mt-1 text-xs text-mist">
+              Non-renewing, capped at 12 months, never counted as revenue. The member sees who
+              gifted it and the end date; the note stays internal.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-mist">
+            <input
+              type="checkbox"
+              checked={showEnded}
+              onChange={(e) => setShowEnded(e.target.checked)}
+            />
+            Show ended
+          </label>
+        </div>
+        <div className="mt-3 divide-y divide-white/10">
+          {grants.isError ? (
+            <p className="py-3 text-sm text-amber-200">
+              Gifts unavailable. Retry after the source recovers.
+            </p>
+          ) : grants.isLoading ? (
+            <p className="py-3 text-sm text-mist">Loading gifts...</p>
+          ) : (grants.data ?? []).length === 0 ? (
+            <p className="py-3 text-sm text-mist">No active gifts or trials.</p>
+          ) : (
+            (grants.data ?? []).map((g: any) => (
+              <div key={g.grant_id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                <span className="font-bold">@{g.username ?? g.user_id.slice(0, 8)}</span>
+                <span className="uppercase">{g.tier}</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase">
+                  {g.kind}
+                </span>
+                <span className="text-mist">
+                  {g.gifter_username ? `from @${g.gifter_username}` : "automated"}
+                </span>
+                <span className="text-mist">ends {fmtDate(g.expires_at)}</span>
+                {g.note_internal ? (
+                  <span
+                    className="max-w-[240px] truncate text-xs text-mist"
+                    title={g.note_internal}
+                  >
+                    note: {g.note_internal}
+                  </span>
+                ) : null}
+                {g.is_active ? (
+                  ending === g.grant_id ? (
+                    <span className="ml-auto flex items-center gap-2">
+                      <span className="text-xs text-amber-200">
+                        End this gift now? Perks hide immediately; data is kept.
+                      </span>
+                      <button
+                        onClick={() =>
+                          endGift.mutate({
+                            user_id: g.user_id,
+                            tier: g.tier,
+                            reason: "Ended by admin",
+                          })
+                        }
+                        disabled={endGift.isPending}
+                        className="rounded-full bg-rose-500/80 px-3 py-1 text-xs font-bold uppercase text-onyx hover:bg-rose-400 disabled:opacity-60"
+                      >
+                        End gift
+                      </button>
+                      <button
+                        onClick={() => setEnding(null)}
+                        className="rounded-full border border-white/20 px-3 py-1 text-xs font-bold uppercase hover:bg-white/10"
+                      >
+                        Keep
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setEnding(g.grant_id)}
+                      className="ml-auto rounded-md border border-amber-400/40 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/10"
+                    >
+                      End gift now
+                    </button>
+                  )
+                ) : (
+                  <span className="ml-auto text-xs text-mist">
+                    {g.revoked_at ? `revoked ${fmtDate(g.revoked_at)}` : "expired"}
+                  </span>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
 
       {/* Pending intents */}
       <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">

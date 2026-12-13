@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/public/hooks/membership-reminders")({
           const { data: rows, error } = await supabaseAdmin
             .from("memberships")
             .select(
-              "user_id, tier, status, period_end, cancel_at_period_end, renewal_reminder_period_end",
+              "user_id, tier, status, period_end, cancel_at_period_end, renewal_reminder_period_end, provider",
             )
             .in("status", ["active", "cancelled"])
             .gte("period_end", windowStart)
@@ -74,6 +74,7 @@ export const Route = createFileRoute("/api/public/hooks/membership-reminders")({
                 tier: row.tier as string,
                 cancelAtPeriodEnd: cancelling,
                 periodEnd: row.period_end as string,
+                provider: (row.provider as string) ?? null,
               });
               if (res.ok) reminderCount += 1;
             }

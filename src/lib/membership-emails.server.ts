@@ -132,6 +132,8 @@ export async function sendMembershipRenewalReminder(opts: {
   tier: string;
   cancelAtPeriodEnd: boolean;
   periodEnd: string; // ISO
+  /** R191: a gifted membership never renews, so it must never say it will. */
+  provider?: string | null;
 }): Promise<{ ok: boolean; reason?: string }> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -177,6 +179,8 @@ export async function sendMembershipRenewalReminder(opts: {
       }
     })();
 
+    const isGift = opts.provider === "gift";
+
     const { data: intent } = await supabaseAdmin
       .from("membership_billing_intents")
       .select("amount_cents, currency")
@@ -189,12 +193,16 @@ export async function sendMembershipRenewalReminder(opts: {
 
     // tierLabel already includes the "ILWIR" prefix (e.g. "ILWIR Pro") —
     // do NOT prepend it again or the title reads "ILWIR ILWIR Pro …".
-    const title = opts.cancelAtPeriodEnd
-      ? `Your ${tierLabel} ends in 3 days`
-      : `Your ${tierLabel} renews in 3 days`;
-    const body = opts.cancelAtPeriodEnd
-      ? `Ends ${dateStr} — resubscribe anytime to keep your features.`
-      : `Renews ${dateStr} — ${amountFormatted}.`;
+    const title = isGift
+      ? `Your ${tierLabel} membership ends in 3 days`
+      : opts.cancelAtPeriodEnd
+        ? `Your ${tierLabel} ends in 3 days`
+        : `Your ${tierLabel} renews in 3 days`;
+    const body = isGift
+      ? `Ends ${dateStr}. Nothing is charged when it ends.`
+      : opts.cancelAtPeriodEnd
+        ? `Ends ${dateStr} — resubscribe anytime to keep your features.`
+        : `Renews ${dateStr} — ${amountFormatted}.`;
 
     try {
       const { enqueueNotification } = await import("@/lib/notify.server");
@@ -231,9 +239,13 @@ export async function sendMembershipRenewalReminder(opts: {
           recipientEmail: email,
           idempotencyKey,
           templateData: {
-            mode: opts.cancelAtPeriodEnd ? "reminder-end" : "reminder-renew",
+            mode: isGift
+              ? "reminder-gift"
+              : opts.cancelAtPeriodEnd
+                ? "reminder-end"
+                : "reminder-renew",
             tierLabel,
-            amountFormatted,
+            amountFormatted: isGift ? "No charge" : amountFormatted,
             cycleLabel: "—",
             periodStart: "—",
             periodEnd: fmtDate(opts.periodEnd),
@@ -254,6 +266,100 @@ export async function sendMembershipRenewalReminder(opts: {
     return { ok: true };
   } catch (e) {
     console.warn("[mem-reminder] failed", (e as Error)?.message);
+    return { ok: false, reason: "exception" };
+  }
+}
+
+/**
+ * R191 — tell the member they were given a membership.
+ * In-app bell first (the same proven path as the renewal reminder), email second.
+ * Never includes the staff note. Fail-silent.
+ */
+export async function sendMembershipGiftNotice(opts: {
+  userId: string;
+  tier: string;
+  kind: "gift" | "trial";
+  expiresAt: string;
+  grantedBy: string | null;
+}): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const tierLabel = TIER_LABEL[opts.tier] ?? opts.tier.toUpperCase();
+    const dateStr = fmtDate(opts.expiresAt);
+    const isTrial = opts.kind === "trial";
+
+    let gifter = "the ILWIR team";
+    if (opts.grantedBy) {
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("username,display_name")
+        .eq("id", opts.grantedBy)
+        .maybeSingle();
+      const name =
+        (prof?.display_name ?? "").trim() || (prof?.username ? `@${prof.username}` : "");
+      if (name) gifter = name;
+    }
+
+    const title = isTrial
+      ? `Your ${tierLabel} free trial has started`
+      : `${tierLabel} was gifted to you`;
+    const body = isTrial
+      ? `Runs until ${dateStr}. No charge and no auto-renew.`
+      : `From ${gifter}. Runs until ${dateStr}. No charge and no auto-renew.`;
+    const dedupeKey = `membership_gift:${opts.userId}:${new Date(opts.expiresAt).toISOString()}`;
+
+    try {
+      const { enqueueNotification } = await import("@/lib/notify.server");
+      const enq = await enqueueNotification({
+        userId: opts.userId,
+        category: "system",
+        type: "membership_gift",
+        title,
+        body,
+        link: "/membership/billing",
+        dedupKey: dedupeKey,
+        priority: 8,
+      });
+      if (!enq.sent && enq.reason.startsWith("rpc_")) {
+        await supabaseAdmin.rpc("create_notification", {
+          _user_id: opts.userId,
+          _type: "membership_gift",
+          _title: title,
+          _body: body,
+          _link: "/membership/billing",
+        } as any);
+      }
+    } catch (e) {
+      console.warn("[mem-gift] notification failed", (e as Error)?.message);
+    }
+
+    try {
+      const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(opts.userId);
+      const email = userRow?.user?.email;
+      if (email) {
+        await sendTemplatedEmailServer({
+          templateName: "membership-receipt",
+          recipientEmail: email,
+          idempotencyKey: dedupeKey,
+          templateData: {
+            mode: isTrial ? "trial" : "gift",
+            tierLabel,
+            gifterName: gifter,
+            amountFormatted: "No charge",
+            cycleLabel: isTrial ? "Free trial" : "Gift",
+            periodStart: fmtDate(new Date().toISOString()),
+            periodEnd: dateStr,
+            reference: "—",
+          },
+        });
+      }
+    } catch (e) {
+      console.warn("[mem-gift] email failed", (e as Error)?.message);
+    }
+
+    return { ok: true };
+  } catch (e) {
+    console.warn("[mem-gift] failed", (e as Error)?.message);
     return { ok: false, reason: "exception" };
   }
 }

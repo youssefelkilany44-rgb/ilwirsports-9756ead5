@@ -18,7 +18,14 @@ import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 
 export interface MembershipReceiptProps {
-  mode?: "receipt" | "reminder-renew" | "reminder-end";
+  mode?:
+    | "receipt"
+    | "reminder-renew"
+    | "reminder-end"
+    | "reminder-gift"
+    | "gift"
+    | "trial";
+  gifterName?: string;
   tierLabel?: string;
   amountFormatted?: string;
   cycleLabel?: string;
@@ -29,6 +36,7 @@ export interface MembershipReceiptProps {
 
 const MembershipReceipt: React.FC<MembershipReceiptProps> = ({
   mode = "receipt",
+  gifterName = "",
   tierLabel = "ILWIR",
   amountFormatted = "—",
   cycleLabel = "Monthly",
@@ -38,27 +46,46 @@ const MembershipReceipt: React.FC<MembershipReceiptProps> = ({
 }) => {
   const isReminderRenew = mode === "reminder-renew";
   const isReminderEnd = mode === "reminder-end";
+  const isReminderGift = mode === "reminder-gift";
+  const isTrial = mode === "trial";
+  const isGift = mode === "gift" || isTrial || isReminderGift;
 
-  const eyebrow = isReminderRenew
-    ? "Renewal reminder"
-    : isReminderEnd
-      ? "Membership ending soon"
-      : "Receipt";
+  const eyebrow = isTrial
+    ? "Free trial"
+    : mode === "gift"
+      ? "Membership gift"
+      : isReminderGift || isReminderEnd
+        ? "Membership ending soon"
+        : isReminderRenew
+          ? "Renewal reminder"
+          : "Receipt";
 
-  const title = isReminderRenew
-    ? `Your ${tierLabel} renews in 3 days`
-    : isReminderEnd
-      ? `Your ${tierLabel} ends in 3 days`
-      : `Thank you — ${tierLabel} is active`;
+  const title = isTrial
+    ? `Your ${tierLabel} free trial has started`
+    : mode === "gift"
+      ? `${tierLabel} was gifted to you`
+      : isReminderGift
+        ? `Your ${tierLabel} membership ends in 3 days`
+        : isReminderRenew
+          ? `Your ${tierLabel} renews in 3 days`
+          : isReminderEnd
+            ? `Your ${tierLabel} ends in 3 days`
+            : `Thank you — ${tierLabel} is active`;
 
-  const lead = isReminderRenew
-    ? `Your ILWIR ${tierLabel} renews on ${periodEnd} for ${amountFormatted}. No action needed.`
-    : isReminderEnd
-      ? `Your ILWIR ${tierLabel} ends on ${periodEnd}. Resubscribe anytime to keep your features.`
-      : `Your ILWIR ${tierLabel} is active. A receipt copy is also saved in Billing.`;
+  const lead = isTrial
+    ? `Runs until ${periodEnd}. No charge and no auto-renew.`
+    : mode === "gift"
+      ? `From ${gifterName || "the ILWIR team"}. Runs until ${periodEnd}. No charge and no auto-renew.`
+      : isReminderGift
+        ? `Ends ${periodEnd}. Nothing is charged when it ends.`
+        : isReminderRenew
+          ? `Your ILWIR ${tierLabel} renews on ${periodEnd} for ${amountFormatted}. No action needed.`
+          : isReminderEnd
+            ? `Your ILWIR ${tierLabel} ends on ${periodEnd}. Resubscribe anytime to keep your features.`
+            : `Your ILWIR ${tierLabel} is active. A receipt copy is also saved in Billing.`;
 
   const ctaHref = deepLink("/membership/billing");
-  const ctaLabel = isReminderEnd ? "Resubscribe" : "View billing";
+  const ctaLabel = isGift ? "View membership" : isReminderEnd ? "Resubscribe" : "View billing";
 
   return (
     <Html lang="en" dir="ltr">
@@ -79,16 +106,28 @@ const MembershipReceipt: React.FC<MembershipReceiptProps> = ({
               {tierLabel} · {cycleLabel}
             </Text>
 
-            <Text style={s.metaRow}>Amount</Text>
-            <Text style={s.metaValue}>{amountFormatted}</Text>
+            {isGift ? (
+              <>
+                <Text style={s.metaRow}>Runs until</Text>
+                <Text style={s.metaValue}>{periodEnd}</Text>
 
-            <Text style={s.metaRow}>Billing period</Text>
-            <Text style={s.metaValue}>
-              {periodStart} → {periodEnd}
-            </Text>
+                <Text style={s.metaRow}>Amount</Text>
+                <Text style={s.metaValue}>No charge</Text>
+              </>
+            ) : (
+              <>
+                <Text style={s.metaRow}>Amount</Text>
+                <Text style={s.metaValue}>{amountFormatted}</Text>
 
-            <Text style={s.metaRow}>Reference</Text>
-            <Text style={s.metaValue}>{reference}</Text>
+                <Text style={s.metaRow}>Billing period</Text>
+                <Text style={s.metaValue}>
+                  {periodStart} → {periodEnd}
+                </Text>
+
+                <Text style={s.metaRow}>Reference</Text>
+                <Text style={s.metaValue}>{reference}</Text>
+              </>
+            )}
 
             <Section style={{ textAlign: "center", margin: "26px 0 6px" }}>
               <Link href={ctaHref} style={s.buttonPrimary}>
@@ -114,6 +153,9 @@ export const template = {
   component: MembershipReceipt,
   subject: (data: Record<string, any>) => {
     const tier = (data?.tierLabel as string) || "ILWIR";
+    if (data?.mode === "trial") return `Your ${tier} free trial has started`;
+    if (data?.mode === "gift") return `${tier} was gifted to you`;
+    if (data?.mode === "reminder-gift") return `Your ${tier} membership ends in 3 days`;
     if (data?.mode === "reminder-renew") return `Your ${tier} renews in 3 days`;
     if (data?.mode === "reminder-end") return `Your ${tier} ends in 3 days`;
     return `Receipt — ${tier} is active`;

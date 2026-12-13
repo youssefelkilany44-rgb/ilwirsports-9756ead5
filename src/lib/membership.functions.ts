@@ -121,6 +121,7 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
       .from("memberships")
       .select("id")
       .eq("user_id", userId)
+      .in("provider", ["manual", "gift"])
       .eq("provider_ref", "trial")
       .limit(1);
     const trial_used = Array.isArray(trialRows) && trialRows.length > 0;
@@ -141,7 +142,11 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
       provider = row?.provider ?? null;
       provider_ref = row?.provider_ref ?? null;
     }
-    const is_trial = tier === "plus" && provider === "manual" && provider_ref === "trial" && status === "active";
+    const is_trial =
+      tier === "plus" &&
+      (provider === "manual" || provider === "gift") &&
+      provider_ref === "trial" &&
+      status === "active";
     return { tier, membership_id, period_start, status, period_end, provider, provider_ref, is_trial, trial_used, ok: true as const };
   } catch (error) {
     console.warn("[membership] getMyMembership could not resolve membership", {

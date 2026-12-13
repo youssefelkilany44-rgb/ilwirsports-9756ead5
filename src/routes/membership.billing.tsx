@@ -13,6 +13,7 @@ import { Receipt } from "lucide-react";
 import {
   getMyBillingHistory,
   getMyMembershipDetail,
+  getMyMembershipGift,
 } from "@/lib/membership-admin.functions";
 import { cancelMyMembershipAtPeriodEnd } from "@/lib/membership-lifecycle-runtime.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
@@ -91,6 +92,15 @@ function BillingPage() {
     enabled: canQuery,
   });
 
+  // R191: a gift needs its giver and kind, and must never read as a renewal.
+  const giftFn = useServerFn(getMyMembershipGift);
+  const gift = useQuery({
+    queryKey: ["my-membership-gift"],
+    queryFn: () => giftFn(),
+    enabled: canQuery,
+    staleTime: 60_000,
+  });
+
   const cancel = useMutation({
     mutationFn: (tier: "plus" | "pro" | "elite") => cancelFn({ data: { tier } }),
     onSuccess: () => {
@@ -150,7 +160,7 @@ function BillingPage() {
       {/* Status card */}
       <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-          Current plan
+          {t("membership.planCurrent")}
         </div>
         {membership.isError ? (
           <p role="status" className="mt-2 text-sm text-mist">
@@ -166,15 +176,32 @@ function BillingPage() {
               <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
               {m?.status ? <StatusPill status={m.status} /> : null}
             </div>
-            {m?.period_end ? (
+            {m?.provider === "gift" ? (
+              <>
+                <p className="mt-2 text-sm text-mist">
+                  {gift.data?.kind === "trial"
+                    ? t("membership.freeTrial")
+                    : t("membership.giftFrom", {
+                        gifter: gift.data?.gifter_display ?? t("membership.giftTeam"),
+                      })}
+                </p>
+                {m?.period_end ? (
+                  <p className="mt-1 text-sm text-mist">
+                    {t("membership.endsOn", { date: fmtDate(m.period_end) })}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-mist">{t("membership.giftNoCharge")}</p>
+              </>
+            ) : m?.period_end ? (
               <p className="mt-2 text-sm text-mist">
-                {m.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
-                <span className="text-pearl">{fmtDate(m.period_end)}</span>
+                {m.cancel_at_period_end
+                  ? t("membership.endsOn", { date: fmtDate(m.period_end) })
+                  : t("membership.renewsOn", { date: fmtDate(m.period_end) })}
               </p>
             ) : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-mist">No active membership.</p>
+          <p className="mt-2 text-sm text-mist">{t("membership.noActive")}</p>
         )}
         {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" && m.provider === "hitpay" && Boolean((m as any).recurring_billing_id) ? (
           <button
@@ -185,13 +212,11 @@ function BillingPage() {
             disabled={cancel.isPending}
             className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/10 disabled:opacity-60"
           >
-            Cancel auto-renew
+            {t("membership.cancelAutoRenew")}
           </button>
         ) : null}
-        {m?.cancel_at_period_end ? (
-          <p className="mt-3 text-xs text-amber-200">
-            Auto-renew is off. Subscribe again on the plans page to keep going.
-          </p>
+        {m?.cancel_at_period_end && m?.provider !== "gift" ? (
+          <p className="mt-3 text-xs text-amber-200">{t("membership.autoRenewOff")}</p>
         ) : null}
       </section>
 

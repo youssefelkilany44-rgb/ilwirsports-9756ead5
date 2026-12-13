@@ -1,6 +1,17 @@
 // Membership status copy shown across club, team, registration and AI tool surfaces.
 export const membershipCopy = {
   en: {
+    "membership.planCurrent": "Current plan",
+    "membership.renewsOn": "Renews on {date}",
+    "membership.endsOn": "Ends on {date}",
+    "membership.giftFrom": "Gift from {gifter}",
+    "membership.freeTrial": "Free trial",
+    "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
+    "membership.noActive": "No active membership.",
+    "membership.autoRenewOff":
+      "Auto-renew is off. Subscribe again on the plans page to keep going.",
+    "membership.cancelAutoRenew": "Cancel auto-renew",
+    "membership.giftTeam": "the ILWIR team",
     "membership.statusUnavailable": "Membership status unavailable",
     "membership.statusUnavailableRetry": "Membership status unavailable. Try again.",
     "membership.statusChecking": "Checking membership status…",
@@ -29,6 +40,18 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Confirm switch",
   },
   ms: {
+    "membership.planCurrent": "Pelan semasa",
+    "membership.renewsOn": "Diperbaharui pada {date}",
+    "membership.endsOn": "Tamat pada {date}",
+    "membership.giftFrom": "Hadiah daripada {gifter}",
+    "membership.freeTrial": "Percubaan percuma",
+    "membership.giftNoCharge":
+      "Tiada caj dan tiada pembaharuan automatik. Tiada apa-apa akan dicaj apabila ia tamat.",
+    "membership.noActive": "Tiada keahlian aktif.",
+    "membership.autoRenewOff":
+      "Pembaharuan automatik dimatikan. Langgan semula di halaman pelan untuk meneruskan.",
+    "membership.cancelAutoRenew": "Batal pembaharuan automatik",
+    "membership.giftTeam": "pasukan ILWIR",
     "membership.statusUnavailable": "Status keahlian tidak tersedia",
     "membership.statusUnavailableRetry": "Status keahlian tidak tersedia. Cuba lagi.",
     "membership.statusChecking": "Menyemak status keahlian…",
@@ -57,6 +80,16 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Sahkan pertukaran",
   },
   ar: {
+    "membership.planCurrent": "الخطة الحالية",
+    "membership.renewsOn": "يتجدد في {date}",
+    "membership.endsOn": "ينتهي في {date}",
+    "membership.giftFrom": "هدية من {gifter}",
+    "membership.freeTrial": "تجربة مجانية",
+    "membership.giftNoCharge": "بدون رسوم وبدون تجديد تلقائي. لن يتم خصم أي مبلغ عند الانتهاء.",
+    "membership.noActive": "لا توجد عضوية نشطة.",
+    "membership.autoRenewOff": "التجديد التلقائي متوقف. اشترك مرة أخرى من صفحة الخطط للمتابعة.",
+    "membership.cancelAutoRenew": "إلغاء التجديد التلقائي",
+    "membership.giftTeam": "فريق ILWIR",
     "membership.statusUnavailable": "حالة العضوية غير متاحة",
     "membership.statusUnavailableRetry": "حالة العضوية غير متاحة. أعد المحاولة.",
     "membership.statusChecking": "جارٍ التحقق من حالة العضوية…",
@@ -84,6 +117,18 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "تأكيد التبديل",
   },
   id: {
+    "membership.planCurrent": "Paket saat ini",
+    "membership.renewsOn": "Diperpanjang pada {date}",
+    "membership.endsOn": "Berakhir pada {date}",
+    "membership.giftFrom": "Hadiah dari {gifter}",
+    "membership.freeTrial": "Uji coba gratis",
+    "membership.giftNoCharge":
+      "Tanpa biaya dan tanpa perpanjangan otomatis. Tidak ada tagihan saat ini berakhir.",
+    "membership.noActive": "Tidak ada keanggotaan aktif.",
+    "membership.autoRenewOff":
+      "Perpanjangan otomatis dimatikan. Berlangganan lagi di halaman paket untuk melanjutkan.",
+    "membership.cancelAutoRenew": "Batalkan perpanjangan otomatis",
+    "membership.giftTeam": "tim ILWIR",
     "membership.statusUnavailable": "Status keanggotaan tidak tersedia",
     "membership.statusUnavailableRetry": "Status keanggotaan tidak tersedia. Coba lagi.",
     "membership.statusChecking": "Memeriksa status keanggotaan…",
@@ -112,6 +157,18 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Konfirmasi peralihan",
   },
   tr: {
+    "membership.planCurrent": "Mevcut plan",
+    "membership.renewsOn": "{date} tarihinde yenilenir",
+    "membership.endsOn": "{date} tarihinde sona erer",
+    "membership.giftFrom": "{gifter} tarafından hediye edildi",
+    "membership.freeTrial": "Ücretsiz deneme",
+    "membership.giftNoCharge":
+      "Ücret yok, otomatik yenileme yok. Süre bittiğinde herhangi bir ücret alınmaz.",
+    "membership.noActive": "Aktif üyelik yok.",
+    "membership.autoRenewOff":
+      "Otomatik yenileme kapalı. Devam etmek için planlar sayfasından yeniden abone olun.",
+    "membership.cancelAutoRenew": "Otomatik yenilemeyi kapat",
+    "membership.giftTeam": "ILWIR ekibi",
     "membership.statusUnavailable": "Üyelik durumu kullanılamıyor",
     "membership.statusUnavailableRetry": "Üyelik durumu kullanılamıyor. Tekrar deneyin.",
     "membership.statusChecking": "Üyelik durumu kontrol ediliyor…",
@@ -140,6 +197,19 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "Geçişi onayla",
   },
   ur: {
+    // TRANSLATION PENDING (R191): English values on purpose. Needs a native Urdu pass
+    // before this ships to Urdu readers; tracked in PATCH.md section 8.
+    "membership.planCurrent": "Current plan",
+    "membership.renewsOn": "Renews on {date}",
+    "membership.endsOn": "Ends on {date}",
+    "membership.giftFrom": "Gift from {gifter}",
+    "membership.freeTrial": "Free trial",
+    "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
+    "membership.noActive": "No active membership.",
+    "membership.autoRenewOff":
+      "Auto-renew is off. Subscribe again on the plans page to keep going.",
+    "membership.cancelAutoRenew": "Cancel auto-renew",
+    "membership.giftTeam": "the ILWIR team",
     "membership.statusUnavailable": "رکنیت کی حیثیت دستیاب نہیں",
     "membership.statusUnavailableRetry": "رکنیت کی حیثیت دستیاب نہیں۔ دوبارہ کوشش کریں۔",
     "membership.statusChecking": "رکنیت کی حیثیت چیک کی جا رہی ہے…",
@@ -168,6 +238,18 @@ export const membershipCopy = {
     "membership.downgradeConfirmCta": "تبدیلی کی تصدیق کریں",
   },
   fr: {
+    "membership.planCurrent": "Forfait actuel",
+    "membership.renewsOn": "Renouvellement le {date}",
+    "membership.endsOn": "Se termine le {date}",
+    "membership.giftFrom": "Cadeau de {gifter}",
+    "membership.freeTrial": "Essai gratuit",
+    "membership.giftNoCharge":
+      "Aucun frais et aucun renouvellement automatique. Rien ne sera facturé à la fin.",
+    "membership.noActive": "Aucun abonnement actif.",
+    "membership.autoRenewOff":
+      "Le renouvellement automatique est désactivé. Réabonnez-vous depuis la page des forfaits pour continuer.",
+    "membership.cancelAutoRenew": "Annuler le renouvellement automatique",
+    "membership.giftTeam": "l'équipe ILWIR",
     "membership.statusUnavailable": "Statut d'adhésion indisponible",
     "membership.statusUnavailableRetry": "Statut d'adhésion indisponible. Réessayez.",
     "membership.statusChecking": "Vérification du statut d'adhésion…",
@@ -195,5 +277,18 @@ export const membershipCopy = {
     "membership.downgradeKeep": "Conserver mon forfait",
     "membership.downgradeConfirmCta": "Confirmer le changement",
   },
-  zh: {},
+  zh: {
+    // TRANSLATION PENDING (R191): the membership domain has no zh copy at all yet.
+    "membership.planCurrent": "Current plan",
+    "membership.renewsOn": "Renews on {date}",
+    "membership.endsOn": "Ends on {date}",
+    "membership.giftFrom": "Gift from {gifter}",
+    "membership.freeTrial": "Free trial",
+    "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
+    "membership.noActive": "No active membership.",
+    "membership.autoRenewOff":
+      "Auto-renew is off. Subscribe again on the plans page to keep going.",
+    "membership.cancelAutoRenew": "Cancel auto-renew",
+    "membership.giftTeam": "the ILWIR team",
+  },
 } as const;
