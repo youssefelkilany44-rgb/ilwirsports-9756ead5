@@ -30,6 +30,8 @@ type MembershipQueryData = {
   period_end: string | null;
   is_trial: boolean;
   trial_used: boolean;
+  /** "memberships" | "provider" | null — which record produced the tier. */
+  tier_source: string | null;
   ok: boolean;
   reason?: string;
 };
@@ -53,6 +55,7 @@ export function useMembership() {
           period_end: r?.period_end ?? null,
           is_trial: r?.is_trial === true,
           trial_used: r?.trial_used === true,
+          tier_source: (r?.tier_source ?? null) as string | null,
           ok,
           reason: ok ? undefined : "Membership status unavailable",
         };
@@ -65,6 +68,7 @@ export function useMembership() {
           period_end: null,
           is_trial: false,
           trial_used: false,
+          tier_source: null,
           ok: false,
           reason: "Membership status unavailable",
         };
@@ -128,6 +132,8 @@ export function useMembership() {
     /** D8-F2: ISO end of the paid period, for honest end-date copy. */
     periodEnd: q.data?.period_end ?? null,
     isTrial: q.data?.is_trial === true,
+    /** Where the tier came from: the memberships table or the payment provider. */
+    tierSource: q.data?.tier_source ?? null,
     trialUsed: q.data?.trial_used === true,
     isReady: isReadyForMembership,
     isResolved,
