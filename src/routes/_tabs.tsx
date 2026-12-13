@@ -20,7 +20,11 @@ import { VerificationJourneyStrip } from "@/components/identity/VerificationJour
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 import { Sparkles, X } from "lucide-react";
 
-import { evaluateTabsAuthGuard, isCommerceBrowsePath, isPublicTabPath } from "@/lib/tabs-auth-guard";
+import {
+  evaluateTabsAuthGuard,
+  isBrowseWithoutOnboardingPath,
+  isPublicTabPath,
+} from "@/lib/tabs-auth-guard";
 import { buildInternalTarget } from "@/lib/redirect-allowlist";
 
 function TabsPending() {
@@ -181,7 +185,7 @@ function TabsLayout() {
         // flow: a reel, a bio link or a referral signup lands on a product, and
         // a shopper asked to complete six steps first does not come back. Those
         // paths get an invitation banner instead of a redirect gate.
-        if (isCommerceBrowsePath(location.pathname)) return;
+        if (isBrowseWithoutOnboardingPath(location.pathname)) return;
         // Thread the deep link: a first-time user who signed up from a
         // session/QR/chat link must land back on it after onboarding, not
         // on Home. onboarding.tsx finish() reads search.redirect and
@@ -261,7 +265,7 @@ function TabsLayout() {
   return (
     <AppShell>
       <VerificationJourneyStrip />
-      {onboardingIncomplete && isCommerceBrowsePath(pathname) && !onboardingInviteDismissed ? (
+      {onboardingIncomplete && isBrowseWithoutOnboardingPath(pathname) && !onboardingInviteDismissed ? (
         <section
           role="status"
           data-testid="onboarding-invite"
