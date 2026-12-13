@@ -435,7 +435,10 @@ export const saveGuestWishlist = createServerFn({ method: "POST" })
       .select("email")
       .eq("email", email)
       .maybeSingle();
-    if (sup) return { saved: false, reason: "suppressed" as const };
+    // F-#39: this endpoint takes no session, so answering "suppressed" told any stranger whether an
+    // address is on the suppression list. The answer is now the same for everyone; the suppression
+    // still holds, because the row is never written and no alert can be sent to that address.
+    if (sup) return { saved: true as const };
 
     const prefs = {
       back_in_stock: data.alert_prefs?.back_in_stock ?? true,

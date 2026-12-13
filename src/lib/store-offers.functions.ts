@@ -194,8 +194,43 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
     // Best-effort audit write (admin-only readable).
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // F-#19: this function is deliberately callable without a session (the sandbox preview cart has
+      // no server-side row), but the cart id it is handed used to be written straight into
+      // store_offer_evaluations. That let anyone attach evaluation records to any shopper's cart by
+      // naming its id, which is exactly what the admin offer report reads. A cart id is only kept
+      // when the caller owns it; otherwise the row is still written, with cart_id null, so the preview
+      // audit survives and the pollution path closes.
+      let ownedCartId: string | null = null;
+      if (data.cart_id) {
+        try {
+          const { getRequest } = await import("@tanstack/react-start/server");
+          const auth = getRequest()?.headers?.get("authorization") ?? "";
+          const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+          if (token && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+            const { createClient } = await import("@supabase/supabase-js");
+            const sbUser = createClient(
+              process.env.SUPABASE_URL,
+              process.env.SUPABASE_PUBLISHABLE_KEY,
+              { global: { headers: { Authorization: `Bearer ${token}` } },
+                auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
+            );
+            const { data: claims } = await sbUser.auth.getClaims(token);
+            const callerId = claims?.claims?.sub ? String(claims.claims.sub) : null;
+            if (callerId) {
+              const { data: cart } = await supabaseAdmin
+                .from("carts")
+                .select("id, user_id")
+                .eq("id", data.cart_id)
+                .maybeSingle();
+              if (cart && (cart as any).user_id === callerId) ownedCartId = data.cart_id;
+            }
+          }
+        } catch {
+          /* unverifiable ownership is treated as no ownership */
+        }
+      }
       await supabaseAdmin.from("store_offer_evaluations").insert({
-        cart_id: data.cart_id ?? null,
+        cart_id: ownedCartId,
         source: "cart_preview",
         subtotal_cents: data.subtotal_cents,
         gwp_offer_id: gwp_state.active ? gwp_state.offer.id : null,
