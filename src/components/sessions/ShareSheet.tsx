@@ -597,6 +597,7 @@ export function ShareSheet({
         isHost={isHost}
         joinedCount={joinedCount}
         state={state}
+        splitTiers={splitTiers}
       />
     </>
   );
@@ -646,6 +647,7 @@ function SharePreviewDialog({
   isHost,
   joinedCount,
   state,
+  splitTiers,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -654,6 +656,7 @@ function SharePreviewDialog({
   isHost: boolean;
   joinedCount: number | null;
   state: SessionState;
+  splitTiers?: JoinPriceTier[] | null;
 }) {
   const [previewState, setPreviewState] = useState<SessionState>(state);
   const [posterUrl, setPosterUrl] = useState<string | null>(null);

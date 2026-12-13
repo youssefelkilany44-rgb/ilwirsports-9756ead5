@@ -2915,6 +2915,7 @@ function SessionDetailPageInner() {
         onRequestAccess={doRequestAccess}
         onCancelRequest={doCancelRequest}
         onJoinIntent={openJoinIntent}
+        splitHalves={splitConfig}
       />
     </div>
   );
