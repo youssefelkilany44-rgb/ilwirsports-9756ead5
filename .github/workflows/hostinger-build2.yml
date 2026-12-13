@@ -1,0 +1,71 @@
+name: Build for Hostinger (Node)
+
+# Builds the app for a Node runtime on the free runner (private repo: 2 CPU, 8 GB RAM,
+# 14 GB SSD), then publishes the built output to the "hostinger-deploy" branch so
+# Hostinger can pull it with Build command "None".
+
+on:
+  push:
+    branches: [hostinger-build2]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hostinger-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Runner facts
+        run: |
+          nproc; free -m; df -h / /home/runner
+
+      - name: Install
+        run: npm ci
+
+      - name: Build for Node
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=5120
+          CI: "true"
+        run: npm run build
+
+      - name: Inspect output
+        run: |
+          df -h /
+          ls -la .output 2>/dev/null | head -30
+          ls -la .output/server 2>/dev/null | head -30
+          du -sh .output 2>/dev/null || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilwir-node-output
+          path: .output
+          if-no-files-found: error
+
+      - name: Publish built output to deploy branch
+        run: |
+          set -e
+          test -d .output || { echo "no .output produced"; exit 1; }
+          cd .output
+          git init -q -b hostinger-deploy
+          git config user.name "ilwir-build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Built output from ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" hostinger-deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
