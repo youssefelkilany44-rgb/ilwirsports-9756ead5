@@ -8,13 +8,15 @@ import {
   splitHalvesPriceForChoice,
   splitHalvesHasMixedPaymentClasses,
   splitHalvesConfigSchema,
+  splitHalvesSegmentsExceedWindow,
+  sessionWindowMinutes,
   type SplitHalvesConfig,
 } from "@/lib/sessions/split-halves";
 
 export async function loadHostedSplitHalvesForActor(userId: string, sessionId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: session, error } = await supabaseAdmin.from("sessions")
-    .select("id,host_id,start_at,status,sport_id,fee_cents,currency,payment_qr_url,recurrence_rule")
+    .select("id,host_id,start_at,end_at,status,sport_id,fee_cents,currency,payment_qr_url,recurrence_rule")
     .eq("id",sessionId).maybeSingle();
   if (error || !session || session.host_id !== userId) {
     throw new Error("HOST_ONLY: only the session host may edit Split-Halves.");
@@ -89,6 +91,15 @@ export async function saveHostedSplitHalvesForActor(
     }
     if (data.config && !state.hasHistory && !state.hostingAvailable) {
       throw new Error("SPLIT_HALVES_HOSTING_DISABLED");
+    }
+    // F62: refuse a ladder that does not fit the session window. Checked on save only - never on
+    // load - so an existing session with a bad ladder stays openable and fixable by its host.
+    if (data.config) {
+      const conflict = splitHalvesSegmentsExceedWindow(
+        data.config,
+        sessionWindowMinutes(state.session.start_at, (state.session as { end_at?: string | null }).end_at),
+      );
+      if (conflict) throw new Error(`SPLIT_HALVES_SEGMENTS_EXCEED_WINDOW: ${conflict}`);
     }
     // The single-use certificate below already decodes the host's private QR
     // when paid. Avoid fetching/decoding the same image twice per edit.

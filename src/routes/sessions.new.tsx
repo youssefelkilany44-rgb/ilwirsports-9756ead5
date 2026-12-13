@@ -116,6 +116,8 @@ import {
   splitHalvesHasMixedPaymentClasses,
   splitHalvesPriceSummary,
   splitHalvesTierLabel,
+  splitHalvesSegmentsExceedWindow,
+  sessionWindowMinutes,
 } from "@/lib/sessions/split-halves";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -645,7 +647,13 @@ function NewSessionEditor() {
         isValidSessionWindow(form.start_at, form.end_at, Date.now());
     // 1 Format: capacity valid, play format (if required), min games valid
     if (s === 1) return current.capacity >= 2 && minGamesValid() && playFormatValid() &&
-      !(SPLIT_HALVES_RELEASE_ENABLED && form.split_halves && splitHalvesHasMixedPaymentClasses(form.split_halves));
+      !(SPLIT_HALVES_RELEASE_ENABLED && form.split_halves && splitHalvesHasMixedPaymentClasses(form.split_halves)) &&
+      // F62: a package ladder that outlasts the session cannot leave this step.
+      !(SPLIT_HALVES_RELEASE_ENABLED && form.split_halves &&
+        splitHalvesSegmentsExceedWindow(
+          form.split_halves,
+          sessionWindowMinutes(form.start_at, form.end_at),
+        ));
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
     // 3 Community & Access: fee and QR are one setting. Everything else on
@@ -706,6 +714,13 @@ function NewSessionEditor() {
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves &&
       splitHalvesHasMixedPaymentClasses(createForm.split_halves)) {
       return toast.error(t("sessions.create.err.splitMixedPricing"));
+    }
+    if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves) {
+      const splitWindowConflict = splitHalvesSegmentsExceedWindow(
+        createForm.split_halves,
+        sessionWindowMinutes(createForm.start_at, createForm.end_at),
+      );
+      if (splitWindowConflict) return toast.error(splitWindowConflict);
     }
     if (!canAdvance(1)) return toast.error(t("sessions.create.err.setCapacityFormat"));
     if (SPLIT_HALVES_RELEASE_ENABLED && createForm.split_halves && !createForm.lineup?.enabled) {
@@ -2079,6 +2094,7 @@ function FormatStep({
       )}
 
       {SPLIT_HALVES_RELEASE_ENABLED && isFootballish && splitHalvesHostingAllowed && (
+        <>
         <SplitHalvesHostSetup
           sportName={form.sport_name}
           value={form.split_halves ?? null}
@@ -2096,6 +2112,24 @@ function FormatStep({
             )
           }
         />
+        {(() => {
+          // F62: say it here, next to the packages, instead of leaving a disabled Next with no
+          // reason. Same sentence the server refuses with.
+          const conflict = form.split_halves
+            ? splitHalvesSegmentsExceedWindow(
+                form.split_halves,
+                sessionWindowMinutes(form.start_at, form.end_at),
+              )
+            : null;
+          if (!conflict) return null;
+          return (
+            <p role="alert" className="flex items-start gap-1.5 text-[11px] text-amber-300/80">
+              <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
+              <span>{conflict}</span>
+            </p>
+          );
+        })()}
+        </>
       )}
 
       <TeamsLineupStep

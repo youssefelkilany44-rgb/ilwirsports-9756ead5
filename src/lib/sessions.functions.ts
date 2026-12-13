@@ -18,7 +18,7 @@ import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 import { SESSION_LIST_WITH_SPORT, RELATED_SESSION_LIST_SELECT } from "@/lib/sessions-list-projection";
 import { singleVisibleSeriesOccurrence } from "@/lib/session-series-visibility";
-import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesHasMixedPaymentClasses, splitHalvesPriceForChoice } from "@/lib/sessions/split-halves";
+import { SPLIT_HALVES_RELEASE_ENABLED, parseSplitHalvesForSport, splitHalvesHasMixedPaymentClasses, splitHalvesPriceForChoice, splitHalvesSegmentsExceedWindow, sessionWindowMinutes } from "@/lib/sessions/split-halves";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -239,6 +239,15 @@ export const createSessionCore = createServerOnlyFn(async (supabase: any, userId
     }
     const splitConfig = parseSplitHalvesForSport(sportName, data.split_halves);
     if (splitConfig) {
+      // F62: the package ladder must fit the session it is sold for. Same helper the edit path
+      // uses, so the wizard, the MCP connector and the edit panel cannot disagree.
+      const splitWindowConflict = splitHalvesSegmentsExceedWindow(
+        splitConfig,
+        sessionWindowMinutes(data.start_at, data.end_at ?? null),
+      );
+      if (splitWindowConflict) {
+        throw new Error(`SPLIT_HALVES_SEGMENTS_EXCEED_WINDOW: ${splitWindowConflict}`);
+      }
       if (splitHalvesHasMixedPaymentClasses(splitConfig)) {
         throw new Error("SPLIT_HALVES_MIXED_PAYMENT_UNSUPPORTED: each package must be paid, or all must be free.");
       }

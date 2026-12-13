@@ -122,6 +122,49 @@ export function splitHalvesPriceSummary(config: SplitHalvesConfig): string {
     .join(" · ");
 }
 
+/**
+ * F62: a package ladder and a session window must not contradict each other.
+ *
+ * `halves_count` is the number of segments and the last package is labelled FULL, so the ladder
+ * promises `halves_count` segments of `segment_minutes_note` minutes each. When that product is
+ * longer than the session itself, FULL is selling time the session does not have: 3 segments of
+ * 45 minutes inside a 90-minute session is 135 minutes of football sold in 90.
+ *
+ * Deliberately NOT inside `splitHalvesConfigSchema`. That schema also parses the row already
+ * stored, so a session saved before this check existed would fail as
+ * SPLIT_HALVES_BAD_PERSISTED_CONFIG on load and its host could not open the panel to fix it.
+ * The window is not part of the config either, so the schema never sees it. Save paths call this;
+ * read paths must not.
+ *
+ * Returns null when the ladder fits, or one sentence naming both numbers when it does not.
+ */
+export function splitHalvesSegmentsExceedWindow(
+  config: Pick<SplitHalvesConfig, "halves_count" | "segment_minutes_note">,
+  windowMinutes: number,
+): string | null {
+  const note = config.segment_minutes_note;
+  if (note == null) return null;
+  if (!Number.isFinite(windowMinutes) || windowMinutes <= 0) return null;
+  const promised = config.halves_count * note;
+  if (promised <= windowMinutes) return null;
+  return (
+    `These packages do not fit this session: ${config.halves_count} segments of ${note} minutes ` +
+    `is ${promised} minutes, but the session is ${Math.round(windowMinutes)} minutes. ` +
+    `Shorten the segments, offer fewer of them, or lengthen the session.`
+  );
+}
+
+/** Minutes between a session's start and end, or 0 when either is missing or out of order. */
+export function sessionWindowMinutes(
+  startAt: string | null | undefined,
+  endAt: string | null | undefined,
+): number {
+  const start = startAt ? Date.parse(startAt) : NaN;
+  const end = endAt ? Date.parse(endAt) : NaN;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+  return (end - start) / 60_000;
+}
+
 export function initialSplitHalvesDraft(halvesCount: 2 | 3 | 4 = 3): SplitHalvesConfig {
   return splitHalvesConfigSchema.parse({
     enabled: true,
