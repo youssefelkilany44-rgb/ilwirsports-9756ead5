@@ -487,13 +487,22 @@ async function completeTournamentIfDone(supabase: any, tournamentId: string) {
       }
       try {
         await supabase.from("admin_audit_log").insert({
+          // NIL uuid: the celebration is machine-triggered at completion. No human identity
+          // exists at this point. NIL means exactly that - never "we did not look".
+          actor_id: "00000000-0000-0000-0000-000000000000",
           action: "tournament.champion_celebrated",
-          target_type: "tournament",
-          target_id: tournamentId,
-          metadata: { winner_user_id: winnerUserId } as any,
-        } as any);
-      } catch {
-        /* audit best-effort */
+          resource_type: "tournaments",
+          resource_id: tournamentId,
+          metadata: { winner_user_id: winnerUserId },
+        } as never);
+      } catch (e) {
+        // Loud, and still non-blocking: the tournament is complete either way, but a missing
+        // audit row must not be silent again.
+        console.error("[tournament] champion audit insert failed", {
+          tournament_id: tournamentId,
+          winner_user_id: winnerUserId,
+          error: (e as Error)?.message ?? String(e),
+        });
       }
     }
   }
