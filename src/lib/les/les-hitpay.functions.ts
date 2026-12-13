@@ -125,8 +125,13 @@ export const startLesHitpayCheckout = createServerFn({ method: "POST" })
     await supabaseAdmin.from("les_payment_attempts")
       .update({ provider_ref: provider.id, updated_at: new Date().toISOString() })
       .eq("id", attempt.id);
+    // Stamp the environment this order's money was created in. `mode` is the
+    // same value resolveHitpayRuntime() gave the attempt row above, so the
+    // order and les_payment_attempts cannot disagree about what this was.
+    // Without it the row keeps the column default ('sandbox') and a real LES
+    // payment files as a test: hidden from revenue, refused a courier.
     await supabaseAdmin.from("orders")
-      .update({ payment_method: "hitpay" })
+      .update({ payment_method: "hitpay", payment_mode: mode })
       .eq("id", order.id)
       .eq("store_slug", LES_STORE_SLUG);
 
