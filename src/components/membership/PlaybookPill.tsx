@@ -19,6 +19,16 @@ import { useUserId } from "@/hooks/use-user-id";
 import { isChatSurface } from "@/lib/chat-surface-routes";
 import { claimOverlay, releaseOverlay, useOverlaySuppressed } from "@/lib/overlay-coordinator";
 
+/**
+ * The public /play doorway renders outside the app shell, so there is no
+ * bottom nav for the pill to dock above: it sits on top of the page's own
+ * content (the JOIN button on the top card, the footer links). The doorway is
+ * left clean instead.
+ */
+function isPlayDoorway(pathname: string): boolean {
+  return pathname === "/play" || pathname.startsWith("/play/");
+}
+
 export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -67,6 +77,11 @@ export function PlaybookPill() {
     !dismissed &&
     !completed &&
     !isChatSurface(pathname) &&
+    // /play is the public doorway: it renders without the app shell, so the
+    // fixed pill floats straight over the page content there. It covered the
+    // JOIN label on the top session card at 360px and the footer links at
+    // desktop, so the doorway keeps its own clean surface.
+    !isPlayDoorway(pathname) &&
     !pathname.startsWith("/membership/playbook") &&
     !pathname.startsWith("/membership/success") &&
     !pathname.startsWith("/membership/overview") &&
@@ -93,6 +108,7 @@ export function PlaybookPill() {
   // obstructed by the onboarding chip. This route guard also protects the
   // component when mounted outside the app shell.
   if (isChatSurface(pathname)) return null;
+  if (isPlayDoorway(pathname)) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
   if (pathname.startsWith("/membership/overview")) return null;
