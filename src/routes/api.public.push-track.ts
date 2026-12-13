@@ -20,16 +20,13 @@ export const Route = createFileRoute("/api/public/push-track")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Origin allowlist — service worker / browser only. Blocks arbitrary HTTP
-        // clients replaying notificationId UUIDs to inflate analytics counters.
+        // Origin is a heuristic, not a control - any client can set the header.
+        // The credential is the signed track token, verified below.
         const origin = request.headers.get("origin") || "";
         const referer = request.headers.get("referer") || "";
         const sourceOk =
           ALLOWED_ORIGINS.includes(origin) ||
           ALLOWED_ORIGINS.some((o) => referer.startsWith(o + "/"));
-        if (!sourceOk) {
-          return new Response("Forbidden", { status: 403 });
-        }
         let body: unknown;
         try {
           body = await request.json();
@@ -55,6 +52,16 @@ export const Route = createFileRoute("/api/public/push-track")({
         const { campaignId, notificationId, trackToken, type } = parsed.data;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { verifyPushTrackToken } = await import("@/lib/push-track-token.server");
+
+        // A missing Origin must not drop an honest delivery: a service worker, a
+        // native wrapper or a privacy browser can omit it. A valid signed token is
+        // proof enough on its own.
+        const tokenOk = !!notificationId && verifyPushTrackToken(notificationId, trackToken);
+        if (!sourceOk && !tokenOk) {
+          return new Response("Forbidden", { status: 403 });
+        }
+        let stampedAt: string | null = null;
+        let counted = false;
 
         // Per-user history stamp
         // Only the device that received the push holds the server-signed token
@@ -117,6 +124,7 @@ export const Route = createFileRoute("/api/public/push-track")({
                 .is("opened_at", null)
                 .gte("created_at", since);
             }
+            stampedAt = stamp;
           }
         }
 
@@ -142,22 +150,37 @@ export const Route = createFileRoute("/api/public/push-track")({
                   ? "delivered_count"
                   : null;
           if (col) {
-            const { data: row } = await supabaseAdmin
-              .from("push_campaigns")
-              .select(`id,${col}`)
-              .eq("id", campaignId)
-              .maybeSingle();
-            if (row) {
-              const current = ((row as unknown as Record<string, number>)[col] as number) ?? 0;
+            // Counting by read-modify-write loses increments: many devices ping at
+            // once and both read the same value. The truth is already stamped in
+            // notification_history, so count that instead - exact, and it repairs
+            // every past lost increment the first time a campaign is touched.
+            const stampColFor = {
+              clicked_count: "clicked_at",
+              opened_count: "opened_at",
+              delivered_count: "delivered_at",
+            } as const;
+            const stampCol = stampColFor[col as keyof typeof stampColFor];
+            const { count } = await supabaseAdmin
+              .from("notification_history")
+              .select("id", { count: "exact", head: true })
+              .eq("campaign_id", campaignId)
+              .not(stampCol, "is", null);
+            if (typeof count === "number") {
               await supabaseAdmin
                 .from("push_campaigns")
-                .update({ [col]: current + 1 } as never)
+                .update({ [col]: count } as never)
                 .eq("id", campaignId);
+              counted = true;
             }
           }
         }
 
-        return Response.json({ ok: true });
+        const tracked = ["opened", "clicked", "delivered"].includes(type);
+        return Response.json({
+          ok: true,
+          recorded: stampedAt !== null || counted,
+          ...(tracked ? {} : { reason: "event_not_tracked" }),
+        });
       },
     },
   },

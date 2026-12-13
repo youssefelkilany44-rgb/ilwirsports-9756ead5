@@ -32,7 +32,10 @@ const consentStore: ConsentStore = {
         { onConflict: "user_id" },
       );
     if (error) {
-      console.error("marketing unsubscribe write failed");
+      // Name the row that failed, by id and reason. Without these, "I unsubscribed
+      // and I am still getting email" has no trace to follow. user_id is a uuid,
+      // not an address, so no email lands in the log.
+      console.error("marketing unsubscribe write failed", { user_id: userId, error: error.message });
       return false;
     }
     return true;
