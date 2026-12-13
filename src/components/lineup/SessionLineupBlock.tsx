@@ -388,12 +388,33 @@ export function SessionLineupBlock({
           ?.slots.find((slot) => slot.key === mine.slot)?.label ?? mine.slot)
     : "";
 
+  // What the pitch is about to draw, counted per team. This reads view.spots, the same array
+  // LineupPitch filters by teamIndex, so a tab can never claim a player the field does not show -
+  // and a host can see that a team they are not looking at has somebody on it. No new query.
+  const spotsByTeam: Record<number, number> = {};
+  const awaitingByTeam: Record<number, number> = {};
+  for (const spot of view.spots) {
+    spotsByTeam[spot.teamIndex] = (spotsByTeam[spot.teamIndex] ?? 0) + 1;
+    const tick = spot.tick;
+    const awaiting =
+      !!tick && (tick.symbol === "\u23f3" || /pending|awaiting|needed/i.test(tick.label ?? ""));
+    if (awaiting) {
+      awaitingByTeam[spot.teamIndex] = (awaitingByTeam[spot.teamIndex] ?? 0) + 1;
+    }
+  }
+
   return (
     <section aria-labelledby="lineup-heading" data-session-lineup="pitch" className="space-y-4">
       <h2 id="lineup-heading" className="font-display text-lg text-pearl">
         {t("sessions.lineup.heading")}
       </h2>
-      <LineupTeamTabs teams={view.teams} active={active} onChange={setChosenTeam} />
+      <LineupTeamTabs
+        teams={view.teams}
+        active={active}
+        onChange={setChosenTeam}
+        counts={spotsByTeam}
+        awaitingPayment={awaitingByTeam}
+      />
       {member?.canEdit && (
         <p
           role="note"

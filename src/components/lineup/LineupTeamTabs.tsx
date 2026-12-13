@@ -15,9 +15,23 @@ export type LineupTeamTabsProps = {
   active: number;
   onChange: (teamIndex: number) => void;
   className?: string;
+  /**
+   * Players drawn on each team, keyed by team `index`. Optional, so any other call site of this
+   * component keeps working unchanged: with no `counts` the tab reads exactly as it does today.
+   */
+  counts?: Record<number, number>;
+  /** Of those players, how many are awaiting payment, keyed by team `index`. */
+  awaitingPayment?: Record<number, number>;
 };
 
-export function LineupTeamTabs({ teams, active, onChange, className = "" }: LineupTeamTabsProps) {
+export function LineupTeamTabs({
+  teams,
+  active,
+  onChange,
+  className = "",
+  counts,
+  awaitingPayment,
+}: LineupTeamTabsProps) {
   const { t } = useI18n();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const count = teams.length;
@@ -63,6 +77,10 @@ export function LineupTeamTabs({ teams, active, onChange, className = "" }: Line
       {teams.map((team, position) => {
         const isActive = team.index === active;
         const tone = TONE_CLASSES[teamTone(team.color)];
+        const teamName = team.name || t("sessions.lineup.teamFallback", { n: position + 1 });
+        // Undefined means "this call site passes no counts": keep today's bare dot, no badge.
+        const playerCount = counts?.[team.index];
+        const awaitingCount = awaitingPayment?.[team.index] ?? 0;
         return (
           <button
             key={team.index}
@@ -72,6 +90,11 @@ export function LineupTeamTabs({ teams, active, onChange, className = "" }: Line
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-label={
+              playerCount === undefined
+                ? undefined
+                : `${teamName}, ${t("sessions.lineup.joined", { count: playerCount })}`
+            }
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(team.index)}
             onKeyDown={(e) => onKeyDown(e, position)}
@@ -81,8 +104,23 @@ export function LineupTeamTabs({ teams, active, onChange, className = "" }: Line
                 : "border-border text-mist hover:text-pearl"
             }`}
           >
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tone.dot}`} />
-            {team.name || t("sessions.lineup.teamFallback", { n: position + 1 })}
+            {/* The colour dot becomes the count: same footprint, no extra width on a 320px phone.
+                A gold ring means someone on this team is still awaiting payment. */}
+            {playerCount === undefined ? (
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tone.dot}`} />
+            ) : (
+              <span
+                aria-hidden="true"
+                data-team-count={playerCount}
+                data-team-awaiting={awaitingCount > 0 ? awaitingCount : undefined}
+                className={`grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold leading-none tabular-nums text-onyx ${tone.dot}${
+                  awaitingCount > 0 ? " ring-1 ring-gold" : ""
+                }`}
+              >
+                {playerCount}
+              </span>
+            )}
+            {teamName}
           </button>
         );
       })}
