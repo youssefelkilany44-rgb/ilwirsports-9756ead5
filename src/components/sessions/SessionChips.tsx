@@ -500,7 +500,9 @@ function ChipList({
             data-chip-key={c.key}
             data-testid={testIdForChip}
             className={cn(
-              "inline-flex max-w-[180px] items-center gap-1 rounded-full border font-semibold uppercase tracking-[0.18em]",
+              // min-h keeps every pill the same height whether or not it carries an icon, so a
+              // wrapped row reads as a deliberate grid rather than a ragged stack of sizes.
+              "inline-flex min-h-[22px] max-w-[180px] items-center gap-1 rounded-full border font-semibold uppercase tracking-[0.18em]",
               pad,
               TONE_CLS[c.tone],
               c.pulse && "relative",
