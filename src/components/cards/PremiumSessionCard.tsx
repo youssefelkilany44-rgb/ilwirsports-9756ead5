@@ -891,11 +891,12 @@ function PremiumSessionCardImpl({
         </div>
 
         {/* Unified chip strip — single source of truth. */}
-        {/* F68b: the strip was capped at 8 chips and wrapped, so a busy card grew to four rows
-            ending in a "+1 MORE" pill that only revealed what the card already had room to
-            state. One nowrap row that scrolls sideways keeps every chip one swipe away and the
-            card a fixed height. max={0} so nothing is held back behind the overflow pill. */}
-        <div className="mt-2.5 -mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* F68c: the previous treatment made the strip one nowrap row inside a sideways scroller.
+            On a phone-width card that clipped the last pill at the card edge with no affordance -
+            a half-cut chip reads as a bug, not as "swipe me" - and the negative margin let the
+            row run past the card's own padding. The strip wraps inside the card again, with no
+            chip cap, so every chip is fully drawn and nothing ends in a "+N MORE" pill. */}
+        <div className="mt-2.5">
           <SessionChips
             session={s}
             input={{
@@ -909,7 +910,6 @@ function PremiumSessionCardImpl({
             }}
             hideGroups={cardFeeMode !== "flat" ? ["payment"] : undefined}
             max={0}
-            className="flex-nowrap"
             density="default"
           />
           {cardFeeMode === "checking" && (
