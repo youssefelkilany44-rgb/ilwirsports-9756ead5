@@ -6,7 +6,7 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,8 +17,9 @@ import { withTimeout } from "@/lib/timeout";
 import { bootFcmAfterAuth } from "@/lib/fcm";
 import { VerificationJourneyStrip } from "@/components/identity/VerificationJourneyStrip";
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
+import { OnboardingInviteBanner } from "@/components/onboarding/OnboardingInviteBanner";
 
-import { evaluateTabsAuthGuard, isPublicTabPath } from "@/lib/tabs-auth-guard";
+import { evaluateTabsAuthGuard, isCommerceBrowsePath, isPublicTabPath } from "@/lib/tabs-auth-guard";
 import { buildInternalTarget } from "@/lib/redirect-allowlist";
 
 function TabsPending() {
@@ -61,6 +62,10 @@ function TabsLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const onboardingCheckedFor = useRef<string | null>(null);
+  // Commerce stays browsable for a signed-in account that has not finished
+  // onboarding, so the redirect below is skipped on those paths and this flag
+  // drives an invitation banner instead of a gate.
+  const [onboardingIncomplete, setOnboardingIncomplete] = useState(false);
 
   // Defensive redirect — but only on an EXPLICIT sign-out event from
   // Supabase. A null user after boot can also mean a transient refresh
@@ -159,6 +164,12 @@ function TabsLayout() {
         ms,
       });
       if (data.onboarded === false) {
+        setOnboardingIncomplete(true);
+        // Commerce is browsable and buyable without finishing the identity
+        // flow: a reel, a bio link or a referral signup lands on a product, and
+        // a shopper asked to complete six steps first does not come back. Those
+        // paths get an invitation banner instead of a redirect gate.
+        if (isCommerceBrowsePath(location.pathname)) return;
         // Thread the deep link: a first-time user who signed up from a
         // session/QR/chat link must land back on it after onboarding, not
         // on Home. onboarding.tsx finish() reads search.redirect and
@@ -238,6 +249,12 @@ function TabsLayout() {
   return (
     <AppShell>
       <VerificationJourneyStrip />
+      {onboardingIncomplete && isCommerceBrowsePath(pathname) ? (
+        <OnboardingInviteBanner
+          userId={authBoot.getState().user?.id ?? null}
+          redirectTo={pathname + location.searchStr + location.hash}
+        />
+      ) : null}
       <PushPromptBanner />
       <PageTransition key={pathname}>
         <Outlet />
