@@ -49,8 +49,6 @@ export function isCommerceBrowsePath(pathname: string): boolean {
     path.startsWith("/cart/") ||
     path === "/checkout" ||
     path.startsWith("/checkout/") ||
-    path === "/littleegyptshop" ||
-    path.startsWith("/littleegyptshop/")
   );
 }
 
