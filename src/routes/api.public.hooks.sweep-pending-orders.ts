@@ -86,11 +86,17 @@ async function handler({ request }: { request: Request }) {
 
   const cutoff = new Date(Date.now() - STALE_AFTER_MIN * 60 * 1000).toISOString();
 
+  // Bounded read: PostgREST caps a response at 1000 rows anyway, so an unbounded query
+  // would be silently partial. Take the oldest 500 explicitly and say so in the response,
+  // so a later reader never mistakes "swept 0" for "there was nothing to sweep".
+  const CANDIDATE_CAP = 500;
   const { data: candidates, error: candidatesError } = await supabaseAdmin
     .from("orders")
     .select("id")
     .eq("status", "pending")
-    .lt("created_at", cutoff);
+    .lt("created_at", cutoff)
+    .order("created_at", { ascending: true })
+    .limit(CANDIDATE_CAP);
 
   if (candidatesError) {
     return Response.json({ ok: false, error: candidatesError.message }, { status: 500 });
@@ -210,6 +216,9 @@ async function handler({ request }: { request: Request }) {
     swept: data?.length ?? 0,
     protected: protectedIds.size,
     cutoff,
+    ...(candidateIds.length >= CANDIDATE_CAP
+      ? { truncated: true, note: "candidate cap reached; more remain for the next cycle" }
+      : {}),
   });
 }
 
