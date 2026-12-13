@@ -74,20 +74,54 @@ function mapVenue(v: RawVenue): VenueRow {
   };
 }
 
+/**
+ * Vocabulary per sport, used when a venue has no `venue_sports` link.
+ * Deliberately small and in the languages people actually type in Malaysia.
+ * This is the bridge that makes the seeded directory reachable by category today,
+ * without waiting for a venue_sports backfill.
+ */
+const SPORT_QUERY_SYNONYMS: Record<string, string[]> = {
+  football: ["football", "bola sepak", "padang", "padang bola", "soccer", "field", "pitch", "futsal"],
+  futsal: ["futsal", "futsal court", "court", "padang futsal"],
+  basketball: ["basketball", "bola keranjang", "court", "hoops"],
+  badminton: ["badminton", "badminton court", "shuttle", "shuttlers"],
+  running: ["running", "run", "lari", "track", "treadmill"],
+  cycling: ["cycling", "basikal", "bike", "bicycle", "velodrome"],
+};
+
+function matchesSportVocabulary(v: VenueRow, slug: string): boolean {
+  const words = SPORT_QUERY_SYNONYMS[slug.toLowerCase()] ?? [slug.toLowerCase()];
+  const haystack = `${v.name ?? ""} ${(v as any).address ?? ""}`.toLowerCase();
+  return words.some((w) => w.length >= 4 && haystack.includes(w));
+}
+
 export const searchVenuesFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => SearchInput.parse(d ?? {}))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase } = context as any;
 
-    const baseSelect = data.sportId
-      ? `${VENUE_COLS},venue_sports!inner(sports!inner(slug))`
-      : `${VENUE_COLS},venue_sports(sports(slug))`;
+    // venue_sports is a link table and it can be empty - it is empty today. An inner join
+    // against it returns zero venues for every sport, which is how a category search ends up
+    // showing web results from other states instead of the directory. Read venues first,
+    // resolve the sport in code, and match on the link OR on the sport's own vocabulary.
+    const baseSelect = `${VENUE_COLS},venue_sports(sports(slug))`;
 
     const normCountry = data.country ? data.country.toLowerCase() : null;
 
+    // Resolve the requested sport's slug once, so the filter below can match either the
+    // link table or the vocabulary. A missing sport is not an error: it means no filter.
+    let requestedSportSlug: string | null = null;
+    if (data.sportId) {
+      const { data: sportRow } = await supabase
+        .from("sports")
+        .select("slug")
+        .eq("id", data.sportId)
+        .maybeSingle();
+      requestedSportSlug = (sportRow as { slug?: string } | null)?.slug ?? null;
+    }
+
     let query = supabase.from("venues").select(baseSelect).eq("is_active", true);
-    if (data.sportId) query = query.eq("venue_sports.sport_id", data.sportId);
     if (normCountry) query = query.eq("country", normCountry);
 
     let { data: rows, error } = await query.limit(200);
@@ -105,6 +139,20 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         },
       };
     }
+
+    const applySportFilter = (input: RawVenue[] | null | undefined): RawVenue[] => {
+      const list = (input ?? []) as RawVenue[];
+      if (!requestedSportSlug) return list;
+      return list.filter((v) => {
+        const linked = (v.venue_sports ?? []).some(
+          (vs) => vs.sports?.slug === requestedSportSlug,
+        );
+        // A linked venue always qualifies. An unlinked venue qualifies on vocabulary, which is
+        // the only path that works while venue_sports is empty.
+        return linked || matchesSportVocabulary(mapVenue(v), requestedSportSlug as string);
+      });
+    };
+    rows = applySportFilter(rows);
 
     const primaryCount = rows?.length ?? 0;
     let regionFallback = false;
@@ -128,28 +176,41 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
           .select(baseSelect)
           .eq("is_active", true)
           .eq("ecosystem", ecosystem);
-        if (data.sportId) eco = eco.eq("venue_sports.sport_id", data.sportId);
         const { data: ecoRows } = await eco.limit(200);
-        if (ecoRows && ecoRows.length > 0) {
-          rows = ecoRows;
+        const ecoFiltered = applySportFilter(ecoRows);
+        if (ecoFiltered.length > 0) {
+          rows = ecoFiltered;
           regionFallback = true;
-          fallbackCount = ecoRows.length;
+          fallbackCount = ecoFiltered.length;
           fallbackScope = "ecosystem";
         }
       }
 
       if (!fallbackScope) {
         let fb = supabase.from("venues").select(baseSelect).eq("is_active", true);
-        if (data.sportId) fb = fb.eq("venue_sports.sport_id", data.sportId);
         const { data: fbRows } = await fb.limit(200);
-        rows = fbRows ?? [];
+        rows = applySportFilter(fbRows);
         regionFallback = true;
         fallbackCount = rows.length;
         fallbackScope = "global";
       }
     }
 
-    let mapped = (rows as RawVenue[]).map(mapVenue);
+    // Two active rows for the same ground split results and split popularity counts.
+    // Same name within ~150 m is one venue; keep the verified row.
+    const deduped: RawVenue[] = [];
+    for (const v of (rows ?? []) as RawVenue[]) {
+      const twin = deduped.findIndex(
+        (d) =>
+          (d.name ?? "").trim().toLowerCase() === (v.name ?? "").trim().toLowerCase() &&
+          d.lat != null && d.lng != null && v.lat != null && v.lng != null &&
+          haversineKm({ lat: d.lat, lng: d.lng }, { lat: v.lat, lng: v.lng }) < 0.15,
+      );
+      if (twin === -1) { deduped.push(v); continue; }
+      if (!deduped[twin].verified && v.verified) deduped[twin] = v;
+    }
+
+    let mapped = deduped.map(mapVenue);
     if (data.q) mapped = searchVenues(mapped, data.q);
     const geo =
       typeof data.lat === "number" && typeof data.lng === "number"
@@ -198,11 +259,26 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
       console.warn("[searchVenuesFn] venue_signals enrich failed", e);
     }
 
+    // Distance is primary. Featured is paid placement, not a global winner: it used to sort
+    // ahead of the order rankVenues produced, so a featured venue 300 km away outranked the
+    // ground down the road on a list labelled "near your device". Do not restore the old order
+    // as a bug fix - the bound is deliberate.
+    const bandKm = 25;
+    const distOf = (v: VenueRow) =>
+      geo && v.lat != null && v.lng != null ? haversineKm(geo, { lat: v.lat, lng: v.lng }) : null;
     const indexOrder = new Map(top.map((v, i) => [v.id, i] as const));
     const reranked = [...top].sort((a, b) => {
-      const af = a.featured ? 1 : 0;
-      const bf = b.featured ? 1 : 0;
+      // Distance first: a venue in another state never outranks a local one.
+      const da = distOf(a), db = distOf(b);
+      if (da != null && db != null) {
+        const bandA = Math.floor(da / bandKm), bandB = Math.floor(db / bandKm);
+        if (bandA !== bandB) return bandA - bandB;
+      }
+      // Inside the same band, paid placement and popularity may reorder.
+      const af = a.featured ? 1 : 0, bf = b.featured ? 1 : 0;
       if (af !== bf) return bf - af;
+      const av = (a as any).verified ? 1 : 0, bv = (b as any).verified ? 1 : 0;
+      if (av !== bv) return bv - av;
       const at = signalsById[a.id]?.trending_score ?? 0;
       const bt = signalsById[b.id]?.trending_score ?? 0;
       if (at !== bt) return bt - at;
@@ -221,6 +297,9 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
         primaryCount,
         fallbackCount,
         signalsCount: Object.keys(signalsById).length,
+        // Never let web results pass as directory results: the caller labels them separately.
+        directoryEmpty: reranked.length === 0,
+        sportMatchedByVocabulary: requestedSportSlug !== null && primaryCount === 0,
       },
     };
   });
