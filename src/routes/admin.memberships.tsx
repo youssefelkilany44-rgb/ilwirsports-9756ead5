@@ -250,7 +250,7 @@ function AdminMembershipsRoute() {
           ["Live revenue", k.live_revenue_amount ?? "—"],
           ["Sandbox", k.sandbox_members ?? "Unavailable"],
           ["Grants", k.grant_members ?? "Unavailable"],
-          ["Unreconciled", k.unreconciled_members ?? "Unavailable"],
+          ["Blocked accounts", k.reconciliation_blocked_accounts ?? "Unavailable"],
           ["Past due", k.past_due ?? "Unavailable"],
           ["Pending", k.pending_intents ?? "Unavailable"],
           ["Churn 30d", k.cancelled_30d ?? "Unavailable"],
@@ -265,8 +265,10 @@ function AdminMembershipsRoute() {
         <p className="col-span-2 text-[11px] text-mist md:col-span-7">
           Live revenue is the sum of reconciled live HitPay receipts — money actually collected, not
           a projection. Zero means nobody has paid yet. Sandbox members are test/demo and never
-          revenue. Grants are manual and gifted memberships with no HitPay payment. Unreconciled is
-          anything that fits none of the three and needs a human.
+          revenue. Grants are manual and gifted memberships with no HitPay payment. Blocked accounts
+          counts the accounts a staff grant or gift would be refused for right now, because a pending
+          provider cancel, an active provider subscription, a pending or failed HitPay intent, or a
+          HitPay membership row with no matching cancelled subscription still needs a human.
         </p>
       </section>
 
