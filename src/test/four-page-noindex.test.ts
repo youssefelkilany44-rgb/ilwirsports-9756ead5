@@ -27,11 +27,19 @@ function cityRobots(sport: string, city: string, indexable = true) {
 }
 
 describe("four-page robots exceptions", () => {
-  it("noindexes /sports/football/kuala-lumpur", () => {
-    expect(cityRobots("football", "kuala-lumpur")).toBe("noindex, follow");
+  // 2026-12-14: the hardcoded football city list is gone. These two pages are
+  // noindex because the loader says they are thin (one club, no sessions), not
+  // because a name is in a list - so the sitemap, which asks the same rule, can
+  // no longer disagree with them.
+  it("noindexes /sports/football/kuala-lumpur when the loader says it is thin", () => {
+    expect(cityRobots("football", "kuala-lumpur", false)).toBe("noindex, follow");
   });
-  it("noindexes /sports/football/wangsa-maju", () => {
-    expect(cityRobots("football", "wangsa-maju")).toBe("noindex, follow");
+  it("noindexes /sports/football/wangsa-maju when the loader says it is thin", () => {
+    expect(cityRobots("football", "wangsa-maju", false)).toBe("noindex, follow");
+  });
+  it("does not noindex those cities when they carry real inventory", () => {
+    expect(cityRobots("football", "kuala-lumpur", true)).toBeUndefined();
+    expect(cityRobots("football", "wangsa-maju", true)).toBeUndefined();
   });
   it("noindexes /elite", () => {
     expect(routeHead("src/routes/elite.tsx")().meta.find((entry: { name?: string }) => entry.name === "robots")?.content).toBe("noindex, follow");

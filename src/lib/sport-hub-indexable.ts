@@ -21,7 +21,9 @@ export function isCityHubIndexable(counts: {
   /** Kept for callers that still pass it; no longer affects the decision. */
   cityScopedArticles?: number;
 }): boolean {
-  return counts.sessions > 0 || counts.clubs > 0;
+  // One seeded club is a directory record, not a reason to index a city page.
+  // The bar is a real upcoming session or at least two substantial clubs.
+  return counts.sessions > 0 || counts.clubs >= 2;
 }
 
 /** The robots meta value for a non-indexable (thin/duplicate) hub. */

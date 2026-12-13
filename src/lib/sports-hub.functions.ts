@@ -13,6 +13,19 @@ import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visib
 import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
 import { isSubstantialClub } from "@/lib/club-seo-substance";
 
+/**
+ * Whether a city tuple survives into sitemap-sports.xml.
+ *
+ * The sitemap and the city page used to answer this with two different
+ * comparisons, so /sports/football/kuala-lumpur and /sports/football/wangsa-maju
+ * were submitted while their pages shipped `noindex, follow`. Both now ask
+ * isCityHubIndexable, and sport-hub-sitemap-parity.test.ts asserts the two
+ * answers are equal for every count combination that matters.
+ */
+export function citySurvivesCoverageFilter(counts: { sessions: number; clubs: number }): boolean {
+  return isCityHubIndexable(counts);
+}
+
 const HUB_READ_ERROR = "Unable to load sport hub data. Please try again.";
 
 export interface SportHubPayload {
@@ -349,7 +362,7 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
         const citySlugVal = key.split("|")[1];
         if (!citySlugVal) return true;
         const v = map.get(key);
-        return !!v && (v.sessions > 0 || v.clubs > 0);
+        return !!v && citySurvivesCoverageFilter({ sessions: v.sessions, clubs: v.clubs });
       })
       .map(([key, v]) => {
         const [sport, citySlugVal] = key.split("|");

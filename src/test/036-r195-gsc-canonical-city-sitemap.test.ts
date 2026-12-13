@@ -15,7 +15,12 @@ describe("Spec036 R195: GSC nested canonical and city sitemap recovery", () => {
     // indexable on its own. Pages that open with "0 upcoming sessions, 0 clubs"
     // read as doorway pages to a reviewer regardless of the article below.
     expect(isCityHubIndexable({ sessions: 0, clubs: 0, cityScopedArticles: 1 })).toBe(false);
-    expect(isCityHubIndexable({ sessions: 0, clubs: 1, cityScopedArticles: 0 })).toBe(true);
+    // Changed 14 December 2026: one club and no sessions is a directory
+    // record, not inventory. /sports/football/kuala-lumpur and
+    // /sports/football/wangsa-maju sat at exactly this count and were the
+    // two URLs the sitemap submitted while their pages said noindex.
+    expect(isCityHubIndexable({ sessions: 0, clubs: 1, cityScopedArticles: 0 })).toBe(false);
+    expect(isCityHubIndexable({ sessions: 0, clubs: 2, cityScopedArticles: 0 })).toBe(true);
   });
   it("uses the shared first-party club gate in city head and sports sitemap", () => {
     const code = read("../lib/sports-hub.functions.ts");

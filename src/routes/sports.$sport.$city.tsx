@@ -108,7 +108,11 @@ export const Route = createFileRoute("/sports/$sport/$city")({
         // articles (no city-specific sessions/clubs/articles) is a near-
         // duplicate of every other city for this sport — tell crawlers not to
         // index it, but still follow its links.
-        ...((params.sport === "football" && ["kuala-lumpur", "wangsa-maju"].includes(params.city)) || (loaderData as any).indexable === false
+        // The robots tag comes only from the loader's indexability decision.
+        // This block used to carry a hardcoded football city list, which the
+        // sitemap never saw - so those two cities were submitted while telling
+        // Google to drop them (2026-12-14).
+        ...((loaderData as any).indexable === false
           ? [{ name: "robots", content: "noindex, follow" }]
           : []),
         { property: "og:title", content: title },
