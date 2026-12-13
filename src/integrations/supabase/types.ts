@@ -23589,7 +23589,7 @@ export type Database = {
         | "disputed"
       league_status: "draft" | "open" | "active" | "completed" | "archived"
       league_team_status: "pending_payment" | "confirmed" | "withdrawn"
-      membership_provider: "hitpay" | "manual"
+      membership_provider: "hitpay" | "manual" | "gift"
       membership_status: "active" | "past_due" | "cancelled" | "expired"
       membership_tier: "free" | "plus" | "pro" | "elite"
       mvp_category:
@@ -23915,7 +23915,7 @@ export const Constants = {
       ],
       league_status: ["draft", "open", "active", "completed", "archived"],
       league_team_status: ["pending_payment", "confirmed", "withdrawn"],
-      membership_provider: ["hitpay", "manual"],
+      membership_provider: ["hitpay", "manual", "gift"],
       membership_status: ["active", "past_due", "cancelled", "expired"],
       membership_tier: ["free", "plus", "pro", "elite"],
       mvp_category: [
