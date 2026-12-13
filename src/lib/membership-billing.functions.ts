@@ -158,7 +158,7 @@ async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",b
 }
 export const startMembershipCheckout = createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
- .inputValidator((d:{tier:PaidTier;cycle:"monthly"|"yearly"})=>z.object({tier:PAID_TIER,cycle:CYCLE}).parse(d))
+ .inputValidator((d:{tier:PaidTier;cycle:"monthly"|"yearly";confirm_switch?:boolean})=>z.object({tier:PAID_TIER,cycle:CYCLE,confirm_switch:z.boolean().optional()}).parse(d))
  .handler(async ({data,context})=>{
   const {userId,claims}=context as any;
   if(!uuid(userId))throw Error("membership_actor_unverified");
@@ -185,9 +185,19 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   let c=await claim();
   if(c.ok===false&&c.reason==="switch_required"){
     if(!paidTier(c.sibling_tier)||!uuid(c.sibling_recurring_id))throw Error("membership_switch_unverified");
+    // A switch replaces a subscription the person is already paying for, so it
+    // is a decision, not a side effect. The first call only reports the sibling
+    // that stands in the way; the client asks, then calls again with
+    // confirm_switch. Nothing is cancelled and nothing is charged on the asking
+    // call, and the sibling keeps its perks until the period it was paid for.
+    if(data.confirm_switch!==true)throw Error("switch_required:"+c.sibling_tier);
     const {cancelMembershipAtPeriodEnd}=await import("./membership-cancel.server");
     await cancelMembershipAtPeriodEnd(userId,c.sibling_tier,{recurringId:c.sibling_recurring_id,mode});
     c=await claim();
+    // The sibling is cancelled but still live until the period ends, so the
+    // resolver can refuse a second time. That is a scheduled switch, not a
+    // failure, and the client says so with the date instead of a generic error.
+    if(c.ok===false&&c.reason==="switch_required")throw Error("switch_pending:"+c.sibling_tier);
   }
   if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state)){
     const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation|subscription_reconciliation_required|pending_outcome_reconciliation|price_changed|cancellation_pending)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
