@@ -1,3 +1,15 @@
+-- SUPERSEDED IN PART. Do not run this file on its own.
+--
+-- The admin_membership_kpis function below is the version from before
+-- 20261213130000_membership_kpi_reconciliation_v1. Running this file would
+-- revert the admin strip's reconciliation_blocked_accounts back to the old
+-- unreconciled_members count, which counted membership rows rather than the
+-- accounts the fence actually refuses. Everything else in this file - the
+-- gifting functions, the grant ledger, the resolver helpers - is current.
+--
+-- This file is recorded here because its contents were applied to production
+-- through the SQL editor and had no copy in git. It is history, not a step.
+
 -- R191 (2 of 2) — admin-gifted memberships: evidence, expiry, revoke, honest money.
 --
 -- What this migration does:
