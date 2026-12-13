@@ -17,7 +17,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CalendarX2, Search, Users } from "lucide-react";
+import { CalendarX2, Check, Copy, Search, Users } from "lucide-react";
 import {
   listStaffSessions,
   getStaffSessionRoster,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/admin-sessions-list.functions";
 import { cancelStaffSession } from "@/lib/staff-surfaces.functions";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/admin/sessions")({
   component: AdminSessionsPage,
@@ -222,6 +223,24 @@ function AdminSessionsPage() {
                         {s.capacity ? ` · ${s.capacity} seats` : ""}
                         {s.fee_cents ? ` · ${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? ""}` : ""}
                       </p>
+                      {/* Finished sessions drop out of the public list, so the
+                          row is the only place an operator can get a shareable
+                          link for one. Read-only: two buttons, no navigation. */}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <code className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {shareUrl.sessionById(s.id)}
+                        </code>
+                        <SessionLinkCopyButton
+                          label="Copy link"
+                          value={shareUrl.sessionById(s.id)}
+                          testId="admin-session-copy-url"
+                        />
+                        <SessionLinkCopyButton
+                          label="Copy review link"
+                          value={`${shareUrl.sessionById(s.id)}/review`}
+                          testId="admin-session-copy-review-url"
+                        />
+                      </div>
                     </div>
                     <span
                       data-testid="admin-session-status"
@@ -352,5 +371,40 @@ function AdminSessionsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Copy-to-clipboard for a session URL. Silent failure is fine: the URL is
+ * printed next to the button, so an operator can still select it by hand.
+ */
+function SessionLinkCopyButton({
+  label,
+  value,
+  testId,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        } catch {
+          setCopied(false);
+        }
+      }}
+      className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground"
+    >
+      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+      {copied ? "Copied" : label}
+    </button>
   );
 }
