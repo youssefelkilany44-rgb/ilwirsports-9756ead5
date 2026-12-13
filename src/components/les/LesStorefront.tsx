@@ -87,7 +87,9 @@ function LesCard({
 
   const waLines = [
     t("les.orderGreeting"),
-    `${p.title}${finishes[0] ? ` - ${t(`les.finish.${finishes[0]}`)}` : ""}${sizes[0] ? ` - ${t(`les.size.${sizes[0]}`)}` : ""}${lesHasPrice(p) ? ` - ${formatLesPrice(unitPrice, p.currency)}` : ""}`,
+    // The card message names only what the buyer actually chose: the title and the price.
+    // Finish and size stay on the product page, where the made-to-order flow collects them.
+    `${p.title}${lesHasPrice(p) ? ` - ${formatLesPrice(unitPrice, p.currency)}` : ""}`,
     `https://ilwirsports.app/littleegyptshop/product/${p.slug}`,
   ];
 
