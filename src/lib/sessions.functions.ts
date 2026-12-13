@@ -1700,7 +1700,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         hostIds.length
           ? supabase
               .from("profiles")
-              .select("id,display_name,username,avatar_url,display_tier,is_verified")
+              .select("id,display_name,username,avatar_url,display_tier,is_verified,verified_trigger")
               .in("id", hostIds)
           : Promise.resolve({ data: [] as any[] }),
         venueIds.length
@@ -1718,7 +1718,13 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       ]);
       const hostMap: Record<
         string,
-        { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+        {
+          name: string | null;
+          avatar: string | null;
+          tier: string | null;
+          verified: boolean;
+          verified_trigger: string | null;
+        }
       > = {};
       for (const pr of (profilesRes as any).data ?? []) {
         hostMap[pr.id] = {
@@ -1726,6 +1732,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           avatar: pr.avatar_url ?? null,
           tier: pr.display_tier ?? null,
           verified: !!pr.is_verified,
+          verified_trigger: (pr as any).verified_trigger ?? null,
         };
       }
 
@@ -1790,6 +1797,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           host_id: r.host_id ?? null,
           host_tier: host?.tier ?? null,
           host_is_verified: host?.verified ?? false,
+          host_verified_trigger: host?.verified_trigger ?? null,
 
           venue_badge,
           venue_social,
@@ -2017,7 +2025,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
             .eq("session_id", data.id) : Promise.resolve({ data: [], error: null }),
           supabase
             .from("profiles")
-            .select("id, display_name, avatar_url, username, is_verified, display_tier")
+            .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
             .eq("id", session.host_id)
             .maybeSingle(),
         ]);
@@ -2128,7 +2136,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         if (userIds.length > 0) {
           const { data: profs, error: profsError } = await supabase
             .from("profiles")
-            .select("id, display_name, avatar_url, username, is_verified, display_tier")
+            .select("id, display_name, avatar_url, username, is_verified, verified_trigger, display_tier")
             .in("id", userIds);
           if (profsError) {
             log("warn", "profiles lookup failed", {

@@ -20,6 +20,7 @@ export type PlayerQuickProfile = {
   member_since: string;
   city: string | null;
   is_verified: boolean;
+  verified_trigger: string | null;
   can_organize: boolean;
   sports: Array<{ id: string; name: string; skill_level: string; positions: string[] | null }>;
   clubs: Array<{ id: string; name: string; avatar_url: string | null }>;
@@ -103,7 +104,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       supabase
         .from("profiles")
         .select(
-          "id, display_name, username, avatar_url, bio, created_at, display_tier, is_verified, can_organize",
+          "id, display_name, username, avatar_url, bio, created_at, display_tier, is_verified, verified_trigger, can_organize",
         )
         .eq("id", targetId)
         .maybeSingle(),
@@ -281,6 +282,9 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       member_since: profile.created_at,
       city: priv?.preferred_city ?? priv?.location ?? null,
       is_verified: !!profile.is_verified,
+      // A self check-in sets is_verified with verified_trigger 'qr_checkin'; that is attendance,
+      // not identity, and the tick derivation needs the raw trigger to tell them apart.
+      verified_trigger: (profile as any).verified_trigger ?? null,
       can_organize: !!profile.can_organize,
       sports,
       clubs,

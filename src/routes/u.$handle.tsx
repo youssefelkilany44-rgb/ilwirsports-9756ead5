@@ -33,7 +33,7 @@ import { getFullProfile, type FullProfileExtras } from "@/lib/profile-full.funct
 import { requestFriend, respondFriend, unfriend, toggleFollow } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
-import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
@@ -415,7 +415,13 @@ function ProfileView({
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-pearl">
             <span className="truncate">{name}</span>
-            {profile.is_verified && <VerifiedTick size="xs" />}
+            {(() => {
+              // Attendance (a self check-in) is not identity verification. Forward-compatible:
+              // until this profile payload carries `verified_trigger` the derivation returns the
+              // blue tick, which is exactly today's rendering.
+              const variant = getVerifiedVariant(profile as any);
+              return variant ? <VerifiedTick size="xs" variant={variant} /> : null;
+            })()}
           </p>
           <p className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
             @{handle}

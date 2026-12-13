@@ -25,7 +25,8 @@ export function TierName({
   fallbackColor,
   verified = false,
   verifiedSize = "sm",
-  verifiedVariant = "blue",
+  verifiedVariant,
+  verifiedTrigger = null,
 }: {
   name: string | null | undefined;
   tier: DisplayTier | string | null | undefined;
@@ -35,12 +36,23 @@ export function TierName({
   verified?: boolean | null;
   verifiedSize?: VerifiedTickSize;
   verifiedVariant?: VerifiedTickVariant;
+  /**
+   * `profiles.verified_trigger`. A self check-in sets `is_verified` with `'qr_checkin'`, which is
+   * attendance and not identity, so it must not render as the identity tick. Pass the raw value
+   * through from the data layer and let the tick decide; only pass `verifiedVariant` explicitly
+   * to override (gold for officials).
+   */
+  verifiedTrigger?: string | null;
 }) {
   const t = asDisplayTier(tier);
   const mode = useThemePrefsStore((s) => s.mode);
   const label = name ?? "Player";
   const tick = verified ? (
-    <VerifiedTick size={verifiedSize} variant={verifiedVariant} className="ml-1" />
+    <VerifiedTick
+      size={verifiedSize}
+      variant={verifiedVariant ?? (verifiedTrigger === "qr_checkin" ? "attendance" : "blue")}
+      className="ml-1"
+    />
   ) : null;
 
   if (t === "free") {

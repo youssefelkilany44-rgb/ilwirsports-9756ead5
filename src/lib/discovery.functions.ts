@@ -77,12 +77,18 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
     ) as string[];
     const hostMap: Record<
       string,
-      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+      {
+        name: string | null;
+        avatar: string | null;
+        tier: string | null;
+        verified: boolean;
+        verified_trigger: string | null;
+      }
     > = {};
     if (hostIds.length) {
       const { data: hostRows } = await supabase
         .from("profiles")
-        .select("id,display_name,username,avatar_url,display_tier,is_verified")
+        .select("id,display_name,username,avatar_url,display_tier,is_verified,verified_trigger")
         .in("id", hostIds)
         .abortSignal(dbTimeout());
       for (const p of hostRows ?? []) {
@@ -91,6 +97,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
           avatar: (p as any).avatar_url ?? null,
           tier: (p as any).display_tier ?? null,
           verified: !!(p as any).is_verified,
+          verified_trigger: (p as any).verified_trigger ?? null,
         };
       }
     }
@@ -102,6 +109,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
         host_avatar_url: h?.avatar ?? null,
         host_tier: h?.tier ?? null,
         host_is_verified: h?.verified ?? false,
+        host_verified_trigger: h?.verified_trigger ?? null,
       };
     });
 

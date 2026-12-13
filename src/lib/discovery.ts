@@ -32,6 +32,7 @@ export type DiscoverySession = {
   host_avatar_url?: string | null;
   host_tier?: string | null;
   host_is_verified?: boolean | null;
+  host_verified_trigger?: string | null;
   distance_km?: number | null;
 };
 

@@ -73,6 +73,7 @@ export type PremiumSession = {
   host_id?: string | null;
   host_tier?: string | null;
   host_is_verified?: boolean | null;
+  host_verified_trigger?: string | null;
 
   is_host?: boolean | null;
   ai_pick?: boolean | null;
@@ -870,6 +871,7 @@ function PremiumSessionCardImpl({
                   avatarUrl={s.host_avatar_url}
                   tier={s.host_tier}
                   verified={s.host_is_verified ?? undefined}
+                  verifiedTrigger={s.host_verified_trigger ?? undefined}
                   size="xs"
                   className="gap-1.5"
                 />

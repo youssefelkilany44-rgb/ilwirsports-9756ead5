@@ -77,6 +77,7 @@ export interface PlayerChipProps {
   tier?: DisplayTier | string | null;
   handle?: string | null;
   verified?: boolean | null;
+  verifiedTrigger?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "hero";
   /** Right-aligned meta (rank, score, points). */
   meta?: React.ReactNode;
@@ -126,6 +127,7 @@ export function PlayerChip({
   tier,
   handle,
   verified,
+  verifiedTrigger,
   size = "sm",
   meta,
   subline,
@@ -154,6 +156,7 @@ export function PlayerChip({
       name={displayName}
       tier={t}
       verified={verified}
+      verifiedTrigger={verifiedTrigger}
       fallbackColor="text-pearl"
       className={`${NAME_CLS[size]} truncate`}
     />

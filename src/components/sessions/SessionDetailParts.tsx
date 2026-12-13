@@ -17,7 +17,7 @@ import {
 import { BackButton } from "@/components/navigation/BackButton";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
-import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
@@ -568,6 +568,10 @@ export function ParticipantsSection({
           const isSelf = p.user_id === meId;
           const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
           const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
+          // Attendance (a self check-in) is not identity verification. getVerifiedVariant reads
+          // verified_trigger and returns the pin for attendance, the tick for identity, null for
+          // neither - so a checked-in player never shows an identity tick again.
+          const verifiedVariant = getVerifiedVariant(p.profiles as any);
           const relTone =
             rel?.bucket === "great"
               ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-300"
@@ -588,7 +592,7 @@ export function ParticipantsSection({
               />
               <span className="inline-flex items-center gap-0.5 text-[11px] text-pearl">
                 {p.profiles?.display_name ?? t("sd.lineup.playerFallback")}
-                {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}
+                {verifiedVariant ? <VerifiedTick size="xs" variant={verifiedVariant} /> : null}
               </span>
               {/* Host-only: what this player bought and what they paid. The server attaches
                   these to the participant only for the host (see getSessionDetail), so a

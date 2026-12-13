@@ -536,7 +536,13 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   const hostProfilesQ: Promise<
     Record<
       string,
-      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+      {
+        name: string | null;
+        avatar: string | null;
+        tier: string | null;
+        verified: boolean;
+        verified_trigger: string | null;
+      }
     >
   > = Promise.resolve(sessionsQ)
     .then(({ data: sessionRows }) => {
@@ -546,13 +552,19 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       if (hostIds.length === 0) return {};
       return supabase
         .from("profiles")
-        .select("id,display_name,username,avatar_url,display_tier,is_verified")
+        .select("id,display_name,username,avatar_url,display_tier,is_verified,verified_trigger")
         .in("id", hostIds)
         .abortSignal(dbTimeout())
         .then(({ data: hostRows }) => {
           const hostMap: Record<
             string,
-            { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+            {
+              name: string | null;
+              avatar: string | null;
+              tier: string | null;
+              verified: boolean;
+              verified_trigger: string | null;
+            }
           > = {};
           for (const p of hostRows ?? []) {
             hostMap[(p as any).id] = {
@@ -560,6 +572,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
               avatar: (p as any).avatar_url ?? null,
               tier: (p as any).display_tier ?? null,
               verified: !!(p as any).is_verified,
+              verified_trigger: (p as any).verified_trigger ?? null,
             };
           }
           return hostMap;
@@ -745,6 +758,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       host_avatar_url: h?.avatar ?? null,
       host_tier: h?.tier ?? null,
       host_is_verified: h?.verified ?? false,
+      host_verified_trigger: h?.verified_trigger ?? null,
     };
   });
 
