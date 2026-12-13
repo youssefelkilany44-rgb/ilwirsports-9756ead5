@@ -5,6 +5,11 @@
 
 const ALLOWED_ORIGIN = "https://ilwirsports.app";
 const BACKOFF_MS = [250, 750] as const;
+/**
+ * IndexNow looks for the key at <host>/<key>.txt by default; ours is served at a
+ * fixed path instead, so every ping must declare it or verification 404s.
+ */
+export const INDEXNOW_KEY_LOCATION = `${ALLOWED_ORIGIN}/ilwir-indexnow-key.txt`;
 
 export interface IndexingPingResult {
   provider: "google_indexing" | "indexnow";
@@ -67,6 +72,7 @@ export async function pingIndexNow(
         body: JSON.stringify({
           host: "ilwirsports.app",
           key,
+          keyLocation: INDEXNOW_KEY_LOCATION,
           urlList: safeUrls,
         }),
       },
