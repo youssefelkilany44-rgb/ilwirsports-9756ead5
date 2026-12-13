@@ -168,21 +168,28 @@ export function filterVenuesForSport(rows: VenueRow[], sportSlug: string | null 
 /**
  * Token match across name + city + state + address + sport tags.
  *
- * Every whitespace-separated token has to appear somewhere in the haystack; the phrase does
- * not have to appear as one substring. A host types "padang bola sepak" as a description, not
- * as a string that occurs verbatim in a venue name, so the old whole-phrase `includes(q)` threw
- * away every venue that matched and the picker fell through to web results. A single-token
- * query behaves exactly as before, because one token is the same rule.
+ * A host types "padang bola sepak" as a description of what they want, not as a string that
+ * occurs in a venue name - "Padang Merbok" contains "padang" and neither "bola" nor "sepak".
+ * So a venue matches when ANY token appears in its haystack, and the results are ordered by how
+ * many tokens matched. The first version of this fix required every token and still returned an
+ * empty list for the owner's own query, which is why the acceptance test exists: a one-token
+ * query behaves exactly as it always did, because one token is the same rule either way.
  */
 export function searchVenues(rows: VenueRow[], query: string) {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return rows;
-  return rows.filter((v) => {
+  const scored = rows.map((v, i) => {
     const hay = [v.name, v.city ?? "", v.state ?? "", v.address ?? "", ...v.sport_slugs]
       .join(" ")
       .toLowerCase();
-    return tokens.every((tok) => hay.includes(tok));
+    let hits = 0;
+    for (const tok of tokens) if (hay.includes(tok)) hits += 1;
+    return { v, i, hits };
   });
+  return scored
+    .filter((m) => m.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.i - b.i)
+    .map((m) => m.v);
 }
 
 /**
