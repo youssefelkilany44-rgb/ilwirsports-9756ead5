@@ -146,6 +146,8 @@ function deriveState(session: SessionLite): SessionState {
  * window.location.origin or raw UUIDs when a slug / code is available. */
 import { buildSessionShareUrl } from "@/lib/routes";
 import { useI18n } from "@/lib/i18n";
+import { useSessionSplitHalvesCardPrices } from "@/hooks/use-session-split-halves-card-prices";
+import { sessionJoinPrice, type JoinPriceTier } from "@/lib/sessions/join-price";
 function buildSessionUrl(session: SessionLite): string {
   const id = (session.id ?? "").trim();
   if (!id) throw new Error("Missing session id");
@@ -171,6 +173,9 @@ function matchFactLines(
   session: SessionLite,
   spotsLeft: number | undefined,
   glyphs: boolean,
+  /** F66: the session's package ladder, when the caller has it. Without it the fee line is
+   *  unchanged; with it the line quotes the cheapest package and says "from". */
+  splitTiers?: JoinPriceTier[] | null,
 ): string[] {
   const lines: string[] = [];
   const cap = typeof session.capacity === "number" ? session.capacity : null;
@@ -183,12 +188,26 @@ function matchFactLines(
       lines.push(`${glyphs ? "👥 " : ""}${spotsLeft} of ${cap} spots open`);
     }
   }
-  const fee = session.fee_cents ?? 0;
-  if (fee > 0) {
-    lines.push(`${glyphs ? "💵 " : ""}Entry ${(fee / 100).toFixed(2)} ${session.currency ?? "MYR"}`);
-  } else {
+  // F66: one shared decision (lib/sessions/join-price.ts). On a split-halves session fee_cents is
+  // the FULL package price, so quoting it flat tells the reader the session costs the most it can.
+  const price = sessionJoinPrice({
+    fee_cents: session.fee_cents,
+    currency: session.currency,
+    tiers: splitTiers ?? null,
+  });
+  if (price.kind === "from") {
+    lines.push(
+      `${glyphs ? "💵 " : ""}Entry from ${(price.cents / 100).toFixed(2)} ${session.currency ?? "MYR"} (${price.packages})`,
+    );
+  } else if (price.kind === "single") {
+    lines.push(
+      `${glyphs ? "💵 " : ""}Entry ${(price.cents / 100).toFixed(2)} ${session.currency ?? "MYR"}`,
+    );
+  } else if (price.kind === "free") {
     lines.push(`${glyphs ? "🆓 " : ""}Free to play`);
   }
+  // "unknown": the session sells packages and the ladder could not be read. Say nothing about
+  // price rather than print the full-match number as the entry fee.
   return lines;
 }
 
@@ -213,6 +232,8 @@ export function buildWhatsAppCaption(
     posterAttached?: boolean;
     state?: SessionState;
     spotsLeft?: number;
+    /** F66: package ladder, when the caller has it. */
+    splitTiers?: JoinPriceTier[] | null;
   } = {},
 ) {
   const when = fmtWhen(session.start_at);
@@ -238,7 +259,7 @@ export function buildWhatsAppCaption(
   const factLine =
     opts.state === "completed"
       ? ""
-      : matchFactLines(session, opts.spotsLeft, true)
+      : matchFactLines(session, opts.spotsLeft, true, opts.splitTiers)
           .map((l) => `${l}\n`)
           .join("");
   const directions = state === "completed" ? null : venueDirectionsUrl(session);
@@ -264,7 +285,13 @@ export function buildWhatsAppCaption(
 export function buildCopyMessage(
   session: SessionLite,
   url: string,
-  opts: { isHost?: boolean; state?: SessionState; spotsLeft?: number } = {},
+  opts: {
+    isHost?: boolean;
+    state?: SessionState;
+    spotsLeft?: number;
+    /** F66: package ladder, when the caller has it. */
+    splitTiers?: JoinPriceTier[] | null;
+  } = {},
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
@@ -277,7 +304,7 @@ export function buildCopyMessage(
     ? `I'm hosting an ILWIR session.`
     : `You're invited to an ILWIR session.`;
   const hostBlock = host ? (opts.isHost ? `Hosted by ${host} (me).` : `Hosted by ${host}.`) : null;
-  const facts = state === "completed" ? [] : matchFactLines(session, opts.spotsLeft, false);
+  const facts = state === "completed" ? [] : matchFactLines(session, opts.spotsLeft, false, opts.splitTiers);
   const directions = state === "completed" ? null : venueDirectionsUrl(session);
   const lines = [
     `${stateBadge}${intro}`,
@@ -322,6 +349,13 @@ export function ShareSheet({
   joinedCount?: number | null;
 }) {
   const { t } = useI18n();
+  // F66: the share text is the one surface that leaves the app under the host's own name, so it
+  // must not quote the full-match package price as the entry fee. Same ladder the session card
+  // already fetches for this session; no new query shape.
+  const { data: splitTiers } = useSessionSplitHalvesCardPrices(
+    session.id,
+    session.sports?.name ?? "",
+  );
   // For non-PUBLIC sessions the canonical share URL is `/invite/<TOKEN>`.
   // When the host opens the sheet we ensure a primary, non-revoked link
   // invite exists and feed its token into `buildSessionUrl` so we never
@@ -396,8 +430,9 @@ export function ShareSheet({
         isHost,
         posterAttached: !!posterBlobRef.current,
         spotsLeft,
+        splitTiers,
       }),
-    [session, url, state, isHost, spotsLeft],
+    [session, url, state, isHost, spotsLeft, splitTiers],
   );
 
   useEffect(() => {
@@ -463,7 +498,7 @@ export function ShareSheet({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(
-        buildCopyMessage(session, url, { isHost, state, spotsLeft }),
+        buildCopyMessage(session, url, { isHost, state, spotsLeft, splitTiers }),
       );
       toast.success(isHost ? "Host invite copied" : "Invitation copied", {
         description: isHost
@@ -670,8 +705,14 @@ function SharePreviewDialog({
   }, [session.id]);
 
   const copyText = useMemo(
-    () => buildCopyMessage(session, url, { isHost, state: previewState, spotsLeft: slotsLeft ?? undefined }),
-    [session, url, isHost, previewState, slotsLeft],
+    () =>
+      buildCopyMessage(session, url, {
+        isHost,
+        state: previewState,
+        spotsLeft: slotsLeft ?? undefined,
+        splitTiers,
+      }),
+    [session, url, isHost, previewState, slotsLeft, splitTiers],
   );
   const waCaption = useMemo(
     () =>
@@ -680,8 +721,9 @@ function SharePreviewDialog({
         posterAttached: !!posterUrl,
         state: previewState,
         spotsLeft: slotsLeft ?? undefined,
+        splitTiers,
       }),
-    [session, url, isHost, posterUrl, previewState, slotsLeft],
+    [session, url, isHost, posterUrl, previewState, slotsLeft, splitTiers],
   );
 
   const brandedLink = brandedLinkLabel(url, session.title);

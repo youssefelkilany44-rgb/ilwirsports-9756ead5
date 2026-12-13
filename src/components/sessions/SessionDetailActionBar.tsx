@@ -7,6 +7,8 @@ import { evaluateSessionAccess } from "@/lib/session-access";
 import { resolveSessionAccessGate } from "@/lib/session-access-gate";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { directJoinCtaLabel } from "@/lib/session-cta";
+import type { SplitHalvesConfig } from "@/lib/sessions/split-halves";
+import { sessionJoinPrice } from "@/lib/sessions/join-price";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useI18n } from "@/lib/i18n";
 
@@ -49,6 +51,13 @@ export type SessionDetailActionBarProps = {
   onCancelRequest: () => void;
   /** Opens the pre-join dua modal (the route confirms and then calls join). */
   onJoinIntent: () => void;
+  /**
+   * F66: the session's package ladder, when it has one. On a split-halves session `fee_cents` is
+   * the FULL package price by design (the QR attestation binds it), so printing it as a flat
+   * per-person cost tells a player the session costs the most it can cost. Optional: without it
+   * the bar keeps the old line, and a session row that already carries `split_halves` is read too.
+   */
+  splitHalves?: SplitHalvesConfig | null;
 };
 
 export function SessionDetailActionBar({
@@ -71,9 +80,28 @@ export function SessionDetailActionBar({
   onRequestAccess,
   onCancelRequest,
   onJoinIntent,
+  splitHalves = null,
 }: SessionDetailActionBarProps) {
   const s = session;
   const { t, locale } = useI18n();
+  // F66: one decision, shared with the share sheet and the card. See lib/sessions/join-price.ts.
+  const joinPrice = sessionJoinPrice({
+    fee_cents: s?.fee_cents ?? 0,
+    currency: s?.currency ?? "MYR",
+    split_halves: splitHalves ?? (s?.split_halves ?? null),
+  });
+  /**
+   * F66 copy with a self-healing fallback. `t` returns the key itself when no dictionary has it,
+   * and it cannot interpolate a plain-string fallback, so a missing translation would print
+   * "sdab.costFrom" on the join bar - worse than the bug. This renders the English sentence until
+   * the key lands, then switches over on its own.
+   * Keys to add: sdab.costFrom = "Join from {amount}", sdab.costFromPick = "pick {packages}".
+   */
+  const costCopy = (key: string, vars: Record<string, string>, english: string) => {
+    const value = t(key, vars);
+    if (value && value !== key) return value;
+    return english.replace(/\{(\w+)\}/g, (_m, name: string) => vars[name] ?? `{${name}}`);
+  };
   return (
     <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
       {isPastSession ? (
@@ -288,11 +316,21 @@ export function SessionDetailActionBar({
                       {t("sdab.accessUnknown")}
                     </span>
                   ) : null}
-                  {s.fee_cents > 0 && (
+                  {joinPrice.kind === "from" ? (
                     <span className="text-center text-xs text-mist">
-                      {t("sdab.cost", { amount: `${s.currency} ${(s.fee_cents / 100).toFixed(2)}` })}
+                      {costCopy("sdab.costFrom", { amount: joinPrice.amount }, "Join from {amount}")}
+                      {" · "}
+                      {costCopy(
+                        "sdab.costFromPick",
+                        { packages: joinPrice.packages },
+                        "pick {packages}",
+                      )}
                     </span>
-                  )}
+                  ) : joinPrice.kind === "single" ? (
+                    <span className="text-center text-xs text-mist">
+                      {t("sdab.cost", { amount: joinPrice.amount })}
+                    </span>
+                  ) : null}
                 </>
               )}
             </div>
