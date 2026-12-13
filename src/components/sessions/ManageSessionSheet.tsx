@@ -1831,6 +1831,14 @@ function CancelView({
     },
     onError: (e: any) => {
       console.error("[manage-session] cancel error", e);
+      // A session that has already ended is refused by the server. Telling the
+      // host to "try again" asks for the one action that can never succeed, so
+      // when that is the refusal, show the server's own sentence instead.
+      const message = String((e as any)?.message ?? "");
+      if (message.includes("already ended")) {
+        toast.error(t("manage.cancel.toastFail"), { description: message });
+        return;
+      }
       toast.error(t("manage.cancel.toastFail"), { description: t("manage.cancel.toastFailDesc") });
     },
   });
