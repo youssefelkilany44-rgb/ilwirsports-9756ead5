@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
 import { staticGuidesForSport } from "@/lib/static-guides";
+import { isServedPath } from "@/lib/served-sport-city";
 import type { CityEditorialLink } from "@/lib/city-editorial-links";
 import type { CitySessionSummary } from "@/lib/city-seo-content";
 import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
@@ -220,12 +221,19 @@ export function SportLanding(props: SportLandingProps) {
               label: `${sport} sessions in ${c}`,
             }),
           )}
-          clubs={cities.slice(0, 5).map(
-            (c): GraphItem => ({
-              href: `/${slugify(sport)}-${slugify(c)}`,
-              label: `${sport} clubs in ${c}`,
-            }),
-          )}
+          clubs={cities
+            .slice(0, 5)
+            .map(
+              (c): GraphItem => ({
+                href: `/${slugify(sport)}-${slugify(c)}`,
+                label: `${sport} clubs in ${c}`,
+              }),
+            )
+            // Only link a city page that has a route file. /sports-malaysia
+            // renders this shell with sport="Sports", which used to build
+            // /sports-petaling-jaya and friends - five 404s per landing page
+            // (site-checks, 14 Dec 2026).
+            .filter((item) => isServedPath(item.href))}
           tournaments={[
             { href: "/tournaments", label: `All ${sport.toLowerCase()} tournaments` },
             {
