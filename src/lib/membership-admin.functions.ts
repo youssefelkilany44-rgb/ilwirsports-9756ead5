@@ -322,12 +322,24 @@ export const adminGrantTimedMembership = createServerFn({ method: "POST" })
 
 // Provider-first admin path. The SQL revoke/reset guard repeats the ledger
 // check under the same actor lock to close races with a new checkout.
-async function cancelActiveProviderForAdmin(userId:string,tier?:"plus"|"pro"|"elite"){
+async function cancelActiveProviderForAdmin(userId:string,tier?:"plus"|"pro"|"elite",chosenRecurringId?:string){
   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
   const db=supabaseAdmin as any;
   let query=db.from("membership_provider_subscriptions").select("user_id,tier,recurring_billing_id,status").eq("user_id",userId).eq("status","active");
   if(tier)query=query.eq("tier",tier);
   const {data:rows,error}=await query;
+  // R192: an admin may name the exact subscription to cancel when the ledger is ambiguous.
+  // That is the only way the ambiguity is ever resolved from the console; nothing here
+  // picks a row on the admin's behalf, and an id that is not an active row for this member
+  // is refused rather than ignored.
+  if(chosenRecurringId){
+    if(error||!Array.isArray(rows))throw Error("membership_admin_provider_unverified");
+    const chosen=(rows as any[]).filter((r)=>r.recurring_billing_id===chosenRecurringId&&r.user_id===userId);
+    if(chosen.length!==1)throw Error("membership_admin_provider_unverified");
+    const {cancelMembershipAtPeriodEnd}=await import("./membership-cancel.server");
+    await cancelMembershipAtPeriodEnd(userId,chosen[0].tier,{recurringId:chosen[0].recurring_billing_id});
+    return;
+  }
   if(error||!Array.isArray(rows)||rows.length>1)throw Error("membership_admin_provider_unverified");
   for(const row of rows){
     if(row.user_id!==userId||row.status!=="active"||!["plus","pro","elite"].includes(row.tier)||typeof row.recurring_billing_id!=="string"||(tier&&row.tier!==tier))throw Error("membership_admin_provider_unverified");
@@ -347,6 +359,10 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
           tier: TIER,
           hard: z.boolean().optional(),
           note: z.string().max(500).optional(),
+          // R192: set only after the admin has resolved an ambiguous provider ledger in
+          // the conflict panel. Omitted means "use the single active subscription", which
+          // is exactly today's behaviour.
+          provider_recurring_id: z.string().min(1).max(200).optional(),
         }),
         d,
       ),
@@ -355,7 +371,7 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabase, userId } = context as any;
     const before = await snapshotMembership(data.user_id, data.tier);
-    await cancelActiveProviderForAdmin(data.user_id,data.tier);
+    await cancelActiveProviderForAdmin(data.user_id,data.tier,data.provider_recurring_id);
     const { error } = await supabase.rpc("admin_revoke_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -451,6 +467,113 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
     return cancelMembershipAtPeriodEnd((context as any).userId, data.tier);
   });
 
+/**
+ * R192 — provider ledger conflict surface.
+ *
+ * `adminRevokeMembership` and `adminResetTestMembership` both refuse with
+ * `membership_admin_provider_unverified` when the provider ledger cannot be resolved: more than
+ * one active provider subscription for the tier, or a row whose `recurring_billing_id` is not a
+ * usable string. That refusal is correct - the alternative is cancelling a subscription nobody
+ * chose - but until now it was also a dead end, because the console showed the error and nothing
+ * else, and the only repair was a database job.
+ *
+ * These two functions close that dead end without ever choosing a row on the admin's behalf.
+ * `adminListProviderSubscriptions` shows every row with its tier, its reference and what is wrong
+ * with it. `adminCancelProviderSubscription` cancels exactly the row the admin named, through the
+ * same provider-first bound-cancel path the automatic case uses.
+ */
+export const adminListProviderSubscriptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    parseOrFriendly(
+      "adminListProviderSubscriptions",
+      z.object({ user_id: z.string().uuid(), tier: TIER.optional() }),
+      d,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    let query = db
+      .from("membership_provider_subscriptions")
+      .select("id,user_id,tier,status,recurring_billing_id,created_at,updated_at")
+      .eq("user_id", data.user_id)
+      .order("created_at", { ascending: false });
+    if (data.tier) query = query.eq("tier", data.tier);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    const all = (rows ?? []) as any[];
+    const active = all.filter((r) => r.status === "active");
+    const hasUsableReference = (r: any) =>
+      typeof r.recurring_billing_id === "string" && r.recurring_billing_id.trim().length > 0;
+    return {
+      rows: all.map((r) => ({
+        ...r,
+        problem:
+          r.status !== "active"
+            ? null
+            : !hasUsableReference(r)
+              ? "no_provider_reference"
+              : active.length > 1
+                ? "duplicate_active_for_tier"
+                : null,
+      })),
+      active_count: active.length,
+      // The revoke stays blocked until this is false, which is the whole point: the admin
+      // resolves the ledger deliberately, then retries the revoke.
+      blocked: active.length > 1 || active.some((r) => !hasUsableReference(r)),
+    };
+  });
+
+export const adminCancelProviderSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    parseOrFriendly(
+      "adminCancelProviderSubscription",
+      z.object({
+        user_id: z.string().uuid(),
+        recurring_billing_id: z.string().min(1).max(200),
+        note: z.string().max(300).optional(),
+      }),
+      d,
+    ),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: row, error } = await db
+      .from("membership_provider_subscriptions")
+      .select("user_id,tier,recurring_billing_id,status")
+      .eq("user_id", data.user_id)
+      .eq("recurring_billing_id", data.recurring_billing_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("No provider subscription matches that reference for this member.");
+    if (row.status !== "active") throw new Error("That subscription is already cancelled.");
+    const { cancelMembershipAtPeriodEnd } = await import("./membership-cancel.server");
+    // Same path the automatic case uses: snapshot with the expected subscription, cancel at the
+    // provider, then finalize. The expected-subscription argument is what makes this the row the
+    // admin chose rather than whichever row the database happened to return.
+    await cancelMembershipAtPeriodEnd(data.user_id, row.tier, { recurringId: row.recurring_billing_id });
+    await auditSafe({
+      actorUserId: userId,
+      action: "membership.provider_subscription_cancelled",
+      targetTable: "membership_provider_subscriptions",
+      targetId: data.user_id,
+      before: { tier: row.tier, recurring_billing_id: row.recurring_billing_id, status: row.status },
+      after: { tier: row.tier, recurring_billing_id: row.recurring_billing_id, status: "cancel_requested" },
+      metadata: {
+        tier: row.tier,
+        recurring_billing_id: row.recurring_billing_id,
+        note: data.note ?? null,
+        reason: "admin_resolved_provider_conflict",
+      },
+    });
+    return { ok: true, tier: row.tier };
+  });
 export const getMyMembershipDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

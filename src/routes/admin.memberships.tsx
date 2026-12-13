@@ -21,6 +21,8 @@ import {
   adminResolveMembershipTarget,
   adminRevokeMembership,
   adminResetTestMembership,
+  adminListProviderSubscriptions,
+  adminCancelProviderSubscription,
 } from "@/lib/membership-admin.functions";
 import { approveMembershipIntent } from "@/lib/membership-billing.functions";
 import { describeMembershipIntentMoney } from "@/lib/membership-finance-read";
@@ -56,6 +58,36 @@ function AdminMembershipsRoute() {
   const grantFn = useServerFn(adminGrantTimedMembership);
   const revokeFn = useServerFn(adminRevokeMembership);
   const resetFn = useServerFn(adminResetTestMembership);
+  const providerListFn = useServerFn(adminListProviderSubscriptions);
+  const providerCancelFn = useServerFn(adminCancelProviderSubscription);
+
+  // R192: opened when a revoke or reset is refused with membership_admin_provider_unverified.
+  // The panel lists every provider row for the member and cancels only the row the admin picks.
+  // It never chooses a row itself, and it changes no membership state.
+  const [providerConflict, setProviderConflict] = useState<{
+    user_id: string;
+    tier?: "plus" | "pro" | "elite";
+  } | null>(null);
+
+  const providerRows = useQuery({
+    queryKey: ["admin-mem-provider-rows", providerConflict?.user_id, providerConflict?.tier],
+    enabled: !!providerConflict,
+    queryFn: () =>
+      providerListFn({
+        data: { user_id: providerConflict!.user_id, ...(providerConflict!.tier ? { tier: providerConflict!.tier } : {}) },
+      }),
+  });
+
+  const cancelProviderRow = useMutation({
+    mutationFn: (vars: { user_id: string; recurring_billing_id: string }) =>
+      providerCancelFn({ data: { ...vars, note: "admin resolved provider conflict" } }),
+    onSuccess: () => {
+      toast.success("Subscription cancelled at the provider");
+      qc.invalidateQueries({ queryKey: ["admin-mem-provider-rows"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not cancel that subscription"),
+  });
   const approveFn = useServerFn(approveMembershipIntent);
 
   const kpi = useQuery({
@@ -124,7 +156,16 @@ function AdminMembershipsRoute() {
       qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
       qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Revoke failed"),
+    onError: (e: any, vars: { user_id: string; tier: "plus" | "pro" | "elite"; hard: boolean }) => {
+      const msg = String(e?.message ?? "");
+      // The guard refused because the provider ledger cannot be resolved. Show the rows so the
+      // admin can cancel the one they mean; do not retry with a guess.
+      if (msg.includes("membership_admin_provider_unverified")) {
+        setProviderConflict({ user_id: vars.user_id, tier: vars.tier });
+        return;
+      }
+      toast.error(msg || "Revoke failed");
+    },
   });
 
   const reset = useMutation({
@@ -134,7 +175,14 @@ function AdminMembershipsRoute() {
       qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
       qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Reset failed"),
+    onError: (e: any, user_id: string) => {
+      const msg = String(e?.message ?? "");
+      if (msg.includes("membership_admin_provider_unverified")) {
+        setProviderConflict({ user_id });
+        return;
+      }
+      toast.error(msg || "Reset failed");
+    },
   });
 
   const approve = useMutation({
@@ -380,6 +428,90 @@ function AdminMembershipsRoute() {
           </tbody>
         </table>
       </section>
+
+      {providerConflict && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Provider billing conflict"
+        >
+          <div className="w-full max-w-2xl space-y-3 rounded-2xl border border-amber-400/40 bg-onyx p-4 text-pearl">
+            <div>
+              <h2 className="font-display text-lg font-bold">Provider billing conflict</h2>
+              <p className="mt-1 text-xs leading-relaxed text-mist">
+                The change was refused because the provider ledger for this member cannot be resolved
+                automatically. <strong>Nothing has been cancelled.</strong> Cancel the exact subscription
+                you mean below, then close this and press the same button again.
+              </p>
+            </div>
+            {providerRows.isLoading && <p className="text-xs text-mist">Loading provider rows…</p>}
+            {providerRows.isError && (
+              <p className="text-xs text-rose-300">
+                Could not read the provider rows: {(providerRows.error as any)?.message ?? "unknown error"}
+              </p>
+            )}
+            {providerRows.data?.blocked && (
+              <p className="rounded-md border border-amber-400/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200">
+                {providerRows.data.active_count} active rows. The revoke stays blocked until at most one
+                usable row remains.
+              </p>
+            )}
+            <ul className="divide-y divide-white/10 rounded-md border border-white/10">
+              {(providerRows.data?.rows ?? []).map((r: any) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 px-2 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold uppercase tracking-wide">
+                      {r.tier} · {r.status}
+                    </div>
+                    <div className="truncate text-mist">
+                      {r.recurring_billing_id ? r.recurring_billing_id : "(no provider reference)"}
+                    </div>
+                    {r.problem && (
+                      <div className="text-rose-300">
+                        {r.problem === "no_provider_reference"
+                          ? "No usable recurring_billing_id - cannot be cancelled at the provider"
+                          : "Duplicate active subscription for this tier"}
+                      </div>
+                    )}
+                  </div>
+                  {r.status === "active" && r.recurring_billing_id ? (
+                    <button
+                      className="shrink-0 rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/5"
+                      disabled={cancelProviderRow.isPending}
+                      onClick={() => {
+                        if (
+                          !confirm(
+                            `Cancel the ${r.tier} subscription ${r.recurring_billing_id} at the provider?\n\nThis cancels one subscription only. The member keeps access until the period ends.`,
+                          )
+                        )
+                          return;
+                        cancelProviderRow.mutate({
+                          user_id: providerConflict.user_id,
+                          recurring_billing_id: r.recurring_billing_id,
+                        });
+                      }}
+                    >
+                      Cancel this subscription
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+              {(providerRows.data?.rows ?? []).length === 0 && !providerRows.isLoading && (
+                <li className="px-2 py-2 text-xs text-mist">No provider rows for this member.</li>
+              )}
+            </ul>
+            <div className="flex justify-end">
+              <button
+                className="rounded-md border border-white/15 px-3 py-1.5 text-xs hover:bg-white/5"
+                onClick={() => setProviderConflict(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
