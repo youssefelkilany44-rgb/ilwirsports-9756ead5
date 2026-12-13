@@ -96,6 +96,31 @@ export const unsubscribeFcmTopic = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // F-#48: the Firebase call below acts on whatever token it is handed, and only the local delete
+    // is scoped to this user. Without this check any signed-in account can silence another player's
+    // push notifications by supplying their token, and the delete that follows matches nothing, so
+    // the act leaves no trace on our side. Same ownership test subscribeFcmTopic already applies.
+    //
+    // Two sources because a token can legitimately be missing from one of them: the registration row
+    // is removed on sign-out, while the topic subscription row can outlive it. Either one belonging
+    // to this user is proof enough to let them unsubscribe it.
+    const { data: ownedToken, error: ownedTokenErr } = await supabase
+      .from("fcm_tokens")
+      .select("user_id")
+      .eq("token", data.token)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (ownedTokenErr) throw new Error(ownedTokenErr.message);
+    if (!ownedToken) {
+      const { data: ownedSub, error: ownedSubErr } = await supabase
+        .from("fcm_topic_subscriptions")
+        .select("user_id")
+        .eq("token", data.token)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (ownedSubErr) throw new Error(ownedSubErr.message);
+      if (!ownedSub) return { ok: false as const, error: "token_not_owned" };
+    }
     const { unsubscribeTokensFromTopic } = await import("./fcm.server");
     const result = await unsubscribeTokensFromTopic(data.topic, [data.token]);
     if (!result.ok) {
