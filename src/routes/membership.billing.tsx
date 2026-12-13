@@ -176,6 +176,12 @@ function BillingPage() {
               <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
               {m?.status ? <StatusPill status={m.status} /> : null}
             </div>
+            {membership.tierSource === "provider" ? (
+              <p className="mt-1 text-xs text-mist" data-testid="billing-provider-source">
+                Active with your payment provider. Receipts below can lag behind a charge by a few
+                minutes.
+              </p>
+            ) : null}
             {m?.provider === "gift" ? (
               <>
                 <p className="mt-2 text-sm text-mist">
@@ -203,6 +209,13 @@ function BillingPage() {
         ) : (
           <p className="mt-2 text-sm text-mist">{t("membership.noActive")}</p>
         )}
+        <Link
+          to={"/membership" as never}
+          className="mt-3 inline-flex min-h-11 items-center text-xs font-semibold underline"
+          data-testid="billing-change-plan"
+        >
+          {tier && tier !== "free" ? "Change or upgrade plan →" : "See plans →"}
+        </Link>
         {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" && m.provider === "hitpay" && Boolean((m as any).recurring_billing_id) ? (
           <button
             onClick={() => {
