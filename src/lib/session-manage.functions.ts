@@ -696,6 +696,15 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
+    // A session that has already ended cannot be cancelled. Cancelling one flips
+    // completed -> cancelled, which erases it from the completed-session trust
+    // counts, and on a paid session it records refund obligations for a game that
+    // was actually played. Same refusal the RPC carries (20261213180000), same
+    // wording, because the host console never calls the RPC: it updates the row
+    // directly, so the guard has to live here too.
+    if (current.end_at && new Date(current.end_at).getTime() < Date.now()) {
+      throw new Error("This session has already ended");
+    }
 
     const { error } = await supabaseAdmin
       .from("sessions")
