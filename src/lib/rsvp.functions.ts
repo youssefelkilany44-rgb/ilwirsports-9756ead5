@@ -356,7 +356,7 @@ export interface VenuePrayerContext {
     minutes_gap: number;
   } | null;
   venue_name: string | null;
-  reason?: "no_venue" | "no_coords" | "unavailable" | "no_tz" | "no_window" | null;
+  reason?: "no_venue" | "no_coords" | "unavailable" | "no_tz" | "no_window" | "no_times" | null;
   /** True only after the caller's current session visibility was verified. */
   access_verified?: boolean;
   /** Provider authority and approximate coordinate-to-zone mapping are separate facts. */
@@ -738,7 +738,12 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         label: null,
         time: null,
         before_kickoff: false,
-        reason: noTz ? "no_tz" : "no_window",
+        // Three different worlds used to leave through this one exit. A lookup that answered but
+        // carried no usable time for any of the three days is a state we could not check, and
+        // PlayerPrayerCard would have narrated it as "no fard prayer falls near kickoff" - a finding
+        // we did not earn. It gets its own reason, which falls through to the cannot-check sentence.
+        // "no_window" now means only what it says: we read the times and none fell within six hours.
+        reason: noTz ? "no_tz" : candidates.length === 0 ? "no_times" : "no_window",
         display_prayer: displayPrayer,
         venue_name: venueName,
         minutes_before_kickoff: null,
