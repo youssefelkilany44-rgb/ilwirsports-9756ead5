@@ -165,15 +165,23 @@ export function filterVenuesForSport(rows: VenueRow[], sportSlug: string | null 
   return rows.filter((v) => v.sport_slugs.includes(s));
 }
 
-/** Substring match across name + city + state + sport tags. */
+/**
+ * Token match across name + city + state + address + sport tags.
+ *
+ * Every whitespace-separated token has to appear somewhere in the haystack; the phrase does
+ * not have to appear as one substring. A host types "padang bola sepak" as a description, not
+ * as a string that occurs verbatim in a venue name, so the old whole-phrase `includes(q)` threw
+ * away every venue that matched and the picker fell through to web results. A single-token
+ * query behaves exactly as before, because one token is the same rule.
+ */
 export function searchVenues(rows: VenueRow[], query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return rows;
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return rows;
   return rows.filter((v) => {
     const hay = [v.name, v.city ?? "", v.state ?? "", v.address ?? "", ...v.sport_slugs]
       .join(" ")
       .toLowerCase();
-    return hay.includes(q);
+    return tokens.every((tok) => hay.includes(tok));
   });
 }
 
