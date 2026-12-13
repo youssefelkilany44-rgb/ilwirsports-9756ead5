@@ -24,6 +24,31 @@ function readRef(): string | null {
     return null;
   }
 }
+
+/**
+ * The ref can arrive two ways: directly as `?ref=<uuid>`, or wrapped inside the
+ * onboarding gate's `?redirect=<path>` - because an account that has not finished
+ * onboarding is sent to /onboarding with its deep link moved into a parameter, and
+ * a brand-new signup is exactly who a referral link is for. Reading only the first
+ * shape dropped the referral silently: verified 2026-12-13 on two QA accounts that
+ * landed on /onboarding?redirect=%2F%3Fref%3D<uuid> with no ilwir_ref stored and no
+ * referral_events row created.
+ */
+function refFromUrl(): string | null {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const direct = sp.get("ref");
+    if (direct && UUID_RE.test(direct)) return direct;
+    const wrapped = sp.get("redirect");
+    if (!wrapped) return null;
+    const q = wrapped.indexOf("?");
+    if (q === -1) return null;
+    const nested = new URLSearchParams(wrapped.slice(q + 1)).get("ref");
+    return nested && UUID_RE.test(nested) ? nested : null;
+  } catch {
+    return null;
+  }
+}
 function clearRef(): void {
   try {
     window.localStorage.removeItem(REF_KEY);
@@ -40,8 +65,8 @@ export function ReferralBridge() {
   // Capture ?ref while still a guest.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const ref = new URLSearchParams(window.location.search).get("ref");
-    if (ref && UUID_RE.test(ref)) {
+    const ref = refFromUrl();
+    if (ref) {
       try {
         window.localStorage.setItem(REF_KEY, ref);
       } catch {
