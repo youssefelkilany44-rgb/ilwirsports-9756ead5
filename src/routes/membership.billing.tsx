@@ -200,9 +200,18 @@ function BillingPage() {
               </>
             ) : m?.period_end ? (
               <p className="mt-2 text-sm text-mist">
-                {m.cancel_at_period_end
-                  ? t("membership.endsOn", { date: fmtDate(m.period_end) })
-                  : t("membership.renewsOn", { date: fmtDate(m.period_end) })}
+                {membership.isTrial ? (
+                  // A granted trial is not a renewal: it ends, and nothing is
+                  // charged. Saying "Renews on" would tell a member to expect a
+                  // charge that never comes.
+                  <span data-testid="billing-trial-ends">
+                    {t("membership.trialEndsOn", { date: fmtDate(m.period_end) })}
+                  </span>
+                ) : m.cancel_at_period_end ? (
+                  t("membership.endsOn", { date: fmtDate(m.period_end) })
+                ) : (
+                  t("membership.renewsOn", { date: fmtDate(m.period_end) })
+                )}
               </p>
             ) : null}
           </>

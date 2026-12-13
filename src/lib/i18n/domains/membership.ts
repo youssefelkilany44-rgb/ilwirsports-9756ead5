@@ -4,6 +4,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Current plan",
     "membership.renewsOn": "Renews on {date}",
     "membership.endsOn": "Ends on {date}",
+    "membership.trialEndsOn": "Trial ends on {date}",
     "membership.giftFrom": "Gift from {gifter}",
     "membership.freeTrial": "Free trial",
     "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
@@ -43,6 +44,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Pelan semasa",
     "membership.renewsOn": "Diperbaharui pada {date}",
     "membership.endsOn": "Tamat pada {date}",
+    "membership.trialEndsOn": "Percubaan tamat pada {date}",
     "membership.giftFrom": "Hadiah daripada {gifter}",
     "membership.freeTrial": "Percubaan percuma",
     "membership.giftNoCharge":
@@ -83,6 +85,7 @@ export const membershipCopy = {
     "membership.planCurrent": "الخطة الحالية",
     "membership.renewsOn": "يتجدد في {date}",
     "membership.endsOn": "ينتهي في {date}",
+    "membership.trialEndsOn": "تنتهي التجربة في {date}",
     "membership.giftFrom": "هدية من {gifter}",
     "membership.freeTrial": "تجربة مجانية",
     "membership.giftNoCharge": "بدون رسوم وبدون تجديد تلقائي. لن يتم خصم أي مبلغ عند الانتهاء.",
@@ -120,6 +123,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Paket saat ini",
     "membership.renewsOn": "Diperpanjang pada {date}",
     "membership.endsOn": "Berakhir pada {date}",
+    "membership.trialEndsOn": "Uji coba berakhir pada {date}",
     "membership.giftFrom": "Hadiah dari {gifter}",
     "membership.freeTrial": "Uji coba gratis",
     "membership.giftNoCharge":
@@ -160,6 +164,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Mevcut plan",
     "membership.renewsOn": "{date} tarihinde yenilenir",
     "membership.endsOn": "{date} tarihinde sona erer",
+    "membership.trialEndsOn": "Deneme {date} tarihinde sona erer",
     "membership.giftFrom": "{gifter} tarafından hediye edildi",
     "membership.freeTrial": "Ücretsiz deneme",
     "membership.giftNoCharge":
@@ -202,6 +207,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Current plan",
     "membership.renewsOn": "Renews on {date}",
     "membership.endsOn": "Ends on {date}",
+    "membership.trialEndsOn": "Trial ends on {date}",
     "membership.giftFrom": "Gift from {gifter}",
     "membership.freeTrial": "Free trial",
     "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
@@ -241,6 +247,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Forfait actuel",
     "membership.renewsOn": "Renouvellement le {date}",
     "membership.endsOn": "Se termine le {date}",
+    "membership.trialEndsOn": "L'essai se termine le {date}",
     "membership.giftFrom": "Cadeau de {gifter}",
     "membership.freeTrial": "Essai gratuit",
     "membership.giftNoCharge":
@@ -282,6 +289,7 @@ export const membershipCopy = {
     "membership.planCurrent": "Current plan",
     "membership.renewsOn": "Renews on {date}",
     "membership.endsOn": "Ends on {date}",
+    "membership.trialEndsOn": "Trial ends on {date}",
     "membership.giftFrom": "Gift from {gifter}",
     "membership.freeTrial": "Free trial",
     "membership.giftNoCharge": "No charge and no auto-renew. Nothing is billed when this ends.",
