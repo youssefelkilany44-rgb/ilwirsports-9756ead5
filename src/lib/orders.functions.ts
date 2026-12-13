@@ -805,9 +805,21 @@ export const submitGuestStoreDuitNowProof = createServerFn({ method: "POST" })
       const {inspectStoreReceiptBeforeClaim}=await import("@/lib/duitnow-ocr.server");
       preparedScan=await inspectStoreReceiptBeforeClaim(data.receipt_path,order.total_cents,order.currency,order.payment_mode);
       if(!preparedScan.ok){
-        receipt=await lookup(false);
-        assertManualProofReadOnly(receipt,expected);
-        if(receipt.state==="absent")return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+        // The scanner could not look at the receipt. That is not the same as the scanner looking and
+        // finding a problem, and it must not be treated as one: a customer who has already sent money
+        // by DuitNow gets refused before anything is written, and nothing records that it happened.
+        //
+        // So "unavailable" carries on to the claim and lets the receipt reach manual review, which is
+        // exactly where it went before OCR existed. Every CONTENT verdict - amount mismatch, wrong
+        // recipient, not a completed transfer, missing fields - still refuses here, unchanged.
+        const scannerUnavailable = preparedScan.reason === "receipt_scan_unavailable";
+        if (!scannerUnavailable) {
+          receipt=await lookup(false);
+          assertManualProofReadOnly(receipt,expected);
+          if(receipt.state==="absent")return {ok:false as const,created:false as const,order_id:order.id,actor_id:userId,receipt_path:data.receipt_path,receipt_rejection:preparedScan.reason};
+        } else {
+          receipt=await lookup(true);
+        }
       }else receipt=await lookup(true);
     }
     const verified=verifyManualProofReceipt({...receipt,ok:true,whatsapp_number:null},{...expected,reconcile:false});
