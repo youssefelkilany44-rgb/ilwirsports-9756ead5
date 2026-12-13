@@ -427,7 +427,10 @@ async function handler(campaignId: string | null = null) {
         status: failed > 0 && sent === 0 ? "failed" : "sent",
         sent_count: sent,
         failed_count: failed,
-        delivered_count: sent,
+        // delivered_count is NOT set here. FCM accepting a message is not delivery;
+        // push-track increments this per device that reports the notification shown,
+        // which is the only evidence of delivery we have. Setting it to `sent` here
+        // made the column the sum of two different things.
         error: failed > 0 && sent === 0 ? "push_delivery_failed" : null,
       } as never)
       .eq("id", campaign.id);
