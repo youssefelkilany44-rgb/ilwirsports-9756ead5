@@ -274,6 +274,11 @@ function MembershipLanding() {
   // never turn the press into a dead click: the dialog still opens and the
   // checkout still runs with the cycle the person actually chose.
   const [confirmTrial, setConfirmTrial] = useState<{ tier: PaidTier; cycle: Cycle; attempt: MembershipAttempt | null } | null>(null);
+  // A member who already holds a subscription is switching, not starting. The
+  // server names the sibling that has to be replaced; this dialog asks before
+  // anything is cancelled or charged.
+  const [confirmSwitch, setConfirmSwitch] = useState<{ siblingTier: PaidTier; tier: PaidTier; cycle: Cycle; attempt: MembershipAttempt | null } | null>(null);
+  const switchConfirmed = useRef(false);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const { user } = useAuthReady();
   const navigate = useNavigate();
@@ -357,7 +362,7 @@ function MembershipLanding() {
     [earlyAccessPromoEnabled],
   );
 
-  async function subscribe(tier: PaidTier, requestedCycle: Cycle = cycle, retry = false, selection?: MembershipAttempt) {
+  async function subscribe(tier: PaidTier, requestedCycle: Cycle = cycle, retry = false, selection?: MembershipAttempt, confirmSwitch = false) {
     if (!lifecycle.current.active || activeRequest.current || !hitpayAvailable || recoveryUnavailable) return;
     const current = authBoot.getState();
     if (!current.authConfirmed) return;
@@ -393,10 +398,11 @@ function MembershipLanding() {
     setCheckoutErrorMessage(null);
     setHandoff({tier, cycle: requestedCycle});
     let redirecting = false;
+    switchConfirmed.current = confirmSwitch;
     try {
       const reply = await requestMembershipCheckout({
         attempt, current: () => authBoot.getState(), signal: controller.signal,
-        read: (data, transport) => checkoutFn({data, ...transport}),
+        read: (data, transport) => checkoutFn({data: switchConfirmed.current ? {...data, confirm_switch: true} : data, ...transport}),
         remember: verified => {
           if (!scope()) throw Error("membership_checkout_scope_changed");
           persistMembershipAttempt(window.sessionStorage,verified);
@@ -416,6 +422,29 @@ function MembershipLanding() {
       setHandoff(null);
       const rawMsg = err instanceof Error ? err.message : "";
       console.error("[membership] checkout failed", rawMsg);
+      // A plan switch is a decision the server asks for, not a failure. Show the
+      // sibling plan and the target, and let the person say yes: on confirm the
+      // server cancels the sibling at period end and the checkout continues.
+      const switchAsk = /^switch_required:(plus|pro|elite)$/.exec(rawMsg);
+      if (switchAsk) {
+        const pending = attemptRef.current ?? attempt;
+        if (!pending.intentId) {
+          try { dismissMembershipAttempt(window.sessionStorage, pending); } catch { /* ignore */ }
+          attemptRef.current = null;
+        }
+        setHandoff(null);
+        setBusy(null);
+        setCheckoutError(null);
+        setCheckoutErrorMessage(null);
+        setConfirmSwitch({
+          siblingTier: switchAsk[1] as PaidTier,
+          tier,
+          cycle: requestedCycle,
+          attempt: selection ?? pending,
+        });
+        return;
+      }
+      const switchPending = /^switch_pending:(plus|pro|elite)$/.exec(rawMsg);
       const friendly =
         /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
           ? t("membership.err.sandboxRestricted")
@@ -436,8 +465,8 @@ function MembershipLanding() {
                     // unavailable", which is false: payments work, this account
                     // state needs a plan switch. Say the true thing and send them
                     // to Billing.
-                    : /switch_required/.test(rawMsg)
-                      ? "You're on a free trial of ILWIR+. Moving to a paid plan switches your subscription, and that switch isn't available here yet. Open Billing to manage your plan."
+                    : switchPending
+                      ? `Your ${TIER_LABEL[switchPending[1] as PaidTier]} plan is cancelled and stays active until the end of the period you paid for. You can start ${TIER_LABEL[tier]} after that. Nothing was charged today.`
                       : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
@@ -610,6 +639,44 @@ function MembershipLanding() {
               }}
             >
               Start billing
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {/* A switch replaces a live subscription. Name both plans and say what
+          happens to the one being replaced before anything is cancelled. */}
+      <AlertDialog
+        open={confirmSwitch !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmSwitch(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Switch to {confirmSwitch ? TIER_LABEL[confirmSwitch.tier] : "this plan"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              You already have an active
+              {` ${confirmSwitch ? TIER_LABEL[confirmSwitch.siblingTier] : ""} `}
+              subscription. Switching cancels it at the end of the period you already paid for, and
+              {` ${confirmSwitch ? TIER_LABEL[confirmSwitch.tier] : "the new plan"} `}
+              billing starts today. Nothing is charged until you reach the payment page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              Keep {confirmSwitch ? TIER_LABEL[confirmSwitch.siblingTier] : "my plan"}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!!busy || recoveryUnavailable || !hitpayAvailable}
+              onClick={() => {
+                const target = confirmSwitch;
+                setConfirmSwitch(null);
+                if (target) void subscribe(target.tier, target.cycle, false, target.attempt ?? undefined, true);
+              }}
+            >
+              Switch to {confirmSwitch ? TIER_LABEL[confirmSwitch.tier] : ""}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
