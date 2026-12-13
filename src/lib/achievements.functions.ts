@@ -119,14 +119,44 @@ async function computeMetrics(supabase: any, userId: string) {
       .select("club_id", { count: "exact", head: true })
       .eq("user_id", userId),
     supabase.from("clubs").select("id", { count: "exact", head: true }).eq("owner_id", userId),
-    supabase
-      .from("share_referral_joins")
-      .select("id", { count: "exact", head: true })
-      .eq("sharer_user_id", userId)
-      .then(
-        (r: any) => r,
-        () => ({ count: 0 }),
-      ),
+    (async () => {
+      // A badge that says "brought 100 players" has to mean players who turned up.
+      // This counts exactly what the referral reward pays on: a join whose player was
+      // marked attended at the session they were referred to, and did not host it
+      // themselves. The thresholds (1, 10, 50, 100) are unchanged.
+      //
+      // Service role on purpose. The caller's own client cannot read another player's
+      // participant row, so an RLS-scoped count would read 0 for every sharer and
+      // quietly delete everyone's progress. Both reads are scoped to this user's own
+      // joins, so nothing beyond their own referral list is touched.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: joins } = await supabaseAdmin
+        .from("share_referral_joins")
+        .select("session_id, joined_user_id")
+        .eq("sharer_user_id", userId);
+      if (!joins || joins.length === 0) return { count: 0 };
+
+      const sessionIds = Array.from(
+        new Set((joins as any[]).map((j) => j.session_id).filter(Boolean)),
+      ) as string[];
+      if (sessionIds.length === 0) return { count: 0 };
+
+      const { data: attended } = await supabaseAdmin
+        .from("session_participants")
+        .select("session_id, user_id, sessions(host_id)")
+        .in("session_id", sessionIds)
+        .eq("status", "attended");
+
+      const played = new Set(
+        ((attended ?? []) as any[])
+          .filter((a) => a?.sessions?.host_id && a.sessions.host_id !== a.user_id)
+          .map((a) => `${a.session_id}:${a.user_id}`),
+      );
+      return {
+        count: (joins as any[]).filter((j) => played.has(`${j.session_id}:${j.joined_user_id}`))
+          .length,
+      };
+    })(),
     supabase
       .from("session_participants")
       .select("id", { count: "exact", head: true })

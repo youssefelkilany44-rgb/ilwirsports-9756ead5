@@ -1,7 +1,9 @@
 import { Check, Copy, Share2, Users } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { buildReferralInviteUrl } from "@/lib/referral-link";
+import { getMyReferralProgress } from "@/lib/referral.functions";
 import { useI18n } from "@/lib/i18n";
 
 type Props = {
@@ -13,6 +15,28 @@ export function ReferralInviteCard({ userId, displayName }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const referralUrl = buildReferralInviteUrl(userId);
+  const loadProgress = useServerFn(getMyReferralProgress);
+  // What the reward is doing right now: nothing yet, waiting for the friend to
+  // play, or paid. Silence here is what makes a delayed reward read as a bug.
+  const [progress, setProgress] = useState<{
+    joined: number;
+    played: number;
+    waiting: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadProgress()
+      .then((p) => {
+        if (!cancelled) setProgress({ joined: p.joined, played: p.played, waiting: p.waiting });
+      })
+      .catch(() => {
+        // A progress read failing must never hide the invite itself.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadProgress]);
 
   if (!referralUrl) return null;
 
@@ -57,6 +81,20 @@ export function ReferralInviteCard({ userId, displayName }: Props) {
           <p className="mt-1 text-[12px] leading-5 text-mist">
             {t("ref.body")}
           </p>
+          {progress && progress.joined > 0 ? (
+            <p className="mt-1 text-[11px] leading-5 text-gold" data-testid="ref-progress">
+              {progress.played > 0
+                ? t("ref.earned")
+                : t("ref.pending")}
+              <span className="ml-1 text-mist">
+                {t("ref.progress", {
+                  joined: progress.joined,
+                  played: progress.played,
+                  waiting: progress.waiting,
+                })}
+              </span>
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">

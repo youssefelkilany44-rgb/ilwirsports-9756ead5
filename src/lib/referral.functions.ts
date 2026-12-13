@@ -15,13 +15,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const TRIAL_DAYS = 7;
-// Referrer milestone ladder (fires once each, when the Nth referral lands).
-const REFERRER_LADDER: Record<number, { tier: "plus" | "pro"; days: number; label: string }> = {
-  1: { tier: "plus", days: 7, label: "First friend joined — 7 days of ILWIR+" },
-  3: { tier: "plus", days: 30, label: "3 friends — 1 month of ILWIR+" },
-  5: { tier: "plus", days: 14, label: "5 friends — Founding Referrer + 2 more weeks" },
-  10: { tier: "pro", days: 30, label: "10 friends — 1 month of ILWIR+ Pro" },
-};
+// The referrer milestone ladder (1, 3, 5, 10 referrals) now lives in
+// public.settle_referral_milestones(), which pays it at the moment the referee is
+// marked attended. It is deliberately not duplicated here: one definition of what
+// a rung is worth, in the place that pays it.
 
 /**
  * `referral_events` (table) and `grant_membership_days` (rpc) are created by
@@ -34,8 +31,10 @@ const REFERRER_LADDER: Record<number, { tier: "plus" | "pro"; days: number; labe
 type PendingSchemaClient = {
   from: (table: "referral_events" | "referral_milestone_grants") => any;
   rpc: (
-    fn: "grant_membership_days",
-    args: { _user: string; _tier: "plus" | "pro"; _days: number; _ref: string },
+    fn: "grant_membership_days" | "settle_referral_milestones",
+    args:
+      | { _user: string; _tier: "plus" | "pro"; _days: number; _ref: string }
+      | { _referee: string },
   ) => Promise<{ data: unknown; error: { message: string } | null }>;
 };
 
@@ -142,67 +141,81 @@ export const redeemReferral = createServerFn({ method: "POST" })
     });
     await db.from("referral_events").update({ referee_rewarded: true }).eq("referee_id", refereeId);
 
-    // Referrer reward: milestone ladder. Grant EVERY reached-but-unclaimed
-    // milestone, each claimed atomically via the referral_milestone_grants PK
-    // (referrer_id, milestone) — INSERT ... ignoreDuplicates means only the row
-    // that actually inserts is granted, so concurrent same-referrer redemptions
-    // can never double-grant, and any milestone a prior race skipped is
-    // backfilled here. (Replaces the old count(*)-then-grant, which raced with
-    // grant_membership_days' non-idempotent stacking.)
-    const { count } = await db
+    // Referrer reward: paid when the friend actually plays, not here.
+    //
+    // This block used to run the whole milestone ladder at redeem time. Nothing
+    // tied the referee to the referrer, so ten throwaway accounts run through one
+    // link paid 81 days of membership. The ladder now settles in one place -
+    // public.settle_referral_milestones(), called by the trigger on the
+    // attendance flip - so this is usually a no-op returning 0. It stays because
+    // a referee can already be attended when they redeem (an existing player
+    // following a link after the fact), and that referral is genuine too.
+    const { data: settledCount } = await db.rpc("settle_referral_milestones", {
+      _referee: refereeId,
+    });
+    const paidNow = typeof settledCount === "number" ? settledCount : 0;
+
+    if (paidNow > 0) {
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [referrerId],
+          category: "referrals",
+          title: "Your friend played 🎉",
+          body: "Your referral reward has been added to your membership.",
+          url: "/profile",
+          source: "referral_redeem",
+        });
+      } catch {
+        // swallowed - the grant is already claimed and paid.
+      }
+    }
+
+    return { ok: true as const, referrerReward: paidNow > 0, referrerPending: paidNow === 0 };
+  });
+
+/**
+ * Referral progress for the signed-in referrer, for the invite card.
+ *
+ * `played` counts referees who attended a session somebody else hosted - the same
+ * qualification the settlement trigger uses - so the card can say "waiting" only
+ * when it is actually waiting, and never promise a reward the server will not pay.
+ */
+export const getMyReferralProgress = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context as { userId: string };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+
+    const { data: events } = await db
       .from("referral_events")
-      .select("id", { count: "exact", head: true })
-      .eq("referrer_id", referrerId);
-    const n = count ?? 0;
-    let milestone: { tier: "plus" | "pro"; days: number; label: string } | null = null;
-    const reached = Object.keys(REFERRER_LADDER)
-      .map(Number)
-      .filter((m) => m <= n)
-      .sort((a, b) => a - b);
-    for (const m of reached) {
-      const rung = REFERRER_LADDER[m];
-      // Atomic claim: only the caller that inserts the (referrer, milestone) row
-      // proceeds to grant. A duplicate claim returns zero rows → skip.
-      const { data: claimed, error: claimErr } = await db
-        .from("referral_milestone_grants")
-        .upsert(
-          { referrer_id: referrerId, milestone: m },
-          { onConflict: "referrer_id,milestone", ignoreDuplicates: true },
-        )
-        .select("milestone");
-      if (claimErr || !claimed || claimed.length === 0) continue;
-      await db.rpc("grant_membership_days", {
-        _user: referrerId,
-        _tier: rung.tier,
-        _days: rung.days,
-        _ref: `referral_milestone_${m}`,
-      });
-      milestone = rung; // remember the highest milestone actually paid this call
-    }
-    if (milestone) {
-      await db
-        .from("referral_events")
-        .update({ referrer_rewarded: true, milestone_paid: n })
-        .eq("referee_id", refereeId);
+      .select("referee_id, referrer_rewarded")
+      .eq("referrer_id", userId);
+
+    const refereeIds = ((events ?? []) as any[])
+      .map((e) => e.referee_id as string)
+      .filter(Boolean);
+    if (refereeIds.length === 0) {
+      return { joined: 0, played: 0, waiting: 0, rewarded: false };
     }
 
-    // Notify the referrer — push (even app-closed) + email + in-app. Fire-and-
-    // forget; a notify failure must never undo the tracking/reward above.
-    try {
-      const { notifyUsers } = await import("@/lib/notify.server");
-      await notifyUsers({
-        userIds: [referrerId],
-        category: "referrals",
-        title: "Someone joined with your link 🎉",
-        body: milestone
-          ? `${milestone.label}. Keep sharing — your squad is growing.`
-          : "A friend just joined ILWIR through you. Keep inviting to unlock rewards.",
-        url: "/profile",
-        source: "referral_redeem",
-      });
-    } catch {
-      // swallowed — the referral is already durably recorded + rewarded.
+    const { data: attended } = await db
+      .from("session_participants")
+      .select("user_id, sessions(host_id)")
+      .in("user_id", refereeIds)
+      .eq("status", "attended");
+
+    const playedIds = new Set<string>();
+    for (const row of (attended ?? []) as any[]) {
+      const hostId = row?.sessions?.host_id;
+      if (hostId && hostId !== row.user_id) playedIds.add(row.user_id as string);
     }
 
-    return { ok: true as const, referrerReward: milestone?.label ?? null };
+    return {
+      joined: refereeIds.length,
+      played: playedIds.size,
+      waiting: refereeIds.length - playedIds.size,
+      rewarded: ((events ?? []) as any[]).some((e) => !!e.referrer_rewarded),
+    };
   });
