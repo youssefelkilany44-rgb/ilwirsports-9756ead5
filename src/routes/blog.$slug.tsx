@@ -63,8 +63,24 @@ function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: s
     .filter((f) => f.question.length > 0 && f.answer.length > 0);
 }
 
+/**
+ * Article slugs that were retired in favour of a product page. The blog alias
+ * resolver only redirects within /blog, so a blog-to-product move needs its own
+ * map. Every entry is a permanent move: the article is a duplicate of the
+ * product copy, and the product page is the page that should rank.
+ */
+const RETIRED_ARTICLE_TO_PRODUCT: Record<string, string> = {
+  "ilwir-obsidian-energy-unyielding-performance-modesty": "ilwir-obsidian-energy",
+  "25-quranic-duas-kids-free-pdf-guide": "25-quranic-duas-for-kids-easy-to-master",
+  "5-in-1-football-set-guide": "5-in-1-football-set",
+};
+
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
+    const productSlug = RETIRED_ARTICLE_TO_PRODUCT[params.slug];
+    if (productSlug) {
+      throw redirect({ to: "/product/$slug", params: { slug: productSlug }, statusCode: 301 });
+    }
     if (safeArticleSlug(params.slug)) {
       const canonicalSlug = await resolvePublicArticleAlias({ data: { slug: params.slug } });
       if (canonicalSlug) throw redirect({ to: "/blog/$slug", params: { slug: canonicalSlug }, statusCode: 301 });
