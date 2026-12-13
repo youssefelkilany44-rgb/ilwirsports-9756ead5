@@ -31,6 +31,14 @@ export type PaymentAuditRow = {
   previous_status?: string | null;
   new_status?: string | null;
   reason?: string | null;
+  /**
+   * Only meaningful for commerce_webhook rows. Omitted means true - the row describes a delivery that
+   * passed signature verification, which is what every webhook call site means. A caller recording
+   * something that never authenticated passes null rather than inherit a true it did not earn.
+   */
+  signature_valid?: boolean | null;
+  /** Omitted means 200, the status a verified delivery returns. */
+  http_status?: number | null;
 };
 
 export async function logPaymentAudit(row: PaymentAuditRow): Promise<void> {
@@ -42,8 +50,8 @@ export async function logPaymentAudit(row: PaymentAuditRow): Promise<void> {
           event_type: row.action,
           order_id: row.order_id ?? null,
           payment_id: null,
-          signature_valid: true,
-          http_status: 200,
+          signature_valid: row.signature_valid ?? true,
+          http_status: row.http_status ?? 200,
           payload: {
             subject_type: row.subject_type,
             provider_reference: row.provider_reference ?? null,
@@ -86,5 +94,8 @@ export async function reportNonFatalPaymentStep(
     provider_reference: subject,
     action: `payment_step_failed:${step}`,
     reason: `${subject ?? "unknown"}: ${message}`.slice(0, 500),
+    // Not a delivery: nothing authenticated, and nothing answered with a status.
+    signature_valid: null,
+    http_status: null,
   });
 }

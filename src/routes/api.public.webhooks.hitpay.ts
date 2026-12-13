@@ -818,11 +818,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         if (!signatureVerified) {
-          // Non-reversible 6-hex fingerprints so the owner can see WHICH salts
-          // were tried (matches scripts/hitpay-salt-fingerprint) — never values.
-          const tried = candidatesToTry
-            .map((c) => `${c.name}:${createHash("sha256").update(c.value).digest("hex").slice(0, 6)}`)
-            .join(" ");
+          // Candidate NAMES only. A six-hex fingerprint of a salt is still a derivative of that
+          // salt, and it is written into a table that admin surfaces read: it lets anyone holding
+          // the log check a guessed salt offline. The owner needs to know WHICH variable was tried,
+          // which the name answers on its own, and never anything derived from its value.
+          const tried = candidatesToTry.map((c) => c.name).join(", ");
           await logEvent({
             event_type: eventType,
             order_id: orderId,
@@ -833,13 +833,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               unverified_body_length: rawBody.length,
               unverified_body_sha256: createHash("sha256").update(rawBody).digest("hex"),
             },
-            error: `Invalid signature (tried ${candidatesToTry.length} salt${candidatesToTry.length === 1 ? "" : "s"}${isHeaderDelivery ? ", header delivery — put EVERY endpoint's salt from Developers → Webhooks in HITPAY_<MODE>_WEBHOOK_SALT, comma-separated" : ""}) [${tried}]`,
+            error: `Invalid signature${isHeaderDelivery ? " (header delivery — put EVERY endpoint's salt from Developers → Webhooks in HITPAY_<MODE>_WEBHOOK_SALT, comma-separated)" : ""}. Salt candidates tried: ${tried || "none configured"}`,
           });
-          await logAudit({
-            payment_id: providerRef,
-            action: "webhook_rejected",
-            reason: `Invalid signature for order ${orderId ?? "unknown"}, topic ${eventType ?? "unknown"}`,
-          });
+          // The refusal is already recorded above, honestly, with signature_valid false. The audit
+          // recorder is for money movement and none happened here; its row for this branch carried
+          // signature_valid true, which is the one thing an audit trail must never be.
           return new Response("Invalid signature", { status: 401 });
         }
 
