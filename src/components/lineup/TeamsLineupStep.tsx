@@ -252,6 +252,12 @@ export function TeamsLineupStep({
   const benchValue = Math.min(maxBench, draft.benchPerTeam ?? limits?.subCap ?? 0);
   const benchExceedsCapacityLimit =
     draft.benchPerTeam !== undefined && draft.benchPerTeam > maxBench;
+  // The booking capacity is what the host is really choosing here: (starters + bench) x teams.
+  // Shown as the number of spots, before the save, so a bench of three cannot quietly turn
+  // into a session nobody expected.
+  const spotsBeforeBench = capacityPreview?.from ?? currentCapacity;
+  const spotsAfterBench =
+    capacityPreview?.to ?? (limits ? (limits.startersPerTeam + benchValue) * limits.teamCount : currentCapacity);
 
   function patch(next: TeamsLineupDraft) {
     if (value === undefined) setInner(next);
@@ -469,6 +475,7 @@ export function TeamsLineupStep({
   const linkId = `${uid}-link`;
   const linkErrorId = `${uid}-link-error`;
   const benchId = `${uid}-bench`;
+  const benchCapacityId = `${uid}-bench-capacity`;
 
   return (
     <section
@@ -622,7 +629,7 @@ export function TeamsLineupStep({
                 <button
                   type="button"
                   aria-label="Fewer bench players"
-                  aria-describedby={benchId}
+                  aria-describedby={`${benchId} ${benchCapacityId}`}
                   disabled={benchValue <= 0 || isSaving}
                   onClick={() => stepBench(-1)}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
@@ -639,7 +646,7 @@ export function TeamsLineupStep({
                 <button
                   type="button"
                   aria-label="More bench players"
-                  aria-describedby={benchId}
+                  aria-describedby={`${benchId} ${benchCapacityId}`}
                   disabled={benchValue >= maxBench || isSaving}
                   onClick={() => stepBench(1)}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-pearl transition-colors motion-reduce:transition-none disabled:opacity-40"
@@ -650,8 +657,15 @@ export function TeamsLineupStep({
                   {t("sessions.lineup.setup.benchHint")}
                 </span>
               </div>
-              <p className="text-[11px] text-mist" data-testid="bench-capacity-preview">
-                Capacity: {capacityPreview?.from ?? currentCapacity} → {capacityPreview?.to ?? (limits.startersPerTeam + benchValue) * limits.teamCount}
+              <p
+                id={benchCapacityId}
+                aria-live="polite"
+                className="text-[11px] text-mist"
+                data-testid="bench-capacity-preview"
+              >
+                {spotsAfterBench === spotsBeforeBench
+                  ? `${spotsAfterBench} spots: ${limits.startersPerTeam} starters and ${benchValue} bench on each of ${draft.teamCount} teams.`
+                  : `Bench ${benchValue} on each of ${draft.teamCount} teams makes this session ${spotsAfterBench} spots (was ${spotsBeforeBench}).`}
               </p>
               {benchExceedsCapacityLimit && (
                 <p role="alert" className="text-[11px] text-amber-300">
@@ -666,7 +680,7 @@ export function TeamsLineupStep({
               {saveSessionId && pendingCapacitySave && (
                 <div className="space-y-2 rounded-xl border border-emerald-core/30 bg-emerald-core/5 p-3">
                   <p className="text-xs text-pearl">
-                    Review the capacity change, then save the lineup and booking limit together.
+                    Saving changes the number of spots from {spotsBeforeBench} to {spotsAfterBench}. Review it, then save the lineup and booking limit together.
                   </p>
                   {capacitySaveError && (
                     <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-300">
