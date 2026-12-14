@@ -233,12 +233,8 @@ async function referenceFilterDiscriminates(mode:HitpayMode):Promise<boolean> {
  * intent and let the member retry at once; hold -> change nothing, the fence stays.
  */
 async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, startedAt:string|null):Promise<Adoption> {
-  let rows:any[]|null=null;
-  try {
-    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"GET");
-    const data=response?.data;
-    rows=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null ? data : null;
-  } catch { rows=null; }
+  const referenceRead=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id));
+  const rows:any[]|null=referenceRead ? referenceRead.rows : null;
   if(rows){
     const own=rows.filter((x:any)=>x?.reference==="mem_"+id);
     if(own.length===1){
@@ -250,7 +246,7 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
     if(discriminates) return {kind:"absent"};
   }
   try {
-    const data=await listProviderBillings(mode);
+    const data=await listMemberBlockingBillings(mode, expected.email, ["mem_"+id]);
     if(!data) return {kind:"hold"};
     const anchor=Date.parse(String(startedAt ?? "")) || Date.now();
     const picked=selectProviderCandidate(data,expected,{from:anchor-ADOPTION_WINDOW_MS,to:anchor+ADOPTION_WINDOW_MS});
@@ -291,35 +287,90 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
  * links.next until the last page, with a hard page cap. Anything short of a
  * complete read returns null, which every caller treats as "hold".
  */
-const BILLINGS_MAX_PAGES = 5;
-const BILLINGS_PAGE_SIZE = 100;
+/**
+ * R173: read this member's blocking billings, or hold.
+ *
+ * The public API (GET /v1/recurring-billing) has exactly four query parameters -
+ * customer_email, reference, business_recurring_plans_id and status - and status
+ * defaults to "active". It has no page, no perPage and no links, so a whole-list
+ * read can never be proven complete, and a bare read is blind to scheduled
+ * billings, which is the state an orphan is actually left in.
+ *
+ * The guard therefore asks the question the API is built to answer: this member's
+ * billings in the three states that can block a new checkout. Canceled and inactive
+ * cannot block, so they are not read at all. Any unreadable answer holds, because
+ * if we cannot see "scheduled" we cannot say there is no orphan.
+ */
+const BLOCKING_BILLING_STATUSES = ["scheduled","active","retrying"] as const;
 
-async function listProviderBillings(mode:HitpayMode):Promise<any[]|null> {
-  const rows:any[]=[];
-  let total:number|null=null;
-  for(let page=1;page<=BILLINGS_MAX_PAGES;page+=1){
-    // R172e: one request per page, always the same public path and the same page
-    // size. We never follow links.next as given: the URL it hands back can be an
-    // absolute URL on another host or carry a different page size, and either turns
-    // a complete read into a partial one that looks like a hold.
-    let response:any;
-    try {
-      response=await providerRequest(mode,"/v1/recurring-billing?page="+page+"&perPage="+BILLINGS_PAGE_SIZE,"GET");
-    } catch { return null; }
-    const data=response?.data;
-    if(!Array.isArray(data)) return null;
-    const pageTotal=typeof response?.meta?.total==="number"?response.meta.total:null;
-    if(pageTotal===null) return null;
-    if(total===null) total=pageTotal; else if(total!==pageTotal) return null;
-    rows.push(...data);
-    // Complete is decided by the count the provider states, not by hitting an empty
-    // page: page 3 of a two-page list still answers 200 with zero rows and the full
-    // total, so an empty-page stop can read as inconsistent when it is not.
-    if(rows.length===total) return rows;
-    if(rows.length>total) return null;
-    if(data.length===0) return null;
+type GuardRead = {rows:any[];path:string} | null;
+
+async function readProviderList(mode:HitpayMode, path:string):Promise<GuardRead> {
+  let response:any;
+  try {
+    response=await providerRequest(mode,path,"GET");
+  } catch (error) {
+    console.warn("[membership-guard] read failed", JSON.stringify({mode,path,error:String((error as any)?.message ?? error)}));
+    return null;
   }
-  return null;
+  const data=response?.data;
+  const total=response?.meta?.total;
+  const next=response?.links?.next ?? null;
+  const readable=Array.isArray(data) && next===null && (typeof total!=="number" || total===data.length);
+  if(!readable){
+    console.warn("[membership-guard] unreadable answer", JSON.stringify({
+      mode, path,
+      isArray:Array.isArray(data),
+      count:Array.isArray(data)?data.length:null,
+      total:typeof total==="number"?total:null,
+      next:next===null?null:"present",
+    }));
+    return null;
+  }
+  return {rows:data as any[],path};
+}
+
+/**
+ * Every billing this member holds that can block a new checkout, read by the
+ * parameters the public API actually has. Null means "we could not see", which every
+ * caller treats as hold - never as absence.
+ *
+ * The address is the member's own, passed in from the intent or the account; there
+ * is no fallback to a bare list, because a bare list answers a different question
+ * and would read as empty on a member who does have a scheduled billing.
+ *
+ * The reference reads at the end can only ever add evidence of an orphan, never
+ * remove it, so they are confirmation and never the permission to create.
+ */
+async function listMemberBlockingBillings(mode:HitpayMode, email:string, refs:string[]):Promise<any[]|null> {
+  const address=String(email ?? "").trim();
+  if(!address || !address.includes("@")){
+    console.warn("[membership-guard] no member address", JSON.stringify({mode,hasAddress:false}));
+    return null;
+  }
+  const rows:any[]=[];
+  const seen=new Set<string>();
+  const push=(list:any[])=>{
+    for(const row of list){
+      const id=String(row?.id ?? "");
+      if(!id){ rows.push(row); continue; }
+      if(seen.has(id)) continue;
+      seen.add(id);
+      rows.push(row);
+    }
+  };
+  for(const status of BLOCKING_BILLING_STATUSES){
+    const read=await readProviderList(mode,"/v1/recurring-billing?customer_email="+encodeURIComponent(address)+"&status="+status);
+    if(!read) return null;
+    push(read.rows);
+  }
+  for(const ref of Array.isArray(refs)?refs:[]){
+    if(!ref) continue;
+    const read=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent(ref));
+    if(!read) return null;
+    push(read.rows);
+  }
+  return rows;
 }
 
 /** The references of this member's intents in this mode that never recorded a binding. */
@@ -345,20 +396,18 @@ async function unboundIntentReferences(db:any, userId:string, mode:HitpayMode):P
  * is safe. "hold" means we could not establish either, and we create nothing.
  */
 async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string, refs:string[]):Promise<Adoption> {
-  const rows=await listProviderBillings(mode);
-  if(rows){
-    let selection:OrphanSelection|null=null;
-    try { selection=selectOrphanSubscription(rows,refs,expected,tier); }
-    catch { return {kind:"hold"}; }
-    if(selection?.kind==="many") return {kind:"hold"};
-    if(selection?.kind==="one") return {kind:"adopted",identity:selection.identity};
-    return {kind:"absent"};
-  }
-  // R172d: no reference fallback here. A reference read for an intent that was just
-  // created is guaranteed empty, so it would always answer "absent" and could never
-  // see an orphan sitting under an earlier intent - which is exactly how the live
-  // account collected 17 billings. If the list cannot be read completely, hold.
-  return {kind:"hold"};
+  // R173: the only question that matters before creating is whether this member
+  // already holds a billing that can block. It is answered from the member's own
+  // rows, by the parameters the public API has, and an unreadable answer is a hold.
+  const rows=await listMemberBlockingBillings(mode, expected.email, refs);
+  if(!rows) return {kind:"hold"};
+  if(rows.length===0) return {kind:"absent"};
+  let selection:OrphanSelection|null=null;
+  try { selection=selectOrphanSubscription(rows,refs,expected,tier); }
+  catch { return {kind:"hold"}; }
+  if(selection?.kind==="one") return {kind:"adopted",identity:selection.identity};
+  if(selection?.kind==="many") return {kind:"hold"};
+  return {kind:"absent"};
 }
 
 /**
