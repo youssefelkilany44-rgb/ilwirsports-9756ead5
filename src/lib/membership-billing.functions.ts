@@ -688,8 +688,19 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
       throw Error("membership_recovery_requires_reconciliation");
     }
     const matches=(rows as any[]).filter((x:any)=>x?.reference===reference && isBlockingStatus(x?.status));
+    // R179: the other half of recover-before-abandon. The list was readable and complete,
+    // and our own reference is not in it, so the provider holds nothing for this intent.
+    // That is the one case where abandoning is provable, so it happens here and the member
+    // can retry at once instead of sitting on an intent nothing will ever resolve.
+    if(matches.length===0){
+      await recordCheckoutFailure(db,{intentId:id,code:"recovery_no_match",reference,mode});
+      await db.from("membership_billing_intents")
+        .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
+        .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
+      throw Error("membership_checkout_can_retry");
+    }
     if(matches.length!==1){
-      await recordCheckoutFailure(db,{intentId:id,code:matches.length===0?"recovery_no_match":"recovery_multiple_matches",reference,mode});
+      await recordCheckoutFailure(db,{intentId:id,code:"recovery_multiple_matches",reference,mode});
       throw Error("membership_recovery_requires_reconciliation");
     }
     sub=verifiedProviderSubscription(matches[0],expected);
