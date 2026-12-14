@@ -486,7 +486,7 @@ async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:s
     // The claim's predicate is `payment_mode='live' OR payment_mode IS NULL`. A null mode
     // is UNKNOWN, not evidence of a live object - legacy rows from before the mode column
     // existed carry it - so they belong in the set and the provider list is what settles
-    // them. Selecting only 'live' here would have retired eleven rows and stopped at six.
+    // them.
     const {data:dead}=await db.from("membership_billing_intents")
       .select("id,tier,cycle,status,amount_cents,currency,provider_creation_state,provider_ref,recurring_billing_id")
       .eq("user_id",userId).eq("provider","hitpay")
@@ -495,57 +495,61 @@ async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:s
       .order("created_at",{ascending:true}).limit(200);
     const candidates=(Array.isArray(dead)?dead:[]).filter((x:any)=>x?.provider_creation_state||x?.provider_ref||x?.recurring_billing_id);
     if(!candidates.length)return;
-    // R181: the whole set in one pass, bounded by wall clock rather than by count. One
-    // provider list read already happened; the rest is comparisons and writes, so a
-    // member with eleven dead intents should not have to tap three times. Oldest first,
-    // so a budget that runs out still leaves forward progress for the next tap.
-    const deadline=Date.now()+4000;
     const response=await providerRequest(mode,"/v1/recurring-billing?per_page=100","GET");
     const rows=response?.data; const next=response?.links?.next??null; const total=response?.meta?.total;
     const readable=Array.isArray(rows)&&next===null&&(typeof total!=="number"||total===rows.length);
+    const failures:{intent_id:string;error_code:string;provider_reference:string;payment_mode:string}[]=[];
+    const note=(id:string,code:string)=>failures.push({intent_id:id,error_code:code,provider_reference:"mem_"+id,payment_mode:mode});
     if(!readable){
-      for(const c of candidates)await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_reconcile_unreadable",reference:"mem_"+c.id,mode});
+      for(const c of candidates)note(c.id,"dead_intent_reconcile_unreadable");
+      if(failures.length)await db.from("membership_checkout_failures").insert(failures);
       return;
     }
+    // Decide every intent in memory first, then write in bulk. Per-intent round trips were
+    // the cost that made a four-second budget stop after seven rows; one update over the
+    // absent id set and one insert of the failure rows make the clock a backstop instead of
+    // the mechanism, so a member with seventeen dead intents clears in one tap.
+    const absent:string[]=[];
+    const bind:{c:any;identity:{id:string;url:string|null}}[]=[];
     for(const c of candidates){
-      if(Date.now()>deadline)break;
       const reference="mem_"+c.id;
       const matches=(rows as any[]).filter((x:any)=>x?.reference===reference&&isBlockingStatus(x?.status));
-      if(matches.length===0){
-        await db.from("membership_billing_intents")
-          .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
-          .eq("id",c.id).eq("user_id",userId);
-        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_proven_absent",reference,mode});
-        continue;
-      }
-      if(matches.length>1){
-        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_multiple_matches",reference,mode});
-        continue;
-      }
-      // One object, provably ours. Bind it so it is visible and cancellable; the guard
-      // stays closed until the member ends it, which is the honest state.
-      let identity;
+      if(matches.length===0){ absent.push(c.id); continue; }
+      if(matches.length>1){ note(c.id,"dead_intent_multiple_matches"); continue; }
+      // One object, provably ours. Binding keeps the guard closed until the member ends it,
+      // which is the honest state: a live provider object must be dealt with, not hidden.
       try{
-        identity=identifyProviderSubscription(matches[0],{id:c.id,email,amount:c.amount_cents,currency:c.currency,cycle:c.cycle,mode});
-      }catch{
-        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_identity_unverified",reference,mode});
-        continue;
-      }
-      if(!identity.url){
-        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_no_payment_link",reference,mode});
-        continue;
-      }
-      const {data:bound}=await db.from("membership_provider_subscriptions")
-        .select("id").eq("recurring_billing_id",identity.id).maybeSingle();
-      if(!bound?.id){
-        await db.from("membership_provider_subscriptions")
-          .insert({user_id:userId,tier:c.tier,recurring_billing_id:identity.id,intent_id:c.id,status:"active"});
-      }
-      await db.from("membership_billing_intents")
-        .update({provider_ref:identity.id,recurring_billing_id:identity.id,checkout_url:identity.url,updated_at:new Date().toISOString()})
-        .eq("id",c.id).eq("user_id",userId);
-      await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_bound_for_billing",reference,mode});
+        const identity=identifyProviderSubscription(matches[0],{id:c.id,email,amount:c.amount_cents,currency:c.currency,cycle:c.cycle,mode});
+        if(!identity.url){ note(c.id,"dead_intent_no_payment_link"); continue; }
+        bind.push({c,identity});
+      }catch{ note(c.id,"dead_intent_identity_unverified"); }
     }
+    if(absent.length){
+      await db.from("membership_billing_intents")
+        .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
+        .in("id",absent).eq("user_id",userId);
+      for(const id of absent)note(id,"dead_intent_proven_absent");
+    }
+    // Backstop, not mechanism: the decision loop above is pure comparison over the list we
+    // already read, so the only remaining per-intent awaits are the binds. If those run long
+    // the rest are left for the next tap and the claim still speaks about what is left.
+    const bindDeadline=Date.now()+6000;
+    for(const {c,identity} of bind){
+      if(Date.now()>bindDeadline){ note(c.id,"dead_intent_bind_deferred"); continue; }
+      try{
+        const {data:bound}=await db.from("membership_provider_subscriptions")
+          .select("id").eq("recurring_billing_id",identity.id).maybeSingle();
+        if(!bound?.id){
+          await db.from("membership_provider_subscriptions")
+            .insert({user_id:userId,tier:c.tier,recurring_billing_id:identity.id,intent_id:c.id,status:"active"});
+        }
+        await db.from("membership_billing_intents")
+          .update({provider_ref:identity.id,recurring_billing_id:identity.id,checkout_url:identity.url,updated_at:new Date().toISOString()})
+          .eq("id",c.id).eq("user_id",userId);
+        note(c.id,"dead_intent_bound_for_billing");
+      }catch{ note(c.id,"dead_intent_bind_failed"); }
+    }
+    if(failures.length)await db.from("membership_checkout_failures").insert(failures);
   }catch{ /* reconciliation must never block a checkout */ }
 }
 
