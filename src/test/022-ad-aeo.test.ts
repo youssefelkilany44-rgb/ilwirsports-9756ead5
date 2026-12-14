@@ -662,7 +662,7 @@ describe("Spec 022 AD T109 factual schema", () => {
 });
 
 describe("Spec 022 AD T109 llms.txt public inventory", () => {
-  it("lists indexable hubs and only future non-QA public session pages", async () => {
+  it("lists indexable hubs and no session pages, because most sessions are noindex", async () => {
     state.sportHubCoverage = [
       { sport: "futsal", city: "kuala-lumpur", cityName: "Kuala Lumpur", lastmod: "2026-10-23" },
     ];
@@ -689,27 +689,12 @@ describe("Spec 022 AD T109 llms.txt public inventory", () => {
 
     expect(body).toContain("## Public sport hubs");
     expect(body).toContain("[Futsal in Kuala Lumpur](/sports/futsal/kuala-lumpur)");
-    expect(body).toContain("## Indexable public sessions");
-    expect(body).toContain("[Futsal this weekend](/session/futsal-kuala-lumpur)");
-    expect(body).not.toContain("/session/futsal-yesterday");
-    for (const slug of [
-      "qa-bracket-futsal",
-      "qa-hyphen-futsal",
-      "qa-underscore-futsal",
-      "qa-space-futsal",
-      "test-futsal-preview",
-      "test-underscore-futsal",
-      "test-space-futsal",
-    ]) {
-      expect(body).not.toContain(`/session/${slug}`);
-    }
-    expect(body).toContain("ILWIR SPORTS");
-    expect(body).toContain("KILANY (M) SDN BHD");
-    expect(state.sessionFromTable).toBe("sessions");
-    expect(state.sessionSelection).toBe("slug, title, start_at");
-    expect(state.sessionFilters).toContainEqual(["eq", "visibility", "public"]);
-    expect(state.sessionFilters).toContainEqual(["not", "slug", "is", null]);
-    expect(state.sessionFilters).toContainEqual(["gt", "start_at", expect.any(String)]);
+    // The route used to append an "## Indexable public sessions" block, but 7 of
+    // the 10 public future sessions it emitted were noindex, so the file
+    // contradicted the site's own indexing rule. It lists no session pages now.
+    expect(body).not.toContain("## Indexable public sessions");
+    expect(body).not.toContain("/session/");
+    expect(state.sessionFromTable).not.toBe("sessions");
     expect(body).not.toContain("Court A");
   });
 });
