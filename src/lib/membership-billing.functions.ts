@@ -359,6 +359,14 @@ async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string
   return {kind:"hold"};
 }
 
+/**
+ * Which code the post-POST resolve refusal should carry. A switch is asked for
+ * once; after the member confirms, the same refusal means the switch is in flight.
+ */
+export function resolveSwitchRefusalCode(confirmSwitch:boolean|undefined, sibling:string):string {
+  return (confirmSwitch===true?"switch_pending:":"switch_required:")+sibling;
+}
+
 export const startMembershipCheckout = createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
  .inputValidator((d:{tier:PaidTier;cycle:"monthly"|"yearly";confirm_switch?:boolean})=>z.object({tier:PAID_TIER,cycle:CYCLE,confirm_switch:z.boolean().optional()}).parse(d))
@@ -525,13 +533,20 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   if(!sub) throw Error("membership_provider_adoption_requires_reconciliation");
   const {data:resolved,error:re}=await db.rpc("resolve_membership_checkout_slot_v2",{p_user_id:userId,p_intent_id:id,p_token:c.lease_token,p_mode:mode,p_subscription_id:sub.id,p_checkout_url:sub.url});
   if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id){
-    // R172c: a plan switch is a decision the server asks for, not a failure. The
-    // resolver returns switch_required with the sibling tier; pass it through in the
-    // exact bare form the client's switch dialog handles, or the member is shown a
-    // generic error and can never buy a different tier. Every other failure stays wrapped.
+    // A plan switch is a decision the server asks for, not a failure. The resolver
+    // returns switch_required with the sibling tier; pass it through in the exact
+    // bare form the client's switch dialog handles, or the member is shown a generic
+    // error and can never buy a different tier. Every other failure stays wrapped.
+    //
+    // R172d: but only ask ONCE. When the member has already confirmed, the sibling
+    // was cancelled at period end and the re-claim passed - so a second refusal here,
+    // after the POST, is the switch already in flight, not a new decision. Re-asking
+    // at this point sent the member round a loop that ended in the pending-checkout
+    // banner, because the POST had just created the subscription they were being
+    // asked to decide about again.
     const sibling=resolved?.sibling_tier;
     if(resolved?.reason==="switch_required" && typeof sibling==="string" && ["plus","pro","elite"].includes(sibling)){
-      throw Error("switch_required:"+sibling);
+      throw Error(resolveSwitchRefusalCode(data.confirm_switch, sibling));
     }
     throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
   }
