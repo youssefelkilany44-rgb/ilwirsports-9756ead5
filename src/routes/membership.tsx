@@ -467,7 +467,11 @@ function MembershipLanding() {
                     // to Billing.
                     : switchPending
                       ? `Your ${TIER_LABEL[switchPending[1] as PaidTier]} plan is cancelled and stays active until the end of the period you paid for. You can start ${TIER_LABEL[tier]} after that. Nothing was charged today.`
-                      : null;
+                      : /membership_payment_link_pending/.test(rawMsg)
+                        ? t("membership.err.paymentLinkPending")
+                        : /membership_checkout_can_retry/.test(rawMsg)
+                          ? t("membership.err.checkoutCanRetry")
+                          : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
         // R162: Nothing was created server-side or at HitPay — call dismissMembershipAttempt
