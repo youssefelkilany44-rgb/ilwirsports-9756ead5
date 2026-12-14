@@ -241,9 +241,12 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
       try { return {kind:"adopted",identity:identifyProviderSubscription(own[0],expected)}; } catch { return {kind:"hold"}; }
     }
     if(own.length>1) return {kind:"hold"};
-    let discriminates=false;
-    try { discriminates=await referenceFilterDiscriminates(mode); } catch { discriminates=false; }
-    if(discriminates) return {kind:"absent"};
+    // R182: the public API ignores the reference filter, so this read is the whole list,
+    // and readable means complete. No row carrying our reference is therefore proof the
+    // object does not exist - the same evidence rule recovery uses. It also removes a
+    // second full-list read from the failure path, which is seconds that decide whether the
+    // write-back survives at all.
+    return {kind:"absent"};
   }
   try {
     const list=await listMemberBlockingBillings(mode, expected.email, ["mem_"+id]);
