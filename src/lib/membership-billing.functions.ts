@@ -296,28 +296,30 @@ const BILLINGS_PAGE_SIZE = 100;
 
 async function listProviderBillings(mode:HitpayMode):Promise<any[]|null> {
   const rows:any[]=[];
-  let path:string|null="/v1/recurring-billing?page=1&perPage="+BILLINGS_PAGE_SIZE+"&keywords=&statuses=";
-  let pages=0;
   let total:number|null=null;
-  while(path){
-    pages+=1;
-    if(pages>BILLINGS_MAX_PAGES) return null;
+  for(let page=1;page<=BILLINGS_MAX_PAGES;page+=1){
+    // R172e: one request per page, always the same public path and the same page
+    // size. We never follow links.next as given: the URL it hands back can be an
+    // absolute URL on another host or carry a different page size, and either turns
+    // a complete read into a partial one that looks like a hold.
     let response:any;
-    try { response=await providerRequest(mode,path,"GET"); } catch { return null; }
+    try {
+      response=await providerRequest(mode,"/v1/recurring-billing?page="+page+"&perPage="+BILLINGS_PAGE_SIZE,"GET");
+    } catch { return null; }
     const data=response?.data;
     if(!Array.isArray(data)) return null;
     const pageTotal=typeof response?.meta?.total==="number"?response.meta.total:null;
     if(pageTotal===null) return null;
     if(total===null) total=pageTotal; else if(total!==pageTotal) return null;
     rows.push(...data);
-    const next=response?.links?.next;
-    if(!next) break;
-    const match=/^https:\/\/[^/]+(\/v1\/.*)$/.exec(String(next));
-    if(!match) return null;
-    path=match[1];
+    // Complete is decided by the count the provider states, not by hitting an empty
+    // page: page 3 of a two-page list still answers 200 with zero rows and the full
+    // total, so an empty-page stop can read as inconsistent when it is not.
+    if(rows.length===total) return rows;
+    if(rows.length>total) return null;
+    if(data.length===0) return null;
   }
-  if(total===null || rows.length!==total) return null;
-  return rows;
+  return null;
 }
 
 /** The references of this member's intents in this mode that never recorded a binding. */
