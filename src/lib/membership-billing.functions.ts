@@ -265,6 +265,7 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
   const set=new Set(Array.isArray(refs)?refs:[]);
   const wantName=("ILWIR "+tier).trim().toLowerCase();
   const list=(Array.isArray(rows)?rows:[]).filter((x:any)=>{
+    if(!isBlockingStatus(x?.status)) return false;
     const ref=typeof x?.reference==="string"?x.reference:"";
     const name=typeof x?.name==="string"?x.name.trim().toLowerCase():"";
     return set.has(ref) && name===wantName;
@@ -302,6 +303,20 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
  * if we cannot see "scheduled" we cannot say there is no orphan.
  */
 const BLOCKING_BILLING_STATUSES = ["scheduled","active","retrying"] as const;
+
+/**
+ * R176: the one rule about what a provider row means, in one place.
+ *
+ * A cancelled or inactive billing is not evidence of anything - not of an orphan, not
+ * of the account existing, not of ambiguity - because it cannot block a checkout. Only
+ * scheduled, active and retrying can. Every consumer of provider rows goes through this
+ * predicate: the email reads, the reference reads, and the orphan selection itself. It
+ * lives here rather than inline in each caller so the rule cannot be half-applied.
+ */
+function isBlockingStatus(value:unknown):boolean {
+  const status=String(value ?? "").toLowerCase();
+  return (BLOCKING_BILLING_STATUSES as readonly string[]).includes(status);
+}
 
 type GuardRead =
   | {ok:true;rows:any[];path:string}
@@ -380,6 +395,9 @@ async function listMemberBlockingBillings(mode:HitpayMode, email:string, refs:st
   const push=(list:any[]):number=>{
     let added=0;
     for(const row of list){
+      // A cancelled row answers to its reference just like a live one, so without this
+      // it would read as "the provider knows this account" forever.
+      if(!isBlockingStatus(row?.status)) continue;
       const id=String(row?.id ?? "");
       if(!id){ rows.push(row); added+=1; continue; }
       if(seen.has(id)) continue;
