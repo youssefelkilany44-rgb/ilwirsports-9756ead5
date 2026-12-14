@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
 import { resolveSessionPaymentExpectedCents } from "@/lib/sessions/split-halves-payment.server";
 import { z } from "zod";
+import { receiptAiAnalysisEnabled } from "@/lib/receipt-ai-flag.server";
 import {
   DEFAULT_REJECTION_REASON,
   rejectionCustomerSentence,
@@ -598,6 +599,11 @@ async function runAnalysis(supabase: any, paymentId: string, claim: OcrClaim) {
     return;
   }
   const sess = (pay as any).sessions ?? {};
+  // Owner rule: never spend Lovable AI credits. This path fires by itself on
+  // every receipt upload, so it needs an explicit opt-in rather than "the key
+  // happens to be set". Off means the same outcome as a missing key: the host
+  // reads the receipt by hand.
+  if (!receiptAiAnalysisEnabled()) throw new Error("AI receipt analysis is disabled");
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) throw new Error("AI gateway not configured");
 
