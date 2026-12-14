@@ -69,7 +69,9 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
 
     const { data: payment } = await supabase
       .from("payments")
-      .select("id, status, provider, provider_ref, created_at")
+      .select(
+        "id, status, provider, provider_ref, created_at, rejection_reason_code, rejection_customer_note",
+      )
       .eq("order_id", order.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -93,6 +95,18 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
       /** Fulfilment truth for every Phase E predicate. See above. */
       fulfilment_lines: fulfilmentLines,
       payment_status: payment?.status ?? null,
+      /**
+       * Why the latest payment was refused, for the customer who owns the
+       * order. Null unless that payment actually failed; the internal note is
+       * not in this payload and never should be.
+       */
+      rejection:
+        payment?.status === "failed"
+          ? {
+              reason_code: (payment as any).rejection_reason_code ?? null,
+              customer_note: (payment as any).rejection_customer_note ?? null,
+            }
+          : null,
       payment_provider: payment?.provider ?? null,
       provider_ref: payment?.provider_ref ?? null,
       receipt_reference: order.id, // unified reference used by both rails

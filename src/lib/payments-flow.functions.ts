@@ -2,6 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
 import { resolveSessionPaymentExpectedCents } from "@/lib/sessions/split-halves-payment.server";
 import { z } from "zod";
+import {
+  DEFAULT_REJECTION_REASON,
+  rejectionCustomerSentence,
+} from "@/lib/store/payment-rejection-reasons";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
@@ -2175,6 +2179,15 @@ const RejectManualPaymentSchema = z
     payment_id: z.string().uuid(),
     note: z.string().trim().min(5, "Rejection note must be at least 5 characters").max(500),
     confirm_token: z.string().trim().min(16).max(512),
+    /**
+     * Customer-safe half of the rejection. Optional so every existing caller
+     * (the MCP action included) keeps working; an absent code becomes "other".
+     * The internal `note` above never reaches the customer.
+     */
+    reason_code: z
+      .enum(["receipt_unreadable", "amount_mismatch", "invalid_receipt", "other"])
+      .optional(),
+    customer_note: z.string().trim().max(280).optional(),
   })
   .strict();
 
@@ -2236,9 +2249,16 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
       throw new Error(`[${tokenRes.code}] Rejection confirmation token expired, stale, or already used — reload the review queue`);
     }
 
+    const rejectionReasonCode = data.reason_code ?? DEFAULT_REJECTION_REASON;
+    const rejectionCustomerNote = data.customer_note?.trim() ? data.customer_note.trim() : null;
+
     const { data: rejectedPay, error: payUpdErr } = await supabaseAdmin
       .from("payments")
-      .update({ status: "failed" })
+      .update({
+        status: "failed",
+        rejection_reason_code: rejectionReasonCode,
+        rejection_customer_note: rejectionCustomerNote,
+      } as any)
       .eq("id", payment.id)
       .eq("status", "pending_review")
       .select("id")
@@ -2284,7 +2304,13 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     }
 
     if (payment.user_id && existingOrder.payment_mode!=="sandbox") {
-      const rejectBody = `Your payment proof could not be verified: ${data.note}. Your order remains open so you can upload a new receipt.`;
+      // The customer reads the fixed sentence plus the host's customer-facing
+      // line — never the internal note, which is written for staff.
+      const customerReason = rejectionCustomerSentence(
+        rejectionReasonCode,
+        rejectionCustomerNote,
+      );
+      const rejectBody = `${customerReason ?? "Your payment proof could not be verified."} Your order remains open so you can upload a new receipt.`;
       const { error: bellErr } = await supabaseAdmin.rpc("create_notification", {
         _user_id: payment.user_id,
         _type: "payment_rejected",

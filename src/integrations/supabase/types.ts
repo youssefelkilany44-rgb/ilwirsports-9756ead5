@@ -8530,6 +8530,8 @@ export type Database = {
           receipt_confidence: string | null
           receipt_ocr: Json | null
           receipt_status: string | null
+          rejection_customer_note: string | null
+          rejection_reason_code: string | null
           session_id: string | null
           status: Database["public"]["Enums"]["payment_status"]
           user_id: string | null
@@ -8547,6 +8549,8 @@ export type Database = {
           receipt_confidence?: string | null
           receipt_ocr?: Json | null
           receipt_status?: string | null
+          rejection_customer_note?: string | null
+          rejection_reason_code?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
           user_id?: string | null
@@ -8563,6 +8567,8 @@ export type Database = {
           receipt_confidence?: string | null
           receipt_ocr?: Json | null
           receipt_status?: string | null
+          rejection_customer_note?: string | null
+          rejection_reason_code?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
           user_id?: string | null

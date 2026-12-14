@@ -6,6 +6,7 @@ import {useAuth} from "@/lib/auth";
 import {useIsAuthLapsed} from "@/lib/auth-lapse";
 import {authBoot} from "@/lib/auth-boot";
 import {customerReadKey,readForCustomer} from "@/lib/store/customer-read-scope";
+import { rejectionCustomerSentence } from "@/lib/store/payment-rejection-reasons";
 
 const STATUS_TONE: Record<string, { Icon: any; cls: string; label: string }> = {
   succeeded: { Icon: CheckCircle2, cls: "text-emerald-400", label: "Payment received" },
@@ -105,6 +106,12 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
   // a direct retry action plus a support reference. Webhook owns the paid flip.
   const isPending = key === "pending" || key === "pending_review";
   const isFailed = key === "failed";
+  // Why the host refused it, in words the customer can act on. Null for every
+  // payment that was not refused through the manual-review queue.
+  const rejection = (data as any)?.rejection ?? null;
+  const rejectionLine = isFailed
+    ? rejectionCustomerSentence(rejection?.reason_code ?? null, rejection?.customer_note ?? null)
+    : null;
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
@@ -130,6 +137,9 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
       )}
       {isFailed && (
         <div className="mt-3 space-y-2">
+          {rejectionLine && (
+            <p className="text-xs leading-relaxed text-rose-200/90">{rejectionLine}</p>
+          )}
           <p className="text-xs leading-relaxed text-rose-200/90">
             Payment could not be completed. You can retry payment or contact support with
             reference {shortRef}.

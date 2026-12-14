@@ -30,6 +30,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AsyncButton } from "@/components/ui/async-button";
+import {
+  REJECTION_REASON_CODES,
+  REJECTION_REASON_LABEL,
+  REJECTION_REASON_SENTENCE,
+  type RejectionReasonCode,
+} from "@/lib/store/payment-rejection-reasons";
 
 export interface ManualPaymentItem {
   id: string;
@@ -98,6 +104,8 @@ export function ManualReviewQueue() {
   const [approveItem, setApproveItem] = useState<ManualPaymentItem | null>(null);
   const [rejectItem, setRejectItem] = useState<ManualPaymentItem | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [rejectReason, setRejectReason] = useState<RejectionReasonCode | "">("");
+  const [rejectCustomerNote, setRejectCustomerNote] = useState("");
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: REVIEW_QUEUE_QUERY_KEY,
@@ -162,7 +170,17 @@ export function ManualReviewQueue() {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: async ({ item, note }: { item: ManualPaymentItem; note: string }) => {
+    mutationFn: async ({
+      item,
+      note,
+      reasonCode,
+      customerNote,
+    }: {
+      item: ManualPaymentItem;
+      note: string;
+      reasonCode: RejectionReasonCode;
+      customerNote: string | null;
+    }) => {
       if (!item.reject_confirm_token) {
         throw new Error("Missing rejection authorization token. Refresh and try again.");
       }
@@ -171,6 +189,8 @@ export function ManualReviewQueue() {
           payment_id: item.id,
           note,
           confirm_token: item.reject_confirm_token,
+          reason_code: reasonCode,
+          ...(customerNote ? { customer_note: customerNote } : {}),
         },
       });
     },
@@ -178,6 +198,8 @@ export function ManualReviewQueue() {
       toast.success("Payment rejected with customer notice");
       setRejectItem(null);
       setRejectNote("");
+      setRejectReason("");
+      setRejectCustomerNote("");
       void qc.invalidateQueries({ queryKey: REVIEW_QUEUE_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["admin-payments-stream"] });
     },
@@ -194,6 +216,8 @@ export function ManualReviewQueue() {
   const handleOpenReject = (item: ManualPaymentItem) => {
     setRejectItem(item);
     setRejectNote("");
+    setRejectReason("");
+    setRejectCustomerNote("");
   };
 
   const handleConfirmReject = async () => {
@@ -203,7 +227,17 @@ export function ManualReviewQueue() {
       toast.error(msg);
       throw new Error(msg);
     }
-    await rejectMutation.mutateAsync({ item: rejectItem, note: rejectNote.trim() });
+    if (!rejectReason) {
+      const msg = "Pick the reason the customer will read";
+      toast.error(msg);
+      throw new Error(msg);
+    }
+    await rejectMutation.mutateAsync({
+      item: rejectItem,
+      note: rejectNote.trim(),
+      reasonCode: rejectReason,
+      customerNote: rejectCustomerNote.trim() || null,
+    });
   };
 
   const items = data ?? [];
@@ -562,15 +596,48 @@ export function ManualReviewQueue() {
               <span>Reject Manual Payment</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Provide a clear reason explaining why this receipt was rejected. This explanation will
-              be recorded in the audit log and delivered to the customer.
+              The internal note is recorded in the audit log and stays internal. The customer sees
+              the reason below, plus your optional line, on their order.
             </DialogDescription>
           </DialogHeader>
 
           <div className="mt-3 space-y-3">
             <div>
+              <Label htmlFor="rej-reason" className="text-xs font-semibold text-foreground">
+                Reason the customer reads
+              </Label>
+              <select
+                id="rej-reason"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value as RejectionReasonCode | "")}
+                className="mt-1.5 min-h-11 w-full rounded-md border border-input bg-background px-3 text-xs"
+              >
+                <option value="">Choose a reason…</option>
+                {REJECTION_REASON_CODES.map((code) => (
+                  <option key={code} value={code}>
+                    {REJECTION_REASON_LABEL[code]} — “{REJECTION_REASON_SENTENCE[code]}”
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="rej-customer-note" className="text-xs font-semibold text-foreground">
+                Optional line for the customer (max 280)
+              </Label>
+              <Input
+                id="rej-customer-note"
+                value={rejectCustomerNote}
+                onChange={(e) => setRejectCustomerNote(e.target.value.slice(0, 280))}
+                placeholder="e.g. Please upload the bank transfer screenshot with the reference visible"
+                className="mt-1.5 min-h-11 text-xs"
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                The customer reads this. Characters: {rejectCustomerNote.trim().length} / 280
+              </p>
+            </div>
+            <div>
               <Label htmlFor="rej-note" className="text-xs font-semibold text-foreground">
-                Rejection Note (Minimum 5 characters)
+                Internal note (minimum 5 characters, not shown to the customer)
               </Label>
               <Input
                 id="rej-note"
@@ -603,7 +670,7 @@ export function ManualReviewQueue() {
               className="min-h-11 px-4"
               onClick={handleConfirmReject}
               loading={rejectMutation.isPending}
-              disabled={rejectNote.trim().length < 5}
+              disabled={rejectNote.trim().length < 5 || !rejectReason}
             >
               Confirm Rejection
             </AsyncButton>
