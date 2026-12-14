@@ -471,7 +471,9 @@ function MembershipLanding() {
                         ? t("membership.err.paymentLinkPending")
                         : /membership_checkout_can_retry/.test(rawMsg)
                           ? t("membership.err.checkoutCanRetry")
-                          : null;
+                          : /membership_provider_lookup_inconclusive/.test(rawMsg)
+                            ? t("membership.err.providerLookupHold")
+                            : null;
       const retained=attemptRef.current ?? attempt;
       if (!retained.intentId) {
         // R162: Nothing was created server-side or at HitPay — call dismissMembershipAttempt

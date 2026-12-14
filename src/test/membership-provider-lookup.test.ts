@@ -15,7 +15,7 @@
  * membership-billing.functions.ts; only this import line changes.
  */
 import { describe, expect, it } from "vitest";
-import { identifyProviderSubscription, selectProviderCandidate } from "@/lib/membership-billing.functions";
+import { identifyProviderSubscription, selectProviderCandidate, selectOrphanSubscription } from "@/lib/membership-billing.functions";
 
 const INTENT = "d1469910-26c1-4d8a-9f11-7595c28cde6a";
 const OTHER_INTENT = "00000000-0000-4000-8000-000000000000";
@@ -94,6 +94,36 @@ describe("identifyProviderSubscription — the check is not loosened", () => {
 
   it("refuses a dead status", () => {
     expect(() => identifyProviderSubscription({ ...row, status: "cancelled" }, expected))
+      .toThrow("provider_binding_unverified");
+  });
+});
+
+describe("selectOrphanSubscription — read before write", () => {
+  const orphanRow = { ...row, name: "ILWIR plus" };
+  const refs = ["mem_" + INTENT];
+
+  it("adopts the member's own unbound subscription for this plan", () => {
+    expect(selectOrphanSubscription([orphanRow], refs, expected, "plus"))
+      .toEqual({ id: row.id, url: null, needsReview: true });
+  });
+
+  it("ignores a reference that is not this member's", () => {
+    expect(selectOrphanSubscription([orphanRow], ["mem_" + OTHER_INTENT], expected, "plus")).toBeNull();
+  });
+
+  it("ignores a different plan", () => {
+    expect(selectOrphanSubscription([orphanRow], refs, expected, "pro")).toBeNull();
+  });
+
+  it("refuses two candidates", () => {
+    expect(selectOrphanSubscription(
+      [orphanRow, { ...orphanRow, id: "9cec449d-8c99-4a1b-9c2d-1066972d2c96" }],
+      refs, expected, "plus",
+    )).toBeNull();
+  });
+
+  it("refuses a row that fails identity", () => {
+    expect(() => selectOrphanSubscription([{ ...orphanRow, amount: "29.00" }], refs, expected, "plus"))
       .toThrow("provider_binding_unverified");
   });
 });

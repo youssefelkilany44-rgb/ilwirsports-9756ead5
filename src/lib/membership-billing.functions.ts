@@ -258,6 +258,71 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
     return picked ? {kind:"adopted",identity:picked} : {kind:"hold"};
   } catch { return {kind:"hold"}; }
 }
+/**
+ * R172b: exactly one provider subscription that belongs to this member and was
+ * left unbound by an earlier failed attempt. Matched on our own reference (the
+ * references we hold for the member's open intents) plus the identity checks that
+ * prove the row is for this member and this plan. Never a URL-allowlist change.
+ */
+export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string):ProviderIdentity|null {
+  const set=new Set(Array.isArray(refs)?refs:[]);
+  const wantName=("ILWIR "+tier).trim().toLowerCase();
+  const list=(Array.isArray(rows)?rows:[]).filter((x:any)=>{
+    const ref=typeof x?.reference==="string"?x.reference:"";
+    const name=typeof x?.name==="string"?x.name.trim().toLowerCase():"";
+    return set.has(ref) && name===wantName;
+  });
+  if(list.length!==1) return null;
+  return identifyProviderSubscription(list[0],expected,{requireReference:false});
+}
+
+/** The references of this member's intents in this mode that never recorded a binding. */
+async function unboundIntentReferences(db:any, userId:string, mode:HitpayMode):Promise<string[]> {
+  const since=new Date(Date.now()-24*60*60*1000).toISOString();
+  const {data}=await db
+    .from("membership_billing_intents")
+    .select("id")
+    .eq("user_id",userId)
+    .eq("provider","hitpay")
+    .eq("payment_mode",mode)
+    .is("provider_ref",null)
+    .in("status",["pending","failed","abandoned"])
+    .gte("created_at",since)
+    .limit(50);
+  return (Array.isArray(data)?data:[]).map((r:any)=>"mem_"+r.id);
+}
+
+/**
+ * Read before write. A complete provider list tells us whether this member already
+ * owns an unbound subscription, in which case we bind that one and never POST.
+ * "absent" means the provider positively has nothing for this member, so a create
+ * is safe. "hold" means we could not establish either, and we create nothing.
+ */
+async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string, refs:string[]):Promise<Adoption> {
+  let rows:any[]|null=null;
+  try {
+    const response=await providerRequest(mode,"/v1/recurring-billing","GET");
+    const data=response?.data;
+    rows=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null ? data : null;
+  } catch { rows=null; }
+  if(rows){
+    let orphan:ProviderIdentity|null=null;
+    try { orphan=selectOrphanSubscription(rows,refs,expected,tier); }
+    catch { return {kind:"hold"}; }
+    if(orphan) return {kind:"adopted",identity:orphan};
+    return {kind:"absent"};
+  }
+  // The list is paginated or unreadable. Only a complete, empty, discriminating
+  // reference read for this intent lets us create.
+  try {
+    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+expected.id),"GET");
+    const data=response?.data;
+    const complete=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null;
+    if(complete && data.length===0 && await referenceFilterDiscriminates(mode)) return {kind:"absent"};
+  } catch { /* fall through to hold */ }
+  return {kind:"hold"};
+}
+
 export const startMembershipCheckout = createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
  .inputValidator((d:{tier:PaidTier;cycle:"monthly"|"yearly";confirm_switch?:boolean})=>z.object({tier:PAID_TIER,cycle:CYCLE,confirm_switch:z.boolean().optional()}).parse(d))
@@ -340,11 +405,25 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   let sub:{id:string;url:string}|undefined;
   if(c.state==="create_provider"){
     const origin=appOrigin();
+    // R172b: read the provider BEFORE creating anything. The reference is ours, so a
+    // complete read tells us whether this member already owns an unbound subscription
+    // from an earlier failed attempt. Adopt that one instead of minting another.
+    const preLookup=await preCreateLookup(mode,expected,data.tier,await unboundIntentReferences(db,userId,mode));
+    if(preLookup.kind==="hold") throw Error("membership_provider_lookup_inconclusive");
+    if(preLookup.kind==="adopted"){
+      if(preLookup.identity.url){ sub={id:preLookup.identity.id,url:preLookup.identity.url}; }
+      else {
+        await db.from("membership_billing_intents")
+          .update({provider_ref:preLookup.identity.id,recurring_billing_id:preLookup.identity.id,provider_creation_state:"ready",updated_at:new Date().toISOString()})
+          .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
+        throw Error("membership_payment_link_pending");
+      }
+    }
     // A timed-out or malformed POST is uncertain. No second POST in this handler or on recovery.
     let response: any;
     let postError: unknown = null;
     try {
-      response=await providerRequest(mode,"/v1/recurring-billing","POST",{
+      if(!sub) response=await providerRequest(mode,"/v1/recurring-billing","POST",{
         name:"ILWIR "+data.tier,customer_email:email,reference:"mem_"+id,
         amount:Number((amount/100).toFixed(2)),currency,cycle:data.cycle,...(planId?{plan_id:planId}:{}),
         start_date:todayInSingaporeDateString(),payment_methods:["card"],save_card:"false",save_payment_method:"false",send_email:"false",
