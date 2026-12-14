@@ -186,6 +186,7 @@ class ProviderHttpError extends Error {
   }
 }
 async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",body?:unknown) {
+  const startedAt=Date.now();
   const {apiKey}=await resolveHitpayRuntime({mode});
   // R142: Cloudflare Workers rejects fetch redirect error mode at runtime.
   // Use redirect: "manual" and explicitly fail closed on any 3xx redirect response.
@@ -205,8 +206,21 @@ async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",b
     console.warn("[membership-hitpay] provider error", JSON.stringify({ mode, path, method, status: res.status, snippet }));
     throw new ProviderHttpError(res.status, "provider_outcome_unverified");
   }
-  if(process.env.HITPAY_DEBUG==="true") console.info("[membership-hitpay]", JSON.stringify({ status: res.status, ok: res.ok }));
-  return res.json();
+  const json=await res.json();
+  // R183: a slow provider call is worth a durable row. One list read should not take
+  // seconds, and when it does the create path loses its write-back window - which is
+  // invisible in a console nobody can read after the fact.
+  const elapsed=Date.now()-startedAt;
+  if(elapsed>2000){
+    try{
+      const {supabaseAdmin:admin}=await import("@/integrations/supabase/client.server");
+      await (admin as any).from("membership_checkout_failures").insert({
+        intent_id:null,error_code:"slow_provider:"+method+":"+elapsed+"ms",provider_reference:null,payment_mode:mode,
+      });
+    }catch{ /* diagnostics must never change the outcome */ }
+  }
+  if(process.env.HITPAY_DEBUG==="true") console.info("[membership-hitpay]", JSON.stringify({ status: res.status, ok: res.ok, elapsed }));
+  return json;
 }
 
 const ADOPTION_WINDOW_MS = 15*60*1000;
@@ -410,16 +424,26 @@ async function listMemberBlockingBillings(mode:HitpayMode, email:string, refs:st
     }
     return added;
   };
-  for(const status of BLOCKING_BILLING_STATUSES){
-    const read=await readProviderList(mode,"/v1/recurring-billing?customer_email="+encodeURIComponent(address)+"&status="+status,"customer_email:"+status+"@"+fingerprint);
-    if(!read.ok) return {ok:false,reason:read.reason};
-    emailRows+=push(read.rows);
-  }
-  for(const ref of Array.isArray(refs)?refs:[]){
-    if(!ref) continue;
-    const read=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent(ref),"reference@"+fingerprint);
-    if(!read.ok) return {ok:false,reason:read.reason};
-    referenceRows+=push(read.rows);
+  // R183: ONE provider call, not three plus one per reference.
+  //
+  // The public API ignores its own filters and answers with the whole list, so the three
+  // per-status reads and the per-reference reads were the same list fetched N+3 times,
+  // sequentially. On an account with ten unbound intents that is thirteen round trips
+  // before the POST - the twelve to fourteen seconds measured between intent creation and
+  // the provider object appearing, and the reason the write-back kept dying after the
+  // provider had already acted. One read answers all of it: the same rows are filtered in
+  // memory for the email and for every reference.
+  const read=await readProviderList(mode,"/v1/recurring-billing?per_page=100","all@"+fingerprint);
+  if(!read.ok) return {ok:false,reason:read.reason};
+  const blocking=(read.rows as any[]).filter((row:any)=>isBlockingStatus(row?.status));
+  const wanted=new Set((Array.isArray(refs)?refs:[]).filter((r):r is string=>Boolean(r)));
+  for(const row of blocking){
+    const id=String(row?.id ?? "");
+    if(id&&seen.has(id)) continue;
+    if(id) seen.add(id);
+    rows.push(row);
+    if(String(row?.customer_email ?? "").toLowerCase()===address.toLowerCase()) emailRows+=1;
+    if(wanted.has(String(row?.reference ?? ""))) referenceRows+=1;
   }
   if(rows.length===0) console.warn("[membership-guard] no blocking billings", JSON.stringify({mode,address:fingerprint}));
   return {ok:true,rows,emailRows,referenceRows};
