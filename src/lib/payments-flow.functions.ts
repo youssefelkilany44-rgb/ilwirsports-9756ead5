@@ -984,44 +984,27 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     return merged;
   });
 
-/** Generate an AI-polished system message for a payment moderation event. */
-async function aiSystemMessage(
+/**
+ * The system chat message a participant sees after a payment moderation event.
+ *
+ * Built locally on purpose. This used to POST the decision and the host's
+ * reason to the Lovable AI gateway whenever `LOVABLE_API_KEY` happened to be
+ * set, so a payment rejection could spend AI credits at runtime and the wording
+ * the participant read depended on an environment variable. The owner's rule is
+ * that this app never spends AI credits; a path that only costs money when a
+ * key is present is a path nobody notices costing money. Keep it pure.
+ */
+export function paymentModerationMessage(
   action: "approved" | "rejected" | "reupload_requested",
   reason?: string,
-): Promise<string> {
-  const fallback =
-    action === "approved"
-      ? "Your payment has been verified successfully. You're confirmed for the session."
-      : action === "rejected"
-        ? `Your payment proof could not be verified${reason ? ` — ${reason}.` : "."} Please contact the host if you believe this is an error.`
-        : `Please upload a clearer payment screenshot${reason ? ` — ${reason}.` : "."}`;
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) return fallback;
-  try {
-    const prompt = `You are a luxury sports platform assistant writing a single short system message (max 220 chars, no emoji, warm but concise) to a participant whose payment was just ${action.replace("_", " ")}${reason ? ` for the reason: "${reason}"` : ""}. Address them in second person. No greeting, no signoff.`;
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        // Cost guard: short JSON payment-flow analysis. Every AI call in the app shipped
-        // unbounded, so a runaway generation billed for tokens
-        // nobody reads.
-        max_tokens: 800,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return fallback;
-    const j = await res.json();
-    const text = j?.choices?.[0]?.message?.content?.trim();
-    return text && text.length > 4 ? text.slice(0, 280) : fallback;
-  } catch {
-    return fallback;
+): string {
+  if (action === "approved") {
+    return "Your payment has been verified successfully. You're confirmed for the session.";
   }
+  if (action === "rejected") {
+    return `Your payment proof could not be verified${reason ? ` — ${reason}.` : "."} Please contact the host if you believe this is an error.`;
+  }
+  return `Please upload a clearer payment screenshot${reason ? ` — ${reason}.` : "."}`;
 }
 
 /** Host approves / rejects / requests-reupload on a payment row. */
@@ -1129,14 +1112,14 @@ export const decidePayment = createServerFn({ method: "POST" })
       reason: data.reason ?? null,
     });
 
-    // AI-polished system chat message
-    const aiBody = await aiSystemMessage(data.decision, data.reason);
+    // Fixed local copy — no AI call, no credits, same wording for every host.
+    const systemBody = paymentModerationMessage(data.decision, data.reason);
     await supabase.from("payment_messages").insert({
       session_id: pay.session_id,
       participant_id: pay.user_id,
       sender_id: userId,
       kind: "system",
-      body: aiBody,
+      body: systemBody,
     });
 
     // Notification to participant
