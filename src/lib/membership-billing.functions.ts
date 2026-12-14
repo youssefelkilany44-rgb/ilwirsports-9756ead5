@@ -525,8 +525,11 @@ async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:s
       }catch{ note(c.id,"dead_intent_identity_unverified"); }
     }
     if(absent.length){
+      // R181: the flag and the cleared state go in ONE statement. Setting the flag alone
+      // left rows that were proven absent and still matched the claim's predicate on
+      // provider_creation_state, which is the same block in a different column.
       await db.from("membership_billing_intents")
-        .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
+        .update({status:"failed",provider_outcome_proven_absent:true,provider_creation_state:null,updated_at:new Date().toISOString()})
         .in("id",absent).eq("user_id",userId);
       for(const id of absent)note(id,"dead_intent_proven_absent");
     }
