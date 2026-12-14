@@ -481,9 +481,16 @@ async function recordCheckoutFailure(db:any, fields:{intentId:string|null;code:s
  */
 async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:string):Promise<void>{
   try{
+    // R181: the guard this clears is live-only, so the routine is too.
+    if(mode!=="live")return;
+    // The claim's predicate is `payment_mode='live' OR payment_mode IS NULL`. A null mode
+    // is UNKNOWN, not evidence of a live object - legacy rows from before the mode column
+    // existed carry it - so they belong in the set and the provider list is what settles
+    // them. Selecting only 'live' here would have retired eleven rows and stopped at six.
     const {data:dead}=await db.from("membership_billing_intents")
       .select("id,tier,cycle,status,amount_cents,currency,provider_creation_state,provider_ref,recurring_billing_id")
-      .eq("user_id",userId).eq("provider","hitpay").eq("payment_mode",mode)
+      .eq("user_id",userId).eq("provider","hitpay")
+      .or("payment_mode.eq.live,payment_mode.is.null")
       .in("status",["abandoned","cancelled","completed"])
       .order("created_at",{ascending:true}).limit(200);
     const candidates=(Array.isArray(dead)?dead:[]).filter((x:any)=>x?.provider_creation_state||x?.provider_ref||x?.recurring_billing_id);
