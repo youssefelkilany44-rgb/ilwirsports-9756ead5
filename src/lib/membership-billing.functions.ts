@@ -210,7 +210,7 @@ async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",b
 }
 
 const ADOPTION_WINDOW_MS = 15*60*1000;
-type Adoption = {kind:"adopted";identity:ProviderIdentity} | {kind:"absent"} | {kind:"hold"};
+type Adoption = {kind:"adopted";identity:ProviderIdentity} | {kind:"absent"} | {kind:"hold";reason?:string};
 
 /**
  * Does the reference filter actually discriminate? A reference that cannot exist
@@ -233,8 +233,8 @@ async function referenceFilterDiscriminates(mode:HitpayMode):Promise<boolean> {
  * intent and let the member retry at once; hold -> change nothing, the fence stays.
  */
 async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, startedAt:string|null):Promise<Adoption> {
-  const referenceRead=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id));
-  const rows:any[]|null=referenceRead ? referenceRead.rows : null;
+  const referenceRead=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"reference:adopt");
+  const rows:any[]|null=referenceRead.ok ? referenceRead.rows : null;
   if(rows){
     const own=rows.filter((x:any)=>x?.reference==="mem_"+id);
     if(own.length===1){
@@ -246,11 +246,11 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
     if(discriminates) return {kind:"absent"};
   }
   try {
-    const data=await listMemberBlockingBillings(mode, expected.email, ["mem_"+id]);
-    if(!data) return {kind:"hold"};
+    const list=await listMemberBlockingBillings(mode, expected.email, ["mem_"+id]);
+    if(!list.ok) return {kind:"hold",reason:list.reason};
     const anchor=Date.parse(String(startedAt ?? "")) || Date.now();
-    const picked=selectProviderCandidate(data,expected,{from:anchor-ADOPTION_WINDOW_MS,to:anchor+ADOPTION_WINDOW_MS});
-    return picked ? {kind:"adopted",identity:picked} : {kind:"hold"};
+    const picked=selectProviderCandidate(list.rows,expected,{from:anchor-ADOPTION_WINDOW_MS,to:anchor+ADOPTION_WINDOW_MS});
+    return picked ? {kind:"adopted",identity:picked} : {kind:"hold",reason:"adopt_no_match"};
   } catch { return {kind:"hold"}; }
 }
 /**
@@ -303,74 +303,105 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
  */
 const BLOCKING_BILLING_STATUSES = ["scheduled","active","retrying"] as const;
 
-type GuardRead = {rows:any[];path:string} | null;
+type GuardRead =
+  | {ok:true;rows:any[];path:string}
+  | {ok:false;reason:string;path:string};
 
-async function readProviderList(mode:HitpayMode, path:string):Promise<GuardRead> {
+/**
+ * R174: every failed read names its reason, because the reason is the only thing
+ * that can be seen without server logs. The code travels back to the browser as
+ * part of the hold, so a hold is self-explaining: which status was being read,
+ * what came back, and whether the request even completed.
+ */
+function addressFingerprint(address:string):string {
+  const value=String(address ?? "").trim();
+  const at=value.lastIndexOf("@");
+  if(at<1) return value?"invalid":"empty";
+  const local=value.slice(0,at);
+  const domain=value.slice(at+1).toLowerCase();
+  return (local.slice(0,3)||"")+"..."+domain+"/"+value.length;
+}
+
+async function readProviderList(mode:HitpayMode, path:string, label:string):Promise<GuardRead> {
   let response:any;
   try {
     response=await providerRequest(mode,path,"GET");
   } catch (error) {
-    console.warn("[membership-guard] read failed", JSON.stringify({mode,path,error:String((error as any)?.message ?? error)}));
-    return null;
+    const status=typeof (error as any)?.status==="number" ? (error as any).status : null;
+    const reason=label+":http"+(status===null?"":":"+status);
+    console.warn("[membership-guard] read failed", JSON.stringify({mode,label,status,path}));
+    return {ok:false,reason,path};
   }
   const data=response?.data;
   const total=response?.meta?.total;
   const next=response?.links?.next ?? null;
   const readable=Array.isArray(data) && next===null && (typeof total!=="number" || total===data.length);
   if(!readable){
-    console.warn("[membership-guard] unreadable answer", JSON.stringify({
-      mode, path,
+    const shape=JSON.stringify({
       isArray:Array.isArray(data),
       count:Array.isArray(data)?data.length:null,
       total:typeof total==="number"?total:null,
       next:next===null?null:"present",
-    }));
-    return null;
+    });
+    console.warn("[membership-guard] unreadable answer", JSON.stringify({mode,label,path,shape}));
+    return {ok:false,reason:label+":shape:"+shape,path};
   }
-  return {rows:data as any[],path};
+  return {ok:true,rows:data as any[],path};
 }
+
+type GuardList = {ok:true;rows:any[];emailRows:number;referenceRows:number} | {ok:false;reason:string};
 
 /**
  * Every billing this member holds that can block a new checkout, read by the
- * parameters the public API actually has. Null means "we could not see", which every
- * caller treats as hold - never as absence.
+ * parameters the public API actually has. A failure means "we could not see", which
+ * every caller treats as hold - never as absence.
  *
  * The address is the member's own, passed in from the intent or the account; there
  * is no fallback to a bare list, because a bare list answers a different question
  * and would read as empty on a member who does have a scheduled billing.
  *
- * The reference reads at the end can only ever add evidence of an orphan, never
- * remove it, so they are confirmation and never the permission to create.
+ * One limit worth stating plainly: an all-empty answer cannot distinguish "the
+ * provider knows this address and has nothing" from "the provider has never heard of
+ * this address". So the address we sent is recorded, in part, with every hold and
+ * every absence - a mismatch shows up as a fingerprint that is not the address the
+ * provider holds, without putting the whole address in a code.
  */
-async function listMemberBlockingBillings(mode:HitpayMode, email:string, refs:string[]):Promise<any[]|null> {
+async function listMemberBlockingBillings(mode:HitpayMode, email:string, refs:string[]):Promise<GuardList> {
   const address=String(email ?? "").trim();
   if(!address || !address.includes("@")){
     console.warn("[membership-guard] no member address", JSON.stringify({mode,hasAddress:false}));
-    return null;
+    return {ok:false,reason:"no_member_address"};
   }
+  const fingerprint=addressFingerprint(address);
   const rows:any[]=[];
   const seen=new Set<string>();
-  const push=(list:any[])=>{
+  let emailRows=0;
+  let referenceRows=0;
+  const push=(list:any[]):number=>{
+    let added=0;
     for(const row of list){
       const id=String(row?.id ?? "");
-      if(!id){ rows.push(row); continue; }
+      if(!id){ rows.push(row); added+=1; continue; }
       if(seen.has(id)) continue;
       seen.add(id);
       rows.push(row);
+      added+=1;
     }
+    return added;
   };
   for(const status of BLOCKING_BILLING_STATUSES){
-    const read=await readProviderList(mode,"/v1/recurring-billing?customer_email="+encodeURIComponent(address)+"&status="+status);
-    if(!read) return null;
-    push(read.rows);
+    const read=await readProviderList(mode,"/v1/recurring-billing?customer_email="+encodeURIComponent(address)+"&status="+status,"customer_email:"+status+"@"+fingerprint);
+    if(!read.ok) return {ok:false,reason:read.reason};
+    emailRows+=push(read.rows);
   }
   for(const ref of Array.isArray(refs)?refs:[]){
     if(!ref) continue;
-    const read=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent(ref));
-    if(!read) return null;
-    push(read.rows);
+    const read=await readProviderList(mode,"/v1/recurring-billing?reference="+encodeURIComponent(ref),"reference@"+fingerprint);
+    if(!read.ok) return {ok:false,reason:read.reason};
+    referenceRows+=push(read.rows);
   }
-  return rows;
+  if(rows.length===0) console.warn("[membership-guard] no blocking billings", JSON.stringify({mode,address:fingerprint}));
+  return {ok:true,rows,emailRows,referenceRows};
 }
 
 /** The references of this member's intents in this mode that never recorded a binding. */
@@ -399,14 +430,20 @@ async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string
   // R173: the only question that matters before creating is whether this member
   // already holds a billing that can block. It is answered from the member's own
   // rows, by the parameters the public API has, and an unreadable answer is a hold.
-  const rows=await listMemberBlockingBillings(mode, expected.email, refs);
-  if(!rows) return {kind:"hold"};
+  const list=await listMemberBlockingBillings(mode, expected.email, refs);
+  if(!list.ok) return {kind:"hold",reason:list.reason};
+  const rows=list.rows;
   if(rows.length===0) return {kind:"absent"};
+  // R175: an empty email read is not evidence of absence while we cannot tell
+  // "nothing for this address" from "never heard of this address". A reference read
+  // that returns rows proves the provider knows this account, so an email read that
+  // then came back empty was the wrong key, and it cannot be used as an absence test.
+  if(list.emailRows===0 && list.referenceRows>0) return {kind:"hold",reason:"email_key_unconfirmed"};
   let selection:OrphanSelection|null=null;
   try { selection=selectOrphanSubscription(rows,refs,expected,tier); }
-  catch { return {kind:"hold"}; }
+  catch { return {kind:"hold",reason:"select_threw"}; }
   if(selection?.kind==="one") return {kind:"adopted",identity:selection.identity};
-  if(selection?.kind==="many") return {kind:"hold"};
+  if(selection?.kind==="many") return {kind:"hold",reason:"ambiguous_many"};
   return {kind:"absent"};
 }
 
@@ -504,7 +541,12 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     // complete read tells us whether this member already owns an unbound subscription
     // from an earlier failed attempt. Adopt that one instead of minting another.
     const preLookup=await preCreateLookup(mode,expected,data.tier,await unboundIntentReferences(db,userId,mode));
-    if(preLookup.kind==="hold") throw Error("membership_provider_lookup_inconclusive");
+    // R174: the hold names the read that failed, so the reason travels to the browser
+    // the same way switch_required:<tier> does. The client matches on the prefix, so the
+    // member still reads the same sentence and only the console gains the detail.
+    if(preLookup.kind==="hold"){
+      throw Error("membership_provider_lookup_inconclusive"+(preLookup.reason?":"+preLookup.reason:""));
+    }
     if(preLookup.kind==="adopted"){
       if(preLookup.identity.url){ sub={id:preLookup.identity.id,url:preLookup.identity.url}; }
       else {
