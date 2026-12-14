@@ -1,33 +1,13 @@
-import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router";
-import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
-import { CartBoundaryFallback } from "@/components/store/CartBoundaryFallback";
-import { LesProductDetail } from "@/components/les/LesProductDetail";
-import { APP_ORIGIN } from "@/lib/routes";
+/**
+ * Little Egypt Shop is closed on ILWIR Sports: the shop runs on its own system
+ * at littleegyptshop.my and the owner asked for this path to be gone, with no
+ * redirect. The route stays only so the router tree keeps a matching entry;
+ * it throws notFound, which renders the app's own 404.
+ */
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/littleegyptshop/product/$slug")({
-  validateSearch: (search: SearchSchemaInput & { preview?: unknown }) => ({
-    preview: search.preview === "1" || search.preview === "true" || search.preview === true || search.preview === 1,
-  }),
-  head: ({ params }) => ({
-    meta: [
-      { title: `${params.slug} — Little Egypt Shop` },
-      { property: "og:title", content: `${params.slug} — Little Egypt Shop` },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: `${APP_ORIGIN}/littleegyptshop/product/${params.slug}` },
-      { property: "og:image", content: `${APP_ORIGIN}/les/og-default.jpg` },
-      { property: "og:site_name", content: "Little Egypt Shop" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: LesProductRoute,
+  beforeLoad: () => {
+    throw notFound();
+  },
 });
-
-function LesProductRoute() {
-  const { slug } = Route.useParams();
-  const { preview } = Route.useSearch();
-  return (
-    <QueryErrorBoundary fallback={(reset, error) => <CartBoundaryFallback reset={reset} error={error} />}>
-      <LesProductDetail slug={slug} preview={preview} />
-    </QueryErrorBoundary>
-  );
-}
