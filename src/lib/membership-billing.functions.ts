@@ -459,6 +459,82 @@ async function recordCheckoutFailure(db:any, fields:{intentId:string|null;code:s
  * "absent" means the provider positively has nothing for this member, so a create
  * is safe. "hold" means we could not establish either, and we create nothing.
  */
+/**
+ * R181: give a member a way out of the historical_intent_reconciliation guard.
+ *
+ * The claim refuses any live checkout while the member owns an abandoned intent that
+ * carries provider state and has no cancelled subscription row. Nothing ever cleared
+ * that set, so a member whose create died on a network blip was stuck on "review it in
+ * Billing" for ever, with nothing in Billing to review. Only hand-run SQL could free
+ * them.
+ *
+ * This routine runs before the claim, bounded and best-effort, and clears an intent only
+ * on proof from the provider's own list:
+ *   - no blocking row carries this intent's reference -> the provider holds nothing for
+ *     it, so it is marked failed with provider_outcome_proven_absent and stops matching;
+ *   - exactly one does -> the object is bound to the intent and made visible on the
+ *     subscription ledger, so Billing shows it and the member can cancel it. The guard
+ *     keeps blocking until that cancellation lands, because a live provider object must
+ *     be dealt with, not hidden;
+ *   - unreadable, or more than one -> nothing is changed and a failure row names why.
+ * It never grants, never cancels, and never touches an intent outside this set.
+ */
+async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:string):Promise<void>{
+  try{
+    const {data:dead}=await db.from("membership_billing_intents")
+      .select("id,tier,cycle,status,amount_cents,currency,provider_creation_state,provider_ref,recurring_billing_id")
+      .eq("user_id",userId).eq("provider","hitpay").eq("payment_mode",mode)
+      .in("status",["abandoned","cancelled","completed"]).limit(5);
+    const candidates=(Array.isArray(dead)?dead:[]).filter((x:any)=>x?.provider_creation_state||x?.provider_ref||x?.recurring_billing_id);
+    if(!candidates.length)return;
+    const response=await providerRequest(mode,"/v1/recurring-billing?per_page=100","GET");
+    const rows=response?.data; const next=response?.links?.next??null; const total=response?.meta?.total;
+    const readable=Array.isArray(rows)&&next===null&&(typeof total!=="number"||total===rows.length);
+    if(!readable){
+      for(const c of candidates)await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_reconcile_unreadable",reference:"mem_"+c.id,mode});
+      return;
+    }
+    for(const c of candidates){
+      const reference="mem_"+c.id;
+      const matches=(rows as any[]).filter((x:any)=>x?.reference===reference&&isBlockingStatus(x?.status));
+      if(matches.length===0){
+        await db.from("membership_billing_intents")
+          .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
+          .eq("id",c.id).eq("user_id",userId);
+        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_proven_absent",reference,mode});
+        continue;
+      }
+      if(matches.length>1){
+        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_multiple_matches",reference,mode});
+        continue;
+      }
+      // One object, provably ours. Bind it so it is visible and cancellable; the guard
+      // stays closed until the member ends it, which is the honest state.
+      let identity;
+      try{
+        identity=identifyProviderSubscription(matches[0],{id:c.id,email,amount:c.amount_cents,currency:c.currency,cycle:c.cycle,mode});
+      }catch{
+        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_identity_unverified",reference,mode});
+        continue;
+      }
+      if(!identity.url){
+        await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_no_payment_link",reference,mode});
+        continue;
+      }
+      const {data:bound}=await db.from("membership_provider_subscriptions")
+        .select("id").eq("recurring_billing_id",identity.id).maybeSingle();
+      if(!bound?.id){
+        await db.from("membership_provider_subscriptions")
+          .insert({user_id:userId,tier:c.tier,recurring_billing_id:identity.id,intent_id:c.id,status:"active"});
+      }
+      await db.from("membership_billing_intents")
+        .update({provider_ref:identity.id,recurring_billing_id:identity.id,checkout_url:identity.url,updated_at:new Date().toISOString()})
+        .eq("id",c.id).eq("user_id",userId);
+      await recordCheckoutFailure(db,{intentId:c.id,code:"dead_intent_bound_for_billing",reference,mode});
+    }
+  }catch{ /* reconciliation must never block a checkout */ }
+}
+
 async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string, refs:string[]):Promise<Adoption> {
   // R173: the only question that matters before creating is whether this member
   // already holds a billing that can block. It is answered from the member's own
@@ -514,6 +590,9 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     if(e||!c||typeof c.ok!=="boolean")throw Error("membership_claim_unverified");
     return c;
   }
+  // R181: before the claim decides, clear or surface whatever dead intents would make it
+  // refuse. Bounded, best-effort, and only on proof from the provider's own list.
+  await reconcileDeadIntents(db,userId,mode,email);
   let c=await claim();
   if(c.ok===false&&c.reason==="switch_required"){
     if(!paidTier(c.sibling_tier)||!uuid(c.sibling_recurring_id))throw Error("membership_switch_unverified");
