@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { SPLIT_HALVES_RELEASE_ENABLED } from "@/lib/sessions/split-halves";
 import { resolveSessionPaymentExpectedCents } from "@/lib/sessions/split-halves-payment.server";
 import { z } from "zod";
-import { receiptAiAnalysisEnabled } from "@/lib/receipt-ai-flag.server";
+import { receiptAiAnalysisEnabled } from "@/lib/ai-flag.server";
 import {
   DEFAULT_REJECTION_REASON,
   rejectionCustomerSentence,

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { aiRecommendationsEnabled } from "@/lib/ai-flag.server";
+import { rankRecommendations, type RankCandidate } from "@/lib/recommendation-rank";
 
 /**
  * AI re-ranking via Lovable AI Gateway (Gemini 3 Flash preview).
@@ -55,11 +57,6 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
       return { recommendations: cached.value, cached: true };
     }
 
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
-      return { recommendations: [], cached: false, error: "no_api_key" };
-    }
-
     // Pull recent user signals (last 20 joined + viewed) for personalization.
     const [profileRes, joinedRes, viewedRes, prefsRes] = await Promise.all([
       // `country` is REVOKED from the authenticated role on profiles (migration
@@ -94,6 +91,24 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
       .filter(Boolean)
       .map((s: any) => ({ title: s.title, sport: s.sports?.name }));
     const prefs = prefsRes.data ?? null;
+
+    // Default path: rank locally, caption with deterministicReason. Same rules,
+    // same order, no network call and no credits. The AI path below only runs
+    // when AI_RECOMMENDATIONS_ENABLED is an explicit yes.
+    if (!aiRecommendationsEnabled()) {
+      const recommendations = rankRecommendations(data.candidates as unknown as RankCandidate[], {
+        joinedSports: recentJoined.map((r: any) => r.sport).filter(Boolean),
+        viewedSports: recentViewed.map((r: any) => r.sport).filter(Boolean),
+        preferredTimeBands: ((prefs as any)?.preferred_time_bands ?? []) as string[],
+        skillLevel: ((prefs as any)?.skill_level ?? null) as string | null,
+      });
+      return { recommendations, cached: false, source: "local" };
+    }
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) {
+      return { recommendations: [], cached: false, error: "no_api_key" };
+    }
 
     const systemPrompt = `You are the personalization caption writer for a sports community app.
 
