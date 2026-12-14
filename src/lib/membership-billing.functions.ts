@@ -439,6 +439,21 @@ async function unboundIntentReferences(db:any, userId:string, mode:HitpayMode):P
 }
 
 /**
+ * R178: one audit row per failed create, so a failure can be diagnosed without server
+ * logs. Best effort by design - it must never change the outcome of the request.
+ */
+async function recordCheckoutFailure(db:any, fields:{intentId:string|null;code:string;reference:string;mode:HitpayMode}):Promise<void> {
+  try {
+    await db.from("membership_checkout_failures").insert({
+      intent_id:fields.intentId,
+      error_code:String(fields.code).slice(0,200),
+      provider_reference:fields.reference,
+      payment_mode:fields.mode,
+    });
+  } catch { /* audit must never change the outcome */ }
+}
+
+/**
  * Read before write. A complete provider list tells us whether this member already
  * owns an unbound subscription, in which case we bind that one and never POST.
  * "absent" means the provider positively has nothing for this member, so a create
@@ -621,6 +636,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
           throw Error("membership_payment_link_pending");
         }
       } else if(adoption.kind==="absent"){
+        await recordCheckoutFailure(db,{intentId:id,code:"provider_absent",reference:"mem_"+id,mode});
         // Proven by the provider itself: nothing exists for this intent. Retiring it
         // here means the member retries immediately instead of waiting out the block.
         await db.from("membership_billing_intents")
@@ -628,17 +644,44 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
           .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
         throw Error("membership_checkout_can_retry");
       } else {
+        // R178: the create is the moment we lose visibility, so it writes the one row
+        // that says which failure it was: the POST error, or an adoption that could not
+        // settle. The reference is recorded so the object it may have made is findable.
+        const code=postError
+          ? "post_error:"+String((postError as any)?.message ?? postError).slice(0,160)
+          : "adoption_hold:"+String((adoption as any)?.reason ?? "unknown");
+        await recordCheckoutFailure(db,{intentId:id,code,reference:"mem_"+id,mode});
         if(postError) throw postError;
         throw Error("membership_provider_adoption_requires_reconciliation");
       }
     }
   }else{
-    // Only exact positive recovery from a complete response. Unknown pagination is a hold.
-    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"GET");
+    // R178: recover from the provider's own record.
+    //
+    // The old test required meta.total === rows.length and links.next === null. The
+    // public API returns neither field, so "undefined !== rows.length" was always true
+    // and this arm threw on every recovery. That is why an intent whose provider object
+    // already exists - a3750da4 for mem_c3b5fb81 on 2026-12-14 - could never be
+    // resolved, and every later tap met the claim's ten-minute in-progress answer.
+    //
+    // An answer is readable when it is an array, has no next page, and (when it states
+    // a total at all) the total matches the rows. A cancelled row is not a recovery
+    // target, so matches are filtered to blocking statuses.
+    const reference="mem_"+id;
+    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent(reference),"GET");
     const rows=response?.data;
-    if(!Array.isArray(rows)||response?.meta?.total!==rows.length||response?.links?.next!==null)throw Error("membership_recovery_requires_reconciliation");
-    const matches=rows.filter((x:any)=>x?.reference==="mem_"+id);
-    if(matches.length!==1)throw Error("membership_recovery_requires_reconciliation");
+    const next=response?.links?.next ?? null;
+    const total=response?.meta?.total;
+    const readable=Array.isArray(rows)&&next===null&&(typeof total!=="number"||total===rows.length);
+    if(!readable){
+      await recordCheckoutFailure(db,{intentId:id,code:"recovery_unreadable",reference,mode});
+      throw Error("membership_recovery_requires_reconciliation");
+    }
+    const matches=(rows as any[]).filter((x:any)=>x?.reference===reference && isBlockingStatus(x?.status));
+    if(matches.length!==1){
+      await recordCheckoutFailure(db,{intentId:id,code:matches.length===0?"recovery_no_match":"recovery_multiple_matches",reference,mode});
+      throw Error("membership_recovery_requires_reconciliation");
+    }
     sub=verifiedProviderSubscription(matches[0],expected);
   }
   if(!sub) throw Error("membership_provider_adoption_requires_reconciliation");
