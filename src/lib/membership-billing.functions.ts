@@ -484,9 +484,15 @@ async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:s
     const {data:dead}=await db.from("membership_billing_intents")
       .select("id,tier,cycle,status,amount_cents,currency,provider_creation_state,provider_ref,recurring_billing_id")
       .eq("user_id",userId).eq("provider","hitpay").eq("payment_mode",mode)
-      .in("status",["abandoned","cancelled","completed"]).limit(5);
+      .in("status",["abandoned","cancelled","completed"])
+      .order("created_at",{ascending:true}).limit(200);
     const candidates=(Array.isArray(dead)?dead:[]).filter((x:any)=>x?.provider_creation_state||x?.provider_ref||x?.recurring_billing_id);
     if(!candidates.length)return;
+    // R181: the whole set in one pass, bounded by wall clock rather than by count. One
+    // provider list read already happened; the rest is comparisons and writes, so a
+    // member with eleven dead intents should not have to tap three times. Oldest first,
+    // so a budget that runs out still leaves forward progress for the next tap.
+    const deadline=Date.now()+4000;
     const response=await providerRequest(mode,"/v1/recurring-billing?per_page=100","GET");
     const rows=response?.data; const next=response?.links?.next??null; const total=response?.meta?.total;
     const readable=Array.isArray(rows)&&next===null&&(typeof total!=="number"||total===rows.length);
@@ -495,6 +501,7 @@ async function reconcileDeadIntents(db:any,userId:string,mode:HitpayMode,email:s
       return;
     }
     for(const c of candidates){
+      if(Date.now()>deadline)break;
       const reference="mem_"+c.id;
       const matches=(rows as any[]).filter((x:any)=>x?.reference===reference&&isBlockingStatus(x?.status));
       if(matches.length===0){

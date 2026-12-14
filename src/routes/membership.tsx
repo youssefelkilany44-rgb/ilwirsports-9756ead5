@@ -467,7 +467,7 @@ function MembershipLanding() {
           : /already_subscribed/.test(rawMsg)
             ? "You already have an active subscription on this plan. Open Billing to manage or switch plans."
             : /subscription_reconciliation_required|historical_subscription_reconciliation|historical_intent_reconciliation|pending_outcome_reconciliation|membership_checkout_requires_reconciliation/.test(rawMsg)
-              ? "An earlier checkout or subscription needs attention before starting a new one. Review it in Billing, then retry."
+              ? "An earlier checkout needs closing before a new one can start. Open Billing and cancel anything that is still open there. If Billing shows nothing open, tap Retry: the next attempt clears leftovers that own nothing at the provider."
               : /price_changed/.test(rawMsg)
                 ? t("membership.err.priceUpdated")
                 : /cancellation_pending/.test(rawMsg)
