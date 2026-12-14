@@ -126,6 +126,58 @@ function verifiedProviderSubscription(raw:any, expected:{id:string; email:string
     rawCycle!==expected.cycle.toLowerCase() || !["pending","active","completed","scheduled"].includes(rawStatus)) throw Error("provider_binding_unverified");
   return {id:raw.id,url:resolveHitPayCheckoutUrl(raw,expected.mode)};
 }
+/**
+ * R172 live binding: identify OUR subscription in a provider row without ever
+ * widening the checkout-URL allowlist.
+ *
+ * The POST echo and the reference GET can legitimately differ: a live response may
+ * omit the payment link, or carry the API resource URL alongside it. The previous
+ * all-or-nothing check threw that away after HitPay had already created the
+ * subscription, which left the intent pending with no provider_ref and no payment
+ * page. Everything that proves the row is ours is still required here: the
+ * reference we generated, the exact email, amount, currency, cycle, a uuid id and
+ * a live status. A link that IS present must still be a single allowed URL.
+ */
+export type ProviderIdentity={id:string;url:string|null;needsReview:boolean};
+const PROVIDER_STATUS_OK=["pending","active","completed","scheduled"] as const;
+const providerStatusOk=(v:unknown)=>typeof v==="string"&&(PROVIDER_STATUS_OK as readonly string[]).includes(v.trim().toLowerCase());
+
+export function identifyProviderSubscription(raw:any, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, opts:{requireReference?:boolean}={}):ProviderIdentity {
+  const rawCurrency = typeof raw?.currency === "string" ? raw.currency.trim().toUpperCase() : "";
+  const rawCycle = typeof raw?.cycle === "string" ? raw.cycle.trim().toLowerCase() : "";
+  const referenceOk = opts.requireReference===false || raw?.reference==="mem_"+expected.id;
+  if(!raw || !uuid(raw.id) || !referenceOk ||
+    typeof raw.customer_email!=="string" || raw.customer_email.toLowerCase()!==expected.email.toLowerCase() ||
+    parseMembershipProviderAmount(raw.amount)!==expected.amount || rawCurrency!==expected.currency.toUpperCase() ||
+    rawCycle!==expected.cycle.toLowerCase() || !providerStatusOk(raw.status)) throw Error("provider_binding_unverified");
+  const values=[raw.checkout_url,raw.payment_url,raw.url].filter((v:any)=>v!=null);
+  if(!values.length) return {id:raw.id,url:null,needsReview:true};
+  if(values.some((v:any)=>typeof v!=="string" || v!==values[0])) throw Error("checkout_url_unverified");
+  const verified = isAllowedHitpayCheckoutUrl(values[0],expected.mode);
+  if(!verified) throw Error("checkout_url_unverified");
+  return {id:raw.id,url:verified,needsReview:false};
+}
+
+/**
+ * Exactly one identity match, used only when the reference filter cannot be shown
+ * to discriminate. Two candidates, or none, is a hold - never an absence.
+ */
+export function selectProviderCandidate(rows:any[], expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, window:{from:number;to:number}):ProviderIdentity|null {
+  const list=Array.isArray(rows)?rows:[];
+  const matches=list.filter((x:any)=>{
+    const created=Date.parse(String(x?.created_at ?? x?.createdAt ?? ""));
+    return uuid(x?.id)
+      && String(x?.customer_email ?? "").toLowerCase()===expected.email.toLowerCase()
+      && parseMembershipProviderAmount(x?.amount)===expected.amount
+      && String(x?.currency ?? "").trim().toUpperCase()===expected.currency.toUpperCase()
+      && String(x?.cycle ?? "").trim().toLowerCase()===expected.cycle.toLowerCase()
+      && providerStatusOk(x?.status)
+      && Number.isFinite(created) && created>=window.from && created<=window.to;
+  });
+  if(matches.length!==1) return null;
+  return identifyProviderSubscription(matches[0],expected,{requireReference:false});
+}
+
 class ProviderHttpError extends Error {
   status: number;
   constructor(status: number, message = "provider_outcome_unverified") {
@@ -155,6 +207,56 @@ async function providerRequest(mode:HitpayMode,path:string,method:"GET"|"POST",b
   }
   if(process.env.HITPAY_DEBUG==="true") console.info("[membership-hitpay]", JSON.stringify({ status: res.status, ok: res.ok }));
   return res.json();
+}
+
+const ADOPTION_WINDOW_MS = 15*60*1000;
+type Adoption = {kind:"adopted";identity:ProviderIdentity} | {kind:"absent"} | {kind:"hold"};
+
+/**
+ * Does the reference filter actually discriminate? A reference that cannot exist
+ * must return nothing. If it returns rows, the provider ignores the filter and a
+ * zero-match answer for our own reference proves nothing. That is the guard
+ * against a false absence: a false absence releases the fence and the next tap
+ * creates a second subscription on a member's card.
+ */
+async function referenceFilterDiscriminates(mode:HitpayMode):Promise<boolean> {
+  const probe="mem_"+(globalThis.crypto?.randomUUID?.() ?? "00000000-0000-4000-8000-000000000000");
+  const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent(probe),"GET");
+  const rows=response?.data;
+  if(!Array.isArray(rows)) return false;
+  return rows.length===0;
+}
+
+/**
+ * Read the provider's own record for this intent and decide what is true.
+ * adopted -> bind it; absent -> the provider positively has nothing, so retire the
+ * intent and let the member retry at once; hold -> change nothing, the fence stays.
+ */
+async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, startedAt:string|null):Promise<Adoption> {
+  let rows:any[]|null=null;
+  try {
+    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"GET");
+    const data=response?.data;
+    rows=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null ? data : null;
+  } catch { rows=null; }
+  if(rows){
+    const own=rows.filter((x:any)=>x?.reference==="mem_"+id);
+    if(own.length===1){
+      try { return {kind:"adopted",identity:identifyProviderSubscription(own[0],expected)}; } catch { return {kind:"hold"}; }
+    }
+    if(own.length>1) return {kind:"hold"};
+    let discriminates=false;
+    try { discriminates=await referenceFilterDiscriminates(mode); } catch { discriminates=false; }
+    if(discriminates) return {kind:"absent"};
+  }
+  try {
+    const response=await providerRequest(mode,"/v1/recurring-billing","GET");
+    const data=response?.data;
+    if(!Array.isArray(data) || response?.meta?.total!==data.length || response?.links?.next!==null) return {kind:"hold"};
+    const anchor=Date.parse(String(startedAt ?? "")) || Date.now();
+    const picked=selectProviderCandidate(data,expected,{from:anchor-ADOPTION_WINDOW_MS,to:anchor+ADOPTION_WINDOW_MS});
+    return picked ? {kind:"adopted",identity:picked} : {kind:"hold"};
+  } catch { return {kind:"hold"}; }
 }
 export const startMembershipCheckout = createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
@@ -235,11 +337,12 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   await allowed();
   if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
   const expected={id,email,amount,currency,cycle:data.cycle,mode};
-  let sub:{id:string;url:string};
+  let sub:{id:string;url:string}|undefined;
   if(c.state==="create_provider"){
     const origin=appOrigin();
     // A timed-out or malformed POST is uncertain. No second POST in this handler or on recovery.
     let response: any;
+    let postError: unknown = null;
     try {
       response=await providerRequest(mode,"/v1/recurring-billing","POST",{
         name:"ILWIR "+data.tier,customer_email:email,reference:"mem_"+id,
@@ -261,9 +364,40 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
             .is("provider_ref", null);
         } catch { /* ignore */ }
       }
-      throw err;
+      postError=err;
     }
-    sub=verifiedProviderSubscription(response,expected);
+    if(response){
+      try { sub=verifiedProviderSubscription(response,expected); }
+      catch(err){ if(!postError) postError=err; }
+    }
+    if(!sub){
+      // R172: HitPay may have created the subscription even when the POST echo is
+      // unverifiable, or when the request timed out after the provider acted. Read the
+      // provider's own record and adopt OUR subscription, so the member reaches a
+      // payment page instead of leaving a dead pending row behind.
+      const adoption=await adoptProviderSubscription(mode,id,expected,(i as any).provider_creation_started_at ?? null);
+      if(adoption.kind==="adopted"){
+        if(adoption.identity.url){ sub={id:adoption.identity.id,url:adoption.identity.url}; }
+        else {
+          // A real subscription with no payment link: record it, never discard it.
+          // Entitlement still waits on payment, so this entitles nobody.
+          await db.from("membership_billing_intents")
+            .update({provider_ref:adoption.identity.id,recurring_billing_id:adoption.identity.id,provider_creation_state:"ready",updated_at:new Date().toISOString()})
+            .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
+          throw Error("membership_payment_link_pending");
+        }
+      } else if(adoption.kind==="absent"){
+        // Proven by the provider itself: nothing exists for this intent. Retiring it
+        // here means the member retries immediately instead of waiting out the block.
+        await db.from("membership_billing_intents")
+          .update({status:"failed",provider_outcome_proven_absent:true,updated_at:new Date().toISOString()})
+          .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
+        throw Error("membership_checkout_can_retry");
+      } else {
+        if(postError) throw postError;
+        throw Error("membership_provider_adoption_requires_reconciliation");
+      }
+    }
   }else{
     // Only exact positive recovery from a complete response. Unknown pagination is a hold.
     const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+id),"GET");
@@ -273,6 +407,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     if(matches.length!==1)throw Error("membership_recovery_requires_reconciliation");
     sub=verifiedProviderSubscription(matches[0],expected);
   }
+  if(!sub) throw Error("membership_provider_adoption_requires_reconciliation");
   const {data:resolved,error:re}=await db.rpc("resolve_membership_checkout_slot_v2",{p_user_id:userId,p_intent_id:id,p_token:c.lease_token,p_mode:mode,p_subscription_id:sub.id,p_checkout_url:sub.url});
   if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id)throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
   return ready();
