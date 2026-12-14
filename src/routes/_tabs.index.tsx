@@ -1430,7 +1430,13 @@ function DiscoveryFeed() {
           }
           aria-busy={savingPrefs || undefined}
         >
-          {aiPicks.length > 0 && <StackedAiRecommendedRail sessions={sessions} picks={aiPicks} />}
+          {aiPicks.length > 0 && (
+            <StackedAiRecommendedRail
+              sessions={sessions}
+              picks={aiPicks}
+              source={(aiData as { source?: string } | undefined)?.source === "local" ? "local" : "ai"}
+            />
+          )}
           {rails.map((r) => (
             <StackedDiscoveryRail
               key={r.id}

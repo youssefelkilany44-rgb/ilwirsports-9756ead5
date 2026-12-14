@@ -18,9 +18,16 @@ const INITIAL = 2;
 export function StackedAiRecommendedRail({
   sessions,
   picks,
+  source = "ai",
 }: {
   sessions: DiscoverySession[];
   picks: AiPick[];
+  /**
+   * How this row was built. The eyebrow above the heading states that fact, so
+   * it is only rendered when the AI actually produced the picks; when the local
+   * ranker did, the heading "Recommended For You" speaks for itself.
+   */
+  source?: "ai" | "local";
 }) {
   const { t } = useI18n();
   const byId = new Map(sessions.map((s) => [s.id, s]));
@@ -43,9 +50,11 @@ export function StackedAiRecommendedRail({
     <section className="mt-10">
       <header className="mx-5 mb-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow inline-flex items-center gap-1.5">
-            <DiamondIcon className="h-3 w-3" /> {t("home.ai.picks")}
-          </p>
+          {source !== "local" && (
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow inline-flex items-center gap-1.5">
+              <DiamondIcon className="h-3 w-3" /> {t("home.ai.picks")}
+            </p>
+          )}
           <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
             {t("home.ai.recommended")}
           </h2>
