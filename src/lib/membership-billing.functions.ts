@@ -264,7 +264,9 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
  * references we hold for the member's open intents) plus the identity checks that
  * prove the row is for this member and this plan. Never a URL-allowlist change.
  */
-export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string):ProviderIdentity|null {
+export type OrphanSelection = {kind:"one";identity:ProviderIdentity} | {kind:"none"} | {kind:"many"};
+
+export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string):OrphanSelection {
   const set=new Set(Array.isArray(refs)?refs:[]);
   const wantName=("ILWIR "+tier).trim().toLowerCase();
   const list=(Array.isArray(rows)?rows:[]).filter((x:any)=>{
@@ -272,8 +274,11 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
     const name=typeof x?.name==="string"?x.name.trim().toLowerCase():"";
     return set.has(ref) && name===wantName;
   });
-  if(list.length!==1) return null;
-  return identifyProviderSubscription(list[0],expected,{requireReference:false});
+  // "many" is ambiguous, never an absence: two of the member's own unbound
+  // subscriptions for the same plan must not be read as "the provider has nothing".
+  if(list.length>1) return {kind:"many"};
+  if(list.length===0) return {kind:"none"};
+  return {kind:"one",identity:identifyProviderSubscription(list[0],expected,{requireReference:false})};
 }
 
 /** The references of this member's intents in this mode that never recorded a binding. */
@@ -306,10 +311,11 @@ async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string
     rows=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null ? data : null;
   } catch { rows=null; }
   if(rows){
-    let orphan:ProviderIdentity|null=null;
-    try { orphan=selectOrphanSubscription(rows,refs,expected,tier); }
+    let selection:OrphanSelection|null=null;
+    try { selection=selectOrphanSubscription(rows,refs,expected,tier); }
     catch { return {kind:"hold"}; }
-    if(orphan) return {kind:"adopted",identity:orphan};
+    if(selection?.kind==="many") return {kind:"hold"};
+    if(selection?.kind==="one") return {kind:"adopted",identity:selection.identity};
     return {kind:"absent"};
   }
   // The list is paginated or unreadable. Only a complete, empty, discriminating
@@ -488,7 +494,17 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   }
   if(!sub) throw Error("membership_provider_adoption_requires_reconciliation");
   const {data:resolved,error:re}=await db.rpc("resolve_membership_checkout_slot_v2",{p_user_id:userId,p_intent_id:id,p_token:c.lease_token,p_mode:mode,p_subscription_id:sub.id,p_checkout_url:sub.url});
-  if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id)throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
+  if(re||resolved?.ok!==true||resolved.state!=="ready"||resolved.intent_id!==id){
+    // R172c: a plan switch is a decision the server asks for, not a failure. The
+    // resolver returns switch_required with the sibling tier; pass it through in the
+    // exact bare form the client's switch dialog handles, or the member is shown a
+    // generic error and can never buy a different tier. Every other failure stays wrapped.
+    const sibling=resolved?.sibling_tier;
+    if(resolved?.reason==="switch_required" && typeof sibling==="string" && ["plus","pro","elite"].includes(sibling)){
+      throw Error("switch_required:"+sibling);
+    }
+    throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
+  }
   return ready();
  });
 

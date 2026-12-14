@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { parseMembershipSwitchAsk } from "@/lib/membership-switch-ask";
 import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -425,8 +426,8 @@ function MembershipLanding() {
       // A plan switch is a decision the server asks for, not a failure. Show the
       // sibling plan and the target, and let the person say yes: on confirm the
       // server cancels the sibling at period end and the checkout continues.
-      const switchAsk = /^switch_required:(plus|pro|elite)$/.exec(rawMsg);
-      if (switchAsk) {
+      const switchTier = parseMembershipSwitchAsk(rawMsg);
+      if (switchTier) {
         const pending = attemptRef.current ?? attempt;
         if (!pending.intentId) {
           try { dismissMembershipAttempt(window.sessionStorage, pending); } catch { /* ignore */ }
@@ -437,7 +438,7 @@ function MembershipLanding() {
         setCheckoutError(null);
         setCheckoutErrorMessage(null);
         setConfirmSwitch({
-          siblingTier: switchAsk[1] as PaidTier,
+          siblingTier: switchTier,
           tier,
           cycle: requestedCycle,
           attempt: selection ?? pending,

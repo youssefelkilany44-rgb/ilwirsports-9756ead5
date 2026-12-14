@@ -104,22 +104,24 @@ describe("selectOrphanSubscription — read before write", () => {
 
   it("adopts the member's own unbound subscription for this plan", () => {
     expect(selectOrphanSubscription([orphanRow], refs, expected, "plus"))
-      .toEqual({ id: row.id, url: null, needsReview: true });
+      .toEqual({ kind: "one", identity: { id: row.id, url: null, needsReview: true } });
   });
 
   it("ignores a reference that is not this member's", () => {
-    expect(selectOrphanSubscription([orphanRow], ["mem_" + OTHER_INTENT], expected, "plus")).toBeNull();
+    expect(selectOrphanSubscription([orphanRow], ["mem_" + OTHER_INTENT], expected, "plus")).toEqual({ kind: "none" });
   });
 
   it("ignores a different plan", () => {
-    expect(selectOrphanSubscription([orphanRow], refs, expected, "pro")).toBeNull();
+    expect(selectOrphanSubscription([orphanRow], refs, expected, "pro")).toEqual({ kind: "none" });
   });
 
   it("refuses two candidates", () => {
+    // Two of the member's own unbound rows for this plan is ambiguous, and the
+    // patch makes ambiguity an explicit "many" rather than an absence.
     expect(selectOrphanSubscription(
       [orphanRow, { ...orphanRow, id: "9cec449d-8c99-4a1b-9c2d-1066972d2c96" }],
       refs, expected, "plus",
-    )).toBeNull();
+    )).toEqual({ kind: "many" });
   });
 
   it("refuses a row that fails identity", () => {
