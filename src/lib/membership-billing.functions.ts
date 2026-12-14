@@ -250,9 +250,8 @@ async function adoptProviderSubscription(mode:HitpayMode, id:string, expected:{i
     if(discriminates) return {kind:"absent"};
   }
   try {
-    const response=await providerRequest(mode,"/v1/recurring-billing","GET");
-    const data=response?.data;
-    if(!Array.isArray(data) || response?.meta?.total!==data.length || response?.links?.next!==null) return {kind:"hold"};
+    const data=await listProviderBillings(mode);
+    if(!data) return {kind:"hold"};
     const anchor=Date.parse(String(startedAt ?? "")) || Date.now();
     const picked=selectProviderCandidate(data,expected,{from:anchor-ADOPTION_WINDOW_MS,to:anchor+ADOPTION_WINDOW_MS});
     return picked ? {kind:"adopted",identity:picked} : {kind:"hold"};
@@ -281,6 +280,46 @@ export function selectOrphanSubscription(rows:any[], refs:string[], expected:{id
   return {kind:"one",identity:identifyProviderSubscription(list[0],expected,{requireReference:false})};
 }
 
+/**
+ * R172d: read the provider's whole recurring-billing list, or nothing.
+ *
+ * The bare GET returns the first page only (10 rows, links.next to page 2), so the
+ * old "meta.total === data.length" test could never pass once the account held more
+ * than ten billings - the read silently became null and every create path fell
+ * through to a reference check that is always empty for a brand new intent. The
+ * dashboard itself asks for page/perPage explicitly; we now do the same and follow
+ * links.next until the last page, with a hard page cap. Anything short of a
+ * complete read returns null, which every caller treats as "hold".
+ */
+const BILLINGS_MAX_PAGES = 5;
+const BILLINGS_PAGE_SIZE = 100;
+
+async function listProviderBillings(mode:HitpayMode):Promise<any[]|null> {
+  const rows:any[]=[];
+  let path:string|null="/v1/recurring-billing?page=1&perPage="+BILLINGS_PAGE_SIZE+"&keywords=&statuses=";
+  let pages=0;
+  let total:number|null=null;
+  while(path){
+    pages+=1;
+    if(pages>BILLINGS_MAX_PAGES) return null;
+    let response:any;
+    try { response=await providerRequest(mode,path,"GET"); } catch { return null; }
+    const data=response?.data;
+    if(!Array.isArray(data)) return null;
+    const pageTotal=typeof response?.meta?.total==="number"?response.meta.total:null;
+    if(pageTotal===null) return null;
+    if(total===null) total=pageTotal; else if(total!==pageTotal) return null;
+    rows.push(...data);
+    const next=response?.links?.next;
+    if(!next) break;
+    const match=/^https:\/\/[^/]+(\/v1\/.*)$/.exec(String(next));
+    if(!match) return null;
+    path=match[1];
+  }
+  if(total===null || rows.length!==total) return null;
+  return rows;
+}
+
 /** The references of this member's intents in this mode that never recorded a binding. */
 async function unboundIntentReferences(db:any, userId:string, mode:HitpayMode):Promise<string[]> {
   const since=new Date(Date.now()-24*60*60*1000).toISOString();
@@ -304,12 +343,7 @@ async function unboundIntentReferences(db:any, userId:string, mode:HitpayMode):P
  * is safe. "hold" means we could not establish either, and we create nothing.
  */
 async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string;amount:number;currency:string;cycle:string;mode:HitpayMode}, tier:string, refs:string[]):Promise<Adoption> {
-  let rows:any[]|null=null;
-  try {
-    const response=await providerRequest(mode,"/v1/recurring-billing","GET");
-    const data=response?.data;
-    rows=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null ? data : null;
-  } catch { rows=null; }
+  const rows=await listProviderBillings(mode);
   if(rows){
     let selection:OrphanSelection|null=null;
     try { selection=selectOrphanSubscription(rows,refs,expected,tier); }
@@ -318,14 +352,10 @@ async function preCreateLookup(mode:HitpayMode, expected:{id:string;email:string
     if(selection?.kind==="one") return {kind:"adopted",identity:selection.identity};
     return {kind:"absent"};
   }
-  // The list is paginated or unreadable. Only a complete, empty, discriminating
-  // reference read for this intent lets us create.
-  try {
-    const response=await providerRequest(mode,"/v1/recurring-billing?reference="+encodeURIComponent("mem_"+expected.id),"GET");
-    const data=response?.data;
-    const complete=Array.isArray(data) && response?.meta?.total===data.length && response?.links?.next===null;
-    if(complete && data.length===0 && await referenceFilterDiscriminates(mode)) return {kind:"absent"};
-  } catch { /* fall through to hold */ }
+  // R172d: no reference fallback here. A reference read for an intent that was just
+  // created is guaranteed empty, so it would always answer "absent" and could never
+  // see an orphan sitting under an earlier intent - which is exactly how the live
+  // account collected 17 billings. If the list cannot be read completely, hold.
   return {kind:"hold"};
 }
 
