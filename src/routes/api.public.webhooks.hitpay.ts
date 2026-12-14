@@ -519,6 +519,37 @@ async function replayPaidStoreMessages(
  * and returns early. Every ILWIR branch below runs unchanged for anything that
  * is not a LES order, and the polling confirm stays as the backstop.
  * ------------------------------------------------------------------------- */
+/**
+ * Diagnostic shape of a membership webhook body: KEY NAMES ONLY, never values.
+ *
+ * A parked membership delivery keeps a summary (charge id, reference, amount,
+ * status, all read from the top level) and a hash of the body, so when HitPay
+ * cancelled subscriptions and we parked those deliveries, nothing recorded
+ * where the subscription id actually sits in a recurring_billing.subscription_updated
+ * body. This records the structure so the parser can be written against the real
+ * shape instead of a guess. It carries no customer data: no strings, no ids, no
+ * amounts, only key names, capped in depth and breadth so the row stays small.
+ */
+function membershipBodyShape(value: unknown, depth = 0): unknown {
+  const MAX_KEYS = 40;
+  const MAX_DEPTH = 3;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    const s = value.trim();
+    if ((s.startsWith("{") && s.endsWith("}")) || (s.startsWith("[") && s.endsWith("]"))) {
+      try { return membershipBodyShape(JSON.parse(s), depth + 1); } catch { return "json_unparsed"; }
+    }
+    return "string";
+  }
+  if (typeof value !== "object") return typeof value;
+  if (depth >= MAX_DEPTH) return Array.isArray(value) ? "array" : "object";
+  if (Array.isArray(value)) return value.length ? [membershipBodyShape(value[0], depth + 1)] : [];
+  const keys = Object.keys(value as Record<string, unknown>).sort().slice(0, MAX_KEYS);
+  const out: Record<string, unknown> = {};
+  for (const k of keys) out[k] = membershipBodyShape((value as Record<string, unknown>)[k], depth + 1);
+  return out;
+}
+
 const LES_STORE_SLUG = "littleegyptshop";
 const LES_PAID_STATUSES = new Set(["completed", "succeeded", "success", "paid"]);
 const LES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -862,7 +893,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const park=async(reason:string)=>acknowledgeReconciliation({
             event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
             http_status:200,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
-              charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null},
+              charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null,
+              // Key names only, so the next membership event we cannot read tells us its shape.
+              body_shape:membershipBodyShape(payload)},
             error:"membership_"+reason,
           },"Membership delivery recorded for reconciliation",null,null);
           try{
