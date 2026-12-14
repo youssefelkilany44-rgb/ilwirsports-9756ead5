@@ -18,6 +18,11 @@ import { orderPaymentMode } from "@/lib/payment-mode";
 import { captureVerifiedHitPayInstrument } from "@/lib/store/payment-instrument.server";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
 import { resolveHitpayReference } from "@/lib/hitpay-reference";
+import {
+  parseRecurringBillingEvent,
+  recurringEventRejection,
+  recurringStatusAction,
+} from "@/lib/hitpay-recurring-webhook";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
 import {
   paidTransitionStatusPredicate,
@@ -550,6 +555,59 @@ function membershipBodyShape(value: unknown, depth = 0): unknown {
   return out;
 }
 
+/**
+ * R177: what a verified recurring-billing delivery stores about itself.
+ *
+ * Bounded, truncated and redacted. customer_email, customer_name and any phone field
+ * are dropped: webhook_events is read by the admin surfaces, and a customer's address
+ * is not needed to explain what a delivery did. Ids, status, amounts, currency,
+ * timestamps and the billing URL stay, so a parked delivery can be read later and, if
+ * the bytes ever need replaying, at least the provider state is on the row. The body
+ * sha256 is recorded alongside, so the bytes stay verifiable even though they are gone.
+ */
+const RECURRING_STORAGE_KEYS = [
+  "id",
+  "status",
+  "reference",
+  "amount",
+  "price",
+  "currency",
+  "cycle",
+  "created_at",
+  "updated_at",
+  "expires_at",
+  "total_charge",
+  "times_charged",
+  "times_to_be_charged",
+  "business_recurring_plans_id",
+  "payment_methods",
+  "url",
+  "webhook_retry_count",
+] as const;
+
+function recurringBillingForStorage(payload: unknown): Record<string, unknown> | null {
+  const body = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : null;
+  const billing =
+    body && body.recurring_billing && typeof body.recurring_billing === "object" && !Array.isArray(body.recurring_billing)
+      ? (body.recurring_billing as Record<string, unknown>)
+      : null;
+  if (!billing) return null;
+  const out: Record<string, unknown> = {};
+  for (const key of RECURRING_STORAGE_KEYS) {
+    const value = billing[key];
+    if (value === undefined) continue;
+    if (typeof value === "string") out[key] = value.slice(0, 400);
+    else if (typeof value === "number" || typeof value === "boolean" || value === null) out[key] = value;
+    else if (Array.isArray(value))
+      out[key] = value
+        .slice(0, 8)
+        .map((item) =>
+          typeof item === "string" ? item.slice(0, 80) : typeof item === "number" || typeof item === "boolean" ? item : null,
+        );
+  }
+  return out;
+}
+
 const LES_STORE_SLUG = "littleegyptshop";
 const LES_PAID_STATUSES = new Set(["completed", "succeeded", "success", "paid"]);
 const LES_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -822,7 +880,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           ""
         ).toLowerCase().trim() || null;
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
-        const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
+        // R177: live recurring-billing deliveries carry their id at recurring_billing.id,
+        // which the top-level reads here never see - every one of them parked as
+        // evidence-unbound. Parse the body once and let the parser's id win; the older
+        // top-level paths stay as fallbacks inside the parser.
+        const recurringEvent = parseRecurringBillingEvent(payload);
+        const recurringBillingId =
+          recurringEvent?.subscriptionId || payload.recurring_billing_id || payload.subscription_id || null;
 
         const saltSlot: "active" | "standby" | null =
           signatureVerified && verifiedWith
@@ -895,7 +959,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             http_status:200,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
               charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null,
               // Key names only, so the next membership event we cannot read tells us its shape.
-              body_shape:membershipBodyShape(payload)},
+              body_shape:membershipBodyShape(payload),
+              // R177: the recurring_billing object itself, bounded and redacted, so a
+              // parked delivery explains what the provider said instead of only its shape.
+              recurring_billing: recurringBillingForStorage(payload)},
             error:"membership_"+reason,
           },"Membership delivery recorded for reconciliation",null,null);
           try{
@@ -916,16 +983,31 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               }
               return park("environment_unverified");
             }
+            // R177: a body the parser read but cannot use parks with the parser's own
+            // reason, so the row says why instead of falling through to a charge shape.
+            if (recurringEvent) {
+              const rejection = recurringEventRejection(recurringEvent);
+              if (rejection) return park(rejection);
+            }
             const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
             if(!evidence){
               // R166: Handle verified subscription cancellation / expiry / suspension webhooks
               // using real membership_provider_subscriptions schema + dedupe BEFORE mutation.
-              const rawStatus = String(payload?.status ?? headerType ?? "").toLowerCase();
+              // R177: when the parser read this body its status is the authority, and its
+              // terminal set decides whether anything ends. Legacy top-level bodies keep
+              // the string checks they had.
+              const rawStatus = String(recurringEvent?.status ?? payload?.status ?? headerType ?? "").toLowerCase();
               const isCancelOrExpire =
                 Boolean(recurringBillingId) &&
-                (rawStatus.includes("cancel") || rawStatus.includes("expir") || rawStatus.includes("suspend"));
+                (recurringEvent
+                  ? recurringStatusAction(recurringEvent.status) === "end_subscription"
+                  : rawStatus.includes("cancel") || rawStatus.includes("expir") || rawStatus.includes("suspend"));
               if (isCancelOrExpire && recurringBillingId) {
-                const isExpired = rawStatus.includes("expir") || rawStatus.includes("suspend");
+                const isExpired =
+                  rawStatus.includes("expir") ||
+                  rawStatus.includes("suspend") ||
+                  rawStatus === "inactive" ||
+                  rawStatus === "completed";
                 const cancelDedupeType = isExpired ? "membership_expired" : "membership_cancelled";
                 try {
                   const { duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
@@ -974,9 +1056,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       payload: {
                         body_sha256: evidenceHash,
                         subscription_id: recurringBillingId,
-                        status: payload.status ?? null,
+                        status: recurringEvent?.status ?? payload.status ?? null,
                         mode,
                         lifecycle_action: isExpired ? "expired" : "cancelled",
+                        recurring_billing: recurringBillingForStorage(payload),
                       },
                       error: null,
                     });
@@ -984,7 +1067,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   }
                 }
               }
-              return park("charge_evidence_unbound_or_non_charge");
+              // R177: a recurring body whose status cannot end anything parks with a reason
+              // that says so, instead of the charge-shaped default.
+              return park(recurringEvent ? "recurring_status_not_terminal" : "charge_evidence_unbound_or_non_charge");
             }
             const result=await applyBoundMembershipCharge(evidence,
               (name,args)=>(supabaseAdmin as any).rpc(name,args));
