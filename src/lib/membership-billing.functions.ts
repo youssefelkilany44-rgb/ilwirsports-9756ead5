@@ -536,6 +536,16 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     throw Error(knownReason);
   }
   const id=c.intent_id;
+  // R179: a create that dies BEFORE the provider POST used to leave nothing behind - no
+  // provider object, no audit row, no clue. Every pre-POST refusal now writes one row with
+  // the same shape as the post-POST ones, so the next 494ms call with a null URL is a row
+  // instead of a mystery. It records and rethrows: nothing here may be bypassed to make a
+  // create succeed, only named.
+  const failPrePost=async(code:string):Promise<never>=>{
+    await recordCheckoutFailure(db,{intentId:id,code:"pre_post:"+String(code).slice(0,160),reference:"mem_"+id,mode});
+    throw Error(code);
+  };
+  const messageOf=(err:unknown):string=>err instanceof Error?err.message:String(err);
   async function load(){
     const {data:i,error:e}=await db.from("membership_billing_intents").select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_creation_state,provider_creation_token,recurring_billing_id,provider_ref,checkout_url").eq("id",id).maybeSingle();
     if(e||!i||i.id!==id||i.user_id!==userId||i.tier!==data.tier||i.cycle!==data.cycle||i.provider!=="hitpay"||i.amount_cents!==amount||i.currency!==currency||i.payment_mode!==mode||!["pending","failed"].includes(i.status))throw Error("membership_intent_unverified");
@@ -562,10 +572,10 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||i.recurring_billing_id||i.provider_ref)throw Error("membership_intent_unverified");
     return {intent_id:id,checkout_url:null,url:null,recurring_billing_id:null,provider_ref:null,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"in_progress" as const};
   }
-  const i=await load();
-  if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||!uuid(c.lease_token)||i.provider_creation_token!==c.lease_token||i.recurring_billing_id||i.provider_ref)throw Error("membership_lease_unverified");
-  await allowed();
-  if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
+  const i=await load().catch(async(err)=>{ await failPrePost(messageOf(err)); });
+  if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||!uuid(c.lease_token)||i.provider_creation_token!==c.lease_token||i.recurring_billing_id||i.provider_ref)await failPrePost("membership_lease_unverified");
+  await allowed().catch(async(err)=>{ await failPrePost(messageOf(err)); });
+  if((await resolveHitpayCurrentMode()).mode!==mode)await failPrePost("membership_mode_changed");
   const expected={id,email,amount,currency,cycle:data.cycle,mode};
   let sub:{id:string;url:string}|undefined;
   if(c.state==="create_provider"){
@@ -578,7 +588,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     // the same way switch_required:<tier> does. The client matches on the prefix, so the
     // member still reads the same sentence and only the console gains the detail.
     if(preLookup.kind==="hold"){
-      throw Error("membership_provider_lookup_inconclusive"+(preLookup.reason?":"+preLookup.reason:""));
+      await failPrePost("membership_provider_lookup_inconclusive"+(preLookup.reason?":"+preLookup.reason:""));
     }
     if(preLookup.kind==="adopted"){
       if(preLookup.identity.url){ sub={id:preLookup.identity.id,url:preLookup.identity.url}; }
