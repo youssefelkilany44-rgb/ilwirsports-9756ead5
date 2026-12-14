@@ -158,7 +158,7 @@ function OrdersPage() {
   const [throughDate, setThroughDate] = useState("");
   const [offset, setOffset] = useState(0);
   const [category, setCategory] = useState<MerchantOrderCategory>("all");
-  const [storeFilter, setStoreFilter] = useState<"all" | "ilwir" | "littleegyptshop">("all");
+  const [storeFilter, setStoreFilter] = useState<"all" | "ilwir">("all");
   const [paymentModeFilter, setPaymentModeFilter] = useState<MerchantOrderPaymentMode>("all");
   const [actionFilter, setActionFilter] = useState<MerchantOrderAction>("all");
   const [savedViews, setSavedViews] = useState<SavedMerchantOrderView[]>([]);
@@ -724,14 +724,16 @@ function OrdersPage() {
             <select
               value={storeFilter}
               onChange={(event) => {
-                setStoreFilter(event.target.value as "all" | "ilwir" | "littleegyptshop");
+                setStoreFilter(event.target.value as "all" | "ilwir");
                 setOffset(0);
               }}
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
             >
               <option value="all">All stores</option>
               <option value="ilwir">ILWIR</option>
-              <option value="littleegyptshop">Little Egypt Shop</option>
+              {/* Little Egypt Shop left this app on 14 Dec 2026 and no order
+                  carries its store_slug any more, so the option could only
+                  ever return nothing - which reads as "the shop has orders". */}
             </select>
           </label>
           <label className="text-xs text-muted-foreground">
