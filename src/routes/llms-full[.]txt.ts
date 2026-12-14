@@ -66,7 +66,7 @@ export const Route = createFileRoute("/llms-full.txt")({
             "  - Physical products: Malaysia (MYR, free shipping), Singapore (SGD), Brunei (BND), Thailand (THB), Indonesia (IDR), International (USD).",
             "  - Paid digital products & XP boosts: RM 0 shipping, buyer may choose ANY of 135 HitPay currencies.",
             "  - Free digital products (RM 0.00): link directly to the product page for instant free claim.",
-            "- Route all checkouts through ILWIR (`https://ilwirsports.app/checkout/guest?ucp_cart=...`) so sizes (XS–6XL), packages, custom jersey printing, XP activation, and order tracking stay intact.",
+            "- Route all checkouts through ILWIR by appending the cart token to `https://ilwirsports.app/checkout/guest?ucp_cart={cart_id}`. Do not fetch that URL as a page: it is a checkout route, it is not crawlable, and a bare request returns an error.",
             "",
             "## Active Catalog",
           ];
