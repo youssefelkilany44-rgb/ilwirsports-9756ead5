@@ -380,9 +380,20 @@ function MembershipLanding() {
       if (attemptRef.current && (!retained || !sameMembershipAttempt(attemptRef.current,retained)))
         throw Error("membership_checkout_recovery_conflict");
       if (retained && !membershipAttemptCurrent(retained,current)) throw Error("membership_checkout_scope_changed");
-      if (retained && !retry) { attemptRef.current=retained; setCheckoutError(retained); return; }
+      // R180: a persisted attempt is a hint, not a verdict. This used to stop here and
+      // render the error panel without asking anyone, so a member whose intent owned
+      // nothing could never get past a stale sessionStorage entry - two taps in a row
+      // produced two sentences and zero requests. Ask the server instead: its claim is
+      // the only thing that knows whether a checkout is genuinely open, and it now
+      // recovers or retires an intent that owns nothing. The identity checks above still
+      // stop a different plan, cycle or actor being swapped in silently.
+      if (retained) attemptRef.current = retained;
     } catch { setRecoveryUnavailable(true); return; }
-    const attempt=retry ? retained : selection ?? captureMembershipAttempt(current,tier,requestedCycle);
+    // R180: build the attempt from what was asked for, never from the persisted intent id.
+    // Pinning an old intentId made verifiedMembershipReply reject any answer that named a
+    // different intent, which is exactly what recovery produces. The server owns which
+    // intent a tap lands on; the client only owns who is asking and for which plan.
+    const attempt=selection ?? captureMembershipAttempt(current,tier,requestedCycle);
     if (!attempt || attempt.tier !== tier || attempt.cycle !== requestedCycle ||
         !membershipAttemptCurrent(attempt,current)) return;
     // Persist the original pair BEFORE dispatch, even if the reply is lost.
@@ -447,7 +458,11 @@ function MembershipLanding() {
       }
       const switchPending = /^switch_pending:(plus|pro|elite)$/.exec(rawMsg);
       const friendly =
-        /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
+        // R180: a request that never reached the server is the only case that may say
+        // "temporarily unavailable", and it says exactly that instead of a generic code.
+        /failed to fetch|load failed|networkerror|network request failed|fetch failed|network ?error/i.test(rawMsg)
+          ? t("membership.checkoutUnavailable")
+          : /sandbox_test_actor_required|membership_sandbox_actor_restricted/.test(rawMsg)
           ? t("membership.err.sandboxRestricted")
           : /already_subscribed/.test(rawMsg)
             ? "You already have an active subscription on this plan. Open Billing to manage or switch plans."
