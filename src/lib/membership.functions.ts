@@ -110,7 +110,16 @@ async function readActiveProviderSubscription(
       .eq("user_id", userId)
       .eq("status", "active")
       .is("superseded_at", null)
-      .eq("membership_billing_intents.payment_mode", mode);
+      .eq("membership_billing_intents.payment_mode", mode)
+      // 2026-12-15 (defect, owner-visible): creating the HitPay object writes the
+      // ledger row as status 'active' while its intent is still 'pending', so an
+      // abandoned checkout handed the buyer a paid tier. Proven on cleanqa15dec
+      // (uid daa5d5d2): sub 92468f4b 'active' on intent 3e5311da 'pending', and
+      // the page rendered "YOUR PLAN · PRO" with the tier unbuyable. A row only
+      // speaks for an entitlement once its intent completed ('completed' is the
+      // only paid terminal status: completed 16, pending 2, failed 17,
+      // abandoned 52, cancelled 9 on 2026-12-15).
+      .eq("membership_billing_intents.status", "completed");
     if (error || !Array.isArray(data)) return null;
     const rows = (data as Array<{ tier?: unknown; recurring_billing_id?: unknown }>)
       .filter(
