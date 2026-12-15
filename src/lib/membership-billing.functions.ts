@@ -335,6 +335,36 @@ function isBlockingStatus(value:unknown):boolean {
   return (BLOCKING_BILLING_STATUSES as readonly string[]).includes(status);
 }
 
+/**
+ * 2026-12-15: is the provider object behind a "ready" intent still alive?
+ *
+ * Our own row said provider_creation_state 'ready' at 03:10:28 while HitPay had
+ * already cancelled the object at 11:10:44, and the resume path re-served that
+ * stored checkout_url: the buyer landed on "Your subscription has been canceled"
+ * with no way to pay. The row cannot answer this question; only the provider can.
+ *
+ * "live"    - a blocking billing exists for this reference; the URL is usable.
+ * "dead"    - the provider answered and nothing blocking exists: the link is dead.
+ * "unknown" - the read failed. Treated as live by the caller, deliberately: a
+ *             transient provider read must not block every sale on the site.
+ */
+async function providerBillingState(mode:HitpayMode, recurringId:string):Promise<"live"|"dead"|"unknown">{
+  try{
+    const response=await providerRequest(
+      mode,
+      `/v1/recurring-billing?reference=${encodeURIComponent(recurringId)}&per_page=100`,
+      "GET",
+    );
+    const rows=Array.isArray(response?.data)?response.data:[];
+    if(!rows.length)return "unknown";
+    const mine=rows.filter((r:any)=>String(r?.reference??"")===recurringId||String(r?.id??"")===recurringId);
+    const pool=mine.length?mine:rows;
+    return pool.some((r:any)=>isBlockingStatus(r?.status))?"live":"dead";
+  }catch{
+    return "unknown";
+  }
+}
+
 type GuardRead =
   | {ok:true;rows:any[];path:string}
   | {ok:false;reason:string;path:string};
@@ -688,6 +718,20 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
       p_recurring_billing_id:i.recurring_billing_id,
     });
     if(ve||verified!==true)throw Error("membership_ready_unverified");
+    // 2026-12-15: a ready row is not a live object. Ask the provider before
+    // handing back a stored checkout_url; a cancelled object means this intent
+    // can never be paid, so retire it here and refuse the dead link. The next
+    // attempt then has no reusable intent and mints a fresh one.
+    const live=await providerBillingState(mode,i.recurring_billing_id);
+    if(live==="dead"){
+      await db.from("membership_billing_intents").update({
+        status:"failed",
+        provider_outcome_proven_absent:true,
+        updated_at:new Date().toISOString(),
+      }).eq("id",id);
+      await recordCheckoutFailure(db,{intentId:id,code:"provider_object_cancelled",reference:i.recurring_billing_id,mode});
+      throw Error("membership_checkout_expired");
+    }
     await allowed();
     if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
     const url=resolveHitPayCheckoutUrl({checkout_url:i.checkout_url},mode);
