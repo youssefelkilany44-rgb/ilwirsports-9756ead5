@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/badminton-petaling-jaya-courts";
+const PUBLISHED = "2026-05-26";
 
 export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
       title: "Badminton Courts in PJ: How to Pick a Good Hall (2026) | ILWIR",
       description:
         "How to pick a badminton hall in Petaling Jaya that actually plays well: airflow, flooring, lighting, ceiling height, and honest court-rate ranges.",
-      datePublished: "2026-05-26",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "badminton court pj, badminton court petaling jaya, badminton petaling jaya, badminton near me, badminton hall pj, badminton court rate pj, badminton malaysia",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
       eyebrow="GUIDE · PETALING JAYA"
       title="Badminton Courts in PJ: How to Pick a Good Hall (2026)"
       intro="Badminton is Malaysia's quiet national sport, and Petaling Jaya is dense with halls — community centres, premium clubs and shop-lot setups side by side. To a beginner they all look the same. They are not. Here is how to read a PJ hall like a regular before you pay."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "Airflow: the thing nobody checks",
