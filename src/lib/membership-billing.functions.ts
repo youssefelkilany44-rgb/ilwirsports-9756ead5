@@ -350,16 +350,16 @@ function isBlockingStatus(value:unknown):boolean {
  */
 async function providerBillingState(mode:HitpayMode, recurringId:string):Promise<"live"|"dead"|"unknown">{
   try{
-    const response=await providerRequest(
-      mode,
-      `/v1/recurring-billing?reference=${encodeURIComponent(recurringId)}&per_page=100`,
-      "GET",
-    );
-    const rows=Array.isArray(response?.data)?response.data:[];
-    if(!rows.length)return "unknown";
+    // The public API has no usable reference filter: the proven shape in this
+    // file is a paged list (reconcileDeadIntents uses exactly this), so read the
+    // list and match the reference here. A "reference=" query was silently
+    // rejected, which is why the first version of this check never fired.
+    const response=await providerRequest(mode,"/v1/recurring-billing?per_page=100","GET");
+    const rows=Array.isArray(response?.data)?response.data:null;
+    if(!rows)return "unknown";
     const mine=rows.filter((r:any)=>String(r?.reference??"")===recurringId||String(r?.id??"")===recurringId);
-    const pool=mine.length?mine:rows;
-    return pool.some((r:any)=>isBlockingStatus(r?.status))?"live":"dead";
+    if(!mine.length)return "dead";
+    return mine.some((r:any)=>isBlockingStatus(r?.status))?"live":"dead";
   }catch{
     return "unknown";
   }
@@ -723,6 +723,11 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     // can never be paid, so retire it here and refuse the dead link. The next
     // attempt then has no reusable intent and mints a fresh one.
     const live=await providerBillingState(mode,i.recurring_billing_id);
+    if(live==="unknown"){
+      // Make an unreadable provider answer visible instead of silent: without
+      // this row a resume that served a stale link leaves no trace at all.
+      await recordCheckoutFailure(db,{intentId:id,code:"provider_state_unreadable",reference:i.recurring_billing_id,mode});
+    }
     if(live==="dead"){
       await db.from("membership_billing_intents").update({
         status:"failed",
