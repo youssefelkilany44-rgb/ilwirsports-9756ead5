@@ -66,6 +66,8 @@ function SessionInfoPage() {
   const [hostName, setHostName] = useState<string | null>(null);
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const me = useUserId() ?? null;
   const [busy, setBusy] = useState(false);
@@ -117,12 +119,19 @@ function SessionInfoPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data: s } = await supabase
+      const { data: s, error: sessionError } = await supabase
         .from("sessions")
         .select("id, title, start_at, venue_name, venue_address, status, host_id, capacity")
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
+      if (sessionError) {
+        // A read that failed is not a session that was deleted.
+        setLoadError(true);
+        setLoading(false);
+        return;
+      }
+      setLoadError(false);
       setSession((s as SessionRow) ?? null);
 
       if (s?.host_id) {
@@ -144,7 +153,7 @@ function SessionInfoPage() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
+  }, [sessionId, reloadKey]);
 
   // Realtime: subscribe to session_participants changes for this session
   useEffect(() => {
@@ -328,6 +337,28 @@ function SessionInfoPage() {
     return (
       <div className="grid min-h-screen place-items-center bg-background text-mist">
         <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background text-mist">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-8 text-center">
+          <p className="font-display text-lg text-pearl">Couldn't load this session</p>
+          <p className="mt-2 text-xs text-mist">Check your connection and try again.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(false);
+              setLoading(true);
+              setReloadKey((k) => k + 1);
+            }}
+            className="mt-3 inline-flex items-center gap-1 text-xs uppercase tracking-[0.2em] text-[var(--emerald-glow)]"
+          >
+            Try again
+          </button>
+        </div>
       </div>
     );
   }
