@@ -48,7 +48,7 @@ export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
           ],
         },
         {
-          heading: "What a KL session realistically costs",
+          heading: "How price tracks surface and roofing",
           body: [
             "Futsal is priced per court, so the per-head math depends entirely on filling the roster. Daytime and off-peak slots commonly start around RM80 per hour, prime evening slots typically run RM120 to RM200, and premium indoor courts can reach more. Split across ten players for a 5-a-side, even a prime slot is usually RM12 to RM25 a head.",
             "These are typical ranges, not quotes — rates move with venue and season, so confirm the current rate when you book.",
