@@ -1848,6 +1848,9 @@ function BasicsStep({
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
           {t("sessions.create.quickSchedule.label")}
         </p>
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          Any time can be entered - pick a chip for speed, or type the time in the field above.
+        </p>
         <div className="flex flex-wrap gap-1.5">
           {[
             { label: t("sessions.create.date.today"), days: 0 },
@@ -1884,10 +1887,16 @@ function BasicsStep({
         </div>
         <div className="flex flex-wrap gap-1.5">
           {[
+            // A host on a phone should not have to reach the native picker to
+            // book a morning or an afternoon game.
+            { label: "8:00 AM", h: 8, m: 0 },
+            { label: "2:00 PM", h: 14, m: 0 },
+            { label: "6:00 PM", h: 18, m: 0 },
             { label: "8:00 PM", h: 20, m: 0 },
             { label: "8:30 PM", h: 20, m: 30 },
             { label: "9:00 PM", h: 21, m: 0 },
             { label: "9:30 PM", h: 21, m: 30 },
+            { label: "10:00 PM", h: 22, m: 0 },
           ].map((slot) => (
             <button
               key={slot.label}
