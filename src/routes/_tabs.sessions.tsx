@@ -676,6 +676,19 @@ function SessionsPage() {
   }, [deferredIsMineTab, grouped, deferredSubTab, mounted, seriesVisibilityNow]);
 
   const displayList = deferredIsMineTab ? mineList : list;
+  // R192: an empty board inside the radius is not "no sessions" when the server says
+  // sessions exist further out. The page already knew that count and offered the button;
+  // it should not have needed the tap. Widen to every distance once, so a visitor whose
+  // detected region is wrong still lands on real sessions instead of an empty board.
+  const radiusBeyond = deferredIsMineTab
+    ? null
+    : ((data?.pages?.[0] as any)?.radiusRecovery?.beyondCount ?? null);
+  useEffect(() => {
+    if (deferredIsMineTab || ignoreRadius) return;
+    if (radiusKm == null || displayList.length > 0) return;
+    if (typeof radiusBeyond !== "number" || radiusBeyond <= 0) return;
+    setIgnoreRadius(true);
+  }, [deferredIsMineTab, ignoreRadius, radiusKm, displayList.length, radiusBeyond]);
   const listIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     listIdsRef.current = new Set(list.map((s: any) => s.id));
@@ -1018,7 +1031,11 @@ function SessionsPage() {
             {origin.source === "gps"
               ? t("sessions.origin.gps", { label: origin.label })
               : origin.source === "region"
-                ? t("sessions.origin.region", { label: origin.label })
+                // R192: "selected" is a claim about the visitor. Reserve it for a region
+                // they actually picked; an IP- or timezone-derived area says so.
+                ? origin.regionSource === "user"
+                  ? t("sessions.origin.region", { label: origin.label })
+                  : t("sessions.origin.detected", { label: origin.label })
                 : t("sessions.origin.none")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
