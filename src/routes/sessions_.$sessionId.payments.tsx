@@ -763,12 +763,23 @@ function PaymentsConsole() {
               <p className="mt-1 text-[12px] text-mist">
                 {(paymentsError as any)?.message ?? t("sd.pay.err.tryAgain")}
               </p>
-              <button
-                onClick={() => qc.invalidateQueries({ queryKey })}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl"
-              >
-                <RefreshCcw className="h-3 w-3" /> Retry
-              </button>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  onClick={() => qc.invalidateQueries({ queryKey })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl"
+                >
+                  <RefreshCcw className="h-3 w-3" /> Retry
+                </button>
+                {/* A client on an older build retries into a function id the
+                    server no longer serves. Reloading is the only action that
+                    works then. */}
+                <button
+                  onClick={() => window.location.reload()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl"
+                >
+                  Reload page
+                </button>
+              </div>
             </div>
           )}
           {!isLoading && !loadFailed && rows.length === 0 && joinedWithoutPayment.length === 0 && (
@@ -2316,4 +2327,4 @@ function ModerationConfirmDialog({
       </motion.div>
     </div>
   );
-        }
+          }

@@ -197,13 +197,24 @@ function VenueProfilePage() {
     return (
       <div className="mx-auto max-w-xl p-6 text-pearl" data-testid="venue-profile-failed">
         <p className="text-sm">Couldn't load this venue. Check your connection and try again.</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-3 inline-flex min-h-11 items-center rounded-full border border-gold/40 bg-gold/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold"
-        >
-          Try again
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/40 bg-gold/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold"
+          >
+            Try again
+          </button>
+          {/* A client on an older build retries into a function id the server
+              no longer serves. Reloading is the only action that works then. */}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs font-semibold uppercase tracking-[0.16em] text-pearl"
+          >
+            Reload page
+          </button>
+        </div>
       </div>
     );
   }

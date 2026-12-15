@@ -385,12 +385,22 @@ function OrderDetailPage() {
         <p className="mt-1 text-xs text-rose-200/80">
           {(error as Error)?.message || "The order service is temporarily unavailable."}
         </p>
-        <button
-          onClick={() => refetch()}
-          className="mt-3 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-        >
-          Retry
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => refetch()}
+            className="rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+          >
+            Retry
+          </button>
+          {/* A client on an older build retries into a function id the server
+              no longer serves. Reloading is the only action that works then. */}
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-pearl"
+          >
+            Reload page
+          </button>
+        </div>
       </div>
     );
   }

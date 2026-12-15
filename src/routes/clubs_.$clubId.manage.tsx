@@ -896,4 +896,4 @@ function SettingRow({ label, value }: { label: string; value: any }) {
       <dd className="truncate text-pearl">{value ?? "—"}</dd>
     </div>
   );
-}
+                                                                                             }

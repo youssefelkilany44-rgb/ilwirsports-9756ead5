@@ -127,14 +127,26 @@ function WishlistView() {
           <p className="mt-1 text-sm text-mist">
             Your saved items have not been removed. Check the connection and retry.
           </p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-xs font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
-          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-xs font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
+            </button>
+            {/* A client on an older build retries into a function id the
+                server no longer serves. Reloading is the only action that
+                works then. */}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-xs font-semibold text-pearl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+            >
+              Reload page
+            </button>
+          </div>
         </div>
       )}
 
