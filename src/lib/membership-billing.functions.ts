@@ -365,6 +365,92 @@ async function providerBillingState(mode:HitpayMode, recurringId:string):Promise
   }
 }
 
+/**
+ * 2026-12-15: the claim protects a sibling subscription it has never checked.
+ *
+ * A pending intent from a checkout the member opened and did not finish looks
+ * exactly like a paid subscription from inside claim_membership_checkout_slot_v2:
+ * it carries a recurring_billing_id and provider_creation_state "ready". So a
+ * buyer who walked away from a Pro checkout is told they have an active Pro
+ * subscription, offered a switch away from it, and the sibling object at the
+ * provider has usually been cancelled or never paid.
+ *
+ * This clears the intent that owns a sibling the provider says is not live, on
+ * the same proof ready() already uses (providerBillingState), so the caller can
+ * claim again and mint instead of asking a question that is not true. It
+ * returns true when it cleared something, which is the only case where a
+ * re-claim is worth making.
+ *
+ * The ledger retirement below is the same shape as the sweep in the checkout
+ * function: a cleared intent must not sit under a live provider-subscription
+ * row, because the claim's active-subscription branch refuses on that pairing
+ * for ever. If that block changes, change this one with it.
+ */
+async function clearDeadSiblingIntent(
+  db:any,
+  userId:string,
+  recurringId:string,
+  mode:HitpayMode,
+):Promise<boolean>{
+  const { data:rows, error } = await db
+    .from("membership_billing_intents")
+    .select("id,tier,recurring_billing_id,status")
+    .eq("user_id",userId)
+    .eq("recurring_billing_id",recurringId)
+    .in("status",["pending","failed","abandoned"]);
+  if(error)throw Error("membership_switch_sibling_read_failed");
+  const row=(rows??[]).find((r:any)=>uuid(r?.id));
+  if(!row)return false;
+  const { data:subs } = await db
+    .from("membership_provider_subscriptions")
+    .select("id,tier,recurring_billing_id,intent_id")
+    .eq("user_id",userId)
+    .eq("status","active")
+    .eq("intent_id",row.id);
+  for(const sub of (subs??[]) as Array<{id:string;tier:string;recurring_billing_id:string;intent_id:string}>){
+    const retiredAt=new Date().toISOString();
+    const { error:retireError } = await db.from("membership_provider_subscriptions").update({
+      status:"cancelled",
+      superseded_at:retiredAt,
+      notes:"switch_sibling_not_live: provider does not report this object live, ledger row retired before the intent was cleared",
+    }).eq("id",sub.id).eq("user_id",userId).eq("status","active");
+    if(retireError)throw Error("membership_provider_subscription_retire_failed");
+    await db.from("membership_billing_events").insert({
+      provider:"hitpay",
+      event_id:"switch_sibling_retire:"+sub.id,
+      event_type:"provider_absent_subscription_retired",
+      provider_ref:sub.recurring_billing_id,
+      user_id:userId,
+      tier:sub.tier,
+      payload:{
+        subscription_row_id:sub.id,
+        intent_id:sub.intent_id,
+        proof:"provider_billing_state_not_live",
+        reason:"the claim asked this member to switch away from an object the provider does not report live",
+        retired_at:retiredAt,
+      },
+      processed_at:retiredAt,
+    });
+  }
+  const { error:clearError } = await db.from("membership_billing_intents").update({
+    status:"abandoned",
+    provider_creation_state:null,
+    provider_ref:null,
+    recurring_billing_id:null,
+    checkout_url:null,
+    provider_outcome_proven_absent:true,
+    updated_at:new Date().toISOString(),
+  }).eq("id",row.id).eq("user_id",userId);
+  if(clearError)throw Error("membership_switch_sibling_clear_failed");
+  await recordCheckoutFailure(db,{
+    intentId:row.id,
+    code:"switch_sibling_not_live_recovered",
+    reference:recurringId,
+    mode,
+  });
+  return true;
+}
+
 type GuardRead =
   | {ok:true;rows:any[];path:string}
   | {ok:false;reason:string;path:string};
@@ -755,6 +841,24 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   }).eq("user_id",userId).eq("status","failed").eq("provider_outcome_proven_absent",true);
   if(sweepError)throw Error("membership_intent_sweep_failed");
   let c=await claim();
+  // 2026-12-15: before the claim is allowed to report a switch, prove the sibling
+  // it is protecting is a subscription the member actually holds. A sibling the
+  // provider does not report live is an unfinished checkout, not a paid plan:
+  // clear the row that owns it and claim again rather than telling the buyer to
+  // switch away from something that does not exist. A live sibling is untouched,
+  // so a member with a real subscription still gets the switch sheet.
+  if(c.ok===false&&c.reason==="switch_required"&&paidTier(c.sibling_tier)&&uuid(c.sibling_recurring_id)){
+    if((await providerBillingState(mode,c.sibling_recurring_id))!=="live"){
+      if(await clearDeadSiblingIntent(db,userId,c.sibling_recurring_id,mode)){
+        // The claim reads the whole account, so the row just cleared has to be
+        // settled the same way the top of this request settles the others, or
+        // the re-claim refuses on the row we just wrote. Same function, same
+        // proof, no second opinion.
+        await reconcileDeadIntents(db,userId,mode,email);
+        c=await claim();
+      }
+    }
+  }
   if(c.ok===false&&c.reason==="switch_required"){
     if(!paidTier(c.sibling_tier)||!uuid(c.sibling_recurring_id))throw Error("membership_switch_unverified");
     // A switch replaces a subscription the person is already paying for, so it
@@ -1256,4 +1360,4 @@ export async function hitpayCancelRecurring(recurringBillingId:string,storedMode
     const confirmed=await providerRequest(mode,"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),"GET");
     return confirmed?.id===recurringBillingId&&["cancelled","canceled"].includes(confirmed.status);
   }catch{return false;}
-}
+                                 }
