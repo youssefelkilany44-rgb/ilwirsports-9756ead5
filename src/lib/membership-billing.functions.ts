@@ -735,6 +735,21 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
       // 2026-12-15: a cancelled provider object is not an error, it is the
       // definition of "nothing here to reuse". Clear the row and hand back a
       // sentinel so the caller can mint one fresh intent in the same request.
+      //
+      // Sweep the account's other proven-absent failures in the same pass. The
+      // reconciliation guard reads the whole account, so clearing only the row
+      // this request touched leaves a sibling behind and the re-claim refuses on
+      // it. proven_absent true already means nothing is owed at the provider, so
+      // clearing all of them at once costs nothing.
+      const { error: sweepError } = await db.from("membership_billing_intents").update({
+        status:"abandoned",
+        provider_creation_state:null,
+        provider_ref:null,
+        recurring_billing_id:null,
+        checkout_url:null,
+        updated_at:new Date().toISOString(),
+      }).eq("user_id",userId).eq("status","failed").eq("provider_outcome_proven_absent",true);
+      if(sweepError)throw sweepError;
       await db.from("membership_billing_intents").update({
         status:"abandoned",
         provider_creation_state:null,
