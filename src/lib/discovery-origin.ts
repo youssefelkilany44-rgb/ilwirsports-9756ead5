@@ -16,6 +16,11 @@ export type DiscoveryOrigin = {
   lng: number | null;
   label: string;
   source: "gps" | "region" | "unknown";
+  /**
+   * R192: why the region branch was chosen - "user" when the person picked it,
+   * anything else when it was detected. The label must not claim a choice nobody made.
+   */
+  regionSource?: string | null;
   confidence: GeoConfidence | "region";
   /** Regional coordinates are an approximate discovery centre, not device GPS. */
   approximate: boolean;
@@ -88,10 +93,10 @@ export function resolveDiscoveryOrigin({
       lat: usable.lat,
       lng: usable.lng,
       label: usable === resolved ? (preferred ?? countryName) : (DEFAULT_CITIES[region.country] ?? countryName),
-      source: "region", confidence: "region", approximate: true,
+      source: "region", regionSource: region.source, confidence: "region", approximate: true,
     };
   }
-  return { lat: null, lng: null, label: countryName, source: "unknown", confidence: "none", approximate: true };
+  return { lat: null, lng: null, label: countryName, source: "unknown", regionSource: region.source, confidence: "none", approximate: true };
 }
 
 export function useDiscoveryOrigin(): DiscoveryOrigin {
