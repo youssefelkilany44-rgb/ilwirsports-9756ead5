@@ -316,12 +316,23 @@ export function ClubDetailPage() {
           title="Couldn't load this club"
           description="Check your connection and try again."
           action={
-            <button
-              onClick={() => refetch()}
-              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-            >
-              Try again
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => refetch()}
+                className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+              >
+                Try again
+              </button>
+              {/* A client on an older build retries into a function id the
+                  server no longer serves. Reloading is the only action that
+                  can work then, so it is offered next to the retry. */}
+              <button
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center rounded-full border border-border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-pearl"
+              >
+                Reload page
+              </button>
+            </div>
           }
         />
       </div>
@@ -1001,4 +1012,4 @@ export function ClubDetailPage() {
       )}
     </div>
   );
-          }
+}
