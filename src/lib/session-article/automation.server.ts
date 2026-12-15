@@ -73,7 +73,11 @@ function isPrivateSession(session: SessionRow): boolean {
   );
 }
 
-function hasSessionEnded(session: SessionRow): boolean {
+/**
+ * A story about a fixture that has not been played describes something that has
+ * not happened. Nothing may be published about a session before this is true.
+ */
+export function hasSessionEnded(session: { status?: string | null; end_at?: string | null }): boolean {
   if (["cancelled", "canceled"].includes(String(session.status ?? "").toLowerCase())) return false;
   if (session.status === "completed") return true;
   const endMs = session.end_at ? Date.parse(session.end_at) : Number.NaN;
