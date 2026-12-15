@@ -201,12 +201,12 @@ function autoDetectRegion(ipCountry: string | null): {
   }
   const tc = detectFromTimezone(tz);
 
-  // Priority for the "winning" signal: IP > timezone > locale.
-  // IP is the most physically grounded; locale is the noisiest (English
-  // speakers in MY often have en-US set, etc.).
+  // Priority for the "winning" signal: timezone > IP > locale, matching resolveRegion.
+  // The device clock beats the egress address - with a US IP and a Malaysian timezone
+  // the old order suggested "switch to United States" to someone in Kuala Lumpur.
   let region: Region;
-  if (ipCountry) region = buildRegion(ipCountry, "ip");
-  else if (tc) region = buildRegion(tc, "timezone");
+  if (tc) region = buildRegion(tc, "timezone");
+  else if (ipCountry) region = buildRegion(ipCountry, "ip");
   else if (lc) region = buildRegion(lc, "locale");
   else region = DEFAULT_REGION;
 
