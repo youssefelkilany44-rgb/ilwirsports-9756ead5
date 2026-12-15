@@ -536,6 +536,51 @@ async function replayPaidStoreMessages(
  * shape instead of a guess. It carries no customer data: no strings, no ids, no
  * amounts, only key names, capped in depth and breadth so the row stays small.
  */
+/**
+ * 2026-12-15: the parked row stored only key names, so four signed deliveries
+ * arrived and nothing in our own log said what they were about: reference,
+ * amount, status and charge id were all null because they sit nested, and the
+ * shape carried type names instead of values. Store the values themselves,
+ * bounded and depth-limited so a hostile body cannot bloat the row.
+ */
+function membershipBodySnapshot(value: unknown, depth = 0): unknown {
+  const MAX_KEYS = 60;
+  const MAX_DEPTH = 4;
+  const MAX_STRING = 240;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    const s = value.trim();
+    if ((s.startsWith("{") && s.endsWith("}")) || (s.startsWith("[") && s.endsWith("]"))) {
+      try { return membershipBodySnapshot(JSON.parse(s), depth + 1); } catch { return s.slice(0, MAX_STRING); }
+    }
+    return s.slice(0, MAX_STRING);
+  }
+  if (typeof value !== "object") return value;
+  if (depth >= MAX_DEPTH) return Array.isArray(value) ? "[array]" : "[object]";
+  if (Array.isArray(value)) return value.slice(0, 5).map((v) => membershipBodySnapshot(v, depth + 1));
+  const keys = Object.keys(value as Record<string, unknown>).slice(0, MAX_KEYS);
+  const out: Record<string, unknown> = {};
+  for (const k of keys) out[k] = membershipBodySnapshot((value as Record<string, unknown>)[k], depth + 1);
+  return out;
+}
+
+/** First non-empty value for any of these key names, at the top level or one level down. */
+function pickDeep(value: unknown, keys: string[], depth = 0): unknown {
+  if (!value || typeof value !== "object" || depth > 2) return null;
+  const obj = value as Record<string, unknown>;
+  for (const k of keys) {
+    const v = obj[k];
+    if (v !== null && v !== undefined && v !== "") return v;
+  }
+  for (const v of Object.values(obj)) {
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const found = pickDeep(v, keys, depth + 1);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+
 function membershipBodyShape(value: unknown, depth = 0): unknown {
   const MAX_KEYS = 40;
   const MAX_DEPTH = 3;
@@ -978,9 +1023,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const evidenceHash=createHash("sha256").update(rawBody).digest("hex");
           const park=async(reason:string,status=200)=>acknowledgeReconciliation({
             event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
-            http_status:200,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
-              charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null,
-              // Key names only, so the next membership event we cannot read tells us its shape.
+            http_status:200,payload:{body_sha256:evidenceHash,
+              reference:orderId??pickDeep(payload,["reference","reference_number"])??null,
+              subscription_id:recurringBillingId??pickDeep(payload,["subscription_id","recurring_billing_id"])??null,
+              charge_id:payload.id??pickDeep(payload,["charge_id","id"])??null,
+              status:(payload.status??pickDeep(payload,["status"]))??null,
+              amount:(payload.amount??pickDeep(payload,["amount","total"]))??null,
+              currency:(payload.currency??pickDeep(payload,["currency"]))??null,
+              // 2026-12-15: real values, not key names. The next unexplained
+              // delivery has to be answerable from our own log.
+              body:membershipBodySnapshot(payload),
               body_shape:membershipBodyShape(payload),
               // R177: the recurring_billing object itself, bounded and redacted, so a
               // parked delivery explains what the provider said instead of only its shape.
@@ -997,8 +1049,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               if(hasLiveKeys){
                 await logEvent({
                   event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
-                  http_status:503,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
-                    charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null},
+                  http_status:503,payload:{body_sha256:evidenceHash,reference:orderId??pickDeep(payload,["reference","reference_number"])??null,
+                    subscription_id:recurringBillingId??pickDeep(payload,["subscription_id","recurring_billing_id"])??null,
+                    charge_id:payload.id??pickDeep(payload,["charge_id","id"])??null,
+                    status:(payload.status??pickDeep(payload,["status"]))??null,
+                    amount:(payload.amount??pickDeep(payload,["amount","total"]))??null,
+                    currency:(payload.currency??pickDeep(payload,["currency"]))??null,
+                    body:membershipBodySnapshot(payload)},
                   error:"membership_environment_unverified_retry",
                 });
                 return new Response("Membership webhook environment unverified — retry",{status:503});
