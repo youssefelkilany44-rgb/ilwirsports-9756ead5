@@ -30,6 +30,20 @@ import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/Rec
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { HostPaymentWhatsAppButton } from "@/components/sessions/HostPaymentWhatsAppButton";
 
+
+/**
+ * A server function can answer a transient failure with a soft-fallback
+ * envelope ({ fallback: true, ... }) and HTTP 200. That resolves as data, not
+ * as an error, so isError stays false. Treat it as the failed read it is:
+ * never render it as "this was deleted" or "you have none". Same standard as
+ * the My Sessions list (see _tabs.sessions.tsx).
+ */
+function isSoftFallback(value: unknown): boolean {
+  return (
+    !!value && typeof value === "object" && (value as { fallback?: boolean }).fallback === true
+  );
+}
+
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   // Gated on the browser session (localStorage): render on the client, or a
   // direct load / deep link redirects a signed-in host to /login (2026-10-12).
@@ -268,10 +282,14 @@ function PaymentsConsole() {
     retry: 1,
   });
 
+  // A soft fallback is a failed read that arrives as data. Treat it as the
+  // failure it is, so the host never reads "no payments" off a broken call.
+  const loadFailed = !!paymentsError || isSoftFallback(data);
+
   // User-friendly toast on failure (e.g. profile/RLS hiccup) so the host
   // knows the list didn't silently come up empty.
   useEffect(() => {
-    if (!paymentsError) return;
+    if (!loadFailed) return;
     const msg = (paymentsError as any)?.message ?? t("sd.pay.err.loadPaymentsFallback");
     toast.error(t("sd.pay.err.loadPayments"), {
       description: msg.length > 140 ? msg.slice(0, 137) + "…" : msg,
@@ -281,7 +299,7 @@ function PaymentsConsole() {
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paymentsError, qc, sessionId]);
+  }, [loadFailed, qc, sessionId]);
 
   const { data: sessionMeta } = useQuery({
     queryKey: ["session-fee", sessionId],
@@ -737,7 +755,7 @@ function PaymentsConsole() {
               ))}
             </div>
           )}
-          {!isLoading && paymentsError && rows.length === 0 && (
+          {!isLoading && loadFailed && rows.length === 0 && (
             <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-center">
               <p className="font-display text-sm font-bold text-destructive">
                 Couldn't load payments
@@ -753,7 +771,7 @@ function PaymentsConsole() {
               </button>
             </div>
           )}
-          {!isLoading && !paymentsError && rows.length === 0 && joinedWithoutPayment.length === 0 && (
+          {!isLoading && !loadFailed && rows.length === 0 && joinedWithoutPayment.length === 0 && (
             <EmptyState onCreate={() => setDemoOpen(true)} />
           )}
           {!isLoading && rows.length > 0 && filtered.length === 0 && (
@@ -761,7 +779,7 @@ function PaymentsConsole() {
               No active payments match this filter.
             </p>
           )}
-          {!paymentsError && filter === "all" && joinedWithoutPayment.length > 0 && (
+          {!loadFailed && filter === "all" && joinedWithoutPayment.length > 0 && (
             <section
               aria-label={t("sd.pay.table.noSubmission")}
               data-testid="joined-awaiting-payment"
@@ -2298,4 +2316,4 @@ function ModerationConfirmDialog({
       </motion.div>
     </div>
   );
-}
+        }
