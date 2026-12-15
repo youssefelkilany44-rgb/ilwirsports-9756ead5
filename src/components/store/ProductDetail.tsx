@@ -1160,8 +1160,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // kit, but it kept reading "Buy now · MYR 35.00" — the base price, not the one
   // it will charge (MYR 31.50 once the kit quote resolved on a real walk). Name
   // the wait and withhold the stale figure.
-  const priceResolving = !priceReady || addFlow.isPending ||
-    (!configuredPurchaseReady && !!inputConfig?.enabled && !kitIncomplete && !retryKitQuote);
+  const kitPriceChecking = !!inputConfig?.enabled && !!validInputs && !quoted && !kitQuoteError;
+  const priceResolving = !priceReady || addFlow.isPending || kitPriceChecking;
   const missingSize = selectionAttention === "size";
   const canGuideToSize = missingSize &&
     variants.some((v) => isVariantPurchasable(v, { preorder: isPreorder }));
