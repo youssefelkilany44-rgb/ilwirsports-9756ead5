@@ -55,6 +55,19 @@ export function wishlistAvailability(product: any): string {
   return `${sellable} ${sellable === 1 ? "unit" : "units"} available`;
 }
 
+/**
+ * A server function can answer a transient failure with a soft-fallback
+ * envelope ({ fallback: true, ... }) and HTTP 200. That resolves as data, not
+ * as an error, so isError stays false. Treat it as the failed read it is:
+ * never render it as "this was deleted" or "you have none". Same standard as
+ * the My Sessions list (see _tabs.sessions.tsx).
+ */
+function isSoftFallback(value: unknown): boolean {
+  return (
+    !!value && typeof value === "object" && (value as { fallback?: boolean }).fallback === true
+  );
+}
+
 function WishlistView() {
   const list = useServerFn(listWishlist);
   const toggle = useServerFn(toggleWishlist);
@@ -63,6 +76,9 @@ function WishlistView() {
     queryKey: ["wishlist"],
     queryFn: () => list(),
   });
+  // A soft fallback is a failed read that arrives as data: a saved list that
+  // could not be read is not an empty list.
+  const loadFailed = isError || isSoftFallback(data);
   const remove = useMutation({
     mutationFn: async (productId: string) => toggle({ data: { product_id: productId } }),
     onSuccess: (result) => {
@@ -105,7 +121,7 @@ function WishlistView() {
         </div>
       )}
 
-      {isError && (
+      {loadFailed && (
         <div role="alert" className="rounded-2xl border border-rose-500/35 bg-card p-5">
           <p className="font-semibold text-pearl">Couldn't load your wishlist.</p>
           <p className="mt-1 text-sm text-mist">
@@ -122,7 +138,7 @@ function WishlistView() {
         </div>
       )}
 
-      {!isPending && !isError && (data?.length ?? 0) === 0 && (
+      {!isPending && !loadFailed && (data?.length ?? 0) === 0 && (
         <section
           className="rounded-2xl border border-border bg-card p-8 text-center text-mist"
           aria-label="Empty wishlist"
@@ -139,7 +155,7 @@ function WishlistView() {
         </section>
       )}
 
-      {!isPending && !isError && (data?.length ?? 0) > 0 && (
+      {!isPending && !loadFailed && (data?.length ?? 0) > 0 && (
         <p role="status" className="mb-4 text-xs font-semibold text-mist">
           {data!.length} saved {data!.length === 1 ? "product" : "products"} · Products do not
           reserve stock
@@ -147,7 +163,7 @@ function WishlistView() {
       )}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {!isPending &&
-          !isError &&
+          !loadFailed &&
           (data ?? []).map((row: any) => {
             const p = row.products;
             const isRemoving = remove.isPending && remove.variables === row.product_id;
