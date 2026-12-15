@@ -22,12 +22,14 @@ function club(over: Partial<ClubCardData> = {}): ClubCardData {
 }
 
 describe("clubTabKind", () => {
-  it("keeps the public directory in its own segment, not mixed into explore", () => {
-    // The ~113 rows are public meeting hubs: owned by nobody, open to anyone.
-    // They are a third KIND of club, so they get a third segment. Folding them
-    // into explore is what made the tab read as a maze; hiding them entirely
-    // made the in-app half of the SEO surface unreachable.
-    expect(clubTabKind("hubs")).toBe("directory");
+  it("has no directory slice left to browse", () => {
+    // The seeded directory rows were removed from the tab on 2026-12-15: a
+    // segment whose every card said "nobody owns this" read as a dead
+    // directory. They keep their public pages; they are not a tab.
+    expect(Object.values({ mine: clubTabKind("mine"), explore: clubTabKind("explore") })).toEqual([
+      "community",
+      "community",
+    ]);
   });
 
   it("keeps founder-led chapters out of the directory slice", () => {
@@ -35,18 +37,18 @@ describe("clubTabKind", () => {
     expect(clubTabKind("explore")).toBe("community");
   });
 
-  it("exposes exactly the segments the tab renders", () => {
-    expect([...CLUB_TABS]).toEqual(["mine", "explore", "hubs"]);
-  });
-
-  it("gives every segment its own slice — no two segments answer the same question", () => {
-    const seen = new Set(CLUB_TABS.map((tab) => `${tab}:${clubTabKind(tab)}`));
-    expect(seen.size).toBe(CLUB_TABS.length);
+  it("has exactly two segments: yours and the ones you can join", () => {
+    expect(CLUB_TABS).toEqual(["mine", "explore"]);
+    // Both browsing segments read the joinable community slice; "mine" has its
+    // own server fn. The seeded directory rows are not a browsing surface.
+    expect(clubTabKind("explore")).toBe("community");
   });
 
   it("rejects anything that is not a segment", () => {
     expect(isClubTab("explore")).toBe(true);
-    expect(isClubTab("hubs")).toBe(true);
+    // The hubs segment was removed on 2026-12-15; it must not come back as a
+    // recognised tab through a stale string.
+    expect(isClubTab("hubs")).toBe(false);
     expect(isClubTab("directory")).toBe(false);
     expect(isClubTab(undefined)).toBe(false);
     expect(isClubTab(3)).toBe(false);
@@ -54,7 +56,7 @@ describe("clubTabKind", () => {
 });
 
 describe("every segment has copy in every language", () => {
-  it("defines tab, heading and empty-state keys for all three segments", async () => {
+  it("defines tab, heading and empty-state keys for both segments", async () => {
     const { readDomainResourceSource } = await import("./helpers/i18n-domain-source");
     const src = readDomainResourceSource();
     // 7 locales. A missing key renders the raw key on screen -- the exact bug
@@ -64,7 +66,7 @@ describe("every segment has copy in every language", () => {
         `clubs.tab.${tab}`,
         `clubs.heading.${tab}`,
         // The one-line explainer under each heading. A missing locale renders
-        // the literal key "clubs.blurb.hubs" where the explanation should be.
+        // the literal key "clubs.blurb.explore" where the explanation should be.
         `clubs.blurb.${tab}`,
         `clubs.empty.${tab}.title`,
         `clubs.empty.${tab}.body`,
@@ -279,14 +281,13 @@ describe("the card never prints a raw role enum", () => {
     expect(src).not.toMatch(/\{\s*club\.role\s*\}/);
   });
 
-  it("hides the role badge on a directory hub", async () => {
+  it("carries no hub badge now that the segment is gone", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const src = readFileSync(resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"), "utf8");
-    // The hub check is hoisted to a `hub` const the whole card shares (CTA
-    // pill, "Public Hub" tag, role badge gate all read it).
-    expect(src).toContain("const hub = isDirectoryHub(club);");
-    expect(src).toContain("!hub && clubRoleLabel(club.role)");
+    expect(src).not.toContain("clubs.publicHub");
+    expect(src).not.toContain("isDirectoryHub");
+    expect(src).toContain("clubRoleLabel(club.role)");
   });
 });
 
@@ -338,19 +339,12 @@ describe("my-clubs list applies that rule server-side", () => {
 });
 
 describe("the empty state is never a dead end", () => {
-  it("offers hubs, which always has rows, instead of chaining into an empty Explore", async () => {
+  it("offers founding a club instead of switching to a removed segment", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const src = readFileSync(resolve(process.cwd(), "src/routes/_tabs.clubs.tsx"), "utf8");
-    expect(src).toContain('setTab("hubs")');
-    // Migration 20260828140000 backfilled every existing club to 'directory',
-    // so "go to Explore" led to a second empty screen.
-    expect(src).not.toContain('setTab("explore")');
-  });
-
-  it("has the hubs CTA in every language", async () => {
-    const { readDomainResourceSource } = await import("./helpers/i18n-domain-source");
-    const src = readDomainResourceSource();
-    expect(src.split('"clubs.hubsCta"').length - 1).toBe(7);
+    // The hubs CTA is gone with the segment it pointed at.
+    expect(src).not.toContain('setTab("hubs")');
+    expect(src).toContain('to="/clubs/new"');
   });
 });

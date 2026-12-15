@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import {
   isOgCardPath,
   OG_CARD_HEIGHT,
@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { aliasedClubSlug } from "@/lib/club-slug-aliases";
 // One canonical section order (FR-016a) — every branch renders through it.
 import {
   CLUB_SECTIONS,
@@ -59,7 +60,12 @@ import {
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 
 export const Route = createFileRoute("/clubs/$clubId")({
-  beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
+  beforeLoad: async ({ location, params }) => {
+    // A renamed club keeps its old address working.
+    const alias = aliasedClubSlug(params.clubId);
+    if (alias) throw redirect({ to: "/clubs/$clubId", params: { clubId: alias }, replace: true });
+    return requireAuthClient({ from: location.href });
+  },
   loader: async ({ params }) => {
     try {
       // Timeout → preview null (generic head); the page's own queries load the club.
@@ -488,6 +494,19 @@ export function ClubDetailPage() {
       switch (id) {
       case "next_session":
         return (
+          <div key={id} className="space-y-3">
+            {/* The other half of the club-session link: from the club straight
+                into the wizard with the club already chosen. Managers only —
+                everyone else would land on a picker that refuses them. */}
+            {canManageClub(authority) ? (
+              <a
+                href={`/sessions/new?club=${c.id}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                {t("clubs.hostSession")}
+              </a>
+            ) : null}
           <NextSession
             key={id}
             sessions={data.sessions ?? []}
@@ -497,6 +516,7 @@ export function ClubDetailPage() {
             clubId={c.id}
             onRetry={() => refetch()}
           />
+          </div>
         );
       case "leagues":
       case "tournaments":

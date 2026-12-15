@@ -10,7 +10,7 @@ import { SPORT_META, getSportMeta, sportDisplayName } from "@/lib/allowed-sports
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { HostLimitNudge } from "@/components/membership/HostLimitNudge";
@@ -57,6 +57,7 @@ import { canonicalWhatsAppGroupInvite } from "@/lib/whatsapp-group-invite";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { authBoot } from "@/lib/auth-boot";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { listMyClubs } from "@/lib/clubs.functions";
 import {
   createSession,
   checkSessionCreateCommit,
@@ -197,6 +198,10 @@ const DEFAULT_FORM = {
   capacity: 12,
   fee_mode: "free" as "free" | "split" | "fixed",
   fee_cents: 0,
+  // The club this session belongs to. The server already refuses a club the
+  // creator does not own or admin (assertHostCanPostToClub), so the picker only
+  // ever offers clubs that check will pass.
+  club_id: null as string | null,
   // New-session-only opt-in. Deliberately absent from server create payload
   // until atomic package joins, price/receipt matching and MCP are released.
   split_halves: null as SplitHalvesConfig | null,
@@ -390,6 +395,35 @@ function NewSessionEditor() {
   const getReuseTemplate = useServerFn(getHostedSessionReuseTemplate);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
+
+  // Clubs this host may attach the session to. Owner and admin only: the
+  // server's assertHostCanPostToClub refuses anything else, so offering more
+  // would be a button that fails after the player has filled five steps.
+  const fetchMyClubs = useServerFn(listMyClubs);
+  const { data: myClubRows } = useQuery({
+    queryKey: ["my-clubs"],
+    queryFn: () => fetchMyClubs() as Promise<any[]>,
+    staleTime: 60_000,
+  });
+  const manageableClubs = useMemo(
+    () =>
+      ((myClubRows ?? []) as any[])
+        .filter((c) => c.role === "owner" || c.role === "admin")
+        .map((c) => ({ id: String(c.id), name: String(c.name) })),
+    [myClubRows],
+  );
+
+  // /sessions/new?club=<id> — the club page's "Host a session" button lands
+  // here with the club already chosen, so the link is one tap in both
+  // directions rather than a picker the host has to find again.
+  useEffect(() => {
+    if (typeof window === "undefined" || manageableClubs.length === 0) return;
+    const wanted = new URLSearchParams(window.location.search).get("club");
+    if (!wanted) return;
+    if (!manageableClubs.some((c) => c.id === wanted)) return;
+    setForm((f: any) => (f.club_id === wanted ? f : { ...f, club_id: wanted }));
+  }, [manageableClubs]);
+
   // NOTE: `form` is the single source of truth for every step. Step
   // sub-components are stateless consumers of `form`/`update`, so going
   // back/forward between steps cannot drop title, venue, sport_settings,
@@ -846,7 +880,7 @@ function NewSessionEditor() {
       sport_settings: sanitizeSportSettings(form.sport_name, form.sport_settings),
       status: "scheduled",
       host_id: null,
-      club_id: null,
+      club_id: form.club_id ?? null,
       qr_token: null,
       _optimistic: true,
     };
@@ -887,6 +921,7 @@ function NewSessionEditor() {
           title: form.title,
           description: form.description || null,
           sport_id: form.sport_id,
+          club_id: form.club_id ?? null,
           start_at: optimisticRow.start_at,
           end_at: optimisticRow.end_at,
           venue_name: optimisticRow.venue_name,
@@ -1503,7 +1538,9 @@ function NewSessionEditor() {
               )}
               {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} splitHalvesHostingAllowed={splitHalvesHostingAllowed} />}
               {step === 2 && <SportStep form={form} update={update} />}
-              {step === 3 && <CommunityStep form={form} update={update} />}
+              {step === 3 && (
+                <CommunityStep form={form} update={update} clubs={manageableClubs} />
+              )}
               {step === 4 && (
                 <ReviewStep
                   form={form}
@@ -2317,10 +2354,44 @@ function SplitPreview({ form }: { form: any }) {
   );
 }
 
-function CommunityStep({ form, update }: { form: any; update: (p: any) => void }) {
+function CommunityStep({
+  form,
+  update,
+  clubs,
+}: {
+  form: any;
+  update: (p: any) => void;
+  clubs: { id: string; name: string }[];
+}) {
   const { t } = useI18n();
   return (
     <div className="space-y-5">
+      {/* A session that belongs to a club is the whole point of a club: it
+          shows on the club's page, its members are notified, and the session
+          links back. Only clubs this host owns or admins are offered, because
+          the server refuses any other club id outright. */}
+      {clubs.length > 0 ? (
+        <Field
+          label={t("sessions.create.club.label")}
+          asGroup
+          hint={form.club_id ? t("sessions.create.club.hint") : t("sessions.create.club.none")}
+        >
+          <div className="flex flex-wrap gap-1.5">
+            <Pill active={!form.club_id} onClick={() => update({ club_id: null })}>
+              {t("sessions.create.club.none")}
+            </Pill>
+            {clubs.map((c) => (
+              <Pill
+                key={c.id}
+                active={form.club_id === c.id}
+                onClick={() => update({ club_id: c.id })}
+              >
+                {c.name}
+              </Pill>
+            ))}
+          </div>
+        </Field>
+      ) : null}
       <Field
         label={t("sessions.create.photographer.label")}
         asGroup
