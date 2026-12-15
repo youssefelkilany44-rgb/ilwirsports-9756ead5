@@ -66,7 +66,7 @@ export function ClubChatSection({
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
             >
               <Lock className="h-3 w-3" />
-              Members only
+              {t("club.chat.membersOnly")}
             </span>
           )}
         </div>

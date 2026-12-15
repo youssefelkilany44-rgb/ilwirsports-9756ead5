@@ -414,7 +414,7 @@ export function Competitions({
       )}
 
       {/* Admin Organiser Controls — placed below participation in separate gold container (FR-004, FR-005, T008, T013) */}
-      {isAdmin && canCreate && (
+      {!LEAGUES_PAUSED && isAdmin && canCreate && (
         <div
           data-testid="club-organiser-controls"
           className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3"
