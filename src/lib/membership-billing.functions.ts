@@ -692,7 +692,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation|subscription_reconciliation_required|pending_outcome_reconciliation|price_changed|cancellation_pending)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
     throw Error(knownReason);
   }
-  const id=c.intent_id;
+  let id=c.intent_id;
   // R179: a create that dies BEFORE the provider POST used to leave nothing behind - no
   // provider object, no audit row, no clue. Every pre-POST refusal now writes one row with
   // the same shape as the post-POST ones, so the next 494ms call with a null URL is a row
@@ -704,7 +704,7 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   };
   const messageOf=(err:unknown):string=>err instanceof Error?err.message:String(err);
   async function load(){
-    const {data:i,error:e}=await db.from("membership_billing_intents").select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_creation_state,provider_creation_token,recurring_billing_id,provider_ref,checkout_url").eq("id",id).maybeSingle();
+    const {data:i,error:e}=await db.from("membership_billing_intents").select("id,user_id,tier,cycle,provider,amount_cents,currency,payment_mode,status,provider_creation_state,provider_creation_token,provider_creation_started_at,recurring_billing_id,provider_ref,checkout_url").eq("id",id).maybeSingle();
     if(e||!i||i.id!==id||i.user_id!==userId||i.tier!==data.tier||i.cycle!==data.cycle||i.provider!=="hitpay"||i.amount_cents!==amount||i.currency!==currency||i.payment_mode!==mode||!["pending","failed"].includes(i.status))throw Error("membership_intent_unverified");
     return i;
   }
@@ -723,26 +723,61 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     // can never be paid, so retire it here and refuse the dead link. The next
     // attempt then has no reusable intent and mints a fresh one.
     const live=await providerBillingState(mode,i.recurring_billing_id);
+    // A stored link we could not verify is only allowed to stand while it is
+    // fresh. Past that, sending the buyer to it is the cancelled-page experience
+    // we are removing, so the stale branch is taken instead.
+    const startedAt=i.provider_creation_started_at?Date.parse(i.provider_creation_started_at):NaN;
+    const staleUnverified=live==="unknown"&&Number.isFinite(startedAt)&&Date.now()-startedAt>15*60*1000;
     if(live==="unknown"){
-      // Make an unreadable provider answer visible instead of silent: without
-      // this row a resume that served a stale link leaves no trace at all.
       await recordCheckoutFailure(db,{intentId:id,code:"provider_state_unreadable",reference:i.recurring_billing_id,mode});
     }
-    if(live==="dead"){
+    if(live==="dead"||staleUnverified){
+      // 2026-12-15: a cancelled provider object is not an error, it is the
+      // definition of "nothing here to reuse". Clear the row and hand back a
+      // sentinel so the caller can mint one fresh intent in the same request.
       await db.from("membership_billing_intents").update({
-        status:"failed",
+        status:"abandoned",
+        provider_creation_state:null,
+        provider_ref:null,
+        recurring_billing_id:null,
+        checkout_url:null,
         provider_outcome_proven_absent:true,
         updated_at:new Date().toISOString(),
       }).eq("id",id);
-      await recordCheckoutFailure(db,{intentId:id,code:"provider_object_cancelled",reference:i.recurring_billing_id,mode});
-      throw Error("membership_checkout_expired");
+      await recordCheckoutFailure(db,{
+        intentId:id,
+        code:live==="dead"?"provider_object_cancelled_recovered":"provider_state_unreadable_stale_recovered",
+        reference:i.recurring_billing_id,mode,
+      });
+      return {state:"reclaim" as const};
     }
     await allowed();
     if((await resolveHitpayCurrentMode()).mode!==mode)throw Error("membership_mode_changed");
     const url=resolveHitPayCheckoutUrl({checkout_url:i.checkout_url},mode);
     return {intent_id:id,checkout_url:url,url,recurring_billing_id:i.recurring_billing_id,provider_ref:i.recurring_billing_id,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"ready" as const};
   }
-  if(c.state==="ready")return ready();
+  if(c.state==="ready"){
+    const first=await ready();
+    if(first.state!=="reclaim")return first;
+    // Exactly one re-claim: the stale row is cleared, so this either mints a
+    // fresh intent or refuses for a reason of its own.
+    const second=await claim();
+    if(second.ok!==true||!uuid(second.intent_id)){
+      throw Error(typeof second.reason==="string"&&second.reason?second.reason:"membership_checkout_requires_reconciliation");
+    }
+    id=second.intent_id;
+    if(second.state==="ready"){
+      const again=await ready();
+      if(again.state==="reclaim")throw Error("membership_checkout_expired");
+      return again;
+    }
+    if(second.state==="in_progress"){
+      const fresh=await load();
+      if(fresh.status!=="pending"||fresh.provider_creation_state!=="in_progress"||fresh.recurring_billing_id||fresh.provider_ref)throw Error("membership_intent_unverified");
+      return {intent_id:id,checkout_url:null,url:null,recurring_billing_id:null,provider_ref:null,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"in_progress" as const};
+    }
+    throw Error(typeof second.reason==="string"&&second.reason?second.reason:"membership_checkout_requires_reconciliation");
+  }
   if(c.state==="in_progress"){
     const i=await load();
     if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||i.recurring_billing_id||i.provider_ref)throw Error("membership_intent_unverified");
