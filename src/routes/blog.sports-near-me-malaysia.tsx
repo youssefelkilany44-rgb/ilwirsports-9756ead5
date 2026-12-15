@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/sports-near-me-malaysia";
+const PUBLISHED = "2026-05-26";
 
 export const Route = createFileRoute("/blog/sports-near-me-malaysia")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/sports-near-me-malaysia")({
       title: "Sports Near Me — How to Find Games in Malaysia Tonight (2026) | ILWIR",
       description:
         "Stop scrolling dead WhatsApp groups. Here's how to find futsal, badminton, padel or pickleball sessions near you in Malaysia — open to join tonight.",
-      datePublished: "2026-05-26",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "sports near me, futsal near me, badminton near me, padel near me, pickleball near me, sports app malaysia, find sports games malaysia, casual sports kl",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/sports-near-me-malaysia")({
       eyebrow="GUIDE · MALAYSIA"
       title="Sports Near Me — How to Find Games in Malaysia Tonight"
       intro="You can play. You have the gear. You have the time tonight. But the WhatsApp group is dead, Instagram shows nothing useful, and Google Maps lists courts without telling you which have an open game. Here's the actual playbook for finding sports near you in Malaysia in 2026."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "Why finding games is broken in Malaysia",
