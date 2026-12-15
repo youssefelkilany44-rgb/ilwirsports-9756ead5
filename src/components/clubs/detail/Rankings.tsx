@@ -2,7 +2,6 @@ import { Trophy, Award, Flame } from "lucide-react";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { SectionStateView } from "./SectionStateView";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
-import { useI18n } from "@/lib/i18n";
 
 export interface RankingItem {
   user_id: string;
@@ -34,7 +33,6 @@ export function Rankings({
   reason,
   onRetry,
 }: RankingsProps) {
-  const { t } = useI18n();
   return (
     <SectionStateView
       title="Club rankings & standings"
@@ -104,7 +102,7 @@ export function Rankings({
                     )}
                   </div>
                   <div className="rounded-full bg-emerald-glow/15 px-2.5 py-1 text-[11px] font-bold text-emerald-glow">
-                    {t("common.count.points", { count: r.points })}
+                    {r.points} pts
                   </div>
                 </div>
               </li>
