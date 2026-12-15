@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/women-sports-malaysia";
+const PUBLISHED = "2026-05-26";
 
 export const Route = createFileRoute("/blog/women-sports-malaysia")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/women-sports-malaysia")({
       title: "Women's Sports in Malaysia — Where to Play in 2026 | ILWIR",
       description:
         "How to find women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang: what to look for and how to start.",
-      datePublished: "2026-05-26",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "women sports malaysia, women futsal kl, women badminton, women padel malaysia, hijab friendly sports, ladies only sports kl, sukan wanita malaysia",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/women-sports-malaysia")({
       eyebrow="GUIDE · MALAYSIA"
       title="Women's Sports in Malaysia — Where to Play in 2026"
       intro="Casual sports in Malaysia have historically been a men's world. That's quietly changing — women-only futsal slots, hijab-friendly padel sessions and beginner badminton ladders are all findable if you know what to look for. Here's how."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "Women-only futsal in KL",
