@@ -14,11 +14,21 @@ import { clubSummaryParagraph } from "@/lib/club-summary";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { parseLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
 import { localizedPath, buildHreflangAlternates } from "@/lib/seo-i18n";
+import { aliasedClubSlug } from "@/lib/club-slug-aliases";
 
 export const Route = createFileRoute("/$locale/club/$slug")({
   loader: async ({ params }) => {
     const locale = parseLocale(params.locale);
     if (!locale) throw notFound();
+    // A renamed club keeps its old address working.
+    const alias = aliasedClubSlug(params.slug);
+    if (alias) {
+      throw redirect({
+        to: "/$locale/club/$slug",
+        params: { locale: params.locale, slug: alias },
+        replace: true,
+      });
+    }
     // Timeout → null → the existing redirect to the client-rendered in-app page.
     const data = await withDeadline(
       getPublicClub({ data: { slug: params.slug } }),
