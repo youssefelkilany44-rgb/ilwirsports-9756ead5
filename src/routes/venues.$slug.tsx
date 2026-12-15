@@ -15,6 +15,19 @@ import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
+/**
+ * A server function can answer a transient failure with a soft-fallback
+ * envelope ({ fallback: true, ... }) and HTTP 200. That resolves as data, not
+ * as an error, so isError stays false. Treat it as the failed read it is:
+ * never render it as "this was deleted" or "you have none". Same standard as
+ * the My Sessions list (see _tabs.sessions.tsx).
+ */
+function isSoftFallback(value: unknown): boolean {
+  return (
+    !!value && typeof value === "object" && (value as { fallback?: boolean }).fallback === true
+  );
+}
+
 export const Route = createFileRoute("/venues/$slug")({
   // Timeout → undefined: no initialData, so the page's useQuery fetches on the client.
   loader: ({ params }) =>
@@ -26,7 +39,10 @@ export const Route = createFileRoute("/venues/$slug")({
     ),
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/venues/${params.slug}`;
-    const result = loaderData as VenueProfileResult | undefined;
+    // A soft fallback is a failed read, not a venue that closed.
+    const result = isSoftFallback(loaderData)
+      ? undefined
+      : (loaderData as VenueProfileResult | undefined);
     const venue = result?.venue;
     const displayName = venue?.nickname || venue?.name || params.slug.replace(/-/g, " ");
     const location = [venue?.area_label || venue?.city, venue?.state, venue?.country?.toUpperCase()]
@@ -162,7 +178,7 @@ function VenueProfilePage() {
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData();
   const fetchProfile = useServerFn(getVenueProfileBySlugFn);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["venue-profile", slug],
     queryFn: () => fetchProfile({ data: { slug } }),
     initialData: loaderData,
@@ -173,6 +189,21 @@ function VenueProfilePage() {
     return (
       <div className="mx-auto max-w-2xl p-6">
         <div className="h-40 w-full animate-pulse rounded-3xl bg-white/5" />
+      </div>
+    );
+  }
+
+  if (isError || isSoftFallback(data)) {
+    return (
+      <div className="mx-auto max-w-xl p-6 text-pearl" data-testid="venue-profile-failed">
+        <p className="text-sm">Couldn't load this venue. Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-3 inline-flex min-h-11 items-center rounded-full border border-gold/40 bg-gold/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold"
+        >
+          Try again
+        </button>
       </div>
     );
   }
