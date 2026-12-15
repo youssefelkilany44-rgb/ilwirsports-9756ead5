@@ -79,7 +79,19 @@ export function toSection<T>(
     if (isMissingForeignKey(result.error)) {
       return { data: null, state: "unavailable", reason: "unshipped" };
     }
-    // Everything else — permission denied, constraint, network — is real.
+    // 42501 / "permission denied": the table exists but this role has no GRANT.
+    // Retrying cannot fix a grant, so it must not render as a failure with a
+    // RETRY button — it reads as restricted, which is what it is.
+    {
+      const err = result.error as { code?: string; message?: string } | null;
+      if (
+        err?.code === "42501" ||
+        (typeof err?.message === "string" && /permission denied/i.test(err.message))
+      ) {
+        return { data: null, state: "unavailable", reason: "restricted" };
+      }
+    }
+    // Everything else — constraint, network, an unexpected 5xx — is real.
     return { data: null, state: "unavailable", reason: "failed" };
   }
   if (isEmpty(result.data)) {
@@ -149,7 +161,9 @@ export function emptyAction(
 
   switch (section) {
     case "sessions":
-      return { label: "Schedule a session", to: `/clubs/${clubId}/manage` };
+      // Straight into the create wizard with this club already chosen, not to
+      // a manage page where the host has to find the control again.
+      return { label: "Schedule a session", to: `/sessions/new?club=${clubId}` };
     case "competitions":
       return { label: "Run a league", to: "/leagues/new" };
     case "teams":
