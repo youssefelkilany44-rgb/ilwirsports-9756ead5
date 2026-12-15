@@ -478,6 +478,10 @@ export function SessionReviewRouteComponent({
     status: session?.status ?? null,
     now: new Date(),
   });
+  // The article is written about a match that has been played. Rendering it (or
+  // serving ads beside it) before the session ends puts a generated story on a
+  // public page about a future event; the facts strip stays, future tense.
+  const sessionHasEnded = windowState.state === "open" || windowState.state === "closed";
 
   // RV4 — the one-tap link comes back here with `?claim_review=<id>`. The token lives in this tab's
   // sessionStorage, so only the browser that posted the review can finish the claim. Any failure is
@@ -535,7 +539,7 @@ export function SessionReviewRouteComponent({
         sessionId={sessionId}
         sessionTitle={sessionTitle}
         recap={recapQ.data as PublicReviewReadingData | null | undefined}
-        publicArticle={articleQ.data ?? null}
+        publicArticle={sessionHasEnded ? (articleQ.data ?? null) : null}
         storeProducts={storeHighlightsQ.data ?? initialStoreProducts ?? []}
         adSlotId={initialAdSlotId}
         loading={detailQ.isPending || (Boolean(session && session.visibility === "public") && recapQ.isPending) || Boolean(storySlug && articleQ.isPending)}
@@ -572,7 +576,7 @@ export function SessionReviewRouteComponent({
           )}
         </section>
       )}
-      {initialPublicAdSettings && adSettingsQ.data &&
+      {sessionHasEnded && initialPublicAdSettings && adSettingsQ.data &&
         session?.visibility === "public" && Boolean(recapQ.data?.session) &&
         isEligiblePublicReviewPublisherArticle({
           article: articleQ.data ?? null, story: recapQ.data?.story,
