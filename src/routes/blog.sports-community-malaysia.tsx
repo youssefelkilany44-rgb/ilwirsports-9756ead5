@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/sports-community-malaysia";
+const PUBLISHED = "2026-05-26";
 
 export const Route = createFileRoute("/blog/sports-community-malaysia")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
       title: "How to Build a Sports Community in Malaysia (2026 Playbook) | ILWIR",
       description:
         "Practical tactics for growing a futsal, badminton or padel community from a handful of regulars upward without burning out the core.",
-      datePublished: "2026-05-26",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "sports community malaysia, sports club malaysia, how to start a sports club, sports app malaysia, futsal community, padel community, malaysian sports",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
       eyebrow="PLAYBOOK · MALAYSIA"
       title="How to Build a Sports Community in Malaysia (2026 Playbook)"
       intro="Malaysia has the players. Anyone running a WhatsApp group with 80 silent members can tell you that. What's hard is converting those silent 80 into a real, repeating community that turns up every Tuesday at 8pm. Here's a playbook that works for Malaysian amateur clubs."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "1. Start with a fixed slot, not a fixed crowd",
