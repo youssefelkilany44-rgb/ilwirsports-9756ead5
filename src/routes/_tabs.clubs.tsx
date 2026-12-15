@@ -110,17 +110,29 @@ function ClubsPage() {
     refetch,
   } = useQuery({
     queryKey: ["clubs", kind, debouncedSearch, sportId, city],
-    queryFn: withAuthFallbackArray<ClubCardData>(
-      () =>
-        fetchAll({
-          data: {
-            kind,
-            ...(debouncedSearch ? { search: debouncedSearch } : {}),
-            ...(sportId ? { sport_id: sportId } : {}),
-            ...(city ? { city } : {}),
-          },
-        }) as Promise<ClubCardData[]>,
-    ),
+    queryFn: async () => {
+      // 2026-12-15: this used to run through withAuthFallbackArray, which turns a
+      // read that did not happen into an empty array. On a public browse that is
+      // a false claim: an expired session or a failed call rendered "Nobody has
+      // opened a chapter for this filter" while the chapters sat in the table,
+      // with isError false so the tab's own error state could never appear.
+      //
+      // A browse result that is not a list is a failure, not an empty shelf.
+      // Throwing here lets the tab show "Couldn't load clubs" with Try again,
+      // and the app-wide query cache still marks an auth lapse for 401/403, so
+      // the sign-in state is unchanged. "My clubs" keeps the auth fallback
+      // above: that read is genuinely auth-gated and has no public meaning.
+      const v = await fetchAll({
+        data: {
+          kind,
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+          ...(sportId ? { sport_id: sportId } : {}),
+          ...(city ? { city } : {}),
+        },
+      });
+      if (!Array.isArray(v)) throw new Error("clubs_list_unavailable");
+      return v as ClubCardData[];
+    },
     // "My clubs" has its own source; do not pay for a browse query behind it.
     enabled: tab !== "mine",
   });
@@ -331,18 +343,27 @@ function ClubsPage() {
             ))}
           </div>
         ) : isError ? (
-          <ErrorState
-            title={t("clubs.loadError")}
-            description={t("clubs.loadErrorBody")}
-            action={
-              <button
-                onClick={() => refetch()}
-                className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-              >
-                {t("common.tryAgain")}
-              </button>
-            }
-          />
+          // 2026-12-15: an error is honest here, but "Try again" is a dead end for
+          // the member this usually hits — their session expired, so the retry
+          // fails the same way and there is no route to signing in from this
+          // screen. Same branch, one condition: when the failure is an auth
+          // lapse, say the session ended and give them the sign-in action.
+          lapsed ? (
+            <AuthLapseEmpty />
+          ) : (
+            <ErrorState
+              title={t("clubs.loadError")}
+              description={t("clubs.loadErrorBody")}
+              action={
+                <button
+                  onClick={() => refetch()}
+                  className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+                >
+                  {t("common.tryAgain")}
+                </button>
+              }
+            />
+          )
         ) : lapsed && shown.length === 0 ? (
           <AuthLapseEmpty />
         ) : shown.length === 0 ? (
