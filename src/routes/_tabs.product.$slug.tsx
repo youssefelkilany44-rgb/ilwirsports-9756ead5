@@ -272,6 +272,12 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { title },
       { name: "description", content: description },
       { name: "keywords", content: keywords.join(", ") },
+      // 2026-12-15 (owner decision, via Main): this route renders the product
+      // client-side, so the AdSense crawler (Mediapartners-Google, which does
+      // not run JavaScript) receives an essentially empty page for all six
+      // products. Keep them out of the index until the route is server-
+      // rendered; /store stays indexable and carries real content.
+      { name: "robots", content: "noindex,follow" },
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:url", content: url },
