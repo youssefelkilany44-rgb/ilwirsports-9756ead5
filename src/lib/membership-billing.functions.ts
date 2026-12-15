@@ -391,6 +391,11 @@ async function clearDeadSiblingIntent(
   userId:string,
   recurringId:string,
   mode:HitpayMode,
+  origin:{code:string;note:string;reason:string}={
+    code:"switch_sibling_not_live_recovered",
+    note:"switch_sibling_not_live: provider does not report this object live, ledger row retired before the intent was cleared",
+    reason:"the claim asked this member to switch away from an object the provider does not report live",
+  },
 ):Promise<boolean>{
   const { data:rows, error } = await db
     .from("membership_billing_intents")
@@ -412,7 +417,7 @@ async function clearDeadSiblingIntent(
     const { error:retireError } = await db.from("membership_provider_subscriptions").update({
       status:"cancelled",
       superseded_at:retiredAt,
-      notes:"switch_sibling_not_live: provider does not report this object live, ledger row retired before the intent was cleared",
+      notes:origin.note,
     }).eq("id",sub.id).eq("user_id",userId).eq("status","active");
     if(retireError)throw Error("membership_provider_subscription_retire_failed");
     await db.from("membership_billing_events").insert({
@@ -426,7 +431,7 @@ async function clearDeadSiblingIntent(
         subscription_row_id:sub.id,
         intent_id:sub.intent_id,
         proof:"provider_billing_state_not_live",
-        reason:"the claim asked this member to switch away from an object the provider does not report live",
+        reason:origin.reason,
         retired_at:retiredAt,
       },
       processed_at:retiredAt,
@@ -444,7 +449,7 @@ async function clearDeadSiblingIntent(
   if(clearError)throw Error("membership_switch_sibling_clear_failed");
   await recordCheckoutFailure(db,{
     intentId:row.id,
-    code:"switch_sibling_not_live_recovered",
+    code:origin.code,
     reference:recurringId,
     mode,
   });
@@ -1161,6 +1166,82 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   return ready();
  });
 
+/**
+ * 2026-12-15: a member cannot close their own unfinished checkout.
+ *
+ * /membership/billing lists the row as PENDING and offers nothing that ends it, so the
+ * only ways out are to finish a checkout they walked away from or to ask support. The
+ * row is not decoration: while it stands, the claim treats it as a subscription the
+ * member holds, which is how a cancelled provider object became a switch prompt.
+ *
+ * Closing is not a delete. The row stays visible as abandoned, which is the pattern
+ * this screen already uses for the other failed attempts, because a checkout that did
+ * not finish is something the member should still be able to see. What changes is that
+ * it stops standing in front of the next purchase.
+ *
+ * The provider is asked first and its answer decides:
+ *   live    -> refuse. The object exists and can still be paid; closing the row here
+ *              would hide a live subscription rather than end it, and ending it is a
+ *              cancel at the provider, which this button has no authority to do.
+ *   dead    -> clear, exactly the way the switch path clears a dead sibling.
+ *   unknown -> refuse. A provider read that failed is not permission to write.
+ * A row with no provider object at all has nothing at the provider to check, so it
+ * clears directly.
+ */
+export const closeMembershipCheckoutIntent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { intent_id: string }) => z.object({ intent_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; reason?: string }> => {
+    const { userId } = context as any;
+    if (!uuid(userId)) throw Error("membership_actor_unverified");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: row, error } = await db
+      .from("membership_billing_intents")
+      .select("id,user_id,tier,status,provider,recurring_billing_id")
+      .eq("id", data.intent_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !row || row.user_id !== userId) throw Error("checkout_intent_unverified");
+    if (!["pending", "failed"].includes(String(row.status))) return { ok: false, reason: "not_open" };
+    if (row.provider !== "hitpay") return { ok: false, reason: "not_hitpay" };
+    const { mode } = await resolveHitpayCurrentMode();
+    const recurringId = uuid(row.recurring_billing_id) ? String(row.recurring_billing_id) : null;
+    if (recurringId) {
+      const state = await providerBillingState(mode, recurringId);
+      if (state === "live") return { ok: false, reason: "checkout_live_at_provider" };
+      if (state !== "dead") return { ok: false, reason: "provider_state_unreadable" };
+      const cleared = await clearDeadSiblingIntent(db, userId, recurringId, mode, {
+        code: "checkout_closed_by_member",
+        note: "checkout_closed_by_member: the member closed an unfinished checkout and the provider does not report the object live",
+        reason: "the member closed this checkout from the Billing screen",
+      });
+      if (!cleared) return { ok: false, reason: "not_open" };
+    } else {
+      const { error: clearError } = await db
+        .from("membership_billing_intents")
+        .update({
+          status: "abandoned",
+          provider_creation_state: null,
+          provider_ref: null,
+          checkout_url: null,
+          provider_outcome_proven_absent: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", row.id)
+        .eq("user_id", userId)
+        .in("status", ["pending", "failed"]);
+      if (clearError) throw Error("checkout_intent_close_failed");
+      await recordCheckoutFailure(db, {
+        intentId: row.id,
+        code: "checkout_closed_by_member",
+        reference: "mem_" + row.id,
+        mode,
+      });
+    }
+    return { ok: true };
+  });
+
 export const submitMembershipDuitnowReceipt=createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
  .inputValidator((d:{tier:PaidTier;cycle:"yearly";receipt_ref?:string})=>z.object({tier:PAID_TIER,cycle:z.literal("yearly"),receipt_ref:z.string().max(200).optional()}).parse(d))
@@ -1360,4 +1441,4 @@ export async function hitpayCancelRecurring(recurringBillingId:string,storedMode
     const confirmed=await providerRequest(mode,"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),"GET");
     return confirmed?.id===recurringBillingId&&["cancelled","canceled"].includes(confirmed.status);
   }catch{return false;}
-                                 }
+          }
