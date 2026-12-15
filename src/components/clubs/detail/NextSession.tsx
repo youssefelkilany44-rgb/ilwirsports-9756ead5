@@ -5,7 +5,6 @@ import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { emptyAction } from "@/lib/club-sections";
 import type { Authority } from "@/lib/club-authority";
 import { formatDate, formatTime } from "@/lib/format-datetime";
-import { useI18n } from "@/lib/i18n";
 
 export interface SessionItem {
   id: string;
@@ -37,7 +36,6 @@ export function NextSession({
   clubId,
   onRetry,
 }: NextSessionProps) {
-  const { t } = useI18n();
   const nextSession = sessions[0];
   const action = emptyAction("sessions", authority, clubId);
 
@@ -77,7 +75,7 @@ export function NextSession({
                   {s.capacity ? (
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3 w-3 text-mist" />
-                      {t("sessions.count.spots", { count: s.capacity })}
+                      {s.capacity} spots
                     </span>
                   ) : null}
                 </div>
