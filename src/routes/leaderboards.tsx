@@ -351,11 +351,7 @@ function Row({
       <div className="flex flex-col items-end shrink-0">
         <div className="text-sm tabular-nums font-semibold">
           {Math.round(r.score).toLocaleString()}{" "}
-          <span className="text-muted-foreground font-normal">
-            {unit === "pts"
-              ? t("leaderboards.unit.points", { count: Math.round(r.score) })
-              : unit}
-          </span>
+          <span className="text-muted-foreground font-normal">{unit}</span>
         </div>
         {board === "streak" && r.is_self && streakData && (
           <div className="mt-0.5 flex items-center gap-1 text-[9.5px]" data-testid="streak-row-mechanic">
