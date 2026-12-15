@@ -4,6 +4,7 @@
  * Active tier comes from useMembership(); detail (period_end, cancel_at_period_end)
  * from getMyMembershipDetail.
  */
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,6 +17,7 @@ import {
   getMyMembershipGift,
 } from "@/lib/membership-admin.functions";
 import { cancelMyMembershipAtPeriodEnd } from "@/lib/membership-lifecycle-runtime.functions";
+import { closeMembershipCheckoutIntent } from "@/lib/membership-billing.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
@@ -114,6 +116,55 @@ function BillingPage() {
           ? "We could not confirm cancellation with the payment provider. Check billing or contact support before starting another subscription."
           : e?.message ?? "Could not cancel",
       ),
+  });
+
+  // 2026-12-15: a pending row had no way out. A member who walked away from a
+  // checkout could only finish it or ask support, while the row kept standing in
+  // front of the next purchase. Closing it does not delete it: the row stays on
+  // this screen as abandoned, which is what the screen already does with the
+  // other attempts that did not finish.
+  //
+  // The server asks the payment provider before it writes anything, so the answer
+  // can be a refusal. The refusals do not all mean the same thing, and they are
+  // not rendered the same way: "still open at the provider" is information the
+  // member needs, while "the provider did not answer" is a failure of ours.
+  const closeFn = useServerFn(closeMembershipCheckoutIntent);
+  const [closeNotice, setCloseNotice] = useState<
+    { tone: "info" | "error"; text: string } | null
+  >(null);
+  const closeIntent = useMutation({
+    mutationFn: (intentId: string) => closeFn({ data: { intent_id: intentId } }),
+    onSuccess: (res: { ok: boolean; reason?: string }) => {
+      if (res?.ok) {
+        setCloseNotice({
+          tone: "info",
+          text: "Checkout closed. The row stays here as abandoned, and nothing was charged.",
+        });
+        qc.invalidateQueries({ queryKey: ["my-billing"] });
+        return;
+      }
+      if (res?.reason === "checkout_live_at_provider") {
+        setCloseNotice({
+          tone: "info",
+          text: "This checkout is still open at your payment provider, so it has to be finished or ended there first. Nothing here has changed.",
+        });
+        return;
+      }
+      if (res?.reason === "provider_state_unreadable") {
+        setCloseNotice({
+          tone: "error",
+          text: "We could not reach your payment provider, so nothing was changed. Try again in a minute.",
+        });
+        return;
+      }
+      setCloseNotice({ tone: "info", text: "This row is already closed." });
+      qc.invalidateQueries({ queryKey: ["my-billing"] });
+    },
+    onError: (e: any) =>
+      setCloseNotice({
+        tone: "error",
+        text: e?.message ?? "We could not close this checkout. Nothing was changed.",
+      }),
   });
 
   const m = detail.data as any;
@@ -248,6 +299,17 @@ function BillingPage() {
           <Receipt className="h-4 w-4" />
           <h2 className="font-display text-sm font-bold uppercase tracking-[0.22em]">History</h2>
         </header>
+        {closeNotice ? (
+          <p
+            role={closeNotice.tone === "error" ? "alert" : "status"}
+            data-testid="billing-close-notice"
+            className={`border-b border-white/10 px-4 py-3 text-sm ${
+              closeNotice.tone === "error" ? "text-rose-200" : "text-mist"
+            }`}
+          >
+            {closeNotice.text}
+          </p>
+        ) : null}
         <ul className="divide-y divide-white/10">
           {hist.isLoading ? (
             <li className="p-4 text-sm text-mist">Loading…</li>
@@ -261,8 +323,28 @@ function BillingPage() {
                 <div className="text-mist">{row.cycle}</div>
                 <div>{money(row.amount_cents, row.currency)}</div>
                 <div className="text-mist">{row.provider}</div>
-                <div className="ml-auto">
+                <div className="ml-auto flex items-center gap-2">
                   <StatusPill status={row.status} />
+                  {row.status === "pending" || row.status === "failed" ? (
+                    <button
+                      type="button"
+                      data-testid={`close-checkout-${row.id}`}
+                      disabled={closeIntent.isPending}
+                      onClick={() => {
+                        if (
+                          !confirm(
+                            "Close this unfinished checkout? The row stays on this page as abandoned. Nothing is charged.",
+                          )
+                        )
+                          return;
+                        setCloseNotice(null);
+                        closeIntent.mutate((row as any).intent_id ?? row.id);
+                      }}
+                      className="rounded-md border border-white/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-mist hover:bg-white/10 disabled:opacity-60"
+                    >
+                      Close
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))
