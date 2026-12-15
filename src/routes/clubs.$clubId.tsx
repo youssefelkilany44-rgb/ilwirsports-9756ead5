@@ -59,6 +59,19 @@ import {
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 
+/**
+ * A server function can answer a transient failure with a soft-fallback
+ * envelope ({ fallback: true, ... }) and HTTP 200. That resolves as data, not
+ * as an error, so isError stays false. Treat it as the failed read it is:
+ * never render it as "this was deleted" or "you have none". Same standard as
+ * the My Sessions list (see _tabs.sessions.tsx).
+ */
+function isSoftFallback(value: unknown): boolean {
+  return (
+    !!value && typeof value === "object" && (value as { fallback?: boolean }).fallback === true
+  );
+}
+
 export const Route = createFileRoute("/clubs/$clubId")({
   beforeLoad: async ({ location, params }) => {
     // A renamed club keeps its old address working.
@@ -296,7 +309,7 @@ export function ClubDetailPage() {
     );
   }
 
-  if (isError) {
+  if (isError || isSoftFallback(data)) {
     return (
       <div className="min-h-screen pt-6">
         <ErrorState
@@ -988,4 +1001,4 @@ export function ClubDetailPage() {
       )}
     </div>
   );
-}
+          }
