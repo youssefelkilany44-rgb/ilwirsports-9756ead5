@@ -500,11 +500,20 @@ export function ParticipantsSection({
 }) {
   const { t } = useI18n();
   const openPlayer = useOpenPlayer();
-  const otherIds = participants
+  // Normalise once. A caller that hands over anything but an array used to take
+  // the whole section down with "b is not iterable" - the heading counted one
+  // shape while the buckets assumed another. One array, one count, and a single
+  // record of what actually arrived so the next occurrence names its own cause.
+  const rows: any[] = Array.isArray(participants) ? participants : [];
+  useEffect(() => {
+    console.info("[participants] rows", rows.length, "statuses", Array.from(new Set(rows.map((r) => r?.status ?? "unknown"))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows.length]);
+  const otherIds = rows
     .map((p) => p.user_id)
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
-  const activeRosterParticipants = participants.filter(
+  const activeRosterParticipants = rows.filter(
     (p) => p.status === "joined" || p.status === "attended",
   );
 
@@ -528,7 +537,7 @@ export function ParticipantsSection({
 
   // Host-only RSVP buckets — surfaces who's confirmed vs still pending so
   // the host can see roster health without nagging anyone.
-  const buckets = participants.reduce(
+  const buckets = rows.reduce(
     (acc, p) => {
       if (p.status !== "joined" && p.status !== "attended") return acc;
       const key = ((p.rsvp_status as string) ?? "pending") as "in" | "late" | "out" | "pending";
@@ -541,7 +550,7 @@ export function ParticipantsSection({
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        {t("sd.participants", { n: participants.length })}
+        {t("sd.participants", { n: rows.length })}
       </h3>
       {isHost && (
         <div
@@ -564,7 +573,7 @@ export function ParticipantsSection({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {participants.map((p) => {
+        {rows.map((p) => {
           const isSelf = p.user_id === meId;
           const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
           const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
