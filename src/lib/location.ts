@@ -261,7 +261,12 @@ function readCache(): Region | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CacheShape;
-    if (!parsed?.region || Date.now() - parsed.ts > TTL_MS) return null;
+    if (!parsed?.region) return null;
+    // R192: a region the person chose does not expire. The 7-day TTL exists to refresh
+    // an auto-detected guess, not to throw away a real choice - which is exactly what
+    // happened when a user-chosen Kuala Lumpur entry aged out by 52 minutes and the
+    // board fell through to a US IP address and opened on New York.
+    if (parsed.region.source !== "user" && Date.now() - parsed.ts > TTL_MS) return null;
     return parsed.region;
   } catch {
     return null;
@@ -333,11 +338,10 @@ export function resolveRegion(opts: ResolveOptions = {}): Region {
     return buildRegion(cached.country, "saved", cached.city);
   }
 
-  // 3. Server CF-IPCountry takes priority over browser locale (many Malaysian &
-  // SEA phones report navigator.language === "en-US").
-  if (opts.ipCountry) return buildRegion(opts.ipCountry, "ip");
-
-  // 4. Timezone (more reliable than generic en-US locale).
+  // 3. Timezone before IP. The device's own clock knows where its owner lives; an IP
+  // address knows where the traffic egressed, which on a VPN, a carrier route, a hotel
+  // network or a cloud browser is somewhere the person has never been. A Malaysian
+  // timezone lost to a US IP and the board opened on New York.
   let tz: string | null = null;
   try {
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
@@ -346,6 +350,10 @@ export function resolveRegion(opts: ResolveOptions = {}): Region {
   }
   const tzCountry = detectFromTimezone(tz);
   if (tzCountry) return buildRegion(tzCountry, "timezone");
+
+  // 4. Server CF-IPCountry, only when the timezone said nothing (many Malaysian &
+  // SEA phones report navigator.language === "en-US", so locale stays below this).
+  if (opts.ipCountry) return buildRegion(opts.ipCountry, "ip");
 
   // 5. Locale fallback.
   const locale = typeof navigator !== "undefined" ? navigator.language : null;
