@@ -34,7 +34,23 @@ export interface SeoArticleInput {
 
 const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
-const LEGACY_NOINDEX = new Set(["/blog/sports-near-me-malaysia", "/blog/sports-community-malaysia", "/blog/padel-malaysia-2026-guide", "/blog/women-sports-malaysia", "/blog/how-to-host-your-first-sports-session", "/blog/badminton-petaling-jaya-courts", "/blog/bangsar-running-routes", "/blog/best-futsal-courts-kuala-lumpur", "/blog/pj-badminton-hall-reviews", "/blog/padel-subang-where-to-play", "/blog/kl-padel-court-guide", "/blog/subang-futsal-playbook", "/blog/sunway-pickleball-scene", "/blog/halal-sports-nutrition-malaysia", "/blog/match-day-prayer-scheduling", "/blog/futsal-tactics-5-a-side-guide"]);
+/**
+ * Paths that still serve `noindex, follow` from buildSeoArticleHead.
+ *
+ * Packet 2G (2026-12-14) parked the 16 legacy hand-written guides here after
+ * they were flagged as thin in the crawled-not-indexed report. Lifted
+ * 2026-12-15 (owner decision, via Main) once the CMS article library was
+ * serving again and a duplication check cleared them: the highest vocabulary
+ * overlap between any guide and any of the 50 live articles was 0.134, so
+ * none of them repeats a live article. The mechanism stays, empty, so a page
+ * can be pulled from the index in one line, and sitemap-blog.xml filters on
+ * isLegacyNoindexed so a noindex page can never be submitted again.
+ */
+export const LEGACY_NOINDEX = new Set<string>([]);
+
+export function isLegacyNoindexed(path: string): boolean {
+  return LEGACY_NOINDEX.has(path);
+}
 
 export function buildSeoArticleHead(input: SeoArticleInput) {
   const url = `${APP_ORIGIN}${input.path}`;
@@ -51,7 +67,7 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
       { title: input.title },
       { name: "description", content: input.description },
       { name: "keywords", content: input.keywords },
-      ...(LEGACY_NOINDEX.has(input.path) ? [{ name: "robots", content: "noindex, follow" }] : []),
+      ...(isLegacyNoindexed(input.path) ? [{ name: "robots", content: "noindex, follow" }] : []),
       // OpenGraph
       { property: "og:title", content: input.title },
       { property: "og:description", content: input.description },
