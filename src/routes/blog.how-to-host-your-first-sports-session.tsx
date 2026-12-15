@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/how-to-host-your-first-sports-session";
+const PUBLISHED = "2026-05-24";
 
 export const Route = createFileRoute("/blog/how-to-host-your-first-sports-session")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/how-to-host-your-first-sports-sessio
       title: "How to Host Your First Sports Session (Without the Drama) | ILWIR",
       description:
         "Booking the court is the easy part. Here's how experienced hosts handle pricing, RSVPs and no-shows so your first session actually happens.",
-      datePublished: "2026-05-24",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "host sports session, organize futsal game, host badminton, sports host malaysia, manage rsvp sports, avoid no-shows sports",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/how-to-host-your-first-sports-sessio
       eyebrow="PLAYBOOK · HOSTS"
       title="How to Host Your First Sports Session (Without the Drama)"
       intro="Anyone can book a court. The hard part is filling it with the right people, collecting the money before game day, and avoiding the 'sorry bro can't make it' message at 6 PM. Here's a hosting playbook built from how regular ILWIR hosts actually run their sessions."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "Step 1: Pick a slot that actually fills",
