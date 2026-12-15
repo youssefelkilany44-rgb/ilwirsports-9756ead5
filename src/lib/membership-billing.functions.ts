@@ -685,14 +685,31 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   // ledger row first, on the same proof, with an audit event naming the evidence.
   // If the retirement or its audit fails the request fails loudly: a cleared
   // intent under a live ledger row is the broken state we are removing.
-  const { data: provenAbsent, error: provenAbsentError } = await db
-    .from("membership_billing_intents")
-    .select("id")
-    .eq("user_id",userId)
-    .eq("status","failed")
-    .eq("provider_outcome_proven_absent",true);
-  if(provenAbsentError)throw Error("membership_intent_sweep_failed");
-  const sweepIds=((provenAbsent??[]) as Array<{id:string}>).map((r)=>r.id).filter((v)=>uuid(v));
+  //
+  // Two shapes qualify, and the second one is the reason this fix exists: after
+  // the first pass a cleared intent is abandoned, not failed, so selecting only
+  // failed rows would never retire a ledger row that points at an intent we
+  // already cleared - and the claim's active-subscription branch refuses on
+  // exactly that pairing for ever.
+  const [failedRes, clearedRes] = await Promise.all([
+    db.from("membership_billing_intents")
+      .select("id")
+      .eq("user_id",userId)
+      .eq("status","failed")
+      .eq("provider_outcome_proven_absent",true),
+    db.from("membership_billing_intents")
+      .select("id")
+      .eq("user_id",userId)
+      .eq("status","abandoned")
+      .is("provider_creation_state",null)
+      .is("provider_ref",null)
+      .is("recurring_billing_id",null),
+  ]);
+  if(failedRes.error||clearedRes.error)throw Error("membership_intent_sweep_failed");
+  const sweepIds=Array.from(new Set([
+    ...((failedRes.data??[]) as Array<{id:string}>).map((r)=>r.id),
+    ...((clearedRes.data??[]) as Array<{id:string}>).map((r)=>r.id),
+  ].filter((v)=>uuid(v))));
   if(sweepIds.length>0){
     const { data: staleSubs, error: staleError } = await db
       .from("membership_provider_subscriptions")
@@ -756,6 +773,19 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   }
   if(c.ok!==true||!uuid(c.intent_id)||!["ready","in_progress","create_provider","recover"].includes(c.state)){
     const knownReason=typeof c.reason==="string"&&/^(?:sandbox_test_actor_required|already_subscribed|historical_subscription_reconciliation|historical_intent_reconciliation|subscription_reconciliation_required|pending_outcome_reconciliation|price_changed|cancellation_pending)$/.test(c.reason)?c.reason:"membership_checkout_requires_reconciliation";
+    // 2026-12-15: a refusal that leaves no trace is why an afternoon went into
+    // guessing. Record which guard refused, with the claim's own answer, before
+    // returning. An audit write failure must not change the refusal.
+    try{
+      await db.from("membership_billing_events").insert({
+        provider:"hitpay",
+        event_id:"claim_refused:"+userId+":"+knownReason+":"+Date.now(),
+        event_type:"membership_claim_refused",
+        user_id:userId,
+        payload:{reason:knownReason,claim_state:String(c.state),claim_ok:c.ok,claim_intent_id:c.intent_id??null,mode},
+        processed_at:new Date().toISOString(),
+      });
+    }catch(e){ console.warn("[membership] claim refusal audit failed",e); }
     throw Error(knownReason);
   }
   let id=c.intent_id;
