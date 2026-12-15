@@ -316,19 +316,33 @@ export function ClubDetailPage() {
   }
 
   if (!data?.club) {
+    // This branch is reached when the read RESOLVED without a club, which is
+    // not the same as the club not existing: a cold start or a race can resolve
+    // empty. It used to say "Club not found - it may have been removed", which
+    // is a failed read presented as absence (Constitution Principle V) and left
+    // the visitor nothing to do but leave. Offer the retry, and say both
+    // possibilities honestly.
     return (
       <div className="min-h-screen pt-6">
         <EmptyState
           icon={Users}
-          title="Club not found"
-          description="It may have been removed or set to private."
+          title="We couldn't load this club"
+          description="It may not exist, or the page may have failed to load. Try again before assuming it is gone."
           action={
-            <Link
-              to="/clubs"
-              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-            >
-              Back to clubs
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => refetch()}
+                className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+              >
+                Try again
+              </button>
+              <Link
+                to="/clubs"
+                className="inline-flex items-center rounded-full border border-border bg-card px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+              >
+                Back to clubs
+              </Link>
+            </div>
           }
         />
       </div>
