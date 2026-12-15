@@ -671,6 +671,21 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   // R181: before the claim decides, clear or surface whatever dead intents would make it
   // refuse. Bounded, best-effort, and only on proof from the provider's own list.
   await reconcileDeadIntents(db,userId,mode,email);
+  // 2026-12-15: the reconciliation guard inside claim_membership_checkout_slot_v2
+  // reads the whole account, so leftovers it can only complain about have to be
+  // cleared BEFORE it is asked, not after it refuses. A row marked proven_absent
+  // owns nothing at the provider by definition, so clearing it here loses nothing.
+  // Without this the sweep inside ready() is unreachable: the claim refuses first
+  // and the request never reaches it.
+  const { error: sweepError } = await db.from("membership_billing_intents").update({
+    status:"abandoned",
+    provider_creation_state:null,
+    provider_ref:null,
+    recurring_billing_id:null,
+    checkout_url:null,
+    updated_at:new Date().toISOString(),
+  }).eq("user_id",userId).eq("status","failed").eq("provider_outcome_proven_absent",true);
+  if(sweepError)throw Error("membership_intent_sweep_failed");
   let c=await claim();
   if(c.ok===false&&c.reason==="switch_required"){
     if(!paidTier(c.sibling_tier)||!uuid(c.sibling_recurring_id))throw Error("membership_switch_unverified");
