@@ -176,13 +176,15 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// A seed title carries a weekday ("Friday Night Futsal"), but the date is
-// chosen separately. Left alone, a host who books a Thursday gets a card that
-// says Friday. The weekday has to follow the date it belongs to.
-const SEED_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/;
+export const SEED_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/;
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-function alignSeedToDate(seed: string, startAt: string): string {
+/**
+ * A seed title carries a weekday ("Friday Night Futsal"), but the date is chosen
+ * separately. Left alone, a host who books a Thursday gets a card that says
+ * Friday. The weekday has to follow the date it belongs to.
+ */
+export function alignSeedToDate(seed: string, startAt: string): string {
   if (!seed) return seed;
   const when = startAt ? new Date(startAt) : null;
   if (!when || isNaN(when.getTime())) return seed;
@@ -190,9 +192,12 @@ function alignSeedToDate(seed: string, startAt: string): string {
   return seed.replace(SEED_WEEKDAY, WEEKDAY_NAMES[when.getDay()]);
 }
 
-// True when `title` is this seed with any weekday in its weekday slot - i.e. a
-// seed we generated, not words the host typed.
-function isSeedDerived(title: string, seed: string): boolean {
+/**
+ * True when `title` is this seed with any weekday in its weekday slot - i.e. a
+ * seed we generated, not words the host typed. Any weekday, because a title
+ * already aligned to an earlier date must still be recognised as derived.
+ */
+export function isSeedDerived(title: string, seed: string): boolean {
   if (!seed) return false;
   if (!SEED_WEEKDAY.test(seed)) return title === seed;
   const escaped = seed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
