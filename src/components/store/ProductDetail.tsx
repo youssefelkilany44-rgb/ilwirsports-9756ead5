@@ -1156,6 +1156,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     values: inputValues, inputsValid: !!validInputs, quoteFailed: !!kitQuoteError,
   });
   const retryKitQuote = selectionAttention === "quote";
+  // The sticky CTA is disabled while the server is still pricing the configured
+  // kit, but it kept reading "Buy now · MYR 35.00" — the base price, not the one
+  // it will charge (MYR 31.50 once the kit quote resolved on a real walk). Name
+  // the wait and withhold the stale figure.
+  const priceResolving = !priceReady || addFlow.isPending ||
+    (!configuredPurchaseReady && !!inputConfig?.enabled && !kitIncomplete && !retryKitQuote);
   const missingSize = selectionAttention === "size";
   const canGuideToSize = missingSize &&
     variants.some((v) => isVariantPurchasable(v, { preorder: isPreorder }));
@@ -1343,6 +1349,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // the same reason.) Otherwise "Add to bag": add and stay, with the fly
   // animation + upsell. Preorder also routes to the bag for the same review step.
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
+    // A tap that lands while a previous add is still in flight must be refused,
+    // not queued. Two impatient taps on a real PDP walk became quantity 2 and
+    // MYR 70.00 (2026-12-15). The CTA is disabled during that wait, but the
+    // quantity stepper and any future call site are not, so the refusal lives
+    // in the handler itself.
+    if (addFlow.isPending) return;
     if (!selected || !ensureSizeChosen()) return;
     if (retryKitQuote) {
       // A quote error is a retry action, NEVER an invitation to use a guessed
@@ -2186,7 +2198,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       type="button"
                       aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
-                      disabled={qty <= 1}
+                      disabled={qty <= 1 || priceResolving}
                       className="grid h-11 w-11 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
                     >
                       <Minus className="h-3.5 w-3.5" />
@@ -2196,7 +2208,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       type="button"
                       aria-label={t("store.cart.increaseQuantity", { item: product.title })}
                       onClick={() => setQty((q) => Math.min(20, q + 1))}
-                      disabled={qty >= 20}
+                      disabled={qty >= 20 || priceResolving}
                       className="grid h-11 w-11 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -2917,7 +2929,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 type="button"
                 aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                disabled={qty <= 1}
+                disabled={qty <= 1 || priceResolving}
                 className="grid h-11 w-11 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -2927,7 +2939,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 type="button"
                 aria-label={t("store.cart.increaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.min(20, q + 1))}
-                disabled={qty >= 20}
+                disabled={qty >= 20 || priceResolving}
                 className="grid h-11 w-11 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -2949,6 +2961,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 ? t("store.pdp.signInToBuy")
                 : !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
+                : priceResolving
+                ? t("store.kit.price.checking")
                 : added
                   ? t("store.pdp.added")
                   : selectionAttention
@@ -2988,7 +3002,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {/* Price rides in a muted sibling so the action label stays an
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
-            {priceReady && !added && !selectionAttention && !membershipRequired && (
+            {priceReady && !priceResolving && !added && !selectionAttention && !membershipRequired && (
               <span
                 data-testid="pdp-sticky-price"
                 className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80"
