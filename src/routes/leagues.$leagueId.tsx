@@ -144,7 +144,10 @@ function LeagueDetail() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["league", leagueId],
     queryFn: async () => {
-      const [{ data: league }, { data: seasons }] = await Promise.all([
+      const [
+        { data: league, error: leagueError },
+        { data: seasons, error: seasonsError },
+      ] = await Promise.all([
         supabase
           .from("leagues")
           .select(
@@ -158,6 +161,15 @@ function LeagueDetail() {
           .eq("league_id", leagueId)
           .order("created_at", { ascending: false }),
       ]);
+      // A read that failed is not a league that ended. PGRST116 ("no rows")
+      // is the only honest "not found"; everything else must surface as an
+      // error state instead of the EmptyState below.
+      if (leagueError && leagueError.code !== "PGRST116") {
+        throw new Error(leagueError.message || "The league could not be loaded.");
+      }
+      if (seasonsError) {
+        throw new Error(seasonsError.message || "The league seasons could not be loaded.");
+      }
       return { league, seasons: seasons ?? [] };
     },
   });
@@ -1569,4 +1581,4 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="font-medium">{value}</span>
     </div>
   );
-}
+      }
