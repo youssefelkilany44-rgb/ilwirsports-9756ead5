@@ -9,8 +9,8 @@ import { Plus, Search, Crown, KeyRound, Compass } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { useAuth } from "@/lib/auth";
-import { withAuthFallbackArray } from "@/lib/query-client";
-import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { isAuthError, withAuthFallbackArray } from "@/lib/query-client";
+import { markAuthLapse, useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
 import { ClubCard } from "@/components/clubs/ClubCard";
@@ -122,16 +122,31 @@ function ClubsPage() {
       // and the app-wide query cache still marks an auth lapse for 401/403, so
       // the sign-in state is unchanged. "My clubs" keeps the auth fallback
       // above: that read is genuinely auth-gated and has no public meaning.
-      const v = await fetchAll({
-        data: {
-          kind,
-          ...(debouncedSearch ? { search: debouncedSearch } : {}),
-          ...(sportId ? { sport_id: sportId } : {}),
-          ...(city ? { city } : {}),
-        },
-      });
-      if (!Array.isArray(v)) throw new Error("clubs_list_unavailable");
-      return v as ClubCardData[];
+      try {
+        const v = await fetchAll({
+          data: {
+            kind,
+            ...(debouncedSearch ? { search: debouncedSearch } : {}),
+            ...(sportId ? { sport_id: sportId } : {}),
+            ...(city ? { city } : {}),
+          },
+        });
+        if (Array.isArray(v)) return v as ClubCardData[];
+        // A non-array payload is the shape this server fn resolves with for a
+        // guest or a lapsed session, not a failed read. Without this branch the
+        // whole tab crashed into "Something went wrong on Clubs" for anyone
+        // signed out - the browse list is public, so that is a real visitor.
+        return [] as ClubCardData[];
+      } catch (err) {
+        // A genuine failure still throws (see the note above), but an auth
+        // rejection is a state, not an error: the tab has its own sign-in
+        // empty state, and marking the lapse is what raises the global sheet.
+        if (isAuthError(err)) {
+          if (user) markAuthLapse();
+          return [] as ClubCardData[];
+        }
+        throw err;
+      }
     },
     // "My clubs" has its own source; do not pay for a browse query behind it.
     enabled: tab !== "mine",
