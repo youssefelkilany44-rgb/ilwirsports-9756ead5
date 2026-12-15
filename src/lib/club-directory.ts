@@ -9,11 +9,11 @@
  *
  *   mine    — clubs you belong to            (listMyClubs)
  *   explore — joinable chapters              (listClubs kind="community")
- *   hubs    — the ~113 indexable SEO pages   (listClubs kind="directory")
  *
- * The hubs segment exists so those pages stay reachable and honest: they are
- * landing pages for well-known clubs, not communities anyone can join, and
- * mixing them into "explore" is what made the tab read as a dead directory.
+ * There is no third segment. The seeded "public hubs" rows are not communities
+ * anyone runs, and a tab whose every card said "nobody owns this" was the dead
+ * directory the owner asked to remove (2026-12-15). Those rows keep their
+ * public pages for search; they are not a browsing surface in the app.
  *
  * Everything here is pure so it can be tested without a server, a router or a
  * rendered page — the Clubs tab is behind auth and cannot be opened in a
@@ -21,7 +21,7 @@
  */
 import { localDateInTz } from "@/lib/time-zone";
 
-export const CLUB_TABS = ["mine", "explore", "hubs"] as const;
+export const CLUB_TABS = ["mine", "explore"] as const;
 export type ClubTab = (typeof CLUB_TABS)[number];
 
 /** Malaysia-first: the app's sessions are scheduled and read in KL time. */
@@ -29,22 +29,9 @@ export const CLUB_TZ = "Asia/Kuala_Lumpur";
 
 export type ClubListingKind = "community" | "directory" | "all";
 
-/**
- * Which `listClubs` slice a segment reads. "mine" has its own server fn.
- *
- *   explore — community chapters a real person founded and runs
- *   hubs    — the ~113 public directory rows
- *
- * The hubs slice was previously folded away on the reasoning that those rows
- * were dead ends with nobody behind them. The owner has since settled what they
- * actually are: public meeting hubs for well-known clubs, owned by nobody,
- * open for anyone to join, share and organise in. That makes them a THIRD kind
- * of thing, not a worse version of explore — which is exactly why merging them
- * into one list read as a maze. They keep their own segment, their own
- * heading, and their own empty state.
- */
-export function clubTabKind(tab: ClubTab): ClubListingKind {
-  return tab === "hubs" ? "directory" : "community";
+/** Every browsing segment reads the joinable community slice. */
+export function clubTabKind(_tab: ClubTab): ClubListingKind {
+  return "community";
 }
 
 export function isClubTab(value: unknown): value is ClubTab {
@@ -198,7 +185,7 @@ export function isCommunityClub(
 }
 
 /**
- * A directory hub is a public meeting place, not somebody's club.
+ * A directory row is a seeded public page, not somebody's club.
  *
  * `listing_kind` is NULL on every row written before migration 20260828140000,
  * and every one of those rows is a seed hub — so NULL reads as "directory"

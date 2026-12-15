@@ -179,7 +179,6 @@ export const ZH_EXTENDED_OVERRIDES: Record<string, string> = {
   "clubs.filters.more": "更多筛选",
   "clubs.found": "创建俱乐部",
   "clubs.foundAria": "创建俱乐部",
-  "clubs.hubsCta": "浏览公开社区",
   "clubs.loadError": "无法加载俱乐部",
   "clubs.loadErrorBody": "请检查网络后重试。",
   "clubs.loading": "正在加载俱乐部",

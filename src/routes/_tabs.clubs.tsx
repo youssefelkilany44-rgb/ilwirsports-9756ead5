@@ -5,7 +5,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Crown, KeyRound, Compass, Globe } from "lucide-react";
+import { Plus, Search, Crown, KeyRound, Compass } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { useAuth } from "@/lib/auth";
@@ -62,13 +62,12 @@ export const Route = createFileRoute("/_tabs/clubs")({
   ),
 });
 
-// Crown = you hold a place here. Compass = go and find one. Globe = open to
-// everyone, belonging to no one. The `satisfies` is load-bearing: adding a
-// segment without an icon is a type error rather than a blank tab.
+// Crown = you hold a place here. Compass = go and find one. The `satisfies` is
+// load-bearing: adding a segment without an icon is a type error rather than a
+// blank tab.
 const TAB_ICON = {
   mine: Crown,
   explore: Compass,
-  hubs: Globe,
 } as const satisfies Record<ClubTab, unknown>;
 
 function ClubsPage() {
@@ -154,17 +153,9 @@ function ClubsPage() {
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
-      {/* Three questions, three answers — because there are genuinely three
-          kinds of club here and collapsing them is what made this read as a
-          maze:
-            Mine    — chapters you belong to
-            Explore — chapters a real person founded and runs
-            Hubs    — the ~113 public directory clubs: owned by nobody, open to
-                      anyone, one per well-known club in the country
-          Hubs briefly had no segment at all, on the theory they were dead ends.
-          They are not: they are public meeting points, and they are also the
-          SEO/GEO surface, so they must be reachable in-app as well as at
-          /clubs/$slug. */}
+      {/* Two questions, two answers: chapters you are in, and chapters you can
+          join. The third segment ("hubs") was removed on 2026-12-15 — it listed
+          seeded rows nobody runs, which is why it read as a dead directory. */}
       <section className="mt-5 px-5">
         <div
           role="tablist"
@@ -318,10 +309,9 @@ function ClubsPage() {
             </p>
           ) : null}
         </div>
-        {/* One line saying what THIS segment is. Three segments that look
-            identical and are never explained is the maze the tab was: a player
-            had no way to know that "hubs" are open meeting places nobody owns,
-            while "explore" is somebody's actual chapter. */}
+        {/* One line saying what THIS segment is. Two segments that look
+            identical and are never explained is a maze; one sentence each is
+            enough. */}
         <p className="-mt-1.5 mb-4 text-[11px] leading-relaxed text-mist">
           {t("clubs.blurb." + tab)}
         </p>
@@ -359,22 +349,9 @@ function ClubsPage() {
               {t("clubs.empty." + tab + ".title")}
             </p>
             <p className="mt-1.5 text-xs text-mist">{t("clubs.empty." + tab + ".body")}</p>
-            {/* An empty state that only apologises is a dead end -- and "Mine
-                is empty, go to Explore" was a dead end of a worse kind, because
-                migration 20260828140000 backfilled every existing club to
-                'directory'. Until a real person founds a chapter, Explore is
-                empty too, so the one button on the empty screen led to another
-                empty screen. Hubs always has ~113 rows, so it is the move that
-                can never fail; founding a club is offered alongside it. */}
+            {/* An empty state that only apologises is a dead end. Founding a
+                club is the one move that always exists. */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {tab !== "hubs" ? (
-                <button
-                  onClick={() => setTab("hubs")}
-                  className="inline-flex min-h-9 items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-                >
-                  {t("clubs.hubsCta")}
-                </button>
-              ) : null}
               <Link
                 to="/clubs/new"
                 className="inline-flex min-h-9 items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
