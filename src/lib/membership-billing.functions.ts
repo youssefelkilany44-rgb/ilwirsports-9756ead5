@@ -848,6 +848,13 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
     // asked to decide about again.
     const sibling=resolved?.sibling_tier;
     if(resolved?.reason==="switch_required" && typeof sibling==="string" && ["plus","pro","elite"].includes(sibling)){
+      // R183: the provider object is real, so record it before the switch decision can
+      // throw. A member who switches and comes back must find the billing they already
+      // started, not an in_progress row with every id null. Nothing is entitled here:
+      // the resolver refused, so no perks follow this row until a resolve succeeds.
+      await db.from("membership_billing_intents")
+        .update({provider_ref:sub.id,recurring_billing_id:sub.id,checkout_url:sub.url,updated_at:new Date().toISOString()})
+        .eq("id",id).eq("user_id",userId).is("provider_ref",null);
       throw Error(resolveSwitchRefusalCode(data.confirm_switch, sibling));
     }
     throw Error("membership_resolve_unverified:"+(resolved?.reason??re?.message??"unknown"));
