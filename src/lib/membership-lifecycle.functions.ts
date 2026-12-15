@@ -66,6 +66,21 @@ export const getMyEndedMembership = createServerFn({ method: "GET" })
       const tier = (tierData as MembershipTier | null) ?? "free";
       if (tier !== "free") return null;
 
+      // 2026-12-15: the strict entitlement gate can reject a row that is still
+      // active and inside its period - a sandbox-era entitlement, or a row whose
+      // payment proof is missing. Announcing "your PRO has ended" while such a
+      // row exists means this banner and the page's own tier read are describing
+      // different rows. Say nothing instead of contradicting the read.
+      const { data: inPeriodRow } = await supabase
+        .from("memberships")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .gt("period_end", new Date().toISOString())
+        .limit(1)
+        .maybeSingle();
+      if (inPeriodRow) return null;
+
       const { data: row } = await supabase
         .from("memberships")
         .select("tier, status, period_end")
