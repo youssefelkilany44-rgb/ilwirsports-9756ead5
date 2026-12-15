@@ -298,7 +298,10 @@ function ClubsPage() {
         </section>
       ) : null}
 
-      <section className="mt-6 px-5 pb-[var(--fab-clearance)]">
+      {/* Extra clearance: the global Ask pill and the Found FAB float over the
+          last card, and the last card is a real club someone may want to open.
+          The list clears both, not just the nav bar. */}
+      <section className="mt-6 px-5 pb-[calc(var(--fab-clearance)+3.5rem)]">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
             {t("clubs.heading." + tab)}

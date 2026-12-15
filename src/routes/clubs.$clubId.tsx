@@ -488,6 +488,19 @@ export function ClubDetailPage() {
       switch (id) {
       case "next_session":
         return (
+          <div key={id} className="space-y-3">
+            {/* The other half of the club-session link: from the club straight
+                into the wizard with the club already chosen. Managers only —
+                everyone else would land on a picker that refuses them. */}
+            {canManageClub(authority) ? (
+              <a
+                href={`/sessions/new?club=${c.id}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                {t("clubs.hostSession")}
+              </a>
+            ) : null}
           <NextSession
             key={id}
             sessions={data.sessions ?? []}
@@ -497,6 +510,7 @@ export function ClubDetailPage() {
             clubId={c.id}
             onRetry={() => refetch()}
           />
+          </div>
         );
       case "leagues":
       case "tournaments":

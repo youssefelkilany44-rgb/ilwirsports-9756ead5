@@ -12,6 +12,7 @@ import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
+import { getClubPublicPreview } from "@/lib/clubs.functions";
 import { SessionReviewSection } from "@/components/reviews/SessionReviewSection";
 import { SessionReviewList } from "@/components/reviews/SessionReviewList";
 import type { SessionReviewSubmitResult } from "@/components/reviews/SessionReviewForm";
@@ -1943,6 +1944,11 @@ function SessionDetailPageInner() {
 
       <ClubFixtureHeader fixture={(data as any)?.club_fixture ?? null} />
 
+      {/* One tap back to the club this session belongs to. Clubs and sessions
+          read as two unrelated features because a session never named its
+          club; the row carried club_id all along. */}
+      {(s as any).club_id ? <SessionClubChip clubId={String((s as any).club_id)} /> : null}
+
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
           <div
@@ -2918,5 +2924,29 @@ function SessionDetailPageInner() {
         splitHalves={splitConfig}
       />
     </div>
+  );
+}
+
+function SessionClubChip({ clubId }: { clubId: string }) {
+  const fetchPreview = useServerFn(getClubPublicPreview);
+  const { data } = useQuery({
+    queryKey: ["club-chip", clubId],
+    queryFn: () => fetchPreview({ data: { id: clubId } }),
+    staleTime: 5 * 60_000,
+  });
+  const name = (data as any)?.name as string | undefined;
+  if (!name) return null;
+  return (
+    <section className="px-5 pt-4" data-testid="session-club-chip">
+      <Link
+        to="/clubs/$clubId"
+        params={{ clubId }}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/30 bg-card px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:border-gold/60 transition-colors"
+      >
+        <Users className="h-3.5 w-3.5" />
+        <span className="max-w-[60vw] truncate">{name}</span>
+        <ArrowRight className="h-3 w-3" />
+      </Link>
+    </section>
   );
 }
