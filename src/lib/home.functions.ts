@@ -50,7 +50,12 @@ const dbTimeout = () => AbortSignal.timeout(DB_QUERY_TIMEOUT_MS);
 // budget is OMITTED, never guessed: a slow recap/MVP read drops its card
 // (null count / no recap) instead of holding the request open or inventing a
 // number. The deadline leaves ~2s of headroom for the batch and serialization.
-const HOME_SECTION_DEADLINE_MS = 5_000;
+// A section that cannot answer in 1.5s is omitted - which is what the feed
+// already promises ("OMITTED, never guessed"). At 5s that promise cost the
+// full client budget, so one hanging section failed the whole feed.
+// DB_QUERY_TIMEOUT_MS stays at 5s: it also aborts the core, non-optional
+// reads (sessions, clubs, products), and those must not start failing at 2.5s.
+const HOME_SECTION_DEADLINE_MS = 1_500;
 
 export function withDeadline<T>(label: string, work: PromiseLike<T>, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
@@ -693,10 +698,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   // Follow-up hydration already raced the batch (see RT-07 note above) —
   // await the three chained promises here. Each resolved to its fallback on
   // failure, so no extra try/catch is needed.
+  // These are decoration on top of the feed (artwork, capacity hints, host row).
+  // Without a deadline a slow `sessions` read pushes them past the client's 7s.
   const [byProduct, joinedCounts, hostMap] = await Promise.all([
-    productImagesQ,
-    participantCountsQ,
-    hostProfilesQ,
+    withDeadline("product_images", productImagesQ, new Map<string, any[]>()),
+    withDeadline("joined_counts", participantCountsQ, {} as Record<string, number>),
+    withDeadline("host_profiles", hostProfilesQ, {} as Record<string, any>),
   ]);
   const products = productRows.map((p: any) => ({
     ...p,
