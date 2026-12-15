@@ -172,7 +172,7 @@ export function ClubHeader({
                     {club.sport.name}
                   </span>
                 ) : null}
-                <span>{t("clubs.count.members", { count: club.member_count ?? 0 })}</span>
+                <span>{club.member_count ?? 0} members</span>
                 {typeof club.reliability_pct === "number" ? (
                   <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
                     {t("clubs.reliability", { percent: club.reliability_pct })}
