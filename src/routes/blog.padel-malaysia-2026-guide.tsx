@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/padel-malaysia-2026-guide";
+const PUBLISHED = "2026-05-22";
 
 export const Route = createFileRoute("/blog/padel-malaysia-2026-guide")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/padel-malaysia-2026-guide")({
       title: "Padel Malaysia 2026 Guide — Clubs, Costs & How to Start | ILWIR",
       description:
         "How to start playing padel in Malaysia in 2026: what the sport is, where to find courts, what a session typically costs, and how to find your first four players.",
-      datePublished: "2026-05-22",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "padel malaysia, padel kuala lumpur, padel subang, padel clubs malaysia, learn padel kl, padel cost malaysia",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/padel-malaysia-2026-guide")({
       eyebrow="GUIDE · MALAYSIA"
       title="Padel Malaysia 2026 Guide — Clubs, Costs & How to Start"
       intro="Padel has gone from a curiosity to one of the Klang Valley's fastest-growing racquet sports, and new courts are opening steadily across KL, Subang, Petaling Jaya and Cyberjaya. Here's everything you need to know to start playing padel in Malaysia this month."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "What is padel, in one sentence",
