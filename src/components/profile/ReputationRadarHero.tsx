@@ -440,7 +440,7 @@ function OvrExplainer({
     <div className="mt-4 space-y-2">
       {next && (
         <div className="rounded-2xl border border-gold/25 bg-gold/[0.05] px-3 py-2 text-[12px] text-pearl">
-          <span className="font-display font-bold text-gold">{t("common.count.points", { count: next.min - ovr })}</span> {t("rating.from")}{" "}
+          <span className="font-display font-bold text-gold">{next.min - ovr} pts</span> from{" "}
           <span className="font-bold">{next.label}</span>.
         </div>
       )}
