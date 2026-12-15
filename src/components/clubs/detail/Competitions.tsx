@@ -79,6 +79,8 @@ const DEFAULT_FLOW_COPY = {
  * 3. Teams representing the club (league_teams.club_id)
  * 4. Tournaments and playoffs (tournaments.club_id)
  */
+const LEAGUES_PAUSED = true;
+
 export function Competitions({
   clubId,
   clubName,
@@ -347,6 +349,12 @@ export function Competitions({
         )}
       </div>
 
+      {/* Leagues are paused (owner's call, 2026-12-15). The entry points are
+          hidden rather than left as doors that open onto nothing; the league
+          code itself is untouched, so flipping PAUSED back to false restores
+          this block exactly as it was. */}
+      {!LEAGUES_PAUSED && (
+      <>
       {/* Participation Join Affordance (T008, T022, FR-005, FR-017) — visually distinct emerald styling, separate from organiser controls */}
       <div
         data-testid="club-league-join-affordance"
@@ -402,6 +410,8 @@ export function Competitions({
           <Trophy className="h-3.5 w-3.5" /> Find & join active league
         </Link>
       </div>
+      </>
+      )}
 
       {/* Admin Organiser Controls — placed below participation in separate gold container (FR-004, FR-005, T008, T013) */}
       {isAdmin && canCreate && (

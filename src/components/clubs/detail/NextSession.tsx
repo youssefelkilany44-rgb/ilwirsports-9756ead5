@@ -44,8 +44,8 @@ export function NextSession({
       title="Upcoming sessions"
       state={state}
       reason={reason}
-      emptyTitle="No upcoming sessions"
-      emptyDescription="Sessions organized by this club will appear here."
+      emptyTitle="No sessions yet"
+      emptyDescription="This club hasn't scheduled a session. When it does, it shows here with a join link."
       emptyIcon={Calendar}
       emptyAction={action}
       onRetry={onRetry}

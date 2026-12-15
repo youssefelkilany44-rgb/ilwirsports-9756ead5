@@ -428,11 +428,20 @@ export function ClubDetailPage() {
       return { state: "ready", reason: null };
     }
     if (id === "history_achievements") {
-      // Honours now load in the club detail fan-out. Keep the unshipped
-      // fallback only when the read is genuinely absent, so a failed read
-      // still reports itself as failed rather than as "not shipped".
+      // The honours read is live but the section is declared unshipped, so a
+      // failed or blocked read must read as "not available yet". It used to
+      // render a red failure with a RETRY that could never succeed, because the
+      // failure was a missing GRANT on club_honours, not a transient error.
       const st = sections.honours;
-      if (st) return { state: st, reason: reasons.honours ?? null };
+      if (st === "ready") return { state: "ready", reason: null };
+      return { state: "unavailable", reason: "unshipped" };
+    }
+    if (id === "next_session" || id === "upcoming_sessions") {
+      // The fan-out keys this read "sessions". Without this mapping the slot
+      // found no captured read and fell through to "unshipped", which is why a
+      // club with no sessions told visitors the feature was "coming soon".
+      const st = sections.sessions;
+      if (st) return { state: st, reason: reasons.sessions ?? null };
       return { state: "unavailable", reason: "unshipped" };
     }
     if (id === "social") {
@@ -610,8 +619,8 @@ export function ClubDetailPage() {
           <ClubHistorySection
             key={id}
             honours={(data as any).honours ?? []}
-            state={(sections.honours ?? slotState("history_achievements").state) as SectionState}
-            reason={reasons.honours ?? slotState("history_achievements").reason ?? "unshipped"}
+            state={slotState("history_achievements").state as SectionState}
+            reason={slotState("history_achievements").reason ?? "unshipped"}
             onRetry={() => refetch()}
           />
         );
