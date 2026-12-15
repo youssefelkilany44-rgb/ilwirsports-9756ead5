@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/padel-subang-where-to-play";
+const PUBLISHED = "2026-05-26";
 
 export const Route = createFileRoute("/blog/padel-subang-where-to-play")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/padel-subang-where-to-play")({
       title: "Padel in Subang: Where to Play, Costs & How to Start (2026) | ILWIR",
       description:
         "A player's guide to padel in Subang and Subang Jaya: how to judge a court, what a session typically costs, and how to find your first four players.",
-      datePublished: "2026-05-26",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "padel subang, padel subang jaya, padel malaysia, padel courts subang, padel near me, padel usj, where to play padel kl",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/padel-subang-where-to-play")({
       eyebrow="GUIDE · SUBANG"
       title="Padel in Subang: Where to Play, Costs & How to Start (2026)"
       intro="Subang and Subang Jaya have grown a steady padel scene, with new courts opening regularly. Operators and rates shift fast, so rather than a leaderboard that goes stale, here is how to judge any Subang court and get your first games booked."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "How to judge a Subang court in ninety seconds",
