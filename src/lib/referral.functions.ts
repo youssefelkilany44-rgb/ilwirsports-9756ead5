@@ -63,6 +63,40 @@ export const startTrial = createServerFn({ method: "POST" })
     if (tierResult.tier !== "free") {
       return { ok: false as const, reason: "already_member" as const };
     }
+    // 2026-12-15: the gate above is keyed on user_id, and a new signup is a new
+    // user id, so the same mailbox could trial again with a plus-address. Claim
+    // the folded address before granting. The fold lives in the database
+    // (public.trial_email_key) so the stored key and the lookup cannot drift.
+    const admin = supabaseAdmin as any;
+    let claimedKey: string | null = null;
+    try {
+      const { data: userRes } = await admin.auth.admin.getUserById(userId);
+      const email: string | null = userRes?.user?.email ?? null;
+      if (email) {
+        const { data: key } = await admin.rpc("trial_email_key", { p_email: email });
+        const emailKey = typeof key === "string" && key ? key : null;
+        if (emailKey) {
+          const { data: claimed } = await admin
+            .from("membership_trial_redemptions")
+            .upsert(
+              { email_key: emailKey, email, user_id: userId },
+              { onConflict: "email_key", ignoreDuplicates: true },
+            )
+            .select("email_key");
+          const rows = Array.isArray(claimed) ? claimed : [];
+          if (rows.length === 0) {
+            // Another account on this mailbox already used the trial.
+            return { ok: false as const, reason: "trial_used" as const };
+          }
+          claimedKey = emailKey;
+        }
+      }
+    } catch {
+      // A gate that cannot read the address must not hand out a trial it cannot
+      // record; the user_id check above has already run.
+      return { ok: false as const, reason: "trial_used" as const };
+    }
+
     const db = supabaseAdmin as unknown as PendingSchemaClient;
     const { error } = await db.rpc("grant_membership_days", {
       _user: userId,
@@ -70,7 +104,13 @@ export const startTrial = createServerFn({ method: "POST" })
       _days: TRIAL_DAYS,
       _ref: "trial",
     });
-    if (error) return { ok: false as const, reason: "grant_failed" as const };
+    if (error) {
+      // The grant failed, so the address must not stay burned.
+      if (claimedKey) {
+        await admin.from("membership_trial_redemptions").delete().eq("email_key", claimedKey);
+      }
+      return { ok: false as const, reason: "grant_failed" as const };
+    }
     return { ok: true as const, days: TRIAL_DAYS };
   });
 
