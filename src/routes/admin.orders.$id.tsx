@@ -65,6 +65,20 @@ import { OrderNotes } from "@/components/admin/OrderDetailNotes";
 import { OrderEmailStatus } from "@/components/admin/OrderEmailStatus";
 import { useHasAnyStaffRole } from "@/lib/use-is-admin";
 
+
+/**
+ * A server function can answer a transient failure with a soft-fallback
+ * envelope ({ fallback: true, ... }) and HTTP 200. That resolves as data, not
+ * as an error, so isError stays false. Treat it as the failed read it is:
+ * never render it as "this was deleted" or "you have none". Same standard as
+ * the My Sessions list (see _tabs.sessions.tsx).
+ */
+function isSoftFallback(value: unknown): boolean {
+  return (
+    !!value && typeof value === "object" && (value as { fallback?: boolean }).fallback === true
+  );
+}
+
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
 const STATUS_COLORS: Record<string, string> = {
@@ -353,8 +367,8 @@ function OrderDetailPage() {
     );
   }
 
-  if (error) {
-    if (isAdminDenied(error)) {
+  if (error || isSoftFallback(data)) {
+    if (error && isAdminDenied(error)) {
       return (
         <div data-testid="admin-order-detail-restricted" className="p-6">
           <AdminAccessDeniedNotice surface="Order detail" error={error} />
