@@ -677,6 +677,57 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   // owns nothing at the provider by definition, so clearing it here loses nothing.
   // Without this the sweep inside ready() is unreachable: the claim refuses first
   // and the request never reaches it.
+  //
+  // A proven-absent row owns nothing at the provider, so a provider subscription
+  // row that still says the member owns that object is false, and the claim's
+  // active-subscription ledger branch refuses on it forever (it demands
+  // provider_creation_state='ready' on an intent we just cleared). Retire that
+  // ledger row first, on the same proof, with an audit event naming the evidence.
+  // If the retirement or its audit fails the request fails loudly: a cleared
+  // intent under a live ledger row is the broken state we are removing.
+  const { data: provenAbsent, error: provenAbsentError } = await db
+    .from("membership_billing_intents")
+    .select("id")
+    .eq("user_id",userId)
+    .eq("status","failed")
+    .eq("provider_outcome_proven_absent",true);
+  if(provenAbsentError)throw Error("membership_intent_sweep_failed");
+  const sweepIds=((provenAbsent??[]) as Array<{id:string}>).map((r)=>r.id).filter((v)=>uuid(v));
+  if(sweepIds.length>0){
+    const { data: staleSubs, error: staleError } = await db
+      .from("membership_provider_subscriptions")
+      .select("id,tier,recurring_billing_id,intent_id")
+      .eq("user_id",userId)
+      .eq("status","active")
+      .in("intent_id",sweepIds);
+    if(staleError)throw Error("membership_intent_sweep_failed");
+    for(const sub of (staleSubs??[]) as Array<{id:string;tier:string;recurring_billing_id:string;intent_id:string}>){
+      const retiredAt=new Date().toISOString();
+      const { error: retireError } = await db.from("membership_provider_subscriptions").update({
+        status:"cancelled",
+        superseded_at:retiredAt,
+        notes:"provider_outcome_proven_absent: provider reported this object cancelled, ledger row retired automatically before the intent was cleared",
+      }).eq("id",sub.id).eq("user_id",userId).eq("status","active");
+      if(retireError)throw Error("membership_provider_subscription_retire_failed");
+      const { error: auditError } = await db.from("membership_billing_events").insert({
+        provider:"hitpay",
+        event_id:"absent_retire:"+sub.id,
+        event_type:"provider_absent_subscription_retired",
+        provider_ref:sub.recurring_billing_id,
+        user_id:userId,
+        tier:sub.tier,
+        payload:{
+          subscription_row_id:sub.id,
+          intent_id:sub.intent_id,
+          proof:"provider_outcome_proven_absent",
+          reason:"provider reported the object cancelled; ledger row retired before the intent was cleared",
+          retired_at:retiredAt,
+        },
+        processed_at:retiredAt,
+      });
+      if(auditError)throw Error("membership_provider_subscription_retire_audit_failed");
+    }
+  }
   const { error: sweepError } = await db.from("membership_billing_intents").update({
     status:"abandoned",
     provider_creation_state:null,
