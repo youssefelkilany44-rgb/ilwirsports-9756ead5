@@ -373,6 +373,24 @@ function ClubsPage() {
           )
         ) : lapsed && shown.length === 0 ? (
           <AuthLapseEmpty />
+        ) : shown.length === 0 && !user ? (
+          // A guest is not "nobody has opened a chapter". The browse read has
+          // no public answer for a signed-out visitor, and rendering that as an
+          // empty shelf tells them the clubs do not exist while two do. Say
+          // what is true and offer the door.
+          <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
+            <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
+            <p className="mt-3 font-display text-base font-semibold text-pearl">
+              {t("clubs.signIn.title")}
+            </p>
+            <p className="mt-1.5 text-xs text-mist">{t("clubs.signIn.body")}</p>
+            <Link
+              to="/auth"
+              className="mt-4 inline-flex min-h-9 items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+            >
+              {t("clubs.signIn.cta")}
+            </Link>
+          </div>
         ) : shown.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
             <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
