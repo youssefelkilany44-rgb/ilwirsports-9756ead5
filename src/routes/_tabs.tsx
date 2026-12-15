@@ -265,11 +265,21 @@ function TabsLayout() {
   return (
     <AppShell>
       <VerificationJourneyStrip />
+      <PushPromptBanner />
+      <PageTransition key={pathname}>
+        <Outlet />
+      </PageTransition>
+
+      {/* The onboarding invite sits BELOW the page, not above it. It used to
+          render before <Outlet/>, so a new member met "STEP 4 OF 7" before the
+          thing they opened the tab for - the same mistake on every screen. It
+          is a progress indicator, not a gate: moving it once fixes every tab
+          and cannot break a flow, because it is not part of one. */}
       {onboardingIncomplete && isBrowseWithoutOnboardingPath(pathname) && !onboardingInviteDismissed ? (
         <section
           role="status"
           data-testid="onboarding-invite"
-          className="mx-auto mt-3 flex max-w-6xl items-start gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-pearl"
+          className="mx-auto mb-[calc(var(--bottom-nav-h)+1rem)] mt-3 flex max-w-6xl items-start gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-pearl"
         >
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           <div className="flex-1">
@@ -307,10 +317,6 @@ function TabsLayout() {
           </button>
         </section>
       ) : null}
-      <PushPromptBanner />
-      <PageTransition key={pathname}>
-        <Outlet />
-      </PageTransition>
     </AppShell>
   );
 }
