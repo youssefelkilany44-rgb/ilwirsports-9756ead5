@@ -178,6 +178,7 @@ async function acknowledgeReconciliation(
   message: string,
   dedupeKey: string | null,
   eventType: string | null,
+  status = 200,
 ) {
   // The dedupe claim protects a COMPLETED fulfilment. This path completed
   // nothing: the delivery was parked for a human because of an amount
@@ -213,7 +214,7 @@ async function acknowledgeReconciliation(
         /* alert is best-effort; the webhook_events row is the durable record */
       }
     }
-    return new Response(message, { status: 200 });
+    return new Response(message, { status });
   } catch {
     await release();
     return new Response("Reconciliation record unavailable", { status: 500 });
@@ -585,6 +586,22 @@ const RECURRING_STORAGE_KEYS = [
   "webhook_retry_count",
 ] as const;
 
+/**
+ * R192: a delivery we could not interpret must be retried by the provider, not
+ * acknowledged - a 200 here means the event is gone for good. But an endpoint that
+ * fails repeatedly gets disabled, so this asks for a retry only while the provider's
+ * own retry counter says retries remain, and always acknowledges once they do not.
+ */
+function membershipParkStatus(reason: string, body: Record<string, unknown> | null): number {
+  if (reason !== "no_subscription_id_in_body") return 200;
+  const billing =
+    body && body.recurring_billing && typeof body.recurring_billing === "object"
+      ? (body.recurring_billing as Record<string, unknown>)
+      : null;
+  const retryCount = Number(billing?.webhook_retry_count ?? 0);
+  return Number.isFinite(retryCount) && retryCount < 5 ? 503 : 200;
+}
+
 function recurringBillingForStorage(payload: unknown): Record<string, unknown> | null {
   const body = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : null;
   const billing =
@@ -797,6 +814,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
         let rawBody = "";
         let payload: Record<string, string> = {};
+        // R192: the flattened payload is for signature checking. Nested objects become
+        // strings there, so anything that needs the real body (the recurring_billing
+        // evidence) reads this instead.
+        let parsedObject: Record<string, unknown> | null = null;
         try {
           rawBody = await request.text();
           if (new TextEncoder().encode(rawBody).length > MAX_WEBHOOK_BODY_BYTES) {
@@ -807,6 +828,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
               throw new Error("payload_not_object");
             }
+            parsedObject = parsed as Record<string, unknown>;
             for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
               payload[k] =
                 v === null || v === undefined
@@ -954,7 +976,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           = await import("@/lib/membership-charge.server");
         if(isMembershipDelivery(payload,headerObject)){
           const evidenceHash=createHash("sha256").update(rawBody).digest("hex");
-          const park=async(reason:string)=>acknowledgeReconciliation({
+          const park=async(reason:string,status=200)=>acknowledgeReconciliation({
             event_type:eventType,order_id:null,payment_id:payload.id??null,signature_valid:true,
             http_status:200,payload:{body_sha256:evidenceHash,reference:orderId,subscription_id:recurringBillingId,
               charge_id:payload.id??null,status:payload.status??null,amount:payload.amount??null,currency:payload.currency??null,
@@ -962,9 +984,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               body_shape:membershipBodyShape(payload),
               // R177: the recurring_billing object itself, bounded and redacted, so a
               // parked delivery explains what the provider said instead of only its shape.
-              recurring_billing: recurringBillingForStorage(payload)},
+              recurring_billing: recurringBillingForStorage(parsedObject ?? payload)},
             error:"membership_"+reason,
-          },"Membership delivery recorded for reconciliation",null,null);
+          },status===200?"Membership delivery recorded for reconciliation":"Membership delivery unreadable — retry",null,null,status);
           try{
             if(!isHeaderDelivery)return park("raw_signature_required");
             const {membershipWebhookSaltEvidence}=await import("@/lib/hitpay-runtime.server");
@@ -987,7 +1009,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // reason, so the row says why instead of falling through to a charge shape.
             if (recurringEvent) {
               const rejection = recurringEventRejection(recurringEvent);
-              if (rejection) return park(rejection);
+              if (rejection) return park(rejection, membershipParkStatus(rejection, parsedObject));
             }
             const evidence=parseMembershipCharge(JSON.parse(rawBody),mode,headerObject,headerType);
             if(!evidence){
