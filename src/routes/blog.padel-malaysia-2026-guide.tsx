@@ -40,7 +40,7 @@ export const Route = createFileRoute("/blog/padel-malaysia-2026-guide")({
           ],
         },
         {
-          heading: "What a padel session actually costs",
+          heading: "What an hour on court runs at Malaysian clubs",
           body: [
             "Padel is charged per court, not per player. A typical Klang Valley club court runs about RM100 per hour off-peak and RM120 to RM140 at peak; premium indoor courts reach roughly RM180 to RM200 at peak. Split across four players, that's broadly RM25 to RM50 a head. Add roughly RM15 to RM30 for racquet rental if you don't own one yet.",
             "Treat these as typical ranges and confirm current rates when you book — some venues quote per 90-minute session rather than per hour.",
