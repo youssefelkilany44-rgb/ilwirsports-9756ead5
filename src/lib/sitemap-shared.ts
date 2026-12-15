@@ -4,6 +4,8 @@
  * URLs only — no parameterized variants, no locale duplicates.
  */
 import { hasLocaleTwin, stripLocalePrefix } from "./seo-i18n";
+import { STATIC_GUIDES } from "./static-guides";
+import { isLegacyNoindexed } from "./seo-article-meta";
 
 export const SITEMAP_BASE_URL = "https://ilwirsports.app";
 
@@ -129,10 +131,16 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
 ];
 
 export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
-  // Packet 2G (2026-12-14): the 16 legacy hand-written blog routes that used to
-  // sit here all serve `noindex, follow` from their own head. A sitemap entry
-  // for a noindex URL is two signals disagreeing, and Google follows the
-  // stronger one. The URLs still work and stay linked; they are just no longer
-  // submitted. /blog itself is indexable and stays.
   { path: "/blog", changefreq: "weekly", priority: "0.8" },
+  // Derived from the guide registry, never hand-maintained: every STATIC_GUIDES
+  // entry is a real /blog/<slug> route file, and anything still declaring
+  // `noindex` is filtered out here, so this list cannot drift from the pages it
+  // advertises. Packet 2G (2026-12-14) had removed all 16 guides because they
+  // served noindex; that was lifted 2026-12-15 after the duplication check
+  // described in seo-article-meta.ts, so they are listed again.
+  ...STATIC_GUIDES.filter((g) => !isLegacyNoindexed(`/blog/${g.slug}`)).map((g) => ({
+    path: `/blog/${g.slug}`,
+    changefreq: "monthly" as const,
+    priority: "0.7",
+  })),
 ];
