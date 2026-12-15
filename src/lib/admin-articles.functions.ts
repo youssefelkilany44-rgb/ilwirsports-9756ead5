@@ -1094,7 +1094,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     const { data: row } = await supabaseAdmin
       .from("articles")
       .select(
-        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured, metadata, product_id, canonical_url",
+        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured, metadata, product_id",
       )
       .eq("slug", data.slug)
       .in("status", ["published", "scheduled"])
