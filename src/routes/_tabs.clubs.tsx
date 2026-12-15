@@ -153,22 +153,22 @@ function ClubsPage() {
 
   return (
     <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
-      <section className="px-5 pt-6">
+      <section className="px-5 pt-4">
         <div className="flex items-center gap-2">
           <KeyRound className="h-3 w-3 text-gold" strokeWidth={2.2} />
           <p className="text-[10px] font-bold uppercase tracking-[0.42em] text-gold">
             {t("clubs.eyebrow")}
           </p>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">{t("clubs.title")}</h1>
+        <h1 className="mt-2 font-display text-3xl font-bold text-pearl">{t("clubs.title")}</h1>
         <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-mist">{t("clubs.subtitle")}</p>
-        <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
+        <div className="mt-3 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
       {/* Two questions, two answers: chapters you are in, and chapters you can
           join. The third segment ("hubs") was removed on 2026-12-15 — it listed
           seeded rows nobody runs, which is why it read as a dead directory. */}
-      <section className="mt-5 px-5">
+      <section className="mt-3 px-5">
         <div
           role="tablist"
           aria-label={t("clubs.title")}
@@ -212,14 +212,6 @@ function ClubsPage() {
             );
           })}
         </div>
-      </section>
-
-      <section className="mt-4 px-5">
-        <MembershipInlineBanner
-          eyebrow={t("clubs.bannerEyebrow")}
-          title={t("clubs.bannerTitle")}
-          subtitle={t("clubs.bannerSubtitle")}
-        />
       </section>
 
       {tab !== "mine" ? (
@@ -313,7 +305,7 @@ function ClubsPage() {
       {/* Extra clearance: the global Ask pill and the Found FAB float over the
           last card, and the last card is a real club someone may want to open.
           The list clears both, not just the nav bar. */}
-      <section className="mt-6 px-5 pb-[calc(var(--fab-clearance)+3.5rem)]">
+      <section className="mt-4 px-5 pb-[calc(var(--fab-clearance)+3.5rem)]">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
             {t("clubs.heading." + tab)}
@@ -397,6 +389,19 @@ function ClubsPage() {
         <p className="mt-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
           {t("clubs.standard")}
         </p>
+      </section>
+
+      {/* The upsell lives BELOW the list. It used to sit above the search box,
+          which meant a phone opening Clubs saw a promo, a search field, a sport
+          rail and a filter button before a single club - the tab's whole job
+          pushed off the first screen. Selling after showing costs nothing;
+          selling before showing costs the first impression. */}
+      <section className="mt-2 px-5">
+        <MembershipInlineBanner
+          eyebrow={t("clubs.bannerEyebrow")}
+          title={t("clubs.bannerTitle")}
+          subtitle={t("clubs.bannerSubtitle")}
+        />
       </section>
 
       {/* 2026-12-15: the extended pill sat on top of the ALL SPORTS / MORE
