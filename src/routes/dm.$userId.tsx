@@ -210,13 +210,19 @@ function DmPage() {
         return;
       }
 
-      const { data: prof } = await supabase
+      const { data: prof, error: profileError } = await supabase
         .from("profiles")
         .select("id, display_name, avatar_url, username, display_tier, is_verified")
         .eq("id", otherId)
         .maybeSingle();
 
       if (!active) return;
+      if (profileError) {
+        // A failed read is not a player who does not exist.
+        setError("Couldn't load this player. Check your connection and try again.");
+        setLoading(false);
+        return;
+      }
       if (!prof) {
         setError("Player not found");
         setLoading(false);
