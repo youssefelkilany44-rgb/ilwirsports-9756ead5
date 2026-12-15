@@ -5,6 +5,7 @@ import { buildCitySeoFaqs } from "@/lib/city-seo-content";
 import { SportLanding } from "@/components/seo/SportLanding";
 import { cityPageForPath } from "@/content/city-pages";
 import { renderMd } from "@/lib/article-markdown";
+import { staticGuidesForSport } from "@/lib/static-guides";
 
 interface LiveSportCityLandingProps {
   sport: string;
@@ -29,6 +30,14 @@ export function LiveSportCityLanding({
   path,
 }: LiveSportCityLandingProps) {
   const editorial = cityPageForPath(path);
+  // R192: the hand-written /blog guides are static routes, so the DB-backed editorial
+  // ladder never reaches them. Without this the venue-answer guides are reachable only
+  // from the blog index; the hub is the page that should be linking them.
+  const staticGuides = staticGuidesForSport(sport, 4);
+  const guides = [
+    ...editorialGuides,
+    ...staticGuides.filter((g) => !editorialGuides.some((e) => e.slug === g.slug)),
+  ];
   const sessionSubtitle =
     summary.count > 0
       ? `${summary.count} upcoming public ${sport.toLowerCase()} session${summary.count === 1 ? " is" : "s are"} currently listed in ${city}.`
@@ -47,7 +56,7 @@ export function LiveSportCityLanding({
       faqs={[...(editorial?.faqs ?? []), ...buildCitySeoFaqs(sport, city, summary)]}
       {...(editorial ? { editorialBodyHtml: renderMd(editorial.body_md) } : {})}
       cityData={{ summary, sessions }}
-      editorialGuides={editorialGuides}
+      editorialGuides={guides}
     />
   );
 }
