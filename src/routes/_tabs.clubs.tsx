@@ -378,11 +378,15 @@ function ClubsPage() {
         </p>
       </section>
 
+      {/* 2026-12-15: the extended pill sat on top of the ALL SPORTS / MORE
+          FILTERS chips at 390px. The icon-only form clears the filter row, and
+          the label is still announced through ariaLabel. */}
       <FloatingActionButton
         to="/clubs/new"
         icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
         label={t("clubs.found")}
         ariaLabel={t("clubs.foundAria")}
+        compact
       />
     </div>
   );
