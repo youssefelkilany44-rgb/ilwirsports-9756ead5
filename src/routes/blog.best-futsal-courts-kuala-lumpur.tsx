@@ -3,6 +3,7 @@ import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
 const PATH = "/blog/best-futsal-courts-kuala-lumpur";
+const PUBLISHED = "2026-05-20";
 
 export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
   head: () =>
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
       title: "KL Futsal Courts: How to Pick a Good One (2026) | ILWIR",
       description:
         "How to judge a futsal court in Kuala Lumpur before you book: surface, drainage, lighting, honest price ranges, and peak-hour tactics.",
-      datePublished: "2026-05-20",
+      datePublished: PUBLISHED,
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
       keywords:
         "futsal kuala lumpur, futsal courts kl, best futsal kl, futsal bangsar, futsal cheras, futsal mont kiara, book futsal kl",
     }),
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
       eyebrow="GUIDE · KUALA LUMPUR"
       title="KL Futsal Courts: How to Pick a Good One (2026)"
       intro="Kuala Lumpur has more futsal courts per square kilometre than almost any city in Southeast Asia — and the quality varies wildly. Operators, rates and line-ups change every season, so instead of a leaderboard that goes stale, here is how to read any KL court like a regular and book one worth your evening."
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
+      datePublished={PUBLISHED}
       sections={[
         {
           heading: "Surface first: turf, vinyl, or cement",
