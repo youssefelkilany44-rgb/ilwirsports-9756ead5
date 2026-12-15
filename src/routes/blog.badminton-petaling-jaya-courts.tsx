@@ -48,7 +48,7 @@ export const Route = createFileRoute("/blog/badminton-petaling-jaya-courts")({
           ],
         },
         {
-          heading: "What a PJ court realistically costs",
+          heading: "How the PJ halls' rates track their flooring",
           body: [
             "Daytime and weekday off-peak court hire around PJ and the wider Klang Valley commonly runs about RM12 to RM15 per hour, with evening peak slots typically around RM20 to RM26. Across four players for doubles that is a few ringgit each, which makes badminton comfortably the cheapest court sport in the Klang Valley.",
             "These are typical ranges rather than quotes; popular halls raise peak rates and sell out days ahead, so confirm and book early.",
