@@ -293,8 +293,11 @@ export function MembershipInlineBanner({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">{eyebrowText}</p>
-          <p className="truncate font-display text-sm font-bold text-pearl">{titleText}</p>
-          <p className="truncate text-[11px] text-mist">{subtitleText}</p>
+          {/* 2026-12-15: these truncated mid-word on a phone ("Elite u...",
+              "Founder to..."). This card sells a paid tier, so it has to read
+              as a sentence: allow two lines instead of one ellipsised line. */}
+          <p className="line-clamp-2 font-display text-sm font-bold text-pearl">{titleText}</p>
+          <p className="line-clamp-2 text-[11px] text-mist">{subtitleText}</p>
         </div>
         <span className="shrink-0 rounded-full bg-gradient-gold px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
           {ctaText}
