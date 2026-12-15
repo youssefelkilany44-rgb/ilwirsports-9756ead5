@@ -264,11 +264,16 @@ function TabsLayout() {
   // gives a subtle polish without ever delaying the new content paint.
   return (
     <AppShell>
-      <VerificationJourneyStrip />
       <PushPromptBanner />
       <PageTransition key={pathname}>
         <Outlet />
       </PageTransition>
+
+      {/* The verification journey strip ("STEP 4 OF 7") also sat above the
+          content, so a new member met a progress meter before the tab they
+          opened. It is a progress indicator, not a gate: below the page, on
+          every tab, same as the onboarding invite above. */}
+      <VerificationJourneyStrip />
 
       {/* The onboarding invite sits BELOW the page, not above it. It used to
           render before <Outlet/>, so a new member met "STEP 4 OF 7" before the
