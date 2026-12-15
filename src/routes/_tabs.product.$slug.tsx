@@ -272,12 +272,6 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { title },
       { name: "description", content: description },
       { name: "keywords", content: keywords.join(", ") },
-      // 2026-12-15 (owner decision, via Main): this route renders the product
-      // client-side, so the AdSense crawler (Mediapartners-Google, which does
-      // not run JavaScript) receives an essentially empty page for all six
-      // products. Keep them out of the index until the route is server-
-      // rendered; /store stays indexable and carries real content.
-      { name: "robots", content: "noindex,follow" },
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:url", content: url },
@@ -318,7 +312,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         : [{ name: "twitter:card", content: "summary_large_image" }]),
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      { name: "robots", content: "index,follow" },
+      // 2026-12-15 (owner decision, via Main): the product route renders its
+      // body client-side, so the AdSense crawler (Mediapartners-Google, which
+      // does not run JavaScript) sees an essentially empty page for all six
+      // products. Keep them out of the index until the route is server-
+      // rendered; /store stays indexable and carries real content. This is the
+      // LAST robots entry in the array on purpose: it previously read
+      // index,follow here and silently overrode an earlier noindex tag.
+      { name: "robots", content: "noindex,follow" },
     ];
 
     // LCP: the hero URL is already known from the SEO read, so start fetching
