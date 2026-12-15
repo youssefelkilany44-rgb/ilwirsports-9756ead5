@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -96,6 +97,7 @@ export const EMPTY: PlanDraft = {
 
 export function ManageClubPage() {
   const { clubId } = Route.useParams();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const getDetail = useServerFn(getClubDetail);
@@ -339,7 +341,7 @@ export function ManageClubPage() {
               </p>
               <div className="mt-2 flex items-center gap-3 text-[11px] text-mist">
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3 w-3" /> {memberCount} members
+                  <Users className="h-3 w-3" /> {t("clubs.count.members", { count: memberCount })}
                 </span>
                 {pendingCount > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-400">
