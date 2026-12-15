@@ -1242,6 +1242,151 @@ export const closeMembershipCheckoutIntent = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * 2026-12-15: a renewal that succeeded at the provider but never reached our row.
+ *
+ * Entitlement resolves from our own memberships rows (effectiveTier in
+ * membership-transitions.ts), so a renewal charge whose webhook was late or lost
+ * leaves a paying member on free until someone notices. This asks the provider
+ * only about rows already in doubt, and it may only ever move a row upward.
+ *
+ * THE ASYMMETRY: reconciliation can restore access, it can never remove it. Do
+ * not add a downgrade branch here. Handling downgrades is a different function
+ * with a different approval.
+ *
+ * Bounds that must survive review: at most three cycles advanced; no provider
+ * call for a plainly valid row; a decline is loud and a repair is quiet.
+ */
+export const reconcileMemberEntitlement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{
+    checked: boolean;
+    results: Array<{ membership_id: string; tier: string; outcome: string }>;
+  }> => {
+    const { userId } = context as any;
+    if (!uuid(userId)) throw Error("membership_actor_unverified");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const nowMs = Date.now();
+    const { data: rows, error } = await db
+      .from("memberships")
+      .select("id,tier,status,period_start,period_end,provider,provider_ref,recurring_billing_id")
+      .eq("user_id", userId);
+    if (error) throw Error("entitlement_rows_unreadable");
+    const inDoubt = ((rows ?? []) as any[]).filter((r) => {
+      const end = r.period_end ? Date.parse(r.period_end) : NaN;
+      if (r.status === "past_due") return true;
+      if (r.status === "active") return Number.isFinite(end) && end <= nowMs;
+      if (r.status === "cancelled") return Number.isFinite(end) && end <= nowMs && uuid(r.recurring_billing_id);
+      return false;
+    });
+    if (!inDoubt.length) return { checked: true, results: [] };
+    const { mode } = await resolveHitpayCurrentMode();
+
+    const decline = async (row: any, outcome: string, detail: Record<string, unknown>) => {
+      // A declined reconciliation is the only branch where a paying member stays
+      // broken after we looked at them, so it is the only branch that is loud.
+      console.warn("[membership] entitlement_reconcile_declined", JSON.stringify({ outcome, ...detail }));
+      await db.from("membership_billing_events").insert({
+        provider: "hitpay",
+        event_id: "entitlement_declined:" + row.id + ":" + outcome,
+        event_type: "entitlement_reconcile_declined",
+        provider_ref: row.recurring_billing_id ?? row.provider_ref ?? null,
+        user_id: userId,
+        tier: row.tier,
+        payload: { outcome, ...detail, decided_at: new Date().toISOString() },
+        processed_at: new Date().toISOString(),
+      });
+    };
+
+    const addCycles = (iso: string, cycle: "monthly" | "yearly", n: number): string => {
+      const d = new Date(iso);
+      if (cycle === "yearly") d.setUTCFullYear(d.getUTCFullYear() + n);
+      else d.setUTCMonth(d.getUTCMonth() + n);
+      return d.toISOString();
+    };
+
+    const results: Array<{ membership_id: string; tier: string; outcome: string }> = [];
+    for (const row of inDoubt) {
+      const push = (outcome: string) => results.push({ membership_id: row.id, tier: row.tier, outcome });
+      if (!uuid(row.recurring_billing_id)) {
+        await decline(row, "declined_no_provider_object", { period_end: row.period_end });
+        push("declined_no_provider_object");
+        continue;
+      }
+      const state = await providerBillingState(mode, String(row.recurring_billing_id));
+      if (state === "dead") { push("provider_dead_no_change"); continue; }
+      if (state === "unknown") { push("provider_unreadable"); continue; }
+
+      // The provider says the subscription is live. The cycle lives on the intent
+      // that created this membership; a membership we cannot date is a membership
+      // we do not invent dates for.
+      const { data: intents } = await db
+        .from("membership_billing_intents")
+        .select("id,cycle,provider_ref,tier")
+        .eq("user_id", userId)
+        .eq("tier", row.tier)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      const intent = ((intents ?? []) as any[]).find(
+        (i) => row.provider_ref && i.provider_ref === row.provider_ref,
+      );
+      if (!intent || (intent.cycle !== "monthly" && intent.cycle !== "yearly")) {
+        await decline(row, "declined_no_cycle", { period_end: row.period_end, provider_ref: row.provider_ref });
+        push("declined_no_cycle");
+        continue;
+      }
+      if (!row.period_start || !Number.isFinite(Date.parse(row.period_start))) {
+        await decline(row, "declined_no_period_start", { period_end: row.period_end });
+        push("declined_no_period_start");
+        continue;
+      }
+      if (!row.period_end || !Number.isFinite(Date.parse(row.period_end))) {
+        await decline(row, "declined_no_period_end", { period_start: row.period_start });
+        push("declined_no_period_end");
+        continue;
+      }
+      let advanced = 0;
+      let next = row.period_end as string;
+      while (Date.parse(next) <= nowMs && advanced < 3) {
+        next = addCycles(next, intent.cycle, 1);
+        advanced += 1;
+      }
+      if (Date.parse(next) <= nowMs) {
+        await decline(row, "declined_gap_too_large", { period_end: row.period_end, cycles_tried: advanced });
+        push("declined_gap_too_large");
+        continue;
+      }
+      const { error: updateError } = await db
+        .from("memberships")
+        .update({ status: "active", period_end: next, updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("user_id", userId)
+        .in("status", ["active", "cancelled", "past_due"]);
+      if (updateError) { push("repair_write_failed"); continue; }
+      await db.from("membership_billing_events").insert({
+        provider: "hitpay",
+        event_id: "entitlement_reconciled:" + row.id + ":" + next,
+        event_type: "entitlement_reconciled_from_provider",
+        provider_ref: String(row.recurring_billing_id),
+        user_id: userId,
+        tier: row.tier,
+        payload: {
+          membership_id: row.id,
+          provider_status: "live",
+          period_end_before: row.period_end,
+          period_end_after: next,
+          cycles_advanced: advanced,
+          date_source: "derived_cycle_advance",
+          reconciled_at: new Date().toISOString(),
+        },
+        processed_at: new Date().toISOString(),
+      });
+      push("repaired");
+    }
+    return { checked: true, results };
+  });
+
 export const submitMembershipDuitnowReceipt=createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
  .inputValidator((d:{tier:PaidTier;cycle:"yearly";receipt_ref?:string})=>z.object({tier:PAID_TIER,cycle:z.literal("yearly"),receipt_ref:z.string().max(200).optional()}).parse(d))
@@ -1441,4 +1586,4 @@ export async function hitpayCancelRecurring(recurringBillingId:string,storedMode
     const confirmed=await providerRequest(mode,"/v1/recurring-billing/"+encodeURIComponent(recurringBillingId),"GET");
     return confirmed?.id===recurringBillingId&&["cancelled","canceled"].includes(confirmed.status);
   }catch{return false;}
-          }
+}
