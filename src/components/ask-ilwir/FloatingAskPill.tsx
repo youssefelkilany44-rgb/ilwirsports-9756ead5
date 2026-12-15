@@ -1166,6 +1166,30 @@ function FloatingAskPillInner() {
   // hides the floating button until it closes. The open sheet is unaffected.
   const overlaySuppressed = useOverlaySuppressed("ask-pill", 30);
 
+  // 2026-12-15: on a phone the pill sat on top of body copy while scrolling -
+  // "Join one for fixtures and a roster" on the Clubs tab. The FAB already
+  // hides on scroll-down and returns on scroll-up; the pill now does the same,
+  // so it never covers text you are reading. It always comes back on idle.
+  const [scrollingAway, setScrollingAway] = React.useState(false);
+  React.useEffect(() => {
+    if (!isBrowser()) return;
+    let last = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y > last + 8) setScrollingAway(true);
+      else if (y < last - 8) setScrollingAway(false);
+      last = y;
+      if (idle) clearTimeout(idle);
+      idle = setTimeout(() => setScrollingAway(false), 900);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (idle) clearTimeout(idle);
+    };
+  }, []);
+
   // SSR-safe render gate + route guards.
   if (!hydrated) return null;
   if (shouldHide(path)) return null;
@@ -1179,7 +1203,7 @@ function FloatingAskPillInner() {
 
   return (
     <>
-      {!open && !footerLinkVisible && !modalActive && !overlaySuppressed && (
+      {!open && !footerLinkVisible && !modalActive && !overlaySuppressed && !scrollingAway && (
         <button
           type="button"
           onClick={openSheet}
