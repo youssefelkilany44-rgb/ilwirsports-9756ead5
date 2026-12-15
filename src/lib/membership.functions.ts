@@ -16,6 +16,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { MembershipTier, PerkKey } from "@/lib/membership-perks";
 import { hasPerk, requiredTierFor } from "@/lib/membership-perks";
+import { resolveHitpayCurrentMode } from "@/lib/hitpay-runtime.server";
 
 const MEMBERSHIP_UNAVAILABLE = {
   tier: null as MembershipTier | null,
@@ -98,11 +99,18 @@ async function readActiveProviderSubscription(
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
+    // R192: the ledger may only speak for the mode that is live now, and only for a row
+    // that has not been superseded. Sandbox-era rows keep status 'active' for ever, and
+    // this fallback runs exactly when the authority RPC has already answered Free - so
+    // without this a member with no live billing is handed a paid tier by a sandbox row.
+    const { mode } = await resolveHitpayCurrentMode();
     const { data, error } = await db
       .from("membership_provider_subscriptions")
-      .select("tier,status,recurring_billing_id")
+      .select("tier,status,recurring_billing_id,membership_billing_intents!inner(payment_mode)")
       .eq("user_id", userId)
-      .eq("status", "active");
+      .eq("status", "active")
+      .is("superseded_at", null)
+      .eq("membership_billing_intents.payment_mode", mode);
     if (error || !Array.isArray(data)) return null;
     const rows = (data as Array<{ tier?: unknown; recurring_billing_id?: unknown }>)
       .filter(
