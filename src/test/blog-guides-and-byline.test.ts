@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
+import { STATIC_BLOG_ENTRIES } from "@/lib/sitemap-shared";
 import { projectInboxRecords } from "@/lib/chat-inbox-projection";
 import type { ChatInboxRecord } from "@/lib/chat-inbox-pages";
 
@@ -47,19 +48,26 @@ describe("new blog guide route files", () => {
 
 describe("blog index + sitemap registration", () => {
   const index = read("src/routes/blog.index.tsx");
-  const sitemap = read("src/lib/sitemap-shared.ts");
 
   for (const slug of NEW_SLUGS) {
     it(`${slug} is listed on the blog index`, () => {
       expect(index).toContain(`slug: "${slug}"`);
     });
-    // Packet 2G (2026-12-14): every one of these legacy guides serves
-    // `noindex, follow` from its own head, so a sitemap entry for it is two
-    // signals disagreeing. The routes stay and stay linked; they are no longer
-    // submitted. The rule is "a sitemap never submits a noindex URL", which is
-    // also what site-checks.py asserts against the deployed site.
-    it(`${slug} is NOT in STATIC_BLOG_ENTRIES because the page serves noindex`, () => {
-      expect(sitemap).not.toContain(`path: "/blog/${slug}"`);
+    // 2026-12-15: Packet 2G's noindex was lifted for all 16 guides (owner
+    // decision, via Main) after a duplication check against the 50 live CMS
+    // articles, and sitemap-blog.xml now derives from STATIC_GUIDES filtered by
+    // isLegacyNoindexed. The rule that survives is "a sitemap never submits a
+    // noindex URL": the filter, not a hand-kept list, enforces it.
+    it(`${slug} is listed in the blog sitemap and serves no noindex`, () => {
+      expect(STATIC_BLOG_ENTRIES.map((e) => e.path)).toContain(`/blog/${slug}`);
+      const head = buildSeoArticleHead({
+        path: `/blog/${slug}`,
+        title: "T",
+        description: "D",
+        datePublished: "2026-05-20",
+        keywords: "K",
+      });
+      expect(head.meta.some((m: { name?: string }) => m.name === "robots")).toBe(false);
     });
   }
 });
