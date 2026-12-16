@@ -6,16 +6,45 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export type ChargeMode = "sandbox" | "live";
 export type ChargeEvidence = {
   mode: ChargeMode; subscriptionId: string; chargeId: string; reference: string | null;
-  amountCents: number; currency: string; occurredAt: string; status: "succeeded" | "failed";
+  amountCents: number; currency: string; occurredAt: string | null; status: "succeeded" | "failed";
 };
 type Body = Record<string, unknown>;
 const uuid = (v: unknown): v is string => typeof v==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const record = (x: unknown): x is Body => !!x && typeof x==="object" && !Array.isArray(x);
 const present = (v: unknown) => v !== null && v !== undefined && v !== "";
+/**
+ * 2026-12-16: subscription identity is a structural fact, not a field name.
+ * HitPay has sent it at the top level, inside `relatable`, and inside
+ * `relatable.business_charge`. Walking the payload for any key ending in
+ * recurring_billing_id or subscription_id finds it wherever it moves next.
+ * The walk is bounded in depth and node count; a payload past the bound is
+ * unclassified rather than a match, because an unbounded recursive scan over
+ * untrusted provider JSON is a hang in the webhook path.
+ */
+const WALK_MAX_DEPTH = 6;
+const WALK_MAX_NODES = 500;
+function carriesSubscriptionIdentity(root: Body): boolean {
+  const seen = new Set<unknown>();
+  let nodes = 0;
+  const walk = (node: unknown, depth: number): boolean => {
+    if (depth > WALK_MAX_DEPTH) return false;
+    if (nodes++ > WALK_MAX_NODES) return false;
+    if (!node || typeof node !== "object") return false;
+    if (seen.has(node)) return false;
+    seen.add(node);
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      const key = k.toLowerCase();
+      if ((key.endsWith("recurring_billing_id") || key.endsWith("subscription_id")) && present(v)) return true;
+      if (v && typeof v === "object" && walk(v, depth + 1)) return true;
+    }
+    return false;
+  };
+  return walk(root, 0);
+}
 export function isMembershipDelivery(p: Body, object: string): boolean {
   const rel = record(p.relatable) ? p.relatable : null;
   const biz = rel && record(rel.business_charge) ? rel.business_charge : null;
-  return p.channel==="recurrent" || object==="recurring_billing" ||
+  return carriesSubscriptionIdentity(p) || p.channel==="recurrent" || object==="recurring_billing" ||
     [p.reference,p.reference_number,rel?.reference,rel?.reference_number,biz?.reference,biz?.reference_number].some(v=>typeof v==="string" && v.startsWith("mem_")) ||
     present(p.recurring_billing_id) || present(p.subscription_id) ||
     present(rel?.recurring_billing_id) || present(rel?.subscription_id) ||
@@ -48,14 +77,24 @@ export function exactProviderTime(v:unknown):string|null {
   const n=Date.parse(v);return Number.isFinite(n)?v:null;
 }
 export function parseMembershipCharge(raw:unknown, mode:ChargeMode|null, object:string, topic:string):ChargeEvidence|null {
-  if(!record(raw)||!mode||raw.channel!=="recurrent"||!uuid(raw.id))return null;
-  // Object/type are transport metadata, NOT signed. Signed channel + terminal
-  // charge state + distinct charge and subscription identifiers are mandatory.
-  // Official guide shows both charge.created and payment_request.completed headers.
-  const succeeded=raw.status==="succeeded" && ((object==="charge"&&topic==="created") ||
-    (object==="payment_request"&&topic==="completed"));
-  const failed=raw.status==="failed" && ((object==="charge"&&topic==="failed") ||
-    (object==="payment_request"&&topic==="failed"));
+  if(!record(raw)||!mode)return null;
+  // 2026-12-16: the recurring delivery carries no channel and no id. Its payload
+  // is amount, currency, hmac, payment_id, recurring_billing_id, reference and
+  // status - the shape the 1 November route parsed by using payment_id as the
+  // charge identity. Requiring channel "recurrent" or a UUID raw.id here rejected
+  // every renewal of that shape from 14 December on.
+  const chargeId = uuid(raw.id)
+    ? raw.id
+    : (typeof raw.payment_id === "string" && raw.payment_id.trim() ? raw.payment_id.trim() : null);
+  if(!chargeId)return null;
+  const objectTopicOk = (s: "succeeded"|"failed") => s==="succeeded"
+    ? (object==="charge"&&topic==="created")||(object==="payment_request"&&topic==="completed")
+    : (object==="charge"&&topic==="failed")||(object==="payment_request"&&topic==="failed");
+  // A payload with no channel carries no transport metadata to check, so the
+  // terminal status is the authority; a payload that does carry a channel keeps
+  // the stricter object/topic pair exactly as before.
+  const succeeded=raw.status==="succeeded" && (!present(raw.channel) || objectTopicOk("succeeded"));
+  const failed=raw.status==="failed" && (!present(raw.channel) || objectTopicOk("failed"));
   if(!succeeded&&!failed)return null;
   const rel = record(raw.relatable) ? raw.relatable : null;
   const biz = rel && record(rel.business_charge) ? rel.business_charge : null;
@@ -85,12 +124,20 @@ export function parseMembershipCharge(raw:unknown, mode:ChargeMode|null, object:
   const subs=[...explicitSubs, ...nestedBizSub];
   if(!subs.length||!subs.every(uuid)||new Set(subs).size!==1||subs[0]===raw.id)return null;
   // Never confuse a payment-request ID or provider processor ID with HitPay charge id.
-  if(present(raw.payment_request_id)||present(raw.payment_id)&&raw.payment_id!==raw.id)return null;
+  // The guard keeps its job: no other identifier may claim to be the charge id.
+  // When raw.id is absent, payment_id IS the charge id - the payload's own
+  // per-charge value, and what the November route keyed the ledger on.
+  if(present(raw.payment_request_id)&&raw.payment_request_id!==chargeId)return null;
+  if(present(raw.payment_id)&&raw.payment_id!==chargeId)return null;
   if(present(raw.refunded_amount) && ![0,"0","0.0","0.00"].includes(raw.refunded_amount as any))return null;
   const currency=typeof raw.currency==="string"?raw.currency.toUpperCase():"";
-  const amountCents=majorCents(raw.amount),occurredAt=exactProviderTime(raw.closed_at??raw.updated_at??raw.created_at);
-  if(!/^[A-Z]{3}$/.test(currency)||amountCents===null||!occurredAt)return null;
-  return {mode,subscriptionId:subs[0] as string,chargeId:raw.id,reference:(refs[0] as string|undefined)??null,
+  const amountCents=majorCents(raw.amount);
+  // The recurring payload carries no provider timestamp. The November route
+  // passed the provider time through as undefined and the ledger accepted it, so
+  // absence stays absence: no receipt time is substituted for a provider date.
+  const occurredAt=exactProviderTime(raw.closed_at??raw.updated_at??raw.created_at);
+  if(!/^[A-Z]{3}$/.test(currency)||amountCents===null)return null;
+  return {mode,subscriptionId:subs[0] as string,chargeId,reference:(refs[0] as string|undefined)??null,
     amountCents,currency,occurredAt,status:succeeded?"succeeded":"failed"};
 }
 export type MembershipChargeResult =
