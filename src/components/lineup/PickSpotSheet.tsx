@@ -268,6 +268,13 @@ export function PickSpotSheet({
   const waitlistBranch = mode === "join" && !joinedPaid && (isSessionFull || waitlistRecovery);
   const footer = waitlistBranch ? null : (
     <div className="grid gap-2">
+      {/* A disabled Confirm with no reason reads as a broken button: users tap it,
+          nothing happens, and they report the join as dead. Say why instead. */}
+      {!pick && !busy ? (
+        <p className="text-center text-xs text-mist" data-testid="pick-spot-hint">
+          {t("sessions.lineup.spot.pickFirstHint")}
+        </p>
+      ) : null}
       <PremiumButton
         variant="primary"
         size="lg"
