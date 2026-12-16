@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
@@ -6,6 +6,11 @@ const PATH = "/blog/match-day-prayer-scheduling";
 const PUBLISHED = "2026-08-24";
 
 export const Route = createFileRoute("/blog/match-day-prayer-scheduling")({
+  // 301, not a hop: this post is retired into a better page.
+  // Consolidated into the newer, disclosed article on the same subject.
+  beforeLoad: () => {
+    throw redirect({ to: "/blog/$slug", params: { slug: "prayer-aware-evening-sports-schedule-malaysia" }, statusCode: 301 });
+  },
   head: () =>
     buildSeoArticleHead({
       path: PATH,
