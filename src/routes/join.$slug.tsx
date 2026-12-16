@@ -129,6 +129,12 @@ export const Route = createFileRoute("/join/$slug")({
       meta: [
         { title: share.title },
         { name: "description", content: share.description },
+        // A slug with no preview is a dead invite. The response is still a 200
+        // because this route streams its shell before the loader settles, so the
+        // not-found cannot set a status here (see the notes in the route's
+        // beforeLoad). The browser renders the right page either way; this stops
+        // a crawler indexing a dead invite.
+        ...(loaderData?.preview ? [] : [{ name: "robots", content: "noindex, follow" }]),
         { property: "og:title", content: share.title },
         { property: "og:description", content: share.description },
         { property: "og:url", content: canonicalUrl },
