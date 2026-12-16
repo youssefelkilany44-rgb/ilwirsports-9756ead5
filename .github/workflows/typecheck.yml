@@ -1,6 +1,13 @@
 name: typecheck
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
   pull_request:
     paths:
       - "src/**"
@@ -32,7 +39,9 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      # A red check on main is a signal, not a block; on a pull request it blocks.
       - name: tsc --noEmit
+        continue-on-error: ${{ github.event_name == 'push' }}
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
