@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
@@ -6,11 +6,6 @@ const PATH = "/blog/best-futsal-courts-kuala-lumpur";
 const PUBLISHED = "2026-05-20";
 
 export const Route = createFileRoute("/blog/best-futsal-courts-kuala-lumpur")({
-  // 301, not a hop: this post is retired into a better page.
-  // Consolidated into the longer, newer guide on the same subject.
-  beforeLoad: () => {
-    throw redirect({ to: "/blog/$slug", params: { slug: "where-to-play-social-football-futsal-kuala-lumpur" }, statusCode: 301 });
-  },
   head: () =>
     buildSeoArticleHead({
       path: PATH,
