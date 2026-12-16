@@ -30,6 +30,8 @@ jobs:
           fi
 
       - name: tsc --noEmit (report only - never fails the build)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: |
           set +e
           npx tsc --noEmit > tsc.log 2>&1
@@ -39,5 +41,7 @@ jobs:
           echo "TYPE ERROR COUNT: $count"
           echo "----- first 40 errors -----"
           grep 'error TS' tsc.log | head -40
+          echo "----- last 30 lines of tsc output -----"
+          tail -30 tsc.log
           echo "----- end -----"
           exit 0
