@@ -7,6 +7,7 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 import { SPORT_META, getSportMeta, sportDisplayName } from "@/lib/allowed-sports";
+import { shouldAdoptSportSeed } from "@/lib/session-rules";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement } from "react";
@@ -643,11 +644,20 @@ function NewSessionEditor() {
     if (!sportMeta) return;
     setForm((f: any) => {
       const next: any = { ...f };
-      // Sync title to the selected sport's seed UNLESS the user has locked the
-      // title manually. Stash the previous title so an Undo button can revert.
+      // Fill the title from the sport ONLY when the field is empty or still
+      // holds a seed we generated. This used to overwrite whatever was in the
+      // box whenever the sport changed, so a host who typed their own name for
+      // their game ("QA linkage walk session") had it replaced with "Friday
+      // Night Futsal" with no prompt and no explanation. The title is the
+      // organiser's own words; a suggestion fills a blank, it does not edit a
+      // person. The chips below the field stay clickable for an explicit swap.
       if (!f.title_locked) {
-        next.title_prev = f.title ?? "";
-        next.title = alignSeedToDate(sportMeta.titleSeeds[0], f.start_at);
+        if (
+          shouldAdoptSportSeed(f.title ?? "", sportMeta.titleSeeds as string[], isSeedDerived)
+        ) {
+          next.title_prev = f.title ?? "";
+          next.title = alignSeedToDate(sportMeta.titleSeeds[0], f.start_at);
+        }
       }
       // nudge capacity to recommended if the user hasn't strayed far
       if (
