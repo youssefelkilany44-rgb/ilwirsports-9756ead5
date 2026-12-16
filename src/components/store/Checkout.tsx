@@ -317,6 +317,17 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
       now.user?.id === actor && now.session?.user.id === actor && !!now.session.access_token;
   };
   const [step, setStep] = useState<"ship" | "pay">("ship");
+
+  // The fixed tab bar sits exactly where the pay action lands on a 390x844
+  // phone, so the last tap of the funnel is behind navigation. Mark the payment
+  // step on <html> and let styles.css step the bar aside for it only; the
+  // shipping step and every other route keep the bar.
+  useEffect(() => {
+    const el = document.documentElement;
+    if (step === "pay") el.setAttribute("data-checkout-step", "pay");
+    else el.removeAttribute("data-checkout-step");
+    return () => el.removeAttribute("data-checkout-step");
+  }, [step]);
   const [digitalCurrency, setDigitalCurrency] = useState("MYR");
   useCustomerCommerceRealtime(source === "live" && step === "ship" ? actor : null, actorRevision);
   const [order, setOrder] = useState<any>(null);
@@ -792,6 +803,19 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
         />
         <StepDot active={step === "pay"} done={false} n={2} label={t("checkout.pay")} />
       </div>
+
+      {/* With the tab bar hidden on this step, the way back has to be on screen:
+          a phone has no browser chrome worth relying on mid-purchase. */}
+      {step === "pay" && (
+        <button
+          type="button"
+          onClick={() => setStep("ship")}
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-mist transition-colors hover:text-pearl"
+          data-testid="checkout-back-to-ship"
+        >
+          ← {t("checkout.ship")}
+        </button>
+      )}
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
@@ -1739,10 +1763,7 @@ function RealPaymentStep({
       )}
       {/* The last tap of the funnel must not sit under the fixed tab bar. 73px is the
           measured nav height at 390x844; the safe-area term covers the home indicator. */}
-      <div
-        className="space-y-2"
-        style={{ paddingBottom: "calc(73px + env(safe-area-inset-bottom))" }}
-      >
+      <div className="space-y-2 pb-[calc(73px+env(safe-area-inset-bottom))]">
       {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
         <div className="space-y-2">
           <Button
@@ -1774,9 +1795,8 @@ function RealPaymentStep({
       )}
 
       {!embed && (existingHitpayAttempt || (!railResolutionFailed && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
-        <div style={{ position: "sticky", bottom: "calc(73px + env(safe-area-inset-bottom))" }}>
         <AsyncButton
-          className="w-full"
+          className="w-full sticky bottom-[calc(73px+env(safe-area-inset-bottom))]"
           onClick={async () => {
               if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
               if (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay"))) return;
@@ -1787,7 +1807,6 @@ function RealPaymentStep({
         >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
-        </div>
       )}
       </div>
 
