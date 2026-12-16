@@ -140,6 +140,20 @@ export const createSamplePayment = createServerFn({ method: "POST" })
     if (sess.host_id !== userId) throw new Error("Not the host");
     const method = data.method ?? "venue";
     const targetUser = data.participant_id ?? userId;
+    // A demo row may only be attributed to someone actually on this session.
+    // participant_id accepted any user id in the app, so a host could create a
+    // payment row in another person's name for a session they never joined.
+    if (targetUser !== userId) {
+      const { data: onSession, error: onSessionErr } = await (supabaseAdmin as any)
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", targetUser)
+        .in("status", ["joined", "attended"])
+        .maybeSingle();
+      if (onSessionErr) throw new Error(onSessionErr.message);
+      if (!onSession) throw new Error("participant_not_in_session");
+    }
     const isUpload = method === "upload";
     const { data: row, error } = await supabaseAdmin
       .from("participant_payments")
@@ -1853,7 +1867,37 @@ export const logScanAnalytics = createServerFn({ method: "POST" })
         })
         .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Scan analytics carry a session id and a payment id from the caller, and
+    // were written for any session with no check at all: anyone signed in could
+    // plant rows that a host's own scan-quality report then shows as real.
+    // Same rule as the rest of the console: host, or someone on that session.
+    const { userId } = context as any;
+    let sessionId = data.session_id ?? null;
+    if (!sessionId && data.payment_id) {
+      const { data: pay } = await supabaseAdmin
+        .from("participant_payments")
+        .select("session_id")
+        .eq("id", data.payment_id)
+        .maybeSingle();
+      sessionId = (pay as { session_id?: string } | null)?.session_id ?? null;
+    }
+    if (!sessionId) return { ok: false as const, error: "session_required" };
+    const { data: sess } = await supabaseAdmin
+      .from("sessions")
+      .select("host_id")
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (!sess) return { ok: false as const, error: "session_not_found" };
+    if ((sess as { host_id?: string }).host_id !== userId) {
+      const { data: onSession } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", sessionId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!onSession) return { ok: false as const, error: "not_a_session_member" };
+    }
     const { error } = await supabaseAdmin.from("payment_scan_analytics").insert({
       session_id: data.session_id ?? null,
       payment_id: data.payment_id ?? null,
@@ -2333,3 +2377,4 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
       .single();
     return updatedOrder ?? { ...existingOrder, status: "pending" };
   });
+
