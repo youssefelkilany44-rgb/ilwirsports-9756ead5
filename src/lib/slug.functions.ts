@@ -79,57 +79,78 @@ export const resolveSessionSlug = createServerFn({ method: "GET" })
  * cinematic previews). Never exposes attendee lists, payment QR, host PII
  * beyond display name, or any private fields.
  */
+async function loadPreviewBySlug(slug: string) {
+  const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
+  const db = await getPublicReadClient();
+  const { row, viaAlias } = await findPublicSessionBySlug(
+    db,
+    slug,
+    "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id, status",
+  );
+  if (!row) return { found: false as const };
+
+  const [hostRes, sportRes] = await Promise.all([
+    db
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", row.host_id as string)
+      .maybeSingle(),
+    row.sport_id
+      ? db
+          .from("sports")
+          .select("name")
+          .eq("id", row.sport_id as string)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  return {
+    found: true as const,
+    isPublic: true as const,
+    id: row.id as string,
+    slug: row.slug as string,
+    /** The URL the visitor used was an older one; `slug` is the current URL. */
+    viaAlias,
+    title: row.title as string,
+    description: (row.description as string | null) ?? null,
+    venueName: (row.venue_name as string | null) ?? null,
+    startAt: row.start_at as string,
+    endAt: (row.end_at as string | null) ?? null,
+    capacity: row.capacity as number,
+    feeCents: row.fee_cents as number,
+    currency: row.currency as string,
+    visibility: row.visibility as string,
+    status: ((row as { status?: string }).status ?? "scheduled") as string,
+    minSkill: (row.min_skill as string | null) ?? null,
+    sportName: (sportRes?.data as { name?: string } | null)?.name ?? null,
+    hostName:
+      (hostRes?.data as { display_name?: string; username?: string } | null)?.display_name ??
+      (hostRes?.data as { username?: string } | null)?.username ??
+      "ILWIR Host",
+  };
+}
+
+/**
+ * A preview costs two waves of Supabase round trips at 200-500ms each, and a
+ * shared invite link gets clicked by many people within a few minutes. The
+ * payload is public and non-personal, so a short module-level cache is safe,
+ * and sixty seconds is short enough that a host edit still shows up almost
+ * immediately.
+ */
+const PREVIEW_CACHE_TTL_MS = 60_000;
+const PREVIEW_CACHE_MAX_ENTRIES = 500;
+const previewCache = new Map<string, { at: number; value: Awaited<ReturnType<typeof loadPreviewBySlug>> }>();
+
 export const previewSessionBySlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
-    const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
-    const db = await getPublicReadClient();
-    const { row, viaAlias } = await findPublicSessionBySlug(
-      db,
-      data.slug,
-      "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id, status",
-    );
-    if (!row) return { found: false as const };
-
-    const [hostRes, sportRes] = await Promise.all([
-      db
-        .from("profiles")
-        .select("display_name, username")
-        .eq("id", row.host_id as string)
-        .maybeSingle(),
-      row.sport_id
-        ? db
-            .from("sports")
-            .select("name")
-            .eq("id", row.sport_id as string)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-
-    return {
-      found: true as const,
-      isPublic: true as const,
-      id: row.id as string,
-      slug: row.slug as string,
-      /** The URL the visitor used was an older one; `slug` is the current URL. */
-      viaAlias,
-      title: row.title as string,
-      description: (row.description as string | null) ?? null,
-      venueName: (row.venue_name as string | null) ?? null,
-      startAt: row.start_at as string,
-      endAt: (row.end_at as string | null) ?? null,
-      capacity: row.capacity as number,
-      feeCents: row.fee_cents as number,
-      currency: row.currency as string,
-      visibility: row.visibility as string,
-      status: ((row as { status?: string }).status ?? "scheduled") as string,
-      minSkill: (row.min_skill as string | null) ?? null,
-      sportName: (sportRes?.data as { name?: string } | null)?.name ?? null,
-      hostName:
-        (hostRes?.data as { display_name?: string; username?: string } | null)?.display_name ??
-        (hostRes?.data as { username?: string } | null)?.username ??
-        "ILWIR Host",
-    };
+    const slug = data.slug;
+    const cached = previewCache.get(slug);
+    if (cached && Date.now() - cached.at < PREVIEW_CACHE_TTL_MS) return cached.value;
+    const value = await loadPreviewBySlug(slug);
+    if (previewCache.size >= PREVIEW_CACHE_MAX_ENTRIES) previewCache.clear();
+    previewCache.set(slug, { at: Date.now(), value });
+    return value;
   });
 
 export const resolveUserHandle = createServerFn({ method: "GET" })
