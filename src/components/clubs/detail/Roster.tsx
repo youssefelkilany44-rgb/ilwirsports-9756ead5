@@ -6,6 +6,7 @@ import { emptyAction } from "@/lib/club-sections";
 import type { Authority } from "@/lib/club-authority";
 import type { RosterMember } from "@/lib/club-roster";
 import { rosterView } from "@/lib/club-roster";
+import { totalMembersLabel } from "@/lib/club-session-fee";
 
 export interface RosterProps {
   clubId: string;
@@ -51,7 +52,7 @@ export function Roster({
         {view.reduced && (
           <div className="flex items-center justify-between rounded-xl bg-card/60 border border-border px-3.5 py-2 text-xs text-mist">
             <span>Showing club leaders</span>
-            <span className="font-semibold text-pearl">{view.count} total members</span>
+            <span className="font-semibold text-pearl">{totalMembersLabel(view.count)}</span>
           </div>
         )}
 

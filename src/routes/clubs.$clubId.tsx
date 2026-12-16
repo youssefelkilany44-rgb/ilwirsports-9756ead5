@@ -22,6 +22,7 @@ import {
 } from "@/lib/club-section-order";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { ClubHeader } from "@/components/clubs/detail/ClubHeader";
+import { Organiser } from "@/components/clubs/detail/Organiser";
 import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
 import { NextSession } from "@/components/clubs/detail/NextSession";
 import { Competitions } from "@/components/clubs/detail/Competitions";
@@ -773,6 +774,10 @@ export function ClubDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Who runs this club, on every tab. Roles and counts without a name is
+          what made this page read as a placeholder next to Strava or Reclub. */}
+      {!isHub ? <Organiser organiser={(data as any)?.organiser} /> : null}
 
       {/* Navigation Tabs — a real tablist. These were plain buttons with
           aria-pressed, so assistive tech announced seven unrelated toggle buttons

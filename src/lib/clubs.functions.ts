@@ -659,6 +659,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       teamsRes,
       clubChatRes,
       honoursRes,
+      organiserRes,
     ] = await Promise.all([
       supabase
         .from("club_members")
@@ -675,7 +676,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
         .limit(20),
       supabase
         .from("sessions")
-        .select("id, title, start_at, venue_name, capacity")
+        // fee_cents/currency travel with the card: a Malaysian futsal club
+        // sells a spot ("RM13 a head"), and a club-page card that shows the
+        // time, the venue and the spots but not the price is missing the one
+        // number a player checks before tapping in.
+        .select("id, title, start_at, venue_name, capacity, fee_cents, currency")
         .eq("club_id", clubUuid)
         // Upcoming means upcoming: a cancelled session is not a future game.
         .neq("status", "cancelled")
@@ -784,6 +789,15 @@ export const getClubDetail = createServerFn({ method: "GET" })
         .eq("club_id", clubUuid)
         .order("awarded_at", { ascending: false })
         .limit(20),
+      // Who runs this club. Every app a player has used before names the
+      // organiser on the club page; ours showed roles and counts but nobody's
+      // name. Read from clubs.owner_id (the owning record), not from a
+      // club_members row: an owner need not have one.
+      supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url, display_tier")
+        .eq("id", (club as any).owner_id ?? "00000000-0000-0000-0000-000000000000")
+        .maybeSingle(),
     ]);
 
     const members = membersRes.data;
@@ -829,6 +843,8 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
     return {
       club: { ...(club as object), current_division: currentDivision },
+      // The named person in charge, for the club page header strip.
+      organiser: (organiserRes as any)?.data ?? null,
       members: members ?? [],
       announcements: announcements ?? [],
       sessions: sessions ?? [],

@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Calendar, MapPin, Users, ArrowRight } from "lucide-react";
+import { Calendar, MapPin, Users, ArrowRight, Wallet } from "lucide-react";
 import { SectionStateView } from "./SectionStateView";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { emptyAction } from "@/lib/club-sections";
 import type { Authority } from "@/lib/club-authority";
 import { formatDate, formatTime } from "@/lib/format-datetime";
+import { sessionFeeLine } from "@/lib/club-session-fee";
 
 export interface SessionItem {
   id: string;
@@ -12,6 +13,8 @@ export interface SessionItem {
   start_at: string;
   venue_name?: string | null;
   capacity?: number | null;
+  fee_cents?: number | null;
+  currency?: string | null;
 }
 
 export interface NextSessionProps {
@@ -78,6 +81,19 @@ export function NextSession({
                       {s.capacity} spots
                     </span>
                   ) : null}
+                  {/* What the spot costs, and what paying does. Free reads as
+                      one word; paid says both, because paying is what confirms
+                      the spot on this platform. */}
+                  <span
+                    className={
+                      (s.fee_cents ?? 0) > 0
+                        ? "inline-flex items-center gap-1 font-semibold text-gold"
+                        : "inline-flex items-center gap-1 text-emerald-glow"
+                    }
+                  >
+                    <Wallet className="h-3 w-3" />
+                    {sessionFeeLine(s.fee_cents, s.currency)}
+                  </span>
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-pearl/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-pearl/80 group-hover:bg-gold/15 group-hover:text-gold transition-colors">
