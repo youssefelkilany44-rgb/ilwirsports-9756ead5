@@ -639,6 +639,19 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
     const isStaff = grant.isStaff;
 
     const reviewStatus = grant.reviewStatus;
+    // A competition attached to a club must belong to a club the caller runs.
+    // club_id went into the insert unchecked, so any organiser could pass another
+    // club's id and have their competition appear under it. is_club_admin is the
+    // helper the club policies already use; it covers the club's owner and admins.
+    if (data.clubId && !isStaff) {
+      const { data: runsClub, error: clubErr } = await supabaseAdmin.rpc("is_club_admin", {
+        _club_id: data.clubId,
+        _user_id: userId,
+      });
+      if (clubErr) throw new Error("club_authority_check_failed");
+      if (runsClub !== true) throw new Error("club_authority_required");
+    }
+
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("display_name")
@@ -758,6 +771,19 @@ export const createOrganizerTournament = createServerFn({ method: "POST" })
     const commissionBps = gate.isAdmin
       ? null
       : await resolveCommissionBpsForOrganizer(supabase, userId);
+
+    // A competition attached to a club must belong to a club the caller runs.
+    // club_id went into the insert unchecked, so any organiser could pass another
+    // club's id and have their competition appear under it. is_club_admin is the
+    // helper the club policies already use; it covers the club's owner and admins.
+    if (data.clubId && !gate.isAdmin) {
+      const { data: runsClub, error: clubErr } = await supabaseAdmin.rpc("is_club_admin", {
+        _club_id: data.clubId,
+        _user_id: userId,
+      });
+      if (clubErr) throw new Error("club_authority_check_failed");
+      if (runsClub !== true) throw new Error("club_authority_required");
+    }
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
