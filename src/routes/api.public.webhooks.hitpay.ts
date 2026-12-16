@@ -1683,6 +1683,25 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // The order stays closed; only the verified capture is recorded so
             // the admin refund path can find it, and an admin is told.
             await recordPaidAfterClose(orderId, providerRef, payload, closedStatus);
+            // Visibility only. A payment against a closed order means money was
+            // taken and the customer has no open order, so the owner has to hear
+            // about it rather than find it in reconciliation. Wrapped on purpose:
+            // nothing here may change the response the provider receives, because
+            // a 500 would make HitPay retry a payment we have already recorded.
+            try {
+              const { notifyAdmins } = await import("@/lib/notify-admins.server");
+              await notifyAdmins({
+                title: "Payment received for a closed order",
+                body: `HitPay confirmed a payment for order ${orderId}, which is ${closedStatus}. Money was taken and the order is not open - reinstate it or refund it from the HitPay dashboard.`,
+                url: `/admin/orders/${orderId}`,
+                dedupeKey: `admin_paid_after_close:${orderId}:${closedStatus}`,
+                event: "admin_paid_after_close",
+                source: "hitpay-webhook.paid_after_closed",
+                alsoEmail: true,
+              });
+            } catch (notifyError) {
+              console.warn("[hitpay-webhook] paid-after-closed notification failed", notifyError);
+            }
             return acknowledgeReconciliation({
               event_type: eventType,
               order_id: orderId,
