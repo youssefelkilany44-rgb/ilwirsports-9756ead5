@@ -389,6 +389,17 @@ export function hasLocaleTwin(path: string): boolean {
  * (src/lib/ask-ilwir/voice-locale.ts) and the country registry in
  * src/lib/locales.ts — each code here is a served locale segment.
  */
+/**
+ * Locale codes that must not be advertised as hreflang alternates.
+ *
+ * Their /{code} route serves `noindex, follow` (measured 2026-12-17:
+ * /ms-my/futsal-kuala-lumpur and /en-my/futsal-kuala-lumpur both answer
+ * 200 with that tag), and declaring an alternate that tells a crawler not
+ * to index it is a promise the page then contradicts. A code comes off this
+ * list only when its locale route stops serving noindex.
+ */
+const HREFLANG_SUPPRESSED = new Set<string>(["ms-MY"]);
+
 export const HREFLANG_LOCALES: readonly string[] = [
   "en-MY",
   "ms-MY",
@@ -456,14 +467,15 @@ export function buildHreflangAlternates(
   const localeCodes = city
     ? localesForCountry(countryForLegacyCitySlug(city.citySlug)).map((l) => l.code)
     : HREFLANG_LOCALES;
-  const alternates = localeCodes.map((code) => ({
+  const advertised = localeCodes.filter((code) => !HREFLANG_SUPPRESSED.has(code));
+  const alternates = advertised.map((code) => ({
     rel: "alternate" as const,
     hrefLang: code,
     href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
   }));
   const xDefaultHref =
     city && !SERVED_UNPREFIXED_SPORT_CITY.has(`${city.sportSlug}-${city.citySlug}`)
-      ? `${APP_ORIGIN}/${localeCodes[0].toLowerCase()}${suffix}`
+      ? `${APP_ORIGIN}/${(advertised[0] ?? localeCodes[0]).toLowerCase()}${suffix}`
       : `${APP_ORIGIN}${suffix || "/"}`;
   alternates.push({
     rel: "alternate" as const,
