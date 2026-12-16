@@ -1219,7 +1219,10 @@ export interface ClubSponsorBoardEntry {
 export const listClubSocialLinks = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
-    // Public read path — RLS filters is_public=false rows for non-admins.
+    // Public read path. It reads through the service-role client, which bypasses
+    // RLS, so the is_public filter has to be here: relying on RLS was the bug -
+    // this endpoint returned links a club had marked non-public. Managers read
+    // the full set through their own authorised path.
     // `as any`: table lands in generated types only after migration
     // 20260824160500 is applied (mirrors transfer_club_ownership pattern).
     const admin = supabaseAdmin as any;
@@ -1227,6 +1230,7 @@ export const listClubSocialLinks = createServerFn({ method: "GET" })
       .from("club_social_links")
       .select("id, platform, url, is_public")
       .eq("club_id", data.clubId)
+      .eq("is_public", true)
       .order("created_at", { ascending: true });
     // Until migration 20260824160500 is applied the table does not exist and
     // Postgres answers 42P01. A club with no social links and a club whose
@@ -1373,3 +1377,4 @@ export const deleteClubSponsor = createServerFn({ method: "POST" })
     if (count !== 1) throw new Error("Sponsor not found.");
     return { ok: true };
   });
+
