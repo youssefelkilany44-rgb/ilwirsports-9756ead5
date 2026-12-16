@@ -718,6 +718,16 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
     onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
   if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
     <h1 className="font-display text-2xl">Checkout</h1>
+    {/* The tab bar is hidden on this step, so the way back has to be here too:
+        this branch renders before the shared header. */}
+    <button
+      type="button"
+      onClick={() => setStep("ship")}
+      className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-mist transition-colors hover:text-pearl"
+      data-testid="checkout-back-to-ship"
+    >
+      ← {t("checkout.ship")}
+    </button>
     <RealPaymentStep key={order.id} order={order} checkoutRequest={exactPaymentRequest.current} digital={order.commerce_quote.shipping_region===null}
       method={method} setMethod={setMethod} onDuitNowComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}
       onHitpayComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}/>
