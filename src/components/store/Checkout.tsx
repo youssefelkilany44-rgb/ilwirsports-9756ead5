@@ -1737,6 +1737,9 @@ function RealPaymentStep({
       {showHitpay && !embed && !startHitpayMut.isPending && (
         <PaymentProviderBranding currency={effectiveCurrency} />
       )}
+      {/* The last tap of the funnel must not sit under the fixed tab bar. 73px is the
+          measured nav height at 390x844; the safe-area term covers the home indicator. */}
+      <div className="space-y-2 pb-[calc(73px+env(safe-area-inset-bottom))]">
       {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
         <div className="space-y-2">
           <Button
@@ -1781,6 +1784,7 @@ function RealPaymentStep({
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
       )}
+      </div>
 
       {paymentMode==="sandbox" && !modeChanged && (showHitpay || showWhatsApp) && method!=="duitnow" && !embed && <p className="text-center text-[11px] text-mist">Test payment · no real charge</p>}
       {embed && (!whatsAppClaimMut.isError || existingHitpayAttempt) && (
