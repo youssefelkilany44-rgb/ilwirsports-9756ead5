@@ -3319,3 +3319,10 @@ body:has(.les) { background: #0b1730; }
 /* RTL: the drawer opens from the reading edge */
 [dir="rtl"] .les-drawer { right: auto; left: 0; border-left: none; border-right: 1px solid rgba(215,156,70,.4); box-shadow: 12px 0 40px rgba(0,0,0,.5); }
 [dir="rtl"] .les-freeship, [dir="rtl"] .les-cartline-title, [dir="rtl"] .les-orderstatus { text-align: right; }
+
+/* Checkout, payment step: the fixed tab bar sits exactly where the pay action
+   lands on a phone, and the button's position depends on order size - a two-item
+   order puts it at 778-814 on an 844-tall viewport, under a bar that occupies
+   771-844. The payment step marks itself on <html> and the bar steps aside for
+   it; every other route and the shipping step keep the bar. */
+html[data-checkout-step="pay"] nav[data-bottom-nav="true"] { display: none; }
