@@ -10,7 +10,7 @@ import {readForCustomer} from "@/lib/store/customer-read-scope";
 import {createFreeClaimScopedFetch} from "@/lib/store/free-claim-scoped-fetch";
 import {getMemberCheckoutRecoveryJourney} from "@/lib/orders.functions";
 import {getGuestCheckoutRecoveryJourney} from "@/lib/guest-checkout.functions";
-import {readCheckoutCreationIdentity,rememberCheckoutCreation,requireOriginalCheckoutCreationIdentity,ensureCheckoutCreationIdentity,retireCheckoutJourney,parkCheckoutForDifferentQuote,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
+import {readCheckoutCreationIdentity,rememberCheckoutCreation,requireOriginalCheckoutCreationIdentity,ensureCheckoutCreationIdentity,retireCheckoutJourney,parkCheckoutForDifferentQuote,checkoutIdentityStorage,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import {parseCheckoutJourneyReply,mayReenterOriginalCheckout,type CheckoutJourneyReply,type CheckoutRecoveryResult} from "@/lib/store/checkout-recovery-contract";
 import {formatPriceCents} from "@/lib/store-pricing";
 
@@ -33,7 +33,7 @@ export function useCheckoutCreationRecovery(enabled:boolean,scope:Scope,uncertai
  const resumed=useRef<StoredCheckoutCreation|null>(null);
  const memberRead=useServerFn(getMemberCheckoutRecoveryJourney);
  const guestRead=useServerFn(getGuestCheckoutRecoveryJourney);
- const storage=()=>guest?window.sessionStorage:window.localStorage;
+ const storage=()=>checkoutIdentityStorage(guest);
  const assertCurrent=()=>{if(!isCurrent())throw Error("checkout_scope_changed");};
  const loadStored=()=>{
   if(!enabled){setHeld(false);return;}
