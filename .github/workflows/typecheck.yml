@@ -1,0 +1,43 @@
+name: typecheck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: typecheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tsc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: tsc --noEmit (report only - never fails the build)
+        run: |
+          set +e
+          npx tsc --noEmit > tsc.log 2>&1
+          code=$?
+          count=$(grep -c 'error TS' tsc.log)
+          echo "tsc exit code: $code"
+          echo "TYPE ERROR COUNT: $count"
+          echo "----- first 40 errors -----"
+          grep 'error TS' tsc.log | head -40
+          echo "----- end -----"
+          exit 0
