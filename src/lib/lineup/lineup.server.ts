@@ -498,7 +498,13 @@ export async function loadPublicSessionLineup(
       (_, index) => active.filter((row) => Number(row.team_index) === index).length,
     ),
   };
-  if (!isPublic) return { ...base, spots: null };
+  // A private or access-gated session returns nothing at all from the anonymous
+  // endpoint. It used to return the team count, formation, team setup and the
+  // filled-per-team counts with the names stripped, which still told anyone who
+  // guessed a session id how many people were playing and how the teams were
+  // set up. Counts of a private session are not public information; a viewer
+  // who should see them signs in and goes through loadSessionLineup.
+  if (!isPublic) return null;
 
   const profiles = await profilePublic(admin, [...new Set(active.map((row) => row.user_id))]);
   return {
@@ -1084,3 +1090,4 @@ export async function loadSessionTeamSheets(
       };
     });
 }
+
