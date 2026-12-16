@@ -318,6 +318,16 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
   };
   const [step, setStep] = useState<"ship" | "pay">("ship");
 
+  // The fixed tab bar sits where the pay action lands on a phone, and where that
+  // is depends on order size. Mark the payment step on <html> so styles.css can
+  // step the bar aside for it only; the shipping step and every other route keep it.
+  useEffect(() => {
+    const el = document.documentElement;
+    if (step === "pay") el.setAttribute("data-checkout-step", "pay");
+    else el.removeAttribute("data-checkout-step");
+    return () => el.removeAttribute("data-checkout-step");
+  }, [step]);
+
   const [digitalCurrency, setDigitalCurrency] = useState("MYR");
   useCustomerCommerceRealtime(source === "live" && step === "ship" ? actor : null, actorRevision);
   const [order, setOrder] = useState<any>(null);
@@ -708,6 +718,16 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
     onRetry={()=>{creationHold.current=false;setCreationUncertain(false);}} onReplay={replayOriginal} canReplayKnown={!!recovery.stored&&matchesOriginalCheckoutRequest(recovery.stored,originalCreationRequest)} onReplayKnown={(saved,restored)=>replayOriginal(saved,undefined,restored)}/>;
   if(source==="live"&&mode==="real"&&step==="pay"&&replayed&&order)return <div className="mx-auto max-w-2xl p-5">
     <h1 className="font-display text-2xl">Checkout</h1>
+    {/* An anchor, not a state setter: something re-asserts step "pay" after a
+        handler runs, and a navigation cannot be re-asserted. The tab bar is
+        hidden on this step, so the way out has to be on screen. */}
+    <a
+      href="/cart"
+      className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-mist transition-colors hover:text-pearl"
+      data-testid="checkout-back-to-ship"
+    >
+      ← Ship
+    </a>
     <RealPaymentStep key={order.id} order={order} checkoutRequest={exactPaymentRequest.current} digital={order.commerce_quote.shipping_region===null}
       method={method} setMethod={setMethod} onDuitNowComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}
       onHitpayComplete={id=>void nav({to:"/checkout/success",search:{order_id:id} as any})}/>
@@ -793,6 +813,15 @@ function ScopedCheckout({ source, mode, resumeOrderId }: { source: CheckoutSourc
         />
         <StepDot active={step === "pay"} done={false} n={2} label={t("checkout.pay")} />
       </div>
+      {step === "pay" && (
+        <a
+          href="/cart"
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-mist transition-colors hover:text-pearl"
+          data-testid="checkout-back-to-ship"
+        >
+          ← {t("checkout.ship")}
+        </a>
+      )}
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
