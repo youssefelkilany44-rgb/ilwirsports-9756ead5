@@ -9,15 +9,21 @@
  * the server-exact rule `round(fixed × pct)`, never
  * `fixed − round(fixed × (1 − pct))`.
  */
-import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL } from "@/lib/membership-perks";
+import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL, hasPerk } from "@/lib/membership-perks";
 
 // Re-exported for consumers that import pricing helpers from this module.
 export { TIER_LABEL };
 import { isSupportedHitpayCurrency, isZeroDecimalCurrency } from "@/lib/store-currencies";
 
 export function memberDiscountPct(tier: MembershipTier): number {
-  if (tier === "elite") return 10;
-  if (tier === "pro") return 5;
+  // Ask the perk table instead of restating its numbers. Elite 10 / Pro 5 is
+  // what `store.discount10` / `store.discount5` mean today, so this returns
+  // exactly what the hardcoded version returned - and it keeps returning the
+  // right thing the day PERK_MIN_TIER changes. A hardcoded percentage that
+  // happens to be correct reads as verified, which is how it goes stale
+  // unnoticed. The league fee path already resolves through hasPerk.
+  if (hasPerk(tier, "store.discount10")) return 10;
+  if (hasPerk(tier, "store.discount5")) return 5;
   return 0;
 }
 
@@ -48,7 +54,9 @@ export function formatPriceCents(cents: number, currency = "MYR"): string {
 }
 
 export function eliteGetsFreeShipping(tier: MembershipTier): boolean {
-  return tier === "elite";
+  // Same reason as memberDiscountPct: the perk table owns who gets free
+  // shipping, this module only asks it.
+  return hasPerk(tier, "store.freeShipping");
 }
 
 /**
