@@ -36,11 +36,20 @@ export function SessionExpiredSheet() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const router = useRouter();
   const qc = useQueryClient();
 
   useEffect(() => {
     const handler = () => {
+      let deliberate = false;
+      try {
+        deliberate = window.sessionStorage.getItem("ilwir:signed-out") === "1";
+        if (deliberate) window.sessionStorage.removeItem("ilwir:signed-out");
+      } catch {
+        deliberate = false;
+      }
+      setSignedOut(deliberate);
       setErrorMsg(null);
       setOpen(true);
     };
@@ -126,7 +135,9 @@ export function SessionExpiredSheet() {
           </div>
           <SheetTitle>Sign in to continue</SheetTitle>
           <SheetDescription>
-            Your session expired. Sign in again and we'll bring you right back to where you were.
+            {signedOut
+              ? "You're signed out. Sign in whenever you're ready."
+              : "Your session expired. Sign in again and we'll bring you right back to where you were."}
           </SheetDescription>
         </SheetHeader>
 
