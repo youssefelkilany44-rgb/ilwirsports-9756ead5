@@ -11,24 +11,8 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/tournaments/")({
-  loader: async () => {
-    // The crawler must be shown the same thing a person is. The paused state
-    // is the `tournaments` feature flag, so the server reads the same row the
-    // client reads and emits the robots tag from it: one flag, one behaviour,
-    // nothing to keep in sync by hand. A failed read keeps the flag default
-    // (on), which is what flagDefaultEnabled says a module switch does.
-    const { data } = await supabase
-      .from("feature_flags")
-      .select("enabled")
-      .eq("key", "tournaments")
-      .maybeSingle();
-    return { tournamentsEnabled: (data as { enabled?: boolean } | null)?.enabled !== false };
-  },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
-      ...(loaderData?.tournamentsEnabled === false
-        ? [{ name: "robots", content: "noindex, follow" }]
-        : []),
       { title: "Tournaments — ILWIR" },
       {
         name: "description",
