@@ -4,9 +4,14 @@
  *  - `getMyMembershipReceiptStatus`: did a receipt email get queued for me
  *    in the last 30 days? Used by the success page to decide between the
  *    "Receipt emailed" and "Receipt saved in Billing" footer copy.
- *  - `getMyEndedMembership`: the most recent expired/cancelled paid row,
- *    if the user is now effectively `free`. Used by /membership to render
- *    the graceful "membership ended" state with a reactivate CTA.
+ *  - `getMyEndedMembership`: the most recent paid row whose period has
+ *    already ended, if the user is now effectively `free`. Used by /membership
+ *    to render the graceful "membership ended" state with a reactivate CTA.
+ *    Deliberately does not require the row's `status` to have been flipped to
+ *    expired/cancelled/past_due: `get_active_membership_tier` demotes a row the
+ *    moment `period_end` passes, and the daily sweep that rewrites `status`
+ *    runs at 19:15 UTC, so requiring a flipped status left up to ~19 hours in
+ *    which the member had lost access with nothing on the page saying so.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -85,7 +90,10 @@ export const getMyEndedMembership = createServerFn({ method: "GET" })
         .from("memberships")
         .select("tier, status, period_end")
         .eq("user_id", userId)
-        .in("status", ["expired", "cancelled", "past_due"])
+        // `active` is included on purpose: a period that has simply run out
+        // is still `active` until the daily sweep flips it. Excluding it made
+        // the demotion silent for up to ~19 hours after `period_end`.
+        .in("status", ["active", "expired", "cancelled", "past_due"])
         .order("period_end", { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle();
