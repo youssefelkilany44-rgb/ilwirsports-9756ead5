@@ -11,6 +11,9 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { computeVenuePeakStats } from "@/lib/venue-peak-stats";
 
+/** Access values that gate entry even when the session is listed as public. */
+const NON_PUBLIC_ACCESS = new Set(["invite_only", "invite-only", "private", "members_only", "request"]);
+
 const InputSchema = z.object({
   lat: z.number().gte(-90).lte(90),
   lng: z.number().gte(-180).lte(180),
@@ -46,19 +49,29 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
 
     let q = supabaseAdmin
       .from("sessions")
-      .select("id, sport_id, start_at, sports(name)", { count: "exact" })
+      .select("id, sport_id, start_at, access, sports(name)")
       .gte("lat", data.lat - delta)
       .lte("lat", data.lat + delta)
       .gte("lng", data.lng - delta)
       .lte("lng", data.lng + delta)
       .gte("start_at", monthStart)
       .lt("start_at", monthEnd)
+      // Public activity only. A private or club session happening at these
+      // coordinates is not public information, and counting it here let anyone
+      // map where people gather without seeing a single session.
+      .eq("visibility", "public")
       .neq("status", "cancelled");
 
     if (data.sportId) q = q.eq("sport_id", data.sportId);
 
-    const { data: rows, count } = await q.limit(200);
-    const sessionsThisMonth = count ?? rows?.length ?? 0;
+    const { data: rawRows } = await q.limit(200);
+    // visibility='public' is not the whole gate: access='private' / 'invite_only'
+    // on a public listing still requires the host to let you in, so those rows
+    // must not contribute to a public activity count either.
+    const rows = (rawRows ?? []).filter(
+      (r: any) => !NON_PUBLIC_ACCESS.has(String(r.access ?? "").toLowerCase()),
+    );
+    const sessionsThisMonth = rows.length;
 
     const upcomingRows = (rows ?? []).filter((r: any) => new Date(r.start_at) > now);
     const upcoming = upcomingRows.length;
@@ -110,3 +123,4 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
       prayerFriendly,
     };
   });
+
