@@ -28,7 +28,9 @@ async function count(sb: any, table: string, build: (q: any) => any): Promise<nu
   const { count: n, error } = await build(
     sb.from(table).select("id", { count: "exact", head: true }),
   );
-  if (error) throw new Error(`${table}: ${error.message}`);
+  // Never put the table name or the raw Postgres message in front of a staff
+  // member: the log keeps both, the caller gets a stable code.
+  if (error) { console.error("competitions hub count failed", table, error.message); throw new Error("hub_count_failed"); }
   return n ?? 0;
 }
 
@@ -230,7 +232,7 @@ export const adminResolveFlexDispute = createServerFn({ method: "POST" })
         dispute_note: null,
       })
       .eq("id", result.id);
-    if (upErr) throw new Error(upErr.message);
+    if (upErr) { console.error("competitions hub confirm failed", upErr.message); throw new Error("hub_confirm_failed"); }
     await sb.from("flex_matches").update({ status: "confirmed" }).eq("id", data.match_id);
 
     const m: any = match;
@@ -279,3 +281,4 @@ export const adminResolveFlexDispute = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
