@@ -490,7 +490,42 @@ export const getSeasonMvps = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    // The board belongs to the people in that season: its organizer, and the
+    // players on its teams. Before this, any signed-in caller could pass any
+    // season id and read how everyone in another league had voted. Season to
+    // teams is league_teams.season_id; teams to players is league_team_players.
+    const { data: season, error: seasonErr } = await (supabase as any)
+      .from("league_seasons")
+      .select("league_id, leagues(organizer_id, organizer_user_id)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if (seasonErr) throw new Error(seasonErr.message);
+    if (!season) throw new Error("Season not found");
+    const seasonLeague = (season as any).leagues ?? null;
+    const isOrganizer =
+      !!seasonLeague &&
+      (seasonLeague.organizer_id === userId || seasonLeague.organizer_user_id === userId);
+    if (!isOrganizer) {
+      const { data: teams, error: teamsErr } = await (supabase as any)
+        .from("league_teams")
+        .select("id")
+        .eq("season_id", data.season_id);
+      if (teamsErr) throw new Error(teamsErr.message);
+      const teamIds = ((teams ?? []) as { id: string }[]).map((t) => t.id);
+      let onRoster = false;
+      if (teamIds.length > 0) {
+        const { data: mine, error: mineErr } = await (supabase as any)
+          .from("league_team_players")
+          .select("id")
+          .in("team_id", teamIds)
+          .eq("user_id", userId)
+          .limit(1);
+        if (mineErr) throw new Error(mineErr.message);
+        onRoster = ((mine ?? []) as unknown[]).length > 0;
+      }
+      if (!onRoster) throw new Error("mvp_board_forbidden");
+    }
     // Aggregate-only path: season_mvp_counts is SECURITY DEFINER and returns
     // per-candidate vote counts without voter identity (league_mvp_votes row
     // reads are scoped to fixture participants/organizers).
@@ -526,3 +561,4 @@ export const getSeasonMvps = createServerFn({ method: "POST" })
       })),
     };
   });
+
