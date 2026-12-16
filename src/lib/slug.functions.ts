@@ -158,10 +158,15 @@ export const resolveUserHandle = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
     const db = await getPublicReadClient();
+    // Only a profile that chose to be public resolves by handle. The RLS policy
+    // already says (is_public OR self), but this path runs on the public read
+    // client and returns an id for whoever asks, so the filter is stated here
+    // too: resolving a handle must not confirm that a private player exists.
     const { data: row } = await db
       .from("profiles")
       .select("id, username, display_name")
       .eq("username", data.handle)
+      .eq("is_public", true)
       .maybeSingle();
     let profile = row;
     let viaAlias = false;
@@ -172,6 +177,7 @@ export const resolveUserHandle = createServerFn({ method: "GET" })
         const { data: byId } = await db.from("profiles")
           .select("id,username,display_name")
           .eq("id", retiredId)
+          .eq("is_public", true)
           .maybeSingle();
         profile = byId;
         viaAlias = !!byId;
@@ -259,3 +265,4 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
     }
     return { ok: true as const, slug: nextSlug, previousSlug: (session.slug as string | null) ?? null };
   });
+
