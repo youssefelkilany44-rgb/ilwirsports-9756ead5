@@ -11,6 +11,13 @@ import type { QueryClient } from "@tanstack/react-query";
  */
 export async function signOutEverywhere(queryClient?: QueryClient): Promise<void> {
   try {
+    // Mark the sign-out as deliberate so the auth-lapse sheet says "signed out"
+    // rather than "your session expired" when it appears on the next screen.
+    window.sessionStorage.setItem("ilwir:signed-out", "1");
+  } catch {
+    // Storage blocked (private mode): the sheet falls back to the lapse wording.
+  }
+  try {
     await supabase.auth.signOut();
   } catch {
     // An expired or missing session is already signed out.

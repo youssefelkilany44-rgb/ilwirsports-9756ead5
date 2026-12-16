@@ -25,6 +25,7 @@ export const sessionsLineupCopy = {
     "sessions.lineup.spot.pickFirst": "You are not in yet. Pick a spot and confirm to take your place.",
     "sessions.lineup.spot.selected": "Selected: {team} · {slot}",
     "sessions.lineup.spot.confirm": "Confirm",
+    "sessions.lineup.spot.pickFirstHint": "Pick a spot first - tap a slot or a bench place.",
     "sessions.lineup.spot.confirming": "Confirming…",
     "sessions.lineup.spot.close": "Not yet, do not add me",
     "sessions.lineup.spot.takeQuestion": "Take {slot}?",
