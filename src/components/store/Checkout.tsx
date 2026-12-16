@@ -1739,7 +1739,10 @@ function RealPaymentStep({
       )}
       {/* The last tap of the funnel must not sit under the fixed tab bar. 73px is the
           measured nav height at 390x844; the safe-area term covers the home indicator. */}
-      <div className="space-y-2 pb-[calc(73px+env(safe-area-inset-bottom))]">
+      <div
+        className="space-y-2"
+        style={{ paddingBottom: "calc(73px + env(safe-area-inset-bottom))" }}
+      >
       {showWhatsApp && !existingHitpayAttempt && !paymentInProgress && (
         <div className="space-y-2">
           <Button
@@ -1771,8 +1774,9 @@ function RealPaymentStep({
       )}
 
       {!embed && (existingHitpayAttempt || (!railResolutionFailed && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
+        <div style={{ position: "sticky", bottom: "calc(73px + env(safe-area-inset-bottom))" }}>
         <AsyncButton
-          className="w-full sticky bottom-[calc(73px+env(safe-area-inset-bottom))]"
+          className="w-full"
           onClick={async () => {
               if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
               if (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay"))) return;
@@ -1783,6 +1787,7 @@ function RealPaymentStep({
         >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : existingHitpayAttempt ? "Resume HitPay checkout" : t("checkout.paySecurely")}
         </AsyncButton>
+        </div>
       )}
       </div>
 
