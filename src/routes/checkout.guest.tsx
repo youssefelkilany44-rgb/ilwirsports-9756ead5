@@ -1,6 +1,6 @@
 import {guestReentryRequest,guestOriginalInput,matchesOriginalCheckoutRequest,freezeCheckoutRequest,type CheckoutReentryFields} from "@/lib/store/checkout-exact-reentry";
 import {replayGuestCheckoutCreation} from "@/lib/guest-checkout.functions";
-import {requireOriginalCheckoutCreationIdentity,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
+import {requireOriginalCheckoutCreationIdentity,checkoutIdentityStorage,type StoredCheckoutCreation} from "@/lib/store/checkout-creation-identity";
 import { readCheckoutCreationIdentity,rememberCheckoutCreation } from "@/lib/store/checkout-creation-identity";
 import {parseGuestCheckoutCreation} from "@/lib/store/checkout-request-contract";
 import type {CheckoutJourneyReply} from "@/lib/store/checkout-recovery-contract";
@@ -291,13 +291,13 @@ function GuestCheckoutPage() {
   // replay receipt. Reloads have no in-memory request and must use re-entry.
   const verifyExactGuest=async(request:GuestCheckoutCreationRequest,orderId:string,expectedToken?:string)=>{
     assertCurrent();
-    const stored=readCheckoutCreationIdentity(window.sessionStorage,actor,true);
+    const stored=readCheckoutCreationIdentity(checkoutIdentityStorage(true),actor,true);
     if(!stored||stored.order_id!==orderId||stored.creation_request_id!==request.creation_request_id||
        stored.creation_secret!==request.creation_secret||stored.quote_hash!==request.expected_quote_hash)
       throw new GuestOrderCreationUncertain();
     const result=await replayGuest({data:{order_id:orderId,checkout_request:request},fetch:createFreeClaimScopedFetch(actor,assertCurrent)});
     assertCurrent();
-    requireOriginalCheckoutCreationIdentity(window.sessionStorage,actor,true,stored,request.expected_quote_hash);
+    requireOriginalCheckoutCreationIdentity(checkoutIdentityStorage(true),actor,true,stored,request.expected_quote_hash);
     if(result.id!==orderId||result.creation_request_id!==request.creation_request_id||
        typeof result.guest_token!=="string"||!result.guest_token||
        (expectedToken!==undefined&&result.guest_token!==expectedToken)||
@@ -355,7 +355,7 @@ function GuestCheckoutPage() {
               data: { order_id: result.id, guest_token: result.guest_token, attribution: storedAttr as Record<string, unknown> },
             }).catch(() => {});
           }
-          rememberCheckoutCreation(window.sessionStorage,actor,true,identity,result.id);
+          rememberCheckoutCreation(checkoutIdentityStorage(true),actor,true,identity,result.id);
           const replayed=await verifyExactGuest(request,result.id,result.guest_token);
           if(replayed.status!=="pending")throw new GuestOrderCreationUncertain();
           if(replayed.total_cents!==result.total_cents||replayed.currency!==result.currency)throw new GuestOrderCreationUncertain();
@@ -366,7 +366,7 @@ function GuestCheckoutPage() {
         startPayment: async (args) => {
           assertCurrent();
           const request=exactPaymentRequest.current;
-          const stored=readCheckoutCreationIdentity(window.sessionStorage,actor,true);
+          const stored=readCheckoutCreationIdentity(checkoutIdentityStorage(true),actor,true);
           if(!request||!stored||stored.order_id!==args.data.order_id||stored.creation_request_id!==request.creation_request_id||
             stored.creation_secret!==request.creation_secret||stored.quote_hash!==request.expected_quote_hash)
             throw new GuestOrderCreationUncertain();
@@ -414,7 +414,7 @@ function GuestCheckoutPage() {
 
   const replayOriginal=async(saved:StoredCheckoutCreation,fields?:CheckoutReentryFields,restored?:CheckoutJourneyReply["original_request"])=>{
     assertCurrent();if(!saved.order_id)throw Error("checkout_replay_unavailable");
-    requireOriginalCheckoutCreationIdentity(window.sessionStorage,actor,true,saved,saved.quote_hash);
+    requireOriginalCheckoutCreationIdentity(checkoutIdentityStorage(true),actor,true,saved,saved.quote_hash);
     const request=restored?freezeCheckoutRequest(parseGuestCheckoutCreation(restored)):fields?(!missingKit&&items.length?freezeCheckoutRequest(guestReentryRequest(saved,fields,items)):null):
       matchesOriginalCheckoutRequest(saved,originalCreationRequest)?originalCreationRequest:null;
     if(!request)throw Error("checkout_replay_unavailable");
