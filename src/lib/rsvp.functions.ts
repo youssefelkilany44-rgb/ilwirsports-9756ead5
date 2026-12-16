@@ -247,15 +247,43 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data }): Promise<RsvpSummary> => {
+  .handler(async ({ data, context }): Promise<RsvpSummary> => {
+    const viewerId = (context as { userId: string }).userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
     const { data: sess } = await admin
       .from("sessions")
-      .select("capacity, min_confirmed")
+      .select("capacity, min_confirmed, host_id")
       .eq("id", data.session_id)
       .maybeSingle();
+
+    // Who may read who RSVP'd what.
+    //
+    // This function reads session_participants and profiles through the
+    // service-role client, so RLS is not the gate here. Before this check any
+    // signed-in user could pass any session id and receive every participant's
+    // RSVP choice, ETA, reconfirmation and arrival time - for a private session
+    // they were never invited to. The two callers are the host's attendance
+    // overview and the participant's own RSVP card, so the rule is: the host,
+    // someone actually joined to the session, or a platform admin.
+    const { data: viewerRow, error: viewerErr } = await admin
+      .from("session_participants")
+      .select("status")
+      .eq("session_id", data.session_id)
+      .eq("user_id", viewerId)
+      .maybeSingle();
+    if (viewerErr) throw new Error("rsvp_viewer_check_failed");
+    const isHost = sess?.host_id === viewerId;
+    const isParticipant =
+      viewerRow?.status === "joined" || viewerRow?.status === "attended";
+    if (!isHost && !isParticipant) {
+      const { data: isAdmin } = await admin.rpc("has_role", {
+        _user_id: viewerId,
+        _role: "admin",
+      });
+      if (!isAdmin) throw new Error("rsvp_forbidden");
+    }
 
     const { data: parts } = await admin
       .from("session_participants")
@@ -767,4 +795,5 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       ...provenance,
     });
   });
+
 
