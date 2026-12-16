@@ -192,38 +192,42 @@ export const createFirstArticle = createServerFn({ method: "POST" })
       retryOfAttemptId: data.retryOfAttemptId ?? null,
     };
 
-    // Idempotency: if a prior attempt with this clientAttemptId already
-    // succeeded, return that article instead of inserting a duplicate.
-    const { data: priorRows } = await supabaseAdmin
-      .from("admin_audit_log")
-      .select("resource_id, metadata, created_at")
-      .eq("action", "article.create_first_attempt")
-      .contains("metadata", { trace_id: traceId, outcome: "success" } as any)
-      .order("created_at", { ascending: false })
-      .limit(1);
-    const prior = (priorRows ?? [])[0] as any;
-    if (prior?.resource_id) {
-      const { data: existing } = await supabaseAdmin
-        .from("articles")
-        .select("id, slug, title, status, created_at")
-        .eq("id", prior.resource_id)
-        .maybeSingle();
-      if (existing) {
-        return {
-          ok: true as const,
-          transient: false,
-          statusCode: 200,
-          traceId,
-          article: existing,
-          creditDeduction: { attempted: false, deducted: false, reason: "idempotent-replay" },
-          auditLogged: true,
-          auditError: null,
-          idempotentReplay: true,
-        };
-      }
-    }
     try {
       await assertAdmin((context as any).userId);
+      // Idempotency runs after the admin check, not before it. It reads
+      // admin_audit_log and articles through the service-role client, so while it
+      // sat above the check any signed-in user who guessed a clientAttemptId was
+      // handed another author's draft id, slug, title, status and created_at.
+      // Idempotency: if a prior attempt with this clientAttemptId already
+      // succeeded, return that article instead of inserting a duplicate.
+      const { data: priorRows } = await supabaseAdmin
+        .from("admin_audit_log")
+        .select("resource_id, metadata, created_at")
+        .eq("action", "article.create_first_attempt")
+        .contains("metadata", { trace_id: traceId, outcome: "success" } as any)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const prior = (priorRows ?? [])[0] as any;
+      if (prior?.resource_id) {
+        const { data: existing } = await supabaseAdmin
+          .from("articles")
+          .select("id, slug, title, status, created_at")
+          .eq("id", prior.resource_id)
+          .maybeSingle();
+        if (existing) {
+          return {
+            ok: true as const,
+            transient: false,
+            statusCode: 200,
+            traceId,
+            article: existing,
+            creditDeduction: { attempted: false, deducted: false, reason: "idempotent-replay" },
+            auditLogged: true,
+            auditError: null,
+            idempotentReplay: true,
+          };
+        }
+      }
       const payload = firstArticlePayload(data.clientAttemptId);
       const {
         data: row,
@@ -1253,3 +1257,4 @@ export const getRelatedArticles = createServerFn({ method: "GET" })
 
     return related;
   });
+
