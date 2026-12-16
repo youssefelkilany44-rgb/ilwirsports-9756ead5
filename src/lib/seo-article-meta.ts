@@ -46,7 +46,42 @@ const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
  * can be pulled from the index in one line, and sitemap-blog.xml filters on
  * isLegacyNoindexed so a noindex page can never be submitted again.
  */
-export const LEGACY_NOINDEX = new Set<string>([]);
+export const LEGACY_NOINDEX = new Set<string>([
+  // Re-applied 2026-12-17 (AdSense lane, owner-approved): these are the
+  // thinnest pages in sitemap-blog.xml, 441 to 735 words, against the
+  // /editorial-policy promise that template pages stay out of search until
+  // they are real. `follow` stays on so their links still pass. Removing a
+  // path here puts it back in the sitemap in the same commit.
+  "/blog/padel-malaysia-2026-guide",
+  "/blog/padel-subang-where-to-play",
+  "/blog/subang-futsal-playbook",
+  "/blog/futsal-tactics-5-a-side-guide",
+  "/blog/badminton-petaling-jaya-courts",
+  "/blog/kl-padel-court-guide",
+  "/blog/sunway-pickleball-scene",
+  "/blog/bangsar-running-routes",
+  "/blog/halal-sports-nutrition-malaysia",
+  "/blog/how-to-host-your-first-sports-session",
+  "/blog/sports-community-malaysia",
+  "/blog/women-sports-malaysia",
+  "/blog/sports-near-me-malaysia",
+];
+
+/**
+ * Blog posts that are now permanent redirects, not pages. Their route files
+ * throw a 301 before rendering, so they must never be advertised in
+ * sitemap-blog.xml — a sitemap entry that answers 301 is the same
+ * contradiction as one that answers noindex.
+ */
+export const REDIRECTED_BLOG_PATHS = new Set<string>([
+  "/blog/best-futsal-courts-kuala-lumpur",
+  "/blog/pj-badminton-hall-reviews",
+  "/blog/match-day-prayer-scheduling",
+]);
+
+export function isRedirectedBlogPath(path: string): boolean {
+  return REDIRECTED_BLOG_PATHS.has(path);
+}
 
 export function isLegacyNoindexed(path: string): boolean {
   return LEGACY_NOINDEX.has(path);
