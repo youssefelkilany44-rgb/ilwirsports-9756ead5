@@ -1,7 +1,7 @@
 import * as React from "react";
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -19,6 +19,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
+import { signOutEverywhere } from "@/lib/sign-out";
+import { LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/settings/account")({
   beforeLoad: () => requireAuthClient(),
@@ -121,8 +123,41 @@ function AccountSettingsPage() {
             ))}
           </ul>
         </motion.section>
+
+        <SignOutCard />
       </main>
     </div>
+  );
+}
+
+/* -------------------------------- Sign out -------------------------------- */
+
+function SignOutCard() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <section className="mt-4 rounded-3xl border border-rose-400/25 bg-rose-400/5 p-4">
+      <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-rose-300">
+        Sign out
+      </h2>
+      <p className="mt-1 text-xs text-mist">
+        Signs this device out and clears what it was showing. Your account and orders stay as they are.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await signOutEverywhere(queryClient);
+          navigate({ to: "/" });
+        }}
+        className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-400/40 bg-rose-400/10 px-4 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/20 disabled:opacity-60"
+      >
+        <LogOut className="h-4 w-4" />
+        {busy ? "Signing out…" : "Sign out"}
+      </button>
+    </section>
   );
 }
 

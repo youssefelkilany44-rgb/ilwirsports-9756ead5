@@ -51,6 +51,11 @@ export function SessionReviewPublicReader({
   const story = recap ? recapStoryView(recap.story) : null;
   const start = formatMytLabel(recap?.session.start_at);
   const end = formatMytLabel(recap?.session.end_at);
+  // A session that has not happened yet must not read as finished. The page is
+  // public and indexable, and "Session finished" about a future match is a
+  // false record that reads as generated copy.
+  const endMs = recap?.session.end_at ? Date.parse(recap.session.end_at) : Number.NaN;
+  const hasEnded = Number.isFinite(endMs) ? Date.now() >= endMs : true;
   const venue = [recap?.session.venue_name, recap?.session.city].filter(Boolean).join(" · ");
   const writeUp = recap?.writeUp?.trim() || "";
   const verified = (recap?.reviews ?? []).filter((r) => r.review_text?.trim()).slice(0, 2);
@@ -108,7 +113,11 @@ export function SessionReviewPublicReader({
                 You can still explore the verified recap and share your own experience below.
               </p>
             )}
-            {end && <p className="text-xs text-mist">Session finished: {end}</p>}
+            {end && (
+              <p className="text-xs text-mist">
+                {hasEnded ? "Session finished" : "Scheduled to finish"}: {end}
+              </p>
+            )}
           </section>
         ) : (
           <section role="status" className="space-y-2 text-sm leading-7 text-mist">

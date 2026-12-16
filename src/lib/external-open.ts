@@ -209,10 +209,23 @@ export function whatsappNativeUrl(text: string): string {
   return `whatsapp://send?text=${encodeURIComponent(text)}`;
 }
 
+/** The browser link. Used when the app handoff does not take. */
+export function whatsappWebUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
 export function whatsappShareUrl(
   text: string,
-  _platform: WhatsAppPlatform = detectWhatsAppPlatform(),
+  platform: WhatsAppPlatform = detectWhatsAppPlatform(),
 ): string {
+  const encoded = encodeURIComponent(text);
+  // Android browsers increasingly refuse a bare `whatsapp://` from a link and
+  // land the user on nothing. An explicit intent names the package, so the OS
+  // either opens WhatsApp or tells us it cannot. The watchdog still falls back
+  // to wa.me when nothing takes it.
+  if (platform === "android") {
+    return `intent://send?text=${encoded}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
+  }
   return whatsappNativeUrl(text);
 }
 
@@ -287,7 +300,9 @@ type FallbackCtx = {
 function shareFallback(text: string): WhatsAppFallbackSpec {
   return {
     copyText: text,
-    retryUrl: whatsappNativeUrl(text),
+    // wa.me, not the scheme: this is the path taken when the scheme did not
+    // hand off, so repeating the thing that failed would fail again.
+    retryUrl: whatsappWebUrl(text),
     title: "Caption copied — paste into WhatsApp",
     description: (reason) =>
       reason === "webview_no_handoff"

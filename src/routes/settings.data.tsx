@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ChevronRight, Check, Database, Download, Eye, FileJson, Loader2, Lock, ShieldAlert, Trash2, UserX, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +13,8 @@ import { useI18n } from "@/lib/i18n";
 import { exportMyData, getDeletionStatus } from "@/lib/account.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { signOutEverywhere } from "@/lib/sign-out";
+import { LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/settings/data")({
   beforeLoad: () => requireAuthClient(),
@@ -338,6 +341,8 @@ function DataSettingsPage() {
             <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5 rtl:rotate-180" />
           </motion.div>
         </Link>
+
+        <SignOutRow />
       </main>
     </div>
   );
@@ -452,4 +457,36 @@ function relativeTime(iso: string): string {
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d ago`;
   return new Date(iso).toLocaleDateString();
+}
+
+/* -------------------------------- Sign out -------------------------------- */
+
+function SignOutRow() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="mt-4 rounded-3xl border border-rose-400/25 bg-rose-400/5 p-4">
+      <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-rose-300">
+        Sign out
+      </h2>
+      <p className="mt-1 text-xs text-mist">
+        Ends this session on this device and clears what it was showing. Nothing is deleted from
+        your account.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await signOutEverywhere(queryClient);
+          navigate({ to: "/" });
+        }}
+        className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-400/40 bg-rose-400/10 px-4 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/20 disabled:opacity-60"
+      >
+        <LogOut className="h-4 w-4" />
+        {busy ? "Signing out…" : "Sign out"}
+      </button>
+    </section>
+  );
 }

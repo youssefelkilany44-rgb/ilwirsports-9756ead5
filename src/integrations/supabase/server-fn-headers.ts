@@ -20,9 +20,27 @@ const RETRY_DELAYS_MS = [0, 50, 200];
 // session and don't need to be reported.
 let firstDelayLogged = false;
 
+// Supabase persists the session under `sb-<ref>-auth-token`. If that key is not
+// there, there is nothing to hydrate: the retry loop below would only sleep
+// (~250ms per call) waiting for a session that cannot appear. That wait ran on
+// every server fn for every signed-out visitor, including public reads.
+function hasPersistedSession(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.endsWith("-auth-token")) return true;
+    }
+  } catch {
+    // storage blocked (private mode): fall through to the normal retry loop
+    return true;
+  }
+  return false;
+}
+
 export async function getAccessTokenWithRetry(): Promise<string | null> {
   const start = typeof performance !== "undefined" ? performance.now() : Date.now();
   let attempts = 0;
+  const persisted = hasPersistedSession();
   for (let i = 0; i < RETRY_DELAYS_MS.length; i++) {
     if (RETRY_DELAYS_MS[i] > 0) {
       await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[i]));
@@ -56,6 +74,10 @@ export async function getAccessTokenWithRetry(): Promise<string | null> {
     } catch {
       // ignore and retry
     }
+    // The first attempt has already asked for the session. With nothing
+    // persisted, the remaining attempts are pure sleep for a session that
+    // cannot exist. Signed-in users keep the full retry protection.
+    if (!persisted) return null;
   }
   return null;
 }

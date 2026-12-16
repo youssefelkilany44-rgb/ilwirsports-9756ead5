@@ -10,7 +10,7 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { fetchLiveStorefrontHome } from "@/components/store/useStorefrontData";
-import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
+import { withDeadline } from "@/lib/ssr-deadline";
 
 export const Route = createFileRoute("/_tabs/store")({
   // The public Store loader fetches its own server projection (not just React Query).
@@ -30,7 +30,11 @@ export const Route = createFileRoute("/_tabs/store")({
   // Bound SSR cold reads; failures degrade to the original client query.
   loader: () => {
     const read = fetchLiveStorefrontHome().catch(() => null);
-    return withDeadline(read, SSR_LOADER_DEADLINE_MS, null, "public-storefront");
+    // 1.5s: a slow catalogue read must not hold the tab on "Opening Store...".
+    // The Storefront client query takes over and fills the grid when it lands
+    // (initialHome is only a seed, and a null seed is the same path a failed
+    // read already took).
+    return withDeadline(read, 1_500, null, "public-storefront");
   },
   validateSearch: (s: Record<string, unknown>) =>
     z

@@ -26,6 +26,23 @@ export const Route = createFileRoute("/session_/$slug/review")({
     }
     if (!preview) return { sessionId: null, title: "Session", recap: null, article: null, storySlug: null, adSlotId: null };
     if (!preview.found) throw notFound();
+    // A review page must not exist before the match has finished. Rendering
+    // "Session finished" plus a generated article for a future session makes a
+    // public, indexable page that states something untrue, and it is exactly
+    // the thin auto-generated content an ad review rejects. The review window
+    // already refuses submissions early; the page and its article now wait too.
+    const endMs = preview.endAt ? Date.parse(preview.endAt) : Number.NaN;
+    const hasFinished = Number.isFinite(endMs) && Date.now() >= endMs;
+    if (!hasFinished) {
+      return {
+        sessionId: preview.id,
+        title: preview.title,
+        recap: null,
+        article: null,
+        storySlug: null,
+        adSlotId: null,
+      };
+    }
     // The public, shareable slug route must SSR the same full article as the
     // internal UUID route. Loading it only in a client query leaves search
     // crawlers and non-JS readers with an empty matchday journal shell.

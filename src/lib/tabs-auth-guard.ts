@@ -65,7 +65,16 @@ export function isCommerceBrowsePath(pathname: string): boolean {
  */
 export function isBrowseWithoutOnboardingPath(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return isCommerceBrowsePath(path) || path === "/sessions" || path.startsWith("/sessions/");
+  return (
+    isCommerceBrowsePath(path) ||
+    path === "/sessions" ||
+    path.startsWith("/sessions/") ||
+    // The account page is the one place a half-finished profile can still
+    // reach its own settings and sign out. Gating it dropped a signed-in
+    // member into a six-step flow with no exit.
+    path === "/profile" ||
+    path.startsWith("/settings")
+  );
 }
 
 /**

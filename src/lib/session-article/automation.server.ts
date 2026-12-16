@@ -73,6 +73,17 @@ function isPrivateSession(session: SessionRow): boolean {
   );
 }
 
+/**
+ * A story about a fixture that has not been played describes something that has
+ * not happened. Nothing may be published about a session before this is true.
+ */
+export function hasSessionEnded(session: { status?: string | null; end_at?: string | null }): boolean {
+  if (["cancelled", "canceled"].includes(String(session.status ?? "").toLowerCase())) return false;
+  if (session.status === "completed") return true;
+  const endMs = session.end_at ? Date.parse(session.end_at) : Number.NaN;
+  return Number.isFinite(endMs) && endMs <= Date.now();
+}
+
 function slugify(value: unknown): string { return slugifyArticle(String(value ?? "")) || "session-story"; }
 
 function initialFacts(session: SessionRow): SessionArticleFacts {
@@ -117,10 +128,13 @@ function factsHash(facts: SessionArticleFacts): string {
 
 function articlePayload(session: SessionRow, facts: SessionArticleFacts, slug: string) {
   const template = renderSessionArticleTemplate(facts);
-  const status = isPrivateSession(session) ? "draft" : "published";
+  // A story about a fixture that has not been played describes something that
+  // has not happened, with template placeholders where the report will go. It
+  // is created as a draft and published when the session ends, not at booking.
+  const status = isPrivateSession(session) || !hasSessionEnded(session) ? "draft" : "published";
   const metadata = {
     session_article: true,
-    ai_status: status === "published" ? "pending" : "skipped_private",
+    ai_status: isPrivateSession(session) ? "skipped_private" : "pending",
     facts_hash: factsHash(facts),
     auto: true,
     // Session stories are gated by is_session_article_noindex. Marking them
@@ -563,7 +577,7 @@ async function refreshFactsForArticle(
     if (error) throw new Error("Could not record changed source facts for a locked article.");
     return { ...article, metadata: nextMetadata };
   }
-  const status = facts.session.isPublic ? "published" : "draft";
+  const status = facts.session.isPublic && facts.session.is_ended === true ? "published" : "draft";
   const next = {
     title: template.title,
     excerpt: template.excerpt,
@@ -575,7 +589,7 @@ async function refreshFactsForArticle(
       ...metadata,
       enriched: true,
       facts_hash: hash,
-      ai_status: status === "published" ? "pending" : "skipped_private",
+      ai_status: facts.session.isPublic ? "pending" : "skipped_private",
       ai_attempts: 0,
       ai_error: null,
       ai_retry_after: null,

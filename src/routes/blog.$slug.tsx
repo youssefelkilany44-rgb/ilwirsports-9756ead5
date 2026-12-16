@@ -100,6 +100,10 @@ export const Route = createFileRoute("/blog/$slug")({
       throw notFound();
     }
     if (!article) throw notFound();
+    // A session story must not be served before the match has been played: it
+    // describes a fixture that has not happened, with template placeholders
+    // where the report will go. Same rule the review page follows.
+    if (article.session_id && article.session_ended === false) throw notFound();
     const [related, rails] = await Promise.all([
       withDeadline(
         getRelatedArticles({

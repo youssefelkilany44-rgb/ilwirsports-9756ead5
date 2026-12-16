@@ -182,6 +182,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { tickFor, type TickPayment } from "@/lib/lineup/payment-tick";
 import { lineupSlotLabel } from "@/lib/lineup/formations";
 
+// A join that has not answered in twenty seconds is not going to.
+const JOIN_TIMEOUT_MS = 20_000;
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 installManageSessionHydrationProbe("route:sessions.$sessionId");
@@ -1123,6 +1126,9 @@ function SessionDetailPageInner() {
   }
 
   async function doJoin(options: { suppressUnknownToast?: boolean; deferProfileSheet?: boolean; deferPaymentChoice?: boolean; halves_selected?: number } = {}) {
+    // Evidence first: three candidate causes for the dead join and no record of
+    // which path ran. One line here names it next time.
+    console.info("[join] doJoin entered", { session_id: sessionId });
     // Reentrance guard: prevents double-fire of join_attempt/join_success when
     // realtime invalidations or rapid taps re-enter doJoin before the first
     // call resolves.
@@ -1147,7 +1153,16 @@ function SessionDetailPageInner() {
     });
     try {
       const chosenHalves = options.halves_selected ?? pendingSplitHalvesChoiceRef.current;
-      const r: any = await join({ data: chosenHalves == null ? { id: sessionId } : { id: sessionId, halves_selected: chosenHalves } });
+      // A join that never settles leaves the button spinning with no way to
+      // tell whether the place was taken. Bound it: a timeout throws into the
+      // existing catch, which already turns a throw into the "join unconfirmed,
+      // check status" toast, so a hang becomes visible and retryable.
+      const r: any = await Promise.race([
+        join({ data: chosenHalves == null ? { id: sessionId } : { id: sessionId, halves_selected: chosenHalves } }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("join_unconfirmed_timeout")), JOIN_TIMEOUT_MS),
+        ),
+      ]);
       if (r?.error) {
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
@@ -1734,6 +1749,7 @@ function SessionDetailPageInner() {
   }
 
   async function confirmJoinIntent() {
+    console.info("[join] confirmJoinIntent entered", { session_id: sessionId });
     // R206: public ID-only links are rendered during SSR without a client
     // beforeLoad redirect. After the Dua, verify the actor before either
     // opening a position picker or calling the authoritative join RPC.

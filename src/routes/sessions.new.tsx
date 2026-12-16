@@ -176,6 +176,38 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export const SEED_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/;
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * A seed title carries a weekday ("Friday Night Futsal"), but the date is chosen
+ * separately. Left alone, a host who books a Thursday gets a card that says
+ * Friday. The weekday has to follow the date it belongs to.
+ */
+export function alignSeedToDate(seed: string, startAt: string): string {
+  if (!seed) return seed;
+  const when = startAt ? new Date(startAt) : null;
+  if (!when || isNaN(when.getTime())) return seed;
+  if (!SEED_WEEKDAY.test(seed)) return seed;
+  return seed.replace(SEED_WEEKDAY, WEEKDAY_NAMES[when.getDay()]);
+}
+
+/**
+ * True when `title` is this seed with any weekday in its weekday slot - i.e. a
+ * seed we generated, not words the host typed. Any weekday, because a title
+ * already aligned to an earlier date must still be recognised as derived.
+ */
+export function isSeedDerived(title: string, seed: string): boolean {
+  if (!seed) return false;
+  if (!SEED_WEEKDAY.test(seed)) return title === seed;
+  const escaped = seed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = escaped.replace(
+    SEED_WEEKDAY,
+    "(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)",
+  );
+  return new RegExp(`^${pattern}$`).test(title);
+}
+
 const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
 
 const DEFAULT_FORM = {
@@ -589,6 +621,22 @@ function NewSessionEditor() {
 
   const sportMeta = getSportMeta(form.sport_name);
 
+  // Keep a seed-derived weekday in step with the date. Anything the host typed
+  // is never touched: the title only moves while it still matches a seed.
+  useEffect(() => {
+    if (!sportMeta) return;
+    setForm((f: any) => {
+      if (f.title_locked) return f;
+      const seeds: string[] = sportMeta.titleSeeds ?? [];
+      const current = (f.title ?? "").trim();
+      if (!current) return f;
+      const seed = seeds.find((s) => isSeedDerived(current, s));
+      if (!seed) return f;
+      const aligned = alignSeedToDate(seed, f.start_at);
+      return aligned === f.title ? f : { ...f, title: aligned };
+    });
+  }, [form.start_at, sportMeta?.name]);
+
   // AI suggestions: when sport changes, gently nudge capacity & duration & title,
   // and seed the per-sport defaults so the SportSettingsPanel never starts empty.
   useEffect(() => {
@@ -599,7 +647,7 @@ function NewSessionEditor() {
       // title manually. Stash the previous title so an Undo button can revert.
       if (!f.title_locked) {
         next.title_prev = f.title ?? "";
-        next.title = sportMeta.titleSeeds[0];
+        next.title = alignSeedToDate(sportMeta.titleSeeds[0], f.start_at);
       }
       // nudge capacity to recommended if the user hasn't strayed far
       if (
@@ -1706,16 +1754,19 @@ function BasicsStep({
 
         {titleSuggestions.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {titleSuggestions.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => update({ title: t })}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-glow transition hover:bg-emerald-core/20"
-              >
-                <DiamondIcon className="h-3 w-3" still /> {t}
-              </button>
-            ))}
+            {titleSuggestions.map((seed) => {
+              const label = alignSeedToDate(seed, form.start_at);
+              return (
+                <button
+                  key={seed}
+                  type="button"
+                  onClick={() => update({ title: label })}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-glow transition hover:bg-emerald-core/20"
+                >
+                  <DiamondIcon className="h-3 w-3" still /> {label}
+                </button>
+              );
+            })}
           </div>
         )}
       </Field>
@@ -1797,6 +1848,9 @@ function BasicsStep({
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
           {t("sessions.create.quickSchedule.label")}
         </p>
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          Any time can be entered - pick a chip for speed, or type the time in the field above.
+        </p>
         <div className="flex flex-wrap gap-1.5">
           {[
             { label: t("sessions.create.date.today"), days: 0 },
@@ -1833,10 +1887,16 @@ function BasicsStep({
         </div>
         <div className="flex flex-wrap gap-1.5">
           {[
+            // A host on a phone should not have to reach the native picker to
+            // book a morning or an afternoon game.
+            { label: "8:00 AM", h: 8, m: 0 },
+            { label: "2:00 PM", h: 14, m: 0 },
+            { label: "6:00 PM", h: 18, m: 0 },
             { label: "8:00 PM", h: 20, m: 0 },
             { label: "8:30 PM", h: 20, m: 30 },
             { label: "9:00 PM", h: 21, m: 0 },
             { label: "9:30 PM", h: 21, m: 30 },
+            { label: "10:00 PM", h: 22, m: 0 },
           ].map((slot) => (
             <button
               key={slot.label}

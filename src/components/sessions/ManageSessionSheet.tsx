@@ -2435,6 +2435,8 @@ function AccessView({
     "image/webp",
   ]);
   const MAX_QR_BYTES = 5 * 1024 * 1024;
+  // An upload that has not settled in a minute is not going to.
+  const QR_UPLOAD_TIMEOUT_MS = 60_000;
 
   function humanizeError(e: any): string {
     const raw = String(e?.message ?? e ?? "").trim();
@@ -2498,9 +2500,21 @@ function AccessView({
       const ext = (file.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${session.id}-${Date.now()}.${ext}`;
       setQrProgress(30);
-      const up = await supabase.storage
-        .from("manual-payments")
-        .upload(path, file, { contentType: file.type, upsert: false });
+      // A stalled upload never settles, so the catch below never runs: the host
+      // sees the new QR on their own screen while the stored row still points at
+      // the old one, and players keep getting the old payment image. Race it, so
+      // a dead connection reverts the preview and says so instead of hanging.
+      const up = await Promise.race([
+        supabase.storage
+          .from("manual-payments")
+          .upload(path, file, { contentType: file.type, upsert: false }),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Upload timed out. Check your connection and try again.")),
+            QR_UPLOAD_TIMEOUT_MS,
+          ),
+        ),
+      ]);
       if (up.error) throw up.error;
       setQrProgress(70);
       const { data: signed } = await supabase.storage
