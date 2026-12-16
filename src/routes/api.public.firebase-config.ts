@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { bootTraceHeaders } from "@/lib/boot-trace.server";
 
 /**
  * Serves the Firebase Web SDK config to the client and service worker.
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/api/public/firebase-config")({
         return Response.json(cfg, {
           headers: {
             "cache-control": "public, max-age=300",
+            ...bootTraceHeaders(),
           },
         });
       },
