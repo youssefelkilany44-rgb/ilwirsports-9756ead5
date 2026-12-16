@@ -32,6 +32,23 @@ export type PublicSessionPreviewData = {
   isPublic: boolean;
 };
 
+/**
+ * Loader-supplied public fields for the first paint. Every field is optional
+ * and nullable: a degraded SSR read returns nothing for some of them, and the
+ * live preview query fills the rest once it lands.
+ */
+export type PublicSessionPreviewSeed = {
+  title?: string | null;
+  sportName?: string | null;
+  venueName?: string | null;
+  startAt?: string | null;
+  hostName?: string | null;
+  capacity?: number | null;
+  feeCents?: number | null;
+  currency?: string | null;
+  minSkill?: string | null;
+};
+
 export function PublicSessionPreview({
   data,
   initialPreview,
@@ -42,7 +59,7 @@ export function PublicSessionPreview({
 }: {
   data: PublicSessionPreviewData | null;
   /** Safe public fields resolved in the SSR loader while the live preview hydrates. */
-  initialPreview?: Pick<Partial<PublicSessionPreviewData>, "title" | "sportName" | "venueName" | "startAt"> | null;
+  initialPreview?: PublicSessionPreviewSeed | null;
   loading: boolean;
   /** Path to resume after login, e.g. `/session/friday-futsal-kl`. */
   redirectPath: string;
@@ -56,14 +73,20 @@ export function PublicSessionPreview({
   const publicSport = data?.sportName ?? initialPreview?.sportName ?? null;
   const publicVenue = data?.venueName ?? initialPreview?.venueName ?? null;
   const publicStartAt = data?.startAt ?? initialPreview?.startAt ?? null;
+  const publicHost = data?.hostName ?? initialPreview?.hostName ?? null;
+  const publicCapacity = data?.capacity ?? initialPreview?.capacity ?? null;
+  const publicMinSkill = data?.minSkill ?? initialPreview?.minSkill ?? null;
+  const publicFeeCents = data?.feeCents ?? initialPreview?.feeCents ?? null;
+  const publicCurrency = data?.currency ?? initialPreview?.currency ?? null;
   // Fixed SSR/browser display: the server may run UTC and the viewer
   // may be overseas. The session is in Malaysia, so always label MYT.
   const whenLabel = formatPublicSessionWhenMYT(publicStartAt);
-  const feeLabel = data
-    ? data.feeCents <= 0
-      ? "Free"
-      : `${data.currency} ${(data.feeCents / 100).toFixed(2)}`
-    : null;
+  const feeLabel =
+    publicFeeCents === null
+      ? null
+      : publicFeeCents <= 0
+        ? "Free"
+        : `${publicCurrency ?? "MYR"} ${(publicFeeCents / 100).toFixed(2)}`;
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background">
@@ -106,9 +129,9 @@ export function PublicSessionPreview({
           {publicTitle ?? (loading ? "Loading session…" : "Session unavailable")}
         </motion.h1>
 
-        {data?.hostName && (
+        {publicHost && (
           <p className="mt-2 text-sm text-mist">
-            Hosted by <span className="text-pearl">{data.hostName}</span>
+            Hosted by <span className="text-pearl">{publicHost}</span>
           </p>
         )}
 
@@ -142,15 +165,15 @@ export function PublicSessionPreview({
           {whenLabel && (
             <Row icon={<Calendar className="h-3.5 w-3.5" />} label="When" value={whenLabel} />
           )}
-          {data && (
+          {publicCapacity !== null && (
             <Row
               icon={<Users className="h-3.5 w-3.5" />}
               label="Capacity"
-              value={`Up to ${data.capacity} players`}
+              value={`Up to ${publicCapacity} players`}
             />
           )}
-          {data?.minSkill && (
-            <Row icon={<Trophy className="h-3.5 w-3.5" />} label="Skill" value={data.minSkill} />
+          {publicMinSkill && (
+            <Row icon={<Trophy className="h-3.5 w-3.5" />} label="Skill" value={publicMinSkill} />
           )}
           {feeLabel && (
             <Row icon={<DiamondIcon className="h-3.5 w-3.5" />} label="Fee" value={feeLabel} />
