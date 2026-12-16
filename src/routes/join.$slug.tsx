@@ -148,9 +148,10 @@ export const Route = createFileRoute("/join/$slug")({
     };
   },
   component: JoinSlugPage,
-  // A dead invite link is its own dead end: say the link is wrong rather than
-  // borrowing the generic "page not found" copy, and keep the exit to sessions.
-  notFoundComponent: JoinInviteNotFound,
+  // No route-level notFoundComponent here on purpose. /session/$slug returns a
+  // real 404 with only the root not-found component; giving this route its own
+  // made the router render it inside the route tree and answer 200 with the
+  // shell instead. Correct status beats bespoke copy.
 });
 
 function JoinSlugPage() {
@@ -322,32 +323,6 @@ function JoinEndedState({ title, endedAt }: { title: string | null; endedAt: str
             Sessions near you
           </Link>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function JoinInviteNotFound() {
-  return (
-    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
-      <div className="max-w-md">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          {APP_BRAND}
-        </p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
-          This invite link is not valid
-        </h1>
-        <p className="mt-2 text-sm text-mist">
-          The link may be mistyped, or the session it pointed at was removed. Ask the host for a
-          fresh link, or find a session to join.
-        </p>
-        <Link
-          to="/sessions"
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
-        >
-          <Compass className="h-4 w-4" />
-          Discover sessions
-        </Link>
       </div>
     </div>
   );
