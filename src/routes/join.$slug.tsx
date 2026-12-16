@@ -6,7 +6,7 @@
  * visitors are routed to the canonical session screen with a `?source=join`
  * attribution flag for downstream analytics.
  */
-import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
+import { formatPublicSessionWhenMYT } from "@/lib/session-preview-time";
 
 /**
  * Spec 016 FR-016-21: the invite link is what hosts actually share, so its
@@ -74,7 +75,15 @@ export const Route = createFileRoute("/join/$slug")({
         null,
         "join.$slug preview",
       );
-      if (!res?.found) return { preview: null };
+      // A degraded read (deadline hit) keeps the shell so a slow database
+      // never 404s a live invite. A definitive miss is a real 404, decided on
+      // the server, so a mistyped or dead link never flashes an invitation.
+      if (!res) return { preview: null };
+      if (!res.found) throw notFound();
+      const endedAt = res.endAt ?? null;
+      const isEnded =
+        res.status === "completed" ||
+        (!!endedAt && Number.isFinite(Date.parse(endedAt)) && Date.parse(endedAt) < Date.now());
       return {
         preview: {
           id: res.id ?? null,
@@ -87,6 +96,9 @@ export const Route = createFileRoute("/join/$slug")({
           feeCents: res.feeCents ?? null,
           currency: res.currency ?? null,
           minSkill: res.minSkill ?? null,
+          status: res.status ?? null,
+          endAt: endedAt,
+          isEnded,
           canonicalSlug: res.slug ?? params.slug,
         },
       };
@@ -125,6 +137,9 @@ export const Route = createFileRoute("/join/$slug")({
     };
   },
   component: JoinSlugPage,
+  // A dead invite link is its own dead end: say the link is wrong rather than
+  // borrowing the generic "page not found" copy, and keep the exit to sessions.
+  notFoundComponent: JoinInviteNotFound,
 });
 
 function JoinSlugPage() {
@@ -203,6 +218,12 @@ function JoinSlugPage() {
     );
   }
 
+  // An ended session must never invite a stranger to sign in: the state is
+  // decided from loader data, so it is true in the server-rendered HTML.
+  if (initialPreview?.isEnded) {
+    return <JoinEndedState title={initialPreview.title ?? null} endedAt={initialPreview.endAt ?? null} />;
+  }
+
   if (!initialPreview?.id && !q.isLoading && q.data && !q.data.found && !previewUnavailable) {
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
@@ -258,5 +279,65 @@ function JoinSlugPage() {
       redirectPath={`/join/${slug}`}
       kind="join"
     />
+  );
+}
+
+
+function JoinEndedState({ title, endedAt }: { title: string | null; endedAt: string | null }) {
+  const when = formatPublicSessionWhenMYT(endedAt);
+  return (
+    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+      <div className="max-w-md">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This session has ended</h1>
+        <p className="mt-2 text-sm text-mist">
+          {title ? `${title} finished` : "This session finished"}
+          {when ? ` ${when}.` : "."} Joining is closed, so there is nothing to sign in for.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <Link
+            to="/sessions"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+          >
+            <Compass className="h-4 w-4" />
+            Find the next session
+          </Link>
+          <Link
+            to="/sessions/map"
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-core px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-pearl"
+          >
+            Sessions near you
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JoinInviteNotFound() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
+      <div className="max-w-md">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+          This invite link is not valid
+        </h1>
+        <p className="mt-2 text-sm text-mist">
+          The link may be mistyped, or the session it pointed at was removed. Ask the host for a
+          fresh link, or find a session to join.
+        </p>
+        <Link
+          to="/sessions"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+        >
+          <Compass className="h-4 w-4" />
+          Discover sessions
+        </Link>
+      </div>
+    </div>
   );
 }
