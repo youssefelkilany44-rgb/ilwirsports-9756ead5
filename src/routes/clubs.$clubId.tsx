@@ -122,6 +122,11 @@ export const Route = createFileRoute("/clubs/$clubId")({
           ]
         : []),
       { name: "twitter:image", content: shareImage },
+      // The /clubs/<slug> app page duplicates /club/<slug>, which is the page the
+      // sitemap names and the one written for search. Keep this page for the app,
+      // keep it out of the index. Robots goes last: when two robots tags render,
+      // the last one is the one that counts.
+      { name: "robots", content: "noindex, follow" },
     ];
     const scripts = p
       ? [
