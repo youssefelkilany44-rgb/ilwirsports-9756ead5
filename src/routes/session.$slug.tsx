@@ -48,6 +48,10 @@ export const Route = createFileRoute("/session/$slug")({
         status: res.status,
         sportName: res.sportName,
         hostName: res.hostName,
+        capacity: res.capacity,
+        feeCents: res.feeCents,
+        currency: res.currency,
+        minSkill: res.minSkill,
         canonicalSlug: res.slug ?? params.slug,
       },
     };
