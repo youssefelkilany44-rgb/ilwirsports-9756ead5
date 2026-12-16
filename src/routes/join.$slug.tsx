@@ -68,43 +68,48 @@ export const JOIN_CLIENT_PREVIEW_MS = 6_000;
 
 export const Route = createFileRoute("/join/$slug")({
   loader: async ({ params }) => {
+    let res: Awaited<ReturnType<typeof previewSessionBySlug>> | null = null;
     try {
-      const res = await withDeadline(
+      res = await withDeadline(
         previewSessionBySlug({ data: { slug: params.slug } }),
         JOIN_SSR_PREVIEW_MS,
         null,
         "join.$slug preview",
       );
-      // A degraded read (deadline hit) keeps the shell so a slow database
-      // never 404s a live invite. A definitive miss is a real 404, decided on
-      // the server, so a mistyped or dead link never flashes an invitation.
-      if (!res) return { preview: null };
-      if (!res.found) throw notFound();
-      const endedAt = res.endAt ?? null;
-      const isEnded =
-        res.status === "completed" ||
-        (!!endedAt && Number.isFinite(Date.parse(endedAt)) && Date.parse(endedAt) < Date.now());
-      return {
-        preview: {
-          id: res.id ?? null,
-          title: res.title ?? null,
-          startAt: res.startAt ?? null,
-          venueName: res.venueName ?? null,
-          sportName: res.sportName ?? null,
-          hostName: res.hostName ?? null,
-          capacity: res.capacity ?? null,
-          feeCents: res.feeCents ?? null,
-          currency: res.currency ?? null,
-          minSkill: res.minSkill ?? null,
-          status: res.status ?? null,
-          endAt: endedAt,
-          isEnded,
-          canonicalSlug: res.slug ?? params.slug,
-        },
-      };
     } catch {
+      // A transport/SSR failure degrades to the shell, never a 404 for a live
+      // invite. The not-found decision below sits OUTSIDE this try on purpose:
+      // a notFound thrown inside it was swallowed here and the page went on to
+      // render a full invitation for a slug that does not exist.
       return { preview: null };
     }
+    // A degraded read (deadline hit) keeps the shell so a slow database never
+    // 404s a live invite. A definitive miss is a real 404, decided on the
+    // server, so a mistyped or dead link never flashes an invitation.
+    if (!res) return { preview: null };
+    if (!res.found) throw notFound();
+    const endedAt = res.endAt ?? null;
+    const isEnded =
+      res.status === "completed" ||
+      (!!endedAt && Number.isFinite(Date.parse(endedAt)) && Date.parse(endedAt) < Date.now());
+    return {
+      preview: {
+        id: res.id ?? null,
+        title: res.title ?? null,
+        startAt: res.startAt ?? null,
+        venueName: res.venueName ?? null,
+        sportName: res.sportName ?? null,
+        hostName: res.hostName ?? null,
+        capacity: res.capacity ?? null,
+        feeCents: res.feeCents ?? null,
+        currency: res.currency ?? null,
+        minSkill: res.minSkill ?? null,
+        status: res.status ?? null,
+        endAt: endedAt,
+        isEnded,
+        canonicalSlug: res.slug ?? params.slug,
+      },
+    };
   },
   head: ({ params, loaderData }) => {
     const share = buildJoinShareText(loaderData?.preview ?? null);
