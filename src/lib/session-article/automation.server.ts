@@ -577,7 +577,7 @@ async function refreshFactsForArticle(
     if (error) throw new Error("Could not record changed source facts for a locked article.");
     return { ...article, metadata: nextMetadata };
   }
-  const status = facts.session.isPublic && facts.session.is_ended === true ? "published" : "draft";
+  const status = facts.session.isPublic && facts.session.isEnded === true ? "published" : "draft";
   const next = {
     title: template.title,
     excerpt: template.excerpt,
