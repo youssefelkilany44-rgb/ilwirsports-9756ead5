@@ -29,13 +29,13 @@ export const Route = createFileRoute("/tournaments/")({
       ...(loaderData?.tournamentsEnabled === false
         ? [{ name: "robots", content: "noindex, follow" }]
         : []),
-      { title: "Tournaments â ILWIR" },
+      { title: "Tournaments — ILWIR" },
       {
         name: "description",
         content:
-          "Browse open sports tournaments across Malaysia â futsal, badminton, padel and more. Register your team on ILWIR.",
+          "Browse open sports tournaments across Malaysia — futsal, badminton, padel and more. Register your team on ILWIR.",
       },
-      { property: "og:title", content: "Tournaments â ILWIR" },
+      { property: "og:title", content: "Tournaments — ILWIR" },
       {
         property: "og:description",
         content: "Open tournaments across Malaysia. Brackets, standings and live updates on ILWIR.",
@@ -57,7 +57,7 @@ function TournamentsIndex() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["tournaments-list"],
     queryFn: async () => {
-      // T074 â open/upcoming only (drafts are organizer previews, completed
+      // T074 — open/upcoming only (drafts are organizer previews, completed
       // are history), soonest kick-off first.
       const { data, error } = await supabase
         .from("tournaments")
@@ -153,11 +153,11 @@ function TournamentsIndex() {
               <div className="min-w-0 flex-1">
                 <div className="font-semibold truncate">{t.name}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  {tournamentFormatLabel(t.format)} Â· max {t.max_teams}
+                  {tournamentFormatLabel(t.format)} · max {t.max_teams}
                 </div>
                 {/* `starts_at` was in the select all along and rendered
                     nowhere, so the public tournament list said what format a
-                    cup is and how many teams it holds but never WHEN it is â
+                    cup is and how many teams it holds but never WHEN it is —
                     the one fact that decides whether a player can enter. */}
                 <div className="text-xs text-muted-foreground mt-0.5">
                   {t.starts_at
@@ -190,4 +190,3 @@ function TournamentsIndex() {
     </div>
   );
 }
-
