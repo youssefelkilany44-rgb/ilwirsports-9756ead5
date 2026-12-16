@@ -19,6 +19,9 @@
 -- or move ownership; the club's current owner may appoint any user as owner, so
 -- transferring a club keeps working; a platform admin may do anything.
 -- A club admin can no longer touch an existing owner row at all - intended.
+-- Applied 2026-12-17 06:08 +08 in the Lovable SQL editor, insert then update, and
+-- proven: club admin inserting or updating a row to owner -> 42501; the club owner
+-- transferring ownership by insert or update -> succeeds.
 -- Rollback: 20261217050000_sec_club_owner_only_owner.down.sql
 
 DROP POLICY IF EXISTS "club_members self join" ON public.club_members;
@@ -33,10 +36,11 @@ CREATE POLICY "club_members self join"
     OR (public.is_club_admin(club_id, auth.uid()) AND role <> 'owner'::club_role)
   );
 
-DROP POLICY IF EXISTS "club_members admins manage" ON public.club_members;
-
-CREATE POLICY "club_members admins manage"
-  ON public.club_members FOR UPDATE TO authenticated
+-- ALTER rather than DROP + CREATE: one lock acquisition instead of two, and no
+-- window in which the table has no update policy at all. This is the form that
+-- was applied.
+ALTER POLICY "club_members admins manage"
+  ON public.club_members TO authenticated
   USING (
     public.is_club_admin(club_id, auth.uid())
     OR public.has_role(auth.uid(), 'admin'::app_role)
