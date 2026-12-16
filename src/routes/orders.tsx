@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
+import { cancelUnpaidOrder } from "@/lib/order-cancel.functions";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { CustomerOrderNotes } from "@/components/orders/CustomerOrderNotes";
 import { OrderStatusTrack, isTerminalOrderStatus } from "@/components/orders/OrderStatusTrack";
@@ -588,8 +589,12 @@ function OrdersVirtualList({
                 </div>
               )}
               {o.status === "pending_review" || o.status === "pending" ? (
-                <div className="mt-3">
+                <div className="mt-3 space-y-3">
                   <ReceiptStatusIndicator orderId={o.id} />
+                  {/* A customer who abandons a checkout had no way to close the
+                      order themselves, and their account kept saying an order
+                      was in motion. Unpaid and unfulfilled only. */}
+                  <CancelUnpaidOrderButton orderId={o.id} />
                 </div>
               ) : null}
               {/* Where the parcel is. The list showed "SHIPPED" and nothing
@@ -730,6 +735,59 @@ function OrdersVirtualList({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+
+function CancelUnpaidOrderButton({ orderId }: { orderId: string }) {
+  const cancel = useServerFn(cancelUnpaidOrder);
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (state === "done") {
+    return (
+      <p className="text-xs font-semibold text-emerald-glow">
+        Order cancelled. Nothing was charged.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={state === "busy"}
+        onClick={async () => {
+          const ok = window.confirm(
+            "Cancel this order? Nothing has been charged, and the items go back on sale.",
+          );
+          if (!ok) return;
+          setState("busy");
+          setMessage(null);
+          try {
+            const res = await cancel({ data: { orderId } });
+            if (res?.ok) {
+              setState("done");
+              window.setTimeout(() => window.location.reload(), 900);
+              return;
+            }
+            setState("error");
+            setMessage(
+              res?.error === "not_cancellable"
+                ? "This order can no longer be cancelled here. Ask support and we will sort it."
+                : "That did not work. Try again, or ask support.",
+            );
+          } catch {
+            setState("error");
+            setMessage("That did not work. Try again, or ask support.");
+          }
+        }}
+        className="inline-flex min-h-11 items-center rounded-full border border-rose-400/40 bg-rose-500/10 px-4 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-60"
+      >
+        {state === "busy" ? "Cancelling…" : "Cancel order"}
+      </button>
+      {message ? <p className="mt-1 text-xs text-rose-300">{message}</p> : null}
     </div>
   );
 }
