@@ -1772,7 +1772,7 @@ function RealPaymentStep({
 
       {!embed && (existingHitpayAttempt || (!railResolutionFailed && showHitpay && !whatsAppClaimMut.isError && method === "hitpay")) && (
         <AsyncButton
-          className="w-full"
+          className="w-full sticky bottom-[calc(73px+env(safe-area-inset-bottom))]"
           onClick={async () => {
               if (!isCurrentPayment() || paymentInFlight.current || claimInFlight.current || proofInFlight.current || proofHold.current || uploadInFlight.current) return;
               if (!existingHitpayAttempt && (!railsVerified || !rails.includes("hitpay"))) return;
