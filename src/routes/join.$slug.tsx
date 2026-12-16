@@ -67,7 +67,12 @@ export const JOIN_SSR_PREVIEW_MS = 2_500;
 export const JOIN_CLIENT_PREVIEW_MS = 6_000;
 
 export const Route = createFileRoute("/join/$slug")({
-  loader: async ({ params }) => {
+  // The invite decision lives in beforeLoad, not the loader: this route streams
+  // its shell before the loader settles, so a notFound thrown in the loader was
+  // only honoured in the browser - the server still answered 200 with an
+  // invitation and the visitor watched it flip. beforeLoad runs before the
+  // route renders, so a dead link is a real 404 in the served HTML.
+  beforeLoad: async ({ params }) => {
     let res: Awaited<ReturnType<typeof previewSessionBySlug>> | null = null;
     try {
       res = await withDeadline(
@@ -81,19 +86,19 @@ export const Route = createFileRoute("/join/$slug")({
       // invite. The not-found decision below sits OUTSIDE this try on purpose:
       // a notFound thrown inside it was swallowed here and the page went on to
       // render a full invitation for a slug that does not exist.
-      return { preview: null };
+      return { joinPreview: null };
     }
     // A degraded read (deadline hit) keeps the shell so a slow database never
     // 404s a live invite. A definitive miss is a real 404, decided on the
     // server, so a mistyped or dead link never flashes an invitation.
-    if (!res) return { preview: null };
+    if (!res) return { joinPreview: null };
     if (!res.found) throw notFound();
     const endedAt = res.endAt ?? null;
     const isEnded =
       res.status === "completed" ||
       (!!endedAt && Number.isFinite(Date.parse(endedAt)) && Date.parse(endedAt) < Date.now());
     return {
-      preview: {
+      joinPreview: {
         id: res.id ?? null,
         title: res.title ?? null,
         startAt: res.startAt ?? null,
@@ -111,6 +116,7 @@ export const Route = createFileRoute("/join/$slug")({
       },
     };
   },
+  loader: ({ context }) => ({ preview: context.joinPreview ?? null }),
   head: ({ params, loaderData }) => {
     const share = buildJoinShareText(loaderData?.preview ?? null);
     // WhatsApp/iMessage/Facebook link previews require PNG or JPEG; SVG
