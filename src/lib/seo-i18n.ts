@@ -400,6 +400,15 @@ export function hasLocaleTwin(path: string): boolean {
  */
 const HREFLANG_SUPPRESSED = new Set<string>(["ms-MY"]);
 
+/**
+ * Codes that stay in the cluster but point at the English canonical instead
+ * of their own locale URL. `/en-my/...` answers `noindex, follow` (measured
+ * 2026-12-17), so the honest statement is "the English page IS the en-MY
+ * page" rather than a second URL that suppresses itself. x-default already
+ * points at the same English URL, which is correct.
+ */
+const HREFLANG_POINTS_AT_CANONICAL = new Set<string>(["en-MY"]);
+
 export const HREFLANG_LOCALES: readonly string[] = [
   "en-MY",
   "ms-MY",
@@ -471,7 +480,9 @@ export function buildHreflangAlternates(
   const alternates = advertised.map((code) => ({
     rel: "alternate" as const,
     hrefLang: code,
-    href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
+    href: HREFLANG_POINTS_AT_CANONICAL.has(code)
+      ? `${APP_ORIGIN}${suffix || "/"}`
+      : `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
   }));
   const xDefaultHref =
     city && !SERVED_UNPREFIXED_SPORT_CITY.has(`${city.sportSlug}-${city.citySlug}`)
