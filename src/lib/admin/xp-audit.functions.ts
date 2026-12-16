@@ -57,7 +57,9 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
           .limit(50000);
         if (data.userId) picQ = picQ.eq("user_id", data.userId);
         const { data: completions, error: picErr } = await picQ;
-        if (picErr) throw new Error(`plan_item_completions: ${picErr.message}`);
+        // What a staff member sees must not name internal tables or echo a raw
+        // Postgres error; the detail goes to the server log instead.
+        if (picErr) { console.error("xp audit: plan_item_completions", picErr.message); throw new Error("xp_audit_read_failed"); }
 
         // 2. Pull existing weekly_mission xp_events to detect duplicates.
         let xpQ = supabaseAdmin
@@ -67,7 +69,7 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
           .limit(50000);
         if (data.userId) xpQ = xpQ.eq("user_id", data.userId);
         const { data: existingXp, error: xpErr } = await xpQ;
-        if (xpErr) throw new Error(`xp_events: ${xpErr.message}`);
+        if (xpErr) { console.error("xp audit: xp_events", xpErr.message); throw new Error("xp_audit_read_failed"); }
 
         const seenMission = new Set<string>();
         for (const e of existingXp ?? []) {
@@ -158,7 +160,7 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
           const { error, count } = await supabaseAdmin
             .from("xp_events")
             .insert(missionsToInsert, { count: "exact" });
-          if (error) throw new Error(`insert mission xp: ${error.message}`);
+          if (error) { console.error("xp audit: insert mission xp", error.message); throw new Error("xp_audit_write_failed"); }
           insertedMissions = count ?? missionsToInsert.length;
         }
 
@@ -170,7 +172,7 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
               ignoreDuplicates: true,
               count: "exact",
             });
-          if (error) throw new Error(`insert milestones: ${error.message}`);
+          if (error) { console.error("xp audit: insert milestones", error.message); throw new Error("xp_audit_write_failed"); }
           insertedMilestoneUnlocks = count ?? milestoneRows.length;
         }
 
@@ -178,7 +180,7 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
           const { error, count } = await supabaseAdmin
             .from("xp_events")
             .insert(milestoneXpRows, { count: "exact" });
-          if (error) throw new Error(`insert milestone xp: ${error.message}`);
+          if (error) { console.error("xp audit: insert milestone xp", error.message); throw new Error("xp_audit_write_failed"); }
           insertedMilestoneXp = count ?? milestoneXpRows.length;
         }
 
@@ -320,3 +322,4 @@ export const getUserXpAudit = createServerFn({ method: "POST" })
       };
     }),
   );
+
