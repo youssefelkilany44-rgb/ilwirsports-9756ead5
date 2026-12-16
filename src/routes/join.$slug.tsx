@@ -63,7 +63,7 @@ export function buildJoinShareText(p: {
 }
 
 export const JOIN_SSR_PREVIEW_MS = 2_500;
-export const JOIN_CLIENT_PREVIEW_MS = 3_500;
+export const JOIN_CLIENT_PREVIEW_MS = 6_000;
 
 export const Route = createFileRoute("/join/$slug")({
   loader: async ({ params }) => {
@@ -82,6 +82,11 @@ export const Route = createFileRoute("/join/$slug")({
           startAt: res.startAt ?? null,
           venueName: res.venueName ?? null,
           sportName: res.sportName ?? null,
+          hostName: res.hostName ?? null,
+          capacity: res.capacity ?? null,
+          feeCents: res.feeCents ?? null,
+          currency: res.currency ?? null,
+          minSkill: res.minSkill ?? null,
           canonicalSlug: res.slug ?? params.slug,
         },
       };
