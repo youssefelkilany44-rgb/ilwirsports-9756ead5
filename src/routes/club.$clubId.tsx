@@ -7,7 +7,6 @@
  * clubs remain members-only.
  */
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { aliasedClubSlug } from "@/lib/club-slug-aliases";
 import { PublicClubPage } from "@/components/seo/PublicClubPage";
 import { buildClubSeoHead } from "@/lib/seo-public-meta";
 import { getPublicClub, isSubstantialClub } from "@/lib/seo-public.functions";
@@ -24,14 +23,6 @@ export const Route = createFileRoute("/club/$clubId")({
       "club.$clubId public-club",
     );
     if (!data) {
-      // A legacy alias ("/club/e") belongs on the indexed singular route in
-      // ONE permanent hop. Without this it fell through to the plural route,
-      // which answered 307 and then 307 again, so a linked URL consolidated
-      // into nothing and landed on the client-rendered page that can blank.
-      const alias = aliasedClubSlug(params.clubId);
-      if (alias && alias !== params.clubId) {
-        throw redirect({ to: "/club/$clubId", params: { clubId: alias }, statusCode: 301 });
-      }
       throw redirect({ to: "/clubs/$clubId", params: { clubId: params.clubId } });
     }
     return data;
