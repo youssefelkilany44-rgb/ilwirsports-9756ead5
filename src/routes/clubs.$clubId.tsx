@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { useAuth } from "@/lib/auth";
 import { aliasedClubSlug } from "@/lib/club-slug-aliases";
 // One canonical section order (FR-016a) — every branch renders through it.
 import {
@@ -206,6 +207,10 @@ export function ClubDetailPage() {
   const [askOpen, setAskOpen] = useState(false);
   const [askNote, setAskNote] = useState("");
 
+  // Gate the sign-in prompt on authConfirmed, never on loading: a wall built
+  // from "still unknown" flashes at signed-in players.
+  const { authConfirmed, user } = useAuth();
+
   const fetchDetail = useServerFn(getClubDetail);
   const join = useServerFn(joinClub);
   const leave = useServerFn(leaveClub);
@@ -311,6 +316,30 @@ export function ClubDetailPage() {
         <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
           <Shimmer />
         </div>
+      </div>
+    );
+  }
+
+  // A signed-out visitor is not a club that failed to load. The club read needs a
+  // session, and its refusal surfaced here as "We couldn't load this club" - an
+  // apology that reads like the club is gone, on the page a shared link opens.
+  // Say what is actually required, and come back to this club after signing in.
+  if (authConfirmed && !user) {
+    return (
+      <div className="min-h-screen pt-6">
+        <EmptyState
+          icon={Users}
+          title="Sign in to open this club"
+          description="Club pages open in the app. Sign in and we will bring you straight back to this club."
+          action={
+            <a
+              href={`/login?redirect=${encodeURIComponent(`/clubs/${clubId}`)}`}
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Sign in
+            </a>
+          }
+        />
       </div>
     );
   }
@@ -1046,3 +1075,4 @@ export function ClubDetailPage() {
     </div>
   );
 }
+
