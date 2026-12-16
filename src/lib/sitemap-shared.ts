@@ -5,7 +5,7 @@
  */
 import { hasLocaleTwin, stripLocalePrefix } from "./seo-i18n";
 import { STATIC_GUIDES } from "./static-guides";
-import { isLegacyNoindexed } from "./seo-article-meta";
+import { isLegacyNoindexed, isRedirectedBlogPath } from "./seo-article-meta";
 
 export const SITEMAP_BASE_URL = "https://ilwirsports.app";
 
@@ -138,7 +138,7 @@ export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
   // advertises. Packet 2G (2026-12-14) had removed all 16 guides because they
   // served noindex; that was lifted 2026-12-15 after the duplication check
   // described in seo-article-meta.ts, so they are listed again.
-  ...STATIC_GUIDES.filter((g) => !isLegacyNoindexed(`/blog/${g.slug}`)).map((g) => ({
+  ...STATIC_GUIDES.filter((g) => !isLegacyNoindexed(`/blog/${g.slug}`) && !isRedirectedBlogPath(`/blog/${g.slug}`)).map((g) => ({
     path: `/blog/${g.slug}`,
     changefreq: "monthly" as const,
     priority: "0.7",
