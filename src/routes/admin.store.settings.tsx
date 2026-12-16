@@ -24,6 +24,7 @@ import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { Loader2 } from "lucide-react";
+import { csvCell } from "@/lib/csv";
 
 /** Format untrusted server/query errors without leaking bodies or credentials. */
 function settingsError(value: unknown) {
@@ -348,8 +349,9 @@ function labelForReason(reason: string) {
 type SkippedRow = { id: string; slug: string | null; title: string | null; reason: string };
 
 function csvEscape(v: string) {
-  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-  return v;
+  // Formula-neutralised, not just quoted: skipped-product titles and slugs are
+  // staff-supplied and a leading =, +, - or @ would run in a spreadsheet.
+  return csvCell(v);
 }
 
 function downloadSkippedCsv(rows: SkippedRow[]) {
@@ -884,3 +886,4 @@ function TrustSettingsPanel() {
     </div>
   );
 }
+

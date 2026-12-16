@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, Download, Shield, ExternalLink } from "lucide-react";
 import { listAuthorizationOutcomes } from "@/lib/authorization-outcomes.functions";
 import { toast } from "sonner";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/authorization-outcomes")({
   head: () => ({ meta: [{ title: "Authorization Outcomes · ILWIR Admin" }] }),
@@ -58,10 +59,9 @@ function toCsv(rows: Row[]): string {
     "dedup_key",
     "detail",
   ];
-  const esc = (v: unknown) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  // Formula-neutralised, not just quoted: a host's free-text payment reason is
+  // exported here, and a leading =, +, - or @ would run in a spreadsheet.
+  const esc = (v: unknown) => csvCell(v);
   return [
     headers.join(","),
     ...rows.map((r) =>
@@ -342,3 +342,4 @@ function Page() {
     </div>
   );
 }
+

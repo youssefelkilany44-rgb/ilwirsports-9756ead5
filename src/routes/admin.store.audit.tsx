@@ -26,6 +26,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/store/audit")({ component: AuditPage });
 
@@ -77,8 +78,8 @@ const ENTITIES = [
 function csvEscape(v: any): string {
   if (v === null || v === undefined) return "";
   const s = typeof v === "string" ? v : JSON.stringify(v);
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
+  // Formula-neutralised, not just quoted: product titles reach this export.
+  return csvCell(s);
 }
 
 function AuditPage() {
@@ -546,3 +547,4 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
     </div>
   );
 }
+

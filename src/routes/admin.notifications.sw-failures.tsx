@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, AlertTriangle, RefreshCw, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { csvCell, csvRow } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/notifications/sw-failures")({
   head: () => ({ meta: [{ title: "Push SW Failures · ILWIR Admin" }] }),
@@ -67,9 +68,11 @@ function SwFailuresPage() {
     const rows = data ?? [];
     const header =
       "created_at,platform,stage,error_code,sw_state,retry_count,user_id,error_message\n";
+    // csvRow neutralises formula-leading error messages as well as quoting them:
+    // anyone can write one into fcm_sw_failures and an admin downloads this file.
     const body = rows
       .map((r) =>
-        [
+        csvRow([
           r.created_at,
           r.platform,
           r.stage,
@@ -77,8 +80,8 @@ function SwFailuresPage() {
           r.sw_state ?? "",
           r.retry_count,
           r.user_id ?? "",
-          JSON.stringify(r.error_message ?? ""),
-        ].join(","),
+          r.error_message ?? "",
+        ]),
       )
       .join("\n");
     const blob = new Blob([header + body], { type: "text/csv" });
@@ -201,3 +204,4 @@ function SwFailuresPage() {
     </div>
   );
 }
+

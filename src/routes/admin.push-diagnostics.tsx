@@ -42,6 +42,7 @@ import {
   testPushDispatch,
   type AdminAttemptRow,
 } from "@/lib/push-diagnostics.functions";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/push-diagnostics")({
   beforeLoad: ({ location }) => requireAdminSession("/admin/push-diagnostics", location.pathname),
@@ -230,10 +231,9 @@ function PushDiagnosticsScreen() {
       "invalid_token",
       "error",
     ];
-    const esc = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    // Formula-neutralised, not just quoted: a value starting with =, +, - or @ is
+    // a spreadsheet formula, and this text comes from other users.
+    const esc = (v: unknown) => csvCell(v);
     const lines = [header.join(",")];
     for (const a of attempts as AdminAttemptRow[]) {
       lines.push(
@@ -605,3 +605,4 @@ function PushDiagnosticsScreen() {
     </div>
   );
 }
+

@@ -13,6 +13,7 @@ import {
   Download,
 } from "lucide-react";
 import { backfillMissionXp, getUserXpAudit } from "@/lib/admin/xp-audit.functions";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/xp-audit")({
   head: () => ({
@@ -98,10 +99,9 @@ function AdminXpAuditPage() {
   const exportCsv = () => {
     if (!audit.data) return;
     const d = audit.data;
-    const esc = (v: any) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    // Formula-neutralised, not just quoted: display names are user-controlled and
+    // a leading =, +, - or @ would run when staff open this export.
+    const esc = (v: any) => csvCell(v);
     const lines: string[] = [];
     lines.push("section,key,value");
     lines.push(`user,id,${esc(d.user.id)}`);
@@ -335,3 +335,4 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     </div>
   );
 }
+

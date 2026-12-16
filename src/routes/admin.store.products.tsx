@@ -60,6 +60,7 @@ import {
   merchantBulkRailEligible, merchantProductPaymentKind,
 } from "@/lib/store/merchant-product-index";
 import type { MerchantProductStatus, MerchantProductSort } from "@/lib/store/merchant-product-index";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -386,7 +387,9 @@ function ProductsPage() {
         blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
         filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.json`;
       } else {
-        const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        // Formula-neutralised, not just quoted: product titles and issue
+        // messages are staff-supplied and a leading =, +, - or @ would run.
+        const esc = (v: any) => csvCell(v);
         const header = [
           "product_id",
           "title",
@@ -1174,3 +1177,4 @@ function ProductsPage() {
     </div>
   );
 }
+
