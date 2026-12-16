@@ -246,6 +246,13 @@ const LEAF_HREFLANG_ROUTE_IDS = new Set<string>([
 ]);
 
 function NotFoundComponent() {
+  // A dead invite link is the page a stranger lands on when someone shares an
+  // old link, so it gets its own words. The status still comes from the router
+  // (this component renders inside a real 404), and the copy branches on the
+  // path rather than on a route-level notFoundComponent: giving /join its own
+  // component made the router answer 200 with the route shell instead.
+  const notFoundPath = useRouterState({ select: (s) => s.location.pathname });
+  const isInviteLink = notFoundPath.startsWith("/join/");
   // The route head belongs to whatever route was being attempted, so a 404
   // inherited a title like "Sports in Malaysia | ILWIR SPORTS" — a page that
   // announces itself as real while returning 404 is a mixed signal. Say what
@@ -267,11 +274,23 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
+        {isInviteLink ? (
+          <>
+            <h1 className="text-3xl font-bold text-foreground">This invite link is not valid</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              The link may be mistyped, or the session it pointed at was removed. Ask the host for
+              a fresh link, or find a session to join.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-7xl font-bold text-foreground">404</h1>
+            <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              The page you're looking for doesn't exist or has been moved.
+            </p>
+          </>
+        )}
         {/* A dead end with one exit sends most people back to the tab they came
             from. Offer the two things they were most likely looking for. */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
