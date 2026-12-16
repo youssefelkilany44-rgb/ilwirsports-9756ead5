@@ -4,10 +4,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "Your club creates a team. The team enters an ILWIR league.",
     "clubs.competitions.flowBody":
       "The club is the home. The team is the squad that plays. The league is the competition you enter.",
-    "clubs.eyebrow": "Members · by invitation",
+    "clubs.eyebrow": "Chapters · open or by request",
     "clubs.title": "The Clubs",
-    "clubs.subtitle":
-      "Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident.",
+    "clubs.subtitle": "Two kinds of chapter: open ones you join in a tap, and private ones you ask to enter. Both are founded and run by players.",
     "clubs.bannerEyebrow": "Lead your chapter",
     "clubs.bannerTitle": "Pro runs 3 clubs · Elite unlimited",
     "clubs.bannerSubtitle": "Featured listings · Founder tools · Members-only events",
@@ -60,10 +59,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "Kelab anda membentuk pasukan. Pasukan menyertai liga ILWIR.",
     "clubs.competitions.flowBody":
       "Kelab ialah rumah. Pasukan ialah skuad yang bermain. Liga ialah pertandingan yang anda sertai.",
-    "clubs.eyebrow": "Ahli · melalui jemputan",
+    "clubs.eyebrow": "Bab · terbuka atau atas permintaan",
     "clubs.title": "Kelab",
-    "clubs.subtitle":
-      "Bab persendirian. Dipimpin pengasas. Masuk melalui jemputan atau permohonan tertib.",
+    "clubs.subtitle": "Dua jenis bab: yang terbuka anda sertai dengan satu ketikan, dan yang peribadi anda minta untuk masuk. Kedua-duanya diasas dan dikendalikan pemain.",
     "clubs.bannerEyebrow": "Pimpin bab anda",
     "clubs.bannerTitle": "Pro mengurus 3 kelab · Elite tanpa had",
     "clubs.bannerSubtitle": "Senarai pilihan · Alat pengasas · Acara ahli sahaja",
@@ -117,9 +115,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "ناديكم يُنشئ فريقًا. الفريق ينضم إلى دوري ILWIR.",
     "clubs.competitions.flowBody":
       "النادي هو البيت. الفريق هو التشكيلة التي تلعب. الدوري هو المنافسة التي تدخلونها.",
-    "clubs.eyebrow": "الأعضاء · بالدعوة",
+    "clubs.eyebrow": "الفروع · مفتوحة أو بطلب",
     "clubs.title": "الأندية",
-    "clubs.subtitle": "فروع خاصة يقودها المؤسسون. الدخول بالدعوة أو بطلب منظم.",
+    "clubs.subtitle": "نوعان من الفروع: مفتوحة تنضم إليها بلمسة، وخاصة تطلب الانضمام إليها. كلاهما يؤسسه ويديره لاعبون.",
     "clubs.bannerEyebrow": "قد فرعك",
     "clubs.bannerTitle": "Pro يدير 3 أندية · Elite بلا حدود",
     "clubs.bannerSubtitle": "ظهور مميز · أدوات المؤسس · فعاليات للأعضاء",
@@ -171,10 +169,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "Klub Anda membentuk tim. Tim mengikuti liga ILWIR.",
     "clubs.competitions.flowBody":
       "Klub adalah rumah. Tim adalah skuad yang bermain. Liga adalah kompetisi yang Anda ikuti.",
-    "clubs.eyebrow": "Anggota · melalui undangan",
+    "clubs.eyebrow": "Bab · terbuka atau lewat permintaan",
     "clubs.title": "Klub",
-    "clubs.subtitle":
-      "Cabang pribadi. Dipimpin oleh pendiri. Masuk melalui undangan atau pendaftaran rahasia.",
+    "clubs.subtitle": "Dua jenis bab: yang terbuka kamu ikuti sekali ketuk, dan yang privat kamu minta untuk masuk. Keduanya didirikan dan dikelola pemain.",
     "clubs.bannerEyebrow": "Pimpin cabang Anda",
     "clubs.bannerTitle": "Pro mengelola 3 klub · Elite tak terbatas",
     "clubs.bannerSubtitle": "Daftar unggulan · Alat pendiri · Acara khusus anggota",
@@ -228,10 +225,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "Kulübünüz bir takım oluşturur. Takım bir ILWIR ligine girer.",
     "clubs.competitions.flowBody":
       "Kulüp evdir. Takım sahaya çıkan kadrodur. Lig, girdiğiniz yarışmadır.",
-    "clubs.eyebrow": "Üyeler · davet ile",
+    "clubs.eyebrow": "Bölümler · açık veya talep üzerine",
     "clubs.title": "Kulüpler",
-    "clubs.subtitle":
-      "Özel şubeler. Kurucu liderliğinde. Giriş sadece davetle veya gizli başvuruyla olur.",
+    "clubs.subtitle": "İki tür bölüm var: tek dokunuşla katıldığın açık olanlar ve girmek için talepte bulunduğun özel olanlar. İkisini de oyuncular kurar ve yönetir.",
     "clubs.bannerEyebrow": "Şubene liderlik et",
     "clubs.bannerTitle": "Pro 3 kulüp yönetir · Elite sınırsız",
     "clubs.bannerSubtitle": "Öne çıkan ilanlar · Kurucu araçları · Üyelere özel etkinlikler",
@@ -284,10 +280,9 @@ export const clubsCopy = {
     "clubs.competitions.flowTitle": "آپ کا کلب ایک ٹیم بناتا ہے۔ ٹیم ILWIR لیگ میں شامل ہوتی ہے۔",
     "clubs.competitions.flowBody":
       "کلب گھر ہے۔ ٹیم وہ اسکواڈ ہے جو کھیلتا ہے۔ لیگ وہ مقابلہ ہے جس میں آپ شامل ہوتے ہیں۔",
-    "clubs.eyebrow": "ارکان · دعوت کے ذریعے",
+    "clubs.eyebrow": "چیپٹرز · کھلے یا درخواست پر",
     "clubs.title": "کلبز",
-    "clubs.subtitle":
-      "نجی شاخیں۔ بانی کی قیادت میں۔ داخلہ دعوت کے ذریعے یا خاموش درخواست کے ذریعے ہے۔",
+    "clubs.subtitle": "دو طرح کے چیپٹرز: کھلے، جن میں ایک ٹیپ پر شامل ہوتے ہیں، اور نجی، جن میں داخلے کی درخواست کرتے ہیں۔ دونوں کھلاڑی بناتے اور چلاتے ہیں۔",
     "clubs.bannerEyebrow": "اپنی شاخ کی قیادت کریں",
     "clubs.bannerTitle": "پرو 3 کلب چلاتا ہے · ایلیٹ لامحدود",
     "clubs.bannerSubtitle": "نمایاں فہرستیں · بانی کے اوزار · صرف ارکان کے لیے ایونٹس",
@@ -341,10 +336,9 @@ export const clubsCopy = {
       "Votre club crée une équipe. L'équipe entre dans une ligue ILWIR.",
     "clubs.competitions.flowBody":
       "Le club est la maison. L'équipe est l'effectif qui joue. La ligue est la compétition que vous rejoignez.",
-    "clubs.eyebrow": "Membres · sur invitation",
+    "clubs.eyebrow": "Chapitres · ouverts ou sur demande",
     "clubs.title": "Les Clubs",
-    "clubs.subtitle":
-      "Chapitres privés. Dirigés par un fondateur. L'entrée se fait sur invitation ou candidature discrète.",
+    "clubs.subtitle": "Deux sortes de chapitre : les ouverts, que vous rejoignez d'un geste, et les privés, où vous demandez à entrer. Les deux sont fondés et animés par des joueurs.",
     "clubs.bannerEyebrow": "Dirigez votre chapitre",
     "clubs.bannerTitle": "Pro gère 3 clubs · Élite illimité",
     "clubs.bannerSubtitle": "Annonces mises en avant · Outils fondateurs · Événements exclusifs",
