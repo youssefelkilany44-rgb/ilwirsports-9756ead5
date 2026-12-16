@@ -410,8 +410,12 @@ export function openWhatsAppShare(
   opts: WhatsAppShareOptions = {},
 ): OpenExternalResult {
   const platform = opts.platform ?? detectWhatsAppPlatform();
+  // Desktop has no WhatsApp app to hand off to, so the scheme lands nowhere and
+  // the share sheet looks broken. Send desktop straight to the wa.me link: it
+  // opens WhatsApp Web in a tab the user can also copy from.
+  const desktop = platform === "desktop" && !detectInAppWebView();
   return launchWhatsApp({
-    url: whatsappShareUrl(text, platform),
+    url: desktop ? whatsappWebUrl(text) : whatsappShareUrl(text, platform),
     events: SHARE_EVENTS,
     fallback: shareFallback(text),
     context: opts.context ?? "whatsapp",
