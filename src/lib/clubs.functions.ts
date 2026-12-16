@@ -42,8 +42,13 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
       .select(
         "id, name, slug, description, logo_url, banner_url, region, member_count, sport:sports(slug, name)",
       );
+    // Unlisted clubs keep working by their shared link, but must not be
+    // enumerable: a numeric/UUID lookup only resolves a public club, while the
+    // slug the club was given out with still resolves. Before this, anyone could
+    // walk club ids and read the name and description of clubs that were never
+    // shared with them.
     const { data: row } = await (byUuid
-      ? query.eq("id", data.id).maybeSingle()
+      ? query.eq("id", data.id).eq("is_public", true).maybeSingle()
       : query.eq("slug", data.id).maybeSingle());
     if (!row) return { found: false as const };
     return {
