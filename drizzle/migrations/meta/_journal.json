@@ -113,6 +113,13 @@
       "when": 1797062261523,
       "tag": "0015_exclude_uncreated_abandoned_membership_intents",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797523887505,
+      "tag": "0016_security_selected_findings_dec17",
+      "breakpoints": true
     }
   ]
 }
