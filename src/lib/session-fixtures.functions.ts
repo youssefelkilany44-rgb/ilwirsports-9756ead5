@@ -315,15 +315,20 @@ export const reassignPlayerToTeam = createServerFn({ method: "POST" })
       teamName = (t as any).team_name;
     }
 
-    const { error } = await supabase
+    const { data: moved, error } = await supabase
       .from("session_team_members")
       .update({
         team_id: data.to_team_id,
         is_bench: data.to_team_id === null,
       })
       .eq("fixture_id", data.fixture_id)
-      .eq("user_id", data.user_id);
+      .eq("user_id", data.user_id)
+      .select("user_id");
     if (error) throw error;
+    // The updated row is the proof that this person is on this fixture. Without
+    // it a host could name any account in the app and the "Team change" push
+    // below would land on someone who was never on the team.
+    if (!moved || moved.length !== 1) throw new Error("PLAYER_NOT_IN_FIXTURE");
 
     await safeNotify({
       userIds: [data.user_id],
@@ -791,3 +796,4 @@ export const listFixturesAudit = createServerFn({ method: "GET" })
       })),
     };
   });
+
