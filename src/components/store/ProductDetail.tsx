@@ -368,6 +368,12 @@ export function ProductPaymentChips({
   onRetry: () => void;
 }) {
   const { t } = useI18n();
+  // SSR must not bake a loading placeholder into the served HTML: a crawler
+  // reading "Checking current payment options…" takes it as a broken page. The
+  // live region only means anything once the browser is running, so it renders
+  // after mount and the server output carries nothing here.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const isPowerUp = product.product_kind === "power_up";
 
   // Free claims are not paid checkout and must remain reachable during a hold.
@@ -389,6 +395,7 @@ export function ProductPaymentChips({
   // checkout based on the informational selected_rails projection.
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
+    if (!mounted) return null;
     return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">{t("store.pdp.payment.checking")}</p>;
   }
 
