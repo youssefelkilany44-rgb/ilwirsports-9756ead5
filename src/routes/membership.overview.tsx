@@ -163,8 +163,6 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
     labelKey: "membership.perk.clubsFeatured",
     howKey: "membership.ov.clubsFeatured.how",
   },
-  "fees.discount10": { labelKey: "membership.perk.feesDiscount10", howKey: "membership.ov.feesDiscount10.how", },
-  "fees.discount25": { labelKey: "membership.perk.feesDiscount25", howKey: "membership.ov.feesDiscount25.how", },
   "fees.prioritySlot": {
     labelKey: "membership.perk.feesPrioritySlot",
     howKey: "membership.ov.feesPrioritySlot.how",
@@ -394,3 +392,4 @@ function OverviewPage() {
     </main>
   );
 }
+
