@@ -62,6 +62,7 @@ import {
   readForSessionActor,
 } from "@/lib/session-query-actor";
 import { APP_ORIGIN } from "@/lib/routes";
+import { previewSessionById } from "@/lib/slug.functions";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -344,18 +345,43 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       ),
     ]);
     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
-    return { noindex: isPublic !== true };
+    // 2026-12-17: a public session rendered nothing server-side, so a crawler and
+    // a link preview saw only chrome. Read the same public preview /join and
+    // /session/<slug> use, bounded by the SSR deadline; a null keeps the shell.
+    const preview = isPublic === true
+      ? await withDeadline(
+          previewSessionById({ data: { id: params.sessionId } }).catch(() => null),
+          SSR_LOADER_DEADLINE_MS,
+          null,
+          "sessions.$sessionId preview",
+        )
+      : null;
+    return { noindex: isPublic !== true, preview };
   },
   head: ({ params, loaderData }) => {
     // Self-referencing canonical (D-339): the private session detail had none,
     // so the URL was ambiguous to crawlers. The public, indexable surface is
     // /session/<slug>; this authenticated view is a noindex app surface.
     const canonical = `${APP_ORIGIN}/sessions/${params.sessionId}`;
+    const preview =
+      loaderData?.preview && loaderData.preview.found ? loaderData.preview : null;
+    const ogDescription = preview
+      ? preview.description?.trim()
+        || [preview.sportName, preview.venueName].filter(Boolean).join(" at ")
+        || `A session hosted by ${preview.hostName}`
+      : null;
     return {
       meta: [
-        { title: "Session — ILWIR" },
+        { title: preview ? `${preview.title} — ILWIR` : "Session — ILWIR" },
         { name: "robots", content: loaderData?.noindex ? "noindex, nofollow" : "noindex,follow" },
         { property: "og:url", content: canonical },
+        ...(preview
+          ? [
+              { property: "og:title", content: preview.title },
+              { property: "og:description", content: ogDescription },
+              { property: "og:image", content: `${APP_ORIGIN}/og-default.jpg` },
+            ]
+          : []),
       ],
       links: [{ rel: "canonical", href: canonical }],
     };
