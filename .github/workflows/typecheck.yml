@@ -17,6 +17,11 @@ on:
       - "package-lock.json"
       - ".github/workflows/typecheck.yml"
   workflow_dispatch:
+    inputs:
+      test_paths:
+        description: "Space-separated test paths to run instead of the whole suite (blank = whole suite)"
+        required: false
+        default: ""
 
 # A push to main must always be allowed to finish: cancelling it into silence is
 # how a red gate becomes invisible. Pull requests still cancel superseded runs.
@@ -67,7 +72,7 @@ jobs:
   # alongside tsc: a change is only green when both are green on its commit.
   vitest:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -83,18 +88,14 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      # Streamed, not buffered: a run that is cancelled must still show which
+      # test it was on. --testTimeout fails a hanging test by name instead of
+      # letting the job die on wall clock with nothing printed.
       - name: vitest run
         env:
           NODE_OPTIONS: --max-old-space-size=6144
           CI: "true"
+          TEST_PATHS: ${{ inputs.test_paths }}
         run: |
-          set +e
-          npx vitest run --reporter=basic > vitest.log 2>&1
-          code=$?
-          echo "vitest exit code: $code"
-          echo "----- failed tests -----"
-          grep -E '^ *(×|✗|FAIL)' vitest.log | head -60
-          echo "----- summary -----"
-          tail -40 vitest.log
-          echo "----- end -----"
-          exit $code
+          echo "targets: ${TEST_PATHS:-<whole suite>}"
+          npx vitest run --reporter=basic --testTimeout=30000 --hookTimeout=30000 $TEST_PATHS
