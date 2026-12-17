@@ -137,14 +137,18 @@ async function writeAudit(
  */
 async function tryHostAutoVerify(supabase: any, sessionId: string, hostId: string) {
   try {
-    const { data: prof } = await supabase
+    // Service role for the write and the read behind it: profiles.is_verified is
+    // guarded against authenticated writes by the guard trigger, and the
+    // decision is the attendance count below, which the caller cannot forge.
+    const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
+    const { data: prof } = await admin
       .from("profiles")
       .select("is_verified")
       .eq("id", hostId)
       .maybeSingle();
     if (prof?.is_verified) return;
 
-    const { count } = await supabase
+    const { count } = await admin
       .from("session_participants")
       .select("id", { count: "exact", head: true })
       .eq("session_id", sessionId)
@@ -152,7 +156,7 @@ async function tryHostAutoVerify(supabase: any, sessionId: string, hostId: strin
       .neq("user_id", hostId);
     if ((count ?? 0) < 3) return;
 
-    const { error: upErr } = await supabase
+    const { error: upErr } = await admin
       .from("profiles")
       .update({
         is_verified: true,
@@ -1339,3 +1343,4 @@ export const listAttendanceReviews = createServerFn({ method: "POST" })
       })),
     };
   });
+
