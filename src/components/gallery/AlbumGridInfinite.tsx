@@ -17,6 +17,8 @@ import {
   bulkRestoreAlbums,
   bulkPurgeAlbums,
   softDeleteAlbum,
+  refreshSignedAlbumCovers,
+  GALLERY_RESIGN_INTERVAL_MS,
   type Album,
   type AlbumLifecycleScope,
   type AlbumSort,
@@ -95,6 +97,23 @@ export function AlbumGridInfinite({
       cancelled = true;
     };
   }, [scope, sort]);
+
+  // Signed cover links are short-lived: re-sign them while the grid stays open.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const current = itemsRef.current;
+      if (!current?.length) return;
+      refreshSignedAlbumCovers(current)
+        .then((next) => {
+          const covers = new Map(next.map((a) => [a.id, a.cover_url]));
+          setItems((s) => s?.map((a) => (covers.has(a.id) ? { ...a, cover_url: covers.get(a.id) ?? null } : a)) ?? s);
+        })
+        .catch(() => {});
+    }, GALLERY_RESIGN_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || done || !cursor) return;

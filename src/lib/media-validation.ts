@@ -13,6 +13,13 @@ const ACCEPTED_IMAGE = [
   "image/heif",
   "image/gif",
 ];
+/** Content type for an image upload when the browser reports none (some HEIC files). */
+export function imageContentType(file: File): string {
+  if (file.type) return file.type;
+  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  return ({ png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif" } as Record<string, string>)[ext] ?? "image/jpeg";
+}
+
 const ACCEPTED_VIDEO_HINT = [
   "video/mp4",
   "video/quicktime",

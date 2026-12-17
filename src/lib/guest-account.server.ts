@@ -359,8 +359,10 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
   // Payment retries and separate orders must not rotate a user's one-time auth
   // token. Keep paid mail on the stable per-order guest receipt credential.
   const expiresAt = args.guestExpiresAt ? Date.parse(args.guestExpiresAt) : null;
+  // No account resolved (e.g. the email belongs to an unconfirmed sign-up): the
+  // order stays a guest order and its own receipt link is still the way in.
   const guestReceiptLink =
-    orderLinked &&
+    (orderLinked || !userId) &&
     args.guestToken &&
     (expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now()))
       ? `${origin}/checkout/success?order_id=${encodeURIComponent(args.orderId)}&token=${encodeURIComponent(args.guestToken)}`

@@ -7,6 +7,7 @@
  * recompute via DB trigger using each league's sport_config.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { connectedPlayerIds, searchConnectedPlayers } from "@/lib/league-roster-eligibility";
 import { z } from "zod";
 import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -292,31 +293,6 @@ export const createSeason = createServerFn({ method: "POST" })
     return { id: row.id };
   });
 
-/**
- * Of `ids`, the players the captain is connected to: accepted friends, or
- * members of a club the captain belongs to. A captain may roster only these;
- * the database trigger `league_team_players_require_connection` is the
- * authority and this mirrors it for search results and a readable error.
- * Fails closed: an unreadable relationship is treated as "not connected".
- */
-async function connectedPlayerIds(supabase: any, userId: string, ids: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  if (ids.length === 0) return out;
-  const [sent, received, mine] = await Promise.all([
-    supabase.from("friendships").select("addressee_id").eq("requester_id", userId).eq("status", "accepted").in("addressee_id", ids),
-    supabase.from("friendships").select("requester_id").eq("addressee_id", userId).eq("status", "accepted").in("requester_id", ids),
-    supabase.from("club_members").select("club_id").eq("user_id", userId),
-  ]);
-  for (const r of (sent.data ?? []) as Array<{ addressee_id: string }>) out.add(r.addressee_id);
-  for (const r of (received.data ?? []) as Array<{ requester_id: string }>) out.add(r.requester_id);
-  const clubIds = ((mine.data ?? []) as Array<{ club_id: string }>).map((r) => r.club_id);
-  if (clubIds.length > 0) {
-    const { data: mates } = await supabase.from("club_members").select("user_id").in("club_id", clubIds).in("user_id", ids);
-    for (const r of (mates ?? []) as Array<{ user_id: string }>) out.add(r.user_id);
-  }
-  return out;
-}
-
 // ─── searchTeamRegistrationCandidates ─────────────────────────────────────
 /**
  * Search public player identities before a team exists. Projects only the
@@ -333,17 +309,10 @@ export const searchTeamRegistrationCandidates = createServerFn({ method: "POST" 
     const { likeContains } = await import("@/lib/postgrest-like");
     const like = likeContains(raw);
     const handleLike = likeContains(raw.replace(/^@/, ""));
-    const { data: found, error } = await supabase
-      .from("profiles")
-      .select("id, display_name, username, avatar_url")
-      .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
-      .neq("id", userId)
-      .limit(60);
-    if (error) throw new Error(error.message);
     // Only friends and clubmates can be rostered, so only they are offered.
-    const connected = await connectedPlayerIds(supabase, userId, (found ?? []).map((p: any) => p.id as string));
+    const found = await searchConnectedPlayers(supabase, userId, like, handleLike);
     return {
-      players: (found ?? []).filter((p: any) => connected.has(p.id)).slice(0, 12).map((p: any) => ({
+      players: found.map((p) => ({
         id: p.id as string,
         display_name: (p.display_name ?? null) as string | null,
         username: (p.username ?? null) as string | null,

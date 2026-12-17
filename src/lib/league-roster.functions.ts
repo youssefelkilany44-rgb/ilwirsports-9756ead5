@@ -18,6 +18,7 @@
  * Same cast the listing_kind reads in clubs.functions.ts already use.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { searchConnectedPlayers } from "@/lib/league-roster-eligibility";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SQUAD_POSITIONS, squadLockState } from "@/lib/league-roster";
@@ -524,8 +525,12 @@ export const searchRosterCandidates = createServerFn({ method: "POST" })
     const like = likeContains(raw);
     const handleLike = likeContains(raw.replace(/^@/, ""));
 
+    // A captain may roster only friends and clubmates (database trigger), so
+    // only they are offered. Organizers and admins search every player.
     const [{ data: found }, { data: existing }] = await Promise.all([
-      supabase
+      ctx.captainUserId === userId
+        ? searchConnectedPlayers(supabase as any, userId, like, handleLike).then((data) => ({ data }))
+        : supabase
         .from("profiles")
         .select("id, display_name, username, avatar_url")
         .or(`display_name.ilike.${like},username.ilike.${handleLike}`)

@@ -107,15 +107,25 @@ export function useGalleryUrl(rawUrlOrPath: string | null | undefined): string |
       return;
     }
     let cancelled = false;
-    getSignedGalleryUrl(rawUrlOrPath)
-      .then((url) => {
-        if (!cancelled) setResolved(url);
-      })
-      .catch(() => {
-        if (!cancelled) setResolved(rawUrlOrPath);
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sign = () => {
+      getSignedGalleryUrl(rawUrlOrPath)
+        .then((url) => {
+          if (cancelled) return;
+          setResolved(url);
+          // Re-sign shortly before the link expires while the view stays open.
+          const expiresAt = cache.get(path)?.expiresAt ?? 0;
+          const wait = expiresAt - REFRESH_SAFETY_MS - Date.now();
+          if (wait > 0) timer = setTimeout(sign, wait + 1000);
+        })
+        .catch(() => {
+          if (!cancelled) setResolved(rawUrlOrPath);
+        });
+    };
+    sign();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [rawUrlOrPath]);
 

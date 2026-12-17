@@ -31,6 +31,8 @@ import { focalPointToObjectPosition } from "@/lib/focal-point";
 import {
   getAlbum,
   listItems,
+  refreshSignedItems,
+  GALLERY_RESIGN_INTERVAL_MS,
   uploadItems,
   deleteItem,
   getAlbumLinkContext,
@@ -110,6 +112,23 @@ function AlbumPage() {
       })
       .catch((e) => toast.error((e as Error).message));
   }, [albumId]);
+
+  // Signed links are short-lived: re-sign the shown items while the page stays open.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const current = itemsRef.current;
+      if (!current?.length) return;
+      refreshSignedItems(current)
+        .then((next) => {
+          const urls = new Map(next.map((x) => [x.id, x.url]));
+          setItems((s) => s?.map((x) => (urls.has(x.id) ? { ...x, url: urls.get(x.id) as string } : x)) ?? s);
+        })
+        .catch(() => {});
+    }, GALLERY_RESIGN_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   const allTags = useMemo(() => {
     const m = new Map<string, number>();

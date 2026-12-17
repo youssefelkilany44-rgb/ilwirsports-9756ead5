@@ -120,6 +120,13 @@
       "when": 1797523887505,
       "tag": "0016_security_selected_findings_dec17",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797524628512,
+      "tag": "0017_security_selected_findings_dec17_followup",
+      "breakpoints": true
     }
   ]
 }

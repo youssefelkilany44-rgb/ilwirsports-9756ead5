@@ -10,6 +10,7 @@
  * Designed to feel like Discord Events / Airbnb trip updates: calm, decisive,
  * never spammy. Cosmetic edits (description) stay silent.
  */
+import { imageContentType } from "@/lib/media-validation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -2507,7 +2508,7 @@ function AccessView({
       const up = await Promise.race([
         supabase.storage
           .from("manual-payments")
-          .upload(path, file, { contentType: file.type, upsert: false }),
+          .upload(path, file, { contentType: imageContentType(file), upsert: false }),
         new Promise<never>((_, reject) =>
           setTimeout(
             () => reject(new Error("Upload timed out. Check your connection and try again.")),

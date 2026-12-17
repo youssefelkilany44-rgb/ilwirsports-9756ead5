@@ -377,6 +377,7 @@ function FreshMediaLink({ storedUrl }: { storedUrl: string }) {
     queryKey: ["chat-media-signed", path ?? storedUrl],
     enabled: !!path,
     staleTime: 8 * 60 * 1000,
+    refetchInterval: 8 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.storage
         .from("chat-media")

@@ -91,6 +91,11 @@ async function withSignedItems<T extends GalleryItem>(items:T[]): Promise<T[]> {
   });
 }
 
+/** Signed links last 10 minutes; open views re-sign what they show before that. */
+export const GALLERY_RESIGN_INTERVAL_MS = 8 * 60 * 1000;
+export const refreshSignedItems = withSignedItems;
+export const refreshSignedAlbumCovers = withSignedAlbumCovers;
+
 export async function listAlbums(): Promise<Album[]> {
   const { data, error } = await supabase
     .from("gallery_albums")

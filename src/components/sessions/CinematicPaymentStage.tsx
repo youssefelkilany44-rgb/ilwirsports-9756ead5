@@ -3,6 +3,7 @@
  * drag-and-drop receipt upload and pay-at-venue option. Consumes the
  * existing payments-flow server functions.
  */
+import { imageContentType } from "@/lib/media-validation";
 import { useI18n } from "@/lib/i18n";
 import { shouldShowHostPaymentQr } from "@/lib/payment-qr-visibility";
 import { useEffect, useRef, useState } from "react";
@@ -247,7 +248,7 @@ export function CinematicPaymentStage({
       setUploadStep("uploading");
       const up = await supabase.storage
         .from("manual-payments")
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, file, { contentType: imageContentType(file), upsert: false });
       if (up.error) {
         const m = up.error.message ?? "";
         throw new Error(
