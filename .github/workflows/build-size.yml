@@ -1,0 +1,67 @@
+name: build-size
+
+# Measures the production build's JavaScript weight without deploying anything.
+# Runs only on demand and on the i18n locale-split branch, so it never competes
+# with the typecheck gate on main.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - perf/i18n-locale-split
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          # Size-only build: dummy values so the bundler produces the same chunks.
+          VITE_SUPABASE_URL: https://size-build.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: size-build
+          SUPABASE_URL: https://size-build.invalid
+          SUPABASE_ANON_KEY: size-build
+          SUPABASE_SERVICE_ROLE_KEY: size-build
+          HITPAY_MODE: sandbox
+        run: npm run build
+
+      - name: Report gzip sizes
+        run: |
+          set -euo pipefail
+          echo "=== output directories present ==="
+          ls -d dist .output build .vercel 2>/dev/null || true
+          echo
+          echo "=== every emitted .js, largest first (raw / gzip-9) ==="
+          find dist .output build -type f -name '*.js' 2>/dev/null > /tmp/js.txt || true
+          echo "files: $(wc -l < /tmp/js.txt)"
+          while read -r f; do
+            raw=$(wc -c < "$f")
+            gz=$(gzip -9 -c "$f" | wc -c)
+            printf '%10d %10d %s\n' "$raw" "$gz" "$f"
+          done < /tmp/js.txt | sort -rn | head -40
+          echo
+          echo "=== totals for client assets only ==="
+          grep -E '/assets/|/client/' /tmp/js.txt > /tmp/js_client.txt || true
+          echo "client files: $(wc -l < /tmp/js_client.txt)"
+          total_raw=0; total_gz=0
+          while read -r f; do
+            total_raw=$((total_raw + $(wc -c < "$f")))
+            total_gz=$((total_gz + $(gzip -9 -c "$f" | wc -c)))
+          done < /tmp/js_client.txt
+          echo "client raw total:  $total_raw"
+          echo "client gzip total: $total_gz"
+          echo
+          echo "=== entry chunk (the one the document loads) ==="
+          ls -l dist/client/assets/index-*.js 2>/dev/null || ls -l dist/assets/index-*.js 2>/dev/null || echo "entry chunk not found at the expected paths"
