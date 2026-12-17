@@ -192,6 +192,38 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
     }
   });
 
+/**
+ * Public-safe preview by session id, for /sessions/<id> when the viewer is not
+ * signed in. The visibility check happens here; the payload itself is built by
+ * loadPreviewBySlug so the card on the authenticated URL is byte-for-byte the
+ * card /join and /session/<slug> already render.
+ */
+async function loadPreviewById(id: string) {
+  const { getPublicReadClient } = await import("@/lib/slug-public-client.server");
+  const db = await getPublicReadClient();
+  const { data: row } = await db
+    .from("sessions")
+    .select("id, slug")
+    .eq("id", id)
+    .eq("visibility", "public")
+    .maybeSingle();
+  if (!row) return { found: false as const };
+  return await loadPreviewBySlug((row as { slug: string }).slug);
+}
+
+const previewByIdCache = new Map<string, { at: number; value: PreviewValue }>();
+
+export const previewSessionById = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data }) => {
+    const cached = previewByIdCache.get(data.id);
+    if (cached && Date.now() - cached.at < PREVIEW_CACHE_TTL_MS) return cached.value;
+    const value = await loadPreviewById(data.id);
+    if (previewByIdCache.size >= PREVIEW_CACHE_MAX_ENTRIES) previewByIdCache.clear();
+    previewByIdCache.set(data.id, { at: Date.now(), value });
+    return value;
+  });
+
 export const resolveUserHandle = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => HandleInput.parse(d))
   .handler(async ({ data }) => {
