@@ -53,14 +53,18 @@ describe("MemberFeeDiscount — tier contract integrity", () => {
   const badge = read(BADGE);
 
   it("keeps Pro=10% / Elite=25% aligned with membership-perks registry tiers", () => {
-    expect(badge).toContain('hasPerk(tier, "fees.discount25")');
-    expect(badge).toContain('hasPerk(tier, "fees.discount10")');
+    expect(badge).toContain('hasPerk(tier, "fees.leagueDiscount25")');
+    expect(badge).toContain('hasPerk(tier, "fees.leagueDiscount10")');
     expect(badge).toMatch(/pct = 25/);
     expect(badge).toMatch(/pct = 10/);
 
     const perks = read("src/lib/membership-perks.ts");
-    expect(perks).toMatch(/"fees\.discount10": "pro"/);
-    expect(perks).toMatch(/"fees\.discount25": "elite"/);
+    // The generic fees.discount10/25 keys are retired: the charge and the badge
+    // both read the league pair, so that pair is the only one the registry may carry.
+    expect(perks).toMatch(/"fees\.leagueDiscount10": "pro"/);
+    expect(perks).toMatch(/"fees\.leagueDiscount25": "elite"/);
+    expect(perks).not.toContain('"fees.discount10"');
+    expect(perks).not.toContain('"fees.discount25"');
   });
 
   it("free users get an honest teaser, never a fake applied discount", () => {
@@ -84,3 +88,4 @@ describe("MemberFeeDiscount — tier contract integrity", () => {
     }
   });
 });
+
