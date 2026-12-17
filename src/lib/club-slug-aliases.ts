@@ -13,8 +13,14 @@
  */
 export const CLUB_SLUG_ALIASES: Readonly<Record<string, string>> = {
   e: "kuala-lumpur-football-community",
+  // The swimming club was seeded with the same first-letter-eaten bug
+  // ("swimming-uala-umpur-club"), renamed by data on 2026-12-17. Same rule:
+  // one entry per renamed club, never a wildcard.
+  "swimming-uala-umpur-club": "kuala-lumpur-swimming-club",
 };
+
 
 export function aliasedClubSlug(slug: string): string | null {
   return CLUB_SLUG_ALIASES[slug] ?? null;
 }
+
