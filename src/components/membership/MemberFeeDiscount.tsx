@@ -18,12 +18,11 @@ export function MemberFeeDiscount({ feeCents }: { feeCents: number }) {
   // Show what the active discount IS for current member; otherwise teaser for free.
   let pct = 0;
   let label = "";
-  // Read the SAME keys the charge is computed from. `competitionFee()` in
+  // Read the SAME keys the charge is computed from: `leagueMemberDiscount()` in
   // competition-pricing.ts charges via `fees.leagueDiscount25` /
-  // `fees.leagueDiscount10`, so the pill must not read the generic
-  // `fees.discount25` / `fees.discount10` catalog keys: they carry the same
-  // percentages today, which is what makes the split invisible until one of
-  // them is edited and a member is quoted a number they are not charged.
+  // `fees.leagueDiscount10`. The generic `fees.discount25` / `fees.discount10`
+  // keys that used to sit beside them are retired (2026-12-17), because two
+  // registry keys for one money benefit is a silent divergence waiting to happen.
   if (hasPerk(tier, "fees.leagueDiscount25")) {
     pct = 25;
     label = "Elite";
@@ -48,3 +47,4 @@ export function MemberFeeDiscount({ feeCents }: { feeCents: number }) {
     </span>
   );
 }
+
