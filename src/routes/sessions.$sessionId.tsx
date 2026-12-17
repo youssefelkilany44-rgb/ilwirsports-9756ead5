@@ -62,6 +62,8 @@ import {
   readForSessionActor,
 } from "@/lib/session-query-actor";
 import { APP_ORIGIN } from "@/lib/routes";
+import { previewSessionById } from "@/lib/slug.functions";
+import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -344,18 +346,43 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       ),
     ]);
     if (shouldReturnSessionNotFound(exists, deps.hasPendingInvite)) throw notFound();
-    return { noindex: isPublic !== true };
+    // 2026-12-17: a public session rendered nothing server-side, so a crawler and
+    // a link preview saw only chrome. Read the same public preview /join and
+    // /session/<slug> use, bounded by the SSR deadline; a null keeps the shell.
+    const preview = isPublic === true
+      ? await withDeadline(
+          previewSessionById({ data: { id: params.sessionId } }).catch(() => null),
+          SSR_LOADER_DEADLINE_MS,
+          null,
+          "sessions.$sessionId preview",
+        )
+      : null;
+    return { noindex: isPublic !== true, preview };
   },
   head: ({ params, loaderData }) => {
     // Self-referencing canonical (D-339): the private session detail had none,
     // so the URL was ambiguous to crawlers. The public, indexable surface is
     // /session/<slug>; this authenticated view is a noindex app surface.
     const canonical = `${APP_ORIGIN}/sessions/${params.sessionId}`;
+    const preview =
+      loaderData?.preview && loaderData.preview.found ? loaderData.preview : null;
+    const ogDescription = preview
+      ? preview.description?.trim()
+        || [preview.sportName, preview.venueName].filter(Boolean).join(" at ")
+        || `A session hosted by ${preview.hostName}`
+      : null;
     return {
       meta: [
-        { title: "Session — ILWIR" },
+        { title: preview ? `${preview.title} — ILWIR` : "Session — ILWIR" },
         { name: "robots", content: loaderData?.noindex ? "noindex, nofollow" : "noindex,follow" },
         { property: "og:url", content: canonical },
+        ...(preview
+          ? [
+              { property: "og:title", content: preview.title },
+              { property: "og:description", content: ogDescription },
+              { property: "og:image", content: `${APP_ORIGIN}/og-default.jpg` },
+            ]
+          : []),
       ],
       links: [{ rel: "canonical", href: canonical }],
     };
@@ -395,6 +422,9 @@ function SessionDetailPageInner() {
   // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
   // be told truthfully by the auth layer itself.
   const { user: authUser, authConfirmed } = useAuth();
+  // 2026-12-17: the public preview the loader resolved for a public session, so
+  // the server-rendered HTML carries the card instead of only chrome.
+  const loaderPreview = Route.useLoaderData()?.preview ?? null;
   // Spec 015 T062 — localised copy for the join_session refusal codes.
   const { t, locale } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
@@ -1073,6 +1103,30 @@ function SessionDetailPageInner() {
   // page; the servingStale banner below covers STALE_SERVING. Only the
   // no-session states resolve to a skeleton or an honest recovery screen.
   if (!s) {
+    // A public session read server-side, seen by a visitor with no session yet:
+    // render the same card /join and /session/<slug> render, so a crawler and a
+    // link preview read the title, venue and time rather than an empty shell.
+    if (loaderPreview && loaderPreview.found && !authUser) {
+      return (
+        <PublicSessionPreview
+          data={null}
+          initialPreview={{
+            title: loaderPreview.title,
+            sportName: loaderPreview.sportName,
+            venueName: loaderPreview.venueName,
+            startAt: loaderPreview.startAt,
+            hostName: loaderPreview.hostName,
+            capacity: loaderPreview.capacity,
+            feeCents: loaderPreview.feeCents,
+            currency: loaderPreview.currency,
+            minSkill: loaderPreview.minSkill,
+          }}
+          loading={false}
+          redirectPath={`/sessions/${sessionId}`}
+          kind="session"
+        />
+      );
+    }
     // T084 — auth truth first, but only EXPLICIT anonymity walls. beforeLoad
     // normally redirects a signed-out visitor, but a session that expires
     // while the page is open, or a hydration where the redirect has not run
