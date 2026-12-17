@@ -1456,6 +1456,18 @@ export const sendPaymentMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    // The thread is a payment, and a payment belongs to one session. The row
+    // policy checks the payment but not the session id sent beside it, so a
+    // caller could pair their own payment with any session and have the message
+    // notify that unrelated session's host.
+    const { data: threadPay } = await supabaseAdmin
+      .from("participant_payments")
+      .select("session_id")
+      .eq("id", data.participant_id)
+      .maybeSingle();
+    if ((threadPay as { session_id?: string } | null)?.session_id !== data.session_id) {
+      throw new Error("payment_thread_session_mismatch");
+    }
     const { data: row, error } = await supabase
       .from("payment_messages")
       .insert({
@@ -1751,7 +1763,36 @@ export const logQrValidation = createServerFn({ method: "POST" })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    // Same rule as logScanAnalytics: the host, or someone on that session. The
+    // event lands in the audit trail a host and the payer read, so a stranger
+    // must not be able to write into it, and a payment id must belong to the
+    // session it is logged against.
+    const { data: qrSess } = await supabaseAdmin
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!qrSess) return { ok: false as const, error: "session_not_found" };
+    if ((qrSess as { host_id?: string }).host_id !== userId) {
+      const { data: onSession } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!onSession) return { ok: false as const, error: "not_a_session_member" };
+    }
+    if (data.payment_id) {
+      const { data: qrPay } = await supabaseAdmin
+        .from("participant_payments")
+        .select("session_id")
+        .eq("id", data.payment_id)
+        .maybeSingle();
+      if ((qrPay as { session_id?: string } | null)?.session_id !== data.session_id) {
+        return { ok: false as const, error: "payment_not_in_session" };
+      }
+    }
     const { error } = await supabase.rpc("log_verification_event", {
       _session_id: data.session_id,
       _payment_id: data.payment_id ?? null,

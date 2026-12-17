@@ -446,6 +446,22 @@ export const rehostImageToStore = createServerFn({ method: "POST" })
       if (len > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
       buf = await res.arrayBuffer();
       if (buf.byteLength > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
+      // The Content-Type header is whatever the remote host says. Read the type
+      // from the bytes instead, and store nothing that is not a real raster image.
+      const b = new Uint8Array(buf.slice(0, 12));
+      const sniffed =
+        b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+          ? { mime: "image/jpeg", ext: "jpg" }
+          : b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+            ? { mime: "image/png", ext: "png" }
+            : b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45
+              ? { mime: "image/webp", ext: "webp" }
+              : b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46
+                ? { mime: "image/gif", ext: "gif" }
+                : null;
+      if (!sniffed) throw new Error("Not a PNG, JPEG, WebP or GIF image");
+      contentType = sniffed.mime;
+      ext = sniffed.ext;
     } catch (e: any) {
       if (e instanceof SsrfBlockedError) {
         throw new Error("That image URL points to a private/internal address and was blocked.");

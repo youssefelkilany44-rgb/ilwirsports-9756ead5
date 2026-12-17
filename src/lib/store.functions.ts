@@ -127,7 +127,10 @@ export const getProduct = createServerFn({ method: "GET" })
         const { data: profs } = await supabaseAdmin
           .from("profiles")
           .select("id, display_name, avatar_url")
-          .in("id", reviewerIds);
+          .in("id", reviewerIds)
+          // A reviewer who keeps their profile private shows as a review with
+          // no name or photo; this page is public and reads past the row policy.
+          .eq("is_public", true);
         for (const p of (profs ?? []) as any[]) {
           if (p?.id) profMap.set(p.id, { display_name: p.display_name ?? null, avatar_url: p.avatar_url ?? null });
         }

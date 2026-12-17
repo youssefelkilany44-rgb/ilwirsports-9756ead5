@@ -98,7 +98,19 @@ export const createClubLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as unknown as { supabase: CallerRpc; userId: string };
-    return createClubLeagueForCaller(depsFor(supabase, userId), {
+    const deps = depsFor(supabase, userId);
+    // A league attached to a club must belong to a club the caller runs. The
+    // gate only proves the caller may organise at all, so club_id used to reach
+    // the create engine unchecked. Competition staff may attach to any club.
+    if (data.club_id && !(await deps.isStaff())) {
+      const { data: runsClub, error: clubErr } = await supabase.rpc("is_club_admin", {
+        _club_id: data.club_id,
+        _user_id: userId,
+      });
+      if (clubErr) throw new Error("club_authority_check_failed");
+      if (runsClub !== true) throw new Error("club_authority_required");
+    }
+    return createClubLeagueForCaller(deps, {
       name: data.name,
       sport: data.sport,
       city: data.city || null,

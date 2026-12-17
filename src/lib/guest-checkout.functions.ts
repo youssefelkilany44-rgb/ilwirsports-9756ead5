@@ -83,10 +83,24 @@ export const validateGuestRewardCode = createServerFn({ method: "POST" })
     const variantIds = Array.from(new Set(data.items.map((i) => i.variant_id)));
     const { data: variants } = await supabaseAdmin
       .from("product_variants")
-      .select("id, price_cents, products:product_id(price_cents)")
+      .select(
+        "id, price_cents, products:product_id(price_cents, is_active, status, archived_at, draft_of, publish_at)",
+      )
       .in("id", variantIds);
+    // Only a product a shopper can already see counts toward the subtotal. This
+    // check runs without sign-in, so pricing an unreleased item here let anyone
+    // probe its price through the minimum-spend answer.
+    const isLive = (p: any) =>
+      !!p &&
+      p.is_active === true &&
+      p.status === "published" &&
+      !p.archived_at &&
+      !p.draft_of &&
+      (!p.publish_at || Date.parse(p.publish_at) <= Date.now());
     const priceById = new Map(
-      (variants ?? []).map((v: any) => [v.id, v.price_cents ?? v.products?.price_cents ?? 0]),
+      (variants ?? [])
+        .filter((v: any) => isLive(v.products))
+        .map((v: any) => [v.id, v.price_cents ?? v.products?.price_cents ?? 0]),
     );
     const subtotal = data.items.reduce(
       (sum, line) => sum + (priceById.get(line.variant_id) ?? 0) * line.quantity,

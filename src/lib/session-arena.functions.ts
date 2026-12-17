@@ -1082,8 +1082,21 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     };
 
     if (!alreadyFinalized) {
-      for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
-      if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+      // A goal row names its scorer and assister, and whoever controls the
+      // session writes those ids. Only people on this session's roster (or its
+      // host) may be credited on the global boards from it.
+      const { data: rosterRows } = await supabase
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.session_id)
+        .in("status", ["joined", "attended"]);
+      const roster = new Set<string>(
+        ((rosterRows ?? []) as { user_id: string }[]).map((r) => r.user_id),
+      );
+      roster.add(meta.host_id);
+      for (const [uid, n] of scorerTally) if (roster.has(uid)) await writeEntry(primaryBoard, uid, n);
+      if (feedsAssists)
+        for (const [uid, n] of assistTally) if (roster.has(uid)) await writeEntry("top_assists", uid, n);
     }
 
     // Cricket wickets — currently we don't have a separate wickets stat

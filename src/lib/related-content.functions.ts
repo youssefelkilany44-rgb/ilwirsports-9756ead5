@@ -86,6 +86,9 @@ async function contextForSession(id: string) {
     .from("sessions")
     .select("id, sport_id, city, lat, lng")
     .eq("id", id)
+    // This runs for anyone with a session id. Suggestions built from a private
+    // session would give away its sport and city, so only a public one seeds them.
+    .eq("visibility", "public")
     .maybeSingle();
   if (!data) return null;
   let sportName: string | null = null;
@@ -163,7 +166,12 @@ async function fetchRelatedClubs(opts: {
     .order("member_count", { ascending: false })
     .limit(6);
   if (opts.sportId) q = q.eq("sport_id", opts.sportId);
-  if (opts.city) q = q.or(`city.eq.${opts.city},region.eq.${opts.city}`);
+  if (opts.city) {
+    // city comes from a club's own region text. Quote it so commas, dots and
+    // brackets in that text stay a value and cannot add conditions to the filter.
+    const quoted = `"${opts.city.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+    q = q.or(`city.eq.${quoted},region.eq.${quoted}`);
+  }
   if (opts.excludeId) q = q.neq("id", opts.excludeId);
   const { data } = await q;
   return (data ?? []).map((c) => ({

@@ -319,7 +319,9 @@ export const createFirstArticle = createServerFn({ method: "POST" })
         transient,
         statusCode,
         traceId,
-        error: payload,
+        // The stack stays in the audit row above; the caller gets the code and
+        // message only, so a refused request cannot read server file paths.
+        error: { ...payload, stack: null },
         article: null,
         creditDeduction: { attempted: false, deducted: false, reason: "article-create-failed" },
         auditLogged: audit.ok,

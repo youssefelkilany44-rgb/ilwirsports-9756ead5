@@ -1551,6 +1551,12 @@ export const pingSocialScrapers = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    // Only this site's own pages may be re-scraped. The address came from the
+    // request, so the refresh could be pointed at any page on the internet.
+    const scrapeHost = new URL(data.url).hostname.toLowerCase();
+    if (scrapeHost !== "ilwirsports.app" && scrapeHost !== "www.ilwirsports.app") {
+      throw new Error("Only ilwirsports.app pages can be refreshed.");
+    }
     const fbEndpoint = `https://graph.facebook.com/?id=${encodeURIComponent(data.url)}&scrape=true`;
     let facebook: { ok: boolean; status: number; message?: string } = { ok: false, status: 0 };
     try {

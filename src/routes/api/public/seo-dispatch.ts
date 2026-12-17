@@ -32,8 +32,11 @@ import {
 } from "@/lib/seo-dispatch";
 
 const Body = z.object({
-  ref: z.string().min(1).default("main"),
-  workflow: z.string().min(1).default("seo.yml"),
+  // The dispatch key may only start the SEO workflow on a plain branch name.
+  // Both values used to come straight from the request body, so the key could
+  // launch any workflow in the repository with the server's GitHub token.
+  ref: z.string().regex(/^[A-Za-z0-9._\/-]{1,100}$/).default("main"),
+  workflow: z.literal("seo.yml").default("seo.yml"),
   inputs: z.record(z.string(), z.string()).default({}),
 });
 

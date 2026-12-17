@@ -44,6 +44,9 @@ export const Route = createFileRoute("/api/public/og/join/$slug")({
             .select("title, start_at, venue_name")
             .eq("slug", params.slug)
             .eq("visibility", "public")
+            // A cancelled session is hidden from signed-out visitors everywhere
+            // else; its share card must not keep showing title, time and venue.
+            .neq("status", "cancelled")
             .maybeSingle();
           if (s) {
             title = clip(s.title ?? title, 50);

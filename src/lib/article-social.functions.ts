@@ -110,6 +110,19 @@ export const getArticleSocial = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // The reaction count is read with the service role, so the article has to be
+    // live before a number leaves this function: a draft's id must not reveal
+    // how many people have reacted to it.
+    const { data: liveArticle, error: liveErr } = await (supabaseAdmin as any)
+      .from("articles")
+      .select("id")
+      .eq("id", data.article_id)
+      .in("status", ["published", "scheduled"])
+      .lte("published_at", new Date().toISOString())
+      .maybeSingle();
+    if (liveErr) throw new Error("article_social_unavailable");
+    if (!liveArticle) return { count: 0, reacted: false, comments: [] as ArticleCommentView[] };
+
     const [reactions, comments, mine] = await Promise.all([
       // Counting needs the service role: article_reactions is readable only by
       // its owner and staff. Only the number leaves this function.

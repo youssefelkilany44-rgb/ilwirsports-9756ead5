@@ -42,7 +42,13 @@ async function main() {
     .eq("template_name", "membership-receipt")
     .order("created_at", { ascending: false })
     .limit(5);
-  console.log("recent membership-receipt rows:", logs);
+  // Recipient addresses are masked: this output is pasted into reports and logs.
+  const maskEmail = (e: unknown) =>
+    typeof e === "string" ? e.replace(/^(.).*(@.*)$/, "$1***$2") : e;
+  console.log(
+    "recent membership-receipt rows:",
+    (logs ?? []).map((l: any) => ({ ...l, recipient_email: maskEmail(l.recipient_email) })),
+  );
 
   // Verify receipt_sent_at
   const { data: ev2 } = await supabaseAdmin

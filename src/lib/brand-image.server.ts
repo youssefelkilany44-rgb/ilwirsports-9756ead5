@@ -138,6 +138,11 @@ async function uploadJpeg(
   // Spec 017: the plain copy is uploaded as-is, so label it with its REAL type
   // (sniffed from the magic bytes) instead of always calling it a JPEG.
   const kind = sniffImageType(bytes);
+  // sniffImageType falls back to JPEG for anything it does not recognise, so a
+  // file that is not an image at all used to be stored and published as one.
+  if (kind.mime === "image/jpeg" && !(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) {
+    throw new Error("That file is not a PNG, JPEG, WebP or GIF image.");
+  }
   const path = `products/${suffix}-${crypto.randomUUID()}.${kind.ext}`;
   const { error } = await supabaseAdmin.storage
     .from("store-assets")

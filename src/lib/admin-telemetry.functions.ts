@@ -39,6 +39,25 @@ export const getAdminPwaConfig = createServerFn({ method: "GET" })
     return (data ?? null) as Record<string, string | number | boolean | null> | null;
   });
 
+const PWA_CONFIG_EDITABLE_KEYS = [
+  "enabled",
+  "cooldown_days",
+  "min_sessions",
+  "title",
+  "subtitle",
+  "max_reminders",
+  "reminder_interval_hours",
+  "delay_seconds",
+  "min_page_views",
+  "every_visit",
+  "platform_filter",
+  "aggressive_mode",
+  "update_prompt_enabled",
+  "update_check_interval_seconds",
+  "update_title",
+  "update_subtitle",
+] as const;
+
 export const saveAdminPwaConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -50,7 +69,14 @@ export const saveAdminPwaConfig = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     await assertStaff(context.userId, ["admin", "super_admin"]);
-    const payload = { ...data.patch, updated_at: new Date().toISOString() };
+    // Only the settings the install-prompt screen edits may be written. The
+    // patch used to be spread straight into the update, so any column on the
+    // row could be changed by naming it.
+    const picked: Record<string, string | number | boolean | null> = {};
+    for (const key of PWA_CONFIG_EDITABLE_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(data.patch, key)) picked[key] = data.patch[key] ?? null;
+    }
+    const payload = { ...picked, updated_at: new Date().toISOString() };
     const db = supabaseAdmin as any;
     const { error } = await db
       .from("pwa_install_config")
