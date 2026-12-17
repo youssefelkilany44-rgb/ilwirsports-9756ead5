@@ -297,6 +297,22 @@ function SessionDetailNotFound() {
   );
 }
 
+/** What the loader resolves for a public session: the public preview or null. */
+type LoaderPreview =
+  | {
+      found: true;
+      title: string;
+      sportName: string | null;
+      venueName: string | null;
+      startAt: string;
+      hostName: string;
+      capacity: number;
+      feeCents: number;
+      currency: string;
+      minSkill: string | null;
+    }
+  | { found: false };
+
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
@@ -370,7 +386,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       ? preview.description?.trim()
         || [preview.sportName, preview.venueName].filter(Boolean).join(" at ")
         || `A session hosted by ${preview.hostName}`
-      : null;
+      : "";
     return {
       meta: [
         { title: preview ? `${preview.title} — ILWIR` : "Session — ILWIR" },
@@ -424,7 +440,9 @@ function SessionDetailPageInner() {
   const { user: authUser, authConfirmed } = useAuth();
   // 2026-12-17: the public preview the loader resolved for a public session, so
   // the server-rendered HTML carries the card instead of only chrome.
-  const loaderPreview = Route.useLoaderData()?.preview ?? null;
+  const loaderPreview = (Route.useLoaderData() as
+    | { preview?: LoaderPreview | null }
+    | undefined)?.preview ?? null;
   // Spec 015 T062 — localised copy for the join_session refusal codes.
   const { t, locale } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
