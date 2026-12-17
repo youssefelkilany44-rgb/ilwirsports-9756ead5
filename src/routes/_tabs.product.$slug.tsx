@@ -9,7 +9,7 @@ import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { supabaseHeroSrcSet } from "@/components/store/ProductGallery";
 import { withDeadline } from "@/lib/ssr-deadline";
-import { fetchLiveStorefrontProduct, storefrontProductKey } from "@/components/store/useStorefrontData";
+import { fetchLiveStorefrontProduct, storefrontProductKey, type StorefrontProductData } from "@/components/store/useStorefrontData";
 
 /**
  * The SEO read FAILED (deadline or backend error), which is not the same as
@@ -128,7 +128,8 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // SSR (crawlers, first paint) may wait up to 6 s for SEO. In the browser this
     // read only feeds <head>; waiting on it froze the previous screen for 4-6 s
     // on every product tap (measured live 2026-10-11), so cap it at 800 ms.
-    const deadlineMs = typeof window === "undefined" ? 6_000 : 800;
+    const isServer = typeof window === "undefined";
+    const deadlineMs = isServer ? 6_000 : 800;
     // In the browser, start the product read NOW, in parallel with SEO; the
     // PDP's useQuery (same key) picks up the in-flight request.
     if (typeof window !== "undefined") {
@@ -139,8 +140,24 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         staleTime: 0,
       });
     }
+    // 2026-12-17: the PDP body renders from this same read. On the server only,
+    // fetch it here so the HTML a crawler receives carries the real name, price,
+    // description and availability instead of an empty shell. The browser path is
+    // untouched: it still prefetches in parallel and renders exactly as before.
+    // A slow or failing store read resolves null and the page renders what it
+    // renders today (skeleton + client fetch), never a throw.
+    const productPromise: Promise<StorefrontProductData | null> = isServer
+      ? withDeadline<StorefrontProductData | null, null>(
+          fetchLiveStorefrontProduct(params.slug).catch(() => null),
+          deadlineMs,
+          null,
+          "product.$slug product",
+        )
+      : Promise.resolve(null);
+
+    let seo: ProductSeo | SeoDegraded;
     try {
-      return await withDeadline<ProductSeo, SeoDegraded>(
+      seo = await withDeadline<ProductSeo, SeoDegraded>(
         getProductSeo({ data: { slug: params.slug } }),
         deadlineMs,
         SEO_DEGRADED,
@@ -148,15 +165,18 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       );
     } catch (err) {
       console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
-      return SEO_DEGRADED;
+      seo = SEO_DEGRADED;
     }
+    const product = await productPromise;
+    return { seo, product };
   },
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;
+    const seoState = (loaderData as { seo?: ProductSeo | SeoDegraded } | undefined)?.seo;
 
     // Degraded read: a neutral, indexable head. Never "Unavailable" + noindex
     // for a product that may be live; a slow database must not de-index it.
-    if (isSeoDegraded(loaderData)) {
+    if (isSeoDegraded(seoState)) {
       return {
         meta: [
           { title: "ILWIR Store" },
@@ -166,7 +186,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         links: [{ rel: "canonical", href: url }],
       };
     }
-    const seo = loaderData as ProductSeo;
+    const seo = seoState as ProductSeo;
 
     // Not-found fallback: keep the page indexable-friendly for humans but
     // noindex so crawlers don't cache an empty product listing.
@@ -350,9 +370,11 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
 function ProductRoute() {
   const loaderData = Route.useLoaderData();
   const { slug } = Route.useParams();
+  const seo = loaderData?.seo;
+  const initialProduct = loaderData?.product ?? null;
   return (
     <FeatureGate feature="store">
-      {!loaderData ? (
+      {!seo ? (
         <ProductUnavailable />
       ) : (
         // A PDP render crash must degrade to a recoverable in-page card (never
@@ -360,7 +382,7 @@ function ProductRoute() {
         // DEV builds so the exact throw is diagnosable, and the boundary
         // reports the stack — customers never see internal error text.
         <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
-          <ProductDetail slug={slug} source="live" mode="real" />
+          <ProductDetail slug={slug} source="live" mode="real" initialProduct={initialProduct} />
         </QueryErrorBoundary>
       )}
     </FeatureGate>
