@@ -17,8 +17,8 @@ export type StaticGuide = {
 
 export const STATIC_GUIDES: readonly StaticGuide[] = [
   {
-    slug: "best-futsal-courts-kuala-lumpur",
-    title: "KL Futsal Courts: How to Pick a Good One (2026)",
+    slug: "where-to-play-social-football-futsal-kuala-lumpur",
+    title: "Where to play futsal and football in Kuala Lumpur",
     sports: ["futsal"],
     places: ["kl"],
   },
@@ -139,3 +139,4 @@ export function relatedStaticGuides(slug: string, limit = 3): { slug: string; ti
     .slice(0, limit)
     .map(({ g }) => ({ slug: g.slug, title: g.title }));
 }
+
