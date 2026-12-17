@@ -29,32 +29,33 @@ describe("root head hreflang pairing", () => {
     );
   });
 
-  it("pairs a deep path that has a locale twin without stacking prefixes", () => {
-    const alts = alternates("/club/kl-fc");
-    expect(alts.find((a) => a.hrefLang === "ms-MY")?.href).toBe(
-      "https://ilwirsports.app/ms-my/club/kl-fc",
-    );
-    expect(alts.find((a) => a.hrefLang === "x-default")?.href).toBe(
-      "https://ilwirsports.app/club/kl-fc",
-    );
+  it("advertises nothing on a club twin: the locale club pages serve noindex", () => {
+    // Measured 2026-12-17: /ms-my/club/kl-fc answers 200 with
+    // <meta name="robots" content="noindex, follow"> and a canonical to
+    // /clubs/kl-fc. Naming it as an hreflang alternate would promise a crawler
+    // a page we then tell it to drop, so it is left out entirely.
+    expect(alternates("/club/kl-fc")).toEqual([]);
   });
 
-  it("strips an existing locale prefix so alternates never double up", () => {
-    const alts = alternates("/en-my/futsal-kuala-lumpur");
-    expect(alts.find((a) => a.hrefLang === "en-MY")?.href).toBe(
-      "https://ilwirsports.app/en-my/futsal-kuala-lumpur",
-    );
-    expect(alts.find((a) => a.hrefLang === "ms-MY")?.href).toBe(
-      "https://ilwirsports.app/ms-my/futsal-kuala-lumpur",
-    );
-    expect(alts.some((a) => a.href.includes("/en-my/en-my"))).toBe(false);
+  it("advertises nothing on a city twin: the locale city pages serve noindex", () => {
+    // Measured 2026-12-17: /ms-my/futsal-kuala-lumpur and
+    // /en-my/futsal-kuala-lumpur both answer 200 with the same
+    // <meta name="robots" content="noindex, follow">, and each is self-canonical.
+    expect(alternates("/en-my/futsal-kuala-lumpur")).toEqual([]);
+    expect(alternates("/ms-my/futsal-kuala-lumpur")).toEqual([]);
   });
 
-  it("normalizes a trailing slash", () => {
-    const alts = alternates("/club/kl-fc/");
-    expect(alts.find((a) => a.hrefLang === "x-default")?.href).toBe(
-      "https://ilwirsports.app/club/kl-fc",
-    );
+  it("emits the same self-referential set on every locale home as on the root", () => {
+    const expected = ["en-MY", "ms-MY", "ar-SA", "id-ID", "tr-TR", "ur-PK", "fr-FR", "x-default"];
+    for (const p of ["/", "/en-my/", "/ms-my", "/ar-sa", "/fr-fr"]) {
+      const alts = alternates(p);
+      expect(alts.map((a) => a.hrefLang), p).toEqual(expected);
+      // en-MY names /en-my, not the root: they are two indexable pages and the
+      // alternate must name the locale one. x-default is what points at the root.
+      expect(alts.find((a) => a.hrefLang === "en-MY")?.href, p).toBe("https://ilwirsports.app/en-my");
+      expect(alts.find((a) => a.hrefLang === "ms-MY")?.href, p).toBe("https://ilwirsports.app/ms-my");
+      expect(alts.find((a) => a.hrefLang === "x-default")?.href, p).toBe("https://ilwirsports.app/");
+    }
   });
 
   it("never advertises locale alternates that would 404 (tab hubs have no twin)", () => {
@@ -68,3 +69,4 @@ describe("root head hreflang pairing", () => {
     expect(alternates("/ms-my/club/kl-fc", "/$locale/club/$slug")).toEqual([]);
   });
 });
+
