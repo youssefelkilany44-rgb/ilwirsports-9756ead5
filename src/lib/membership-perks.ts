@@ -86,8 +86,6 @@ export type PerkKey =
   | "clubs.three"
   | "clubs.unlimited"
   | "clubs.featured"
-  | "fees.discount10"
-  | "fees.discount25"
   | "fees.prioritySlot"
   | "fees.leagueDiscount10"
   | "fees.leagueDiscount25"
@@ -132,8 +130,6 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "clubs.three": "pro",
   "clubs.unlimited": "elite",
   "clubs.featured": "pro",
-  "fees.discount10": "pro",
-  "fees.discount25": "elite",
   "fees.prioritySlot": "elite",
   "fees.leagueDiscount10": "pro",
   "fees.leagueDiscount25": "elite",
@@ -163,6 +159,34 @@ export const FREE_LIMITS = { hostActiveMax: 3, historyDays: 30, clubsMax: 1 } as
 /** Pure check — no I/O. Use everywhere for gating. */
 export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
   return RANK[tier] >= RANK[PERK_MIN_TIER[perk]];
+}
+
+/**
+ * Early access is a window measured BACK from a product's public release
+ * (`early_access_until`), not "members can shop the moment the row is flagged".
+ * Elite opens 72h before release, ILWIR+ and Pro 48h before it, free at release.
+ * One rule, used by the server quote and by <EarlyAccessGate />, so the hours
+ * the pricing page advertises are the hours the checkout enforces.
+ */
+export function earlyAccessWindowHours(tier: MembershipTier): number {
+  if (hasPerk(tier, "store.earlyAccess72h")) return 72;
+  if (hasPerk(tier, "store.earlyAccess48h")) return 48;
+  return 0;
+}
+
+/** Epoch ms at which this tier may buy an early-access product. */
+export function earlyAccessOpensAt(
+  earlyAccessUntil: string | number | Date,
+  tier: MembershipTier,
+): number {
+  const release =
+    earlyAccessUntil instanceof Date
+      ? earlyAccessUntil.getTime()
+      : typeof earlyAccessUntil === "number"
+        ? earlyAccessUntil
+        : Date.parse(earlyAccessUntil);
+  if (!Number.isFinite(release)) return Number.NaN;
+  return release - earlyAccessWindowHours(tier) * 3_600_000;
 }
 
 /**
@@ -241,3 +265,4 @@ export const TIER_VISUALS: Record<
     label: TIER_THEME.elite.label,
   },
 };
+
