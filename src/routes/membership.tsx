@@ -105,7 +105,6 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "clubs.featured", labelKey: "membership.perk.clubsFeatured" },
   { key: "ai.advancedInsights", labelKey: "membership.perk.aiAdvanced" },
   { key: "store.discount5", labelKey: "membership.perk.storeDiscount5" },
-  { key: "fees.discount10", labelKey: "membership.perk.feesDiscount10" },
   { key: "support.priority", labelKey: "membership.perk.supportPriority" },
   { key: "themes.custom", labelKey: "membership.perk.themesCustom" },
   { key: "boost.24hMonthly", labelKey: "membership.perk.boost24h" },
@@ -115,7 +114,6 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "store.earlyAccess72h", labelKey: "membership.perk.storeEarly72" },
   { key: "store.discount10", labelKey: "membership.perk.storeDiscount10" },
   { key: "store.freeShipping", labelKey: "membership.perk.storeFreeShipping" },
-  { key: "fees.discount25", labelKey: "membership.perk.feesDiscount25" },
   { key: "fees.prioritySlot", labelKey: "membership.perk.feesPrioritySlot" },
   { key: "boost.7dMonthly", labelKey: "membership.perk.boost7d" },
   { key: "vip", labelKey: "membership.perk.vip" },
@@ -1158,4 +1156,5 @@ function MembershipLanding() {
     </div>
   );
                             }
+
 
