@@ -115,7 +115,18 @@ export const previewAudience = createServerFn({ method: "POST" })
 const CreateSchema = z.object({
   title: z.string().min(1).max(120),
   body: z.string().max(500).optional().nullable(),
-  link: z.string().max(500).optional().nullable(),
+  // A broadcast link becomes a toast action that every recipient can tap, so it
+  // must be a path inside this app. An absolute URL here is how an admin account
+  // - or anyone who gets one - sends readers to a page of their choosing from
+  // inside a notification they already trust.
+  link: z
+    .string()
+    .max(500)
+    .refine((v) => v === "" || (v.startsWith("/") && !v.startsWith("//")), {
+      message: "Broadcast links must be a path inside the app, starting with a single /.",
+    })
+    .optional()
+    .nullable(),
   audience: AudienceSchema,
   priority: z.number().int().min(1).max(10).default(5),
   scheduledFor: z.string().datetime().optional().nullable(),
@@ -304,3 +315,4 @@ export const listSportsForBroadcast = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return { sports: data ?? [] };
   });
+
