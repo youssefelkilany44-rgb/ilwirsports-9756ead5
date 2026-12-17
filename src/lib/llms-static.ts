@@ -2,6 +2,10 @@
  * Curated /llms.txt copy (the generated catalogue sections are appended at
  * request time by src/routes/llms[.]txt.ts and must not be duplicated here).
  *
+ * 17 Dec 2026: each Where-to-play entry carries a dated, quotable rate line; the
+ * football entry points at the blog guide, the only football page with published
+ * rates. Served verification pending the next publish.
+ *
  * 14 Dec 2026 rewrite: added Where to play (the four indexable city pages),
  * Country hubs and Trust and contact; removed /host (a noindex redirect stub),
  * /login, and the Localized landing examples section (five of those URLs return
@@ -30,10 +34,10 @@ ILWIR Sports is a worldwide platform connecting athletes and sports communities 
 
 The city pages answer "where do I play <sport> in <city>" directly, with the sessions and clubs listed in that city.
 
-- [Futsal in Kuala Lumpur](/futsal-kuala-lumpur): Sessions, clubs and courts for futsal in Kuala Lumpur.
-- [Badminton in Kuala Lumpur](/badminton-kuala-lumpur): Sessions, clubs and halls for badminton in Kuala Lumpur.
-- [Football in Kuala Lumpur](/football-kuala-lumpur): Sessions, clubs and pitches for social football in Kuala Lumpur.
-- [Badminton in Petaling Jaya](/badminton-petaling-jaya): Sessions, clubs and halls for badminton in Petaling Jaya.
+- [Futsal in Kuala Lumpur](/futsal-kuala-lumpur): Kuala Lumpur futsal courts typically run from about RM80 an hour in weekday daytime off-peak slots to RM120 to RM200 an hour for 8pm to 11pm evenings, checked 12 December 2026.
+- [Badminton in Kuala Lumpur](/badminton-kuala-lumpur): Kuala Lumpur badminton courts run about RM12 to RM15 an hour off-peak and RM20 to RM26 at evening peak, roughly RM3 to RM7 each across four players, checked 12 December 2026.
+- [Football in Kuala Lumpur](/blog/where-to-play-social-football-futsal-kuala-lumpur): Kuala Lumpur football fields run from RM100 an hour at the government sports complex in Kampung Pandan to RM500 for a 90-minute block at a private club, with rates checked 13 December 2026.
+- [Badminton in Petaling Jaya](/badminton-petaling-jaya): Petaling Jaya's only published rate ILWIR could confirm is CAPSTONE Sports at The Complex, a multi-sports hall at RM100 an hour off-peak on weekday daytimes and RM130 at peak, read 12 December 2026 - a hall for a group rather than a court for four.
 
 ## Country hubs
 
