@@ -34,7 +34,7 @@ jobs:
       - name: Stamp version
         run: |
           node scripts/bump-version.mjs
-          node scripts/verify-repo-info.mjs || true
+          node scripts/verify-repo-info.mjs
 
       - name: Build
         env:
