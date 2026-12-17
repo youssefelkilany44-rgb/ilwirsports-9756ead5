@@ -3,19 +3,22 @@
  *
  * Renders nothing if the drop is already public (early_access_until is null
  * or in the past). For active windows it shows:
- *   - Members (plus / pro / elite): a "Members shopping now" badge but
- *     lets `children` (the buy CTA) render.
- *   - Non-members: replaces children with an upgrade CTA + countdown.
+ *   - A member whose own window has opened (Elite 72h before release,
+ *     ILWIR+ / Pro 48h before): a "Members shopping now" badge, and `children`
+ *     (the buy CTA) renders.
+ *   - A member whose window has not opened yet: a countdown to their own
+ *     access, no buy CTA.
+ *   - A non-member: the upgrade CTA + countdown to public release.
  *
- * Server enforcement lives in `createOrderFromCart`; this is presentation
- * only.
+ * The same window rule is enforced server-side by the commerce quote
+ * (`earlyAccessOpensAt` in commerce-quote.server.ts); this is presentation.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Clock, Crown } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
-import { hasPerk, requiredTierFor, MEMBERSHIP_PRICING } from "@/lib/membership-perks";
+import { hasPerk, requiredTierFor, MEMBERSHIP_PRICING, earlyAccessOpensAt } from "@/lib/membership-perks";
 
 interface Props {
   earlyAccessUntil: string | null | undefined;
@@ -65,16 +68,34 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
     );
   }
 
-  const isMember = hasPerk(tier, "store.earlyAccess48h");
+  // Their own window, measured back from the public release.
+  const opensAt = earlyAccessOpensAt(until, tier);
+  const canShop = Number.isFinite(opensAt) && now >= opensAt;
+  const isMemberTier = hasPerk(tier, "store.earlyAccess48h");
   const remaining = until - now;
 
-  if (isMember) {
+  if (canShop) {
     return (
       <div>
         <div className="mb-3 flex items-center gap-2 rounded-full bg-amber-400/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300 ring-1 ring-amber-400/40">
           <Crown className="h-3 w-3" /> Members shopping now · Public in {fmtCountdown(remaining)}
         </div>
         {children}
+      </div>
+    );
+  }
+
+  // Member whose window has not opened yet: count down to their access, no CTA.
+  if (isMemberTier) {
+    const opensIn = Number.isFinite(opensAt) ? opensAt - now : remaining;
+    return (
+      <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-amber-400/10 to-transparent p-4 text-pearl">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+          <Clock className="h-3 w-3" /> {t("membership.earlyAccessMembers")}
+        </div>
+        <p className="mt-2 text-sm leading-snug text-pearl/85">
+          {t("membership.earlyAccessOpensIn", { time: fmtCountdown(opensIn) })}
+        </p>
       </div>
     );
   }
@@ -113,6 +134,9 @@ export function isLockedByEarlyAccess(
   tier: import("@/lib/membership-perks").MembershipTier,
 ): boolean {
   if (!earlyAccessUntil) return false;
-  if (new Date(earlyAccessUntil).getTime() <= Date.now()) return false;
-  return !hasPerk(tier, "store.earlyAccess48h");
+  const release = new Date(earlyAccessUntil).getTime();
+  if (!Number.isFinite(release) || release <= Date.now()) return false;
+  const opensAt = earlyAccessOpensAt(release, tier);
+  return !Number.isFinite(opensAt) || Date.now() < opensAt;
 }
+
