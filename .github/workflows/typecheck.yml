@@ -16,9 +16,11 @@ on:
       - "package-lock.json"
   workflow_dispatch:
 
+# A push to main must always be allowed to finish: cancelling it into silence is
+# how a red gate becomes invisible. Pull requests still cancel superseded runs.
 concurrency:
   group: typecheck-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tsc:
