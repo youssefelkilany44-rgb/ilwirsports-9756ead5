@@ -138,19 +138,58 @@ async function loadPreviewBySlug(slug: string) {
  * immediately.
  */
 const PREVIEW_CACHE_TTL_MS = 60_000;
+/** A stale card beats no card: serve up to ten minutes old while refreshing. */
+const PREVIEW_STALE_MS = 10 * 60_000;
+/** The same budget the join route gives this read, so the two agree. */
+const PREVIEW_READ_BUDGET_MS = 2_500;
 const PREVIEW_CACHE_MAX_ENTRIES = 500;
-const previewCache = new Map<string, { at: number; value: Awaited<ReturnType<typeof loadPreviewBySlug>> }>();
+type PreviewValue = Awaited<ReturnType<typeof loadPreviewBySlug>>;
+const previewCache = new Map<string, { at: number; staleUntil: number; value: PreviewValue }>();
 
 export const previewSessionBySlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
     const slug = data.slug;
     const cached = previewCache.get(slug);
-    if (cached && Date.now() - cached.at < PREVIEW_CACHE_TTL_MS) return cached.value;
-    const value = await loadPreviewBySlug(slug);
-    if (previewCache.size >= PREVIEW_CACHE_MAX_ENTRIES) previewCache.clear();
-    previewCache.set(slug, { at: Date.now(), value });
-    return value;
+    const now = Date.now();
+    // Fresh: no database call at all.
+    if (cached && now - cached.at < PREVIEW_CACHE_TTL_MS) return cached.value;
+    // Stale but still serviceable if the read stalls or fails.
+    const stale = cached && now <= cached.staleUntil ? cached.value : null;
+
+    const read = async (): Promise<PreviewValue> => {
+      const value = await loadPreviewBySlug(slug);
+      if (previewCache.size >= PREVIEW_CACHE_MAX_ENTRIES) previewCache.clear();
+      const at = Date.now();
+      previewCache.set(slug, { at, staleUntil: at + PREVIEW_STALE_MS, value });
+      return value;
+    };
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const budget = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), PREVIEW_READ_BUDGET_MS);
+    });
+    const pending = read();
+    try {
+      const value = await Promise.race([pending, budget]);
+      if (value !== null) return value;
+      // The read is slow. Serve the stale card and let the refresh finish behind
+      // it, so a stalled query is never why the invitation loses its details.
+      if (stale) {
+        void pending.catch(() => {});
+        return stale;
+      }
+      // Nothing stale to fall back on: today's behaviour, the caller's own bound decides.
+      return await pending;
+    } catch (err) {
+      if (stale) {
+        void pending.catch(() => {});
+        return stale;
+      }
+      throw err;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   });
 
 export const resolveUserHandle = createServerFn({ method: "GET" })
