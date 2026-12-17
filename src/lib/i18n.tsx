@@ -6663,7 +6663,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.pdp.signInToBuy": ["Sign in to buy", "Log masuk untuk beli", "سجّل الدخول للشراء", "Masuk untuk membeli", "Satın almak için giriş yap", "خریدنے کے لیے سائن ان کریں", "Connectez-vous pour acheter"],
   "store.trust.deliveryLabel": ["Delivery:", "Penghantaran:", "التوصيل:", "Pengiriman:", "Teslimat:", "ڈیلیوری:", "Livraison :"],
   "store.trust.returnsLabel": ["Returns:", "Pemulangan:", "الإرجاع:", "Pengembalian:", "İade:", "واپسی:", "Retours :"],
-  "store.trust.deliveryFallback": ["Delivery times depend on your address — checkout shows the exact window before you pay.", "Masa penghantaran bergantung pada alamat anda — checkout menunjukkan tempoh tepat sebelum anda membayar.", "تعتمد أوقات التوصيل على عنوانك — يعرض الدفع النافذة الدقيقة قبل أن تدفع.", "Waktu pengiriman tergantung alamat Anda — checkout menampilkan jendela pastinya sebelum Anda membayar.", "Teslimat süresi adresinize bağlıdır — ödeme yapmadan önce net süre ödeme ekranında görünür.", "ڈیلیوری کا وقت آپ کے پتے پر منحصر ہے — ادائیگی سے پہلے چیک آؤٹ درست مدت دکھاتا ہے۔", "Les délais dépendent de votre adresse — le récapitulatif affiche la fenêtre exacte avant paiement."],
+  "store.trust.deliveryFallback": ["Delivery times depend on your address.", "Masa penghantaran bergantung pada alamat anda.", "تعتمد أوقات التوصيل على عنوانك.", "Waktu pengiriman tergantung alamat Anda.", "Teslimat süresi adresinize bağlıdır.", "ڈیلیوری کا وقت آپ کے پتے پر منحصر ہے۔", "Les délais dépendent de votre adresse."],
   "store.trust.returnsFallback": ["Wrong or damaged item? Contact us within 14 days and we will make it right.", "Item salah atau rosak? Hubungi kami dalam 14 hari dan kami akan menyelesaikannya.", "منتج خاطئ أو تالف؟ تواصل معنا خلال 14 يومًا وسنصحح الأمر.", "Barang salah atau rusak? Hubungi kami dalam 14 hari dan kami akan membereskannya.", "Yanlış veya hasarlı ürün mü? 14 gün içinde bize ulaşın, çözeceğiz.", "غلط یا خراب آئٹم؟ 14 دن کے اندر رابطہ کریں، ہم درست کریں گے۔", "Article erroné ou abîmé ? Contactez-nous sous 14 jours, on s’en occupe."],
   "store.trust.detailsLink": ["Shipping & returns →", "Penghantaran & pemulangan →", "الشحن والإرجاع ←", "Pengiriman & pengembalian →", "Kargo ve iade →", "شپنگ اور واپسی ←", "Livraison et retours →"],
   "store.shippingReturns.eyebrow": ["Store · Shipping & Returns", "Kedai · Penghantaran & Pemulangan", "المتجر · الشحن والإرجاع", "Toko · Pengiriman & Pengembalian", "Mağaza · Kargo ve İade", "اسٹور · شپنگ اور واپسی", "Boutique · Livraison et retours"],
@@ -8012,3 +8012,4 @@ export function I18nDirEffect() {
   }, [locale, dir]);
   return null;
 }
+
