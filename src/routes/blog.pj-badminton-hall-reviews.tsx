@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { BlogPost } from "@/components/seo/BlogPost";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 
@@ -6,6 +6,11 @@ const PATH = "/blog/pj-badminton-hall-reviews";
 const PUBLISHED = "2026-08-24";
 
 export const Route = createFileRoute("/blog/pj-badminton-hall-reviews")({
+  // 301, not a hop: this post is retired into a better page.
+  // The landing page carries the same four sections, enriched.
+  beforeLoad: () => {
+    throw redirect({ to: "/badminton-petaling-jaya", statusCode: 301 });
+  },
   head: () =>
     buildSeoArticleHead({
       path: PATH,
