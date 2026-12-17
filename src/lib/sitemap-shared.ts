@@ -3,7 +3,7 @@
  * Each child sitemap returns a urlset of CANONICAL, self-referencing
  * URLs only — no parameterized variants, no locale duplicates.
  */
-import { hasLocaleTwin, stripLocalePrefix } from "./seo-i18n";
+import { HREFLANG_LOCALES, hasLocaleTwin, stripLocalePrefix } from "./seo-i18n";
 import { STATIC_GUIDES } from "./static-guides";
 import { isLegacyNoindexed, isRedirectedBlogPath } from "./seo-article-meta";
 
@@ -79,6 +79,16 @@ export function renderSitemapUnavailable(): Response {
 /** Static, canonical, indexable pages (no blog — that ships separately). */
 export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  // The seven localised home pages, derived from the same list the hreflang
+  // cluster uses so a locale added there appears here without a second edit.
+  // Measured 2026-12-17: each answers 200 with its own html lang, is
+  // self-canonical and carries no robots meta. Nothing on the site links to
+  // them, so this sitemap is their only discovery path.
+  ...HREFLANG_LOCALES.map((code) => ({
+    path: `/${code.toLowerCase()}`,
+    changefreq: "weekly" as const,
+    priority: "0.8",
+  })),
   { path: "/about", changefreq: "monthly", priority: "0.6" },
   { path: "/contact", changefreq: "monthly", priority: "0.5" },
   // Trust pages (T101). Low priority, but they must be crawlable: an
@@ -144,3 +154,4 @@ export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
     priority: "0.7",
   })),
 ];
+
