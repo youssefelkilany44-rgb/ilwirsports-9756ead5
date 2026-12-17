@@ -29,7 +29,7 @@ import {
 } from "@/lib/store-reviews.functions";
 import { getProductReviewCopy } from "@/lib/store/review-copy";
 import { useProductReviewsRealtime } from "@/hooks/use-product-reviews-realtime";
-import { useStorefrontProduct } from "./useStorefrontData";
+import { useStorefrontProduct, type StorefrontProductData } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { trackViewItem } from "@/lib/commerce-events";
 import { catalogVariantItemId } from "@/lib/store-catalog-event-id";
@@ -87,6 +87,8 @@ export interface ProductDetailProps {
   slug: string;
   source: StorefrontSource;
   mode: StorefrontMode;
+  /** Server-rendered first paint handed over by the route loader. */
+  initialProduct?: StorefrontProductData | null;
 }
 
 /** T031 — one labelled input in the free-claim panel (module scope: stable identity). */
@@ -435,15 +437,15 @@ export function ProductPaymentChips({
   );
 }
 
-export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
+export function ProductDetail({ slug, source, mode, initialProduct }: ProductDetailProps) {
   const { user, authConfirmed, actorRevision } = useAuth();
   return <ProductDetailForActor key={`${authConfirmed ? user?.id ?? "guest" : "pending"}:${actorRevision}`}
-    slug={slug} source={source} mode={mode} />;
+    slug={slug} source={source} mode={mode} initialProduct={initialProduct} />;
 }
 
-function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
+function ProductDetailForActor({ slug, source, mode, initialProduct }: ProductDetailProps) {
   const { t, locale } = useI18n();
-  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
+  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug, initialProduct);
   const earlyAccessPromoEnabled = useFeatureFlag("store_early_access_promo").enabled;
   const product = data?.product;
   // Browser agents see reversible product-page actions only after live data has rendered.
