@@ -516,10 +516,19 @@ function MembershipLanding() {
       setCheckoutErrorMessage(message);
       setCheckoutError(retained);
     } finally {
-      if (activeRequest.current === controller && !redirecting) {
-        const currentScope = scope();
+      // 2026-12-17: the handoff overlay exists only while this attempt is in
+      // flight, so it must come down on EVERY exit. It used to be cleared inside
+      // the catch AFTER the scope guard, so when the scope was lost mid-request
+      // (auth epoch change, abort, teardown) the function returned with the
+      // handoff still set: the member saw "Opening secure checkout..." and then
+      // nothing at all - no error, no retry, no way back. Clearing here covers
+      // the reply, the throw, and the early returns on the success path too.
+      if (activeRequest.current === controller) {
         activeRequest.current = null;
-        if (currentScope) setBusy(null);
+        if (!redirecting) {
+          setHandoff(null);
+          setBusy(null);
+        }
       }
     }
   }
@@ -1149,3 +1158,4 @@ function MembershipLanding() {
     </div>
   );
                             }
+
