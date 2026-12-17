@@ -63,6 +63,7 @@ import {
 } from "@/lib/session-query-actor";
 import { APP_ORIGIN } from "@/lib/routes";
 import { previewSessionById } from "@/lib/slug.functions";
+import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -421,6 +422,9 @@ function SessionDetailPageInner() {
   // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
   // be told truthfully by the auth layer itself.
   const { user: authUser, authConfirmed } = useAuth();
+  // 2026-12-17: the public preview the loader resolved for a public session, so
+  // the server-rendered HTML carries the card instead of only chrome.
+  const loaderPreview = Route.useLoaderData()?.preview ?? null;
   // Spec 015 T062 — localised copy for the join_session refusal codes.
   const { t, locale } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
@@ -1099,6 +1103,30 @@ function SessionDetailPageInner() {
   // page; the servingStale banner below covers STALE_SERVING. Only the
   // no-session states resolve to a skeleton or an honest recovery screen.
   if (!s) {
+    // A public session read server-side, seen by a visitor with no session yet:
+    // render the same card /join and /session/<slug> render, so a crawler and a
+    // link preview read the title, venue and time rather than an empty shell.
+    if (loaderPreview && loaderPreview.found && !authUser) {
+      return (
+        <PublicSessionPreview
+          data={null}
+          initialPreview={{
+            title: loaderPreview.title,
+            sportName: loaderPreview.sportName,
+            venueName: loaderPreview.venueName,
+            startAt: loaderPreview.startAt,
+            hostName: loaderPreview.hostName,
+            capacity: loaderPreview.capacity,
+            feeCents: loaderPreview.feeCents,
+            currency: loaderPreview.currency,
+            minSkill: loaderPreview.minSkill,
+          }}
+          loading={false}
+          redirectPath={`/sessions/${sessionId}`}
+          kind="session"
+        />
+      );
+    }
     // T084 — auth truth first, but only EXPLICIT anonymity walls. beforeLoad
     // normally redirects a signed-out visitor, but a session that expires
     // while the page is open, or a hydration where the redirect has not run
