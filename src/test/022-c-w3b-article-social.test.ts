@@ -54,7 +54,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 function query(role: string, table: string) {
   const b: any = {};
   let result: () => unknown = () => ({ data: null, error: null });
-  for (const op of ["select", "eq", "order", "limit", "maybeSingle"]) {
+  for (const op of ["select", "eq", "in", "lte", "order", "limit", "maybeSingle"]) {
     b[op] = (...args: unknown[]) => {
       h.calls.push({ role, table, op, args });
       return b;
@@ -96,6 +96,8 @@ beforeEach(() => {
   h.request = new Request("https://ilwirsports.app/blog/x", { method: "POST" });
   h.claims = {};
   h.results = {};
+  // The article is live unless a test says otherwise.
+  h.results["admin:articles"] = { data: { id: ARTICLE_ID }, error: null };
   h.calls = [];
   h.clientAuthHeaders = [];
   process.env.SUPABASE_URL = "https://example.supabase.co";
@@ -156,6 +158,23 @@ describe("Phase C W3b — signed-out readers can read the article social state",
     const { getArticleSocial } = await import("@/lib/article-social.functions");
 
     await expect((getArticleSocial as any)({ data: { article_id: ARTICLE_ID } })).rejects.toThrow();
+  });
+
+  it("returns no count and no comments for an article that is not live", async () => {
+    h.results["admin:articles"] = { data: null, error: null };
+    h.results["admin:article_reactions"] = { count: 7, data: null, error: null };
+    h.results["anon:article_comments"] = {
+      data: [{ id: "c1", body: "Draft note", created_at: "2026-10-01T00:00:00Z", user_id: "u9" }],
+      error: null,
+    };
+    const { getArticleSocial } = await import("@/lib/article-social.functions");
+
+    const out = await (getArticleSocial as any)({ data: { article_id: ARTICLE_ID } });
+
+    expect(out).toEqual({ count: 0, reacted: false, comments: [] });
+    expect(h.calls.some((c) => c.table === "article_reactions")).toBe(false);
+    const statusFilter = h.calls.find((c) => c.table === "articles" && c.op === "in");
+    expect(statusFilter?.args).toEqual(["status", ["published", "scheduled"]]);
   });
 
   it("a valid token marks the viewer's own reaction", async () => {

@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
@@ -22,9 +22,24 @@ export interface UrlInspectionResult {
 }
 
 export const inspectUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ url: z.string().url() }).parse(d))
-  .handler(async ({ data }): Promise<UrlInspectionResult> => {
-    await requireAdminSession("seo-url-inspection");
+  .handler(async ({ data, context }): Promise<UrlInspectionResult> => {
+    // The role is checked here, on the server, against the caller's own token.
+    // The guard this used before only looks for a browser session, which does
+    // not exist inside a server function and never tested for the admin role,
+    // so the Search Console account was not actually limited to admins.
+    const { supabase, userId } = context as unknown as {
+      supabase: { rpc(n: string, a: Record<string, unknown>): PromiseLike<{ data: unknown }> };
+      userId: string;
+    };
+    const [admin, superAdmin] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+    ]);
+    if (admin.data !== true && superAdmin.data !== true) {
+      return { ok: false, status: "error", error: "Admin access required." };
+    }
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gscKey = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
     if (!lovableKey || !gscKey)

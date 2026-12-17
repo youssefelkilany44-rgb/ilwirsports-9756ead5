@@ -1554,7 +1554,7 @@ export const pingSocialScrapers = createServerFn({ method: "POST" })
     // Only this site's own pages may be re-scraped. The address came from the
     // request, so the refresh could be pointed at any page on the internet.
     const scrapeHost = new URL(data.url).hostname.toLowerCase();
-    if (scrapeHost !== "ilwirsports.app" && scrapeHost !== "www.ilwirsports.app") {
+    if (!["ilwirsports.app", "www.ilwirsports.app", "ilwirsports-app.lovable.app"].includes(scrapeHost)) {
       throw new Error("Only ilwirsports.app pages can be refreshed.");
     }
     const fbEndpoint = `https://graph.facebook.com/?id=${encodeURIComponent(data.url)}&scrape=true`;

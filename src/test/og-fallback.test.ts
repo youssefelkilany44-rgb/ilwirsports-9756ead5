@@ -28,6 +28,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             maybeSingle: async () => {
               throw new Error("simulated DB outage");
             },
+            // Session cards also exclude cancelled sessions before the read.
+            neq: () => ({
+              maybeSingle: async () => {
+                throw new Error("simulated DB outage");
+              },
+            }),
           }),
           maybeSingle: async () => {
             throw new Error("simulated DB outage");
