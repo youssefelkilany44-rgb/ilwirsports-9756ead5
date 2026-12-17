@@ -126,6 +126,18 @@ export const createLeague = createServerFn({ method: "POST" })
     // FR-029/FR-030: staff create approved leagues; a club creates only while the switch is ON, and then the
     // grant makes the shared engine save the league pending_review. No caller may skip this.
     const grant = await assertMayCreateLeague(supabase, userId);
+    // A league attached to a club must belong to a club the caller runs. club_id
+    // went into the lifecycle RPC unchecked, so any organiser could create a
+    // league under a club they have nothing to do with and have it appear there.
+    // Platform staff may still attach a league to any club.
+    if (data.club_id && !grant.isStaff) {
+      const { data: runsClub, error: clubErr } = await (supabase as any).rpc("is_club_admin", {
+        _club_id: data.club_id,
+        _user_id: userId,
+      });
+      if (clubErr) throw new Error("club_authority_check_failed");
+      if (runsClub !== true) throw new Error("club_authority_required");
+    }
     const slug = slugify(data.name) + "-" + Math.random().toString(36).slice(2, 6);
     const row = await createLeagueWithLifecycleAudit({
       name: data.name,
@@ -1408,3 +1420,4 @@ export const getMyLeagueRegistration = createServerFn({ method: "POST" })
       },
     };
   });
+
