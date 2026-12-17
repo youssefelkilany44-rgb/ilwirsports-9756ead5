@@ -390,24 +390,18 @@ export function hasLocaleTwin(path: string): boolean {
  * src/lib/locales.ts — each code here is a served locale segment.
  */
 /**
- * Locale codes that must not be advertised as hreflang alternates.
+ * 2026-12-17: there is no longer a suppression set or a canonical-redirect set.
  *
- * Their /{code} route serves `noindex, follow` (measured 2026-12-17:
- * /ms-my/futsal-kuala-lumpur and /en-my/futsal-kuala-lumpur both answer
- * 200 with that tag), and declaring an alternate that tells a crawler not
- * to index it is a promise the page then contradicts. A code comes off this
- * list only when its locale route stops serving noindex.
+ * Both existed because the locale-prefixed city and club pages serve
+ * `noindex, follow` (measured that day: /ms-my/futsal-kuala-lumpur and
+ * /ms-my/club/kl-fc both answer 200 with that tag). Suppressing two codes
+ * globally also suppressed them on the locale HOME pages, which carry no
+ * robots meta at all and are self-canonical - so the cluster was hiding two
+ * pages that deserve to be in it. The honest fix is per-path: only the home
+ * cluster is advertised (see buildHreflangAlternates), and every noindex twin
+ * is left out entirely instead of being half-advertised.
  */
-const HREFLANG_SUPPRESSED = new Set<string>(["ms-MY"]);
 
-/**
- * Codes that stay in the cluster but point at the English canonical instead
- * of their own locale URL. `/en-my/...` answers `noindex, follow` (measured
- * 2026-12-17), so the honest statement is "the English page IS the en-MY
- * page" rather than a second URL that suppresses itself. x-default already
- * points at the same English URL, which is correct.
- */
-const HREFLANG_POINTS_AT_CANONICAL = new Set<string>(["en-MY"]);
 
 export const HREFLANG_LOCALES: readonly string[] = [
   "en-MY",
@@ -467,6 +461,12 @@ export function buildHreflangAlternates(
 ): { rel: "alternate"; hrefLang: string; href: string }[] {
   const path = stripLocalePrefix(canonicalPath);
   if (!hasLocaleTwin(path)) return [];
+  // 2026-12-17: only the home page advertises a cluster. Every other twin
+  // (/club/*, /session/*, /tournament/*, /<sport>-<city>) serves
+  // `noindex, follow` on the deployed site, so naming it as an alternate would
+  // promise a crawler a page we then tell it to drop. The eight home URLs
+  // carry no robots meta and are self-canonical, so they are the honest set.
+  if (path !== "/") return [];
   const suffix = path === "/" ? "" : path;
   // City pages are not interchangeable across countries. Advertise only
   // actual same-country translations; global 7-language hreflang remains
@@ -476,13 +476,11 @@ export function buildHreflangAlternates(
   const localeCodes = city
     ? localesForCountry(countryForLegacyCitySlug(city.citySlug)).map((l) => l.code)
     : HREFLANG_LOCALES;
-  const advertised = localeCodes.filter((code) => !HREFLANG_SUPPRESSED.has(code));
+  const advertised = localeCodes;
   const alternates = advertised.map((code) => ({
     rel: "alternate" as const,
     hrefLang: code,
-    href: HREFLANG_POINTS_AT_CANONICAL.has(code)
-      ? `${APP_ORIGIN}${suffix || "/"}`
-      : `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
+    href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
   }));
   const xDefaultHref =
     city && !SERVED_UNPREFIXED_SPORT_CITY.has(`${city.sportSlug}-${city.citySlug}`)
@@ -495,3 +493,4 @@ export function buildHreflangAlternates(
   });
   return alternates;
 }
+
