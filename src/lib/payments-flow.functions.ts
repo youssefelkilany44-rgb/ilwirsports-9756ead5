@@ -1139,7 +1139,7 @@ export const decidePayment = createServerFn({ method: "POST" })
       participant_id: pay.user_id,
       sender_id: userId,
       kind: "system",
-      body: systemBody,
+      body: aiBody,
     });
 
     // Notification to participant
@@ -1153,7 +1153,7 @@ export const decidePayment = createServerFn({ method: "POST" })
       userId: pay.user_id as string,
       type: `payment_${data.decision}`,
       title: notifTitle,
-      body: systemBody,
+      body: aiBody,
       link: `/sessions/${pay.session_id}`,
       logTag: "decidePayment.participant",
     });
