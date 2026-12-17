@@ -1,0 +1,49 @@
+name: production build smoke
+
+# Answers one question: does this repo's dependency set install from the
+# lockfile and does the production build run? It exists because a dependency
+# was added for a client that nothing calls yet, and the only way to know
+# whether that dependency can break a publish is to install and build it
+# somewhere other than the publish path.
+#
+# Dispatch only. It is deliberately not triggered on push: the full build needs
+# more memory than a standard runner has (the npm script asks for 12 GB), so it
+# is a diagnostic, not a gate. A failure in the build step after a green
+# install step still answers the dependency question.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Dummy values: the build must not need real secrets to compile.
+      VITE_SUPABASE_URL: "https://example.invalid"
+      VITE_SUPABASE_ANON_KEY: "dummy-anon-key"
+      SUPABASE_URL: "https://example.invalid"
+      SUPABASE_ANON_KEY: "dummy-anon-key"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: install dependencies from the lockfile
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: confirm the dependency tree is what we expect
+        run: |
+          node -e "const p=require('./node_modules/@zernio/node/package.json'); console.log('installed @zernio/node', p.version)"
+          npm ls @zernio/node --depth=0
+
+      - name: production build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: npm run build
