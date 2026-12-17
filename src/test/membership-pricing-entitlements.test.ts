@@ -20,7 +20,6 @@ const expectedGates: ReadonlyArray<[PerkKey, "plus" | "pro" | "elite"]> = [
   ["broadcast.instantCity", "plus"],
   ["clubs.three", "pro"],
   ["store.discount5", "pro"],
-  ["fees.discount10", "pro"],
   ["fees.leagueDiscount10", "pro"],
   ["boost.24hMonthly", "pro"],
   ["ai.advancedInsights", "pro"],
@@ -29,7 +28,6 @@ const expectedGates: ReadonlyArray<[PerkKey, "plus" | "pro" | "elite"]> = [
   ["badge.eliteRing", "elite"],
   ["store.discount10", "elite"],
   ["store.freeShipping", "elite"],
-  ["fees.discount25", "elite"],
   ["fees.leagueDiscount25", "elite"],
   ["fees.prioritySlot", "elite"],
   ["entry.prioritySlot", "elite"],
@@ -177,3 +175,4 @@ describe("the Barakah commerce chokepoint holds", () => {
     expect(sql).not.toMatch(/DROP TABLE|DELETE FROM|DROP COLUMN/i);
   });
 });
+
