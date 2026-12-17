@@ -343,11 +343,20 @@ export async function fetchLiveStorefrontProduct(
   };
 }
 
-export function useStorefrontProduct(source: StorefrontSource, slug: string) {
+export function useStorefrontProduct(
+  source: StorefrontSource,
+  slug: string,
+  initial?: StorefrontProductData | null,
+) {
   const live = useServerFn(getProduct);
   const preview = useServerFn(getPreviewProduct);
   return useQuery({
     queryKey: storefrontProductKey(source, slug),
+    // Server-rendered first paint: the route loader hands over the same read so
+    // the HTML a crawler receives carries the real product. staleTime 0 plus
+    // refetchOnMount still revalidate on the client, so a price never goes stale.
+    initialData: initial ?? undefined,
+    initialDataUpdatedAt: 0,
     queryFn: async (): Promise<StorefrontProductData> => {
       if (source === "preview") {
         const p: any = await preview({ data: { slug } });
@@ -362,3 +371,4 @@ export function useStorefrontProduct(source: StorefrontSource, slug: string) {
     refetchOnMount: true,
   });
 }
+
