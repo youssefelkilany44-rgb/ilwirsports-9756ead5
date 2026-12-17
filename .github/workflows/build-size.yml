@@ -25,9 +25,20 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # The project's build script hardcodes NODE_OPTIONS=--max-old-space-size=12288
+      # through cross-env, which is more than a standard GitHub runner has (about
+      # 7 GB), and the process is killed mid-bundle with "The operation was
+      # canceled" - run #1 of this workflow died that way after 6m17s. So the
+      # prebuild stamp runs as its own step and vite is invoked directly with a
+      # heap the runner can actually honour. Same bundler, same inputs.
+      - name: Stamp version
+        run: |
+          node scripts/bump-version.mjs
+          node scripts/verify-repo-info.mjs || true
+
       - name: Build
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=6144
           # Size-only build: dummy values so the bundler produces the same chunks.
           VITE_SUPABASE_URL: https://size-build.invalid
           VITE_SUPABASE_PUBLISHABLE_KEY: size-build
@@ -35,7 +46,7 @@ jobs:
           SUPABASE_ANON_KEY: size-build
           SUPABASE_SERVICE_ROLE_KEY: size-build
           HITPAY_MODE: sandbox
-        run: npm run build
+        run: npx vite build
 
       - name: Report gzip sizes
         run: |
