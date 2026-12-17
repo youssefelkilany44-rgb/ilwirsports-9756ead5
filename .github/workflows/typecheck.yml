@@ -39,9 +39,9 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      # A red check on main is a signal, not a block; on a pull request it blocks.
+      # tsc is a gate, not a signal: a failing type check fails this job on
+      # every event. Warnings are printed but never fail the build.
       - name: tsc --noEmit
-        continue-on-error: ${{ github.event_name == 'push' }}
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
