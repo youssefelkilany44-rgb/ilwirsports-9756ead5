@@ -1153,7 +1153,7 @@ export const decidePayment = createServerFn({ method: "POST" })
       userId: pay.user_id as string,
       type: `payment_${data.decision}`,
       title: notifTitle,
-      body: aiBody,
+      body: systemBody,
       link: `/sessions/${pay.session_id}`,
       logTag: "decidePayment.participant",
     });
@@ -1163,7 +1163,7 @@ export const decidePayment = createServerFn({ method: "POST" })
         userIds: [pay.user_id as string],
         category: "general",
         title: notifTitle,
-        body: aiBody?.slice(0, 240) ?? `Your session payment was ${data.decision}.`,
+        body: systemBody,
         url: `/sessions/${pay.session_id}`,
         source: "payments.decideParticipantPayment",
         event: "payment_receipt_decided",
@@ -2377,4 +2377,5 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
       .single();
     return updatedOrder ?? { ...existingOrder, status: "pending" };
   });
+
 
