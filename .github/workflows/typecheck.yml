@@ -8,12 +8,14 @@ on:
       - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/typecheck.yml"
   pull_request:
     paths:
       - "src/**"
       - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/typecheck.yml"
   workflow_dispatch:
 
 # A push to main must always be allowed to finish: cancelling it into silence is
@@ -57,5 +59,42 @@ jobs:
           grep 'error TS' tsc.log | head -40
           echo "----- last 30 lines of tsc output -----"
           tail -30 tsc.log
+          echo "----- end -----"
+          exit $code
+
+  # 2026-12-17: the suite existed but nothing ran it. A test nobody executes is
+  # worse than no test - it reads as coverage. This job is the second gate
+  # alongside tsc: a change is only green when both are green on its commit.
+  vitest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: vitest run
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          CI: "true"
+        run: |
+          set +e
+          npx vitest run --reporter=basic > vitest.log 2>&1
+          code=$?
+          echo "vitest exit code: $code"
+          echo "----- failed tests -----"
+          grep -E '^ *(×|✗|FAIL)' vitest.log | head -60
+          echo "----- summary -----"
+          tail -40 vitest.log
           echo "----- end -----"
           exit $code
