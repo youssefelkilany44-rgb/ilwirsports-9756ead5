@@ -165,7 +165,11 @@ export const getSessionPushDelivery = createServerFn({ method: "POST" })
       .from("notification_deliveries")
       .select("sent_at, skipped_reason")
       .eq("category", "host_op")
-      .eq("dedup_key", data.batch_key);
+      .eq("dedup_key", data.batch_key)
+      // The batch has to belong to the session the caller hosts. batch_key came
+      // from the caller and was never bound to session_id, so a host could pass
+      // another host's key and read how that host's push performed.
+      .like("metadata->>session_id", data.session_id);
 
     let delivered = 0;
     let failed = 0;
@@ -177,3 +181,4 @@ export const getSessionPushDelivery = createServerFn({ method: "POST" })
     }
     return { total: (rows ?? []).length, delivered, failed, skipped };
   });
+
