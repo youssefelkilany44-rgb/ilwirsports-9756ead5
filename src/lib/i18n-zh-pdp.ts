@@ -223,7 +223,8 @@ export const ZH_PDP_OVERRIDES: Record<string, string> = {
   "store.pdp.payment.accepted": "支持：",
   "store.pdp.payment.methods": "支付方式：",
   "store.qb.badge.mostPopular": "最受欢迎",
-  "store.trust.deliveryFallback": "配送时间取决于你的地址，结账时会在付款前显示确切时间。",
+  "store.trust.deliveryFallback": "配送时间取决于你的地址。",
   "store.trust.returnsFallback": "收到错发或破损商品？14 天内联系我们，我们会妥善处理。",
   "store.trust.detailsLink": "配送与退换 →",
 };
+
