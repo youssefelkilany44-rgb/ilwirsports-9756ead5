@@ -3,6 +3,7 @@ import {readWelcomeEligibility} from "@/lib/store/welcome-eligibility.server";
 import { resolveStoreTaxPolicy } from "@/lib/store/tax-policy";
 import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { earlyAccessOpensAt } from "@/lib/membership-perks";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { resolveProductCapabilities, type ProductCapabilities, type ProductCapabilityInput } from "@/lib/product-capabilities";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
@@ -185,7 +186,13 @@ export async function resolveCommerceQuote(
     // a power_up line refuses instead of pricing it. Staff preview passes an
     // explicit catalogue and never reaches the live finalizer, so it is exempt.
     if (!previewCatalogue && !userId && product.product_kind === "power_up") throw new Error("QUOTE_SIGN_IN_REQUIRED");
-    if (!previewCatalogue && tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
+    // Early access is a window back from the public release: Elite 72h, ILWIR+/Pro 48h,
+    // free at release. Same helper the storefront uses, so the promise the pricing page
+    // makes is the one this quote enforces.
+    if (!previewCatalogue && product.early_access_until) {
+      const opensAt = earlyAccessOpensAt(product.early_access_until, tier);
+      if (Number.isFinite(opensAt) && Date.now() < opensAt) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
+    }
     if (caps.needsStockGate) {
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
           variant.stock - variant.reserved < quantity) throw new Error("QUOTE_INSUFFICIENT_STOCK");
@@ -472,3 +479,4 @@ export async function persistCommerceQuote(
     throw new Error("QUOTE_PERSISTENCE_FAILED");
   }
 }
+
