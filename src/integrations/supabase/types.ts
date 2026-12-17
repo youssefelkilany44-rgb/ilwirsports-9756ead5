@@ -6265,6 +6265,7 @@ export type Database = {
       }
       les_store_settings: {
         Row: {
+          is_public: boolean
           key: string
           updated_at: string
           updated_by: string | null
@@ -6272,12 +6273,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          is_public?: boolean
           key: string
           updated_at?: string
           updated_by?: string | null
           value?: Json | null
         }
         Update: {
+          is_public?: boolean
           key?: string
           updated_at?: string
           updated_by?: string | null
@@ -6639,6 +6642,218 @@ export type Database = {
           },
         ]
       }
+      membership_checkout_failures: {
+        Row: {
+          created_at: string
+          error_code: string
+          id: string
+          intent_id: string | null
+          payment_mode: string | null
+          provider_reference: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error_code: string
+          id?: string
+          intent_id?: string | null
+          payment_mode?: string | null
+          provider_reference?: string | null
+        }
+        Update: {
+          created_at?: string
+          error_code?: string
+          id?: string
+          intent_id?: string | null
+          payment_mode?: string | null
+          provider_reference?: string | null
+        }
+        Relationships: []
+      }
+      membership_grant_conversions: {
+        Row: {
+          converted_at: string
+          evidence_event_id: string | null
+          from_provider: string
+          from_ref: string | null
+          grant_id: string | null
+          id: string
+          membership_id: string
+          reason: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          to_provider: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          converted_at?: string
+          evidence_event_id?: string | null
+          from_provider: string
+          from_ref?: string | null
+          grant_id?: string | null
+          id?: string
+          membership_id: string
+          reason: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          to_provider?: string
+          user_id: string
+        }
+        Update: {
+          converted_at?: string
+          evidence_event_id?: string | null
+          from_provider?: string
+          from_ref?: string | null
+          grant_id?: string | null
+          id?: string
+          membership_id?: string
+          reason?: string
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          to_provider?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_grant_conversions_grant_id_fkey"
+            columns: ["grant_id"]
+            isOneToOne: false
+            referencedRelation: "membership_grants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_grant_conversions_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: true
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membership_grant_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          detail: NonNullable<Json>
+          event_type: string
+          grant_id: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          detail?: NonNullable<Json>
+          event_type: string
+          grant_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          detail?: NonNullable<Json>
+          event_type?: string
+          grant_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_grant_events_grant_id_fkey"
+            columns: ["grant_id"]
+            isOneToOne: false
+            referencedRelation: "membership_grants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membership_grants: {
+        Row: {
+          converted_from_provider: string | null
+          expires_at: string
+          granted_at: string
+          granted_by: string | null
+          id: string
+          idempotency_key: string | null
+          kind: string
+          membership_id: string
+          note_internal: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          source_event_id: string | null
+          starts_at: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          converted_from_provider?: string | null
+          expires_at: string
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          idempotency_key?: string | null
+          kind: string
+          membership_id: string
+          note_internal?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_event_id?: string | null
+          starts_at: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          user_id: string
+        }
+        Update: {
+          converted_from_provider?: string | null
+          expires_at?: string
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          idempotency_key?: string | null
+          kind?: string
+          membership_id?: string
+          note_internal?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_event_id?: string | null
+          starts_at?: string
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "membership_grants_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: true
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_grants_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "membership_grants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       membership_provider_subscriptions: {
         Row: {
           created_at: string
@@ -6730,6 +6945,46 @@ export type Database = {
         }
         Relationships: []
       }
+      membership_trial_redemptions: {
+        Row: {
+          converted_at: string
+          email: string
+          email_key: string
+          grant_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          converted_at?: string
+          email: string
+          email_key: string
+          grant_id?: string | null
+          user_id: string
+        }
+        Update: {
+          converted_at?: string
+          email?: string
+          email_key?: string
+          grant_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_trial_redemptions_grant_id_fkey"
+            columns: ["grant_id"]
+            isOneToOne: false
+            referencedRelation: "membership_grants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_trial_redemptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "stalled_signups"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           cancel_at_period_end: boolean
@@ -6747,9 +7002,14 @@ export type Database = {
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at: string
           user_id: string
+          _membership_grant_active_v1: boolean | null
           _membership_real_payment_v1: boolean | null
+          _membership_real_payment_v1_base: boolean | null
         }
-        ComputedFields: "_membership_real_payment_v1"
+        ComputedFields:
+          | "_membership_grant_active_v1"
+          | "_membership_real_payment_v1"
+          | "_membership_real_payment_v1_base"
         Insert: {
           cancel_at_period_end?: boolean
           created_at?: string
@@ -13616,6 +13876,25 @@ export type Database = {
           },
         ]
       }
+      session_status_backfill_20261213: {
+        Row: {
+          captured_at: string | null
+          id: string | null
+          prev_status: Database["public"]["Enums"]["session_status"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string | null
+          id?: string | null
+          prev_status?: Database["public"]["Enums"]["session_status"] | null
+        }
+        Update: {
+          captured_at?: string | null
+          id?: string | null
+          prev_status?: Database["public"]["Enums"]["session_status"] | null
+        }
+        Relationships: []
+      }
       session_team_members: {
         Row: {
           fixture_id: string
@@ -19884,7 +20163,25 @@ export type Database = {
         }
         Returns: boolean
       }
+      _membership_grant_active_v1: {
+        Args: {
+          m: Omit<
+            Database["public"]["Tables"]["memberships"]["Row"],
+            Database["public"]["Tables"]["memberships"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _membership_real_payment_v1: {
+        Args: {
+          m: Omit<
+            Database["public"]["Tables"]["memberships"]["Row"],
+            Database["public"]["Tables"]["memberships"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      _membership_real_payment_v1_base: {
         Args: {
           m: Omit<
             Database["public"]["Tables"]["memberships"]["Row"],
@@ -20054,7 +20351,27 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_end_gift_v2: {
+        Args: {
+          p_reason?: string
+          p_tier: Database["public"]["Enums"]["membership_tier"]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       admin_free_claim_summary_v1: { Args: { p_actor: string }; Returns: Json }
+      admin_gift_membership_v2: {
+        Args: {
+          p_kind: string
+          p_note?: string
+          p_quantity: number
+          p_request_id: string
+          p_tier: Database["public"]["Enums"]["membership_tier"]
+          p_unit: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       admin_grant_membership: {
         Args: {
           _cycle?: string
@@ -20088,6 +20405,26 @@ export type Database = {
           p_standby_salt?: string
         }
         Returns: boolean
+      }
+      admin_list_membership_grants: {
+        Args: { p_include_ended?: boolean; p_limit?: number; p_offset?: number }
+        Returns: {
+          display_name: string
+          expires_at: string
+          gifter_display_name: string
+          gifter_username: string
+          grant_id: string
+          granted_at: string
+          is_active: boolean
+          kind: string
+          note_internal: string
+          revoke_reason: string
+          revoked_at: string
+          starts_at: string
+          tier: string
+          user_id: string
+          username: string
+        }[]
       }
       admin_list_memberships: {
         Args: {
@@ -20383,6 +20720,13 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: number
       }
+      advance_session_statuses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          completed: number
+          started: number
+        }[]
+      }
       append_merchant_order_note_v1: {
         Args: {
           p_actor: string
@@ -20541,6 +20885,10 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      backfill_membership_grants_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       backfill_store_media_references: {
         Args: {
@@ -22209,9 +22557,44 @@ export type Database = {
         }
         Returns: boolean
       }
+      membership_intent_abandoned_v1: {
+        Args: {
+          p_grace?: string
+          p_intent: Omit<
+            Database["public"]["Tables"]["membership_billing_intents"]["Row"],
+            Database["public"]["Tables"]["membership_billing_intents"]["ComputedFields"]
+          >
+          p_now: string
+        }
+        Returns: boolean
+      }
       membership_paid_return_v2: {
         Args: { p_intent_id: string; p_user_id: string }
         Returns: Json
+      }
+      membership_provider_subscription_has_membership_v1: {
+        Args: {
+          p_recurring_id: string
+          p_tier: Database["public"]["Enums"]["membership_tier"]
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      membership_retire_abandoned_intents_v1: {
+        Args: { p_grace?: string; p_limit?: number }
+        Returns: Json
+      }
+      membership_retire_orphaned_provider_subscriptions_v1: {
+        Args: { p_grace?: string; p_limit?: number }
+        Returns: Json
+      }
+      membership_tier_currently_entitled_v1: {
+        Args: {
+          p_now: string
+          p_tier: Database["public"]["Enums"]["membership_tier"]
+          p_user_id: string
+        }
+        Returns: boolean
       }
       mint_attendance_challenge: {
         Args: { _session_id: string }
@@ -22300,6 +22683,17 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      my_membership_gift: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          expires_at: string
+          gifter_display: string
+          kind: string
+          revoked_at: string
+          starts_at: string
+          tier: string
+        }[]
       }
       omni_append_event_v1: {
         Args: { p_id: string; p_kind: string; p_payload: Json; p_type: string }
@@ -23099,6 +23493,10 @@ export type Database = {
         }[]
       }
       settle_order_refund: { Args: { _key: string }; Returns: Json }
+      settle_referral_milestones: {
+        Args: { _referee: string }
+        Returns: number
+      }
       settle_session_mvp_atomic: {
         Args: { _session_id: string; _winner_user_id?: string }
         Returns: {
@@ -23107,6 +23505,10 @@ export type Database = {
           resolved_at: string
           settled: boolean
         }[]
+      }
+      settle_share_referral_xp: {
+        Args: { _joined_user: string }
+        Returns: number
       }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
       spec037_authorize_import_job_draft: {
@@ -23454,6 +23856,7 @@ export type Database = {
         Args: { _club_id: string; _new_owner: string }
         Returns: undefined
       }
+      trial_email_key: { Args: { p_email: string }; Returns: string }
       unpublish_product_atomic: {
         Args: { _actor: string; _product_id: string }
         Returns: Json
