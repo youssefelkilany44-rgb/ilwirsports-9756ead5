@@ -63,6 +63,7 @@
         "@tanstack/router-plugin": "1.168.42",
         "@tanstack/zod-adapter": "1.163.3",
         "@types/leaflet.markercluster": "^1.5.6",
+        "@zernio/node": "0.4.226",
         "@zxing/browser": "^0.2.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
@@ -1517,6 +1518,8 @@
     "@webcontainer/env": ["@webcontainer/env@1.1.1", "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@webcontainer/env/-/env-1.1.1.tgz", {}, "sha512-6aN99yL695Hi9SuIk1oC88l9o0gmxL1nGWWQ/kNy81HigJ0FoaoTXpytCj6ItzgyCEwA9kF1wixsTuv5cjsgng=="],
 
     "@xmldom/xmldom": ["@xmldom/xmldom@0.9.10", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@xmldom/xmldom/-/xmldom-0.9.10.tgz", {}, "sha512-A9gOqLdi6cV4ibazAjcQufGj0B1y/vDqYrcuP6d/6x8P27gRS8643Dj9o1dEKtB6O7fwxb2FgBmJS2mX7gpvdw=="],
+
+    "@zernio/node": ["@zernio/node@0.4.226", "", {}, "sha512-WAOziTwUzgATfme9q6IqmtFzcodLHFkp2oS7OlOzUwdvx28el8zwPBNFl/BErAUla6J86rsQdHBMMcJ/QBziEw=="],
 
     "@zxing/browser": ["@zxing/browser@0.2.0", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@zxing/browser/-/browser-0.2.0.tgz", { "optionalDependencies": { "@zxing/text-encoding": "^0.9.0" }, "peerDependencies": { "@zxing/library": "^0.22.0" } }, "sha512-+ORhrLva0vm6ck74NDCmvYNW3XLoAG81Mu90qfcssN1PBKJjQadxZGeMCcIk+BdJbD/zEAjjHDXOwEK1QCmRtw=="],
 
