@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "gallery-media";
-const TTL_SECONDS = 3600; // 1h
+const TTL_SECONDS = 600; // 10 min: limits link reuse after access is withdrawn
 const REFRESH_SAFETY_MS = 60_000;
 
 type CacheEntry = { url: string; expiresAt: number; inflight?: Promise<string> };

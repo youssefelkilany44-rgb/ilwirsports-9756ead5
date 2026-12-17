@@ -218,6 +218,9 @@ export const addRosterPlayer = createServerFn({ method: "POST" })
       if (/player_already_on_another_team/.test(error.message)) {
         throw new Error("already_on_another_team: one player, one team per season.");
       }
+      if (/roster_player_not_connected/.test(error.message)) {
+        throw new Error("You can only add your friends or clubmates to a team.");
+      }
       if (/duplicate key/i.test(error.message)) {
         throw new Error("That player is already on this roster.");
       }

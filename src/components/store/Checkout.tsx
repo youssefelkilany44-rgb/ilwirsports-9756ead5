@@ -1517,7 +1517,7 @@ function RealPaymentStep({
         read: transport => getUploadUrl({ data: { order_id: order.id, ext,...paymentBinding }, ...transport }) });
       const ticket = actor ? verifyReceiptUpload(reply, actor, order.id, configuredReceiptStorageOrigin()) : null;
       if (!ticket || !isCurrentPayment() || controller.signal.aborted) throw new Error("receipt_upload_unverified");
-      const res = await fetch(ticket.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" },
+      const res = await fetch(ticket.url, { method: "PUT", headers: { "Content-Type": file.type || ({ png: "image/png", heic: "image/heic", heif: "image/heif" } as Record<string, string>)[ext] || "image/jpeg" },
         body: file, credentials: "omit", redirect: "error", signal: controller.signal });
       if (!isCurrentPayment() || controller.signal.aborted) return;
       if (!res.ok) throw new Error("receipt_upload_failed");

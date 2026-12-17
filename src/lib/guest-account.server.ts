@@ -191,7 +191,12 @@ async function fetchOrderBreakdownWith(
   return out;
 }
 
-/** Look up an auth user by email (case-insensitive). Returns null if none. */
+/**
+ * Look up an auth user by email (case-insensitive). Returns null if none.
+ * Only an account whose email is CONFIRMED counts: an unconfirmed sign-up
+ * proves nothing about who owns the mailbox, so a guest order is never
+ * attached to it.
+ */
 async function findAuthUserIdByEmail(email: string): Promise<string | null> {
   const target = email.trim().toLowerCase();
   // Paginate up to 20 pages (20k users) — cheap for typical stores.
@@ -202,7 +207,7 @@ async function findAuthUserIdByEmail(email: string): Promise<string | null> {
     });
     if (error) throw new Error(error.message);
     const hit = data.users.find((u) => (u.email ?? "").trim().toLowerCase() === target);
-    if (hit) return hit.id;
+    if (hit) return hit.email_confirmed_at ? hit.id : null;
     if (data.users.length < 1000) return null;
   }
   return null;

@@ -26,8 +26,8 @@ function embedIframe(): HTMLIFrameElement {
   return f as HTMLIFrameElement;
 }
 
-function post(frame: HTMLIFrameElement, data: unknown) {
-  const ev = new MessageEvent("message", { data, source: frame.contentWindow });
+function post(frame: HTMLIFrameElement, data: unknown, origin = new URL(frame.src).origin) {
+  const ev = new MessageEvent("message", { data, source: frame.contentWindow, origin });
   if (ev.source !== frame.contentWindow) {
     Object.defineProperty(ev, "source", { value: frame.contentWindow });
   }
@@ -110,6 +110,24 @@ describe("HitPayEmbed drop-in", () => {
     expect(frame.style.display).toBe("none");
     expect(document.body.style.overflow).toBe("");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a success message that does not come from HitPay's own origin", () => {
+    const onSuccess = vi.fn();
+    render(
+      <HitPayEmbed
+        url="https://sandbox.hit-pay.com/@ilwir/req_123"
+        paymentRequestId="req_123"
+        mode="sandbox"
+        onSuccess={onSuccess}
+      />,
+    );
+    const frame = embedIframe();
+    post(frame, { type: "success" }, "https://evil.example");
+    post(frame, { type: "success" }, "https://hit-pay.com");
+    expect(onSuccess).not.toHaveBeenCalled();
+    post(frame, { type: "success" });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
   it("error → onError + retry UI; retry remounts a fresh iframe", () => {

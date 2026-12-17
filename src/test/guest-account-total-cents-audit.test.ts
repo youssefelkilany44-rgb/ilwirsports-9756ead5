@@ -118,6 +118,29 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
     });
   });
 
+  describe("guest order account linking", () => {
+    const paid = { orderId: "order-link-1", guestEmail: "buyer@example.com", guestToken: "token-1",
+      shippingName: "Buyer", totalCents: 7900, currency: "MYR" };
+
+    it("does not treat an unconfirmed sign-up with the same email as the buyer's account", async () => {
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "unconfirmed-id", email: "buyer@example.com", email_confirmed_at: null }] },
+        error: null,
+      });
+      await handleGuestOrderPaid(paid as any);
+      expect(mockCreateUser).toHaveBeenCalled();
+    });
+
+    it("links to an account whose email is confirmed", async () => {
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "confirmed-id", email: "buyer@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }] },
+        error: null,
+      });
+      await handleGuestOrderPaid(paid as any);
+      expect(mockCreateUser).not.toHaveBeenCalled();
+    });
+  });
+
   describe("handleGuestOrderPaid sender", () => {
     it("NEGATIVE CONTROL: refuses send with null totalCents, dispatches 0 emails, and writes 1 audit row", async () => {
       const result = await handleGuestOrderPaid({
@@ -379,7 +402,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
         data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
       });
       mockListUsers.mockResolvedValue({
-        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }] }, error: null,
       });
       await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
         .rejects.toThrow("Unable to send a sign-in link");
@@ -392,7 +415,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
         data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
       });
       mockListUsers.mockResolvedValue({
-        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }] }, error: null,
       });
       await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
         .rejects.toThrow("Unable to send a sign-in link");
@@ -403,7 +426,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
         data: { user_id: "another-account", guest_email: "guest@example.com" }, error: null,
       });
       mockListUsers.mockResolvedValue({
-        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }] }, error: null,
       });
       await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
         .rejects.toThrow("Unable to send a sign-in link");
@@ -416,7 +439,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
         data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
       });
       mockListUsers.mockResolvedValue({
-        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }] }, error: null,
       });
       await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
         .resolves.toMatchObject({ sent: true });

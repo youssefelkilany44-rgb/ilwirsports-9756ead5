@@ -2,7 +2,6 @@
 // (service_role); the client never sets prices. Rate-limited on the server.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { Json } from "@/integrations/supabase/types";
 
 const ContactSchema = z.object({
   guest_email: z.string().email().max(200),
@@ -92,35 +91,26 @@ export const lookupLesGuestOrder = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Lookup failed. Please try again.");
     // The RPC answers one jsonb object (or null when nothing matches); the
-    // orders page renders a list, so normalise to a single-row array and give
-    // the row the field names the UI and the receipt path expect.
+    // orders page renders a list, so normalise to a single-row array.
     const row = (Array.isArray(result) ? result[0] : result) as {
-      order_id: string;
-      guest_token?: string | null;
       order_ref?: string;
       status: string;
       payment_method?: string | null;
-      subtotal_cents: number;
-      shipping_cents: number;
       total_cents: number;
       currency: string;
       created_at: string;
-      items?: Json[];
     } | null | undefined;
     if (!row) return [];
+    // Status summary only. The reference and a contact detail never unlock the
+    // guest token: the receipt and payment stay behind the buyer's own link.
     return [
       {
-        order_id: row.order_id,
-        guest_token: row.guest_token ?? null,
-        ref: row.order_ref ?? String(row.order_id ?? "").slice(0, 8).toUpperCase(),
+        ref: row.order_ref ?? "",
         status: row.status,
         payment_method: row.payment_method ?? null,
-        subtotal_cents: row.subtotal_cents,
-        shipping_cents: row.shipping_cents,
         total_cents: row.total_cents,
         currency: row.currency,
         created_at: row.created_at,
-        items: row.items ?? [],
       },
     ];
   });

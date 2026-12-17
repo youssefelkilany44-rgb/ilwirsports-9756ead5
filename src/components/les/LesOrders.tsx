@@ -245,14 +245,14 @@ export function LesOrders({ orderId, token, status }: { orderId?: string; token?
                 {!results.isPending && !results.isError && (Array.isArray(results.data) ? results.data : []).length > 0 && (
                   <ul className="les-order-list">
                     {((Array.isArray(results.data) ? results.data : []) as LesOrderLookupItem[]).map((o) => (
-                      <li key={o.order_id}>
-                        <button type="button" className="les-order-row" disabled={!o.guest_token} onClick={() => {
-                          if (!o.guest_token) return;
-                          setSelected({ order_id: o.order_id, guest_token: o.guest_token, ref: o.ref, created_at: o.created_at });
-                        }}>
+                      <li key={o.ref}>
+                        <div className="les-order-row" style={{ cursor: "default" }}>
                           <span className="les-orderref" dir="ltr">#{o.ref}</span>
                           <span className="les-orderstatus">{lesStatusText(t, o.status)} · {money(o.total_cents, o.currency)}</span>
-                        </button>
+                        </div>
+                        <p className="les-hint">
+                          To see the receipt or pay, open the link from your order confirmation on the device you ordered with, or message us on WhatsApp.
+                        </p>
                       </li>
                     ))}
                   </ul>

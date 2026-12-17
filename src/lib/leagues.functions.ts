@@ -292,6 +292,31 @@ export const createSeason = createServerFn({ method: "POST" })
     return { id: row.id };
   });
 
+/**
+ * Of `ids`, the players the captain is connected to: accepted friends, or
+ * members of a club the captain belongs to. A captain may roster only these;
+ * the database trigger `league_team_players_require_connection` is the
+ * authority and this mirrors it for search results and a readable error.
+ * Fails closed: an unreadable relationship is treated as "not connected".
+ */
+async function connectedPlayerIds(supabase: any, userId: string, ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (ids.length === 0) return out;
+  const [sent, received, mine] = await Promise.all([
+    supabase.from("friendships").select("addressee_id").eq("requester_id", userId).eq("status", "accepted").in("addressee_id", ids),
+    supabase.from("friendships").select("requester_id").eq("addressee_id", userId).eq("status", "accepted").in("requester_id", ids),
+    supabase.from("club_members").select("club_id").eq("user_id", userId),
+  ]);
+  for (const r of (sent.data ?? []) as Array<{ addressee_id: string }>) out.add(r.addressee_id);
+  for (const r of (received.data ?? []) as Array<{ requester_id: string }>) out.add(r.requester_id);
+  const clubIds = ((mine.data ?? []) as Array<{ club_id: string }>).map((r) => r.club_id);
+  if (clubIds.length > 0) {
+    const { data: mates } = await supabase.from("club_members").select("user_id").in("club_id", clubIds).in("user_id", ids);
+    for (const r of (mates ?? []) as Array<{ user_id: string }>) out.add(r.user_id);
+  }
+  return out;
+}
+
 // ─── searchTeamRegistrationCandidates ─────────────────────────────────────
 /**
  * Search public player identities before a team exists. Projects only the
@@ -313,10 +338,12 @@ export const searchTeamRegistrationCandidates = createServerFn({ method: "POST" 
       .select("id, display_name, username, avatar_url")
       .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
       .neq("id", userId)
-      .limit(12);
+      .limit(60);
     if (error) throw new Error(error.message);
+    // Only friends and clubmates can be rostered, so only they are offered.
+    const connected = await connectedPlayerIds(supabase, userId, (found ?? []).map((p: any) => p.id as string));
     return {
-      players: (found ?? []).map((p: any) => ({
+      players: (found ?? []).filter((p: any) => connected.has(p.id)).slice(0, 12).map((p: any) => ({
         id: p.id as string,
         display_name: (p.display_name ?? null) as string | null,
         username: (p.username ?? null) as string | null,
@@ -397,6 +424,11 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     }
     const rosterErr = validateRosterSize(sportSlug, rosterCount);
     if (rosterErr) throw new Error(rosterErr);
+    // A captain cannot put an arbitrary account on a team sheet.
+    const connectedPlayers = await connectedPlayerIds(supabase, userId, uniquePlayerIds);
+    if (uniquePlayerIds.some((id) => !connectedPlayers.has(id))) {
+      throw new Error("roster_player_not_connected: you can only add your friends or clubmates to a team.");
+    }
 
     // The manual DuitNow rail asked a captain to type a receipt reference while
     // showing no payment destination at all — no QR, no account number, nothing
@@ -472,6 +504,9 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       // backstop — map its raw violation to the sentence the captain needs.
       if (/duplicate key/i.test(tErr?.message ?? "")) {
         throw new Error("already_registered: you already entered a team in this season");
+      }
+      if (/roster_player_not_connected/.test(tErr?.message ?? "")) {
+        throw new Error("roster_player_not_connected: you can only add your friends or clubmates to a team.");
       }
       throw new Error(tErr?.message ?? "Registration failed");
     }

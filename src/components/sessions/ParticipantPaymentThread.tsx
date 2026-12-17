@@ -376,11 +376,11 @@ function FreshMediaLink({ storedUrl }: { storedUrl: string }) {
   const { data: url } = useQuery({
     queryKey: ["chat-media-signed", path ?? storedUrl],
     enabled: !!path,
-    staleTime: 50 * 60 * 1000,
+    staleTime: 8 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.storage
         .from("chat-media")
-        .createSignedUrl(path!, 60 * 60);
+        .createSignedUrl(path!, 10 * 60);
       if (error) throw error;
       return data.signedUrl;
     },

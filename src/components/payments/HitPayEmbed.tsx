@@ -86,6 +86,8 @@ export function HitPayEmbed({
 
     const onMsg = (ev: MessageEvent) => {
       if (ev.source !== frame.contentWindow) return;
+      // Only HitPay's own frame page may drive checkout state.
+      if (ev.origin !== `https://${host}`) return;
       const data = ev.data as { type?: string; error?: unknown } | null;
       if (!data || typeof data.type !== "string") return;
       if (data.type === "loaded") {

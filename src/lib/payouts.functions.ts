@@ -281,6 +281,9 @@ export const markOrganizerPayoutPaid = createServerFn({ method: "POST" })
       .eq("id", data.payoutId)
       .maybeSingle();
     if (!before) throw new Error("Payout not found.");
+    if ((before as any).organizer_user_id === userId) {
+      throw new Error("Forbidden: another admin must mark your own payout as paid.");
+    }
 
     const { data: after, error } = await supabaseAdmin
       .from("organizer_payouts")

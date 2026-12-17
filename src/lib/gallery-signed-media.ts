@@ -4,7 +4,8 @@
  * Signing is delegated to the current Supabase client and remains subject to
  * its authenticated storage.objects SELECT RLS.
  */
-export const GALLERY_SIGNED_URL_TTL = 3600;
+// 10 minutes: limits link reuse after club or session access is withdrawn.
+export const GALLERY_SIGNED_URL_TTL = 600;
 const ROOT = "/storage/v1/object/";
 const URL_PREFIXES = ["public/", "authenticated/", "sign/"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

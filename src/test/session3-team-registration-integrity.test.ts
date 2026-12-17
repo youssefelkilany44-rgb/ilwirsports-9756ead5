@@ -42,7 +42,7 @@ const players = Array.from(
   (_, i) => `00000000-0000-0000-0001-${String(i + 1).padStart(12, "0")}`,
 );
 
-function registrationClient(entryFeeCents = 10000) {
+function registrationClient(entryFeeCents = 10000, friends: string[] = players) {
   const insertRoster = vi.fn().mockResolvedValue({ error: null });
   const deleteTeamEqCaptain = vi.fn().mockResolvedValue({ error: null });
   const deleteTeamEqId = vi.fn(() => ({ eq: deleteTeamEqCaptain }));
@@ -89,6 +89,23 @@ function registrationClient(entryFeeCents = 10000) {
       if (table === "league_team_players") {
         return { insert: insertRoster };
       }
+      if (table === "friendships" || table === "club_members") {
+        // Accepted friendships the captain sent; no received ones, no clubs.
+        let column = "";
+        const chain: any = {
+          select: vi.fn((c: string) => { column = c; return chain; }),
+          eq: vi.fn(() => chain),
+          in: vi.fn(() => chain),
+          then: (resolve: (v: unknown) => void) =>
+            resolve({
+              data: table === "friendships" && column === "addressee_id"
+                ? friends.map((id) => ({ addressee_id: id }))
+                : [],
+              error: null,
+            }),
+        };
+        return chain;
+      }
       throw new Error(`Unexpected table ${table}`);
     }),
   };
@@ -110,6 +127,25 @@ describe("Session 3 team registration integrity", () => {
         context: { supabase, userId },
       }),
     ).rejects.toThrow(/roster_required/);
+  });
+
+  it("refuses a roster that names a player the captain is not connected to", async () => {
+    registerRpc.mockClear();
+    const { supabase } = registrationClient(0, players.slice(0, 9));
+    await expect(
+      (registerForLeagueSeason as any)({
+        data: {
+          season_id: seasonId,
+          team_name: "Strangers FC",
+          payment_method: "free",
+          player_ids: players,
+          roster_size: 11,
+          conduct_version_hash: await expectedConductHash(null),
+        },
+        context: { supabase, userId },
+      }),
+    ).rejects.toThrow(/roster_player_not_connected/);
+    expect(registerRpc).not.toHaveBeenCalledWith("register_league_team", expect.anything());
   });
 
   it("keeps an Elite paid registration pending until the webhook confirms payment", async () => {

@@ -475,7 +475,7 @@ function RegisterSeason() {
               <p role="status" className="text-xs text-muted-foreground">Searching players…</p>
             )}
             {!searchingPlayers && playerQuery.trim().length >= 2 && availablePlayerResults.length === 0 && (
-              <p className="text-xs text-muted-foreground">No eligible players found.</p>
+              <p className="text-xs text-muted-foreground">No eligible players found. You can add your friends and clubmates.</p>
             )}
             {availablePlayerResults.length > 0 && (
               <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border p-1">
