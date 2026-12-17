@@ -169,8 +169,15 @@ export function useRealtimeNotifications() {
           ? {
               label: "View",
               onClick: () => {
-                if (typeof window !== "undefined") {
-                  window.location.assign(n.link!);
+                if (typeof window === "undefined") return;
+                // A notification link is data, and a broadcast link is whatever an
+                // admin typed. Only a path inside this app may take over the tab;
+                // anything else (an absolute URL, a protocol-relative //host, a
+                // javascript: URI) is dropped rather than sending the reader
+                // somewhere we did not choose.
+                const link = n.link!;
+                if (link.startsWith("/") && !link.startsWith("//")) {
+                  window.location.assign(link);
                 }
               },
             }
@@ -266,3 +273,4 @@ export function useRealtimeNotifications() {
     };
   }, [qc]);
 }
+
