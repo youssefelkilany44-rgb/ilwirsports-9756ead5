@@ -65,7 +65,7 @@ export const LEGACY_NOINDEX = new Set<string>([
   "/blog/sports-community-malaysia",
   "/blog/women-sports-malaysia",
   "/blog/sports-near-me-malaysia",
-];
+]);
 
 /**
  * Blog posts that are now permanent redirects, not pages. Their route files
