@@ -1,0 +1,33 @@
+name: preview env build
+
+# Dispatch-only proof that the production build compiles against the environment
+# committed in .env on this branch. No dummy overrides: the committed .env is
+# what bakes, which is the point of the run.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: install dependencies from the lockfile
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: show which env the build will read
+        run: |
+          node -e "const fs=require('fs');const t=fs.readFileSync('.env','utf8');const lines=t.split(/\r?\n/);const keys=lines.filter(l=>/^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=/.test(l)).map(l=>l.split('=')[0]);console.log('supabase keys present in .env:',keys.join(', '));const u=/^SUPABASE_URL=\"?([^\"]+)\"?$/m.exec(t);console.log('SUPABASE_URL host:',u?u[1]:'MISSING');"
+
+      - name: production build
+        run: npm run build
