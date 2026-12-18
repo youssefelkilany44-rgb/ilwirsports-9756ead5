@@ -1,11 +1,16 @@
 name: preview env build
 
 # Dispatch-only proof that the production build compiles against the environment
-# committed in .env on the chosen branch. No dummy overrides: the committed .env
-# is what bakes. Heap is capped at 6144 MB here rather than the 12288 the npm
-# script asks for, because a standard runner does not have 12 GB to give.
+# committed in .env on the chosen branch. The branch is an input because GitHub
+# runs the workflow file from the ref you dispatch on, not the branch you want to
+# build - so this runs from main and checks out the branch itself.
 on:
   workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to build (its committed .env is what bakes)"
+        required: true
+        default: "preview/new-supabase-env"
 
 jobs:
   build:
@@ -13,6 +18,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
 
       - uses: actions/setup-node@v4
         with:
@@ -26,8 +33,9 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      - name: show the env the build will read
+      - name: show which env the build will read
         run: |
+          echo "building branch: ${{ inputs.branch }}"
           node -e "const fs=require('fs');const t=fs.readFileSync('.env','utf8');const lines=t.split(/\r?\n/);const keys=lines.filter(l=>/^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=/.test(l)).map(l=>l.split('=')[0]);console.log('supabase keys present in .env:',keys.join(', '));const u=/^SUPABASE_URL=\"?([^\"]+)\"?$/m.exec(t);console.log('SUPABASE_URL host:',u?u[1]:'MISSING');"
 
       - name: production build at 6144 MB heap
