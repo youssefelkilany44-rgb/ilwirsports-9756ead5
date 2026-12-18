@@ -1695,7 +1695,18 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         return { items: [], nextCursor: null, error: "QUERY_FAILED", fallback: true };
       }
 
-      const visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
+      let visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
+
+      // Account-kind read-path filter (owner request, 18 Dec). A session hosted
+      // by an internal / test / needs_classification account is not a real
+      // player session and must not sit on the public board (/play, /sessions).
+      // Read-path only: no session row is deleted, cancelled or modified, and
+      // the cursor below still comes from the unfiltered rows.
+      const { nonRealAccountUserIds } = await import("@/lib/account-kind-scope.server");
+      const nonRealHostIds = await nonRealAccountUserIds();
+      if (nonRealHostIds.size) {
+        visibleRows = visibleRows.filter((r: any) => !r.host_id || !nonRealHostIds.has(r.host_id));
+      }
       const ids = visibleRows.map((r: any) => r.id);
       const hostIds = Array.from(new Set(visibleRows.map((r: any) => r.host_id).filter(Boolean)));
       const venueIds = Array.from(
