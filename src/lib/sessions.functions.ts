@@ -1697,15 +1697,17 @@ export const listNearbySessions = createServerFn({ method: "POST" })
 
       let visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
 
-      // Account-kind read-path filter (owner request, 18 Dec). A session hosted
-      // by an internal / test / needs_classification account is not a real
-      // player session and must not sit on the public board (/play, /sessions).
-      // Read-path only: no session row is deleted, cancelled or modified, and
-      // the cursor below still comes from the unfiltered rows.
-      const { nonRealAccountUserIds } = await import("@/lib/account-kind-scope.server");
-      const nonRealHostIds = await nonRealAccountUserIds();
-      if (nonRealHostIds.size) {
-        visibleRows = visibleRows.filter((r: any) => !r.host_id || !nonRealHostIds.has(r.host_id));
+      // Account-kind read-path filter (owner request, 18 Dec). Only a session
+      // hosted by a real account sits on the public board (/play, /sessions):
+      // internal, test, needs_classification and unclassified hosts are out -
+      // the same convention admin-metric-scope.ts applies to real-player
+      // metrics. A failed classification read returns null and leaves the board
+      // untouched. Read-path only: no session row is deleted, cancelled or
+      // modified, and the cursor below still comes from the unfiltered rows.
+      const { realAccountUserIds } = await import("@/lib/account-kind-scope.server");
+      const realHostIds = await realAccountUserIds();
+      if (realHostIds) {
+        visibleRows = visibleRows.filter((r: any) => !!r.host_id && realHostIds.has(r.host_id));
       }
       const ids = visibleRows.map((r: any) => r.id);
       const hostIds = Array.from(new Set(visibleRows.map((r: any) => r.host_id).filter(Boolean)));
