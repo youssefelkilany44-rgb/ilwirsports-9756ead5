@@ -1001,6 +1001,28 @@ export const startMembershipCheckout = createServerFn({method:"POST"})
   if(c.state==="in_progress"){
     const i=await load();
     if(i.status!=="pending"||i.provider_creation_state!=="in_progress"||i.recurring_billing_id||i.provider_ref)throw Error("membership_intent_unverified");
+    // 2026-12-18: an in_progress row is OUR state, not the provider state. A POST that timed
+    // out after HitPay acted leaves a live object at the provider and this row stuck, and
+    // no read ever asked, so the client single 3-second re-read could only ever throw.
+    // Ask the provider once, the same way the create path does, and adopt what it finds.
+    // No new object, no new charge, no copy change.
+    const startedAt=i.provider_creation_started_at??null;
+    const startedMs=startedAt?Date.parse(startedAt):NaN;
+    // Only ask once the original POST has had time to land, so a fast re-read does not
+    // race the request that is still in flight.
+    const oldEnough=!Number.isFinite(startedMs)||Date.now()-startedMs>=5000;
+    if(oldEnough){
+      const adoption=await adoptProviderSubscription(mode,id,{id,email,amount,currency,cycle:data.cycle,mode},startedAt);
+      if(adoption.kind==="adopted"){
+        if(adoption.identity.url){
+          return {intent_id:id,checkout_url:adoption.identity.url,url:adoption.identity.url,recurring_billing_id:adoption.identity.id,provider_ref:adoption.identity.id,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"ready" as const};
+        }
+        await db.from("membership_billing_intents")
+          .update({provider_ref:adoption.identity.id,recurring_billing_id:adoption.identity.id,provider_creation_state:"ready",updated_at:new Date().toISOString()})
+          .eq("id",id).eq("provider_creation_state","in_progress").is("provider_ref",null);
+        throw Error("membership_payment_link_pending");
+      }
+    }
     return {intent_id:id,checkout_url:null,url:null,recurring_billing_id:null,provider_ref:null,actor_id:userId,tier:data.tier,cycle:data.cycle,mode,state:"in_progress" as const};
   }
   const i=await load().catch(async(err)=>{ await failPrePost(messageOf(err)); });
