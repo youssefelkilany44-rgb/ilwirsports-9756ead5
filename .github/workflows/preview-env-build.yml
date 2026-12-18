@@ -3,37 +3,22 @@ name: preview env build
 # Dispatch-only proof that the production build compiles against the environment
 # committed in .env on the chosen branch. Nothing runs on push.
 #
-# WHAT FOUR RUNS ON 18 DEC 2026 TAUGHT - read this before trying again:
+# THE HEAP IS NOT CAPPED HERE ON PURPOSE. package.json's build script wraps vite
+# in cross-env NODE_OPTIONS=--max-old-space-size=12288; this workflow calls vite
+# directly with no NODE_OPTIONS at all, so Node sizes its own heap. 12288 is what
+# the script asks for, not what the build needs - Lovable's own publish path
+# builds this same tree twice on 18 Dec (12:59 and 19:38) while its per-push
+# build reports "Build unsuccessful", which is why the cap is worth removing
+# rather than lowering.
 #
-# 1. THE WORKFLOW FILE COMES FROM THE REF YOU DISPATCH ON. Picking a branch under
-#    "Use workflow from" runs THAT BRANCH'S copy of this file, not this one. That
-#    is why the branch is an input here and the checkout does it explicitly.
-#    Run #2 was dispatched the other way and silently ran the branch's old file
-#    with a 12288 heap and no branch input.
-#
-# 2. GITHUB_SHA NAMES THE DISPATCHED REF, NOT THE CHECKED-OUT COMMIT. On a
-#    dispatch from main with a branch input, GITHUB_SHA is main's head while the
-#    tree is the branch. scripts/bump-version.mjs prefers GITHUB_SHA over
-#    `git rev-parse HEAD`, and vite.config.ts refuses to build when the stamped
-#    SHA and the checked-out commit disagree ("Build SHA does not match the
-#    checked-out source commit"). The build step therefore exports
-#    GITHUB_SHA=$(git rev-parse HEAD) before bump-version. Run #3 died on this.
-#
-# 3. EXIT CODE 134 MEANS THE HEAP. 134 = 128+6 = SIGABRT, which is what V8 does
-#    when it reaches its ceiling. Run #4 at --max-old-space-size=6144 aborted
-#    after 8m41s of building; the log printed "v8 heap limit MB: 6192" first, so
-#    the ceiling was genuinely in effect.
-#
-# 4. A STANDARD RUNNER CANNOT BUILD THIS APP. The npm build script asks for
-#    12288 (cross-env in package.json). Run #2 at 12288 did not abort - it ran
-#    45m12s and was cancelled without finishing. So: 6144 aborts on memory,
-#    12288 does not finish inside 45 minutes. This is a fact about the build
-#    machine, not about the app; the deployed artefact still runs in a few
-#    hundred MB. Settling it needs a larger runner or a cheaper build.
-#    Runs: #1 50251713568, #2 50254574222, #3 50258142410, #4 50260672985.
-#
-# 5. The .env values live on the branch (preview/new-supabase-env at the time of
-#    writing), not on main. This file is inert on main by design.
+# Two traps learned the hard way on 18 Dec (runs #1-#4):
+# 1. The workflow file comes from the ref you dispatch on, so the branch is an
+#    input and the checkout does it explicitly.
+# 2. GITHUB_SHA names the dispatched ref, not the checked-out commit, and
+#    scripts/bump-version.mjs prefers it over git HEAD while vite.config.ts
+#    refuses to build when they disagree. Hence the export below.
+# Run #4 at --max-old-space-size=6144 aborted with exit code 134 (SIGABRT) after
+# 8m41s; run #2 at 12288 neither finished nor aborted in 45 minutes.
 on:
   workflow_dispatch:
     inputs:
@@ -68,12 +53,10 @@ jobs:
           echo "building branch: ${{ inputs.branch }}"
           node -e "const fs=require('fs');const t=fs.readFileSync('.env','utf8');const lines=t.split(/\r?\n/);const keys=lines.filter(l=>/^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=/.test(l)).map(l=>l.split('=')[0]);console.log('supabase keys present in .env:',keys.join(', '));const u=/^SUPABASE_URL=\"?([^\"]+)\"?$/m.exec(t);console.log('SUPABASE_URL host:',u?u[1]:'MISSING');"
 
-      - name: production build at 6144 MB heap
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
+      - name: production build, node's own heap
         run: |
-          echo "NODE_OPTIONS in effect: $NODE_OPTIONS"
-          node -e "console.log('v8 heap limit MB:', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
+          echo "NODE_OPTIONS: ${NODE_OPTIONS:-<unset>}"
+          node -e "console.log('v8 heap limit MB (node default):', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
           export GITHUB_SHA="$(git rev-parse HEAD)"
           echo "GITHUB_SHA pinned to the checked-out commit: $GITHUB_SHA"
           node scripts/bump-version.mjs
