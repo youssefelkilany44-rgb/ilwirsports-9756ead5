@@ -1695,7 +1695,20 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         return { items: [], nextCursor: null, error: "QUERY_FAILED", fallback: true };
       }
 
-      const visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
+      let visibleRows = singleVisibleSeriesOccurrence(rows ?? [], Date.now());
+
+      // Account-kind read-path filter (owner request, 18 Dec). Only a session
+      // hosted by a real account sits on the public board (/play, /sessions):
+      // internal, test, needs_classification and unclassified hosts are out -
+      // the same convention admin-metric-scope.ts applies to real-player
+      // metrics. A failed classification read returns null and leaves the board
+      // untouched. Read-path only: no session row is deleted, cancelled or
+      // modified, and the cursor below still comes from the unfiltered rows.
+      const { realAccountUserIds } = await import("@/lib/account-kind-scope.server");
+      const realHostIds = await realAccountUserIds();
+      if (realHostIds) {
+        visibleRows = visibleRows.filter((r: any) => !!r.host_id && realHostIds.has(r.host_id));
+      }
       const ids = visibleRows.map((r: any) => r.id);
       const hostIds = Array.from(new Set(visibleRows.map((r: any) => r.host_id).filter(Boolean)));
       const venueIds = Array.from(

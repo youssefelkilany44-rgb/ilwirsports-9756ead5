@@ -10,6 +10,7 @@ import { keepServedLink } from "@/lib/served-sport-city";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { realAccountUserIds, nonRealMemberCountByClub } from "@/lib/account-kind-scope.server";
 import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { selectTrendingClubs } from "@/lib/discovery-rails-select";
 import {
@@ -209,7 +210,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
             .limit(12),
           supabaseAdmin
             .from("sessions")
-            .select("id, slug, title, start_at, city, venue_name")
+            .select("id, slug, title, start_at, city, venue_name, host_id")
             .eq("visibility", "public")
             .eq("status", "scheduled")
             .gte("start_at", new Date().toISOString())
@@ -249,7 +250,29 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
     const servedHubs = await servedSportHubSlugs();
 
     const clubs = (clubsRes.data ?? []).filter((c: any) => c.id !== ctx.excludeClubId);
-    const sessions = (sessionsRes.data ?? []).filter((s: any) => s.id !== ctx.excludeSessionId);
+
+    // Account-kind read-path filter (owner request, 18 Dec). Only sessions
+    // hosted by a real account appear, and clubs.member_count is a stored
+    // counter that includes non-real members, so the number rendered here is
+    // corrected on the read path. A failed classification read returns null and
+    // leaves both untouched. No session, club or membership row is modified.
+    const realIds = await realAccountUserIds();
+    const nonRealByClub = realIds
+      ? await nonRealMemberCountByClub(
+          clubs.map((c: any) => c.id),
+          realIds,
+        )
+      : new Map<string, number>();
+    for (const c of clubs) {
+      const excluded = nonRealByClub.get(c.id) ?? 0;
+      if (excluded > 0 && c.member_count != null) {
+        c.member_count = Math.max(0, Number(c.member_count) - excluded);
+      }
+    }
+
+    const sessions = (sessionsRes.data ?? [])
+      .filter((s: any) => s.id !== ctx.excludeSessionId)
+      .filter((s: any) => (realIds ? !!s.host_id && realIds.has(s.host_id) : true));
     const articles = (articlesRes.data ?? []).filter((a: any) => a.slug !== ctx.excludeArticleSlug);
 
     // Weighted popularity: 70% activity, 30% recency (30-day window).
