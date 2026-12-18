@@ -1,15 +1,16 @@
 name: preview env build
 
 # Dispatch-only proof that the production build compiles against the environment
-# committed in .env on this branch. No dummy overrides: the committed .env is
-# what bakes, which is the point of the run.
+# committed in .env on the chosen branch. No dummy overrides: the committed .env
+# is what bakes. Heap is capped at 6144 MB here rather than the 12288 the npm
+# script asks for, because a standard runner does not have 12 GB to give.
 on:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -25,9 +26,16 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      - name: show which env the build will read
+      - name: show the env the build will read
         run: |
           node -e "const fs=require('fs');const t=fs.readFileSync('.env','utf8');const lines=t.split(/\r?\n/);const keys=lines.filter(l=>/^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=/.test(l)).map(l=>l.split('=')[0]);console.log('supabase keys present in .env:',keys.join(', '));const u=/^SUPABASE_URL=\"?([^\"]+)\"?$/m.exec(t);console.log('SUPABASE_URL host:',u?u[1]:'MISSING');"
 
-      - name: production build
-        run: npm run build
+      - name: production build at 6144 MB heap
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          echo "NODE_OPTIONS in effect: $NODE_OPTIONS"
+          node -e "console.log('v8 heap limit MB:', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
+          node scripts/bump-version.mjs
+          node scripts/verify-repo-info.mjs
+          npx vite build
