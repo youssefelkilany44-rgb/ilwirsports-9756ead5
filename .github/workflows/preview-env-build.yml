@@ -2,8 +2,12 @@ name: preview env build
 
 # Dispatch-only proof that the production build compiles against the environment
 # committed in .env on the chosen branch. The branch is an input because GitHub
-# runs the workflow file from the ref you dispatch on, not the branch you want to
-# build - so this runs from main and checks out the branch itself.
+# runs the workflow file from the ref you dispatch on - so this runs from main
+# and checks the branch out itself.
+#
+# GITHUB_SHA is re-exported from the checked-out tree: on a dispatch from main it
+# names main's head, not the branch, and vite.config.ts refuses to build when the
+# build SHA and the checked-out commit disagree.
 on:
   workflow_dispatch:
     inputs:
@@ -44,6 +48,8 @@ jobs:
         run: |
           echo "NODE_OPTIONS in effect: $NODE_OPTIONS"
           node -e "console.log('v8 heap limit MB:', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          echo "GITHUB_SHA pinned to the checked-out commit: $GITHUB_SHA"
           node scripts/bump-version.mjs
           node scripts/verify-repo-info.mjs
           npx vite build
