@@ -11,7 +11,7 @@ import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 export const ORG_NAME = "ILWIR SPORTS";
 export const ORG_LEGAL_NAME = "KILANY (M) SDN BHD";
 export const ORG_SAME_AS = [
-  "https://www.instagram.com/ilwirsports",
+  "https://www.instagram.com/ilwirsports.app",
   "https://www.facebook.com/ilwirsports",
   "https://youtube.com/@ilwirsports",
   "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3",
