@@ -27,6 +27,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build (record peak memory)
         run: |
+          set -o pipefail
           /usr/bin/time -v npm run build 2>&1 | tee build.log
       - name: Peak memory summary
         if: always()
