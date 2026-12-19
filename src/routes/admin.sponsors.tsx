@@ -1190,8 +1190,8 @@ const DEFAULT_PLAY_LINKS_ADMIN: PlayLinkAdmin[] = [
   {
     id: "card-instagram",
     label: "INSTAGRAM",
-    subtitle: "@ilwirsports",
-    href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo",
+    subtitle: "@ilwirsports.app",
+    href: "https://www.instagram.com/ilwirsports.app?igsh=YTY0MDE3am1xdWZo",
     external: true,
     enabled: true,
     icon_key: "camera",
