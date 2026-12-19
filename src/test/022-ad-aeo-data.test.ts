@@ -30,6 +30,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         eq: () => query,
         ilike: () => query,
         gte: () => query,
+        or: () => query,
         order: () => query,
         limit: () => query,
         maybeSingle: () => Promise.resolve(state.results[table]),
