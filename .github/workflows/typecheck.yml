@@ -77,9 +77,23 @@ jobs:
   # it and stop reading it. It stays red and loud on purpose - the job still
   # runs the whole suite, still shows as a failed check when tests fail, and
   # still prints the failing tests - it just no longer blocks the merge.
-  # Known failing block: "T109 sport hub read failures stay distinct from
-  # empty data". This is being repaired; when the suite is green on main,
-  # delete the continue-on-error line and this note, and make it a gate again.
+  # When the suite is green on main, delete the continue-on-error line and
+  # this note, and make it a gate again.
+  #
+  # 2026-12-19: the known-failing list was wrong and is corrected here. It
+  # named only T109, which is now FIXED (12/12 in src/test/022-ad-aeo-data.test.ts,
+  # verified in CI on branch test/t109-supabase-mock-or). The actual blockers,
+  # measured on run 50457574359 against 009a9fe, are:
+  #   - src/test/022-sm-store-mcp-matrix.test.ts        62 tests, 19 failed
+  #   - src/test/036-r246-geo-locale-canonical.test.ts   5 tests,  3 failed
+  #   - src/test/026-map-chip-contrast.test.tsx          4 tests,  2 failed
+  #   - src/test/seo-degraded-fallback.test.ts           7 tests,  1 failed
+  # That list is what a lane read in the log viewer, not a complete census:
+  # GitHub virtualises the log and its search only reaches loaded chunks.
+  # Advisory means it does not block the merge. It does not mean it hides -
+  # the step summary below writes the failing counts into every run summary,
+  # pass or fail, because a green tick at run level over a failed job is how
+  # a red suite becomes invisible.
   vitest:
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -109,7 +123,7 @@ jobs:
           TEST_PATHS: ${{ inputs.test_paths }}
         run: |
           echo "targets: ${TEST_PATHS:-<whole suite>}"
-          npx vitest run --reporter=basic --testTimeout=30000 --hookTimeout=30000 $TEST_PATHS
+          npx vitest run --reporter=basic --reporter=json --outputFile=vitest-report.json --testTimeout=30000 --hookTimeout=30000 $TEST_PATHS
 
       # Loud on failure even though the job is advisory: an annotation on the
       # run and a summary, so the failure is read rather than scrolled past.
@@ -121,7 +135,57 @@ jobs:
             echo "### vitest failed - advisory, not blocking"
             echo ""
             echo "The suite is red on this commit. This job does not block the merge while the known failures are being repaired."
-            echo "Known failing block: \`T109 sport hub read failures stay distinct from empty data\`."
+            echo "Known failing blocks are listed in the comment above the vitest job in .github/workflows/typecheck.yml."
             echo "Failing tests are listed in the vitest run step above."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # 2026-12-19: the failure notice only runs on failure, and a green run
+      # said nothing at all, so a passing run and a run whose counts nobody
+      # wrote down looked the same. This step always writes the counts.
+      - name: vitest result summary (always)
+        if: always()
+        run: |
+          node - <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require("fs");
+          let out = [];
+          let report = null;
+          try {
+            report = JSON.parse(fs.readFileSync("vitest-report.json", "utf8"));
+          } catch (e) {
+            out.push("### vitest result");
+            out.push("");
+            out.push("No machine-readable report was written, so the run did not reach a summary. Treat the vitest step above as the record, and the run as unmeasured rather than green.");
+          }
+          if (report) {
+            const files = Array.isArray(report.testResults) ? report.testResults : [];
+            let failedFiles = 0, failedTests = 0, passedTests = 0, skippedTests = 0;
+            for (const f of files) {
+              const assertions = Array.isArray(f.assertionResults) ? f.assertionResults : [];
+              const fileFailed = assertions.some((a) => a.status === "failed") || f.status === "failed";
+              if (fileFailed) failedFiles++;
+              for (const a of assertions) {
+                if (a.status === "failed") failedTests++;
+                else if (a.status === "passed") passedTests++;
+                else if (a.status === "pending" || a.status === "skipped") skippedTests++;
+              }
+            }
+            const verdict = failedTests > 0 ? "RED" : "GREEN";
+            out.push(`### vitest result: ${verdict}`);
+            out.push("");
+            out.push(`- test files: ${files.length} run, ${failedFiles} with failures`);
+            out.push(`- tests: ${passedTests} passed, ${failedTests} failed, ${skippedTests} skipped`);
+            if (failedFiles > 0) {
+              out.push("");
+              out.push("Failing files:");
+              for (const f of files) {
+                const assertions = Array.isArray(f.assertionResults) ? f.assertionResults : [];
+                const n = assertions.filter((a) => a.status === "failed").length;
+                if (n > 0 || f.status === "failed") {
+                  out.push(`- \`${f.name}\` - ${n} failed`);
+                }
+              }
+            }
+          }
+          console.log(out.join("\n"));
+          NODE
 
