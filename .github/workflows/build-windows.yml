@@ -25,7 +25,9 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Build
-        run: npm run build 2>&1 | Tee-Object -FilePath build.log
+        run: |
+          npm run build 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Last 40 lines
         if: always()
         run: Get-Content build.log -Tail 40
