@@ -3,22 +3,16 @@ name: preview env build
 # Dispatch-only proof that the production build compiles against the environment
 # committed in .env on the chosen branch. Nothing runs on push.
 #
-# THE HEAP IS NOT CAPPED HERE ON PURPOSE. package.json's build script wraps vite
-# in cross-env NODE_OPTIONS=--max-old-space-size=12288; this workflow calls vite
-# directly with no NODE_OPTIONS at all, so Node sizes its own heap. 12288 is what
-# the script asks for, not what the build needs - Lovable's own publish path
-# builds this same tree twice on 18 Dec (12:59 and 19:38) while its per-push
-# build reports "Build unsuccessful", which is why the cap is worth removing
-# rather than lowering.
+# HEAP = 8192, the number docs/build-heap.md says was proven on ubuntu-latest.
+# scripts/verify-node-heap.mjs hard-fails anything below 8192, so a lower value
+# never reaches the build - an earlier 6144 run tested the guard, not the machine.
 #
-# Two traps learned the hard way on 18 Dec (runs #1-#4):
+# Two traps learned on 18 Dec (runs #1-#5):
 # 1. The workflow file comes from the ref you dispatch on, so the branch is an
 #    input and the checkout does it explicitly.
 # 2. GITHUB_SHA names the dispatched ref, not the checked-out commit, and
 #    scripts/bump-version.mjs prefers it over git HEAD while vite.config.ts
 #    refuses to build when they disagree. Hence the export below.
-# Run #4 at --max-old-space-size=6144 aborted with exit code 134 (SIGABRT) after
-# 8m41s; run #2 at 12288 neither finished nor aborted in 45 minutes.
 on:
   workflow_dispatch:
     inputs:
@@ -52,13 +46,14 @@ jobs:
         run: |
           echo "building branch: ${{ inputs.branch }}"
           node -e "const fs=require('fs');const t=fs.readFileSync('.env','utf8');const lines=t.split(/\r?\n/);const keys=lines.filter(l=>/^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=/.test(l)).map(l=>l.split('=')[0]);console.log('supabase keys present in .env:',keys.join(', '));const u=/^SUPABASE_URL=\"?([^\"]+)\"?$/m.exec(t);console.log('SUPABASE_URL host:',u?u[1]:'MISSING');"
+          node -e "const p=require('./package.json');console.log('package.json build script:',p.scripts.build);"
 
-      - name: production build, node's own heap
+      - name: production build at 8192 MB heap
         run: |
-          echo "NODE_OPTIONS: ${NODE_OPTIONS:-<unset>}"
-          node -e "console.log('v8 heap limit MB (node default):', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
+          export NODE_OPTIONS=--max-old-space-size=8192
+          echo "NODE_OPTIONS in effect: $NODE_OPTIONS"
+          node -e "console.log('v8 heap limit MB:', Math.round(require('v8').getHeapStatistics().heap_size_limit/1048576))"
           export GITHUB_SHA="$(git rev-parse HEAD)"
           echo "GITHUB_SHA pinned to the checked-out commit: $GITHUB_SHA"
-          node scripts/bump-version.mjs
-          node scripts/verify-repo-info.mjs
-          npx vite build
+          node scripts/verify-node-heap.mjs
+          time npm run build
