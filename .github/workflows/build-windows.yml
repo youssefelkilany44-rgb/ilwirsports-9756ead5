@@ -1,0 +1,42 @@
+# Fallback: standard Windows runner = 4 CPU / 16 GB, available on a personal
+# account and billed at 1 cent a minute against included minutes.
+# Trigger: workflow_dispatch only. Does not publish, does not deploy.
+name: build-windows
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=12288
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Report the heap before anything else
+        run: node scripts/verify-node-heap.mjs
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build 2>&1 | Tee-Object -FilePath build.log
+      - name: Last 40 lines
+        if: always()
+        run: Get-Content build.log -Tail 40
+      - name: Upload log and output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-windows
+          path: |
+            build.log
+            dist
+            .output
+          if-no-files-found: warn
+          retention-days: 3
