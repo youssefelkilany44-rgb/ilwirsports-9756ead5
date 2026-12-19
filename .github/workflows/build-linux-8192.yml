@@ -1,0 +1,48 @@
+# Memory experiment: prove the production build fits a standard private-repo
+# Linux runner (2 CPU / 8 GB + swap) with the heap set to the value the repo's
+# own docs/build-heap.md says was proven: 8192 MB.
+# Trigger: workflow_dispatch only. Does not publish, does not deploy.
+name: build-linux-8192
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Report the heap before anything else
+        run: node scripts/verify-node-heap.mjs
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build (record peak memory)
+        run: |
+          /usr/bin/time -v npm run build 2>&1 | tee build.log
+      - name: Peak memory summary
+        if: always()
+        run: |
+          echo "--- Maximum resident set size (KB) ---"
+          grep -i "Maximum resident set size" build.log || echo "not reported"
+          echo "--- last 40 lines ---"
+          tail -40 build.log
+      - name: Upload log and output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-linux-8192
+          path: |
+            build.log
+            dist
+            .output
+          if-no-files-found: warn
+          retention-days: 3
