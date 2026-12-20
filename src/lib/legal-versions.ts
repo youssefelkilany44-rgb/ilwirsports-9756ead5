@@ -27,8 +27,8 @@ export const COMPANY = {
   sponsors: ["Little Egypt Shop", "MySportsActivitiesClub"] as const,
   emails: {
     support: "support@ilwirsports.app",
-    privacy: "privacy@mail.ilwirsports.app",
-    legal: "legal@mail.ilwirsports.app",
+    privacy: "privacy@ilwirsports.app",
+    legal: "legal@ilwirsports.app",
   },
 } as const;
 
