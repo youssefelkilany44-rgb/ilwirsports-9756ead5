@@ -1,0 +1,41 @@
+name: Deploy preview to Cloudflare Workers
+
+# Manual only. Builds on windows-latest at 12288 MB heap, which is the only
+# runner that has completed this build, then deploys the nitro output to a
+# workers.dev preview. No route, no custom domain, nothing on any zone.
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Report the heap before anything else
+        run: node scripts/verify-node-heap.mjs
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: |
+          npm run build 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Last 40 lines
+        if: always()
+        run: Get-Content build.log -Tail 40
+
+      - name: Deploy to Workers preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 660c95679645df1a95a2da89efd69fbf
+        run: npx --yes wrangler@4.176.0 deploy --name ilwir-preview
