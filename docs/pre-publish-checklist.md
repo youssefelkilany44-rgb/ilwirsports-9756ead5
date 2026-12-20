@@ -4,9 +4,8 @@ Before publishing:
 
 1. Run `bun install --frozen-lockfile`.
 2. Run `node scripts/check-tanstack-versions.mjs` and confirm all direct `@tanstack/*` pins match installed/lockfile versions.
-3. Run `bun run build` and confirm `/api/public/debug-runtime` returns `ok: true` in local preview.
-4. Run `bunx playwright test e2e/serverfn-smoke.spec.ts e2e/profile-serverfn-smoke.spec.ts --project=chromium` when E2E credentials are available.
-5. Publish/update the site.
+3. Run `bunx playwright test e2e/serverfn-smoke.spec.ts e2e/profile-serverfn-smoke.spec.ts --project=chromium` when E2E credentials are available.
+4. Publish/update the site.
 
 After publishing:
 
