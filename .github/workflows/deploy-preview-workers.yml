@@ -2,8 +2,8 @@ name: Deploy preview to Cloudflare Workers
 
 # Runs on a push to this branch only. GitHub will not list a workflow_dispatch
 # workflow that is absent from the default branch, so the trigger is the push.
-# Builds on windows-latest at 12288 MB heap, which is the only runner that has
-# completed this build, then deploys the nitro output to a workers.dev preview.
+# Builds on windows-latest at 12288 MB heap, the only runner that has completed
+# this build, then deploys the nitro output to a workers.dev preview.
 # No route, no custom domain, nothing on any zone.
 on:
   push:
@@ -14,6 +14,10 @@ on:
 jobs:
   deploy:
     runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=12288
+      CI: "true"
     steps:
       - uses: actions/checkout@v4
         with:
