@@ -13,6 +13,7 @@ name: Deploy preview to Cloudflare Workers
 on:
   push:
     branches:
+      - fix/home-route-and-native-guard
       - preview/workers-singapore
   workflow_dispatch:
 
