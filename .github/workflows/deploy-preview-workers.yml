@@ -50,6 +50,14 @@ jobs:
 
       - name: Print the generated wrangler config
         run: Get-Content .output/server/wrangler.json
+      - name: Pin assets.run_worker_first for the root path
+        run: |
+          $p = ".output/server/wrangler.json"
+          $j = Get-Content $p -Raw | ConvertFrom-Json
+          if (-not $j.assets) { $j | Add-Member -NotePropertyName assets -NotePropertyValue ([pscustomobject]@{}) -Force }
+          $j.assets | Add-Member -NotePropertyName run_worker_first -NotePropertyValue @("/") -Force
+          $j | ConvertTo-Json -Depth 20 | Set-Content $p -Encoding utf8
+          Get-Content $p
       - name: Deploy to Workers preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
