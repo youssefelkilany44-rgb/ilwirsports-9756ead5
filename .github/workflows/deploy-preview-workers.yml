@@ -1,9 +1,14 @@
 name: Deploy preview to Cloudflare Workers
 
-# Manual only. Builds on windows-latest at 12288 MB heap, which is the only
-# runner that has completed this build, then deploys the nitro output to a
-# workers.dev preview. No route, no custom domain, nothing on any zone.
+# Runs on a push to this branch only. GitHub will not list a workflow_dispatch
+# workflow that is absent from the default branch, so the trigger is the push.
+# Builds on windows-latest at 12288 MB heap, which is the only runner that has
+# completed this build, then deploys the nitro output to a workers.dev preview.
+# No route, no custom domain, nothing on any zone.
 on:
+  push:
+    branches:
+      - preview/workers-singapore
   workflow_dispatch:
 
 jobs:
