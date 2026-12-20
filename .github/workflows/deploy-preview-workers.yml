@@ -48,6 +48,8 @@ jobs:
         if: always()
         run: Get-Content build.log -Tail 40
 
+      - name: Print the generated wrangler config
+        run: Get-Content .output/server/wrangler.json
       - name: Deploy to Workers preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
