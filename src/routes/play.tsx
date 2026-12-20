@@ -192,7 +192,7 @@ export const Route = createFileRoute("/play")({
           "Malaysia's prayer-aware sports community. Find futsal, badminton & padel. Free to join.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://ilwirsports.app/play" },
+      { property: "og:url", content: "https://ilwirsports.app/" },
       {
         property: "og:image",
         content: socialForRoute(loaderData ?? FALLBACK_PUBLIC_BRANDING, "play").url,
@@ -205,7 +205,7 @@ export const Route = createFileRoute("/play")({
         content: "Malaysia's prayer-aware sports community. Free to join.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/play" }],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -215,7 +215,7 @@ export const Route = createFileRoute("/play")({
           name: "ILWIR SPORTS",
           description:
             "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and more. Prayer-aware scheduling, clubs, tournaments.",
-          url: "https://ilwirsports.app/play",
+          url: "https://ilwirsports.app/",
           applicationCategory: "SportsApplication",
           operatingSystem: "iOS, Android, Web",
           offers: { "@type": "Offer", price: "0", priceCurrency: "MYR" },
