@@ -5,6 +5,11 @@ name: Deploy preview to Cloudflare Workers
 # Builds on windows-latest at 12288 MB heap, the only runner that has completed
 # this build, then deploys the nitro output to a workers.dev preview.
 # No route, no custom domain, nothing on any zone.
+#
+# The three SUPABASE_ vars are passed on the deploy command rather than set in
+# the Cloudflare dashboard, because "wrangler deploy" replaces the Worker's
+# configuration and would drop dashboard-set variables on every deploy. They
+# are publishable values - the same ones already committed in .env.
 on:
   push:
     branches:
@@ -47,4 +52,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 660c95679645df1a95a2da89efd69fbf
-        run: npx --yes wrangler@4.176.0 deploy --name ilwir-preview
+        run: |
+          npx --yes wrangler@4.176.0 deploy --name ilwir-preview `
+            --var SUPABASE_URL:https://lxocqxpbdedfnqkhuxco.supabase.co `
+            --var SUPABASE_PUBLISHABLE_KEY:sb_publishable_yYnTaGLuzSDoAtKQmIeukQ_B__nlCge `
+            --var SUPABASE_PROJECT_ID:lxocqxpbdedfnqkhuxco
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
