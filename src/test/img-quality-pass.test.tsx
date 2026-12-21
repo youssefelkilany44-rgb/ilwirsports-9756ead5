@@ -1,40 +1,18 @@
 /**
- * Store image quality pass (2026-12-05, owner-reported pixelation on the
- * 25-duas PDP). Locks four fixes:
- *
- *  1. Content-version marker on render-endpoint URLs — product images were
- *     re-uploaded to the SAME storage path when upgraded to HD, and edge /
- *     browser caches kept serving the old low-res renditions keyed by exact
- *     URL (observed live: 640x800 for a width=750 request). `v` mints fresh
- *     cache keys.
- *  2. PDP hero srcset tops out at 1440w so DPR-3 phones stay crisp.
- *  3. The 64px PDP thumbnail rail serves a 256w rendition instead of the
- *     full original (was ~1MB of thumbs on the duas PDP).
- *  4. Cart/checkout thumbs and reward-email photos are right-sized instead
- *     of shipping full originals / 2.5MB PNGs.
+ * Image serving rules (2026-12-21). Supersedes the 2026-12-05 rendition pass:
+ * storage image transformations are not enabled on this project, so every
+ * render-endpoint URL answered 403 and the surfaces that used them rendered
+ * empty (product gallery, store cards, cart thumbs, email art). Nothing here
+ * builds a render URL any more; everything serves the stored object.
  */
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import {
-  SUPABASE_IMG_CONTENT_VERSION,
-  emailOptimizedImageUrl,
-  transformSupabaseImage,
-} from "@/lib/img";
+import { emailOptimizedImageUrl } from "@/lib/img";
 import { ProductGallery } from "@/components/store/ProductGallery";
 import { LuxuryMediaThumb } from "@/components/store/LuxuryMediaThumb";
 
 const SB =
   "https://x.supabase.co/storage/v1/object/public/store-assets/products/a-duas-promo.webp";
-
-describe("content-version cache bust", () => {
-  it("appends the version marker to render URLs", () => {
-    const out = transformSupabaseImage(SB, { width: 750, quality: 75, resize: "contain" });
-    expect(out).toContain(`v=${SUPABASE_IMG_CONTENT_VERSION}`);
-    expect(out).toContain("/storage/v1/render/image/public/");
-    expect(out).toContain("width=750");
-  });
-
-});
 
 describe("PDP gallery media source", () => {
   // 2026-12-21: these used to assert that the gallery built render-endpoint
@@ -62,11 +40,11 @@ describe("PDP gallery media source", () => {
 });
 
 describe("cart/checkout thumb right-sizing", () => {
-  it("renders a 160w rendition for Supabase-hosted media", () => {
+  it("serves the stored object for Supabase-hosted media", () => {
     const { container } = render(<LuxuryMediaThumb src={SB} alt="Duas" />);
     const img = container.querySelector("img")!;
-    expect(img.getAttribute("src")).toContain("width=160");
-    expect(img.getAttribute("src")).toContain("/storage/v1/render/image/public/");
+    expect(img.getAttribute("src")).toBe(SB);
+    expect(img.getAttribute("src")).not.toContain("/render/image/");
   });
 
   it("prefers the .webp sibling for bundled /store PNGs", () => {
@@ -86,12 +64,10 @@ describe("cart/checkout thumb right-sizing", () => {
 });
 
 describe("reward email image URLs", () => {
-  it("right-sizes Supabase art for mail clients", () => {
+  it("serves the stored object to mail clients", () => {
     const out = emailOptimizedImageUrl(SB);
-    expect(out).toContain("/storage/v1/render/image/public/");
-    expect(out).toContain("width=1000");
-    expect(out).toContain("quality=80");
-    expect(out).toContain("resize=contain");
+    expect(out).toBe(SB);
+    expect(out).not.toContain("/render/image/");
   });
 
   it("swaps heavy local /store PNGs for their .webp sibling", () => {
