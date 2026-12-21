@@ -45,15 +45,15 @@ export function VerificationCelebration({
       onClick={onDone}
     >
       <div
-        className="relative w-full max-w-sm rounded-3xl border border-[#1DA1F2]/40 bg-card/95 p-6 text-center shadow-[0_0_40px_-8px_rgba(29,161,242,0.55)] motion-safe:animate-scale-in"
+        className="relative w-full max-w-sm rounded-3xl border border-emerald-core/40 bg-card/95 p-6 text-center shadow-[0_0_40px_-8px_var(--emerald-core)] motion-safe:animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#1DA1F2]/15 ring-2 ring-[#1DA1F2]/40">
+        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-core/15 ring-2 ring-emerald-core/40">
           <VerifiedTick size="lg" />
         </div>
         <h2 className="text-xl font-bold tracking-tight text-pearl">You&apos;re Verified</h2>
         <p className="mt-1.5 text-sm text-mist">{COPY[trigger]}</p>
-        <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-[#1DA1F2]">
+        <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-emerald-core">
           ILWIR Blue Tick
         </p>
       </div>
