@@ -319,7 +319,7 @@ export function FloatingActionButton({
                   // the chunk + loader are already running before the click.
                   router.preloadRoute({ to: to as any }).catch(() => {});
                 }}
-                onClick={(e) => {
+                onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
                   // Tap-lock against rapid double-tap navigation. The first
                   // click navigates normally; further clicks within 800ms are
                   // swallowed so the host flow can never be opened twice in a
