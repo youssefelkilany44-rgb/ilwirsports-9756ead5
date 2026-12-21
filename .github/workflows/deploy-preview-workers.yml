@@ -1,7 +1,7 @@
 name: Deploy preview to Cloudflare Workers
 
-# Runs on a push to this branch only. GitHub will not list a workflow_dispatch
-# workflow that is absent from the default branch, so the trigger is the push.
+# Runs from the Actions UI (workflow_dispatch). Once this file is on the default
+# branch it can be dispatched against any branch. No push trigger.
 # Builds on windows-latest at 12288 MB heap, the only runner that has completed
 # this build, then deploys the nitro output to a workers.dev preview.
 # No route, no custom domain, nothing on any zone.
@@ -11,10 +11,6 @@ name: Deploy preview to Cloudflare Workers
 # configuration and would drop dashboard-set variables on every deploy. They
 # are publishable values - the same ones already committed in .env.
 on:
-  push:
-    branches:
-      - fix/home-route-and-native-guard
-      - preview/workers-singapore
   workflow_dispatch:
 
 jobs:
