@@ -7875,11 +7875,21 @@ export function getLocaleDocumentAttributes(locale: Locale): { lang: string; dir
 
 export function persistLocaleCookie(locale: Locale) {
   if (typeof document === "undefined") return;
-  // Drop a same-name cookie scoped to the current directory first. A build
-  // before this one wrote the locale without Path, so on a nested page that
-  // copy is scoped to the page's own path and the browser sends it ahead of
-  // the path-wide one. Leaving it in place made the wrong language stick.
-  document.cookie = `${LOCALE_COOKIE_NAME}=; Max-Age=0; SameSite=Lax`;
+  // Drop a same-name cookie scoped to this page's directory before writing the
+  // path-wide one. A build before this one wrote the locale without Path, and a
+  // Set-Cookie with no Path is scoped to the request's default-path: the
+  // directory, per RFC 6265, not the page. That copy is sent ahead of the
+  // path-wide cookie, so it wins the read and the wrong language sticks.
+  // The expire has to name that directory explicitly. A Set-Cookie with no Path
+  // is scoped to the default-path, which for "/settings" is "/", so the earlier
+  // version of this line deleted the good path-wide copy, rewrote it, and left
+  // the narrow one untouched.
+  // Limit, stated rather than implied: a cookie's Path cannot be read from
+  // document.cookie, so a stale copy written from a DIFFERENT directory cannot
+  // be cleared here. This clears this page's directory and no more; the
+  // server-side read (last match wins) is what makes such a leftover harmless.
+  const directory = window.location.pathname.replace(/\/[^/]*$/, "") || "/";
+  document.cookie = `${LOCALE_COOKIE_NAME}=; Path=${directory}; Max-Age=0; SameSite=Lax`;
   document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
