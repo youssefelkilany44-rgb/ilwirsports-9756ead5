@@ -1,4 +1,5 @@
 import { resolveProductMedia } from "@/lib/store/product-media-resolver";
+import { resolveQuantityBreaks } from "@/lib/store/quantity-breaks";
 // Public read of the LIVE storefront's admin-authored content:
 // homepage sections + collections. Mirrors the preview shape so the shared
 // <Storefront> renders identically in live and preview. Published content only.
@@ -19,6 +20,14 @@ export type ProductSeo = {
   title: string;
   description: string | null;
   price_cents: number;
+  /**
+   * The price the product page OPENS on: the badged quantity-break tier (e.g.
+   * "Most popular") when the product has one, else the first variant. This is
+   * what ProductDetail prints under data-price-source="catalog", so structured
+   * data must use it too - using the aggregate low made the page's
+   * product:price:amount disagree with the price on screen.
+   */
+  opening_price_cents: number;
   min_price_cents: number;
   max_price_cents: number;
   offer_count: number;
@@ -102,6 +111,25 @@ export const getProductSeo = createServerFn({ method: "GET" })
       .filter((price) => Number.isFinite(price) && price >= 0);
     const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : fallbackPrice;
     const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : fallbackPrice;
+    // Same opening-variant rule the PDP uses (ProductDetail + Storefront):
+    // the badged quantity-break tier, else the first variant.
+    const openingBreaks = resolveQuantityBreaks(
+      publicProduct.metadata,
+      activeVariants.map((variant) => ({
+        id: String(variant?.id ?? ""),
+        sku: variant?.sku ?? null,
+        price_cents: variant?.price_cents ?? null,
+      })),
+      fallbackPrice,
+    );
+    const openingVariantId = openingBreaks?.find((tier) => tier.badge)?.variantId;
+    const openingVariant =
+      (openingVariantId ? activeVariants.find((v) => v?.id === openingVariantId) : undefined) ??
+      activeVariants[0];
+    const openingPrice = Math.max(
+      0,
+      Number(openingVariant?.price_cents ?? fallbackPrice) || 0,
+    );
     // Sellable units, not on-hand `stock`. This feeds structured data / SEO
     // availability, so advertising reserved units as purchasable would also
     // make the merchant feed disagree with what the server will accept.
@@ -146,6 +174,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       title: publicProduct.title,
       description: publicProduct.description ?? null,
       price_cents: publicProduct.price_cents ?? 0,
+      opening_price_cents: openingPrice,
       min_price_cents: minPrice,
       max_price_cents: maxPrice,
       offer_count: Math.max(1, variantPrices.length),
