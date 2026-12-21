@@ -861,6 +861,16 @@ function OnboardingPage() {
     lastStepAt: Date.now(),
   });
   const [diagOpen, setDiagOpen] = useState(false);
+  /**
+   * Diagnostics are a developer tool, not a customer's first screen: the panel
+   * shows internal step state, and its Reset control clears this device's
+   * first-time markers. It opens only when the URL asks for it
+   * (?diagnostics=1), so a normal first run never sees a COPY / EXPORT / RESET
+   * toolbar above step one.
+   */
+  const diagEnabled =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("diagnostics");
   const recordDiag = (lastStep: string) =>
     setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
   const recordDiagError = (
@@ -1603,16 +1613,18 @@ function OnboardingPage() {
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">
           {step + 1}/{total}
         </span>
-        <button
-          type="button"
-          onClick={() => setDiagOpen((o) => !o)}
-          aria-expanded={diagOpen}
-          aria-label="Onboarding diagnostics"
-          title="Onboarding diagnostics"
-          className="grid h-7 w-7 place-items-center rounded-full border border-border/60 bg-background/60 text-[11px] text-mist hover:text-foreground"
-        >
-          ?
-        </button>
+        {diagEnabled && (
+          <button
+            type="button"
+            onClick={() => setDiagOpen((o) => !o)}
+            aria-expanded={diagOpen}
+            aria-label="Onboarding diagnostics"
+            title="Onboarding diagnostics"
+            className="grid h-7 w-7 place-items-center rounded-full border border-border/60 bg-background/60 text-[11px] text-mist hover:text-foreground"
+          >
+            ?
+          </button>
+        )}
       </header>
 
       {/* 42501 permission banner — surfaces the precise failing context so
@@ -1652,7 +1664,7 @@ function OnboardingPage() {
         </div>
       )}
 
-      {diagOpen && (
+      {diagEnabled && diagOpen && (
         <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">
