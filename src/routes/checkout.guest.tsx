@@ -841,7 +841,7 @@ function GuestCheckoutPage() {
                 autoComplete="off"
                 value={rewardInput}
                 disabled={!!appliedReward || !!orderAttempt || creationUncertain || submit.isPending}
-                placeholder="••••••"
+                
                 aria-invalid={rewardError ? true : undefined}
                 aria-describedby={rewardError ? "guest-reward-error" : undefined}
                 onChange={(e) => {
