@@ -396,7 +396,22 @@ export function ProductPaymentChips({
   // No stale payment method is advertised during the initial or background check.
   if (isChecking || !resolved) {
     if (!mounted) return null;
-    return <p role="status" data-testid="pdp-payment-state" data-state="checking" className="sr-only">{t("store.pdp.payment.checking")}</p>;
+    // Reserve the row's height while the check runs. This used to render a
+    // screen-reader-only string and nothing else, so the row was a hole in the
+    // page and filling it pushed everything below it down (measured on the
+    // served page 2026-12-21). The placeholders are empty outlines: they assert
+    // nothing, carry no rail name, and are not announced, indexed or read, so a
+    // stale rail is still never advertised while the authority is checked.
+    return (
+      <div role="status" data-testid="pdp-payment-state" data-state="checking" className="mt-3 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+          <span className="inline-flex h-[18px] w-[76px] items-center rounded-full border border-border/50" />
+          <span className="inline-flex h-[18px] w-[68px] items-center rounded-full border border-border/50" />
+          <span className="inline-flex h-[18px] w-[84px] items-center rounded-full border border-border/50" />
+        </div>
+        <span className="sr-only">{t("store.pdp.payment.checking")}</span>
+      </div>
+    );
   }
 
   if (isPowerUp && resolved.rails.includes("hitpay")) {
