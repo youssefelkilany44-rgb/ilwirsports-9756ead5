@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { X, QrCode, ChevronRight, Check } from "lucide-react";
+import { X, QrCode, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { cn } from "@/lib/utils";
@@ -8,15 +8,18 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
 
 /**
- * VerificationJourneyStrip — 7-tab pre-verification journey.
+ * VerificationJourneyStrip — one suggestion per tab, for members who are not
+ * verified yet.
  *
- * p8 polish:
- *  - Auto-hides for verified users (handled by `is_verified` check).
- *  - Per-step "Done ✓" badge once the user has visited that tab before
- *    (tracked in localStorage).
- *  - "Dismiss for good" — long-press / second tap on X persists to
- *    `profiles.journey_dismissed_at` so the strip never reappears, even on
- *    a new device.
+ * It is an invitation, not a progress meter. There is no step counter and no
+ * "done" state: the old "STEP n OF 7" was the index of the tab you were on, and
+ * "Done ✓" meant only that you had opened that tab once, so the card could
+ * claim a step was finished while telling you to do it.
+ *
+ *  - Auto-hides for verified users (`is_verified`).
+ *  - "Dismiss for good" — second tap on X within 3s persists to
+ *    `profiles.journey_dismissed_at`, so it never reappears, even on a new
+ *    device.
  */
 
 type Step = {
@@ -60,25 +63,6 @@ const STEPS: Record<string, Step> = {
 };
 
 const DISMISS_KEY = "ilwir.vjourney.dismissed";
-const VISITED_KEY = "ilwir.vjourney.visited";
-
-function readVisited(): Set<number> {
-  try {
-    const raw = localStorage.getItem(VISITED_KEY);
-    if (!raw) return new Set();
-    return new Set(JSON.parse(raw) as number[]);
-  } catch {
-    return new Set();
-  }
-}
-
-function writeVisited(s: Set<number>) {
-  try {
-    localStorage.setItem(VISITED_KEY, JSON.stringify([...s]));
-  } catch {
-    /* noop */
-  }
-}
 
 function resolveStep(pathname: string): Step | null {
   if (STEPS[pathname]) return STEPS[pathname];
@@ -95,7 +79,6 @@ export function VerificationJourneyStrip() {
   const [verified, setVerified] = useState<boolean | null>(null);
   const [persistedDismiss, setPersistedDismiss] = useState<boolean>(false);
   const [sessionDismiss, setSessionDismiss] = useState(false);
-  const [visited, setVisited] = useState<Set<number>>(() => new Set());
   const [confirmKill, setConfirmKill] = useState(false);
 
   useEffect(() => {
@@ -104,7 +87,6 @@ export function VerificationJourneyStrip() {
     } catch {
       /* noop */
     }
-    setVisited(readVisited());
   }, []);
 
   useEffect(() => {
@@ -134,22 +116,7 @@ export function VerificationJourneyStrip() {
 
   const step = useMemo(() => resolveStep(pathname), [pathname]);
 
-  // Mark current step visited so the next time the user lands on it,
-  // we can render a subtle "Done" badge.
-  useEffect(() => {
-    if (!step || verified !== false) return;
-    setVisited((prev) => {
-      if (prev.has(step.step)) return prev;
-      const next = new Set(prev);
-      next.add(step.step);
-      writeVisited(next);
-      return next;
-    });
-  }, [step, verified]);
-
   if (verified !== false || persistedDismiss || sessionDismiss || !step) return null;
-
-  const alreadyVisited = visited.has(step.step);
 
   const softDismiss = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -189,29 +156,18 @@ export function VerificationJourneyStrip() {
   };
 
   const Inner = (
-    <div className="flex items-start gap-3 px-3 py-2.5 sm:items-center sm:px-4">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]">
-        {alreadyVisited ? (
-          <Check className="h-4 w-4" />
-        ) : step.step === 7 ? (
-          <QrCode className="h-4 w-4" />
-        ) : (
-          <DiamondIcon className="h-4 w-4" />
-        )}
+    <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 text-gold">
+        {step.step === 7 ? <QrCode className="h-4 w-4" /> : <DiamondIcon className="h-4 w-4" />}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2] [.light_&]:text-[#0B5C7D]">
-          {t(step.last ? "vj.eyebrowLast" : "vj.eyebrow", { n: step.step })}
-          {alreadyVisited && (
-            <span className="rounded-full bg-[#1DA1F2]/15 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-[#1DA1F2] [.light_&]:text-[#0B5C7D]">
-              {t("vj.done")}
-            </span>
-          )}
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
+          {t("rc.exploreMore")}
         </p>
         <p className="mt-0.5 break-words text-[13px] leading-snug text-pearl">{t(step.titleKey)}</p>
       </div>
       {step.cta && (
-        <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#1DA1F2] px-3 py-1 text-[12px] font-semibold text-onyx sm:inline-flex">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold px-3 py-1 text-[12px] font-semibold text-onyx">
           {t(step.cta.labelKey)} <ChevronRight className="h-3.5 w-3.5" />
         </span>
       )}
@@ -241,7 +197,7 @@ export function VerificationJourneyStrip() {
   );
 
   const wrapperCls = cn(
-    "border-b border-[#1DA1F2]/15 bg-gradient-to-r from-[#1DA1F2]/[0.08] via-transparent to-[#1DA1F2]/[0.08]",
+    "mx-auto mb-3 mt-3 max-w-6xl rounded-2xl border border-gold/30 bg-gold/10",
   );
 
   return step.cta ? (
