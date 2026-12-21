@@ -1,6 +1,6 @@
 import { ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isSupabaseStorageUrl, preferStaticWebp, transformSupabaseImage } from "@/lib/img";
+import { preferStaticWebp } from "@/lib/img";
 
 /**
  * Thumbs render at 48-80 CSS px but callers pass the catalog URL, which for
@@ -11,9 +11,8 @@ import { isSupabaseStorageUrl, preferStaticWebp, transformSupabaseImage } from "
  * and pass through untouched.
  */
 function thumbOptimizedSrc(src: string): string {
-  if (isSupabaseStorageUrl(src)) {
-    return transformSupabaseImage(src, { width: 160, quality: 72, resize: "contain" });
-  }
+  // Serve the stored object: storage transforms are not enabled on this project,
+  // so a 160w render URL would 403 and the cart would show an empty box.
   return preferStaticWebp(src);
 }
 
