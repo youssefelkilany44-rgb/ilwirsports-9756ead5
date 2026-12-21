@@ -48,6 +48,16 @@ jobs:
           $j | ConvertTo-Json -Depth 20 | Set-Content $p -Encoding utf8
           Get-Content $p
 
+      - name: Set the service-role secret on the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 1f260a84e81abb00065b1be8053ef981
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_SERVICE_ROLE_KEY)) { Write-Error "SUPABASE_SERVICE_ROLE_KEY is not set"; exit 1 }
+          $env:SUPABASE_SERVICE_ROLE_KEY | npx --yes wrangler@4.176.0 secret put SUPABASE_SERVICE_ROLE_KEY --name ilwirsports-9756ead5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Deploy to ilwirsports-9756ead5 in the 44 account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
