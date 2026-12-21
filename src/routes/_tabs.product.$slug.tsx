@@ -211,7 +211,11 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       "sizes XS-6XL",
       ...seo.keywords,
     ].filter((keyword, index, all) => all.indexOf(keyword) === index);
-    const price = (seo.min_price_cents / 100).toFixed(2);
+    // Structured data must print the price the page OPENS on, not the
+    // aggregate low. On a product whose opening pack is the badged tier (the
+    // 5-in-1 set opens on the 2-set pack at MYR 69 while the cheapest is 39)
+    // the aggregate low made product:price:amount disagree with the page.
+    const price = ((seo.opening_price_cents ?? seo.min_price_cents) / 100).toFixed(2);
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
