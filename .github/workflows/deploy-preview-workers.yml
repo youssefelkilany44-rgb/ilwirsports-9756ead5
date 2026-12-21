@@ -1,0 +1,76 @@
+name: Deploy preview to Cloudflare Workers
+
+# Runs from the Actions UI (workflow_dispatch). Once this file is on the default
+# branch it can be dispatched against any branch. No push trigger.
+# Builds on windows-latest at 12288 MB heap, the only runner that has completed
+# this build, then deploys the nitro output to a workers.dev preview.
+# No route, no custom domain, nothing on any zone.
+#
+# The three SUPABASE_ vars are passed on the deploy command rather than set in
+# the Cloudflare dashboard, because "wrangler deploy" replaces the Worker's
+# configuration and would drop dashboard-set variables on every deploy. They
+# are publishable values - the same ones already committed in .env.
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=12288
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Report the heap before anything else
+        run: node scripts/verify-node-heap.mjs
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: |
+          npm run build 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Last 40 lines
+        if: always()
+        run: Get-Content build.log -Tail 40
+
+      - name: Print the generated wrangler config
+        run: Get-Content .output/server/wrangler.json
+      - name: Pin assets.run_worker_first for the root path
+        run: |
+          $p = ".output/server/wrangler.json"
+          $j = Get-Content $p -Raw | ConvertFrom-Json
+          if (-not $j.assets) { $j | Add-Member -NotePropertyName assets -NotePropertyValue ([pscustomobject]@{}) -Force }
+          $j.assets | Add-Member -NotePropertyName run_worker_first -NotePropertyValue @("/") -Force
+          $j | ConvertTo-Json -Depth 20 | Set-Content $p -Encoding utf8
+          Get-Content $p
+      - name: Set the service-role secret on the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 660c95679645df1a95a2da89efd69fbf
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_SERVICE_ROLE_KEY)) { Write-Error "SUPABASE_SERVICE_ROLE_KEY is not set"; exit 1 }
+          $env:SUPABASE_SERVICE_ROLE_KEY | npx --yes wrangler@4.176.0 secret put SUPABASE_SERVICE_ROLE_KEY --name ilwir-preview
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Deploy to Workers preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 660c95679645df1a95a2da89efd69fbf
+        run: |
+          npx --yes wrangler@4.176.0 deploy --name ilwir-preview `
+            --var SUPABASE_URL:https://lxocqxpbdedfnqkhuxco.supabase.co `
+            --var SUPABASE_PUBLISHABLE_KEY:sb_publishable_yYnTaGLuzSDoAtKQmIeukQ_B__nlCge `
+            --var SUPABASE_PROJECT_ID:lxocqxpbdedfnqkhuxco
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

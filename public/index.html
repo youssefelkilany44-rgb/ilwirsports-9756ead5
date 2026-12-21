@@ -46,6 +46,10 @@
       // installed Capacitor app loads the live web experience.
       (function () {
         var target = "https://ilwirsports.app/?source=native";
+        // Only the installed Capacitor app should leave the web experience.
+        // In a browser this file must render and stay put, otherwise a Worker
+        // serving "/" redirects to itself.
+        if (!window.Capacitor || typeof window.Capacitor.isNativePlatform !== "function" || !window.Capacitor.isNativePlatform()) return;
         window.location.replace(target);
       })();
     </script>
