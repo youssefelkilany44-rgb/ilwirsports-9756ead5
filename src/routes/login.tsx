@@ -323,6 +323,21 @@ function LoginPage() {
 
   // Map Supabase auth errors to friendly, field-scoped messages.
   function mapAuthError(err: { code?: string; message?: string } | null): {
+  /**
+   * GoTrue's own email-send cap: the confirmation email could not be sent, so the
+   * signup was rolled back and no account exists.
+   * Measured 2026-12-21 on build fd572bf377: POST /auth/v1/signup returns
+   *   429 {"code":"over_email_send_rate_limit","message":"email rate limit exceeded"}
+   * and a follow-up password grant for the same address returns 400 invalid_credentials.
+   * This is project-wide, not per address or per visitor: a second attempt from a
+   * different email domain returns the same 429.
+   */
+  const isEmailSendRateLimit = (err: { code?: string; message?: string } | null): boolean => {
+    if (!err) return false;
+    const code = (err.code ?? "").toLowerCase();
+    const msg = (err.message ?? "").toLowerCase();
+    return code === "over_email_send_rate_limit" || msg.includes("email rate limit");
+  };
     field?: keyof FieldErrors;
     toast?: string;
   } {
@@ -708,6 +723,15 @@ function LoginPage() {
         setTab("signin");
         return;
       }
+      // The project's confirmation-email cap, not this person's attempts. Say so
+      // plainly and leave the message on screen: a four-second toast is not
+      // enough for something they cannot fix by trying again.
+      if (isEmailSendRateLimit(error as any)) {
+        setAuthRecovery(
+          "Sign-up is paused, and it is not your fault: we have hit our limit on sending confirmation emails, so no new account can be confirmed right now. Nothing was created by this attempt. You can continue with Google below, which does not need a confirmation email, or come back and try again later.",
+        );
+        return;
+      }
       const mapped = mapAuthError(error as any);
       if (mapped.field) {
         setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
@@ -947,7 +971,7 @@ function LoginPage() {
           data-testid="auth-recovery"
           className="mt-3 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-sm text-sky-50"
         >
-          <p className="font-medium">{slowAuth ? "Still working…" : "Sign-in didn't finish"}</p>
+          <p className="font-medium">{slowAuth ? "Still working…" : tab === "signup" ? "Sign-up didn't finish" : "Sign-in didn't finish"}</p>
           <p className="mt-0.5 text-xs text-sky-50/80">
             {authRecovery ??
               "This is taking longer than usual. Check whether you're already signed in before trying again."}
