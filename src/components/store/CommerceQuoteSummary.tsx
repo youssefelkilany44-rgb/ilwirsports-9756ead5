@@ -77,7 +77,7 @@ export function CommerceQuoteSummary({
           <dt>{t("cart.shipping")}</dt>
           <dd className="shrink-0 text-right tabular-nums notranslate" translate="no">
             {quote.payable_shipping_cents === 0 && quote.shipping_region === "MY"
-              ? "Free delivery within Malaysia"
+              ? t("cart.shippingFreeMy")
               : money(quote.payable_shipping_cents)}
           </dd>
         </div>
@@ -105,6 +105,16 @@ export function CommerceQuoteSummary({
           )}
         </dd>
       </div>
+      {!hideShipping && quote.shipping_region === "MY" && quote.payable_shipping_cents === 0 && (
+        <div className="pt-1">
+          <dd
+            data-testid="quote-delivery-note"
+            className="text-[11px] font-normal leading-snug text-muted-foreground"
+          >
+            {t("store.kit.deliveryNote")}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
